@@ -180,7 +180,7 @@ export function describeDetail(
     if (target === undefined) return undefined;
     return leftOutBy(library.components, target) === "unknown"
       ? t("siteCheck.detail.unknownSection")
-      : t("siteCheck.detail.notReadySection", {
+      : t("siteCheck.detail.leftOutSection", {
           section: elementName(target, library, site.sharedSections),
         });
   }

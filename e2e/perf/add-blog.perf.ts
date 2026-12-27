@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { median } from "../app/budget.js";
 import { sideTab } from "../app/editor.js";
 import { launchDesktopApp, waitForCanvas } from "../app/launch.js";
 
@@ -38,10 +39,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await app?.close();
 });
-
-/** The median of `values`. */
-const median = (values: readonly number[]) =>
-  [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
 
 /**
  * Adds a Blog from Add Page and waits for its first post; returns how long the click took and the

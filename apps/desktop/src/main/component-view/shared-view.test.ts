@@ -62,8 +62,8 @@ function setUp(page?: Page, mayStart: () => boolean = () => true) {
       } satisfies ComponentView;
     },
   });
-  const draw = (name: string, title: unknown = "") =>
-    shared.draw({ module: name, code: name, values: { title }, descriptor });
+  const draw = (name: string, title: unknown = "", afresh = false) =>
+    shared.draw({ module: name, code: name, values: { title }, descriptor, afresh });
   /** What each draw came to: its HTML, or why there's none. */
   const said = async (name: string, title?: unknown) => {
     const answer = await draw(name, title);
@@ -103,6 +103,40 @@ describe("createSharedView (6.23)", () => {
       expect(most()).toBe(1);
     },
   );
+
+  it("draws a marked one again afresh, alone in a new view, and says so once it draws", async () => {
+    let busy = true;
+    const { said, draw, draws, shared, onSpoiled } = setUp(({ name }) =>
+      name === "x" && busy ? lost("timeout") : drawn(name),
+    );
+    await said("x");
+    await said("y");
+    expect((await draw("x", "", true)).status).toBe("failed");
+    expect(shared.marked("x")).toBe(true);
+    expect(onSpoiled).not.toHaveBeenCalled();
+
+    busy = false;
+    await said("y");
+    draws.length = 0;
+    expect((await draw("x", "", true)).status).toBe("drawn");
+    expect(shared.marked("x")).toBe(false);
+    expect(onSpoiled).toHaveBeenCalledOnce();
+    // Others share its view from there.
+    await said("y");
+    expect(draws).toEqual(["x@5 10000", "y@5 3000"]);
+  });
+
+  it("says one is no longer marked, whatever its draw afresh came to instead (#2163)", async () => {
+    let busy = true;
+    const { said, draw, shared, onSpoiled } = setUp(() =>
+      busy ? lost("timeout") : { status: "failed", reason: "threw" },
+    );
+    await said("x");
+    busy = false;
+    expect(await draw("x", "", true)).toMatchObject({ status: "failed", reason: "threw" });
+    expect(shared.marked("x")).toBe(false);
+    expect(onSpoiled).toHaveBeenCalledOnce();
+  });
 
   // Main's own work grows it too: an import of pictures, or a day's editing beside a long-lived view.
   it("marks nobody as main grows, not even in a view of its own, and goes on sharing", async () => {

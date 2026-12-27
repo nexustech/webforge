@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Browser, chromium, expect, type Page, test } from "@playwright/test";
-import { reportOverBudget, tenth } from "../app/budget.js";
+import { holdToBudget, median, reportOverBudget, tenth } from "../app/budget.js";
 import {
   closingWithin,
   desktopDir,
@@ -17,6 +17,7 @@ import {
 import { stubFileDialogs } from "../app/sites.js";
 import { createFromTemplate, TEMPLATES } from "../app/templates.js";
 import { closeAsAPerson } from "../cdp-app.js";
+import { explainSteps, STAGES, type Stage, type Stages } from "./cold-start-stages.js";
 
 // A cold start to an editable canvas (architecture §10, #891): Webforge launched with a site file,
 // as a double-click does, timed from the launch to the canvas showing the site with its CSS, with
@@ -47,33 +48,6 @@ const LAUNCH_WAIT_MS = 60_000;
 
 // Not in test-results/: Playwright empties that folder at the start of every run.
 const RESULTS = join(import.meta.dirname, "../perf-results/cold-start.json");
-
-/**
- * Each stage of a start-up, in order, how the table names it, and the stage its step is timed
- * from, as the review's table has them: the main process's from the stage before, the editor's
- * from its page's navigation, but `DOMContentLoaded` from `domInteractive`: the editor's scripts
- * loading and running, which #893 measured a code cache against.
- */
-const STAGES = [
-  ["processStart", "process started", undefined],
-  ["mainEntry", "main's code runs", "processStart"],
-  ["ready", "ready", "mainEntry"],
-  ["ipcRegistered", "IPC handlers registered", "ready"],
-  ["siteOpened", "site opened", "ipcRegistered"],
-  ["windowCreated", "window created", "siteOpened"],
-  ["navigationStart", "page navigation", "windowCreated"],
-  ["firstPaint", "first paint", "navigationStart"],
-  ["firstContentfulPaint", "first contentful paint", "navigationStart"],
-  ["domInteractive", "domInteractive", "navigationStart"],
-  ["domContentLoaded", "DOMContentLoaded", "domInteractive"],
-  ["firstRender", "first render", "navigationStart"],
-  ["canvasStyled", "styled canvas", "navigationStart"],
-] as const;
-
-type Stage = (typeof STAGES)[number][0];
-
-/** Each stage's time after the launch, in ms; a stage that didn't happen is left out. */
-type Stages = Partial<Record<Stage, number>>;
 
 /** The main process's stages as its perf build logs them (main/startup-timing.ts). */
 const MAIN_STAGES: Readonly<Record<string, Stage>> = {
@@ -254,15 +228,6 @@ async function timeLaunch(userData: string, { site = true } = {}): Promise<Stage
   }
 }
 
-/** The median of `values`, which has at least one. */
-function median(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1
-    ? (sorted[middle] ?? 0)
-    : tenth(((sorted[middle - 1] ?? 0) + (sorted[middle] ?? 0)) / 2);
-}
-
 /** Each stage's step: its time after the stage it is timed from, or after the launch. */
 function steps(stages: Stages): Stages {
   const timed: Stages = {};
@@ -280,7 +245,7 @@ function summarise(launches: readonly Stages[]) {
   for (const [stage] of STAGES) {
     const values = launches.flatMap((launch) => launch[stage] ?? []);
     if (values.length === 0) continue;
-    summary.median[stage] = median(values);
+    summary.median[stage] = tenth(median(values));
     summary.min[stage] = Math.min(...values);
     summary.max[stage] = Math.max(...values);
   }
@@ -368,14 +333,18 @@ test(`a cold start reaches an editable canvas of a 5-page site (§10, ${BUDGET_M
     expect(stages.canvasStyled, `${name} launch without a site`).toBeUndefined();
   }
 
-  // Recorded, not failed yet: the review measured 5–8 s from launch to a styled canvas, so failing
-  // here would turn the nightly job red until the start-up chores (#892–#896) land, and hide the
-  // other budgets' misses meanwhile. Each of them is measured with this check; once they bring it
-  // under the budget, this becomes a `holdToBudget` (`app/budget.ts`).
-  const editable = later.median.canvasStyled ?? Number.POSITIVE_INFINITY;
-  if (editable >= BUDGET_MS || (first.canvasStyled ?? Number.POSITIVE_INFINITY) >= BUDGET_MS) {
+  // The later launches gate on Windows (#2992; product owner, 27 Dec 2026), and a miss says which
+  // step grew. The first, on a new profile, is reported only: it has no GPU cache yet, and about one
+  // in ten of CI's went over.
+  if (first.canvasStyled !== undefined && first.canvasStyled >= BUDGET_MS) {
     reportOverBudget(
-      `An editable canvas ${Math.round(first.canvasStyled ?? 0)} ms after the first launch, ${Math.round(editable)} ms (median) after later ones; §10's budget is ${BUDGET_MS} ms`,
+      `An editable canvas ${Math.round(first.canvasStyled)} ms after the first launch on a new profile; §10's budget is ${BUDGET_MS} ms, held on the later launches`,
     );
   }
+  holdToBudget(
+    later.median.canvasStyled ?? Number.NaN,
+    BUDGET_MS,
+    "a cold start with a site to an editable canvas, median of the later launches (ms)",
+    explainSteps(launches),
+  );
 });

@@ -1,5 +1,7 @@
-import { createPipeline } from "@webforge/pipeline";
-import { componentsFor } from "../shared/component-list.js";
+import type { OwnDrawingsByKey, ThemeTokens } from "@webforge/model";
+import { createDrawingsCheck, createPipeline } from "@webforge/pipeline";
+import type { ComponentLibrary } from "@webforge/site-components";
+import { componentsToBuild } from "../shared/component-list.js";
 import type { ExportWorkerJobType } from "../shared/export-worker-protocol.js";
 import { loadBundledResources, loadStyleResources } from "./bundled-resources.js";
 import { createClassCatalogues } from "./class-catalogue.js";
@@ -35,39 +37,62 @@ const compileCss = createCompileCss(loadStyleResources);
 // lives while the site is open, its pipeline keeping the images it encoded, the pages it rendered
 // and its Tailwind compiler in memory for the next export, and never on disk (R13d, 3.1).
 // Each job's site is built with its own list of components (#2158): Webforge's with the site's own
-// (C1), from the job's snapshot by `componentsFor` as the job starts.
+// (C1), from the job's snapshot by `componentsToBuild` as the job starts, once what they drew has
+// been checked (#2163).
 const pipeline = createPipeline();
+const checkDrawings = createDrawingsCheck();
+const libraryFor = async (
+  site: Parameters<typeof componentsToBuild>[0] & { readonly theme: ThemeTokens },
+  drawings: OwnDrawingsByKey | undefined,
+): Promise<ComponentLibrary> =>
+  componentsToBuild({
+    ...site,
+    drawings:
+      drawings === undefined
+        ? undefined
+        : await checkDrawings(drawings, site.theme, loadStyleResources()),
+  });
 // The preview server's builds (3.2), each answering with what changed since the last.
 const preview = createPreviewBuilds(loadBundledResources, { pipeline });
 
 // Each job by its kind, with what it reads, its cancel and its progress its own (A14).
 const dispatch = createJobDispatch<ExportWorkerJobType>(
   {
-    export: (job, { readMedia, signal, onProgress, movedOn }) =>
+    export: async (job, { readMedia, signal, onProgress, movedOn }) =>
       runExport(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
-        library: componentsFor(job.snapshot),
+        library: await libraryFor(job.snapshot, job.snapshot.drawings),
         onProgress,
         movedOn,
       }),
-    preview: (job, { readMedia, onProgress }) =>
-      preview(job, { readMedia, library: componentsFor(job.snapshot), onProgress }),
+    preview: async (job, { readMedia, onProgress }) =>
+      preview(job, {
+        readMedia,
+        library: await libraryFor(job.snapshot, job.snapshot.drawings),
+        onProgress,
+      }),
     // A publish (4.5, ADR 0018 §1): built here, where an export is, and sent from here.
-    publish: (job, { readMedia, signal, onProgress, movedOn }) =>
+    publish: async (job, { readMedia, signal, onProgress, movedOn }) =>
       runPublish(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
-        library: componentsFor(job.site),
+        library: await libraryFor(job.site, job.drawings),
         onProgress,
         movedOn,
       }),
+    // Before a publish, for its gate: the publish's own check then finds every class known.
+    "check-drawings": async ({ drawings, theme }) => ({
+      type: "drawings-checked",
+      drawings: await checkDrawings(drawings, theme, loadStyleResources()),
+    }),
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),
     "class-css": (job) => classes.css(job),
-    "item-html": (job) => itemHtmlFor(job, componentsFor(job.snapshot)),
+    "item-html": async (job) =>
+      itemHtmlFor(job, await libraryFor(job.snapshot, job.snapshot.drawings)),
     "compile-css": compileCss,
   },
   (message) => process.parentPort.postMessage(message),

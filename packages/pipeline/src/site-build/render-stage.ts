@@ -1,6 +1,7 @@
 // The site build's pages stage, and its page cache's key (#2637).
-import type { SitePage, SiteSnapshot } from "@webforge/model";
+import { eachNode, type NodeDoc, type SitePage, type SiteSnapshot } from "@webforge/model";
 import { type ComponentLibrary, renderPage } from "@webforge/site-components";
+import { kindIn } from "@webforge/site-components/catalogue-data";
 import { sha256 } from "@webforge/storage/hash";
 import {
   type BuildWarning,
@@ -53,6 +54,19 @@ export function renderKeyOf(
     netlifyForms: files.netlifyForms === undefined ? null : [...files.netlifyForms],
   };
   return sha256(JSON.stringify({ site, components: keyOfList(library), files: keyed }));
+}
+
+/**
+ * What the site's own components drew for `nodes` (C5, #2163), for the page cache's key: a page is
+ * drawn again when one of its own changes, and no other page is.
+ */
+function drawingsKey(nodes: readonly NodeDoc[], library: ComponentLibrary): string {
+  const drawn: unknown[] = [];
+  for (const { node } of eachNode(nodes)) {
+    const of = kindIn(library.components, node.type)?.stored?.drawingOf;
+    if (of !== undefined) drawn.push(of(node.props));
+  }
+  return drawn.length === 0 ? "" : JSON.stringify(drawn);
 }
 
 /** What the render stage draws pages with, beyond the site and its components. */
@@ -120,6 +134,8 @@ export async function* renderStage(
   // After the page cache, whose pages keep their own warnings, so a build that draws none again
   // reports the same.
   const isNewLine = onceEach(warnings);
+  // The Header's and Footer's own, once: a page that hides one is drawn again with it all the same.
+  const shared = drawingsKey([...site.layout.header, ...site.layout.footer], library);
   const keptPages = new Map<string, RenderedRegions>();
   const rendered: DrawnPage[] = [];
   for (const [done, page] of pages.entries()) {
@@ -129,7 +145,15 @@ export async function* renderStage(
     const key =
       pageCache === undefined
         ? undefined
-        : sha256(`${sharedKey}\n${prefix}\n${JSON.stringify(page)}`);
+        : sha256(
+            [
+              sharedKey,
+              prefix,
+              JSON.stringify(page),
+              shared,
+              drawingsKey(page.doc.content, library),
+            ].join("\n"),
+          );
     const regions = (key === undefined ? undefined : pageCache?.get(key)) ?? render(page, prefix);
     if (key !== undefined) keptPages.set(key, regions);
     for (const warning of [...regions.warnings, ...warningsOf(page)]) {

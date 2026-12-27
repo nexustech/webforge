@@ -1,5 +1,6 @@
 import { createSite, type MediaId, type SiteDoc } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { OWN_CLASSES_MAX, siteLibrary } from "@webforge/site-components";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportChoices, ExportProgress } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
@@ -105,6 +106,10 @@ describe("exportFailure", () => {
 
   it("says nothing when the person cancels", () => {
     expect(exportFailure({ status: "canceled" }, bakery())).toBeNull();
+    const undrawn = { status: "failed", reason: "not-drawn", item: "Map", page: "About" } as const;
+    expect(exportFailure(undrawn, bakery())).toBe(
+      "Webforge couldn't draw “Map” on the page “About” just now, so nothing was changed on disk. Try again in a minute, or set it to Don't publish and export without it.",
+    );
   });
 
   it.each([
@@ -213,19 +218,26 @@ describe("exportReport", () => {
     ]);
   });
 
-  it("names a site's own component left out, by the name it was given (C1)", () => {
+  it.each([
+    ["item-untrusted", "you haven’t chosen to keep its code."],
+    ["item-nothing-shown", "it shows nothing with what’s in its fields."],
+    ["item-faulty", "its code has a mistake."],
+    ["item-loose-list-item", "its code has a list item that isn’t in a list."],
+    ["item-loose-table-part", "its code has a table row or cell that isn’t in a table."],
+    ["item-loose-in-table", "its code has something in a table that isn’t in a cell."],
+    ["item-too-many-classes", `its code has more than ${OWN_CLASSES_MAX} different classes.`],
+    ["item-newer", "it needs a newer version of Webforge."],
+  ] as const)("names a site's own component left out, with why: %s (C5)", (code, why) => {
     const report = exportReport(
       {
         ...exported,
-        warnings: [{ code: "item-not-ready", page: "index", detail: "Price card" }],
+        warnings: [{ code, page: "index", detail: "Price card" }],
         warningCount: 1,
       },
       bakery(),
     );
 
-    expect(report.issues).toEqual([
-      "On “Home”, “Price card” was left out: Webforge can’t put it in a website yet.",
-    ]);
+    expect(report.issues).toEqual([`On “Home”, “Price card” was left out: ${why}`]);
   });
 
   it.each([
@@ -242,14 +254,14 @@ describe("exportReport", () => {
       "In the Footer, an item this version of Webforge can’t show was left out.",
     ],
     [
-      "item-not-ready",
+      "item-untrusted",
       "header",
-      "In the Header, “Price card” was left out: Webforge can’t put it in a website yet.",
+      "In the Header, “Price card” was left out: you haven’t chosen to keep its code.",
     ],
     [
-      "item-not-ready",
+      "item-newer",
       "footer",
-      "In the Footer, “Price card” was left out: Webforge can’t put it in a website yet.",
+      "In the Footer, “Price card” was left out: it needs a newer version of Webforge.",
     ],
   ] as const)("says %s in the %s, naming no page (#2791)", (code, place, line) => {
     const report = exportReport(
@@ -311,6 +323,7 @@ describe("registerExportCommand", () => {
     const flow = {
       site: () => site,
       library: () => siteLibrary,
+      catalogue: () => CATALOGUE,
       advanced: () => false,
       exportSite: vi.fn(async (): Promise<ExportResult> => exported),
       cancel: vi.fn(async () => null),

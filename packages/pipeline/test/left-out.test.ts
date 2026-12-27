@@ -7,7 +7,12 @@ import type {
 } from "@webforge/model";
 import { pageId, siteToSnapshot } from "@webforge/model";
 import { testComponent, testNode, testSite } from "@webforge/model/testing";
-import { leftOutBy, siteLibrary, withStoredComponents } from "@webforge/site-components";
+import {
+  drawnForBuild,
+  leftOutBy,
+  siteLibrary,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { sampleSite } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -37,7 +42,8 @@ vi.mock("@webforge/site-components", async (original) => {
 });
 
 const OWN = testComponent("pricecard0000000", { label: "Price card", place: "section" });
-const library = withStoredComponents(siteLibrary, [OWN]);
+// Nothing drawn for it, as one that shows nothing with its values.
+const library = withStoredComponents(siteLibrary, [OWN], drawnForBuild({}));
 
 /** An item of each kind a build leaves out. */
 const KINDS = [
@@ -256,7 +262,7 @@ describe("a build's report (#2791)", () => {
     testNode(own, `${at}-own`),
     testNode("Image", `${at}-image`, { image: { mediaId: "deleted" } }),
   ];
-  const reported = new Set(["item-left-out", "item-not-ready", "missing-image"]);
+  const reported = new Set(["item-left-out", "item-nothing-shown", "missing-image"]);
   const linesOf = (built: BuiltSite) =>
     built.report.warnings.filter(({ code }) => reported.has(code));
   const pageOf = (path: string, more: Partial<SitePage> = {}) => ({
@@ -274,7 +280,7 @@ describe("a build's report (#2791)", () => {
   });
   const inPlace = (place: BuildWarning["place"]) => [
     { code: "item-left-out", page: "", place, detail: "" },
-    { code: "item-not-ready", page: "", place, detail: "Price card" },
+    { code: "item-nothing-shown", page: "", place, detail: "Price card" },
     { code: "missing-image", page: "", place, detail: "deleted" },
   ];
 
@@ -298,7 +304,7 @@ describe("a build's report (#2791)", () => {
         ...inPlace("header"),
         ...inPlace("footer"),
         { code: "item-left-out", page: "contact", detail: "" },
-        { code: "item-not-ready", page: "contact", detail: "Price card" },
+        { code: "item-nothing-shown", page: "contact", detail: "Price card" },
         { code: "missing-image", page: "contact", detail: "deleted" },
       ];
 

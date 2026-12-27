@@ -296,7 +296,7 @@ describe("what Puck marks only while a drag goes on (A20)", () => {
 });
 
 describe("the canvas's every second section (2.13d, A19)", () => {
-  it("is every second section a visitor sees, in Puck's wrappers, the hidden ones and the site's own components left out", async () => {
+  it("is every second section a visitor sees, in Puck's wrappers, as a build has them: none hidden, nor one of the site's own with nothing to show", async () => {
     const bands: ComponentLibrary = {
       components: {
         Band: {
@@ -345,7 +345,8 @@ describe("the canvas's every second section (2.13d, A19)", () => {
     const drawing = { html: "<p>Drawn</p>" };
     await act(async () => engine.setDrawings(() => drawing));
     expect(element.querySelector("section.wf-own")?.textContent).toBe("Drawn");
-    expect(striped()).toEqual(["c", "e"]);
+    // Drawn, it's a section of the page's as the others are (C5, #2163).
+    expect(striped()).toEqual(["Drawn", "d"]);
     engine.destroy();
     await settle();
     element.remove();

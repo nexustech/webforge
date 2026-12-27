@@ -15,6 +15,7 @@ import { createCanvasStyles } from "./canvas-css.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
 import { COMPONENT_COMPILER, createComponentCompiler } from "./component-compiler.js";
+import { componentViewFeature } from "./component-view/component-view-feature.js";
 import { createKeychainCredentialStore } from "./credential-store.js";
 import { createNativeDialogs } from "./dialogs.js";
 import { createFlushOnClose } from "./flush-on-close.js";
@@ -197,6 +198,27 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   // Every worker's crash becomes a local report (R3).
   const forkWorker = (serviceName: string) =>
     crashReports.watchWorker(electron.utilityProcess.fork(exportWorkerScript, [], { serviceName }));
+  // The site's own components are compiled in a process of their own (6.22), started by the first
+  // one that needs it: the hidden view that draws them will ask (C3, #2161).
+  const componentCompiler = createComponentCompiler(
+    () =>
+      electron.utilityProcess.fork(componentCompilerScript, [], {
+        serviceName: COMPONENT_COMPILER,
+      }),
+    (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
+  );
+  // And drawn, in a hidden view (6.23), which goes with the site and with the window: for the
+  // canvas, and for what is built of the site (C5, #2163).
+  const componentView = componentViewFeature({
+    electron,
+    session: projectSession,
+    window: () => lifecycle.mainWindow(),
+    trust: codeTrust,
+    compiler: componentCompiler,
+    mayStart: () => !lifecycle.quitting && lifecycle.mainWindow() !== undefined,
+    pageScript: join(parts.dir, "../preload/component-view.cjs"),
+    reportCrash: (exitCode) => crashReports.reportWorkerExit("component-view", exitCode),
+  });
   // The site's preview, export and publishing (#985).
   const output = siteOutput({
     session: projectSession,
@@ -210,6 +232,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     mainWindow: () => lifecycle.mainWindow(),
     versionsKept,
     flush: requestFlush,
+    drawOwn: componentView.draw,
   });
   // The canvas compiles its site CSS, and lists the classes the site supports (#276), in one
   // long-lived worker (1.12), started when first needed, or as the window opens with a site (#894).
@@ -217,15 +240,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     () => forkWorker("Webforge canvas styles"),
     undefined,
     fonts.downloadedFamiliesOf,
-  );
-  // The site's own components are compiled in a process of their own (6.22), started by the first
-  // one that needs it: the hidden view that draws them will ask (C3, #2161).
-  const componentCompiler = createComponentCompiler(
-    () =>
-      electron.utilityProcess.fork(componentCompilerScript, [], {
-        serviceName: COMPONENT_COMPILER,
-      }),
-    (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
   );
   // Webforge's own updates (0.5a), started once the window has opened, in a build that has them.
   const updates = createUpdates({
@@ -277,7 +291,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     output,
     canvasStyles,
     componentCompiler,
-    componentViewScript: join(parts.dir, "../preload/component-view.cjs"),
+    componentView,
     pictures: pictures.feature,
     updates,
     ai,

@@ -9,6 +9,7 @@ import type { Area, WindowContext } from "../editor/areas.js";
 import { textSessionOpen } from "../editor/editor-session.js";
 import {
   OnNetlify,
+  OwnDrawings,
   PublishedYear,
   SiteCheckIgnored,
   SiteWide,
@@ -38,7 +39,15 @@ type Asking = { readonly asked: MediaAsk; readonly answer: (addFiles: boolean) =
  */
 export const aiRequestsArea: Area<WindowContext> = {
   id: "aiRequests",
-  uses: [PublishedYear, OnNetlify, TrustedCode, SiteCheckIgnored, VersionHistory, SiteWide],
+  uses: [
+    OwnDrawings,
+    PublishedYear,
+    OnNetlify,
+    TrustedCode,
+    SiteCheckIgnored,
+    VersionHistory,
+    SiteWide,
+  ],
   register: ({ api, session, preferences, commands, windowDialogs, use }) => {
     const siteWide = use(SiteWide);
     const publishedYear = use(PublishedYear);
@@ -75,7 +84,8 @@ export const aiRequestsArea: Area<WindowContext> = {
       site: (stage) =>
         (stage === undefined ? undefined : stages.site(stage)) ??
         session.history.document.getState(),
-      catalogue: host.catalogue,
+      // What a build leaves out is what the panel and a publish say it is (#2163).
+      catalogue: use(OwnDrawings).catalogue,
       allowListConfirmed: () => codeTrust.allowListConfirmed.getState(),
       onNetlify: () => onNetlify.getState(),
       ignored: () => siteCheckIgnored.initial,

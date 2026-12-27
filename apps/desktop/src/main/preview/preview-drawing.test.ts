@@ -5,7 +5,7 @@ import { fakeWorker } from "../fake-worker.test-helper.js";
 import { siteContent } from "../site/site-content.test-helper.js";
 import { fakePreview, fakePreviewServer, SITE_A } from "./preview.test-helper.js";
 import { createPreviewBuilder } from "./preview-builder.js";
-import type { PreviewDeps } from "./preview-deps.js";
+import { NotDrawnError, type PreviewDeps } from "./preview-deps.js";
 import { createDrawing, type DrawingHooks } from "./preview-drawing.js";
 
 const MINUTE = 60_000;
@@ -428,6 +428,25 @@ describe("createDrawing (5.22, #2511)", () => {
     expect(await dropped).toEqual({});
     expect(deps.startBuilder).not.toHaveBeenCalled();
     expect(builder.request).not.toHaveBeenCalled();
+  });
+
+  it("saves no page that lacks an item that couldn't be drawn, naming it, but takes a picture (C5)", async () => {
+    const problem = { code: "not-drawn", item: "Price card", page: "Home" } as const;
+    const { drawing, builder, finish } = drawingOf({
+      jobFor: async (snapshot, _sources, { goesOn }) => {
+        if (!goesOn) throw new NotDrawnError(problem);
+        return { type: "preview", snapshot, fonts: [], families: [] };
+      },
+    });
+    const site = siteContent("Bakery");
+    expect(await drawing.render(SITE_A, site, "index.html", vi.fn())).toEqual({ problem });
+    expect(builder.request).not.toHaveBeenCalled();
+
+    const draw = async (url: string) => url;
+    const picture = drawing.render(SITE_A, site, "index.html", draw, { forPicture: true });
+    await vi.waitFor(() => expect(builder.request).toHaveBeenCalled());
+    finish(BUILT);
+    expect((await picture).drawn).toMatch(/index\.html$/);
   });
 
   it("builds nothing for a drawing given up while its preview starts (#2129)", async () => {

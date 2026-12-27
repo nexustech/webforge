@@ -70,9 +70,9 @@ function opened() {
   const opening = createOpening(
     {
       ...fake.deps,
-      jobFor: async (snapshot) => {
+      jobFor: async (...asked) => {
         await reading;
-        return fake.deps.jobFor(snapshot);
+        return fake.deps.jobFor(...asked);
       },
       startServer: () => {
         server = createPreviewServer();
