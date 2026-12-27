@@ -11,7 +11,8 @@ let page: Page;
 // The fixture's window (test.ts), its app launched and closed for each test, the canvas waited for.
 test.beforeEach(async ({ page: window }) => {
   page = window;
-  await expect(canvas().locator(".site-heading")).toBeVisible();
+  // An element's, or a section's title: whatever the test's site has.
+  await expect(canvas().getByRole("heading").first()).toBeVisible();
 });
 
 const canvas = () => editor(page).canvas;
