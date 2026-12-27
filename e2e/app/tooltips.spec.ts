@@ -105,7 +105,8 @@ for (const { name, ...size } of [
     await hoverUntilShown(notSaved, tooltip(), left);
     const box = await page.locator('[data-slot="tooltip-content"]').boundingBox();
     if (box === null) throw new Error("no tooltip drawn");
-    expect(box.width).toBeLessThanOrEqual(TOOLTIP_WIDEST);
+    // Rounded: at 125% it's drawn a hair over (252.00002 px, on macOS).
+    expect(Math.round(box.width)).toBeLessThanOrEqual(TOOLTIP_WIDEST);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(inner.width);
     // Off it, near the window's foot: wrapped, it covers the top of the left panels. Then on away
