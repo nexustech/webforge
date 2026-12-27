@@ -21,6 +21,7 @@ import {
 import {
   pngHeader,
   testComponent,
+  testNode,
   withOrientation,
   withPngOrientation,
 } from "@webforge/model/testing";
@@ -1131,6 +1132,33 @@ describe("buildSite: checks (X5)", () => {
     expect(result.report.warnings).toContainEqual(
       expect.objectContaining({ code: "missing-image", page: "index" }),
     );
+  });
+
+  it("names a deleted picture that was all a component showed, on its page or in the Footer (#2163)", async () => {
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      fields: { photo: { kind: "media", label: "Picture" } },
+      defaults: {},
+    });
+    const empty = drawnForBuild({ [ownDrawingKey(card, {})]: { html: "<p></p>" } }, () => false);
+    const library = withStoredComponents(siteLibrary, [card], empty);
+    const node = (id: string) =>
+      testNode(card.type, id, { photo: { mediaId: "gone", alt: "Our shop" } });
+    const site = siteWith([node("a"), node("b")]);
+
+    const { report } = await buildSite(
+      { ...site, layout: { ...site.layout, footer: [node("c")] } },
+      library,
+      resources,
+    );
+
+    const said = report.warnings.filter(({ code }) => /^(item|missing-image)/.test(code));
+    expect(said).toEqual([
+      { code: "item-nothing-shown", page: "index", detail: "Price card" },
+      { code: "missing-image", page: "index", detail: "gone" },
+      { code: "item-nothing-shown", page: "", place: "footer", detail: "Price card" },
+      { code: "missing-image", page: "", place: "footer", detail: "gone" },
+    ]);
   });
 
   it(

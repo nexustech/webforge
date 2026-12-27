@@ -75,6 +75,7 @@ export {
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
   componentDescriptorSchema,
+  gonePictures,
   isStoredComponentType,
   type OwnDrawing,
   type OwnDrawingProblem,
