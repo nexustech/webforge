@@ -13,8 +13,8 @@ const failed = (reason: DrawFailure): DrawResult => ({ status: "failed", reason 
 
 /** What a compile without an answer is to who asked: the source's doing, or Webforge's own. */
 const COMPILE_FAILURES = {
-  timeout: "compile",
-  memory: "compile",
+  timeout: "failing",
+  memory: "failing",
   start: "start",
   worker: "unknown",
 } as const satisfies Record<
@@ -35,12 +35,14 @@ export type ComponentDrawingDeps = SharedViewDeps & {
 export type ComponentDrawing = {
   /**
    * Draws `component`, of the site `projectId`, with `props`, a placed element's, or gives what it
-   * drew with the same before. Never rejects.
+   * drew with the same before. `afresh`, one that failed is compiled in a new process and drawn alone
+   * in a new view, whatever is known. Never rejects.
    */
   draw(
     projectId: string,
     component: DrawnComponent,
     props: Readonly<Record<string, unknown>>,
+    options?: { readonly afresh?: boolean },
   ): Promise<DrawResult>;
   /**
    * Ends the view, every draw asked for so far answered `closed`: the editor's window has gone. What
@@ -88,21 +90,28 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
     module: string,
     key: string,
     asker: typeof site,
+    afresh: boolean,
   ): Promise<DrawResult> => {
-    const compiled = await deps.compiler.compile(source);
+    const compiled = await deps.compiler.compile(source, { afresh });
     // The compiler stops with the site, whatever it says of a source it had then.
     if (asker !== site) return failed("closed");
     if (compiled.type === "component-refused") return failed("compile");
     if (compiled.type === "component-failed") {
       return failed(compiled.again ? "stopped" : COMPILE_FAILURES[compiled.reason]);
     }
-    const answer = await asker.view.draw({ module, code: compiled.code, values, descriptor });
+    const answer = await asker.view.draw({
+      module,
+      code: compiled.code,
+      values,
+      descriptor,
+      afresh,
+    });
     asker.kept.set(key, answer);
     return resultOf(answer);
   };
 
   return {
-    async draw(projectId, component, props) {
+    async draw(projectId, component, props, { afresh = false } = {}) {
       const asker = site;
       const { source, contract, descriptor } = component;
       try {
@@ -120,15 +129,17 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
       const values = drawnValues(descriptor, props);
       const key = sha256(JSON.stringify([source, contract, descriptor, values]));
       const module = sha256(source);
-      if (asker.view.marked(module)) return failed("failing");
+      if (!afresh && asker.view.marked(module)) return failed("failing");
       const kept = asker.kept.get(key);
-      if (kept?.holds()) return resultOf(kept);
-      const known = asker.underWay.get(key);
+      if (kept?.holds() && !(afresh && kept.status === "failed")) return resultOf(kept);
+      // One asked for afresh isn't the one under way, which may be the try that fails.
+      const asking = afresh ? `${key} afresh` : key;
+      const known = asker.underWay.get(asking);
       if (known !== undefined) return known;
-      const result = drawNew(component, values, module, key, asker).finally(() =>
-        asker.underWay.delete(key),
+      const result = drawNew(component, values, module, key, asker, afresh).finally(() =>
+        asker.underWay.delete(asking),
       );
-      asker.underWay.set(key, result);
+      asker.underWay.set(asking, result);
       return result;
     },
     // Each is first a new `site`, which every draw that compiles then finds is no longer its own.

@@ -29,7 +29,7 @@ export const exportSite = {
   "export.webAddress.dontAsk": "Don't ask again for this site",
   "export.working": "Exporting…",
   // A build's stages, under an export's, a publish's and a saved page's own title.
-  "build.progress.components": "Drawing your site's own sections ({done} of {total})",
+  "build.progress.components": "Drawing items made for your site ({done} of {total})",
   "build.progress.images": "Preparing image {done} of {total}",
   "build.progress.pages": "Getting page {done} of {total} ready",
   "build.progress.styles": "Getting the styles ready",
@@ -118,9 +118,13 @@ export const exportSite = {
     "That folder already contains other files. Choose an empty folder or a previous export.",
   "export.failed.buildFailed":
     "Something went wrong preparing your site, so nothing was changed on disk. Try again, and if it happens again, report it from Help › Report a Problem.",
-  // One of the site's own components couldn't be drawn just then, twice over (C5, #2163).
-  "export.failed.notDrawn":
-    "{appName} couldn’t draw one of your site’s own sections just now, so nothing was changed on disk. Export again.",
+  // One of the site's own components couldn't be drawn just then, twice over (C5, #2163), as a
+  // publish and a page being saved say it too; `{where}` is where it is (build.where).
+  "export.failed.not-drawn":
+    "{appName} couldn't draw “{item}” {where} just now, so nothing was changed on disk. Try again in a minute, or set it to Don't publish and export without it.",
+  "build.where.page": "on the page “{page}”",
+  "build.where.header": "in the Header",
+  "build.where.footer": "in the Footer",
   "export.failed.writeFailed":
     "Your site couldn't be saved there. Choose another folder, or free some space on the disk, then try again.",
   "export.failed.tooLarge": "Your site is too large for a ZIP file. Export it to a folder instead.",

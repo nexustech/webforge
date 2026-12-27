@@ -17,7 +17,7 @@ import {
   runWithProgress,
 } from "../editor/build-flow.js";
 import type { CodeDecision } from "../editor/code-trust.js";
-import { namedInFailure } from "../editor/image-file-name.js";
+import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 
 /** What a publish has reached, under the toast's "Publishing…"; counts start from 1. */
@@ -77,6 +77,10 @@ export function publishFailure(
     case "failed":
     case "unknown":
       return stageFailure(reached);
+    case "not-drawn":
+      return version
+        ? t("publish.republish.failed.not-drawn", namedNotDrawn(result))
+        : t("publish.failed.not-drawn", namedNotDrawn(result));
     case "reserved-name":
     case "unreadable-image":
     case "image-too-tall":

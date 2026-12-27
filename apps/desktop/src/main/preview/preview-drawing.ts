@@ -1,13 +1,13 @@
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../../shared/ipc/preview.js";
 import type { BuildProgress, SiteContent } from "../../shared/ipc/site.js";
-import type { NamedBuildFailure } from "../../shared/what-to-fix.js";
+import type { NamedBuildFailure, NotDrawn } from "../../shared/what-to-fix.js";
 import { snapshotOf } from "../export/export-ipc.js";
 import { createTurns } from "../in-turn.js";
 import { log, logFailure } from "../log.js";
 import { startTimeLimit } from "../time-limit.js";
 import { unlessStopped } from "../unless-stopped.js";
-import { isCurrent, type PreviewDeps, pageUrl } from "./preview-deps.js";
+import { isCurrent, NotDrawnError, type PreviewDeps, pageUrl } from "./preview-deps.js";
 import { CAPTURE_PATH, type PreviewServer } from "./preview-server.js";
 
 /**
@@ -34,7 +34,7 @@ export type DrawingHooks = {
  * What drawing a page gave: `drawn`, or, when it couldn't be, the `problem` that stopped its build
  * if it names what the person can fix (#2859), else neither.
  */
-export type Drawn<T> = { readonly drawn?: T; readonly problem?: NamedBuildFailure };
+export type Drawn<T> = { readonly drawn?: T; readonly problem?: NamedBuildFailure | NotDrawn };
 
 /**
  * Draws the page at `url`. `signal` aborts when it's given up on: the next drawing may start then,
@@ -66,6 +66,11 @@ export type RenderOptions = {
 export type BuildOnceOptions = {
   /** A build for a picture of one page alone (#2129). */
   readonly pictureOnly?: PreviewJob["pictureOnly"];
+  /**
+   * Whether it's built without one of the site's own components that couldn't be drawn just then
+   * (C5), as a preview is; else it rejects with a `NotDrawnError`.
+   */
+  readonly goesOn: boolean;
   /** Told as the build is asked for: from here its builder's own limit holds (#2849). */
   readonly building?: (() => void) | undefined;
   /** Told each step of the build, which is then asked for every one (`everyStep`, #2909). */
@@ -82,10 +87,10 @@ export async function buildOnce(
   sessionId: string,
   site: SiteContent,
   stopped: AbortSignal,
-  { pictureOnly, building, onProgress }: BuildOnceOptions = {},
+  { goesOn, pictureOnly, building, onProgress }: BuildOnceOptions,
 ): Promise<PreviewOutcome | undefined> {
   const made = await unlessStopped(
-    deps.jobFor(snapshotOf(site), site.sources ?? {}, { signal: stopped, onProgress }),
+    deps.jobFor(snapshotOf(site), site.sources ?? {}, { signal: stopped, onProgress, goesOn }),
     stopped,
   );
   // Stopped while the job was made: an abort's listener added from here on would never be called.
@@ -164,8 +169,9 @@ export function createDrawing(
           ended,
           forPicture
             ? // The page alone, by its path in the build (`about/team` for `about/team.html`).
-              { pictureOnly: { page: page.slice(0, -".html".length) } }
-            : { building: time.stop, onProgress },
+              { goesOn: true, pictureOnly: { page: page.slice(0, -".html".length) } }
+            : // The person keeps the file, so it mustn't lack a section without saying so.
+              { goesOn: false, building: time.stop, onProgress },
         );
         if (!forPicture) time.restart();
         if (built?.type !== "previewed") {
@@ -189,6 +195,7 @@ export function createDrawing(
         await putAway(started);
       }
     } catch (error) {
+      if (error instanceof NotDrawnError) return { problem: error.problem };
       logFailure("Webforge could not draw a page", error);
       return {};
     } finally {

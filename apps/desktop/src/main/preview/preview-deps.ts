@@ -2,6 +2,7 @@ import type { SiteSnapshot } from "@webforge/model";
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../../shared/ipc/preview.js";
 import type { BuildProgress } from "../../shared/ipc/site.js";
+import type { NotDrawn } from "../../shared/what-to-fix.js";
 import type { DrawOptions, OwnSources } from "../component-view/site-drawings.js";
 import type { SessionSite } from "../session-site.js";
 import type { PreviewBuilder } from "./preview-builder.js";
@@ -30,12 +31,13 @@ export type PreviewDeps = {
   readonly site: (sessionId: string) => PreviewSite;
   /**
    * The build job for `snapshot`: its fonts read and checked here, as an export's (2.2), and its own
-   * components drawn from `sources` (C5, #2163), until `signal` gives that up.
+   * components drawn from `sources` (C5, #2163), until `signal` gives that up. Rejects with a
+   * {@link NotDrawnError} for one that couldn't be drawn just then, unless it `goesOn`.
    */
   readonly jobFor: (
     snapshot: SiteSnapshot,
     sources: OwnSources,
-    options?: Omit<DrawOptions, "draw" | "goesOn">,
+    options: Omit<DrawOptions, "draw">,
   ) => Promise<PreviewJob>;
   /** Opens `url`, the preview's own address, in the default browser; whether it could. */
   readonly openInBrowser: (url: string) => Promise<boolean>;
@@ -53,6 +55,14 @@ export type PreviewDeps = {
    */
   readonly renderMs?: number | undefined;
 };
+
+/** One of the site's own components couldn't be drawn, in a build that has to have them all (C5). */
+export class NotDrawnError extends Error {
+  constructor(readonly problem: NotDrawn) {
+    super("not-drawn");
+    this.name = "NotDrawnError";
+  }
+}
 
 /** Whether opening `sessionId` is still the open site's: else a call for it changes nothing. */
 export const isCurrent = (deps: Pick<PreviewDeps, "site">, sessionId: string) =>

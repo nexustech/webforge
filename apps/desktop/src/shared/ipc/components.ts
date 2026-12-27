@@ -25,14 +25,15 @@ const drawResultSchema = z.discriminatedUnion("status", [
     "newer",
     // What its source says of itself isn't what the site keeps of it, or isn't allowed.
     "definition",
-    // Its source was refused, or ran out of time or memory twice.
+    // Its source was refused.
     "compile",
     ...VIEW_FAILURES,
     // Its view was ended for something that isn't known to be its doing, or its source ran out of
     // time or memory for the first time, as on a slow computer: worth asking again.
     "stopped",
-    // It hung, crashed or broke a view that has held no other, or filled its memory: it isn't drawn
-    // again until its source changes or its site closes.
+    // It hung, crashed or broke a view that has held no other, or filled its memory, or its source
+    // ran out of time or memory twice as it compiled: it isn't drawn again until its source changes,
+    // its site closes, or an export or a publish gives it one more try.
     "failing",
     // The compiler or the view couldn't start: worth asking again a minute later.
     "start",

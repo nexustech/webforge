@@ -257,6 +257,8 @@ export const publish = {
     "This version can't be published: the image “{image}” is larger than 50 megapixels, or its file is damaged. Restore the version, replace the image in Media, then publish your site.",
   "publish.republish.failed.reserved-name":
     "This version can't be published: Windows keeps the name of the page “{page}”, or its folder's, for itself. Restore the version, rename the page in the Pages panel, then publish your site.",
+  "publish.republish.failed.not-drawn":
+    "{appName} couldn't draw “{item}” {where} just now, so this version wasn't published. Try again in a minute, or restore the version, set the item to Don't publish, then publish your site.",
   // Your site is live: where, what the live check found, and Open and Copy Link.
   "publish.live.title": "Your Site Is Live",
   "publish.live.at": "Visitors can see it at {url}.",
@@ -315,7 +317,7 @@ export const publish = {
   "publish.failed.build-failed":
     "Something went wrong preparing your site, so nothing was sent. Try again, and if it happens again, report it from Help › Report a Problem.",
   "publish.failed.not-drawn":
-    "{appName} couldn’t draw one of your site’s own sections just now, so nothing was sent. Publish again.",
+    "{appName} couldn't draw “{item}” {where} just now, so nothing was sent. Try again in a minute, or set it to Don't publish and publish without it.",
   "publish.failed.reserved-name":
     "The page “{page}” can't be published: Windows keeps its name, or its folder's, for itself. Rename it in the Pages panel and publish again.",
   "publish.failed.unreadable-image":

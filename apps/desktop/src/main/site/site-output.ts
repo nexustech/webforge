@@ -16,6 +16,7 @@ import { firstUse } from "../first-use.js";
 import { hasAddress, phoneAddressFor } from "../network-address.js";
 import type { PageCapture } from "../preview/page-capture.js";
 import { createPreviewBuilder } from "../preview/preview-builder.js";
+import { NotDrawnError } from "../preview/preview-deps.js";
 import {
   createPreview,
   type Preview,
@@ -73,15 +74,15 @@ export function siteOutput(deps: SiteOutputDeps) {
   // The site's own components are drawn here, before a build's worker starts on it (C5, #2163).
   const drawOwn: DrawForBuild = async (site, sources, options) => {
     if (Object.keys(site.components ?? {}).length === 0) return { status: "drawn" };
+    // Read once: another site opened since is no site of this build's.
+    const projectId = session.projectId();
     const { drawOwnComponents } = await import("../component-view/site-drawings.js");
     return drawOwnComponents(site, sources, {
       ...options,
-      draw: async (component, props) => {
-        const projectId = session.projectId();
-        return projectId === undefined
+      draw: async (component, props, how) =>
+        projectId === undefined || session.projectId() !== projectId
           ? { status: "failed", reason: "no-site" }
-          : deps.drawOwn(projectId, component, props);
-      },
+          : deps.drawOwn(projectId, component, props, how),
     });
   };
   // Its builds in a worker of their own while a preview is open, so an export never waits behind
@@ -98,8 +99,9 @@ export function siteOutput(deps: SiteOutputDeps) {
     site: (sessionId) => session.forSession(sessionId),
     jobFor: async (sent, sources, options) => {
       const trusted = await trustedOnly(sent);
-      // Stopped, or without one that can't be drawn just now, it changes nothing that's live.
-      const drawn = await drawOwn(trusted, sources, { ...options, goesOn: true });
+      const drawn = await drawOwn(trusted, sources, options);
+      if (drawn.status === "not-drawn") throw new NotDrawnError(drawn.problem);
+      // None once it's stopped, when nothing is made of the job.
       const drawings = drawn.status === "drawn" ? drawn.drawings : {};
       const snapshot = { ...trusted, drawings };
       return { type: "preview", snapshot, ...(await fonts.previewFontsOf(snapshot.theme)) };

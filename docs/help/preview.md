@@ -54,6 +54,7 @@ To show someone a page before it's published, choose **File › Save Page as Ima
 - **A large site can take a few minutes.** {appName} shows how far it has come, and you can go on editing meanwhile. Click **Cancel** to stop it: nothing is saved.
 - If an image that's too tall or damaged stops the page being saved, {appName} names it and says what to do. See [On your website](media.md#on-your-website).
 - If drawing the page stalls, {appName} tries once more by itself. If a PDF still can't be made, it says so: try again, or save the page as an image instead.
+- If {appName} can't draw a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) just then, nothing is saved, and the message names it and says what to do.
 
 ## If {appName} asks about code
 

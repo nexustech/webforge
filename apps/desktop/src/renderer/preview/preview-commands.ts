@@ -18,7 +18,7 @@ import type { CodeDecision } from "../editor/code-trust.js";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
-import { namedInFailure } from "../editor/image-file-name.js";
+import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import { showElement } from "../editor/show-element.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
@@ -118,6 +118,8 @@ function savedWords(
       return t("preview.save.writeFailed");
     case "draw":
       return kind === "pdf" ? t("preview.save.pdfFailed") : t("preview.save.drawFailed");
+    case "not-drawn":
+      return t("preview.save.not-drawn", namedNotDrawn(result));
     case "reserved-name":
     case "unreadable-image":
     case "image-too-tall":

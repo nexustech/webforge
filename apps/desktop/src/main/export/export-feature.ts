@@ -25,9 +25,6 @@ export type ExportFeatureDeps = Pick<ExportDeps, "dialogs" | "sendProgress" | "s
   readonly exists?: (path: string) => boolean;
 };
 
-/** One of the site's own components couldn't be drawn: nothing is written (ADR 0028 point 4). */
-const NOT_DRAWN = { type: "failed", code: "not-drawn", detail: "component" } as const;
-
 /**
  * Opens an export from disk (3.1): a folder's home page in the browser, a ZIP in the file manager,
  * or `missing` when it was moved or deleted.
@@ -87,7 +84,10 @@ export function createExportFeature(
     const trusted = await deps.snapshotFor(sent);
     const drawn = await deps.drawOwn(trusted, sources, { signal, onProgress });
     if (drawn.status === "cancelled") return { type: "cancelled" };
-    if (drawn.status === "not-drawn") return NOT_DRAWN;
+    // Nothing is written (ADR 0028 point 4).
+    if (drawn.status === "not-drawn") {
+      return { type: "failed", detail: "component", ...drawn.problem };
+    }
     const snapshot = { ...trusted, drawings: drawn.drawings };
     return exports.run(
       { type: "export", snapshot, ...target, ...(await deps.fontsOf(snapshot.theme)) },

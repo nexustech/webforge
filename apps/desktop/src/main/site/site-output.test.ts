@@ -95,13 +95,13 @@ describe("the site's own components in what is built (C5, #2163)", () => {
     const made = { postMessage: (m: unknown) => posted.push(m), on: () => made, kill: () => true };
     return made as unknown as ReturnType<SiteOutputDeps["forkWorker"]>;
   };
-  const setUpBuild = (drawOwn: SiteOutputDeps["drawOwn"]) => {
+  const setUpBuild = (drawOwn: SiteOutputDeps["drawOwn"], projectId = () => "project") => {
     const posted: unknown[] = [];
     const { output } = setUp({
       drawOwn,
       forkWorker: () => worker(posted),
       session: {
-        projectId: () => "project",
+        projectId,
         forSession: () => ({
           staleReason: () => undefined,
           readMedia: async () => undefined,
@@ -140,6 +140,7 @@ describe("the site's own components in what is built (C5, #2163)", () => {
       "project",
       expect.objectContaining({ source: "card()" }),
       expect.objectContaining({ text: "Cakes" }),
+      { afresh: false },
     );
   });
 
@@ -152,7 +153,46 @@ describe("the site's own components in what is built (C5, #2163)", () => {
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ job: built });
     expect(JSON.stringify(posted)).not.toContain("forged");
+    expect(drawOwn).toHaveBeenCalled();
+  });
+
+  /** Main's draw, which can't draw just then: the third of its answers' options is `afresh`. */
+  const cannot = () =>
+    vi.fn<SiteOutputDeps["drawOwn"]>(async () => ({ status: "failed", reason: "start" }));
+
+  it("previews without one that can't be drawn just then, and tries nothing afresh", async () => {
+    const drawOwn = cannot();
+    const { posted, fake } = setUpBuild(drawOwn);
+
+    void fake.invoke(previewChannels.open, SESSION, sent(), "index.html");
+
+    await vi.waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({ job: { snapshot: { drawings: {} } } });
+    expect(drawOwn.mock.calls.map(([, , , how]) => how?.afresh)).toEqual([false, false]);
+  });
+
+  it("draws nothing for a site that another replaced as it was drawn", async () => {
+    let open = "project";
+    const drawOwn = vi.fn<SiteOutputDeps["drawOwn"]>(async () => {
+      open = "another";
+      return { status: "drawn", html: "<p>Cakes</p>" };
+    });
+    const { posted, fake } = setUpBuild(drawOwn, () => open);
+
+    const result = await fake.invoke(
+      siteChannels.export,
+      SESSION,
+      {
+        ...sent(),
+        choices: { format: "folder", minify: false, developerFiles: false, askWebAddress: true },
+        output: { minify: false, developerFiles: false },
+      },
+      "44444444-4444-4444-8444-444444444444",
+    );
+
+    expect(result).toEqual({ status: "canceled" });
     expect(drawOwn).toHaveBeenCalledOnce();
+    expect(posted).toEqual([]);
   });
 });
 

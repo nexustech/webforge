@@ -146,8 +146,8 @@ describe("createComponentDrawing (6.23)", () => {
   });
 
   it.each([
-    ["timeout", "compile"],
-    ["memory", "compile"],
+    ["timeout", "failing"],
+    ["memory", "failing"],
     ["start", "start"],
     ["worker", "unknown"],
   ] as const)("answers a compile that failed for %s with %s", async (reason, answer) => {
@@ -254,6 +254,27 @@ describe("createComponentDrawing (6.23)", () => {
     await vi.advanceTimersByTimeAsync(1_000);
     await drawing.draw(SITE, card, {});
     expect(views).toHaveLength(2);
+  });
+
+  it("tries what failed again when asked for afresh, and starts a view whatever the limit", async () => {
+    let end: ViewEnd | undefined = "start";
+    const { drawing, views, compile } = setUp({
+      draw: () =>
+        end === undefined ? { status: "drawn", html: "ok", descriptor } : { status: "lost", end },
+    });
+    const afresh = { afresh: true };
+    expect(await drawing.draw(SITE, card, {})).toEqual(failed("start"));
+    expect(await drawing.draw(SITE, card, {}, afresh)).toEqual(failed("start"));
+    expect(views).toHaveLength(2);
+    expect(compile).toHaveBeenLastCalledWith("card", afresh);
+    end = "timeout";
+    expect(await drawing.draw(SITE, card, {}, afresh)).toEqual(failed("failing"));
+    end = undefined;
+    expect(await drawing.draw(SITE, card, {})).toEqual(failed("failing"));
+    expect(await drawing.draw(SITE, card, {}, afresh)).toEqual(html("ok"));
+    // One that drew is given as it was: nothing of it failed.
+    expect(await drawing.draw(SITE, card, {}, afresh)).toEqual(html("ok"));
+    expect(views).toHaveLength(4);
   });
 
   it("ends the view after two minutes without a draw", async () => {
