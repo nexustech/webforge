@@ -97,19 +97,22 @@ export const classNames = (classes: string): string[] =>
   classes.split(/\s+/).filter((name) => name !== "");
 
 /**
- * `groups` as an item whose own markup has the classes `drawn` shows them: without those its place
- * left out (`byPlace`), and one for each control.
+ * `groups` as `html`, the item they're set on, shows them: one for each control, without those its
+ * place left out (`byPlace`). Those are looked for on the element with the control's own classes, as
+ * another item inside may have them too; it's the item's own but for an Icon's, inside its row.
  */
-export function groupsDrawn(
-  groups: readonly ClassGroup[],
-  drawn: ReadonlySet<string>,
-): readonly ClassGroup[] {
+export function groupsDrawn(groups: readonly ClassGroup[], html: string): readonly ClassGroup[] {
+  const elements = (html.match(/<[a-zA-Z][^>]*>/g) ?? []).map((tag) => new Set(classesOfHtml(tag)));
+  const wears = (element: ReadonlySet<string>, classes: string) =>
+    classNames(classes).every((name) => element.has(name));
   const byField = new Map<string, ClassGroup>();
   for (const group of groups) {
-    if (group.byPlace === true && !classNames(group.classes).every((name) => drawn.has(name))) {
-      continue;
-    }
     const before = byField.get(group.field);
+    if (group.byPlace === true) {
+      const own = groups.find((each) => each.field === group.field && each.byPlace !== true);
+      const element = elements.find((each) => own !== undefined && wears(each, own.classes));
+      if (element === undefined || !wears(element, group.classes)) continue;
+    }
     byField.set(
       group.field,
       before === undefined ? group : { ...before, classes: `${before.classes} ${group.classes}` },

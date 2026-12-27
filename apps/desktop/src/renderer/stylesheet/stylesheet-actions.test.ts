@@ -18,13 +18,14 @@ const heading = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
   props: { id, text: "Opening times", ...props },
 });
 
-/** A session on a site whose home page has `nodes`, with `css` as its stylesheet. */
-function setUp(nodes: NodeDoc[], css = "") {
+/** A session on a site whose home page has `nodes`, with `css` as its stylesheet and its theme's `looks`. */
+function setUp(nodes: NodeDoc[], css = "", looks: SiteDoc["theme"]["looks"] = undefined) {
   const site: SiteDoc = structuredClone(starterSite());
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("No home page");
   home.doc.content = nodes;
   site.code.css = css;
+  if (looks !== undefined) site.theme = { ...site.theme, looks };
   const session = sessionWith(site);
   const labels = () => session.history.entries().map((entry) => entry.label);
   const node = (id: string) =>
@@ -241,7 +242,7 @@ describe("moveLookToCss (CT-8)", () => {
         const html = renderNodesToHtml(
           [place.node],
           siteLibrary,
-          EDITOR_RENDER_CONTEXT,
+          { ...EDITOR_RENDER_CONTEXT, looks: snapshot.theme.looks ?? {} },
           heldBy === undefined ? {} : { heldBy },
         );
         return { status: "html", html };
@@ -266,8 +267,10 @@ describe("moveLookToCss (CT-8)", () => {
       },
     });
     /** Moves the look of `id`: what it did, the classes in the rule, and the item's settings left. */
-    const move = async (id: string, ...nodes: NodeDoc[]) => {
-      const { session, css } = setUp(nodes);
+    const move = (id: string, ...nodes: NodeDoc[]) => moveWith(undefined, id, ...nodes);
+    /** The same, in a theme with `looks`. */
+    const moveWith = async (looks: SiteDoc["theme"]["looks"], id: string, ...nodes: NodeDoc[]) => {
+      const { session, css } = setUp(nodes, "", looks);
       session.select(id);
       const done = await moveLookToCss(session, drawing);
       const site = session.history.document.getState();
@@ -331,6 +334,26 @@ describe("moveLookToCss (CT-8)", () => {
       // The questions' text is Accent before and after: they inherit it from the rule.
       const plain = await move("questions", accordion({ ...BRAND, lookColor: "accent" }));
       expect(plain.done).toMatchObject({ moved: 2, keptColours: false });
+    });
+
+    it("leaves colours that its kind's look would bring back others for", async () => {
+      const looks = { Heading: BRAND };
+      // Without its own, Brand's text colour would come back, and win over the rule.
+      const chosen = await moveWith(looks, "a", heading("a", { lookColor: "accent" }));
+      expect(chosen).toEqual({ done: STAYS, rule: [], left: ["lookColor"] });
+      const surface = await moveWith(looks, "a", heading("a", { lookBackground: "base-200" }));
+      expect(surface.done).toEqual(STAYS);
+      // One with nothing to bring back moves.
+      const sized = { Heading: { lookSize: "l" } };
+      const plain = await moveWith(sized, "a", heading("a", { lookColor: "accent" }));
+      expect(plain.done).toMatchObject({ moved: 1, keptColours: false });
+    });
+
+    it("never takes the text's colour of an element inside for the section's own", async () => {
+      // Over a picture the section's Brand has no text colour of its own to move.
+      const picture = { ...BRAND, backgroundImage: { mediaId: "photo" }, lookOpacity: "50" };
+      const { done } = await move("s", section("s", picture, heading("a", BRAND)));
+      expect(done).toMatchObject({ kept: 0 });
     });
   });
 

@@ -21,7 +21,7 @@ export const stylesheet = {
   "stylesheet.move.kept.other":
     "{count} settings style a part inside the element, so they stay in its Style tab.",
   "stylesheet.move.keptColours":
-    "Its colours stay in its Style tab, as other text on the page goes by them.",
+    "Its text colour and background stay in its Style tab, as moving them would change how the page looks.",
   "stylesheet.lint.invalid": "This isn't valid CSS. Check the line marked.",
   "stylesheet.lint.variable": "The theme has no variable “{name}”.",
   "stylesheet.lint.external":

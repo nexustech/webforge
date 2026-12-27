@@ -70,7 +70,7 @@ describe("groupsDrawn (#2974)", () => {
   ] as const;
 
   it("puts the text's colour with the Background it goes with", () => {
-    const drawn = new Set(["bg-primary!", "text-primary-content!", "wf-links-as-text"]);
+    const drawn = '<h2 class="bg-primary! text-primary-content! wf-links-as-text">Hello</h2>';
     expect(groupsDrawn(groups, drawn)).toEqual([
       {
         field: "lookBackground",
@@ -82,10 +82,17 @@ describe("groupsDrawn (#2974)", () => {
   });
 
   it("leaves out what the item's place did, never a control's own classes", () => {
-    expect(groupsDrawn(groups, new Set()).map(({ classes }) => classes)).toEqual([
-      "bg-primary!",
-      "opacity-50!",
-    ]);
+    const left = (html: string) => groupsDrawn(groups, html).map(({ classes }) => classes);
+    const own = ["bg-primary!", "opacity-50!"];
+    expect(left('<h2 class="bg-primary! opacity-50!">Hello</h2>')).toEqual(own);
+    // Nor what an item inside has, on a Background of its own.
+    const inside = '<h2 class="bg-primary! text-primary-content! wf-links-as-text">Hello</h2>';
+    expect(left(`<section class="bg-primary! opacity-50!">${inside}</section>`)).toEqual(own);
+  });
+
+  it("finds an Icon's inside its row", () => {
+    const icon = '<div class="site-icon"><i class="bg-primary! text-primary-content!"></i></div>';
+    expect(groupsDrawn(groups, icon)[0]?.classes).toBe("bg-primary! text-primary-content!");
   });
 });
 

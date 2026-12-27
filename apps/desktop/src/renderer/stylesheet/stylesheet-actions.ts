@@ -134,8 +134,8 @@ export async function targetSelected(
 }
 
 /**
- * `html`, one item as the export writes it, as the classes on its own element, the rest of it, with
- * the spacing left out, and every class in it.
+ * `html`, one item as the export writes it, as the classes on its own element, and the rest of it
+ * with the spacing left out.
  */
 function itemParts(html: string) {
   const plain = html.replace(/<!--[\s\S]*?-->/g, "");
@@ -143,7 +143,6 @@ function itemParts(html: string) {
   return {
     root: new Set(classesOfHtml(tag)),
     rest: plain.replace(tag, "").replace(/\s+/g, ""),
-    all: new Set(classesOfHtml(plain)),
   };
 }
 
@@ -155,7 +154,10 @@ type ColoursMove = "stay" | { readonly classes: readonly string[] };
  * and a Header joined to it, may be drawn by them: a card keeps the page's text colour on its
  * Background, which no rule can tell it. So the item, where it is, and the Header are drawn without
  * them: if anything but the item's own element is another, they stay, together, as each decides what
- * the others do. Otherwise the classes its element loses are the ones to move.
+ * the others do. So do they where its element gains a class: its kind's look has a Background or a
+ * Text colour of its own, which would come back and win over the rule. Otherwise the classes its
+ * element loses are the ones to move. Only this page's Header is looked at: a shared section that
+ * comes first on another page can change the Header joined to it there.
  */
 async function coloursMove(
   target: FieldTarget,
@@ -175,6 +177,7 @@ async function coloursMove(
   if (before === undefined || after === undefined) return undefined;
   const [now, then] = [itemParts(before), itemParts(after)];
   if (now.rest !== then.rest || bars.some((bar, at) => bar !== barsAfter[at])) return "stay";
+  if ([...then.root].some((name) => !now.root.has(name))) return "stay";
   return { classes: [...now.root].filter((name) => !then.root.has(name)) };
 }
 
@@ -185,7 +188,7 @@ export type Moved =
       readonly moved: number;
       /** How many style a part inside the element, and so stayed. */
       readonly kept: number;
-      /** Its colours stayed, as something else is drawn by them ({@link coloursMove}). */
+      /** Its text colour and background stayed, as a rule can't replace them ({@link coloursMove}). */
       readonly keptColours: boolean;
     }
   | { readonly refused: string };
@@ -197,7 +200,7 @@ export type Moved =
  * classes as the export compiles them, in the theme's variables, so it still follows the theme. A
  * setting that styles a part inside the element (a section's title) stays, as a rule for the
  * element itself would style something else; how many did is returned with how many moved. So do its
- * colours, all of them, where something else on the page is drawn by them ({@link coloursMove}).
+ * text colour and background, together, where a rule would change the page ({@link coloursMove}).
  */
 export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi): Promise<Moved> {
   const target = selected(session);
@@ -218,8 +221,8 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   };
   const html = await draw(site, target.id);
   if (html === undefined || html === "") return { refused: t("stylesheet.move.failed") };
-  const { root, all: inItem } = itemParts(html);
-  const groups = groupsDrawn(all, inItem);
+  const { root } = itemParts(html);
+  const groups = groupsDrawn(all, html);
   const onElement = groups.filter((group) =>
     classNames(group.classes).every((name) => root.has(name)),
   );

@@ -15,7 +15,6 @@ import {
   tokensIn,
 } from "../item-css.js";
 import type { OwnDrawings } from "../own-drawings.js";
-import { classesOfHtml } from "../site-css.js";
 import { useDocument, useUi } from "../use-document.js";
 
 /** How long the document must stay unchanged before the tab asks for the CSS again. */
@@ -186,9 +185,7 @@ export function ItemCssView({
       .flatMap((name) => rules.find((rule) => rule.className === name)?.css ?? [])
       .join("\n");
   const groups =
-    css !== "loading" && css.status === "ready"
-      ? groupsDrawn(allGroups, new Set(classesOfHtml(css.html)))
-      : [];
+    css !== "loading" && css.status === "ready" ? groupsDrawn(allGroups, css.html) : [];
   const classesText = groups.map((group) => `${labelOf(group.field)}: ${group.classes}`).join("\n");
   return (
     <div className="flex flex-col gap-3 p-3 text-sm">
