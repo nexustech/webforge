@@ -201,7 +201,7 @@ function staysOwn(parts: readonly CssPart[], where: Checked): boolean {
  * go by other classes of theirs too (`.btn:is(.btn-disabled, :disabled)`) and hold small pictures:
  * those are let through, and one for the page itself, which has no class, still isn't.
  */
-export function isOwnCss(name: string, css: string): boolean {
+function isOwnCss(name: string, css: string): boolean {
   const parts = partsOfCss(css);
   const plain = !/[[(]/.test(name);
   return (
