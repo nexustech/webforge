@@ -8253,6 +8253,46 @@
             "PricingPlan"
           ]
         },
+        "note": {
+          "kind": "text",
+          "label": "Note under the plans",
+          "help": "One small line for all the plans, such as what your prices include."
+        },
+        "listStyle": {
+          "kind": "select",
+          "label": "List style",
+          "help": "What marks each line of the lists in What's included.",
+          "options": [
+            {
+              "label": "Bullets",
+              "value": "bullets"
+            },
+            {
+              "label": "Ticks",
+              "value": "ticks"
+            }
+          ]
+        },
+        "onePlanWide": {
+          "kind": "toggle",
+          "label": "Full width for one plan",
+          "help": "A single plan is as wide as the section, with what's included beside its price."
+        },
+        "highlightStyle": {
+          "kind": "select",
+          "label": "Highlighted plan",
+          "help": "Reversed shows it in your theme's opposite colours: dark on a light page, light on a dark one.",
+          "options": [
+            {
+              "label": "Outlined",
+              "value": "outlined"
+            },
+            {
+              "label": "Reversed",
+              "value": "reversed"
+            }
+          ]
+        },
         "hover": {
           "kind": "select",
           "label": "Cards when hovered",
@@ -8536,6 +8576,9 @@
         "overlay": "60",
         "overlayColor": "base",
         "contentWidth": "wide",
+        "listStyle": "bullets",
+        "onePlanWide": false,
+        "highlightStyle": "outlined",
         "title": "Prices",
         "text": "<p>Simple prices, no surprises.</p>",
         "items": [
@@ -8546,7 +8589,7 @@
               "name": "Basic",
               "price": "£20",
               "period": "a visit",
-              "details": "<p>Say what's included, so customers can compare.</p>",
+              "details": "<ul><li><p>Say what's included</p></li><li><p>Put one thing on each line</p></li><li><p>Keep each line short</p></li></ul>",
               "buttonLabel": "Book now",
               "featured": false,
               "badge": "Recommended"
@@ -8559,7 +8602,7 @@
               "name": "Standard",
               "price": "£35",
               "period": "a visit",
-              "details": "<p>Say what's included, so customers can compare.</p>",
+              "details": "<ul><li><p>Say what's included</p></li><li><p>Put one thing on each line</p></li><li><p>Keep each line short</p></li></ul>",
               "buttonLabel": "Book now",
               "featured": true,
               "badge": "Recommended"
@@ -8572,7 +8615,7 @@
               "name": "Premium",
               "price": "£50",
               "period": "a visit",
-              "details": "<p>Say what's included, so customers can compare.</p>",
+              "details": "<ul><li><p>Say what's included</p></li><li><p>Put one thing on each line</p></li><li><p>Keep each line short</p></li></ul>",
               "buttonLabel": "Book now",
               "featured": false,
               "badge": "Recommended"
@@ -8594,6 +8637,14 @@
       "icon": "credit-card",
       "place": "child",
       "fields": {
+        "image": {
+          "kind": "media",
+          "label": "Image"
+        },
+        "icon": {
+          "kind": "icon",
+          "label": "Icon"
+        },
         "name": {
           "kind": "text",
           "label": "Plan name",
@@ -8608,6 +8659,11 @@
           "kind": "text",
           "label": "Per",
           "inline": true
+        },
+        "description": {
+          "kind": "text",
+          "label": "Description",
+          "help": "One short line, such as who the plan is for."
         },
         "details": {
           "kind": "richtext",
@@ -8627,7 +8683,7 @@
         "featured": {
           "kind": "toggle",
           "label": "Highlight this plan",
-          "help": "Shows it in your brand colour, for the plan most customers choose."
+          "help": "Makes it stand out from the others, for the plan most customers choose."
         },
         "badge": {
           "kind": "text",
@@ -8639,11 +8695,22 @@
         "name": "Standard",
         "price": "£35",
         "period": "a visit",
-        "details": "<p>Say what's included, so customers can compare.</p>",
+        "details": "<ul><li><p>Say what's included</p></li><li><p>Put one thing on each line</p></li><li><p>Keep each line short</p></li></ul>",
         "buttonLabel": "Book now",
         "featured": false,
         "badge": "Recommended"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": "flipped",
+          "when": {
+            "featured": true
+          },
+          "whenParent": {
+            "highlightStyle": "reversed"
+          }
+        }
+      ]
     },
     "BuyButton": {
       "label": "Buy button",

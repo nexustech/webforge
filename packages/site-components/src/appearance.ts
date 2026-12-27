@@ -10,6 +10,7 @@ import { colorClass } from "./color-class.js";
 import { onAnyDevice } from "./hidden-fields.js";
 import { DEVICES, rangeClasses } from "./responsive-classes.js";
 import type { FieldDef } from "./schema.js";
+import { COLOUR_FIELDS } from "./text-colour-fields.js";
 
 /**
  * The Appearance group (2.22, ST-1): the same token controls on every section and element, added
@@ -722,12 +723,17 @@ export function appearanceColourClasses(values: AppearanceValues): string {
   return BOX_CLASSES.lookColor(values.lookColor, values);
 }
 
-/** The devices the Colour control gives an item's text a colour on, smallest first. */
-export function textColourDevices(values: AppearanceValues): readonly Breakpoint[] {
-  return DEVICES.filter((device) =>
-    ownColour(resolveResponsive(values.lookColor as Responsive<unknown>, device)),
-  );
-}
+/** The fields that give an item's own text a colour: the group's Colour, a Heading's own. */
+const TEXT_COLOUR_FIELDS = Object.entries(COLOUR_FIELDS)
+  .filter(([, use]) => use === "own")
+  .map(([field]) => field);
+
+/**
+ * The colour chosen for an item's own text on `device`, as a colour ref, if one was: the group's
+ * over a Heading's own, as its class wins.
+ */
+export const textColourOn = (values: AppearanceValues, device: Breakpoint): string | undefined =>
+  TEXT_COLOUR_FIELDS.flatMap((field) => refOn(values[field], device) ?? []).at(-1);
 
 /**
  * Whether the Appearance group gives an item a background of its own on any device: a colour, or a
@@ -737,9 +743,49 @@ export function hasOwnBackground(values: AppearanceValues): boolean {
   return BOX_CLASSES.lookBackground(values.lookBackground, values) !== "" || hasGradient(values);
 }
 
+/** Whether the Appearance group gives an item a background of its own when hovered. */
+export const hasHoverColour = (values: AppearanceValues): boolean =>
+  onAnyDevice(values.lookHoverColor, ownColour);
+
 /** Whether the Appearance group's Text colour gives an item one of its own on any device. */
 export const hasOwnTextColour = (values: AppearanceValues): boolean =>
-  textColourDevices(values).length > 0;
+  DEVICES.some((device) => textColourOn(values, device) !== undefined);
+
+/** `value`, set once or per device, as `device` has it. */
+const valueOn = (value: unknown, device: Breakpoint): unknown =>
+  isResponsiveValue(value as Responsive<unknown>)
+    ? resolveResponsive(value as Responsive<unknown>, device)
+    : value;
+
+/** The colour ref `value` gives on `device`, or `undefined` where it leaves the item's own. */
+function refOn(value: unknown, device: Breakpoint): string | undefined {
+  const ref = valueOn(value, device);
+  return typeof ref === "string" && ownColour(ref) ? ref : undefined;
+}
+
+/** An item's Background on `device`, as a colour ref; none where it leaves the item's own. */
+export const backgroundColourOn = (values: AppearanceValues, device: Breakpoint) =>
+  refOn(values.lookBackground, device);
+
+/** An item's Background when hovered on `device`, as a colour ref, if it has one. */
+export const hoverColourOn = (values: AppearanceValues, device: Breakpoint) =>
+  refOn(values.lookHoverColor, device);
+
+/**
+ * The two ends of the gradient an item draws on `device`, as colour refs, each its default without
+ * a colour of its own (CT-10); `undefined` where it draws none.
+ */
+export function gradientEndsOn(
+  values: AppearanceValues,
+  device: Breakpoint,
+): readonly string[] | undefined {
+  if (pick(GRADIENT_CLASSES)(valueOn(values.lookGradientDirection, device)) === "") {
+    return undefined;
+  }
+  return (Object.keys(GRADIENT_END_DEFAULTS) as (keyof typeof GRADIENT_END_DEFAULTS)[]).map(
+    (name) => refOn(values[name], device) ?? GRADIENT_END_DEFAULTS[name],
+  );
+}
 
 /**
  * The colours the Appearance group fills an item with on each device, smallest first, as colour
@@ -748,22 +794,9 @@ export const hasOwnTextColour = (values: AppearanceValues): boolean =>
  * sits on them.
  */
 export function backgroundColoursOf(values: AppearanceValues): readonly (readonly string[])[] {
-  const ref = (value: unknown) => colorClass("bg", value).slice("bg-".length);
   return DEVICES.map((device) => {
-    const on = (value: unknown) =>
-      isResponsiveValue(value as Responsive<unknown>)
-        ? resolveResponsive(value as Responsive<unknown>, device)
-        : value;
-    if (pick(GRADIENT_CLASSES)(on(values.lookGradientDirection)) !== "") {
-      return (Object.keys(GRADIENT_END_DEFAULTS) as (keyof typeof GRADIENT_END_DEFAULTS)[]).map(
-        (name) => {
-          const end = on(values[name]);
-          return ref(isEndColour(end) ? end : GRADIENT_END_DEFAULTS[name]);
-        },
-      );
-    }
-    const background = ref(on(values.lookBackground));
-    return background === "" ? [] : [background];
+    const background = backgroundColourOn(values, device);
+    return gradientEndsOn(values, device) ?? (background === undefined ? [] : [background]);
   });
 }
 
@@ -772,6 +805,17 @@ const GRADIENT_FIELDS: ReadonlySet<string> = new Set([
   "lookGradientDirection",
   "lookGradientFrom",
   "lookGradientTo",
+]);
+
+/**
+ * The Appearance fields that decide which colour an item's text is in, and what the text, boxes and
+ * marks in it go by (#2974): its Text colour, and its Background with all that's drawn over it.
+ */
+export const TEXT_GROUND_FIELDS: ReadonlySet<string> = new Set([
+  "lookColor",
+  "lookBackground",
+  "lookHoverColor",
+  ...GRADIENT_FIELDS,
 ]);
 
 /** A gradient opacity's class on the layer (CT-14), 50% for a value it doesn't have. */
@@ -799,15 +843,21 @@ export function appearanceSubtitleClasses(values: AppearanceValues): string {
   return classesOf(SUBTITLE_CLASSES, values);
 }
 
+/** Classes, by the Appearance field that gives them. */
+export type ClassGroup = {
+  readonly field: string;
+  readonly classes: string;
+  /** Drawn only where the item's place allows: a text colour that goes with its Background (#2974). */
+  readonly byPlace?: true;
+};
+
 /**
  * Each Appearance field that draws something for `values`, with its classes (3.14's CSS tab, which
  * shows an item's classes by the control that set them): the Text controls' first (a section's
  * title's), then a section's subtitle's, then the others, as {@link appearanceTextClasses},
  * {@link appearanceSubtitleClasses} and {@link appearanceBoxClasses} write them.
  */
-export function appearanceClassGroups(
-  values: AppearanceValues,
-): readonly { readonly field: string; readonly classes: string }[] {
+export function appearanceClassGroups(values: AppearanceValues): readonly ClassGroup[] {
   return [
     ...groupsOf(TEXT_CLASSES, values),
     ...groupsOf(SUBTITLE_CLASSES, values),
@@ -820,13 +870,7 @@ const ownColour = (value: unknown) => colorClass("text", value) !== "";
 
 /** Whether the group gives an item a colour or background of its own on `device`. */
 const ownColourOn = (values: AppearanceValues, device: Breakpoint) =>
-  [values.lookColor, values.lookBackground].some((value) =>
-    ownColour(
-      isResponsiveValue(value as Responsive<unknown>)
-        ? resolveResponsive(value as Responsive<unknown>, device)
-        : value,
-    ),
-  );
+  [values.lookColor, values.lookBackground].some((value) => ownColour(valueOn(value, device)));
 
 /**
  * `classes` on the devices where the group gives an item a colour or background of its own, and

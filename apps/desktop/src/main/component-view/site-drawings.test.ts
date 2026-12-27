@@ -50,6 +50,30 @@ const failed = (reason: Extract<DrawResult, { status: "failed" }>["reason"]): Dr
 });
 
 describe("what a site's own components draw for a build (C5, #2163)", () => {
+  it("draws a picture gone from Media as none", async () => {
+    const photo = testComponent("photo00000000000", {
+      fields: { photo: { kind: "media", label: "Photo" } },
+      defaults: {},
+    });
+    const { snapshot } = siteContent("Bakery");
+    const [home] = snapshot.pages;
+    if (home === undefined) throw new Error("no home page");
+    const content = [testNode(photo.type, "a", { photo: { mediaId: "gone" } })];
+    const site = {
+      ...snapshot,
+      components: { [photo.id]: photo },
+      pages: [{ ...home, doc: { ...home.doc, content } }],
+    };
+    const draw = vi.fn<DrawOwn>(async () => ({ status: "drawn", html: "<p>None</p>" }));
+
+    const drawn = await drawOwnComponents(site, { [photo.id]: "photo()" }, { draw });
+
+    expect(draw.mock.calls[0]?.[1].photo).toBeUndefined();
+    expect(drawn).toMatchObject({
+      drawings: { [ownDrawingKey(photo, {})]: { html: "<p>None</p>" } },
+    });
+  });
+
   it("draws those alike once, on the page and in the Header and Footer, and none hidden", async () => {
     const holder = testNode("Columns", "columns", {
       column1: [own(card, "c", "Buns"), own(card, "d", "Hidden", { hidden: true })],

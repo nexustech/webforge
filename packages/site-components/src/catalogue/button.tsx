@@ -106,6 +106,8 @@ const button = defineComponent({
     },
   ],
   lookTarget: true,
+  // Its label's colour is the button's.
+  ownText: true,
   // Its corners are daisyUI's buttons' and fields' (3.12, CT-3).
   themeCorners: "field",
   render: ({ values, context }) => {

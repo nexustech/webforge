@@ -1,9 +1,10 @@
-import { Button } from "@webforge/editor-ui";
+import { Button, useEditorLevel } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { CastIcon } from "lucide-react";
 import { useCommand, useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { TAG_BUTTON, TitleBarTag } from "./TitleBarTag.js";
+import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
 
 /**
  * The title bar's cue while a phone can open the preview (3.2): for as long as Stop Phone Preview
@@ -19,12 +20,13 @@ export function PhonePreviewCue() {
   const registry = useCommandRegistry();
   const stop = useCommand(COMMAND_IDS.stopPhonePreview);
   const show = useCommand(COMMAND_IDS.showPhonePreview);
+  const { phoneCue } = TITLE_BAR_FOLDS[useEditorLevel()];
   if (stop === undefined) return null;
   return (
     // One status for both forms: what it says, as it appears, is the form shown's words.
     <div role="status" className="flex shrink-0">
       <TitleBarTag
-        wideFrom={1440}
+        fold={phoneCue}
         description={t("preview.phone.onDescription")}
         wideClassName="h-8 gap-1.5 pr-0.5 pl-2"
         wide={(describedBy) => (

@@ -1,7 +1,7 @@
 import type { SiteText } from "@webforge/i18n/site-text";
 import { type FormService, formServiceUnset, httpsAddress, THANKS_FIELD } from "@webforge/model";
 import type { ReactNode } from "react";
-import { useBox } from "./box-text.js";
+import { useBox, useByText } from "./box-text.js";
 import type { FormUnset } from "./schema.js";
 import { BUTTON_CLASSES, SmallLine } from "./typography.js";
 
@@ -48,11 +48,13 @@ export type FormFieldProps = {
 
 /** The label's text, with a mark a screen reader skips when the field is required. */
 function LabelText({ label, required }: { readonly label: string; readonly required: boolean }) {
+  // Red reads on the page's surfaces alone: elsewhere the mark has the label's colour (#2974).
+  const red = useByText(({ colour }) => (colour === "page" ? "text-error" : ""));
   return (
     <>
       {label}
       {required && (
-        <span className="text-error" aria-hidden="true">
+        <span className={red === "" ? undefined : red} aria-hidden="true">
           {" *"}
         </span>
       )}
@@ -78,6 +80,9 @@ export function FormField({
   siteText,
 }: FormFieldProps) {
   const box = useBox();
+  // A tick box has no fill, and its tick and outline are the page's text colour whatever Text
+  // colour is chosen, so off the page's surfaces it gets one (#2974).
+  const tickFill = useByText(({ colour }) => (colour === "page" ? "" : "bg-base-100"));
   if (kind === "checkbox") {
     return (
       <label className="site-form-field flex items-start gap-3" htmlFor={id}>
@@ -85,7 +90,7 @@ export function FormField({
           id={id}
           name={name}
           type="checkbox"
-          className="checkbox mt-1"
+          className={tickFill === "" ? "checkbox mt-1" : `checkbox mt-1 ${tickFill}`}
           required={required}
           {...requiredAttributes(required)}
         />

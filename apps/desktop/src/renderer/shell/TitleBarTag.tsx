@@ -1,5 +1,6 @@
 import { WithTooltip } from "@webforge/editor-ui";
 import { type ReactNode, useId } from "react";
+import type { TitleBarFold } from "./title-bar-folds.js";
 
 /** A tag's look: filled, so it reads as "on", not as one more button in the bar. */
 const TAG = "shrink-0 items-center rounded-sm bg-accent text-xs text-accent-foreground";
@@ -7,19 +8,10 @@ const TAG = "shrink-0 items-center rounded-sm bg-accent text-xs text-accent-fore
 /** A button inside a tag: the tag's text colour, and a hover that stays on its fill. */
 export const TAG_BUTTON = "text-accent-foreground hover:bg-accent-foreground/10";
 
-/**
- * Each width a tag can widen from, with its classes written out in full, as Tailwind finds them in
- * the source: the wide form's, then the folded form's.
- */
-const FROM = {
-  1280: ["@min-[1280px]/title-bar:flex", "@min-[1280px]/title-bar:hidden"],
-  1440: ["@min-[1440px]/title-bar:flex", "@min-[1440px]/title-bar:hidden"],
-} as const;
-
 /** Props of {@link TitleBarTag}. */
 export type TitleBarTagProps = {
-  /** The title bar's width from which the wide form shows; below it, the folded form. */
-  readonly wideFrom: keyof typeof FROM;
+  /** Where it folds, from the title bar's list. */
+  readonly fold: TitleBarFold;
   /** What being on means: the tooltip on either form, and the description of its buttons. */
   readonly description: string;
   /** The wide form's content, given the description's id for its buttons. */
@@ -43,27 +35,22 @@ export type TitleBarTagProps = {
  * beside it.
  */
 export function TitleBarTag({
-  wideFrom,
+  fold,
   description,
   wide,
   wideClassName = "",
   folded,
 }: TitleBarTagProps) {
   const id = useId();
-  const [wideShown, foldedHidden] = FROM[wideFrom];
   return (
     <>
       <span id={id} hidden>
         {description}
       </span>
       <WithTooltip tooltip={description}>
-        <div className={`${TAG} hidden whitespace-nowrap ${wideClassName} ${wideShown}`}>
-          {wide(id)}
-        </div>
+        <div className={`${TAG} whitespace-nowrap ${wideClassName} ${fold.whole}`}>{wide(id)}</div>
       </WithTooltip>
-      {folded === undefined ? null : (
-        <div className={`${TAG} flex ${foldedHidden}`}>{folded(id)}</div>
-      )}
+      {folded === undefined ? null : <div className={`${TAG} ${fold.folded}`}>{folded(id)}</div>}
     </>
   );
 }

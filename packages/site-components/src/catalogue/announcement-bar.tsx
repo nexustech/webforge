@@ -2,8 +2,8 @@ import { t } from "@webforge/i18n/components";
 import { linkAttributes, linkValue } from "../bindings.js";
 import type { ComponentDef } from "../component-def.js";
 import { contentWidthClass, defineSection } from "../frame.js";
+import { IconButton } from "../icon-button.js";
 import { StrokeIcon } from "../stroke-icon.js";
-import { BUTTON_CLASSES } from "../typography.js";
 
 /** Its last day, as the date field stores it, or nothing: `YYYY-MM-DD`. */
 const LAST_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -65,16 +65,15 @@ const announcementBar = defineSection({
             values.text
           )}
         </p>
-        <button
-          type="button"
-          className={`${BUTTON_CLASSES.icon} btn-xs shrink-0`}
+        <IconButton
+          className="btn-xs shrink-0"
           aria-label={context.siteText("siteText.announcement.close")}
           title={context.siteText("siteText.announcement.close")}
           data-wf-announcement-close=""
           hidden
         >
           <StrokeIcon path="M18 6 6 18M6 6l12 12" size={16} />
-        </button>
+        </IconButton>
       </div>
     );
   },

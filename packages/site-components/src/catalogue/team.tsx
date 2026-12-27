@@ -1,7 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ImageValue } from "@webforge/model";
 import { type ReactNode, use } from "react";
-import { useBox } from "../box-text.js";
+import { useBox, useFaded } from "../box-text.js";
 import { CARD_ROWS, cardPictureSizes, twoThenThree } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -93,6 +93,7 @@ function TeamMemberView({
 }) {
   const { layout, hover } = useTeamItems();
   const box = useBox();
+  const faded = useFaded();
   const sectionPx = use(SectionWidthContext);
   const picture = (className: string, sizes: string) => (
     <PlacedPicture
@@ -105,7 +106,7 @@ function TeamMemberView({
   const words = (
     <>
       <SectionTitle size="small">{name}</SectionTitle>
-      <p className="text-sm opacity-80">{role}</p>
+      <p className={faded("text-sm")}>{role}</p>
       <BodyText className="mt-3">{text}</BodyText>
     </>
   );

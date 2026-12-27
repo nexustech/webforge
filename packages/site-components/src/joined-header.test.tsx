@@ -144,6 +144,17 @@ describe("joinedHeaderOf (HH-1)", () => {
       text: "",
       grounds: ["base-100"],
     });
+    // On a Background the person chose, which shows round the card, in the text that goes with it
+    // (#2974). The image to the edges covers it, and so does the overlay where no image is set.
+    const chosen = { lookBackground: "primary" };
+    const onChosen = joined([header()], [hero({ ...chosen, imageFit: "inset" })]);
+    expect(onChosen?.text).toBe("text-primary-content!");
+    expect(onChosen?.grounds).toEqual(["primary"]);
+    for (const covered of [{ imageFit: "edge" }, { imageFit: "inset", image: undefined }]) {
+      expect(joined([header()], [hero({ ...chosen, ...covered })])?.text).toBe(
+        "text-neutral-content",
+      );
+    }
     // Under the Header's band, Whole screen leaves its room.
     const regions = {
       header: [header()],

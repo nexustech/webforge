@@ -8,6 +8,7 @@ import { reportFailure } from "../../log.js";
 import type { EditorSession } from "../editor-session.js";
 import {
   type ClassGroup,
+  groupsDrawn,
   type ItemCssApi,
   type ItemCssState,
   itemCssOf,
@@ -147,7 +148,7 @@ export function ItemCssView({
   session,
   api,
   copyText,
-  groups,
+  groups: allGroups,
   labelOf,
   onOpenStylesheet,
   drawings = NO_DRAWINGS,
@@ -183,6 +184,8 @@ export function ItemCssView({
       .split(" ")
       .flatMap((name) => rules.find((rule) => rule.className === name)?.css ?? [])
       .join("\n");
+  const groups =
+    css !== "loading" && css.status === "ready" ? groupsDrawn(allGroups, css.html) : [];
   const classesText = groups.map((group) => `${labelOf(group.field)}: ${group.classes}`).join("\n");
   return (
     <div className="flex flex-col gap-3 p-3 text-sm">

@@ -557,7 +557,7 @@ const hero = defineSection({
           className={`${PADDED_COLUMN_CLASS} relative m-4 flex min-w-0 grow ${textPlaceClass(values.textPlace)} justify-center overflow-hidden rounded-box lg:m-6 ${overlay.ground} ${sectionPadding(values.padding)}`}
         >
           {/* The section's own ground is the page round the card: a box in it is on the overlay. */}
-          <SectionBoxText text={overlay.textColour} values={values}>
+          <SectionBoxText given={overlay.given} values={values}>
             {drawn}
           </SectionBoxText>
         </div>

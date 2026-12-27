@@ -535,85 +535,125 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
 }
 
 /**
- * The title bar's layout with Site Check showing `count`: whether any two of its controls are over
- * each other or anything is cut off, where the controls end against the window's own buttons on the
- * right (Windows, Linux) and start against them on the left (macOS's traffic lights, #1549), and
- * how wide the search box is, which takes what's left (#1166). `area` says whether the window
- * controls' area was measured at all.
+ * The title bar's layout with Site Check showing `count` where it has room for no more, and `whole`
+ * where it has room for its tips too (#2475), once the bar has fitted itself to them. They're given
+ * to its command, as a check that finds them does, so the app draws them: text written into the
+ * page is put back as the bar folds.
+ *
+ * It says whether any two of its controls are over each other or anything is cut off, where the
+ * controls end against the window's own buttons on the right (Windows, Linux) and start against
+ * them on the left (macOS's traffic lights, #1549), and how wide the search box is, which takes
+ * what's left (#1166). `area` says whether the window controls' area was measured at all. It throws
+ * when it can't have the counts shown. The start screen's bar has no Site Check: it's measured as it
+ * is, given no `count`.
  */
-export function titleBarLayout(page: Page, count: string) {
-  return page.getByRole("banner").evaluate((header, shown) => {
-    const check = [...header.querySelectorAll("button")].find((button) =>
-      (button.getAttribute("aria-label") ?? "").startsWith("Site Check:"),
-    );
-    const text = [...(check?.querySelectorAll("span") ?? [])].find(
-      (span) => getComputedStyle(span).display !== "none",
-    );
-    if (text !== undefined) text.textContent = shown;
-    const overlay = (
-      navigator as Navigator & {
-        windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect };
-      }
-    ).windowControlsOverlay;
-    // The page's room between the window's own buttons: after macOS's traffic lights on the left
-    // (#1549), before Windows' and Linux's buttons on the right.
-    const area = overlay?.visible === true ? overlay.getTitlebarAreaRect() : undefined;
-    const room = area?.right ?? document.documentElement.clientWidth;
-    const start = area?.left ?? 0;
-    // Each control: a button, a menu's title or a choice, not one holding another.
-    const controls = [
-      ...header.querySelectorAll<HTMLElement>("button, [role='menuitem'], [role='radio']"),
-    ]
-      .filter((each) => each.getBoundingClientRect().width > 0)
-      .filter((each) => each.querySelector("button, [role='menuitem'], [role='radio']") === null);
-    const overlaps: string[] = [];
-    controls.forEach((a, index) => {
-      for (const b of controls.slice(index + 1)) {
-        const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
-        if (ra.left < rb.right - 0.5 && rb.left < ra.right - 0.5) {
-          overlaps.push(
-            `${a.getAttribute("aria-label") ?? a.textContent} × ${b.getAttribute("aria-label") ?? b.textContent}`,
+export function titleBarLayout(page: Page, count?: string, whole = count) {
+  return page.getByRole("banner").evaluate(
+    async (header, shown) => {
+      // The bar fits itself a frame or two after a change, and to a window just resized.
+      const settled = () =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, 250);
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
           );
+        });
+      const showCounts = async (count: string, whole: string) => {
+        const check = [...header.querySelectorAll("button")].find((button) =>
+          (button.getAttribute("aria-label") ?? "").startsWith("Site Check:"),
+        );
+        if (check === undefined) throw new Error("the title bar has no Site Check button");
+        // The window's commands, which React has at the element that provides them.
+        type Registry = { update(id: string, changes: Record<string, string>): void };
+        type Fiber = { return?: Fiber; memoizedProps?: { registry?: Registry } };
+        const key = Object.keys(header).find((each) => each.startsWith("__reactFiber$")) ?? "";
+        let fiber = (header as unknown as Record<string, Fiber | undefined>)[key];
+        while (fiber !== undefined && fiber !== null && !fiber.memoizedProps?.registry?.update) {
+          fiber = fiber.return;
         }
-      }
-    });
-    const publish = controls.find((each) => each.textContent === "Publish");
-    // By its name: other title bar buttons open dialogs too, a failed save's "Not saved" before it
-    // (#2447).
-    const searchBox = [...header.querySelectorAll("button")].find((button) =>
-      (button.textContent ?? "").startsWith("Search commands"),
-    );
-    // The control that reaches furthest right, against the window controls' area.
-    const furthest = controls.reduce<HTMLElement | undefined>(
-      (far, each) =>
-        far === undefined || each.getBoundingClientRect().right > far.getBoundingClientRect().right
-          ? each
-          : far,
-      undefined,
-    );
-    // And the control that starts furthest left, against the area's left edge.
-    const leftmost = controls.reduce<HTMLElement | undefined>(
-      (near, each) =>
-        near === undefined || each.getBoundingClientRect().left < near.getBoundingClientRect().left
-          ? each
-          : near,
-      undefined,
-    );
-    return {
-      searchWidth: searchBox?.getBoundingClientRect().width ?? 0,
-      area: area !== undefined,
-      room,
-      start,
-      furthestLeft: leftmost?.getBoundingClientRect().left ?? Number.POSITIVE_INFINITY,
-      leftmost: leftmost?.getAttribute("aria-label") ?? leftmost?.textContent ?? "",
-      publishRight: publish?.getBoundingClientRect().right ?? Number.POSITIVE_INFINITY,
-      furthestRight: furthest?.getBoundingClientRect().right ?? 0,
-      furthest: furthest?.getAttribute("aria-label") ?? furthest?.textContent ?? "",
-      overlaps,
-      scrollWidth: header.scrollWidth,
-      clientWidth: header.clientWidth,
-    };
-  }, count);
+        const registry = fiber?.memoizedProps?.registry;
+        if (registry === undefined) throw new Error("React no longer says what the commands are");
+        // Again if a check of the site's own put its count back meanwhile, but not for ever.
+        const isShown = () => check.getAttribute("aria-label")?.includes(`: ${whole}`) === true;
+        for (let tries = 0; tries === 0 || !isShown(); tries += 1) {
+          if (tries === 5) throw new Error(`Site Check's button never showed “${whole}”`);
+          registry.update(check.dataset.command ?? "", {
+            status: whole,
+            shortStatus: count,
+          });
+          await settled();
+        }
+      };
+      if (shown.count === undefined || shown.whole === undefined) await settled();
+      else await showCounts(shown.count, shown.whole);
+      const overlay = (
+        navigator as Navigator & {
+          windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect };
+        }
+      ).windowControlsOverlay;
+      // The page's room between the window's own buttons: after macOS's traffic lights on the left
+      // (#1549), before Windows' and Linux's buttons on the right.
+      const area = overlay?.visible === true ? overlay.getTitlebarAreaRect() : undefined;
+      const room = area?.right ?? document.documentElement.clientWidth;
+      const start = area?.left ?? 0;
+      // Each control: a button, a menu's title or a choice, not one holding another.
+      const controls = [
+        ...header.querySelectorAll<HTMLElement>("button, [role='menuitem'], [role='radio']"),
+      ]
+        .filter((each) => each.getBoundingClientRect().width > 0)
+        .filter((each) => each.querySelector("button, [role='menuitem'], [role='radio']") === null);
+      const overlaps: string[] = [];
+      controls.forEach((a, index) => {
+        for (const b of controls.slice(index + 1)) {
+          const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+          if (ra.left < rb.right - 0.5 && rb.left < ra.right - 0.5) {
+            overlaps.push(
+              `${a.getAttribute("aria-label") ?? a.textContent} × ${b.getAttribute("aria-label") ?? b.textContent}`,
+            );
+          }
+        }
+      });
+      const publish = controls.find((each) => each.textContent === "Publish");
+      // By its name: other title bar buttons open dialogs too, a failed save's "Not saved" before it
+      // (#2447).
+      const searchBox = [...header.querySelectorAll("button")].find((button) =>
+        (button.textContent ?? "").startsWith("Search commands"),
+      );
+      // The control that reaches furthest right, against the window controls' area.
+      const furthest = controls.reduce<HTMLElement | undefined>(
+        (far, each) =>
+          far === undefined ||
+          each.getBoundingClientRect().right > far.getBoundingClientRect().right
+            ? each
+            : far,
+        undefined,
+      );
+      // And the control that starts furthest left, against the area's left edge.
+      const leftmost = controls.reduce<HTMLElement | undefined>(
+        (near, each) =>
+          near === undefined ||
+          each.getBoundingClientRect().left < near.getBoundingClientRect().left
+            ? each
+            : near,
+        undefined,
+      );
+      return {
+        searchWidth: searchBox?.getBoundingClientRect().width ?? 0,
+        area: area !== undefined,
+        room,
+        start,
+        furthestLeft: leftmost?.getBoundingClientRect().left ?? Number.POSITIVE_INFINITY,
+        leftmost: leftmost?.getAttribute("aria-label") ?? leftmost?.textContent ?? "",
+        publishRight: publish?.getBoundingClientRect().right ?? Number.POSITIVE_INFINITY,
+        furthestRight: furthest?.getBoundingClientRect().right ?? 0,
+        furthest: furthest?.getAttribute("aria-label") ?? furthest?.textContent ?? "",
+        overlaps,
+        scrollWidth: header.scrollWidth,
+        clientWidth: header.clientWidth,
+      };
+    },
+    { count, whole },
+  );
 }
 
 /** The title bar's layout, as {@link titleBarLayout} reads it. */

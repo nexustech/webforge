@@ -40,6 +40,7 @@ import { RetrySessionContext } from "./shell/RetryingBoundary.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
 import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
+import { TITLE_BAR_FOLDS } from "./shell/title-bar-folds.js";
 import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
 import { createRecentList } from "./start/recent-list.js";
@@ -104,6 +105,7 @@ export function App({
   // Dark or light, as chosen or as the computer is (#1169), shown in the window.
   const theme = useShownTheme(preferences);
   const editorLevel = usePreferences(preferences, (state) => state.preferences.editorLevel);
+  const titleBarFolds = TITLE_BAR_FOLDS[editorLevel];
   const panelLayout = usePreferences(preferences, (state) => state.preferences.panelLayout);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const siteLanguage = useDocument(session, (site) => site.settings.general.language);
@@ -178,7 +180,9 @@ export function App({
                     // On macOS the menus are the menu bar's (LF-13).
                     menuBar={isMac() ? api.app : undefined}
                     searchHelp={(search) => openHelpWith(api.help, { search })}
-                    saveStatus={<AutosaveStatus session={session} loaded={loaded} api={api} />}
+                    saveStatus={(fit) => (
+                      <AutosaveStatus session={session} loaded={loaded} api={api} {...fit} />
+                    )}
                     aiStatus={
                       <AiAppsStatus mcp={api.mcp} onOpen={() => registry.run(COMMAND_IDS.aiApps)} />
                     }
@@ -196,10 +200,9 @@ export function App({
                         />
                         {/* Advanced mode's mark while it's on, beside the other mode (UR-9). */}
                         <AdvancedModeMark />
-                        <div className="mx-1 h-5 w-px bg-border" aria-hidden />
-                        {/* One Panels menu while the title bar is narrow (#1195). Written out in
-                          full: Tailwind finds its classes in the source as they are. */}
-                        <div className="hidden @min-[960px]/title-bar:contents">
+                        <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
+                        {/* One Panels menu while the title bar is narrow (#1195). */}
+                        <div className={titleBarFolds.panelButtons.whole}>
                           <CommandButton
                             commandId={COMMAND_IDS.toggleLeftPanels}
                             icon={<PanelLeftIcon />}
@@ -215,10 +218,10 @@ export function App({
                         </div>
                         {/* Hidden as a whole, whatever it draws beside its button, so nothing takes
                           a gap in a wide title bar. */}
-                        <div className="contents @min-[960px]/title-bar:hidden">
+                        <div className={titleBarFolds.panelsMenu.whole}>
                           <PanelsMenu />
                         </div>
-                        <div className="mx-1 h-5 w-px bg-border" aria-hidden />
+                        <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
                       </>
                     }
                   />

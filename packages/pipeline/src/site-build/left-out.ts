@@ -1,5 +1,11 @@
 // What a build leaves out of a site before anything reads it (#2791), and what its report says.
-import { type NodeDoc, type SitePage, type SiteSnapshot, snapshotWithout } from "@webforge/model";
+import {
+  gonePictures,
+  type NodeDoc,
+  type SitePage,
+  type SiteSnapshot,
+  snapshotWithout,
+} from "@webforge/model";
 import { type ComponentLibrary, type LeftOutReason, leftOutBy } from "@webforge/site-components";
 import { kindIn } from "@webforge/site-components/catalogue-data";
 import type { BuildWarning } from "../export-context.js";
@@ -30,7 +36,8 @@ type WithoutLeftOut = {
  * `site` without the elements a build can't draw with `library` ({@link leftOutBy}), so everything
  * after it, a page's first section and the thank-you page included, reads the site visitors get. A
  * page's report says once that it had an item this version can't show (#2158), and names each of
- * the site's own components it had once, with why (C1, C5). Those of the Header and Footer are theirs, given for
+ * the site's own components it had once, with why (C1, C5), and each picture in one that's gone from
+ * Media, as that can be why, and is what the person can put right. Those of the Header and Footer are theirs, given for
  * each page that shows them: the report lists each once.
  */
 export function withoutLeftOut(site: SiteSnapshot, library: ComponentLibrary): WithoutLeftOut {
@@ -39,6 +46,7 @@ export function withoutLeftOut(site: SiteSnapshot, library: ComponentLibrary): W
     site,
     (node) => leftOutBy(kinds, node) !== undefined,
   );
+  const pictures = new Set<string>(site.media.map(({ id }) => id));
   /** What the report says of `nodes`, left out of `where`. */
   const linesOf = (
     nodes: readonly NodeDoc[],
@@ -47,6 +55,7 @@ export function withoutLeftOut(site: SiteSnapshot, library: ComponentLibrary): W
     let isUnknown = false;
     /** The names left out for each code, each once. */
     const named = new Map<BuildWarning["code"], Set<string>>();
+    const gone = new Set<string>();
     for (const node of nodes) {
       const reason = leftOutBy(kinds, node);
       if (reason === undefined) continue;
@@ -55,13 +64,17 @@ export function withoutLeftOut(site: SiteSnapshot, library: ComponentLibrary): W
         continue;
       }
       const names = named.get(CODES[reason]) ?? new Set();
-      named.set(CODES[reason], names.add(kindIn(kinds, node.type)?.label ?? ""));
+      const kind = kindIn(kinds, node.type);
+      named.set(CODES[reason], names.add(kind?.label ?? ""));
+      const missing = gonePictures(kind?.fields ?? {}, node.props, (id) => pictures.has(id));
+      for (const { mediaId } of missing) gone.add(mediaId);
     }
     return [
       ...(isUnknown ? [{ code: "item-left-out" as const, ...where, detail: "" }] : []),
       ...[...named].flatMap(([code, names]) =>
         [...names].map((detail) => ({ code, ...where, detail })),
       ),
+      ...[...gone].map((detail) => ({ code: "missing-image" as const, ...where, detail })),
     ];
   };
   const header = linesOf(leftOut.header, { page: "", place: "header" });

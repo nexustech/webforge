@@ -41,6 +41,37 @@ describe("leftOutBy (#2791)", () => {
     expect(reasons(undefined)).toEqual([undefined, undefined, undefined, undefined]);
   });
 
+  it("leaves out one with nothing but a picture gone from Media, or a button with no link (#2163)", () => {
+    const card = testComponent("placed0000000000", {
+      fields: {
+        photo: { kind: "media", label: "Photo" },
+        more: { kind: "link", label: "More" },
+      },
+      defaults: {},
+    });
+    const drawings = {
+      [ownDrawingKey(card, {})]: { html: '<a class="btn">Go</a>' },
+      [ownDrawingKey(card, { photo: { mediaId: "cake" } })]: {
+        html: '<div class="p-8"><img data-wf-field="photo"></div>',
+      },
+    };
+    const by = (mediaId: string) => {
+      const drawnBy = drawnForBuild(drawings, (id) => id === "cake");
+      return leftOutBy(
+        catalogueWith([card], drawnBy),
+        testNode(card.type, "n", { photo: { mediaId } }),
+      );
+    };
+
+    expect(by("cake")).toBeUndefined();
+    expect(by("gone")).toBe("empty");
+    // A picture shows nowhere in a button that isn't there.
+    const inButton = { html: '<a class="btn"><img data-wf-field="photo"></a>' };
+    const cake = { photo: { mediaId: "cake" } };
+    const catalogue = catalogueWith([card], () => () => inButton);
+    expect(leftOutBy(catalogue, testNode(card.type, "n", cake))).toBe("empty");
+  });
+
   it("says the same by the editor's list, its catalogue and main's, for every component", () => {
     const types = [...Object.keys(library.components), "NoSuchComponent"];
     const by = (kinds: Parameters<typeof leftOutBy>[0]) =>

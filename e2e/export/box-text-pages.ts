@@ -2,7 +2,7 @@ import { isNodeDoc, type NodeDoc, pastedCopies, type ThemeTokens } from "@webfor
 import type { ComponentDef } from "@webforge/site-components";
 import { themePreset } from "@webforge/themes";
 
-// What the box-text site's page holds (#2965, `sites/box-text.ts`), made from the component library
+// What the pages of `sites/box-text.ts` hold (#2965, #2974), made from the component library
 // it's given.
 
 /** The curated theme called `name`. */
@@ -40,15 +40,47 @@ function choicesOf(def: ComponentDef, shared: ReadonlySet<string>): Props[] {
     });
 }
 
+type Components = Readonly<Record<string, ComponentDef>>;
+
+/** The page's colours, and Reversed. */
+const BOTH_COLOURS = ["page", "inverse"] as const;
+
+/** `nodes` with ids of their own, each starting with `prefix`. */
+function withIds(nodes: readonly NodeDoc[], prefix: string): NodeDoc[] {
+  let made = 0;
+  return pastedCopies(nodes, new Set(), () => {
+    made += 1;
+    return `${prefix}-${made}`;
+  });
+}
+
+/** A Carousel's slides: placed, it has none, and so shows no arrows, dots or Pause. */
+const SLIDES: Props = {
+  slides: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map((day) => ({
+    type: "CarouselSlide",
+    props: { id: "", text: `Baked on ${day}`, name: day },
+  })),
+};
+
 /**
- * Every section that takes a background image, and every element in a Section, over a picture with
- * a Neutral overlay: as it's placed, then with each of its own choices, and its items' choices, one
- * at a time; in the page's colours and Reversed. Made from the library, so a new kind joins by
- * itself.
+ * Every section that takes a background image, and every element in a Section, on `ground`: the
+ * section's props that give it a picture or a Background. As it's placed, then, with `choices`,
+ * with each of its own and its items' choices, one at a time. Made from the library, so a new kind
+ * joins by itself.
  */
-export function everythingOverAPicture(
-  components: Readonly<Record<string, ComponentDef>>,
-  phoneOnlyTitle: string,
+function everythingOn(
+  components: Components,
+  ground: Props,
+  {
+    colors,
+    choices = true,
+    own = {},
+  }: {
+    readonly colors: (typeof BOTH_COLOURS)[number];
+    readonly choices?: boolean;
+    /** Props of each element's own, on `ground` in its Section. */
+    readonly own?: Props;
+  },
 ): NodeDoc[] {
   const all = Object.entries(components).filter(([, def]) => def.stored === undefined);
   const sections = all.filter(
@@ -59,8 +91,9 @@ export function everythingOverAPicture(
   const childFields = sharedBy(all.filter(([, def]) => def.place === "child"));
 
   /** The props to draw `def` with: its own choices, then its items' in the slot that holds them. */
-  const drawnWith = (def: ComponentDef, shared: ReadonlySet<string>): Props[] => [
-    {},
+  const drawnWith = (def: ComponentDef, shared: ReadonlySet<string>): Props[] =>
+    choices ? [{}, ...eachChoice(def, shared)] : [{}];
+  const eachChoice = (def: ComponentDef, shared: ReadonlySet<string>): Props[] => [
     ...choicesOf(def, shared),
     ...Object.entries(def.defaults).flatMap(([slot, held]) => {
       const [first] = Array.isArray(held) ? held.filter(isNodeDoc) : [];
@@ -74,13 +107,13 @@ export function everythingOverAPicture(
       }));
     }),
   ];
-  const nodes = (colors: string): NodeDoc[] => [
+  return [
     // Pictures that open larger, in a lightbox of the section's own.
     {
       type: "Gallery",
       props: {
         ...components.Gallery?.defaults,
-        ...PICTURE,
+        ...ground,
         colors,
         id: "",
         images: [{ type: "GalleryImage", props: { id: "", image: { mediaId: "hero-photo" } } }],
@@ -89,7 +122,7 @@ export function everythingOverAPicture(
     ...sections.flatMap(([type, def]) =>
       drawnWith(def, sectionFields).map((props) => ({
         type,
-        props: { ...def.defaults, ...PICTURE, ...props, colors, id: "" },
+        props: { ...def.defaults, ...ground, ...props, colors, id: "" },
       })),
     ),
     // A Hero's sign-up over its own image, edge to edge and inset (#1637).
@@ -109,15 +142,33 @@ export function everythingOverAPicture(
       drawnWith(def, new Set()).map((props) => ({
         type: "Section",
         props: {
-          ...PICTURE,
+          ...ground,
           colors,
           id: "",
-          content: [{ type, props: { ...def.defaults, ...props, id: "" } }],
+          content: [
+            {
+              type,
+              props: {
+                ...def.defaults,
+                ...(type === "Carousel" ? SLIDES : {}),
+                ...props,
+                ...own,
+                id: "",
+              },
+            },
+          ],
         },
       })),
     ),
   ];
-  // Titled `phoneOnlyTitle`: the main colour on a phone, the page's text colour from a tablet up.
+}
+
+/**
+ * {@link everythingOn} a picture with a Neutral overlay, in the page's colours and Reversed, after a
+ * section titled `phoneOnlyTitle`: in the main colour on a phone, the page's text colour from a
+ * tablet up.
+ */
+export function everythingOverAPicture(components: Components, phoneOnlyTitle: string): NodeDoc[] {
   const phoneOnly: NodeDoc = {
     type: "Section",
     props: {
@@ -136,9 +187,113 @@ export function everythingOverAPicture(
       ],
     },
   };
-  let made = 0;
-  return pastedCopies([phoneOnly, ...nodes("page"), ...nodes("inverse")], new Set(), () => {
-    made += 1;
-    return `box-${made}`;
+  return withIds(
+    [phoneOnly, ...BOTH_COLOURS.flatMap((colors) => everythingOn(components, PICTURE, { colors }))],
+    "box",
+  );
+}
+
+/** The Backgrounds a theme has a text colour for, the main colour apart. */
+const OTHER_GROUNDS = ["secondary", "accent", "neutral", "base-300"] as const;
+
+/**
+ * The pages of text on a Background someone chose (#2974), by path, in the page's colours and
+ * Reversed:
+ * - `index`: everything on the main colour, with each choice;
+ * - `grounds`: everything as it's placed, on each other colour with a text colour of its own;
+ * - `elements`: every element with such a Background of its own, in a section on the page's colour,
+ *   on the main one and over a picture;
+ * - `hovered`: a section titled each of `hovered`, whose Background changes when it's hovered;
+ * - `styled`: a section on the main colour for each of `classes`, titled and classed so, which the
+ *   site's own stylesheet colours; the one of class `unfilled` has no Background.
+ */
+export function everythingOnBackgrounds(
+  components: Components,
+  hovered: readonly [string, string],
+  classes: readonly string[],
+  unfilled: string,
+): Readonly<Record<string, NodeDoc[]>> {
+  const both = (make: (colors: (typeof BOTH_COLOURS)[number]) => NodeDoc[]) =>
+    BOTH_COLOURS.flatMap(make);
+  const [toMain, fromMain] = hovered;
+  const turning = (title: string, lookBackground: string, lookHoverColor: string): NodeDoc => ({
+    type: "Section",
+    props: {
+      id: "",
+      lookBackground,
+      lookHoverColor,
+      content: [
+        { type: "Heading", props: { ...components.Heading?.defaults, id: "", text: title } },
+        {
+          type: "Text",
+          props: { ...components.Text?.defaults, id: "", text: '<p>See <a href="#">this</a>.</p>' },
+        },
+        { type: "Accordion", props: { ...components.Accordion?.defaults, id: "" } },
+        { type: "Tabs", props: { ...components.Tabs?.defaults, id: "" } },
+        { type: "Form", props: { ...components.Form?.defaults, id: "" } },
+      ],
+    },
   });
+  // The library's own texts hold no link.
+  const linked = (lookBackground: string): NodeDoc[] =>
+    both((colors) => [
+      {
+        type: "TextSection",
+        props: {
+          ...components.TextSection?.defaults,
+          id: "",
+          colors,
+          lookBackground,
+          text: '<p>See <a href="#">what is in the oven</a>.</p>',
+        },
+      },
+    ]);
+  return {
+    index: withIds(
+      both((colors) => everythingOn(components, { lookBackground: "primary" }, { colors })),
+      "main",
+    ),
+    grounds: withIds(
+      [
+        ...["primary", ...OTHER_GROUNDS].flatMap(linked),
+        ...OTHER_GROUNDS.flatMap((lookBackground) =>
+          both((colors) =>
+            everythingOn(components, { lookBackground }, { colors, choices: false }),
+          ),
+        ),
+      ],
+      "ground",
+    ),
+    elements: withIds(
+      [{ lookBackground: "base-100" }, { lookBackground: "primary" }, PICTURE].flatMap((ground) =>
+        ["base-200", "primary", "accent"].flatMap((lookBackground) =>
+          both((colors) =>
+            everythingOn(components, ground, { colors, choices: false, own: { lookBackground } }),
+          ),
+        ),
+      ),
+      "own",
+    ),
+    hovered: withIds(
+      [turning(toMain, "base-100", "primary"), turning(fromMain, "primary", "base-200")],
+      "hover",
+    ),
+    styled: withIds(
+      classes.map((className) => ({
+        type: "Section",
+        props: {
+          id: "",
+          ...(className === unfilled ? {} : { lookBackground: "primary" }),
+          advanced: { className },
+          content: [
+            {
+              type: "Heading",
+              props: { ...components.Heading?.defaults, id: "", text: className },
+            },
+          ],
+        },
+      })),
+      "styled",
+    ),
+  };
 }

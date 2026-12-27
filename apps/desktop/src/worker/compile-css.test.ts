@@ -1,5 +1,15 @@
-import { CANVAS_EVEN_SECTIONS, CANVAS_TURNING_CARD } from "@webforge/engine/puck-dom";
-import { CARD_TURNS_CLASS, DEFAULT_THEME, TURNED_CARD_CLASS } from "@webforge/model";
+import {
+  CANVAS_EMPTY_TEXT,
+  CANVAS_EVEN_SECTIONS,
+  CANVAS_SHOWN_CARD,
+  CANVAS_TURNING_CARD,
+} from "@webforge/engine/puck-dom";
+import {
+  CARD_TURNS_CLASS,
+  DEFAULT_THEME,
+  ONE_PLAN_CLASS,
+  TURNED_CARD_CLASS,
+} from "@webforge/model";
 import {
   createStyleCompiler as createStyleCompilerMock,
   type StyleResources,
@@ -102,7 +112,7 @@ describe("compileCss", () => {
   );
 
   it(
-    "gives the canvas's turning cards their colours, in Puck's wrappers, only where a row has them (#1641)",
+    "gives the canvas's turning cards their colours, in Puck's wrappers, and a single plan its width, only where a row has them (#1641, #1589)",
     async () => {
       const compiled = async (candidates: string[]) => {
         const outcome = await compileCss(
@@ -116,11 +126,15 @@ describe("compileCss", () => {
         );
         return outcome.type === "css" ? outcome.css.replace(/\s+/g, "") : "";
       };
-      const css = await compiled([CARD_TURNS_CLASS, TURNED_CARD_CLASS]);
+      const css = await compiled([CARD_TURNS_CLASS, TURNED_CARD_CLASS, ONE_PLAN_CLASS]);
       // Without its spaces, which Tailwind writes its own way.
       expect(css).toContain(`:nth-child(3n+1of${CANVAS_TURNING_CARD.replace(/\s/g, "")})`);
       expect(css).toContain(`:nth-child(3n+1of.${TURNED_CARD_CLASS})`);
-      expect(await compiled(["text-body"])).not.toContain("--wf-turn");
+      expect(css).toContain(`:nth-last-child(1of${CANVAS_SHOWN_CARD.replace(/\s/g, "")})`);
+      expect(css).toContain(CANVAS_EMPTY_TEXT.replace(/\s/g, ""));
+      const without = await compiled(["text-body"]);
+      expect(without).not.toContain("--wf-turn");
+      expect(without).not.toContain(ONE_PLAN_CLASS);
     },
     scaledTestTimeout(120_000),
   );

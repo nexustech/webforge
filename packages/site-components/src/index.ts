@@ -3,8 +3,9 @@ export {
   APPEARANCE_FIELDS,
   APPEARANCE_GROUP,
   appearanceBoxClasses,
-  appearanceClassGroups,
+  type ClassGroup,
   STYLE_GROUPS,
+  TEXT_GROUND_FIELDS,
 } from "./appearance.js";
 export { backToTopHtml } from "./back-to-top.js";
 export {
@@ -21,6 +22,7 @@ export {
   boxTokenPixels,
   underHeaderPxClasses,
 } from "./box-classes.js";
+export { useTextAroundKey } from "./box-text.js";
 export { ABOVE_THE_HEADER } from "./catalogue/announcement-bar.js";
 export type { ColumnLayout } from "./catalogue/column-layouts.js";
 export {
@@ -81,7 +83,13 @@ export {
   navigationFor,
   pageLinksFor,
 } from "./navigation.js";
-export { cleanedDrawing, OWN_CLASSES_MAX, OWN_DRAWING_MAX, OWN_FILLED_MAX } from "./own-cleaned.js";
+export {
+  cleanedDrawing,
+  OWN_CLASSES_MAX,
+  OWN_DRAWING_MAX,
+  OWN_FILLED_MAX,
+  withoutDeadButtons,
+} from "./own-cleaned.js";
 export {
   type FilledDrawing,
   filledDrawing,
@@ -127,7 +135,8 @@ export { shownHeaderIn } from "./shown-header.js";
 export { siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
 export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
-export { withStoredComponents } from "./stored-component.js";
+export { withoutUndrawn, withStoredComponents } from "./stored-component.js";
 export { drawnForBuild, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export { type ColourUse, colourUseOf, isGroundField } from "./text-colour-fields.js";
+export { inheritedTextColour, itemClassGroups } from "./text-on-background.js";

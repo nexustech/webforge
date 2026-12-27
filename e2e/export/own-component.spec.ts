@@ -50,3 +50,35 @@ test("keeps each inside its place, with ids of its own", async ({ page }) => {
   expect(scrolls).toBeLessThanOrEqual(window);
   await expect(card(page, "First")).toHaveCSS("overflow-x", "clip");
 });
+
+test.describe("on a short page of a theme that colours every second section", () => {
+  test.use({ viewport: { width: 1280, height: 1600 } });
+  test.beforeEach(({ page }) => openSite(page, OWN_COMPONENT_SITE, "short/index.html"));
+
+  test("counts as a section, and the last one is on the Footer", async ({ page }) => {
+    const sections = page.locator("#main > section");
+    await expect(sections).toHaveCount(4);
+    const [story, banner, place, order] = await sections.evaluateAll((all) =>
+      all.map((each) => getComputedStyle(each).backgroundColor),
+    );
+    expect(banner).not.toBe(story);
+    expect([place, order]).toEqual([story, banner]);
+
+    const [last, footer, above] = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect();
+      return [
+        box("#main > section:last-child")?.bottom,
+        box("footer.site-footer")?.top,
+        [box("#main > section:nth-child(3)")?.bottom, box("#main > section:last-child")?.top],
+      ] as const;
+    });
+    expect(last).toBeCloseTo(footer ?? 0, 0);
+    expect((above[1] ?? 0) - (above[0] ?? 0)).toBeGreaterThan(20);
+  });
+
+  test("has the page's one main heading, and no button that goes nowhere", async ({ page }) => {
+    await expect(page.locator("h1")).toHaveText(["Banner"]);
+    await expect(page.getByText("Order now")).toHaveCount(0);
+    await expect(page.getByText("Our menu")).toHaveCSS("text-decoration-line", "none");
+  });
+});

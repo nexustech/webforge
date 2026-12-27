@@ -1,5 +1,5 @@
 import type { NodeDoc } from "@webforge/model";
-import { appearanceClassGroups, type ComponentDef, withLook } from "@webforge/site-components";
+import { type ComponentDef, itemClassGroups, withLook } from "@webforge/site-components";
 import type { EditorSession } from "../editor-session.js";
 import { useDocument } from "../use-document.js";
 import { type ItemCssServices, ItemCssView } from "./ItemCssView.js";
@@ -21,7 +21,7 @@ export function ItemCss({
   readonly services: ItemCssServices;
 }) {
   const looks = useDocument(session, (site) => site.theme.looks);
-  const groups = appearanceClassGroups(withLook(node.props, node.type, looks)).map((group) => ({
+  const groups = itemClassGroups(withLook(node.props, node.type, looks)).map((group) => ({
     ...group,
     fromLook: node.props[group.field] === undefined,
   }));

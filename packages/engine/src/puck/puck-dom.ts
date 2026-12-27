@@ -35,6 +35,12 @@ export const EXAMPLE_ATTRIBUTE = "data-webforge-example";
  */
 export const NOT_READY_CLASS = "wf-not-ready";
 
+/**
+ * Marks one of the site's own components that shows only the canvas's hints, for a picture or a
+ * link not chosen yet (#2163): a build leaves it out, so it's no section of the page's.
+ */
+export const LEFT_OUT_ATTRIBUTE = "data-webforge-left-out";
+
 /** The class the canvas gives the page's drop zone, its list of sections (config.tsx). */
 export const SECTIONS_ZONE_CLASS = "wf-sections";
 
@@ -43,12 +49,16 @@ export const SECTIONS_ZONE_CLASS = "wf-sections";
  * (`themeCss`'s `evenSections`): each section is in a wrapper of Puck's in the page's drop zone,
  * and only wrappers of a shown section count, never one hidden in Layers (which the export leaves
  * out) or Puck's place for a dragged one. Nor one of the site's own components with nothing to
- * show, whose notice (`NOT_READY_CLASS`) isn't a section: a build leaves it out (C5, #2163).
+ * show, whose notice (`NOT_READY_CLASS`) isn't a section, or only hints ({@link
+ * LEFT_OUT_ATTRIBUTE}): a build leaves it out (C5, #2163).
  */
-export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}]))) > section`;
+export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even of :has(> section:not([${HIDDEN_ATTRIBUTE}], [${LEFT_OUT_ATTRIBUTE}]))) > section`;
 
 /** dnd-kit's placeholder for the element being dragged, where it would drop. */
 const DND_PLACEHOLDER = "[data-dnd-placeholder]";
+
+/** On Puck's wrapper of a card: one a visitor would see, neither unpublished nor the placeholder. */
+const SEEN = `:not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
 
 /**
  * A child of a row on the canvas that holds a card taking its turn of the theme's colours (#1641),
@@ -58,10 +68,18 @@ const DND_PLACEHOLDER = "[data-dnd-placeholder]";
  * whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
  * being dragged: so while it's held, that card and the rest have the colours they'd drop in.
  */
-export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS}):not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
+export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS})${SEEN}`;
 
 /** Any component's wrapper on the canvas. */
 export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;
+
+/**
+ * A child of a row on the canvas that a visitor would see (#1589), for the canvas's CSS
+ * (`themeCss`'s `shownCards`): Puck's wrapper of a card, unless it's unpublished or dnd-kit's
+ * placeholder, each told as {@link CANVAS_TURNING_CARD} tells it. So a single published plan is as
+ * wide as its section on the canvas, as on the site, with an unpublished one beside it.
+ */
+export const CANVAS_SHOWN_CARD = `${COMPONENT}${SEEN}`;
 
 /**
  * The wrapper of the element `id` on the canvas. Inside the quoted value only `"` and `\` need
@@ -148,6 +166,13 @@ export const EMPTY_TABLE_BODY = `tbody${COMPONENT_DROP_ZONE}:not(${DROP_ZONE_WIT
 
 /** A rich-text editor (Tiptap's ProseMirror) on the canvas. */
 export const RICH_TEXT = ".ProseMirror";
+
+/**
+ * What's in a rich text on the canvas only while it has nothing in it (#1589), for the canvas's CSS
+ * (`themeCss`'s `emptyTexts`): the break ProseMirror keeps an empty paragraph open with, in the only
+ * one. A break of the person's own is another element, and has one of these after it.
+ */
+export const CANVAS_EMPTY_TEXT = `${RICH_TEXT} > p:only-child > .ProseMirror-trailingBreak:only-child`;
 
 /** An inline text field on the canvas: a Heading's or a Button's text, edited where it is. */
 export const INLINE_TEXT = '[class*="_InlineTextField_"]';

@@ -9,6 +9,7 @@ import { APPEARANCE_GROUP, gradientLayerClasses } from "./appearance.js";
 import { Picture, placedImage, placedPicture } from "./picture.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { FieldDef, RenderContext } from "./schema.js";
+import type { TextOn } from "./text-on-background.js";
 
 /** How strongly the overlay covers a section's background image, weakest first (ST-5). */
 export const OVERLAYS = ["0", "20", "40", "60", "80"] as const;
@@ -131,8 +132,8 @@ const OVERLAY_CLASSES: Readonly<Record<OverlayColor, Readonly<Record<Overlay, st
 export function overlayLayer(values: BackgroundValues): {
   readonly layer: string;
   readonly text: string;
-  /** The same as a colour ref, for the boxes on it (`SectionBoxText`). */
-  readonly textColour: "neutral-content" | "base-content";
+  /** The same, and what it's on, for the boxes on it (`SectionBoxText`). */
+  readonly given: TextOn;
   /** The overlay's colour as a background, for the section where it has no picture. */
   readonly ground: string;
   /**
@@ -146,7 +147,9 @@ export function overlayLayer(values: BackgroundValues): {
   return {
     layer: OVERLAY_CLASSES[color][opacity],
     text: neutral ? "text-neutral-content" : "text-base-content",
-    textColour: neutral ? "neutral-content" : "base-content",
+    given: neutral
+      ? { text: "neutral-content", on: "neutral", by: "picture" }
+      : { text: "base-content", on: "base-100", by: "picture" },
     ground: neutral ? "bg-neutral" : "bg-base-100",
     button: neutral
       ? "[--btn-color:var(--color-neutral-content)] [--btn-fg:var(--color-neutral)]"
