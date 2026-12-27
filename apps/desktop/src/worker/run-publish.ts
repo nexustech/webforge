@@ -60,6 +60,9 @@ export async function runPublish(
       progress({ stage: "preparing" });
       const restoring = await restorer(job.restore, channel.signal);
       if (restoring !== undefined) return await outcomeOf(restoring, progress, started);
+      if (job.drawings === undefined && Object.keys(job.site.components).length > 0) {
+        return { type: "drawings-needed" };
+      }
     }
     const resources = await resourcesFor(job, loadResources, channel.readMedia);
     let built: BuildOutput | undefined;

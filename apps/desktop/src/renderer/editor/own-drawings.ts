@@ -4,17 +4,14 @@ import {
   eachNode,
   expandSharedCopies,
   type NodeDoc,
+  type OwnDrawing,
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
-import {
-  cleanedDrawing,
-  OWN_DRAWING_CLASSES,
-  OWN_DRAWING_MAX,
-  type OwnDrawing,
-} from "@webforge/site-components";
+import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
-import type { ComponentsApi, DrawFailure, DrawResult } from "../../shared/ipc/components.js";
+import type { ComponentsApi } from "../../shared/ipc/components.js";
+import { drawingOf, UNTRUSTED } from "../../shared/own-drawing-answers.js";
 import { reportFailure } from "../log.js";
 
 import type { EditorSession } from "./editor-session.js";
@@ -71,41 +68,6 @@ type Held = Placed & {
   readonly component: StoredComponent;
   readonly timer: ReturnType<typeof setTimeout>;
 };
-
-/**
- * What an answer without a drawing says of the component, or undefined where it says nothing of
- * it: Webforge couldn't draw just then, so what was shown stays, and it's worth asking again.
- */
-const PROBLEMS = {
-  newer: "newer",
-  definition: "code",
-  compile: "code",
-  load: "code",
-  "not-a-component": "code",
-  failing: "code",
-  threw: "values",
-  "too-large": "values",
-  stopped: undefined,
-  start: undefined,
-  closed: undefined,
-  unknown: undefined,
-  "no-site": undefined,
-  "stale-session": undefined,
-} as const satisfies Record<DrawFailure, string | undefined>;
-
-/** For every element whose component's code isn't trusted here. */
-const UNTRUSTED: OwnDrawing = { problem: "untrusted" };
-
-/** `result` as the canvas shows it: a new object, which it's cleaned by once. */
-function drawingOf(result: DrawResult): OwnDrawing | undefined {
-  if (result.status === "drawn") {
-    // One too long is never shown, so only that is kept of it.
-    return result.html.length > OWN_DRAWING_MAX ? { problem: "values" } : { html: result.html };
-  }
-  if (result.status === "untrusted") return UNTRUSTED;
-  const problem = PROBLEMS[result.reason];
-  return problem === undefined ? undefined : { problem };
-}
 
 /**
  * The elements on page `pageId` that the site's own components draw, as the canvas shows it: the

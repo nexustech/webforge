@@ -53,7 +53,7 @@ export { boxFieldClasses, marginClasses, SPARE_HEIGHT_CLASSES, sectionPadding } 
 export { secondOfOne } from "./held-once.js";
 export { ICON_NAMES, iconNameOf, isIconName, LucideIcon } from "./icons.js";
 export { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
-export { leftOutBy } from "./left-out.js";
+export { type LeftOutReason, leftOutBy } from "./left-out.js";
 export { ENLARGE_ATTRIBUTE, singleLightboxHtml } from "./lightbox.js";
 export { hrefFor } from "./links.js";
 export { textStylesOf, withLook } from "./looks.js";
@@ -75,14 +75,12 @@ export {
   navigationFor,
   pageLinksFor,
 } from "./navigation.js";
+export { cleanedDrawing, OWN_DRAWING_MAX } from "./own-cleaned.js";
 export {
-  cleanedDrawing,
   type FilledDrawing,
   filledDrawing,
   OWN_DRAWING_CLASSES,
-  OWN_DRAWING_MAX,
 } from "./own-drawing.js";
-export type { OwnDrawing } from "./own-drawing-of.js";
 export { fillClasses } from "./own-fill.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { drawsPictureBehind } from "./picture-behind.js";
@@ -121,6 +119,6 @@ export { siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
 export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { withStoredComponents } from "./stored-component.js";
-export { storedDataOf } from "./stored-data.js";
+export { type DrawingsOf, drawnForBuild, drawnSoFar, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export { TEXT_COLOUR_FIELDS } from "./text-colour-fields.js";

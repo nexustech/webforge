@@ -23,7 +23,6 @@ import type {
   ThemeAnimations,
 } from "@webforge/model";
 import type { ComponentType, ReactNode } from "react";
-import type { OwnDrawing } from "./own-drawing-of.js";
 import type { EditPreviews } from "./previews.js";
 
 /** A choice offered by a field: its translated label and the stored value. */

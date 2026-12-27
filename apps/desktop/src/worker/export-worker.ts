@@ -1,5 +1,5 @@
 import { createPipeline } from "@webforge/pipeline";
-import { componentsFor } from "../shared/component-list.js";
+import { componentsToBuild } from "../shared/component-list.js";
 import type { ExportWorkerJobType } from "../shared/export-worker-protocol.js";
 import { loadBundledResources, loadStyleResources } from "./bundled-resources.js";
 import { createClassCatalogues } from "./class-catalogue.js";
@@ -35,7 +35,7 @@ const compileCss = createCompileCss(loadStyleResources);
 // lives while the site is open, its pipeline keeping the images it encoded, the pages it rendered
 // and its Tailwind compiler in memory for the next export, and never on disk (R13d, 3.1).
 // Each job's site is built with its own list of components (#2158): Webforge's with the site's own
-// (C1), from the job's snapshot by `componentsFor` as the job starts.
+// (C1), from the job's snapshot by `componentsToBuild` as the job starts.
 const pipeline = createPipeline();
 // The preview server's builds (3.2), each answering with what changed since the last.
 const preview = createPreviewBuilds(loadBundledResources, { pipeline });
@@ -48,26 +48,26 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
         readMedia,
         signal,
         pipeline,
-        library: componentsFor(job.snapshot),
+        library: componentsToBuild(job.snapshot),
         onProgress,
         movedOn,
       }),
     preview: (job, { readMedia, onProgress }) =>
-      preview(job, { readMedia, library: componentsFor(job.snapshot), onProgress }),
+      preview(job, { readMedia, library: componentsToBuild(job.snapshot), onProgress }),
     // A publish (4.5, ADR 0018 §1): built here, where an export is, and sent from here.
     publish: (job, { readMedia, signal, onProgress, movedOn }) =>
       runPublish(job, loadBundledResources, {
         readMedia,
         signal,
         pipeline,
-        library: componentsFor(job.site),
+        library: componentsToBuild({ ...job.site, drawings: job.drawings }),
         onProgress,
         movedOn,
       }),
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),
     "class-css": (job) => classes.css(job),
-    "item-html": (job) => itemHtmlFor(job, componentsFor(job.snapshot)),
+    "item-html": (job) => itemHtmlFor(job, componentsToBuild(job.snapshot)),
     "compile-css": compileCss,
   },
   (message) => process.parentPort.postMessage(message),

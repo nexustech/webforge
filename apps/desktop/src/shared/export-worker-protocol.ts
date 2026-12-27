@@ -5,6 +5,7 @@ import {
   fileTransferSignInSchema,
   fileTransferTrustSchema,
   IMAGE_MIME_TYPES,
+  ownDrawingSchema,
   publishCheckSchema,
   publishDestinationSchema,
   REFUSED_MODULE_NAME_MAX,
@@ -90,6 +91,11 @@ const sha256Schema = sha256HexSchema;
 const publishJobSchema = z.strictObject({
   type: z.literal("publish"),
   site: siteDocSchema,
+  /**
+   * What the site's own components drew (C5, #2163), by `ownDrawingKey`. Not there while a deploy is
+   * to be restored: the worker then asks for them if it has to build the site after all.
+   */
+  drawings: z.record(z.string(), ownDrawingSchema).optional(),
   destination: publishDestinationSchema,
   signIn: z.union([
     fileTransferSignInSchema,
@@ -390,6 +396,8 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     check: publishCheckSchema,
     durationMs: z.number().nonnegative(),
   }),
+  /** The deploy to restore is gone, and the site has its own components to draw before a build (C5). */
+  z.strictObject({ type: z.literal("drawings-needed") }),
   z.strictObject({ type: z.literal("cancelled") }),
   z.strictObject({
     type: z.literal("failed"),
