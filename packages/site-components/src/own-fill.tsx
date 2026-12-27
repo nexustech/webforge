@@ -108,7 +108,8 @@ export function fillClasses(
   values: PlacedElement["values"],
 ): string[] {
   return Object.entries(def.fields).flatMap(([name, { kind }]) => {
-    if (kind === "media") return `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN}`.split(" ");
+    if (kind === "media")
+      return `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} size-6 sr-only`.split(" ");
     const html = kind === "richtext" ? (values[name] ?? def.defaults[name]) : undefined;
     return typeof html === "string" ? TEXT_MARK_CLASSES.filter((mark) => html.includes(mark)) : [];
   });
@@ -117,19 +118,39 @@ export function fillClasses(
 /** What a component's empty picture has besides: its hint may be more than the size it's given. */
 const EMPTY_PICTURE_OWN = "overflow-hidden";
 
+/** Whether a picture with the classes `own` has no room for its hint's words, as an avatar hasn't. */
+const isSmall = (own: string): boolean =>
+  [...own.matchAll(/(?:^|\s)(h|w|size)-(\d+)(?=\s|$)/g)].some(
+    ([, side, steps]) => Number(steps) < (side === "h" ? 16 : 24),
+  );
+
+/** A picture's outline, for a hint too small for words. */
+const PICTURE_ICON = (
+  <svg aria-hidden="true" className="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path strokeWidth="2" d="M3 5h18v14H3zM3 16l5-5 5 5 3-3 5 5" />
+  </svg>
+);
+
 /**
  * What the canvas shows for an empty picture, as an Image does, with the classes the component gave
- * the picture, `own`: at its size and shape, so nothing round it moves as one is chosen.
+ * the picture, `own`: at its size and shape, so nothing round it moves as one is chosen. A small one
+ * has an icon in place of the words, which a screen reader still says.
  */
 function emptyPicture({ emptyImage }: RenderContext, own = ""): string {
   const hint = emptyImage?.();
   if (hint === undefined || hint === null) return "";
+  const small = isSmall(own);
   const hasShape = /(?:^|[\s:])aspect-/.test(own);
   const look = EMPTY_PICTURE_CLASSES.split(" ").filter(
-    (name) => !(hasShape && name.startsWith("aspect-")),
+    (name) => !(hasShape && name.startsWith("aspect-")) && !(small && name === "p-4"),
   );
   const className = [...look, EMPTY_PICTURE_OWN, own].filter((name) => name !== "").join(" ");
-  return renderToStaticMarkup(<span className={className}>{hint}</span>);
+  return renderToStaticMarkup(
+    <span className={className}>
+      {small ? PICTURE_ICON : null}
+      {small ? <span className="sr-only">{hint}</span> : hint}
+    </span>,
+  );
 }
 
 /**

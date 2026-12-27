@@ -150,6 +150,7 @@ const compileCssJobSchema = z.strictObject({
   type: z.literal("compile-css"),
   theme: themeSchema,
   candidates: z.array(z.string()),
+  ownCandidates: z.array(z.string()).optional(),
   variables: cssVariableNamesSchema.optional(),
   families: downloadedFamiliesSchema,
 });

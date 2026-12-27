@@ -553,11 +553,13 @@ export function connectSiteCss(
     drawnSince = false;
     const site = session.history.document.getState();
     let candidates: string[];
+    // Sent apart: the compile checks each before it joins the others (#2163).
+    const ownCandidates = cssCandidates(drawn.classes.getState());
     try {
       const found = collected
         ? siteClasses(site, session)
         : shownClasses(site, session, session.ui.getState().pageId);
-      candidates = cssCandidates([...found, ...drawn.classes.getState()]);
+      candidates = cssCandidates(found);
     } catch {
       // A render that throws: the canvas keeps the styles it has.
       return;
@@ -568,7 +570,7 @@ export function connectSiteCss(
     }
     // Any change to the theme's tokens compiles again (2.1), as a change to the classes does, or
     // to what custom.css reads of the theme: a look moved to CSS needs its variables (6.8).
-    const classes = candidates.join(" ");
+    const classes = `${candidates.join(" ")}\n${ownCandidates.join(" ")}`;
     const used = cssVariablesUsed(site.code.css);
     const variables = used.join(" ");
     if (
@@ -608,6 +610,7 @@ export function connectSiteCss(
     const compiling = compile({
       theme: site.theme,
       candidates,
+      ...(ownCandidates.length === 0 ? {} : { ownCandidates }),
       ...(used.length === 0 ? {} : { variables: used }),
     }).then(
       (result) => {
@@ -619,7 +622,8 @@ export function connectSiteCss(
           failures = 0;
           status.failed.setState(false, true);
           engine.setSiteCss(result.css, result.bodyClass);
-          compiled = new Set(candidates);
+          // One the compile refused counts too: no later CSS will have it.
+          compiled = new Set([...candidates, ...ownCandidates]);
           drawn.styledWith(compiled);
           showUncompiled();
           // The chosen colour is in the site's CSS now: the preview over it can go.
