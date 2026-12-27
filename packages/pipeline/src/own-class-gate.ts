@@ -21,9 +21,12 @@ type CssPart = { readonly text: string; readonly parts?: readonly CssPart[] };
 
 const CLOSES: Readonly<Record<string, string>> = { "(": ")", "[": "]" };
 
-/** A comment, a string on one line, an escape, or any other character, as CSS reads them. */
+/**
+ * A comment, a string on one line, an escape, or any other character, as CSS reads them. A run of
+ * characters that mean nothing by themselves comes first, as one: a heavy class has 10,000.
+ */
 const TOKEN =
-  /\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\\[\s\S]|[\s\S]/gu;
+  /[^"'\\/*()[\]{};]+|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\[\s\S])*"|'(?:[^'\\\n]|\\[\s\S])*'|\\[\s\S]|[\s\S]/gu;
 
 /**
  * `css` as its rules and declarations, its comments left out, or undefined when a comment, a quote,
@@ -89,7 +92,10 @@ const LOADS = /^(?:url|src|image|expression|(?:-[a-z]+-)?image-set)$/i;
  * too unless `pictures`: Tailwind's and daisyUI's own, which load nothing.
  */
 const loads = (text: string, pictures: boolean): boolean =>
-  [...text.matchAll(FUNCTIONS)].some(
+  // Every function has a bracket, and most of what's asked about has none.
+  text.includes("(") &&
+  // A `<!--` is a piece of its own in CSS, not the start of a function's name.
+  [...text.replaceAll("<!--", " ").matchAll(FUNCTIONS)].some(
     ([, name, picture]) =>
       name !== undefined && LOADS.test(unescaped(name)) && !(pictures && picture !== undefined),
   );
@@ -197,13 +203,16 @@ function staysOwn(parts: readonly CssPart[], where: Checked): boolean {
  * for a class one of the site's own components has (#2163, ADR 0028 point 7): everything it opens
  * closes, it styles only what has the class and what's in it, and it loads nothing.
  *
- * All of a class without a value or a selector of its own is Tailwind's or daisyUI's, whose rules
- * go by other classes of theirs too (`.btn:is(.btn-disabled, :disabled)`) and hold small pictures:
- * those are let through, and one for the page itself, which has no class, still isn't.
+ * All of a class without a value of its own is Tailwind's or daisyUI's, whose rules go by other
+ * classes of theirs too (`.btn:is(.btn-disabled, :disabled)`) and hold small pictures: those are
+ * let through, and one for the page itself, which has no class, still isn't. It's judged by what
+ * follows its variants, as `max-[400px]:btn` is still `btn`, unless a variant could name a class
+ * itself: a `.`, a list or an escape in one says the other classes may be the component's doing.
  */
 function isOwnCss(name: string, css: string): boolean {
   const parts = partsOfCss(css);
-  const plain = !/[[(]/.test(name);
+  const at = name.lastIndexOf(":") + 1;
+  const plain = !/[[\]()]/.test(name.slice(at)) && !/[.,\\]/.test(name.slice(0, at));
   return (
     parts !== undefined &&
     staysOwn(parts, {
@@ -215,10 +224,18 @@ function isOwnCss(name: string, css: string): boolean {
   );
 }
 
+/** What the gate says of a class: `nothing` for one that isn't Tailwind's, so adds no CSS. */
+type ClassAnswer = "allowed" | "refused" | "nothing";
+
 /** Which of a component's classes a stylesheet may have; see {@link createOwnClassGate}. */
 export type OwnClassGate = {
   /** Those of `names` that may join the stylesheet `source` is of. Asked again, it costs nothing. */
   allowed(source: string, names: readonly string[]): Promise<string[]>;
+  /**
+   * Those of `names` it may not have. One that comes to nothing, such as `group` or a component's
+   * own, is in neither answer.
+   */
+  refused(source: string, names: readonly string[]): Promise<string[]>;
 };
 
 /**
@@ -235,33 +252,35 @@ export function createOwnClassGate(loaders: Loaders): OwnClassGate {
     | {
         readonly source: string;
         readonly design: Promise<Design>;
-        readonly answers: Map<string, boolean>;
+        readonly answers: Map<string, ClassAnswer>;
       }
     | undefined;
+  const answered = async (source: string, names: readonly string[], wanted: ClassAnswer) => {
+    if (names.length === 0) return [];
+    const current =
+      last?.source === source
+        ? last
+        : { source, design: loadDesign(source, loaders), answers: new Map<string, ClassAnswer>() };
+    last = current;
+    let design: Awaited<typeof current.design>;
+    try {
+      design = await current.design;
+    } catch (error) {
+      if (last === current) last = undefined;
+      throw error;
+    }
+    const { answers } = current;
+    const asked = [...new Set(names)].filter((name) => !answers.has(name));
+    const compiled = design.candidatesToCss(asked);
+    asked.forEach((name, index) => {
+      const css = compiled[index];
+      if (typeof css !== "string") answers.set(name, "nothing");
+      else answers.set(name, isOwnCss(name, css) ? "allowed" : "refused");
+    });
+    return names.filter((name) => answers.get(name) === wanted);
+  };
   return {
-    async allowed(source, names) {
-      if (names.length === 0) return [];
-      const current =
-        last?.source === source
-          ? last
-          : { source, design: loadDesign(source, loaders), answers: new Map<string, boolean>() };
-      last = current;
-      let design: Awaited<typeof current.design>;
-      try {
-        design = await current.design;
-      } catch (error) {
-        if (last === current) last = undefined;
-        throw error;
-      }
-      const { answers } = current;
-      const asked = [...new Set(names)].filter((name) => !answers.has(name));
-      const compiled = design.candidatesToCss(asked);
-      asked.forEach((name, index) => {
-        const css = compiled[index];
-        // One that comes to nothing isn't Tailwind's: it adds nothing to the stylesheet.
-        answers.set(name, typeof css === "string" && isOwnCss(name, css));
-      });
-      return names.filter((name) => answers.get(name) === true);
-    },
+    allowed: (source, names) => answered(source, names, "allowed"),
+    refused: (source, names) => answered(source, names, "refused"),
   };
 }

@@ -61,12 +61,13 @@ test.describe("A section made for the site, its code not confirmed", () => {
     await clickOnCanvas(notice);
     await expect(right.getByLabel("Title")).toHaveValue("Cakes from £10");
 
-    // An export leaves it out, and its report names it and its page.
+    // An export asks about its code first, as for any other (C5). Without it, the export leaves the
+    // section out, and its report names it, its page and why.
     const exported = join(folder, "exported");
     await stubFileDialogs(app, exported);
-    const report = await exportFromEditor(page);
+    const report = await exportFromEditor(page, undefined, "Leave it out");
     expect(report).toContain(
-      "On “Home”, “Price card” was left out: Webforge can’t put it in a website yet.",
+      "On “Home”, “Price card” was left out: you haven’t chosen to keep its code.",
     );
     const home = readFileSync(join(exported, "index.html"), "utf8");
     expect(home).not.toContain("Cakes from");

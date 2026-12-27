@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-12-23
+updated: 2026-12-27
 ---
 
 # Publish
@@ -74,7 +74,7 @@ Click **Publish** beside a destination. With more than one, the destination you 
 2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working.
 3. Removes files your site no longer has. It only ever removes files it published itself, so anything else on your host is left alone.
 
-An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md), without a message: see [An item that can't be shown](elements.md#an-item-that-cant-be-shown).
+An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md), without a message: see [An item that can't be shown](elements.md#an-item-that-cant-be-shown). So is a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) that can't be shown.
 
 If the folder already has another site that {appName} published, it asks before replacing it.
 

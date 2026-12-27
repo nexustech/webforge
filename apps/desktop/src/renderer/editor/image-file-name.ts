@@ -21,3 +21,12 @@ export const namedInFailure = ({ page = "", image }: WhatToFix, site: SiteDoc) =
   image: imageFileName(image, site),
   max: formatNumber(MAX_EXPORTED_IMAGE_HEIGHT),
 });
+
+/**
+ * What the words for one of the site's own components that couldn't be drawn (`not-drawn`, C5) are
+ * filled in with: its name, and where it is.
+ */
+export const namedNotDrawn = ({ item = "", page = "", place }: WhatToFix) => ({
+  item,
+  where: place === undefined ? t("build.where.page", { page }) : t(`build.where.${place}`),
+});

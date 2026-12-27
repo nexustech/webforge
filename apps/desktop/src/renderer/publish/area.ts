@@ -11,6 +11,7 @@ import { createPublishRequests } from "../editor/publish-requests.js";
 import { provide } from "../editor/services.js";
 import {
   OnNetlify,
+  OwnDrawings,
   PublishedYear,
   Publishing,
   SiteCheckToFix,
@@ -48,13 +49,14 @@ export const publishArea: Area<WindowContext> = {
     ),
     provide(Publishing, () => createPublishRequests()),
   ],
-  uses: [TrustedCode, SiteCheckToFix],
+  uses: [TrustedCode, SiteCheckToFix, OwnDrawings],
   register: ({ api, commands, session, windowDialogs, panels, use }) => {
     const onNetlify = use(OnNetlify);
     const showSiteCheck = () => panels.show(SITE_CHECK_PANEL_ID);
     const publish = createPublishController({
       api,
       session,
+      drawings: use(OwnDrawings),
       codeTrust: use(TrustedCode),
       publishedYear: use(PublishedYear),
       requests: use(Publishing),

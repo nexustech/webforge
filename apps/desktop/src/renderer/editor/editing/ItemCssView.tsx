@@ -1,6 +1,8 @@
 import { Button, CopyButton, EmptyState, Loading } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type ReactNode, useEffect, useId, useState } from "react";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import type { WebforgeApi } from "../../../shared/webforge-api.js";
 import { reportFailure } from "../../log.js";
 import type { EditorSession } from "../editor-session.js";
@@ -11,6 +13,7 @@ import {
   itemCssOf,
   tokensIn,
 } from "../item-css.js";
+import type { OwnDrawings } from "../own-drawings.js";
 import { useDocument, useUi } from "../use-document.js";
 
 /** How long the document must stay unchanged before the tab asks for the CSS again. */
@@ -22,9 +25,14 @@ export type ItemCssServices = {
   readonly api: ItemCssApi;
   /** Puts text on the system clipboard (through main: the renderer has no web permissions). */
   readonly copyText: (text: string) => Promise<unknown>;
+  /** Changes as `api` may answer otherwise for the same site: a component of its own was drawn. */
+  readonly drawings?: OwnDrawings["count"] | undefined;
   /** Opens the Stylesheet panel, where CSS of the person's own goes (F-ED-15, 6.8). */
   readonly onOpenStylesheet?: (() => void) | undefined;
 };
+
+/** A site with no component of its own to draw. */
+const NO_DRAWINGS: OwnDrawings["count"] = createStore(() => 0);
 
 /** The CSS tab's worker and clipboard through `api`, the preload API (#668). */
 export const itemCssThrough = (
@@ -142,14 +150,17 @@ export function ItemCssView({
   groups,
   labelOf,
   onOpenStylesheet,
+  drawings = NO_DRAWINGS,
 }: ItemCssViewProps) {
   const site = useDocument(session, (doc) => doc);
   const pageId = useUi(session, (ui) => ui.pageId);
   const nodeId = useUi(session, (ui) => ui.nodeId);
+  const drawn = useStore(drawings);
   // Each answer with the item it's for: another item's shows as loading, not as this one's.
   const item = `${pageId}/${nodeId ?? ""}`;
   const [answer, setAnswer] = useState<{ readonly item: string; readonly css: ItemCssState }>();
   const css = answer?.item === item ? answer.css : "loading";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `drawn` asks again, as `api` reads it.
   useEffect(() => {
     if (nodeId === null) return;
     let current = true;
@@ -164,7 +175,7 @@ export function ItemCssView({
       current = false;
       clearTimeout(timer);
     };
-  }, [site, pageId, nodeId, api]);
+  }, [site, pageId, nodeId, api, drawn]);
 
   const rules = css !== "loading" && css.status === "ready" ? css.rules : [];
   const cssOf = (classes: string) =>

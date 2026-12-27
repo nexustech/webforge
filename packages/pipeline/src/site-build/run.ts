@@ -2,6 +2,7 @@
 import { isDeviceName, type SiteSnapshot, siteSnapshotSchema } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { withBlogPages } from "../blog-pages.js";
+import { withAllowedOwn } from "../css.js";
 import { pictureImage, withoutWindowWide } from "../images.js";
 import { netlifyFormNames } from "../netlify-forms.js";
 import type { PipelineResources } from "../resources.js";
@@ -194,9 +195,10 @@ export async function* buildEvents(
     minify,
     year,
   });
+  const withDeveloperFiles = run.output?.developerFiles === true;
   const htaccess = extrasStage(state, site, rendered, {
     icons,
-    cssOptions,
+    cssOptions: withDeveloperFiles ? await withAllowedOwn(resources, cssOptions) : cssOptions,
     cssPath,
     script,
     scriptPath,
@@ -206,10 +208,13 @@ export async function* buildEvents(
     customJs,
     customJsPath,
     preview,
-    withDeveloperFiles: run.output?.developerFiles === true,
+    withDeveloperFiles,
     year,
   });
-  yield* fontStage(state, site, resources, caches, cssOptions.candidates);
+  yield* fontStage(state, site, resources, caches, [
+    ...cssOptions.candidates,
+    ...(cssOptions.ownCandidates ?? []),
+  ]);
 
   // This build's pages replace the last one's, so the cache holds no page that's gone.
   if (pageCache !== undefined) {

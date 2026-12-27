@@ -12,6 +12,7 @@ import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
 import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
 import { NO_BANNER_SITE } from "./no-banner.js";
+import { OWN_COMPONENT_SITE } from "./own-component.js";
 import { PAGE_FOOT_SITE } from "./page-foot.js";
 import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
 import { PRICING_SITE } from "./pricing.js";
@@ -41,5 +42,6 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   ANIMATED_SITE,
   CONTACT_BUTTONS_SITE,
   BLOG_SITE,
+  OWN_COMPONENT_SITE,
   TEMPLATES_SITE,
 ];

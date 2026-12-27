@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { StoredComponent } from "./components.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, SharedSectionId } from "./ids.js";
 import {
@@ -66,6 +67,35 @@ describe("siteCodePieces (#649)", () => {
       { kind: "element", on: BLOG, nodeId: "design", text: "<s>every post</s>" },
       { kind: "allowList", text: "https://a.example/\nhttps://b.example/x" },
     ]);
+  });
+});
+
+describe("the site's own components among the code to confirm (C5, #2163)", () => {
+  it("lists each one the export draws, once, by its first element; none unused, hidden or blank", () => {
+    const [card, unused, off, blank] = ["card", "unused", "off", "blank"].map((name) =>
+      testComponent(name.padEnd(16, "0"), { label: name }),
+    ) as [StoredComponent, StoredComponent, StoredComponent, StoredComponent];
+    const doc = testSite(
+      [
+        testNode(off.type, "o", { hidden: true }),
+        testNode("Section", "s", { content: [testNode(card.type, "first")] }),
+        testNode(card.type, "second"),
+        testNode(blank.type, "b"),
+      ],
+      {
+        components: {
+          [card.id]: { ...card, source: "card()" },
+          [unused.id]: unused,
+          [off.id]: off,
+          [blank.id]: { ...blank, source: " " },
+        },
+      },
+    );
+
+    expect(siteCodePieces(doc)).toEqual([
+      { kind: "component", name: "card", on: doc.homePageId, nodeId: "first", text: "card()" },
+    ]);
+    expect(siteCodePieces(withKeptCode(doc, () => false))).toEqual([]);
   });
 });
 

@@ -16,7 +16,7 @@ import { expect, test as fixture, writeSite } from "./test.js";
 
 // A site's own components drawn on the canvas (C4, #2162), each by main in its hidden view: with
 // an element's values, again as they change, and only once its code is trusted. What one draws
-// stays inside its place on the page. A website still leaves them out until C5 (#2163).
+// stays inside its place on the page, and is in the website as it's exported (C5, #2163).
 
 const CARD = storedOwn(
   "pricecard0000000",
@@ -85,7 +85,7 @@ async function expectInside(inner: Locator, outer: Locator): Promise<void> {
   expect(box.y + box.height).toBeLessThanOrEqual(around.y + around.height + 1);
 }
 
-test("is drawn once its code is trusted, follows edits and Undo, and an export leaves it out", async ({
+test("is drawn once its code is trusted, follows edits and Undo, and is in an export", async ({
   app,
   page,
   folder,
@@ -103,11 +103,11 @@ test("is drawn once its code is trusted, follows edits and Undo, and an export l
   const drawn = canvas.getByRole("heading", { name: "Cakes from £10" });
   await expect(drawn).toBeVisible();
   await expect(unconfirmed).toHaveCount(0);
-  // On the canvas, and still not in a website.
-  expect(report).toContain(
-    "On “Home”, “Price card” was left out: Webforge can’t put it in a website yet.",
+  // On the canvas, and in the website, in the same words (C5, #2163).
+  expect(report).not.toContain("left out");
+  expect(readFileSync(join(exported, "index.html"), "utf8")).toMatch(
+    /<h2 class="my-8 p-4 text-4xl">\s*Cakes from £10\s*<\/h2>/,
   );
-  expect(readFileSync(join(exported, "index.html"), "utf8")).not.toContain("Cakes from");
 
   // Its classes are compiled for the canvas: text-4xl, the site's own size for it.
   await expect

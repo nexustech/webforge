@@ -2,9 +2,17 @@
 // (point 4). Both the editor's list (`withStoredComponents`) and main's catalogue
 // (`catalogueWith`, in catalogue-data) read it here, so the two agree on its fields and defaults.
 
-import type { FieldData, SnapshotComponent } from "@webforge/model";
+import {
+  type FieldData,
+  type OwnDrawing,
+  type OwnDrawingsByKey,
+  ownDrawingKey,
+  type SnapshotComponent,
+} from "@webforge/model";
 import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
+import type { MayBeLeftOut } from "./left-out.js";
+import { nothingShownBy } from "./own-cleaned.js";
 import { sanitizeStoredRichText } from "./rich-text-html.js";
 
 /**
@@ -68,7 +76,7 @@ export type StoredData = {
    * value for any other.
    */
   readonly defaults: Readonly<Record<string, unknown>>;
-  /** Told from Webforge's own by this, which a build can draw (`leftOutBy`). */
+  /** Told from Webforge's own by this. */
   readonly stored: true;
 };
 
@@ -97,5 +105,34 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
     fields,
     defaults: held,
     stored: true,
+  };
+}
+
+/** What an element of one of the site's own components with `props` drew. */
+type DrawingOf = (props: Readonly<Record<string, unknown>>) => OwnDrawing | undefined;
+
+/**
+ * What the elements of each of the site's own components drew: nothing is said of one it gives none
+ * for, as the editor has yet to have it drawn. A build's is {@link drawnForBuild}.
+ */
+export type DrawingsOf = (component: SnapshotComponent) => DrawingOf;
+
+/** `drawings` as main made them for a build: an element without one can't be shown. */
+export const drawnForBuild =
+  (drawings: OwnDrawingsByKey): DrawingsOf =>
+  (component) =>
+  (props) => {
+    const key = ownDrawingKey(component, props);
+    return Object.hasOwn(drawings, key) ? drawings[key] : { problem: "values" };
+  };
+
+/** Why an element of `component`, whose data is `data`, is left out of a build (`leftOutBy`). */
+export function leftOutOf(
+  data: StoredData,
+  drawingOf: DrawingOf,
+): NonNullable<MayBeLeftOut["leftOut"]> {
+  return (props) => {
+    const drawing = drawingOf(props);
+    return drawing === undefined ? undefined : nothingShownBy(data, drawing, props);
   };
 }

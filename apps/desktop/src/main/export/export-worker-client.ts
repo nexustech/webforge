@@ -1,6 +1,8 @@
 import type {
+  CheckDrawingsJob,
   ExportJob,
   ExportOutcome,
+  OutcomeOf,
   PublishJob,
   PublishOutcome,
 } from "../../shared/export-worker-protocol.js";
@@ -46,6 +48,12 @@ const publishFailed = (detail: JobFailure): PublishOutcome => ({
   detail,
 });
 
+/** What came of checking a site's drawings: them, cancelled, or why the worker gave no answer. */
+type DrawingsChecked =
+  | OutcomeOf<"check-drawings">
+  | { readonly type: "cancelled" }
+  | { readonly type: "failed"; readonly detail: JobFailure };
+
 /** Runs exports of the open site in one utility process; see {@link createExportRunner}. */
 export type ExportRunner = {
   /** Runs `job` once the exports before it are done, and resolves with its validated outcome. */
@@ -60,6 +68,14 @@ export type ExportRunner = {
       readonly onProgress?: ((progress: PublishProgress) => void) | undefined;
     },
   ): Promise<PublishOutcome>;
+  /**
+   * Checks what the site's own components drew, once the jobs before it are done, in the worker
+   * that then builds with it (C5, #2163).
+   */
+  checkDrawings(
+    job: CheckDrawingsJob,
+    options: Pick<ExportOptions, "signal">,
+  ): Promise<DrawingsChecked>;
   /**
    * Stops the worker, and its images cached in memory go with it: the site is closing (R15). The
    * jobs waiting their turn end as the one under way does, and start no worker (#2850).
@@ -150,6 +166,12 @@ export function createExportRunner(
           }),
         signal,
         publishFailed,
+      ),
+    checkDrawings: (job, { signal }) =>
+      queued<DrawingsChecked>(
+        () => channel.run(job, { idleMs, signal }),
+        signal,
+        (detail) => ({ type: "failed", detail }),
       ),
     close() {
       open.abort();

@@ -1,7 +1,7 @@
 import type { NodeDoc, SharedSectionId, SiteDoc } from "@webforge/model";
-import { SHARED_COPY_TYPE } from "@webforge/model";
+import { ownDrawingKey, SHARED_COPY_TYPE } from "@webforge/model";
 import { testComponent, testNode, testSite } from "@webforge/model/testing";
-import { CATALOGUE, catalogueWith } from "@webforge/site-components/catalogue-data";
+import { CATALOGUE, catalogueWith, drawnForBuild } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { withoutLeftOut } from "./left-out.js";
 import {
@@ -22,7 +22,8 @@ import type { CheckRule } from "./types.js";
 // Site Check doesn't count what a build leaves out for want of a component to draw it with (#2791).
 
 const own = testComponent("pricecard0000000");
-const catalogue = catalogueWith([own]);
+// It draws nothing, so a build leaves it out (C5, #2163).
+const catalogue = catalogueWith([own], drawnForBuild({}));
 
 const button = (id: string, link: Record<string, unknown>) =>
   testNode("Button", id, { label: "Go", link: { kind: "page", ...link } });
@@ -179,9 +180,12 @@ describe.each([
 describe("withoutLeftOut", () => {
   it("goes by the list of components too: another one, with the site the same, is asked again", () => {
     const site = testSite([testNode(own.type, "own", { text: "Lorem ipsum dolor sit amet" })]);
-    // The same component as one that can be drawn, as C5 will have it.
-    const { stored: _, ...drawable } = catalogue[own.type] ?? {};
-    const drawn = { ...catalogue, [own.type]: drawable } as typeof catalogue;
+    const drawn = catalogueWith(
+      [own],
+      drawnForBuild({
+        [ownDrawingKey(own, { text: "Lorem ipsum dolor sit amet" })]: { html: "<p>Hi</p>" },
+      }),
+    );
     const count = (list: typeof catalogue) =>
       findIn(placeholdersRule, site, { catalogue: list }).length;
 

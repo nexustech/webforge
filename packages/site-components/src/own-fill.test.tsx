@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "./component-def.js";
+import { OWN_FILLED_MAX } from "./own-cleaned.js";
 import { filledDrawing } from "./own-drawing.js";
-import { fillClasses, OWN_FILLED_MAX } from "./own-fill.js";
+import { fillClasses } from "./own-fill.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 
@@ -95,7 +96,17 @@ describe("a picture in a component's drawing (#2163)", () => {
   it("has a hint that's an icon, its words for a screen reader, in a small picture (#2163)", () => {
     const hintOf = (className: string) =>
       filled(`<img data-wf-field="photo" class="${className}">`, {}, { emptyImage: () => "Pick" });
-    for (const small of ["h-12 w-12", "size-16", "w-20", "h-10 w-full"]) {
+    for (const small of [
+      "h-12 w-12",
+      "size-16",
+      "w-20",
+      "h-10 w-full",
+      "size-[3rem]",
+      "w-[48px]",
+      "!size-12",
+      "max-w-12",
+      "h-3.5",
+    ]) {
       expect(hintOf(small), small).toMatch(/<svg.*<span class="sr-only">Pick<\/span>/);
       expect(hintOf(small), small).not.toContain("p-4");
     }

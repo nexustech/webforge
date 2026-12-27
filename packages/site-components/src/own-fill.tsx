@@ -25,13 +25,6 @@ export type PlacedElement = {
 /** An attribute as cleaned HTML has it: its name, and its value still escaped. */
 type Attribute = readonly [name: string, value: string | undefined];
 
-/**
- * The longest HTML shown of one element with its pictures, links and rich text in it, in
- * characters. A component can put one text in many places, so what it wrote says little of it.
- * `contract.d.ts` in packages/component tells whoever writes a component.
- */
-export const OWN_FILLED_MAX = 500_000;
-
 /** An opening tag in cleaned HTML, where a `<` starts a tag and a value is always in quotes. */
 const TAG = /<([a-z][a-z0-9]*)((?: [a-z][a-z0-9:-]*(?:="[^"]*")?)*)( \/)?>/gi;
 const ATTRIBUTE = / ([a-z][a-z0-9:-]*)(?:="([^"]*)")?/gi;
@@ -125,11 +118,16 @@ export function fillClasses(
 /** What a component's empty picture has besides: its hint may be more than the size it's given. */
 const EMPTY_PICTURE_OWN = "overflow-hidden";
 
+/** A class for a fixed height or width, in Tailwind's steps of 4 pixels, or in pixels or rem. */
+const SIZES =
+  /(?:^|\s)!?(?:max-)?(h|w|size)-(?:(\d+(?:\.\d+)?)|\[(\d+(?:\.\d+)?|\.\d+)(px|rem)\])!?(?=\s|$)/g;
+
 /** Whether a picture with the classes `own` has no room for its hint's words, as an avatar hasn't. */
 const isSmall = (own: string): boolean =>
-  [...own.matchAll(/(?:^|\s)(h|w|size)-(\d+)(?=\s|$)/g)].some(
-    ([, side, steps]) => Number(steps) < (side === "h" ? 16 : 24),
-  );
+  [...own.matchAll(SIZES)].some(([, side, steps, length, unit]) => {
+    const size = steps ?? (unit === "rem" ? Number(length) * 4 : Number(length) / 4);
+    return Number(size) < (side === "h" ? 16 : 24);
+  });
 
 /** A picture's outline, for a hint too small for words. */
 const PICTURE_ICON = (
@@ -166,14 +164,14 @@ function emptyPicture({ emptyImage }: RenderContext, own = ""): string {
  * theirs: a picture with its WebP and its alt text, a link relative to the page. The rest of a
  * component's HTML is only what the cleaning kept, so none of this has to be allowed in it.
  *
- * It's read once, from start to end, so nothing put in is read for places in turn. Undefined when
- * it comes to more than {@link OWN_FILLED_MAX}: it stops there, however many places are left.
+ * It's read once, from start to end, so nothing put in is read for places in turn. How long it
+ * gets is limited before this (`OWN_FILLED_MAX`).
  */
 export function fillHoles(
   html: string,
   def: Pick<ComponentDef, "fields" | "defaults" | "place">,
   { id: elementId, values, context }: PlacedElement,
-): string | undefined {
+): string {
   const ids = new Set(
     [...html.matchAll(TAG)].flatMap(
       ([, , text = ""]) => attributeOf(attributesIn(text), "id") ?? [],
@@ -235,12 +233,5 @@ export function fillHoles(
     );
   };
 
-  let length = html.length;
-  const filled = html.replace(TAG, (was, name: string, text: string, end = "") => {
-    if (length > OWN_FILLED_MAX) return "";
-    const made = fill(name, text, end);
-    length += made.length - was.length;
-    return made;
-  });
-  return length > OWN_FILLED_MAX ? undefined : filled;
+  return html.replace(TAG, (_, name: string, text: string, end = "") => fill(name, text, end));
 }

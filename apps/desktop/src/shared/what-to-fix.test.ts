@@ -36,6 +36,9 @@ describe.each(SCHEMAS)("$name's failed value", ({ schema, failed }) => {
     expect(schema.safeParse({ ...failed, page: "Contact" }).success).toBe(true);
     expect(schema.safeParse({ ...failed, image: "media-1" }).success).toBe(true);
     expect(schema.safeParse({ ...failed, page: LONGEST, image: LONGEST }).success).toBe(true);
+    const card = { page: "Contact", item: "Price card" };
+    expect(schema.safeParse({ ...failed, ...card }).success).toBe(true);
+    expect(schema.safeParse({ ...failed, item: "Price card", place: "header" }).success).toBe(true);
   });
 
   it("is refused past 500 characters, with a value that isn't text, or with an unknown key", () => {

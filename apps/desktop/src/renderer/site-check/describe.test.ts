@@ -198,7 +198,7 @@ describe("describeDetail", () => {
     };
 
     expect(goingTo(own.type)).toBe(
-      "Goes to “Price card”, which Webforge can't put in a website yet. Change or remove the link",
+      "Goes to “Price card”, which can't be shown on your website. Change or remove the link",
     );
     expect(goingTo("NoSuchComponent")).toBe(
       "Goes to a section or element this version of Webforge can't show. Update Webforge, or change the link",

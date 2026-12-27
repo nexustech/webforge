@@ -1,12 +1,7 @@
 import { ActionBar, createUsePuck, useGetPuck } from "@puckeditor/core";
 import { reason, t } from "@webforge/i18n";
 import type { Breakpoint } from "@webforge/model";
-import {
-  HIDDEN_ATTRIBUTE,
-  isKeyOf,
-  OWN_DRAWING_CLASS,
-  UNPUBLISHED_BADGE_CLASS,
-} from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, isKeyOf, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { PREVIEW_ATTRIBUTE } from "@webforge/site-components";
 import {
   ArrowDownIcon,
@@ -229,17 +224,6 @@ ${EMPTY_TABLE_BODY}::after {
   color: ${CHROME_COLOURS.unpublished};
   font: 400 14px/20px system-ui, sans-serif;
   text-align: center;
-}
-/*
- * What one of the site's own components drew (C4): a part it fixes to the window (\`fixed inset-0\`)
- * is placed by it instead, and a part larger than it is cut off, so neither covers the sections
- * round it or takes their clicks. The margin leaves room for a shadow. The export has the same
- * markup without this.
- */
-.${OWN_DRAWING_CLASS} {
-  contain: layout;
-  overflow: clip;
-  overflow-clip-margin: 40px;
 }
 /* Not Puck's dashed outline for its controls inside an element: its buttons have their own. */
 ${ENTRY} .${UNPUBLISHED_BADGE_CLASS}${OVERLAY_PORTAL} {
