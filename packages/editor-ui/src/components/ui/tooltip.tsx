@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../../lib/cn.js";
+import { movedByKey } from "../../lib/moved-by-key.js";
 import { textShortfall } from "../../lib/text-shortfall.js";
 import { describedBy } from "./field-control.js";
 
@@ -42,10 +43,12 @@ export function Tooltip(props: ComponentProps<typeof TooltipPrimitive.Root>) {
 }
 
 /**
- * Whether `element` has the focus the keyboard gave it (`:focus-visible`), not a click's or the
- * focus a dialog gives back after a click.
+ * Whether the person's own key has just moved the focus to `element`, not a click, nor the app
+ * giving it back as a dialog or menu closes: closed with Escape, the browser shows that focus as
+ * the keyboard's too (`:focus-visible`), so it alone doesn't say (#2836).
  */
-function focusVisible(element: Element): boolean {
+function focusedByKey(element: Element): boolean {
+  if (!movedByKey()) return false;
   try {
     return element.matches(":focus-visible");
   } catch {
@@ -56,8 +59,9 @@ function focusVisible(element: Element): boolean {
 
 /**
  * The element the tooltip describes; use `asChild` around a button. Focus opens the tooltip only
- * when it's the keyboard's (5.5): a dialog closed with the mouse gives its button the focus back,
- * and a tooltip shown then would sit over whatever is clicked next.
+ * when the person's own key moved it there (5.5, #2836): a closed dialog or menu gives its button
+ * the focus back, and a tooltip shown then would sit over whatever is clicked next and take the
+ * click.
  *
  * `data-tooltip-trigger` marks it for the checks in `e2e`: with `asChild` the control's own
  * `data-slot` (a `Button`'s) takes the place of this one.
@@ -75,7 +79,7 @@ export function TooltipTrigger({
         onFocus?.(event);
         // Radix opens the tooltip on focus unless the event's default is prevented. The element
         // focused, not the trigger: a `disableable` control's wrapper hears its control's focus.
-        if (event.target instanceof Element && !focusVisible(event.target)) {
+        if (event.target instanceof Element && !focusedByKey(event.target)) {
           event.preventDefault();
         }
       }}
@@ -114,7 +118,7 @@ export function useTooltipRoot(whenCut: boolean) {
     };
     const onFocus = (event: FocusEvent) => {
       const holder = holderOf(event.target);
-      if (holder !== undefined && focusVisible(holder) && cut(trigger.current)) setOpen(true);
+      if (holder !== undefined && focusedByKey(holder) && cut(trigger.current)) setOpen(true);
     };
     const onBlur = (event: FocusEvent) => {
       if (holderOf(event.target) !== undefined) setOpen(false);
@@ -253,7 +257,7 @@ export function WithTooltip({
   );
 }
 
-/** The tooltip's text. */
+/** The tooltip's text, wrapped at 288 px, as wide as the Not saved popover (#2836). */
 export function TooltipContent({
   className,
   sideOffset = 4,
@@ -266,7 +270,8 @@ export function TooltipContent({
         sideOffset={sideOffset}
         className={cn(
           // A line break in its text starts a new line: a card's name, then where it is (#1731).
-          "z-50 rounded-sm border border-border-strong bg-popover px-2 py-1 text-xs whitespace-pre-line",
+          // Broken anywhere, a file's path has no spaces to wrap at.
+          "z-50 max-w-72 rounded-sm border border-border-strong bg-popover px-2 py-1 text-xs wrap-anywhere whitespace-pre-line",
           "text-popover-foreground shadow-md animate-in fade-in-0",
           "data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
           className,

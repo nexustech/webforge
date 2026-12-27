@@ -159,3 +159,13 @@ export const shownReasonsIn = (row: Element | null): Element[] =>
   [...(row?.querySelectorAll('[data-slot="disabled-reason"]') ?? [])].filter(
     (each) => each.closest("[hidden]") === null,
   );
+
+/**
+ * Gives `element` the focus as Tab reaching it would, wherever it is in the tab order: with that
+ * key heard first, so its tooltip opens (#2836). `element.focus()` alone is the app moving the
+ * focus, which opens none.
+ */
+export function focusByKey(element: HTMLElement): void {
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+  element.focus();
+}
