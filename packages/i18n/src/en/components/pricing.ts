@@ -11,6 +11,8 @@ export const pricing = {
   "field.planName": "Plan name",
   "field.planPrice": "Price",
   "field.pricePeriod": "Per",
+  "field.planDescription": "Description",
+  "field.planDescription.help": "One short line, such as who the plan is for.",
   "field.planDetails": "What's included",
   "field.featuredPlan": "Highlight this plan",
   "field.featuredPlan.help": "Shows it in your brand colour, for the plan most customers choose.",

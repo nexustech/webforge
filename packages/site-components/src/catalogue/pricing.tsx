@@ -9,6 +9,7 @@ import {
   contentWidthClass,
   defineSection,
   SectionWidthContext,
+  smallLineField,
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
@@ -22,6 +23,7 @@ import {
   ButtonLink,
   SectionHeader,
   SectionTitle,
+  SmallLine,
   TextGroundContext,
   useMark,
 } from "../typography.js";
@@ -245,6 +247,7 @@ function PricingPlanView({
   name,
   price,
   period,
+  description,
   details,
   buttonLabel,
   link,
@@ -257,6 +260,8 @@ function PricingPlanView({
   readonly name: ReactNode;
   readonly price: ReactNode;
   readonly period: ReactNode;
+  /** One small line (#1590): none for a plan stored before there was one. */
+  readonly description: string | undefined;
   readonly details: ReactNode;
   readonly buttonLabel: string;
   readonly link: unknown;
@@ -310,6 +315,7 @@ function PricingPlanView({
     const words = (
       <div>
         {title}
+        <SmallLine text={description} className="mt-1" />
         {included("mt-2")}
       </div>
     );
@@ -355,6 +361,8 @@ function PricingPlanView({
       {picture}
       {title}
       {amount("font-heading text-4xl")}
+      {/* Under the price, so a plan's own can't move it out of line with the others' (#1590). */}
+      <SmallLine text={description} />
       {included("flex-1")}
       <ButtonLink
         label={buttonLabel}
@@ -389,6 +397,7 @@ const pricingPlan = defineComponent({
     name: { kind: "text", label: t("field.planName"), inline: true },
     price: { kind: "text", label: t("field.planPrice"), inline: true },
     period: { kind: "text", label: t("field.pricePeriod"), inline: true },
+    description: smallLineField(t("field.planDescription"), t("field.planDescription.help")),
     details: { kind: "richtext", label: t("field.planDetails"), inline: true },
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     // Where a visitor goes to buy the plan: an AI app's change to it is always asked about
@@ -424,6 +433,7 @@ const pricingPlan = defineComponent({
         name={values.name}
         price={values.price}
         period={values.period}
+        description={values.description}
         details={values.details}
         buttonLabel={values.buttonLabel.trim()}
         link={values.link}
