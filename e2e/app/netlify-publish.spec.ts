@@ -1,8 +1,11 @@
 import type { Page } from "@playwright/test";
 import { insertPage, newId, type SiteDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
+import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { needsKeychain } from "./launch.js";
 import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
+import { storedOwn, trustSources } from "./own-components.js";
 import { expect } from "./test.js";
 
 // Publishing to Netlify (4.2, #70) through 4.5's flow, against a mock of Netlify's API on this
@@ -42,6 +45,7 @@ type Webforge = {
       options: { replaceOtherSite: boolean; versionId?: string },
     ): Promise<{
       status: string;
+      drawings?: Record<string, object>;
       restored?: boolean;
       uploaded?: number;
       unchanged?: number;
@@ -259,5 +263,55 @@ test.describe(() => {
       '<link rel="canonical" href="https://rosas-bakery.netlify.app/about.html">',
     );
     expect(netlify.file(siteId, "_redirects")).toContain("/about-us.html /about.html 301!");
+  });
+});
+
+test.describe(() => {
+  /** A section of the site's own; with "loose" its markup is one a browser would move about. */
+  const CARD = storedOwn(
+    "pricecard0000000",
+    "Price card",
+    `if (title !== "loose") return <h2 className="p-4">{title}</h2>;
+    const row = <table><tbody><tr><td>{title}</td></tr></tbody></table>;
+    return <table><main>{row}</main></table>;`,
+  );
+  test.use({
+    siteFile: rosasWithAddress((site) => {
+      site.components[CARD.id] = CARD;
+      const link = { kind: "page", pageId: site.homePageId, anchor: "prices" };
+      const props = { title: "Cakes from £10", advanced: { anchorId: "prices" } };
+      site.pages[site.homePageId]?.doc.content.unshift(
+        testNode(CARD.type, "price", props),
+        testNode("Section", "holder", {
+          content: [testNode("Button", "to-prices", { label: "See our prices", link })],
+        }),
+      );
+    }),
+  });
+
+  test("publishes a section made for the site, and nothing while a link goes to one a build leaves out (#2163)", async ({
+    page,
+    netlify,
+  }) => {
+    const siteId = await netlify.addSite("rosas-bakery");
+    await publishable(page);
+    const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
+    await trustSources(page, [CARD.source]);
+    expect(await publish(page, sessionId, destinationId)).toMatchObject({ status: "published" });
+    expect(netlify.file(siteId, "index.html")).toMatch(
+      /<h2 class="p-4">\s*Cakes from £10\s*<\/h2>/,
+    );
+
+    // The editor hasn't heard that its code is trusted, so its notice is in its place.
+    const { canvas, right } = editor(page);
+    await clickOnCanvas(canvas.getByText("You haven’t chosen to keep the code in “Price card”"));
+    await right.getByLabel("Title").fill("loose");
+    const sent = netlify.uploads().length;
+    const refused = await publish(page, sessionId, destinationId);
+    expect(refused).toMatchObject({ status: "must-fix", count: 1 });
+    // Only the worker reads the markup as a browser does.
+    expect(Object.values(refused.drawings ?? {})).toEqual([{ problem: "loose-in-table" }]);
+    expect(netlify.uploads()).toHaveLength(sent);
+    expect(netlify.file(siteId, "index.html")).toContain("Cakes from £10");
   });
 });

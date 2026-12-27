@@ -1,8 +1,9 @@
-import type { TextStyle } from "@webforge/model";
+import type { OwnDrawing, TextStyle } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { Collects } from "./collects.js";
 import type { ShowsBusiness } from "./component-facts.js";
 import { hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
+import type { MayBeLeftOut } from "./left-out.js";
 import type { MainHeading } from "./main-heading.js";
 import type { OwnSurface } from "./own-surface.js";
 import type { PictureBehind } from "./picture-behind.js";
@@ -211,11 +212,15 @@ export type ComponentDef = {
   /**
    * One of the site's own components (C1, ADR 0028), not Webforge's: its id in the site's
    * `components` part and the contract it was written for. Its fields and defaults are its
-   * descriptor's; the canvas draws it (`RenderContext.drawing`), and no build does until C5
-   * (`leftOutBy`).
+   * descriptor's. The canvas draws it from `RenderContext.drawing`, a build from the drawings its
+   * list was made with (C5, #2163), by `drawingOf`.
    */
-  readonly stored?: { readonly id: string; readonly contract: number };
-};
+  readonly stored?: {
+    readonly id: string;
+    readonly contract: number;
+    readonly drawingOf?: (props: Readonly<Record<string, unknown>>) => OwnDrawing | undefined;
+  };
+} & MayBeLeftOut;
 
 /** One of {@link ComponentDef}'s `themeControls`. */
 export type ThemeControl = "buttons" | "cardStyle";

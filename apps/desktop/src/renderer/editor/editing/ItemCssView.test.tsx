@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { sessionWith } from "../../testing/fixtures.js";
 import type { ItemCssApi } from "../item-css.js";
 import { ItemCssView } from "./ItemCssView.js";
@@ -27,7 +28,7 @@ function fakeApi(
   };
 }
 
-function setUp(api = fakeApi()) {
+function setUp(api = fakeApi(), drawings = createStore(() => 0)) {
   const session = sessionWith();
   const nodeId =
     session.history.document.getState().pages[session.ui.getState().pageId]?.doc.content[0]?.props
@@ -40,6 +41,7 @@ function setUp(api = fakeApi()) {
     <ItemCssView
       session={session}
       api={api}
+      drawings={drawings}
       copyText={copyText}
       groups={[{ field: "lookColor", classes: "text-primary!" }]}
       labelOf={(field) => (field === "lookColor" ? "Text colour" : field)}
@@ -92,6 +94,18 @@ describe("ItemCssView (3.14)", () => {
     expect(await screen.findByText("<h2>Cakes</h2>")).toBeDefined();
   });
 
+  it("asks again once a component of the site's own is drawn (#2163)", async () => {
+    const api = fakeApi("");
+    const drawings = createStore(() => 0);
+    setUp(api, drawings);
+    await screen.findByText(/can’t be shown/);
+    vi.mocked(api.itemHtml).mockResolvedValue({ status: "html", html: "<h2>Cakes</h2>" });
+
+    act(() => drawings.setState(1, true));
+
+    expect(await screen.findByText("<h2>Cakes</h2>")).toBeDefined();
+  });
+
   it("shows another item's CSS only once it has it, not the last item's", async () => {
     const { session, api } = setUp();
     await screen.findByText('<h2 class="text-primary p-4">Fresh bread</h2>');
@@ -119,7 +133,9 @@ describe("ItemCssView (3.14)", () => {
     setUp(api);
     const waiting = screen.getAllByRole("status");
     written.resolve({ status: "html", html: "" });
-    const said = await screen.findByText("This item is hidden here, so the export leaves it out.");
+    const said = await screen.findByText(
+      "This item is hidden here or can’t be shown, so the export leaves it out.",
+    );
     expect(waiting).toContain(said);
   });
 
@@ -127,7 +143,9 @@ describe("ItemCssView (3.14)", () => {
     setUp(fakeApi(""));
 
     expect(
-      await screen.findByText("This item is hidden here, so the export leaves it out."),
+      await screen.findByText(
+        "This item is hidden here or can’t be shown, so the export leaves it out.",
+      ),
     ).toBeDefined();
   });
 });

@@ -137,6 +137,24 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
     expect(workers).toHaveLength(1);
   });
 
+  it("checks a site's drawings in the same worker, and says why it couldn't (C5, #2163)", async () => {
+    const { runner, workers, latest, sent } = runnerOf();
+    const drawings = { "a:1": { html: "<p>Cakes</p>" } };
+    const check = () =>
+      runner.checkDrawings({ type: "check-drawings", theme: DEFAULT_THEME, drawings }, {});
+
+    const checking = check();
+    await sent();
+    latest().reply({ type: "drawings-checked", drawings });
+    await expect(checking).resolves.toEqual({ type: "drawings-checked", drawings });
+    expect(workers).toHaveLength(1);
+
+    const failing = check();
+    await sent(2);
+    latest().exit(9);
+    await expect(failing).resolves.toEqual({ type: "failed", detail: "worker-exit-9" });
+  });
+
   it("lets a publish that keeps moving go on past an hour, and stops one silent for ten minutes (#2850)", async () => {
     vi.useFakeTimers();
     const { runner, latest } = runnerOf();

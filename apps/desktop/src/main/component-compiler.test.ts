@@ -110,6 +110,38 @@ describe("createComponentCompiler (6.22)", () => {
     expect(onCrash).not.toHaveBeenCalled();
   });
 
+  it("compiles one that failed again in a new process when asked for afresh", async () => {
+    let hangs = true;
+    const { compiler, workers, sent } = setUp((source) => source === "slow" && hangs);
+    for (let time = 0; time < 2; time += 1) {
+      const asked = compiler.compile("slow");
+      await vi.advanceTimersByTimeAsync(5_000);
+      await asked;
+    }
+    expect(await compiler.compile("slow")).toEqual(failed("timeout"));
+    await compiler.compile("other");
+    const before = workers.length;
+    hangs = false;
+
+    expect(await compiler.compile("slow", { afresh: true })).toEqual(compiled("slow"));
+    expect(workers).toHaveLength(before + 1);
+    // Kept from there, whoever asks.
+    expect(await compiler.compile("slow", { afresh: true })).toEqual(compiled("slow"));
+    expect(await compiler.compile("slow")).toEqual(compiled("slow"));
+    expect(sent).toEqual(["slow", "slow", "other", "slow"]);
+  });
+
+  it("starts the process afresh within the minute of one that couldn't", async () => {
+    let starts = false;
+    const { compiler } = setUp(() => !starts);
+    const asked = compiler.compile("a");
+    await vi.advanceTimersByTimeAsync(15_000);
+    await asked;
+    starts = true;
+    expect(await compiler.compile("a")).toEqual(failed("start"));
+    expect(await compiler.compile("a", { afresh: true })).toEqual(compiled("a"));
+  });
+
   it("answers `memory` for the source that ended the process, and compiles the two behind it", async () => {
     const { compiler, workers, sent, onCrash } = setUp((source, worker) => {
       if (source !== "huge") return false;

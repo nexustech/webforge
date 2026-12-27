@@ -65,10 +65,17 @@ const savePageResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("failed"),
     /**
-     * The page couldn't be built or drawn, by the page or image that stopped it where one did
-     * (#2859); or the file couldn't be written: no permission there, a full disk, or another reason.
+     * The page couldn't be built or drawn, by the page, image or item that stopped it where one did
+     * (#2859, C5); or the file couldn't be written: no permission there, a full disk, or another reason.
      */
-    reason: z.enum(["draw", "not-allowed", "disk-full", "write", ...NAMED_BUILD_FAILURES]),
+    reason: z.enum([
+      "draw",
+      "not-allowed",
+      "disk-full",
+      "write",
+      "not-drawn",
+      ...NAMED_BUILD_FAILURES,
+    ]),
     ...whatToFixSchema.shape,
   }),
 ]);

@@ -1,6 +1,8 @@
-import { type PageId, type SiteDoc, siteToSnapshot } from "@webforge/model";
+import { type PageId, pageId, type SiteDoc, siteToSnapshot } from "@webforge/model";
 import type { ClassGroup as AppearanceGroup } from "@webforge/site-components";
 import type { CanvasApi } from "../../shared/ipc/canvas.js";
+import type { EditorSession } from "./editor-session.js";
+import type { OwnDrawings } from "./own-drawings.js";
 import { classesOfHtml } from "./site-css.js";
 
 /** At most this many classes in one `classCss` call (`MAX_CLASS_CSS`). */
@@ -15,6 +17,22 @@ export type ClassGroup = AppearanceGroup & {
 /** What the CSS tab reads (3.14): the canvas styles worker's answers. */
 export type ItemCssApi = Pick<CanvasApi, "itemHtml" | "classCss">;
 
+/**
+ * `api` as it answers for `session`'s site with what the site's own components drew (C5), which the
+ * canvas has: without it, the worker would leave each of them out.
+ */
+export const itemCssApi = (
+  api: ItemCssApi,
+  session: Pick<EditorSession, "history">,
+  drawings: Pick<OwnDrawings, "drawnOn">,
+): ItemCssApi => ({
+  itemHtml: (request) => {
+    const drawn = drawings.drawnOn(session.history.document.getState(), pageId(request.pageId));
+    return api.itemHtml({ ...request, snapshot: { ...request.snapshot, drawings: drawn } });
+  },
+  classCss: (theme, classes) => api.classCss(theme, classes),
+});
+
 /** An item's CSS, as the tab shows it (3.14). */
 export type ItemCssState =
   /** The item as the export writes it, and each of its classes' rules in the site's stylesheet. */
@@ -24,7 +42,10 @@ export type ItemCssState =
       /** In the order the markup has them; a class that makes no rule is left out. */
       readonly rules: readonly { readonly className: string; readonly css: string }[];
     }
-  /** Left out by the export: hidden in Layers (F-ED-12), or in a Header or Footer the page hides. */
+  /**
+   * Left out by the export: hidden in Layers (F-ED-12), in a Header or Footer the page hides, or
+   * one of the site's own components that can't be shown (C5).
+   */
   | { readonly status: "hidden" }
   /** The worker couldn't answer, or the item is gone. */
   | { readonly status: "failed" };

@@ -120,7 +120,7 @@ export const Hidden: Story = {
   ...dialogStory((session) => <Panel session={session} css={services("")} />, {
     site: siteWithHeading({}),
   }),
-  play: advancedTab("This item is hidden here, so the export leaves it out."),
+  play: advancedTab("This item is hidden here or can’t be shown, so the export leaves it out."),
 };
 
 /** Its CSS still being written, past the one delay: the shared loading line (#2009). */

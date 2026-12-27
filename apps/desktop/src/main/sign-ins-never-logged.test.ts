@@ -287,7 +287,8 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
   // A key whose text is the marker, as the person's private key file would be read.
   const keys = createKeyFiles();
   const keyHandle = keys.hold(MARKER);
-  const runner: Pick<ExportRunner, "publish"> = {
+  const runner: Pick<ExportRunner, "publish" | "checkDrawings"> = {
+    checkDrawings: async ({ drawings }) => ({ type: "drawings-checked", drawings }),
     publish: async (job, options) => {
       published.push(job);
       options.onProgress?.({ stage: "uploading", done: 1, total: 12 });
@@ -332,6 +333,7 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
     secrets,
     trusted: async () => () => true,
     fontsOf: async () => ({ fonts: [], families: [] }),
+    drawOwn: async () => ({ status: "drawn" }),
     runner: faulted(runner, "runner", fault, hit),
     sendProgress: (...sent: unknown[]) => events.push(sent),
     versionsKept: () => 30,

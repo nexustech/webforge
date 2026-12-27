@@ -12,6 +12,7 @@ describe("the publish codes shared/ derives (#988)", () => {
     expect(PUBLISH_FAILURES).toEqual([
       ...PUBLISH_ERROR_CODES.filter((code) => code !== "cancelled"),
       "build-failed",
+      "not-drawn",
       "reserved-name",
       "unreadable-image",
       "image-too-tall",

@@ -5,6 +5,7 @@ import type { ExportProgress, SiteContent } from "../../shared/ipc/site.js";
 import { siteChannels } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
+import type { OwnSources } from "../component-view/site-drawings.js";
 import { failedRunResult } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
@@ -42,6 +43,7 @@ export type ExportTarget = Pick<ExportJob, "destination" | "format" | "output">;
 /** Builds and writes the site; in the app, in a utility process. */
 export type RunExport = (
   snapshot: SiteSnapshot,
+  sources: OwnSources,
   target: ExportTarget,
   options: RunExportOptions,
 ) => Promise<ExportOutcome>;
@@ -108,11 +110,13 @@ export function toExportResult(
  * The snapshot to build: the renderer's, its images and documents named by hash. The export
  * worker asks for each one's bytes from the open site's file as it reaches it (R15), so this
  * process never holds them all; one the site no longer stores is left out, with a warning. The
- * preview builds from the same (3.2).
+ * preview builds from the same (3.2). What its own components drew is only ever main's (C5), so
+ * any the renderer sent is taken out.
  */
 export function snapshotOf(request: SiteContent): SiteSnapshot {
+  const { drawings: _drawings, ...snapshot } = request.snapshot;
   return {
-    ...request.snapshot,
+    ...snapshot,
     // Its name in Media is for the person: no build reads it.
     media: request.media.map(({ fileName: _fileName, ...image }) => image),
     documents: (request.documents ?? []).map((file) => ({ ...file })),
@@ -192,13 +196,18 @@ export function exportFeature(deps: ExportDeps): CallsFeature {
                   output: request.output,
                 };
                 const began = performance.now();
-                const outcome = await deps.runExport(snapshotOf(request), target, {
-                  // A site replaced while the export runs cancels it, as Cancel would: nothing
-                  // changes on disk, rather than a site written without its images.
-                  readMedia: readMediaOrAbort(site, abort),
-                  signal,
-                  onProgress: (progress) => deps.sendProgress(operationId, progress),
-                });
+                const outcome = await deps.runExport(
+                  snapshotOf(request),
+                  request.sources ?? {},
+                  target,
+                  {
+                    // A site replaced while the export runs cancels it, as Cancel would: nothing
+                    // changes on disk, rather than a site written without its images.
+                    readMedia: readMediaOrAbort(site, abort),
+                    signal,
+                    onProgress: (progress) => deps.sendProgress(operationId, progress),
+                  },
+                );
                 if (outcome.type === "exported") last = { target, sessionId };
                 const result = toExportResult(outcome, target);
                 if (result.status === "exported") {

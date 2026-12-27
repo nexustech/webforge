@@ -9,6 +9,7 @@ import {
 import { buildSiteCss, classCandidates, type SiteCssOptions } from "../css.js";
 import { BODY_CLASS, mainClass } from "../html.js";
 import { minifiedCss } from "../minify.js";
+import { drawnApart } from "../own-drawings.js";
 import { PREVIEW_STYLESHEET } from "../preview-stylesheet.js";
 import type { PipelineResources } from "../resources.js";
 import { siteCodeCandidates } from "../site-code.js";
@@ -64,6 +65,7 @@ export async function* styleStage(
     showsBackToTop(site, entry.page) ? backToTop : "",
     consent ?? "",
   ]);
+  const { page, drawn } = drawnApart(markup.join("\n"));
   stopIfCancelled(signal);
   yield { stage: "styles" };
   const cssOptions: SiteCssOptions = {
@@ -72,10 +74,12 @@ export async function* styleStage(
     // classes: in Custom Code, the page snippets and custom.js (3.9).
     candidates: [
       ...new Set([
-        ...classCandidates([`<body class="${BODY_CLASS}">`, ...markup].join("\n")),
+        ...classCandidates(`<body class="${BODY_CLASS}">\n${page}`),
         ...siteCodeCandidates(site),
       ]),
     ].sort(),
+    // Those of the site's own components go through the check on what each compiles to.
+    ...(drawn === undefined ? {} : { ownCandidates: classCandidates(drawn).sort() }),
     fontsUrl: "../fonts/",
     ...(resources.fonts === undefined ? {} : { fonts: resources.fonts }),
     // What the site's own custom.css reads of the theme (6.8): a look moved to CSS needs it.

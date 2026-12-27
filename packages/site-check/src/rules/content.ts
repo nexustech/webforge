@@ -14,6 +14,7 @@ import {
   isExample,
   isSampleEmail,
   isSamplePhone,
+  isStoredComponentType,
   linkValueSchema,
   mayHoldSampleDetail,
   mediaItem,
@@ -253,7 +254,10 @@ export const altTextRule: CheckRule = {
           values: {
             image: meta.fileName,
             mediaId: image.data.mediaId,
-            ...(hasLink(placed.node.props.link) ? { linked: 1 } : {}),
+            // Not by a field of a site's own component, which can be for anything in it.
+            ...(!isStoredComponentType(placed.node.type) && hasLink(placed.node.props.link)
+              ? { linked: 1 }
+              : {}),
           },
         });
       }

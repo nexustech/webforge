@@ -5,6 +5,7 @@ import {
   fileTransferSignInSchema,
   fileTransferTrustSchema,
   IMAGE_MIME_TYPES,
+  ownDrawingsByKeySchema,
   publishCheckSchema,
   publishDestinationSchema,
   REFUSED_MODULE_NAME_MAX,
@@ -90,6 +91,11 @@ const sha256Schema = sha256HexSchema;
 const publishJobSchema = z.strictObject({
   type: z.literal("publish"),
   site: siteDocSchema,
+  /**
+   * What the site's own components drew (C5, #2163), by `ownDrawingKey`. Not there while a deploy is
+   * to be restored: the worker then asks for them if it has to build the site after all.
+   */
+  drawings: ownDrawingsByKeySchema.optional(),
   destination: publishDestinationSchema,
   signIn: z.union([
     fileTransferSignInSchema,
@@ -124,6 +130,26 @@ const publishJobSchema = z.strictObject({
    * if so, with nothing built or sent; else the site is built and published.
    */
   restore: z.string().min(1).max(200).optional(),
+});
+
+/**
+ * Checks what a site's own components drew, before the gate reads it and a publish is built with it
+ * (C5, #2163): its classes by what they compile to, and its HTML as a browser reads it, need what
+ * only the worker has.
+ */
+const checkDrawingsJobSchema = z.strictObject({
+  type: z.literal("check-drawings"),
+  theme: themeSchema,
+  drawings: ownDrawingsByKeySchema,
+});
+
+/** Checks what a site's own components drew. */
+export type CheckDrawingsJob = z.infer<typeof checkDrawingsJobSchema>;
+
+/** The drawings as a build may use them, one that can't be shown with why. */
+const checkDrawingsOutcomeSchema = z.strictObject({
+  type: z.literal("drawings-checked"),
+  drawings: ownDrawingsByKeySchema,
 });
 
 /** Publishes a site to a destination. */
@@ -369,6 +395,7 @@ export const PUBLISH_FAILURES = [
     (code): code is Exclude<PublishErrorCode, "cancelled"> => code !== "cancelled",
   ),
   "build-failed",
+  "not-drawn",
   ...NAMED_BUILD_FAILURES,
 ] as const;
 
@@ -391,6 +418,8 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     check: publishCheckSchema,
     durationMs: z.number().nonnegative(),
   }),
+  /** The deploy to restore is gone, and the site has its own components to draw before a build (C5). */
+  z.strictObject({ type: z.literal("drawings-needed") }),
   z.strictObject({ type: z.literal("cancelled") }),
   z.strictObject({
     type: z.literal("failed"),
@@ -451,6 +480,7 @@ export const WORKER_JOBS = {
   export: { job: exportJobSchema, outcome: exportOutcomeSchema },
   preview: { job: previewJobSchema, outcome: previewOutcomeSchema },
   publish: { job: publishJobSchema, outcome: publishOutcomeSchema },
+  "check-drawings": { job: checkDrawingsJobSchema, outcome: checkDrawingsOutcomeSchema },
   "compile-css": { job: compileCssJobSchema, outcome: compileCssOutcomeSchema },
   "class-catalogue": { job: classCatalogueJobSchema, outcome: classCatalogueOutcomeSchema },
   "class-css": { job: classCssJobSchema, outcome: classCssOutcomeSchema },
@@ -481,6 +511,7 @@ export const workerJobSchema = z.discriminatedUnion("type", [
   WORKER_JOBS.export.job,
   WORKER_JOBS.preview.job,
   WORKER_JOBS.publish.job,
+  WORKER_JOBS["check-drawings"].job,
   WORKER_JOBS["compile-css"].job,
   WORKER_JOBS["class-catalogue"].job,
   WORKER_JOBS["class-css"].job,

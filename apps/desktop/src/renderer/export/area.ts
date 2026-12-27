@@ -5,7 +5,7 @@ import { callMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { whenClosed } from "../editor/first-tips.js";
-import { SiteCheckToFix, TipPlaces, TrustedCode } from "../editor/window-services.js";
+import { OwnDrawings, SiteCheckToFix, TipPlaces, TrustedCode } from "../editor/window-services.js";
 import { SITE_CHECK_PANEL_ID } from "../site-check/index.js";
 import { siteSession } from "../storage/index.js";
 import { exportDialogsFor } from "./ExportDialogs.js";
@@ -53,7 +53,7 @@ export function openExported(open: OpenExported, sessionId: string): void {
  */
 export const exportCommandArea: Area<WindowContext> = {
   id: "exportCommand",
-  uses: [TrustedCode, TipPlaces, SiteCheckToFix],
+  uses: [TrustedCode, TipPlaces, SiteCheckToFix, OwnDrawings],
   register: (context) => {
     const { api, commands, session, settings, preferences, windowDialogs, panels, use } = context;
     const codeTrust = use(TrustedCode);
@@ -80,6 +80,7 @@ export const exportCommandArea: Area<WindowContext> = {
     const removeCommand = registerExportCommand(commands, {
       site: () => session.history.document.getState(),
       library: () => session.library,
+      catalogue: use(OwnDrawings).catalogue,
       advanced: () => preferences.getState().preferences.editorLevel === "advanced",
       exportSite: exportThrough(api.site),
       cancel: (operationId) => api.site.cancelExport(operationId),
