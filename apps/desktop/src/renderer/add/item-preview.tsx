@@ -1,5 +1,5 @@
 import { formatList, t } from "@webforge/i18n";
-import type { NodeDoc, Theme } from "@webforge/model";
+import { type NodeDoc, type Theme, textOnNamesIn } from "@webforge/model";
 import type { ComponentLibrary, RenderContext } from "@webforge/site-components";
 import { themeValuesCss } from "@webforge/themes";
 import {
@@ -232,7 +232,8 @@ function showPreview(document: Document, preview: ThemePreview): void {
     style.setAttribute(PREVIEW_STYLE, "");
     head.append(style);
   }
-  style.textContent = themeValuesCss(preview.theme);
+  // With the text's colour on the Backgrounds drawn there, as the drawing's CSS has it (#2974).
+  style.textContent = themeValuesCss(preview.theme, textOnNamesIn([document.body.innerHTML]));
 }
 
 /**

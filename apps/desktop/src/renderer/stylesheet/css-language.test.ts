@@ -122,6 +122,17 @@ describe("cssDiagnostics (CT-8)", () => {
     expect(found).toEqual([]);
   });
 
+  it("knows the text's colour a look moved to CSS reads, unless its colour has gone (#2974)", () => {
+    const rule = (name: string) => `.hero { color: var(--wf-on-${name}) !important; }`;
+    expect(lint(`${rule("primary-300")}\n${rule("1f6feb")}\n${rule("primary--accent")}`)).toEqual(
+      [],
+    );
+    expect(lint(`${rule("own-gone")}\n${rule("made-up")}`).map((each) => each.text)).toEqual([
+      "--wf-on-own-gone",
+      "--wf-on-made-up",
+    ]);
+  });
+
   it("finds what isn't valid CSS", () => {
     expect(lint(".hero { color: red; } }").map((each) => each.severity)).toContain("error");
   });
