@@ -1,8 +1,20 @@
 import { DEFAULT_THEME, INVERSE_THEME, type Oklch, type ThemeTokens } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { contrastRatio, inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
+import {
+  AA_LARGE,
+  contrastRatio,
+  drawnColor,
+  hexToOklch,
+  inverseColors,
+  ownColorOf,
+  resolveColorRef,
+  SURFACES,
+  shadeOf,
+} from "./colors.js";
 import { ownColorIssues } from "./contrast.js";
-import { oklchCss, themeCss, themeShape, themeValuesCss } from "./theme-css.js";
+import { THEME_PRESETS, themePreset } from "./presets.js";
+import { surfaceOf } from "./surface.js";
+import { darkGroundsOf, oklchCss, themeCss, themeShape, themeValuesCss } from "./theme-css.js";
 
 // The person's own colours in the theme (TC-1a, #1217): their values, their shades, their value in
 // reversed sections, their CSS and their contrast.
@@ -28,35 +40,14 @@ describe("the person's own colours (TC-1a, #1217)", () => {
   it("resolve by id, with shades and opacity as the colour roles have them", () => {
     const theme = withColours({ id: "sky", name: "Sky", color: SKY });
 
-    expect(resolveColorRef(theme, "own-sky")).toEqual({ color: SKY, opacity: 1 });
-    expect(resolveColorRef(theme, "own-sky-300/50")).toEqual({
+    expect(resolveColorRef(theme, "own-sky", "mark")).toEqual({ color: SKY, opacity: 1 });
+    expect(resolveColorRef(theme, "own-sky-300/50", "mark")).toEqual({
       color: shadeOf(SKY, 300),
       opacity: 0.5,
     });
     // One the theme doesn't have draws nothing, and is measured as nothing.
-    expect(resolveColorRef(theme, "own-moss")).toBeUndefined();
-    expect(resolveColorRef(DEFAULT_THEME, "own-sky")).toBeUndefined();
-  });
-
-  it("have a value in reversed sections worked out from each, that stands apart from them", () => {
-    // A dark blue on a light theme: too dark on reversed sections' dark surface as it is.
-    const navy: Oklch = { l: 0.3, c: 0.12, h: 260 };
-    const theme = withColours({ id: "navy", name: "Navy", color: navy });
-    const surface = inverseColors(theme)["base-100"];
-    expect(contrastRatio(navy, surface)).toBeLessThan(3);
-
-    const reversed = ownColorOf(theme, "navy", "inverse");
-    if (reversed === undefined) throw new Error("no reversed value");
-    expect({ c: reversed.c, h: reversed.h }).toEqual({ c: navy.c, h: navy.h });
-    expect(reversed.l).toBeGreaterThan(navy.l);
-    expect(contrastRatio(reversed, surface)).toBeGreaterThanOrEqual(3);
-    expect(resolveColorRef(theme, "own-navy", "inverse")?.color).toEqual(reversed);
-
-    // One that stands apart already is itself there.
-    const sky = withColours({ id: "sky", name: "Sky", color: SKY });
-    if (contrastRatio(SKY, inverseColors(sky)["base-100"]) >= 3) {
-      expect(ownColorOf(sky, "sky", "inverse")).toEqual(SKY);
-    }
+    expect(resolveColorRef(theme, "own-moss", "mark")).toBeUndefined();
+    expect(resolveColorRef(DEFAULT_THEME, "own-sky", "mark")).toBeUndefined();
   });
 
   it("are variables of the theme's CSS, with their shades, in both palettes, by id only", () => {
@@ -112,5 +103,146 @@ describe("the person's own colours (TC-1a, #1217)", () => {
     expect(issues[0]?.ratio).toBeLessThan(3);
     // A theme without any has nothing to measure.
     expect(ownColorIssues(DEFAULT_THEME)).toEqual([]);
+  });
+});
+
+describe("the person's own colours in reversed sections (#2946)", () => {
+  /** Every colour of a 6 × 6 × 6 cube of sRGB: hues and greys from black to white. */
+  const CUBE: readonly Oklch[] = ["00", "33", "66", "99", "cc", "ff"].flatMap((r, _, steps) =>
+    steps.flatMap((g) => steps.map((b) => hexToOklch(`#${r}${g}${b}`))),
+  );
+
+  /** `theme` with `color` as one of the person's, and what each use of it draws when reversed. */
+  const reversed = (theme: ThemeTokens, color: Oklch) => {
+    const own = { ...theme, ownColors: [{ id: "one", name: "One", color }] };
+    const [mark, ground] = (["mark", "ground"] as const).map((as) =>
+      ownColorOf(own, "one", as, "inverse"),
+    );
+    if (mark === undefined || ground === undefined) throw new Error("no reversed value");
+    return { theme: own, mark, ground };
+  };
+
+  /** Whether `color` stands apart from `surfaces` by 3:1, as stored and as a screen draws it. */
+  const standsApart = (color: Oklch, surfaces: readonly Oklch[]) =>
+    surfaces.every(
+      (surface) =>
+        contrastRatio(color, surface) >= AA_LARGE &&
+        contrastRatio(drawnColor(color), drawnColor(surface)) >= AA_LARGE,
+    );
+
+  it("as text, an icon or a border stand apart from all three surfaces, on every built-in theme", () => {
+    let fitted = 0;
+    for (const preset of THEME_PRESETS) {
+      const surfaces = SURFACES.map((role) => inverseColors(preset)[role]);
+      for (const color of CUBE) {
+        const { theme, mark } = reversed(preset, color);
+        const name = `${preset.preset} ${oklchCss(color)}`;
+        if (!standsApart(mark, surfaces)) expect.fail(`${name} doesn't stand apart`);
+        if (standsApart(color, surfaces)) {
+          // One that stands apart already is itself there.
+          if (mark !== color) expect.fail(`${name} moved, though it stood apart`);
+          continue;
+        }
+        fitted += 1;
+        if (mark.c !== color.c || mark.h !== color.h) expect.fail(`${name} changed its hue`);
+        // The warning under a colour in the Theme tab goes with it.
+        const issues = ownColorIssues(theme).filter((issue) => issue.palette === "inverse");
+        if (issues.length > 0) expect.fail(`${name} still warns`);
+      }
+    }
+    expect(fitted).toBeGreaterThan(1000);
+  });
+
+  it("move no further than they have to: the issue's examples", () => {
+    const at = (preset: string, hex: string) => {
+      const theme = themePreset(preset);
+      if (theme === undefined) throw new Error(`no theme ${preset}`);
+      const color = hexToOklch(hex);
+      return Math.abs(reversed(theme, color).mark.l - color.l);
+    };
+    for (const [preset, hex] of [
+      ["dark", "#e67e22"],
+      ["bistro", "#1f6feb"],
+      ["linen", "#1f6feb"],
+    ] as const) {
+      expect(at(preset, hex), preset).toBeGreaterThan(0.01);
+      expect(at(preset, hex), preset).toBeLessThan(0.1);
+    }
+  });
+
+  it("stand apart from Surface where none suits all three, and are as chosen where none suits it", () => {
+    const grey = (l: number): Oklch => ({ l, c: 0, h: 0 });
+    const withSurfaces = (first: number, second: number, third: number): ThemeTokens => ({
+      ...DEFAULT_THEME,
+      inverse: {
+        ...inverseColors(DEFAULT_THEME),
+        "base-100": grey(first),
+        "base-200": grey(second),
+        "base-300": grey(third),
+      },
+    });
+    // Black, mid-grey and white: whatever stands apart from two of them is lost on the third.
+    const apart = withSurfaces(0, 0.6, 1);
+    const near = reversed(apart, grey(0.2));
+    expect(standsApart(near.mark, [grey(0)])).toBe(true);
+    expect(standsApart(near.mark, [grey(0), grey(0.6), grey(1)])).toBe(false);
+    // No further than Surface asks: one that reads on it is as chosen.
+    expect(reversed(apart, grey(0.62)).mark).toEqual(grey(0.62));
+
+    // A red more vivid than a screen shows is drawn neither dark nor light enough at any lightness.
+    const vivid: Oklch = { l: 0.5, c: 0.4, h: 0 };
+    const nowhere = reversed(withSurfaces(0.45, 0.45, 0.45), vivid);
+    expect(standsApart(vivid, [grey(0.45)])).toBe(false);
+    expect(nowhere.mark).toEqual(vivid);
+  });
+
+  it("are fitted to Neutral on a theme with no reversed colours of its own", () => {
+    const { inverse: _, ...rest } = DEFAULT_THEME;
+    const theme: ThemeTokens = rest;
+    const { mark } = reversed(theme, { ...theme.colors.neutral, c: 0.05 });
+    expect(standsApart(mark, [theme.colors.neutral])).toBe(true);
+  });
+
+  it("are as chosen as a background or a gradient's end, wherever one is asked for", () => {
+    // A dark blue on a light theme: moved as text there, as reversed sections are dark.
+    const navy: Oklch = { l: 0.3, c: 0.12, h: 260 };
+    const { theme, mark, ground } = reversed(DEFAULT_THEME, navy);
+    expect(mark.l).toBeGreaterThan(navy.l + 0.1);
+    expect(ground).toEqual(navy);
+    expect(resolveColorRef(theme, "own-one/50", "mark", "inverse")).toEqual({
+      color: mark,
+      opacity: 0.5,
+    });
+    expect(resolveColorRef(theme, "own-one/50", "ground", "inverse")).toEqual({
+      color: navy,
+      opacity: 0.5,
+    });
+    // What text on one is measured on.
+    const band = { colors: "inverse", lookBackground: "own-one" };
+    expect(surfaceOf(theme, [band]).background).toEqual(navy);
+    expect(
+      surfaceOf(theme, [{ ...band, lookGradientDirection: "toRight", lookGradientFrom: "own-one" }])
+        .gradient?.[0],
+    ).toEqual(navy);
+    // What the Header chooses its logo for: the fitted one is light.
+    expect(mark.l).toBeGreaterThanOrEqual(0.5);
+    expect(darkGroundsOf(theme).inverse).toContain("own-one");
+    // What the stylesheet draws: once, with the page's colours, which reversed sections inherit.
+    const css = themeCss(theme);
+    expect(block(css, PAGE)).toContain(`--wf-ground-own-one: ${oklchCss(ground)};`);
+    const inverse = block(css, `[data-theme="${INVERSE_THEME}"]`);
+    expect(inverse).toContain(`--wf-color-own-one: ${oklchCss(mark)};`);
+    expect(inverse).not.toContain("--wf-ground-own-one");
+    expect(block(css, "@theme inline")).toContain(
+      "--background-color-own-one: var(--wf-ground-own-one);",
+    );
+  });
+
+  it("have the same shades as a mark and a ground, on the page and reversed", () => {
+    const { theme } = reversed(DEFAULT_THEME, { l: 0.3, c: 0.12, h: 260 });
+    const page = resolveColorRef(theme, "own-one-300", "mark");
+    for (const as of ["mark", "ground"] as const) {
+      expect(resolveColorRef(theme, "own-one-300", as, "inverse")).toEqual(page);
+    }
   });
 });

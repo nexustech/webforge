@@ -1,20 +1,19 @@
 import type { ColorRole, Oklch, ThemeTokens } from "@webforge/model";
 import {
+  AA_LARGE,
+  AA_TEXT,
   contrastRatio,
-  hexOf,
-  hexToOklch,
+  drawnColor,
   inverseColors,
+  nearestLightness,
   oklchToSrgb,
   ownColorOf,
   resolveColorRef,
   type Srgb,
+  SURFACES,
   shownColors,
   srgbContrast,
 } from "./colors.js";
-
-/** WCAG AA: text, and large text or a coloured part (a heading, a button's edge) against its ground. */
-export const AA_TEXT = 4.5;
-export const AA_LARGE = 3;
 
 /**
  * The colour pairs the components put together (2.1): each role's text on it, text on every
@@ -51,30 +50,6 @@ const PAIRS: readonly (readonly [ColorRole, ColorRole, number])[] = [
  */
 const pairsOf = (tokens: ThemeTokens): readonly (readonly [ColorRole, ColorRole, number])[] =>
   tokens.links.underline === "always" ? PAIRS : [...PAIRS, ["base-content", "primary", AA_LARGE]];
-
-/** How far a suggested shade's lightness moves at a time: about a percent of OKLCH's range. */
-const SHADE_STEP = 0.01;
-
-/** `color` as a screen shows it: whole steps of red, green and blue, as its hex code has it. */
-export const drawnColor = (color: Oklch): Oklch => hexToOklch(hexOf(color));
-
-/**
- * The first of `color`'s lightnesses, darker then lighter, a step further away each time, for which
- * `pick` gives something, and what it gives; `color` itself isn't tried. None when none does.
- */
-export function nearestLightness<T>(
-  color: Oklch,
-  pick: (shade: Oklch) => T | undefined,
-): T | undefined {
-  for (let moved = SHADE_STEP; moved <= 1; moved += SHADE_STEP) {
-    for (const l of [color.l - moved, color.l + moved]) {
-      if (l < 0 || l > 1) continue;
-      const picked = pick({ ...color, l });
-      if (picked !== undefined) return picked;
-    }
-  }
-  return undefined;
-}
 
 /**
  * A shade of `palette`'s colour `role`, the page's unless said, that reads with every colour it is
@@ -175,20 +150,17 @@ export type OwnColorIssue = {
   readonly required: number;
 };
 
-/** The surfaces brand colours, and the person's own, are measured on. */
-export const SURFACES = ["base-100", "base-200", "base-300"] as const;
-
 /**
  * The person's own colours that fail WCAG AA on a surface (TC-1a, #1217), measured as the brand
  * colours other than the main one are: as large text, 3:1, on every surface, in the page's colours
- * and in reversed sections' (their value there worked out from each, `reversedOwnColor`). An empty
+ * and in reversed sections' (each as a mark there, `ownColorOf`). An empty
  * list: every one passes, or the theme has none.
  */
 export function ownColorIssues(tokens: ThemeTokens): OwnColorIssue[] {
   return (["colors", "inverse"] as const).flatMap((palette) => {
     const colors = shownColors(tokens, palette);
     return (tokens.ownColors ?? []).flatMap(({ id }) => {
-      const color = ownColorOf(tokens, id, palette);
+      const color = ownColorOf(tokens, id, "mark", palette);
       if (color === undefined) return [];
       return SURFACES.flatMap((background) => {
         const ratio = contrastRatio(color, colors[background]);
@@ -241,7 +213,7 @@ export function overlayContrast(tokens: ThemeTokens, overlay: SectionOverlay): n
       : [colors.neutral, colors["neutral-content"]];
   const over = oklchToSrgb(ground);
   const inks = (overlay.text ?? [undefined]).map((ref) => {
-    const set = ref === undefined ? undefined : resolveColorRef(tokens, ref, palette);
+    const set = ref === undefined ? undefined : resolveColorRef(tokens, ref, "mark", palette);
     return set ?? { color: own, opacity: 1 };
   });
   return Math.min(

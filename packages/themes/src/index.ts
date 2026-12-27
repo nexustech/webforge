@@ -1,5 +1,7 @@
 export type { Srgb } from "./colors.js";
 export {
+  AA_LARGE,
+  AA_TEXT,
   contrastRatio,
   hexOf,
   hexToOklch,
@@ -12,8 +14,6 @@ export {
 } from "./colors.js";
 export type { ContrastIssue, OwnColorIssue } from "./contrast.js";
 export {
-  AA_LARGE,
-  AA_TEXT,
   contrastIssues,
   nearestReadable,
   overlayContrastIssue,

@@ -333,16 +333,19 @@ const roleShades = (colors: ThemeTokens["colors"]) =>
 
 /**
  * The person's own colours (TC-1a, #1217) and their shades, in the page's colours or reversed
- * sections', as the variables their utilities read (`bg-own-sky-300`). An id is letters and digits
+ * sections', as the variables their utilities read (`text-own-sky-300`). A background has a
+ * variable of its own (#2946): it's the colour as chosen in reversed sections too, so it's declared
+ * once, with the page's colours. An id is letters and digits
  * only (`@webforge/model`), so it goes into a variable's name as it is; a name never goes in.
  */
 const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
   (tokens.ownColors ?? []).flatMap(({ id }) => {
-    const color = ownColorOf(tokens, id, palette);
+    const color = ownColorOf(tokens, id, "mark", palette);
     return color === undefined
       ? []
       : [
           `  --wf-color-own-${id}: ${oklchCss(color)};`,
+          ...(palette === "colors" ? [`  --wf-ground-own-${id}: ${oklchCss(color)};`] : []),
           ...SHADE_STEPS.map(
             (step) => `  --wf-color-own-${id}-${step}: ${oklchCss(shadeOf(color, step))};`,
           ),
@@ -370,11 +373,13 @@ const pagePaletteValues = (tokens: ThemeTokens) => [
 
 /**
  * The colour utilities of the person's own colours (TC-1a): each one's, and its shades', reading
- * the variables {@link ownColorValues} declares, so a new value needs no new compile.
+ * the variables {@link ownColorValues} declares, so a new value needs no new compile. Tailwind's
+ * `bg-`, `from-` and `to-` read `--background-color-*` before `--color-*`; a shade is the same in both.
  */
 const ownColorUtilities = (tokens: ThemeTokens) =>
   (tokens.ownColors ?? []).flatMap(({ id }) => [
     `  --color-own-${id}: var(--wf-color-own-${id});`,
+    `  --background-color-own-${id}: var(--wf-ground-own-${id});`,
     ...SHADE_STEPS.map((step) => `  --color-own-${id}-${step}: var(--wf-color-own-${id}-${step});`),
   ]);
 
@@ -404,7 +409,7 @@ export function darkGroundsOf(tokens: ThemeTokens): {
   ];
   const dark = (palette: "colors" | "inverse") =>
     refs.filter((ref) => {
-      const resolved = resolveColorRef(tokens, ref, palette);
+      const resolved = resolveColorRef(tokens, ref, "ground", palette);
       return resolved !== undefined && isDarkColour(resolved.color);
     });
   return { colors: dark("colors"), inverse: dark("inverse") };

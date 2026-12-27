@@ -7,7 +7,13 @@ import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { reason } from "@webforge/i18n";
 import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
-import { contrastNeeded, contrastRatio, hexToOklch, type Surface } from "@webforge/themes";
+import {
+  contrastNeeded,
+  contrastRatio,
+  hexToOklch,
+  inverseColors,
+  type Surface,
+} from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -182,6 +188,30 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       "A colour no longer in your theme",
     ]);
     expect(screen.queryByRole("radio", { name: "Shade 300" })).toBeNull();
+  });
+
+  it("starts another colour from what the field draws in a reversed section (#2946)", async () => {
+    const site = starterSite();
+    // Dark on a dark surface there: as text it's drawn lighter, as a background as it was chosen.
+    site.theme.ownColors = [{ id: "cnavy", name: "Navy", color: hexToOklch("#1b2a5c") }];
+    const surface: Surface = {
+      palette: "inverse",
+      background: inverseColors(site.theme)["base-100"],
+    };
+    const started = async (name: string) => {
+      const { onChange } = setUp("own-cnavy", { site, surface, name });
+      await userEvent.click(screen.getByRole("radio", { name: "Another colour…" }));
+      cleanup();
+      return onChange.mock.lastCall?.[0];
+    };
+    for (const name of ["lookBackground", "lookGradientFrom", "lookHoverColor"]) {
+      expect(await started(name), name).toBe("[#1b2a5c]");
+    }
+    for (const name of ["lookColor", "lookBorderColor"]) {
+      const start = await started(name);
+      expect(start, name).toMatch(/^\[#[0-9a-f]{6}\]$/);
+      expect(start, name).not.toBe("[#1b2a5c]");
+    }
   });
 
   it("offers another colour in Simple mode too, marked off the theme (TC-2, #1219)", async () => {
