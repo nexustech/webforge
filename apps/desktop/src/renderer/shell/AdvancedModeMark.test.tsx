@@ -65,7 +65,7 @@ describe("AdvancedModeMark (UR-9, #1749)", () => {
 
   it("shows Advanced in both forms while it's on, described by what it adds", () => {
     renderMark("advanced");
-    // The title bar's width shows one form (from 1280 px wide), which happy-dom doesn't.
+    // The title bar's width shows one form (title-bar-folds.ts), which happy-dom doesn't.
     const [wide, folded] = marks();
     expect(wide?.textContent).toBe("Advanced");
     expect(folded?.textContent).toBe("Advanced");

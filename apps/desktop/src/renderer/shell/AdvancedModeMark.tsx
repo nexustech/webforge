@@ -12,6 +12,7 @@ import { type ReactElement, useRef, useState } from "react";
 import { useCommand, useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { TAG_BUTTON, TitleBarTag } from "./TitleBarTag.js";
+import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
 
 /**
  * The control focus goes to once the mark has gone: Design | Content's chosen mode, the nearest
@@ -89,7 +90,7 @@ export function AdvancedModeMark() {
       </span>
       {level === "advanced" && command !== undefined ? (
         <TitleBarTag
-          wideFrom={1280}
+          fold={TITLE_BAR_FOLDS.advanced.advancedMark}
           description={t("shell.advancedMark.description")}
           wideClassName="h-8"
           wide={(describedBy) =>

@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { WebforgeApp } from "./launch.js";
+import { answerInMain, mainAnswersAgain } from "./main-answers.js";
 
 /**
  * How long autosave waits after the last change before it saves: `IDLE_MS` in
@@ -35,4 +36,34 @@ export async function pressSave(app: WebforgeApp): Promise<void> {
     contents?.sendInputEvent({ type: "keyDown", keyCode: "S", modifiers });
     contents?.sendInputEvent({ type: "keyUp", keyCode: "S", modifiers });
   });
+}
+
+/** The channel a save goes through (`project.commit` in shared/ipc/project.ts). */
+const COMMIT = "project:commit";
+
+/** Main's answer to a save on a disk that can't keep an older version's copy (#1525). */
+const REFUSED = { answer: { status: "failed", reason: "no-copy" } } as const;
+
+/**
+ * Has main refuse every save until the function it returns lets saves through again: for a failed
+ * save's "Not saved" (#2447).
+ */
+export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
+  return answerInMain(app, COMMIT, REFUSED);
+}
+
+/**
+ * Has main leave every save unanswered until the function it returns lets them go, so the save
+ * status stays "Saving…" (#2515): saved then, or refused with `thenRefused`.
+ */
+export function holdSaves(
+  app: WebforgeApp,
+  { thenRefused = false } = {},
+): Promise<() => Promise<void>> {
+  return answerInMain(app, COMMIT, { held: true, ...(thenRefused ? REFUSED : {}) });
+}
+
+/** Lets saves through again after {@link failSaves}. */
+export function letSavesThrough(app: WebforgeApp): Promise<void> {
+  return mainAnswersAgain(app, COMMIT);
 }
