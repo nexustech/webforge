@@ -11,6 +11,7 @@ import {
   DIALOG_FIELDS,
   DIALOG_TITLE_FIELDS,
   hasOwnBackground,
+  hasOwnTextColour,
 } from "./appearance.js";
 import {
   BACKGROUND_DEFAULTS,
@@ -538,7 +539,8 @@ export function defineSection<const F extends Fields, const Variant extends stri
       // What its small lines sit on, and so whether they fade (#1640).
       const textGround: TextGround =
         drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
-        hasOwnBackground(stored)
+        hasOwnBackground(stored) ||
+        hasOwnTextColour(stored)
           ? "other"
           : onSurface(frameGround(ownFrame))
             ? "surface"

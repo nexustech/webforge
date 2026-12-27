@@ -428,6 +428,30 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     };
   }
 
+  it("measures a kind's text on what its preview draws it on, as Site Check does (#2935, #2945)", () => {
+    const warnings = (type: string, look: Readonly<Record<string, unknown>>) => {
+      const site = starterSite();
+      site.theme = { ...site.theme, looks: { [type]: look } };
+      const studio = createStudio();
+      studio.setState({ open: true, section: "components", kind: type });
+      render(
+        <ThemeStudio {...themeStudioPropsForTest()} session={sessionWith(site)} studio={studio} />,
+      );
+      const said = screen.queryAllByText(/^Hard to/).length;
+      cleanup();
+      return said;
+    };
+    // On the Call to action's dark banner: the band's own colour can't be read, a pale one can.
+    expect(warnings("CallToAction", { lookTitleColor: "neutral" })).toBe(1);
+    expect(warnings("CallToAction", { lookTitleColor: "neutral-content" })).toBe(0);
+    // On the look's own background, and never for a colour that's no text's.
+    expect(warnings("TextSection", { lookTitleColor: "neutral-content" })).toBe(1);
+    expect(
+      warnings("TextSection", { lookTitleColor: "neutral-content", lookBackground: "neutral" }),
+    ).toBe(0);
+    expect(warnings("TextSection", { lookBorder: "thin", lookBorderColor: "base-300" })).toBe(0);
+  });
+
   it("names the tab in the glossary's words, never Components, and its kind list apart (UR-8, #1748)", () => {
     const { dialog, kinds } = onButton();
 

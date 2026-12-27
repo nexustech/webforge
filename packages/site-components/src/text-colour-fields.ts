@@ -1,5 +1,5 @@
 import { TEXT_STYLES, type TextStyle } from "@webforge/model";
-import { onEachDevice } from "./hidden-fields.js";
+import { type Hiding, hiddenFieldsOf, onEachDevice } from "./hidden-fields.js";
 
 /**
  * Every colour field a component of Webforge's has, by name, and what it colours (#2945): the
@@ -23,7 +23,7 @@ export const COLOUR_FIELDS = {
 } as const satisfies Readonly<Record<string, "own" | "title" | "subtitle" | "neither">>;
 
 /** What {@link colourUseOf} reads of a component, as data. */
-type Coloured = {
+type Coloured = Hiding & {
   readonly graphic?: true | undefined;
   readonly textStyle?:
     | TextStyle
@@ -31,7 +31,6 @@ type Coloured = {
     | undefined;
   readonly mainHeading?: { readonly field: string } | undefined;
   readonly subtitleField?: string | undefined;
-  readonly defaults?: Values | undefined;
 };
 
 /** What a colour is used for, and so how much contrast it needs. */
@@ -67,9 +66,10 @@ function sizedAs(size: unknown, own: TextStyle): TextStyle[] {
 
 /**
  * What colour field `field` of `component` colours with `own`, its values over its kind's look,
- * and its kind's defaults for the rest (#2945): the Edit panel's warning and Site Check's rule both ask this, so they
- * measure the same fields and ask the same contrast of each. Nothing for a colour that's neither
- * text nor a drawing, or for the subtitle of a section that draws none.
+ * and its kind's defaults for the rest (#2945): the Edit panel's warning and Site Check's rule both
+ * ask this, so they measure the same fields and ask the same contrast of each. Nothing for a colour
+ * that's neither text nor a drawing, or for the subtitle of a section that draws none: it has none,
+ * or its values leave it out (its switch is off, #2966).
  *
  * A section's title is an H2, or an H1 where it writes the page's main heading (the Hero's), and
  * its subtitle is body text, each unless the section's own text size says otherwise. Latest posts
@@ -97,7 +97,8 @@ export function colourUseOf(
         styles: sizedAs(values.lookSize, component?.mainHeading?.field === "title" ? "h1" : "h2"),
       };
     case "subtitle":
-      return component?.subtitleField === undefined
+      return component?.subtitleField === undefined ||
+        hiddenFieldsOf(component, values).has(component.subtitleField)
         ? undefined
         : { graphic: false, styles: sizedAs(values.lookSubtitleSize, "body") };
   }

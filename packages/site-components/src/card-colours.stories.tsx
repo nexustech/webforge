@@ -50,3 +50,28 @@ export const Reversed: Story = section({ colors: "inverse" }, [{}, {}, {}]);
 
 /** In the list layout they take no turns, and draw as cards do. */
 export const NotTurning: Story = section({ variant: "list" }, [{}, {}, {}]);
+
+/** A small line and a title longer than their card wrap in it, and the row's cards keep one height. */
+export const LongText: Story = section({}, [
+  {
+    title: "Sourdough, rye and everything else that takes us all night",
+    note: "From £2.50 for a small loaf to £6.75 for one that feeds the whole family until Sunday",
+  },
+  {},
+  {},
+]);
+
+/** On a site read from right to left: the first card, in Brand, is on the right. */
+export const RightToLeft: Story = {
+  args: {
+    ...section(
+      { title: "מה אנחנו אופים", text: "<p>משהו לכל בוקר.</p>" },
+      ["לחם", "עוגות", "מאפים"].map((title) => ({
+        title,
+        text: '<p>נאפה בכל בוקר. <a href="https://example.com/">לתפריט</a>.</p>',
+        note: "החל מ־10 ש״ח",
+      })),
+    ).args,
+    dir: "rtl",
+  },
+};

@@ -429,7 +429,8 @@ function buttonRules(tokens: ThemeTokens): string[] {
  *   selectors of such a child of a row, besides the site's own: the canvas's, where the child is
  *   Puck's wrapper. Each is a rule of its own, so a browser that can't read one keeps the others.
  * - The card draws in them, whatever card style the theme has (`!important`: `section .wf-card`
- *   outweighs a class), and so do its links. Where nothing gave it colours (an unpublished card on
+ *   outweighs a class), and so do its links, underlined whatever the theme says, as nothing else
+ *   tells one from the text around it (WCAG 1.4.1). Where nothing gave it colours (an unpublished card on
  *   the canvas; a browser without `:nth-child(… of …)`), it draws in a plain card's.
  */
 function cardTurnRules(turningCards: readonly string[]): string[] {
@@ -447,6 +448,7 @@ function cardTurnRules(turningCards: readonly string[]): string[] {
     "}",
     `@utility ${TURNED_CARD_CLASS} {`,
     "  --wf-link-color: currentColor;",
+    "  --wf-link-decoration: underline;",
     "  background-color: var(--wf-turn, var(--color-base-200)) !important;",
     "  color: var(--wf-turn-text, var(--color-base-content));",
     "}",

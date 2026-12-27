@@ -9,7 +9,9 @@ import {
   toast,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { valuesWithLook } from "@webforge/model";
 import { type ComponentLibrary, colourUseOf } from "@webforge/site-components";
+import { surfaceUnder } from "@webforge/themes";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -19,7 +21,7 @@ import type { EditorSession } from "../../editor/editor-session.js";
 import type { OwnThemes } from "../../editor/own-themes.js";
 import { followThemeChange } from "../../editor/theme-preview.js";
 import { useComponents, useDocument } from "../../editor/use-document.js";
-import { addFontPreviews, ColourField, fontField } from "../../fields/index.js";
+import { addFontPreviews, ColourField, fontField, surfaceReads } from "../../fields/index.js";
 import { SavingFirstNote, SavingFirstShownAbove } from "../../shell/SavingFirstNote.js";
 import { createOwnTheme, renameOwnTheme } from "../own-themes-edits.js";
 import { useOwnThemeList } from "../own-themes-list.js";
@@ -67,6 +69,17 @@ const samplePageOf = (library: ComponentLibrary): readonly string[] =>
     )
     .sort(([, a], [, b]) => a - b)
     .map(([type]) => type);
+
+/** What Components' preview draws now: its kind's node, and the theme with the run of changes. */
+function previewed(session: EditorSession, studio: StoreApi<StudioState>) {
+  const { kind, draft } = studio.getState();
+  const type = shownKind(lookKinds(session.library), kind)?.type ?? "";
+  const { theme } = session.history.document.getState();
+  return {
+    node: previewNode(session.library, type),
+    theme: draft === undefined ? theme : themeWithDraft(theme, draft),
+  };
+}
 
 /** Props of {@link ThemeStudio}. */
 export type ThemeStudioProps = {
@@ -124,12 +137,14 @@ export function ThemeStudio({
         themeOnly
         // What the colour is of on the kind shown, as the Edit panel has it (#2945).
         use={(name) => {
-          const { kind: chosen, draft: edited } = studio.getState();
-          const type = shownKind(lookKinds(session.library), chosen)?.type ?? "";
-          const component = session.catalogue()[type];
-          const { theme: now } = session.history.document.getState();
-          const drawn = edited === undefined ? now : themeWithDraft(now, edited);
-          return colourUseOf(component, name, lookIn(drawn, type));
+          const { node, theme: drawn } = previewed(session, studio);
+          const component = session.catalogue()[node.type];
+          return colourUseOf(component, name, valuesWithLook(node.props, lookIn(drawn, node.type)));
+        }}
+        // And what the preview beside it draws it on, as Site Check has it (#2935).
+        surface={() => {
+          const { node, theme: drawn } = previewed(session, studio);
+          return surfaceUnder(drawn, [node], ...surfaceReads(session, drawn));
         }}
       />
     ),

@@ -199,16 +199,20 @@ export function SiteNodes({
   nodes,
   context,
   library = siteLibrary,
+  dir,
 }: {
   readonly nodes: readonly NodeDoc[];
   /** For an example that's in no library of Webforge's (#1640); else Webforge's own components. */
   readonly library?: ComponentLibrary;
   /** Beside the stories' own: a post's fields, for a Blog's design (6.10b). */
   readonly context?: Partial<RenderContext>;
+  /** Right to left, as a site in such a language is read. */
+  readonly dir?: "rtl";
 }) {
   const html = renderNodesToHtml(nodes, library, { ...storyContext, ...context });
   return (
     <div
+      dir={dir}
       className="bg-base-100 text-base-content"
       // biome-ignore lint/security/noDangerouslySetInnerHtml: the export's own sanitised HTML.
       dangerouslySetInnerHTML={{ __html: html }}

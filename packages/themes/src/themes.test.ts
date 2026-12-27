@@ -729,6 +729,12 @@ describe("themeCss (2.1)", () => {
       expect(canvas).toContain(turn(canvasCard, index + 1, role));
     }
     expect(site).not.toContain(":has(");
+    // Its links are in its text's colour, so always underlined, on a theme that underlines on hover.
+    const onHover = themeCss({ ...DEFAULT_THEME, links: { underline: "hover" } });
+    expect(onHover).toContain("  --wf-link-decoration: none;");
+    expect(onHover.split(`@utility ${TURNED_CARD_CLASS} {`)[1]?.split("}")[0]).toContain(
+      "--wf-link-decoration: underline;",
+    );
     // A plain card's colours where the row gave none; over a theme's own card style either way.
     expect(site).toContain(
       "background-color: var(--wf-turn, var(--color-base-200)) !important;\n  color: var(--wf-turn-text, var(--color-base-content));",

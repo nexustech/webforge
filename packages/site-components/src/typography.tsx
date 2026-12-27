@@ -44,8 +44,8 @@ export const PageHeadingHere = createContext(false);
 /**
  * What small text sits on, for {@link SmallLine} (#1640): one of the page's `surface`s; a `band` in
  * a theme colour (a Call to action's banner), where the main colour can't be read; or `other`,
- * whose colours can't be known or leave no room to fade: a picture, a background of the person's
- * own, a card in one of the brand colours (#1641). `defineSection` says it for a section.
+ * whose colours can't be known or leave no room to fade: a picture, a background or a text colour of
+ * the person's own, a card in one of the brand colours (#1641). `defineSection` says it for a section.
  */
 export type TextGround = "surface" | "band" | "other";
 export const TextGroundContext = createContext<TextGround>("surface");

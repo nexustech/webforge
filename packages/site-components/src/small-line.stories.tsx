@@ -40,3 +40,26 @@ export const OverAPhoto: Story = sections(
   { variant: "picture", image: { mediaId: "photo" }, overlay: "80", overlayColor: "neutral" },
   { variant: "picture", image: { mediaId: "photo" }, overlay: "80", overlayColor: "base" },
 );
+
+/** Lines longer than their place wrap under one another, centred with the title. */
+export const LongLines: Story = sections({
+  variant: "plain",
+  eyebrow:
+    "Family bakers on the high street since 1987, and at the Saturday market every week of the year",
+  note: "No booking fee. We hold your table for fifteen minutes, so please ring us if you're running late or if there are more of you than you said.",
+});
+
+/** On a site read from right to left. */
+export const RightToLeft: Story = {
+  args: {
+    ...sections({
+      variant: "plain",
+      eyebrow: "מאז 1987",
+      title: "לחם ששווה לקום בשבילו",
+      text: "<p>נאפה בכל בוקר ברחוב הראשי.</p>",
+      buttonLabel: "הזמנת שולחן",
+      note: "ללא דמי הזמנה.",
+    }).args,
+    dir: "rtl",
+  },
+};

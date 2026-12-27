@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
+import type { CollectionId, PageId } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
 import { SITE_CHECK_RULES } from "@webforge/site-check";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
@@ -133,5 +134,38 @@ describe("a colour field's warning and Site Check's (#2945)", () => {
       expect(warnings, level).toEqual([]);
       expect(checked, level).toEqual([]);
     }
+  });
+
+  it("are on an element's own background in a Blog's design, not the page", () => {
+    const theme = themePreset("light");
+    if (theme === undefined) throw new Error("no theme");
+    const text = testNode("Text", "it", { ...CATALOGUE.Text?.defaults, lookColor: "neutral" });
+    const section = testNode("Section", "s", { content: [text], lookBackground: "neutral" });
+    const site = testSite([], { theme });
+    const blog = "blog000000000000" as CollectionId;
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    const post = "post000000000000" as PageId;
+    site.collections[blog] = {
+      id: blog,
+      preset: "blog",
+      name: "Blog",
+      folder: "blog",
+      fields: [],
+      design: { before: [section], after: [] },
+    };
+    site.pages[post] = {
+      ...structuredClone(home),
+      id: post,
+      slug: "spring",
+      folder: "blog",
+      title: "Spring",
+      collection: blog,
+    };
+    site.pageOrder.push(post);
+    const session = sessionWith(site, post);
+    session.select("it");
+    render(<StyleGroups session={session} />, { wrapper: atLevel("advanced") });
+    expect(screen.queryAllByText(/^Hard to read/)).toHaveLength(1);
   });
 });

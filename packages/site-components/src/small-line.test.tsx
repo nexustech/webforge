@@ -94,6 +94,18 @@ describe("SmallLine (#1640)", () => {
     }
   });
 
+  it("isn't faded in a text colour of the person's own, on one device or all", () => {
+    for (const lookColor of [
+      "primary",
+      { $responsive: { desktop: "default", mobile: "accent" } },
+    ]) {
+      const html = drawn({ variant: "plain", lookColor });
+      expect(html).toContain(PLAIN_NOTE);
+      expect(html).toContain(PLAIN_EYEBROW);
+    }
+    expect(drawn({ variant: "plain", lookColor: "default" })).toContain(FADED_NOTE);
+  });
+
   it("can be read on every ground, in every theme, page and reversed", () => {
     const SURFACES = ["base-100", "base-200", "base-300"] as const;
     // What each look's classes draw, so a change to one is measured: its colour and opacity.

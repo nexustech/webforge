@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { siteLibrary } from "./catalogue/index.js";
 import { catalogueOf } from "./catalogue-of.js";
 import { fieldsHiddenBy } from "./component-def.js";
+import { withComponents } from "./define.js";
 import { defineSection, OPTIONAL_TEXT_FIELDS, TITLE_FIELD } from "./frame.js";
+import { hideableFieldsOf } from "./hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import { colourUseOf } from "./text-colour-fields.js";
@@ -141,8 +144,43 @@ describe("a section's text with a switch (#2966)", () => {
     expect(fieldsHiddenBy(def, { showText: true }).has("text")).toBe(false);
     const component = catalogueOf(library).Gains;
     expect(component?.subtitleField).toBe("text");
-    expect(colourUseOf(component, "lookSubtitleColor", {})?.styles).toEqual(["body"]);
+    expect(colourUseOf(component, "lookSubtitleColor", { showText: true })?.styles).toEqual([
+      "body",
+    ]);
+    // No colour is measured for a text that isn't drawn.
+    for (const values of [{}, { showText: false }]) {
+      expect(colourUseOf(component, "lookSubtitleColor", values)).toBeUndefined();
+    }
     // An AI app reads that the text needs the switch.
     expect(component?.fields.text?.help).toContain("Text under the title");
+  });
+
+  it("hides no text for a component whose own showText isn't a switch", () => {
+    const fields = {
+      showText: { kind: "select", label: "Show text", options: [] },
+      text: OPTIONAL_TEXT_FIELDS.text,
+    } as const;
+    expect(fieldsHiddenBy({ fields }, { showText: "above" }).has("text")).toBe(false);
+    expect(hideableFieldsOf({ fields }).has("text")).toBe(false);
+    expect(hideableFieldsOf({ fields: OPTIONAL_TEXT_FIELDS }).has("text")).toBe(true);
+  });
+
+  it("is obeyed by every component that has it, in each layout: it draws its text only while it's on", () => {
+    const library = withComponents(siteLibrary, gains({}).components);
+    let checked = 0;
+    for (const [type, def] of Object.entries(library.components)) {
+      if (def.fields.showText?.kind !== "toggle") continue;
+      const variant = def.fields.variant;
+      const layouts = variant?.kind === "select" ? variant.options.map(({ value }) => value) : [""];
+      for (const layout of layouts) {
+        for (const showText of [undefined, false, true]) {
+          const props = { ...def.defaults, id: "it", variant: layout, text: words, showText };
+          const html = renderNodesToHtml([{ type, props }], library, EDITOR_RENDER_CONTEXT);
+          expect(html.includes(words), `${type} ${layout} ${showText}`).toBe(showText === true);
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
