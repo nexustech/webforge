@@ -305,6 +305,10 @@ export function siteUrl(site: SiteFolder, file: string): string {
   return pathToFileURL(join(site.dir, file)).href;
 }
 
+/** The page's own section (not one inside another) holding the heading `name`. */
+export const pageSection = (page: Page, name: string) =>
+  page.locator("main > section", { has: page.getByRole("heading", { name }) });
+
 /**
  * Opens `file` of `site` from disk, at `hash` (`#questions`) if one is given, as a visitor opens an
  * exported site, once it has loaded.

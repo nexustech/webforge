@@ -1,7 +1,6 @@
-import type { Breakpoint } from "@webforge/model";
 import { createContext, createElement, type ReactNode, useContext } from "react";
-import { textColourDevices } from "./appearance.js";
-import { DEVICES, rangeClasses } from "./responsive-classes.js";
+import { byDevices, textColourDevices } from "./appearance.js";
+import { DEVICES } from "./responsive-classes.js";
 
 // The colour of the text in a box (#2965): a card, a question, a form's field, a recommended plan.
 // A box is filled with one of the page's surfaces and sets no text colour, so its text takes the
@@ -25,15 +24,9 @@ const TextNotPagesContext = createContext<TextNotPages>("");
  * What an item passes on to the boxes in it: what's `around` it, less the devices on which its own
  * Text colour is set. A colour the person chose is for the text in the boxes too.
  */
-export function boxTextOn(
-  around: TextNotPages,
-  values: Readonly<Record<string, unknown>>,
-): TextNotPages {
+function boxTextOn(around: TextNotPages, values: Readonly<Record<string, unknown>>): TextNotPages {
   const chosen = textColourDevices(values);
-  return around
-    .split(" ")
-    .filter((device) => device !== "" && !chosen.includes(device as Breakpoint))
-    .join(" ");
+  return DEVICES.filter((device) => around.includes(device) && !chosen.includes(device)).join(" ");
 }
 
 /**
@@ -80,12 +73,7 @@ export function ElementBoxText({
  * text colour.
  */
 export function useBox(): (classes: string) => string {
-  const devices = useContext(TextNotPagesContext).split(" ");
-  const added = rangeClasses(
-    DEVICES.map((device) => {
-      const same = devices.includes(device) ? "text-base-content" : "";
-      return { device, classes: same === "" ? [] : [same], same };
-    }),
-  );
-  return (classes) => [classes, ...added].join(" ");
+  const devices = useContext(TextNotPagesContext);
+  const added = byDevices((device) => (devices.includes(device) ? "text-base-content" : ""));
+  return (classes) => (added === "" ? classes : `${classes} ${added}`);
 }

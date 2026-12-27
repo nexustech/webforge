@@ -279,8 +279,8 @@ const joined = (own: unknown, classes: string) =>
  * component with `lookTarget`, on the part it marks {@link LOOK_TARGET}, wherever that is. What it
  * holds is drawn without its section's title styling, so a section's Appearance reaches no title
  * but its own, and none of its titles is the page's main heading (#1173); and the boxes it holds
- * keep a Text colour chosen for it (#2965). Output with no HTML
- * element at its root is left as it is (a test checks every element's root is one).
+ * keep a Text colour chosen for it (#2965). Output with no HTML element at its root is left as it
+ * is (a test checks every element's root is one).
  */
 function withAppearance(
   output: ReactNode,

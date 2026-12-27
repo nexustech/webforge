@@ -16,8 +16,8 @@ import {
   BACKGROUND_FIELD_NAMES,
   BACKGROUND_FIELDS,
   backgroundClasses,
-  backgroundText,
   SectionBackground,
+  sectionTextColour,
 } from "./background.js";
 import { boxClasses } from "./box-classes.js";
 import { SectionBoxText } from "./box-text.js";
@@ -514,7 +514,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
                   {/* The text colour its frame or its picture sets, for the boxes in it (#2965). */}
                   <SectionBoxText
-                    text={frameText(ownFrame) ?? backgroundText(stored)}
+                    text={sectionTextColour(frameText(ownFrame), stored)}
                     values={stored}
                   >
                     {render(props)}

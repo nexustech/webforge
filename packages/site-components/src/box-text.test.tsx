@@ -1,6 +1,6 @@
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { boxTextOn, useBox } from "./box-text.js";
+import { useBox } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
 import { createLibrary, defineComponent } from "./define.js";
@@ -212,15 +212,5 @@ describe("useBox in a section whose own frame sets a text colour (#1637)", () =>
     expect(box("Framed1")).toBe("t-box bg-base-100 text-base-content");
     expect(box("Framed2")).toBe("t-box bg-base-100");
     expect(box("Framed3")).toBe("t-box bg-base-100");
-  });
-});
-
-describe("boxTextOn (#2965)", () => {
-  it("is the same string for the same devices, so a section drawn again draws no box again", () => {
-    expect(boxTextOn("mobile tablet desktop", {})).toBe("mobile tablet desktop");
-    expect(boxTextOn("mobile tablet desktop", { lookColor: phoneOnly("primary") })).toBe(
-      "tablet desktop",
-    );
-    expect(boxTextOn("", { lookColor: "primary" })).toBe("");
   });
 });

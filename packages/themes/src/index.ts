@@ -1,3 +1,4 @@
+export type { Srgb } from "./colors.js";
 export {
   contrastRatio,
   hexOf,
@@ -7,6 +8,7 @@ export {
   resolveColorRef,
   shadeOf,
   shownColors,
+  srgbContrast,
 } from "./colors.js";
 export type { ContrastIssue, OwnColorIssue } from "./contrast.js";
 export {

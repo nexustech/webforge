@@ -28,9 +28,6 @@ const over = (type: string, props: Readonly<Record<string, unknown>> = {}): Node
     ...props,
   });
 
-/** Questions that open. */
-export const Questions: Story = { args: { nodes: [over("Faq")] } };
-
 /** Cards: Features', then Stats' in reversed colours. */
 export const Cards: Story = {
   args: {

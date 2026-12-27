@@ -1,15 +1,13 @@
 import { basename } from "node:path";
 import type { Page } from "@playwright/test";
+import { AA_TEXT, type Srgb, srgbContrast } from "@webforge/themes";
 import { BOX_TEXT_SITE, BOX_TEXT_THEMED_SITES, PHONE_ONLY } from "./sites/box-text.js";
-import { expect, openSite, test } from "./test.js";
+import { expect, openSite, pageSection, test } from "./test.js";
 
 // Text in a box over a picture with a Neutral overlay (#2965): every section and element, with each
 // of its choices, in the page's colours and Reversed. The section's text is Neutral's text colour,
 // for the overlay; a card, a question or a form's field is one of the page's surfaces, on which
 // that colour can't be read.
-
-/** What text in a box needs against it (WCAG AA). */
-const NEEDED = 4.5;
 
 /** The boxes known to be on the page, so the walk can't pass by finding none. */
 const KNOWN_BOXES = [
@@ -31,11 +29,11 @@ const KNOWN_BOXES = [
  * Every text on a solid background inside its section, as the browser draws it: the nearest such
  * background is its box, and a fade between the two counts. What a visitor types is read on its
  * field, and what the script writes (a lightbox's caption) where it will be. Returns those under
- * `needed`, how many were read, and the known boxes none was read in.
+ * AA's contrast for text, and the known boxes none was read in.
  */
-const readBoxes = (page: Page) =>
-  page.evaluate(
-    ({ needed, known }) => {
+async function readBoxes(page: Page) {
+  const { texts, missing } = await page.evaluate(
+    (known) => {
       const canvas = document.createElement("canvas");
       canvas.width = 1;
       canvas.height = 1;
@@ -53,16 +51,15 @@ const readBoxes = (page: Page) =>
         pixels.set(color, read);
         return read;
       };
-      const luminance = (rgb: readonly number[]) => {
-        const [r = 0, g = 0, b = 0] = rgb.map((channel) => {
-          const part = channel / 255;
-          return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
-        });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      /** `top` over `under` at `strength`, as channels from 0 to 1. */
+      const over = (top: readonly number[], under: readonly number[], strength = 1): Srgb => {
+        const [r = 0, g = 0, b = 0] = top.map(
+          (channel, at) => (channel * strength + (under[at] ?? 0) * (1 - strength)) / 255,
+        );
+        return { r, g, b };
       };
       const found = new Set<string>();
-      const failures = new Set<string>();
-      let read = 0;
+      const drawn: { text: Srgb; ground: Srgb; where: string }[] = [];
       const check = (element: Element, section: Element, words: string) => {
         let fade = 1;
         let box: Element | null = element;
@@ -70,20 +67,13 @@ const readBoxes = (page: Page) =>
           const style = getComputedStyle(box);
           const ground = pixel(style.backgroundColor);
           if (ground[3] === 255) {
-            const [r = 0, g = 0, b = 0, alpha = 0] = pixel(getComputedStyle(element).color);
-            const strength = (alpha / 255) * fade;
-            const text = [r, g, b].map(
-              (channel, at) => channel * strength + (ground[at] ?? 0) * (1 - strength),
-            );
-            const [a, z] = [luminance(text), luminance(ground.slice(0, 3))];
-            const contrast = (Math.max(a, z) + 0.05) / (Math.min(a, z) + 0.05);
-            read += 1;
+            const text = pixel(getComputedStyle(element).color);
             for (const selector of known) if (box.closest(selector) !== null) found.add(selector);
-            if (contrast < needed) {
-              failures.add(
-                `${contrast.toFixed(2)}: "${words.slice(0, 40)}" in ${box.localName}.${box.className}${section.hasAttribute("data-theme") ? ", Reversed" : ""}`,
-              );
-            }
+            drawn.push({
+              text: over(text, ground, ((text[3] ?? 0) / 255) * fade),
+              ground: over(ground, ground),
+              where: `"${words.slice(0, 40)}" in ${box.localName}.${box.className}${section.hasAttribute("data-theme") ? ", Reversed" : ""}`,
+            });
             return;
           }
           fade *= Number(style.opacity);
@@ -110,22 +100,23 @@ const readBoxes = (page: Page) =>
           if (field.closest("[hidden]") === null) check(field, section, "typed");
         }
       }
-      return {
-        read,
-        failures: [...failures],
-        missing: known.filter((selector) => !found.has(selector)),
-      };
+      return { texts: drawn, missing: known.filter((selector) => !found.has(selector)) };
     },
-    { needed: NEEDED, known: [...KNOWN_BOXES] },
+    [...KNOWN_BOXES],
   );
+  const failures = texts
+    .map(({ text, ground, where }) => ({ contrast: srgbContrast(text, ground), where }))
+    .filter(({ contrast }) => contrast < AA_TEXT)
+    .map(({ contrast, where }) => `${contrast.toFixed(2)}: ${where}`);
+  return { failures: [...new Set(failures)], missing };
+}
 
 for (const site of [BOX_TEXT_SITE, ...BOX_TEXT_THEMED_SITES]) {
   test(`keeps the text in every box readable over a picture, in ${basename(site.dir)} (#2965)`, async ({
     page,
-    browserName,
-  }) => {
+  }, testInfo) => {
     test.skip(
-      browserName !== "chromium" && site !== BOX_TEXT_SITE,
+      testInfo.project.name !== "export-chromium" && site !== BOX_TEXT_SITE,
       "Chromium reads every theme; the others, one",
     );
     await openSite(page, site, "index.html");
@@ -141,10 +132,7 @@ test("keeps a Text colour chosen for a phone in the boxes there, and the page's 
   page,
 }) => {
   await openSite(page, BOX_TEXT_SITE, "index.html");
-  const item = page
-    .locator("main > section", { has: page.getByRole("heading", { name: PHONE_ONLY }) })
-    .locator(".site-accordion-item")
-    .first();
+  const item = pageSection(page, PHONE_ONLY).locator(".site-accordion-item").first();
   /** The item's text colour, and the page's own and main ones beside it. */
   const colours = () =>
     item.evaluate((element) => {

@@ -1,4 +1,4 @@
-import type { NodeDoc, ThemeTokens } from "@webforge/model";
+import { isNodeDoc, type NodeDoc, pastedCopies, type ThemeTokens } from "@webforge/model";
 import type { ComponentDef } from "@webforge/site-components";
 import { themePreset } from "@webforge/themes";
 
@@ -21,14 +21,11 @@ const PICTURE = {
 
 type Props = Readonly<Record<string, unknown>>;
 
-const isNode = (value: unknown): value is NodeDoc =>
-  typeof value === "object" && value !== null && "type" in value && "props" in value;
-
-/** The fields every one of `defs` has, which aren't a component's own: its frame, its Appearance. */
-const sharedBy = (defs: readonly ComponentDef[]): ReadonlySet<string> =>
+/** The fields every one of `kinds` has, which aren't a component's own: its frame, its Appearance. */
+const sharedBy = (kinds: readonly (readonly [string, ComponentDef])[]): ReadonlySet<string> =>
   new Set(
-    Object.keys(defs[0]?.fields ?? {}).filter((name) =>
-      defs.every((def) => Object.hasOwn(def.fields, name)),
+    Object.keys(kinds[0]?.[1].fields ?? {}).filter((name) =>
+      kinds.every(([, def]) => Object.hasOwn(def.fields, name)),
     ),
   );
 
@@ -53,40 +50,20 @@ export function everythingOverAPicture(
   components: Readonly<Record<string, ComponentDef>>,
   phoneOnlyTitle: string,
 ): NodeDoc[] {
-  let made = 0;
-  /** `node` and all it holds, each with an id of its own. */
-  const fresh = ({ type, props }: NodeDoc): NodeDoc => {
-    made += 1;
-    return {
-      type,
-      props: {
-        ...Object.fromEntries(
-          Object.entries(props).map(([name, value]) => [
-            name,
-            Array.isArray(value)
-              ? value.map((each: unknown) => (isNode(each) ? fresh(each) : each))
-              : value,
-          ]),
-        ),
-        id: `box-${made}`,
-      },
-    };
-  };
   const all = Object.entries(components).filter(([, def]) => def.stored === undefined);
   const sections = all.filter(
     ([, def]) => def.place === "section" && Object.hasOwn(def.fields, "backgroundImage"),
   );
   const elements = all.filter(([, def]) => (def.place ?? "element") === "element");
-  const childFields = sharedBy(
-    all.filter(([, def]) => def.place === "child").map(([, def]) => def),
-  );
+  const sectionFields = sharedBy(sections);
+  const childFields = sharedBy(all.filter(([, def]) => def.place === "child"));
 
   /** The props to draw `def` with: its own choices, then its items' in the slot that holds them. */
   const drawnWith = (def: ComponentDef, shared: ReadonlySet<string>): Props[] => [
     {},
     ...choicesOf(def, shared),
     ...Object.entries(def.defaults).flatMap(([slot, held]) => {
-      const [first] = Array.isArray(held) ? held.filter(isNode) : [];
+      const [first] = Array.isArray(held) ? held.filter(isNodeDoc) : [];
       const child = first === undefined ? undefined : components[first.type];
       if (child?.place !== "child") return [];
       return choicesOf(child, childFields).map((choice) => ({
@@ -98,8 +75,19 @@ export function everythingOverAPicture(
     }),
   ];
   const nodes = (colors: string): NodeDoc[] => [
+    // Pictures that open larger, in a lightbox of the section's own.
+    {
+      type: "Gallery",
+      props: {
+        ...components.Gallery?.defaults,
+        ...PICTURE,
+        colors,
+        id: "",
+        images: [{ type: "GalleryImage", props: { id: "", image: { mediaId: "hero-photo" } } }],
+      },
+    },
     ...sections.flatMap(([type, def]) =>
-      drawnWith(def, sharedBy(sections.map(([, each]) => each))).map((props) => ({
+      drawnWith(def, sectionFields).map((props) => ({
         type,
         props: { ...def.defaults, ...PICTURE, ...props, colors, id: "" },
       })),
@@ -135,16 +123,9 @@ export function everythingOverAPicture(
       ],
     },
   };
-  // Pictures that open larger, in a lightbox of the section's own.
-  const lightbox = ["page", "inverse"].map((colors) => ({
-    type: "Gallery",
-    props: {
-      ...components.Gallery?.defaults,
-      ...PICTURE,
-      colors,
-      id: "",
-      images: [{ type: "GalleryImage", props: { id: "", image: { mediaId: "hero-photo" } } }],
-    },
-  }));
-  return [phoneOnly, ...lightbox, ...nodes("page"), ...nodes("inverse")].map(fresh);
+  let made = 0;
+  return pastedCopies([phoneOnly, ...nodes("page"), ...nodes("inverse")], new Set(), () => {
+    made += 1;
+    return `box-${made}`;
+  });
 }

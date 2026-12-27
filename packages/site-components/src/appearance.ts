@@ -545,7 +545,7 @@ export function perDevice(value: unknown, one: (value: unknown) => string): stri
 }
 
 /** Each device's classes from `classesOn`, only across its own widths, as {@link perDevice}. */
-function byDevices(classesOn: (device: Breakpoint) => string): string {
+export function byDevices(classesOn: (device: Breakpoint) => string): string {
   return rangeClasses(
     DEVICES.map((device) => {
       const classes = classesOn(device);
@@ -724,9 +724,8 @@ export function appearanceColourClasses(values: AppearanceValues): string {
 
 /** The devices the Colour control gives an item's text a colour on, smallest first. */
 export function textColourDevices(values: AppearanceValues): readonly Breakpoint[] {
-  return DEVICES.filter(
-    (device) =>
-      colorClass("text", resolveResponsive(values.lookColor as Responsive<unknown>, device)) !== "",
+  return DEVICES.filter((device) =>
+    ownColour(resolveResponsive(values.lookColor as Responsive<unknown>, device)),
   );
 }
 
