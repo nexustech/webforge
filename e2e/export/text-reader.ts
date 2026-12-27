@@ -89,12 +89,15 @@ export async function readTexts(page: Page, boxes: readonly string[] = []) {
         for (let box: Element | null = element; box !== null; box = box.parentElement) {
           const style = getComputedStyle(box);
           const ground = pixel(style.backgroundColor);
-          if (ground[3] === 255 && !(picture && box === section)) {
+          // A Carousel's current dot is filled with its own colour: what's behind it is what counts.
+          const itself = box === element && element.matches(".border-current");
+          if (ground[3] === 255 && !itself && !(picture && box === section)) {
             for (const selector of known) if (box.matches(selector)) found.add(selector);
             add(ground, fade, box);
             return;
           }
-          fade *= Number(style.opacity);
+          // A fading Carousel's slides wait at no strength: each is read as it is on its turn.
+          if (!box.matches(".site-carousel-slide")) fade *= Number(style.opacity);
           // An outlined button, or one drawn as a link, is Brand whatever it's on: #2979's.
           if (box === button && !button.matches(".btn-ghost")) return;
           if (box === section) {

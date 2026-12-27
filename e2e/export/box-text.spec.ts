@@ -89,6 +89,8 @@ for (const site of GROUND_SITES) {
         "Chromium reads every theme; the others, one",
       );
       await openSite(page, site, path);
+      // A Carousel's arrows are there to be read, once its script has shown them.
+      await expect(page.locator("[data-wf-carousel-next]:visible").first()).toBeAttached();
 
       const texts = await readTexts(page);
 

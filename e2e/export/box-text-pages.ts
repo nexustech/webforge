@@ -54,6 +54,14 @@ function withIds(nodes: readonly NodeDoc[], prefix: string): NodeDoc[] {
   });
 }
 
+/** A Carousel's slides: placed, it has none, and so shows no arrows, dots or Pause. */
+const SLIDES: Props = {
+  slides: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].map((day) => ({
+    type: "CarouselSlide",
+    props: { id: "", text: `Baked on ${day}`, name: day },
+  })),
+};
+
 /**
  * Every section that takes a background image, and every element in a Section, on `ground`: the
  * section's props that give it a picture or a Background. As it's placed, then, with `choices`,
@@ -124,7 +132,18 @@ function everythingOn(
           ...ground,
           colors,
           id: "",
-          content: [{ type, props: { ...def.defaults, ...props, ...own, id: "" } }],
+          content: [
+            {
+              type,
+              props: {
+                ...def.defaults,
+                ...(type === "Carousel" ? SLIDES : {}),
+                ...props,
+                ...own,
+                id: "",
+              },
+            },
+          ],
         },
       })),
     ),
