@@ -1,0 +1,170 @@
+import type { SiteText } from "@webforge/i18n/site-text";
+import type { ReactNode } from "react";
+import { PauseButton } from "./pause-button.js";
+import { StrokeIcon } from "./stroke-icon.js";
+import { BUTTON_CLASSES } from "./typography.js";
+
+const PREVIOUS_ICON = "m15 18-6-6 6-6";
+const NEXT_ICON = "m9 18 6-6-6-6";
+
+/** Where a carousel's dots can go (#1543): none, in the arrows' row, or in a row under the strip. */
+export const CAROUSEL_DOTS = ["none", "above", "under"] as const;
+
+/** How one slide can give way to the next (#1543): the strip slides, or the slides fade. */
+export const CAROUSEL_CHANGES = ["slide", "fade"] as const;
+
+/**
+ * The strip while its slides fade (#1543), which the script says with `data-fading`: every slide in
+ * one place, as tall as the tallest, and those out of view (`inert`) see-through. Without the script
+ * it stays a strip that scrolls. A slide not reached yet waits far to the left (`data-waiting`), so
+ * its pictures aren't loaded with the first one's. Nothing fades until the first move
+ * (`data-current`), or the other slides would be seen fading out as the page opens. A finger still
+ * scrolls the page and pinches to zoom; sideways is the script's swipe. Aimed at the strip's
+ * children, whatever they are.
+ */
+const FADING_CLASSES =
+  "data-fading:grid data-fading:touch-pan-y data-fading:touch-pinch-zoom data-fading:grid-cols-[minmax(0,1fr)] data-fading:overflow-hidden data-fading:*:col-start-1 data-fading:*:row-start-1 data-fading:*:inert:opacity-0 data-fading:*:data-waiting:-translate-x-[9999px] motion-safe:group-data-[current]/carousel:*:transition-opacity motion-safe:group-data-[current]/carousel:*:duration-500";
+
+/**
+ * What a slide as wide as the strip needs, on the strip's own child. That child must be a `<div>`:
+ * the script gives it `role="group"`, which a `<figure>` with a caption may not take (#1156).
+ */
+export const CAROUSEL_SLIDE_CLASSES = "flex shrink-0 basis-full snap-start";
+
+/**
+ * The carousel's dots, hidden until the script runs: one, which it copies for each place the arrows
+ * stop, names ("Slide 2 of 5") and marks. A ring in the text's colour, so it shows on any
+ * background; the one in view is filled and wider, not told by colour alone.
+ */
+function Dots({ siteText }: { readonly siteText: SiteText }) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a named group of buttons, not a <fieldset> of form controls.
+    <div
+      className="flex flex-wrap items-center justify-center"
+      data-wf-carousel-dots=""
+      data-label-one={siteText("siteText.goToSlide", { n: "{n}", total: "{total}" })}
+      data-label-several={siteText("siteText.goToSlides", {
+        from: "{from}",
+        to: "{to}",
+        total: "{total}",
+      })}
+      role="group"
+      aria-label={siteText("siteText.chooseSlide")}
+      hidden
+    >
+      <button
+        type="button"
+        className={`group/dot ${BUTTON_CLASSES.iconSmall} md:w-6`}
+        aria-label={siteText("siteText.chooseSlide")}
+      >
+        <span className="size-2.5 rounded-full border-2 border-current group-aria-[current=true]/dot:w-5 group-aria-[current=true]/dot:bg-current" />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The markup `webforge.js`'s "carousel" behaviour reads, around any children, each child a slide
+ * (#1646): a named region, the buttons' row, the strip that swipes and scrolls by itself without
+ * the script, and the line that says which slide shows. A component that draws it names the
+ * behaviour in its `behaviours`. The strip clips what's in it, so a menu that opens inside a slide
+ * would be cut at its edge.
+ *
+ * Called, not drawn as `<CarouselFrame>`: a component's Appearance and Advanced options go on its
+ * output's root element, and are dropped when the root is another component.
+ */
+export function carouselFrame({
+  label,
+  siteText,
+  className = "",
+  layout,
+  autoplayMs,
+  step,
+  dots = "none",
+  change = "slide",
+  children,
+}: {
+  /** What screen readers call it. Never empty: a nameless region is no landmark (axe). */
+  readonly label: string;
+  readonly siteText: SiteText;
+  /** Classes beside its own: its space outside. */
+  readonly className?: string;
+  /** Its layout's name, as `data-layout`, for its slides' `group-data-[layout=…]/carousel:`. */
+  readonly layout?: string;
+  /** How long each slide shows before it moves on by itself, in ms; without it, it never does. */
+  readonly autoplayMs?: number | undefined;
+  /**
+   * `item` for buttons that move by one slide with several in view (a row of pictures); without
+   * it they move by what's in view.
+   */
+  readonly step?: "item";
+  /** Where its dots go, if it has any. */
+  readonly dots?: (typeof CAROUSEL_DOTS)[number];
+  readonly change?: (typeof CAROUSEL_CHANGES)[number];
+  readonly children: ReactNode;
+}) {
+  return (
+    // A labelled <section> is a region landmark: the carousel's own, named by its label.
+    <section
+      className={`site-carousel group/carousel space-y-3${className === "" ? "" : ` ${className}`}`}
+      aria-roledescription={siteText("siteText.carousel")}
+      aria-label={label}
+      data-layout={layout}
+      data-wf-carousel=""
+      data-slide-label={siteText("siteText.slide")}
+      data-slide-of={siteText("siteText.slideOf", { n: "{n}", total: "{total}" })}
+      data-slides-of={siteText("siteText.slidesOf", {
+        from: "{from}",
+        to: "{to}",
+        total: "{total}",
+      })}
+      data-interval={autoplayMs}
+      data-wf-carousel-step={step}
+      data-wf-carousel-fade={change === "fade" ? "" : undefined}
+    >
+      {/* Shown by the script, which makes them work; the rotation button comes first (APG). */}
+      <div className="flex items-center justify-end gap-1" data-wf-carousel-controls="" hidden>
+        {autoplayMs === undefined ? null : (
+          <PauseButton
+            group="carousel"
+            attribute="data-wf-carousel-play"
+            stopLabel={siteText("siteText.stopSlides")}
+            startLabel={siteText("siteText.startSlides")}
+          />
+        )}
+        <button
+          type="button"
+          className={BUTTON_CLASSES.iconSmall}
+          data-wf-carousel-previous=""
+          aria-label={siteText("siteText.previousSlide")}
+        >
+          <StrokeIcon path={PREVIOUS_ICON} />
+        </button>
+        {dots === "above" ? <Dots siteText={siteText} /> : null}
+        <button
+          type="button"
+          className={BUTTON_CLASSES.iconSmall}
+          data-wf-carousel-next=""
+          aria-label={siteText("siteText.nextSlide")}
+        >
+          <StrokeIcon path={NEXT_ICON} />
+        </button>
+      </div>
+      {/* Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
+          names hidden in its slides: they'd widen the page (#2973). */}
+      {/* biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls. */}
+      <div
+        className={`relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto${change === "fade" ? ` ${FADING_CLASSES}` : ""}`}
+        data-wf-carousel-track=""
+        role="group"
+        aria-label={siteText("siteText.slides")}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region the keyboard must reach (axe's scrollable-region-focusable).
+        tabIndex={0}
+      >
+        {children}
+      </div>
+      {dots === "under" ? <Dots siteText={siteText} /> : null}
+      <p className="sr-only" data-wf-carousel-status="" aria-live="polite" />
+    </section>
+  );
+}
