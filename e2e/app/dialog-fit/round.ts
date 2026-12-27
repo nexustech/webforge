@@ -318,13 +318,16 @@ async function switchTo({ app, page }: Context, level: (typeof LEVELS)[number]):
   else await expect(mark).toHaveCount(0);
 }
 
-/** The narrowest bar anyone has: a 1024 px screen's at 125% text (#1195). */
-const NARROWEST = 819;
+/**
+ * The least room a bar has here: what the window's controls leave of a 1024 px screen's 819 px at
+ * 125% text (#1195), where they take less of the page than at this round's 100%.
+ */
+const LEAST_ROOM = 705;
 
-/** Widths checked besides the folds': the round's own, the size the app opens at, and the ends. */
+/** Widths checked besides the folds' and the least: the smallest window, the one the app opens at, and the widest. */
 const OPENS_AT = 1280;
 const WIDEST = 1536;
-const MORE_WIDTHS = [NARROWEST, 960, OPENS_AT, WIDEST];
+const MORE_WIDTHS = [960, OPENS_AT, WIDEST];
 
 /**
  * The window's widths each side of every width something in the title bar folds at, widest first.
@@ -352,12 +355,13 @@ async function foldWidths(page: Page): Promise<number[]> {
   });
   // Both modes' lists, in title-bar-folds.ts: fewer, and they weren't read.
   expect(folds.length, "the title bar's folds, read from its styles").toBeGreaterThanOrEqual(9);
+  const least = Math.ceil(LEAST_ROOM + beside);
   const widths = folds.flatMap((fold) => {
     const from = Math.ceil(fold + beside);
     return [from, from - 1];
   });
-  return [...new Set([...widths, ...MORE_WIDTHS])]
-    .filter((width) => width >= NARROWEST && width <= WIDEST)
+  return [...new Set([...widths, least, ...MORE_WIDTHS])]
+    .filter((width) => width >= least && width <= WIDEST)
     .toSorted((a, b) => b - a);
 }
 

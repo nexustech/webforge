@@ -138,10 +138,9 @@ test("shows the menus' titles again in a wide window, all of it fitting (#1166)"
       "Help",
     ]);
   }
-  // The narrowest with them, Site Check's whole count at its widest beside them: nothing over
-  // anything else or cut off, though with nothing to spare on Linux, whose type is wider (30 px on
-  // Windows, 0 on Linux).
-  await expectTitleBarFits("99 to fix", 1280, 0, "99 to fix · 99 tips");
+  // Site Check's count without its tips, as this site has nothing to fix beside them: dialog-fit's
+  // 1440-bar round puts both in the bar at this width.
+  await expectTitleBarFits("99 to fix", 1280, 0);
 });
 
 /**

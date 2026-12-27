@@ -435,10 +435,8 @@ test.describe("autosave", () => {
     page,
   }) => {
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", UNTIL_SAVED);
-    const refuse = await answerInMain(app, "project:commit", {
-      held: true,
-      answer: { status: "failed", reason: "no-copy" },
-    });
+    const failed = { answer: { status: "failed", reason: "no-copy" } };
+    const letGo = await answerInMain(app, "project:commit", { held: true, ...failed });
     await typeIntoHeading(page, " today");
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
     // In an edited heading the key is the page's: the button in the title bar opens the same box.
@@ -450,8 +448,9 @@ test.describe("autosave", () => {
     await search.getByRole("combobox").fill("pre");
     const before = await settled(search);
 
-    await pressSave(app);
-    await refuse();
+    // Refused, and any save after it, which would show "Saved" again.
+    await letGo();
+    await answerInMain(app, "project:commit", failed);
     // Behind the dialog, which hides the title bar from a screen reader: found by its attribute.
     await expect(page.locator('[data-status="error"]')).toHaveCount(1, { timeout: 15_000 });
     expect(await search.boundingBox()).toEqual(before);

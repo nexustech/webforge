@@ -149,12 +149,13 @@ test.describe("Undo History and Undo toasts", () => {
     await expect(canvas().getByText(STARTER_TEXT), where).toHaveCount(0);
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
 
-    // From "Saved", which the first click makes "Saving…": the second lands where the first did.
+    // From "Saved", which the first click makes "Saving…" (a change waiting for its save counts):
+    // the second lands where the first did.
     const box = await undo.boundingBox();
     if (box === null) throw new Error("Undo isn't drawn");
     const point = [box.x + box.width / 2, box.y + box.height / 2] as const;
     await page.mouse.click(...point);
-    await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
+    await expect(saveStatus(page)).toHaveText("Saving…");
     await page.mouse.click(...point);
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
     await expect(canvas().getByText(STARTER_TEXT)).toHaveCount(1);
