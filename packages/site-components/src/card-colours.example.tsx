@@ -24,10 +24,13 @@ import {
 // A section whose cards take the theme's colours in turn (#1641), for the tests and stories of
 // `cardColours` and `ownSurface` until a section of Webforge's has them: a mark, a small line,
 // running text with a link and an outlined button on each card, and a card that stands out in the
-// other palette's colours and takes no turn. Its words are other sections', as it's in no library.
+// other palette's colours and takes no turn. Two settings of the section's that aren't its layout
+// do the same to every card, as a section's own may. Its words are other sections', as it's in no library.
 
 const LAYOUTS = ["cards", "list"] as const;
-const [CardsItems, useCardsItems] = createItemsContext<(typeof LAYOUTS)[number]>("cards");
+const [CardsItems, useCardsItems] = createItemsContext<(typeof LAYOUTS)[number] | "reversed">(
+  "cards",
+);
 
 const turningCard = defineComponent({
   label: t("element.feature"),
@@ -47,17 +50,20 @@ const turningCard = defineComponent({
   },
   ownSurface: [
     { draws: "flipped", when: { featured: true } },
+    { draws: "flipped", whenParent: { reversed: true } },
     { draws: "turns", whenParent: { variant: "cards" } },
+    { draws: "turns", whenParent: { turned: true } },
   ],
   render: ({ values, context }) => {
     const { layout } = useCardsItems();
-    const colours = cardColours(layout === "cards" && !values.featured);
+    const reversed = values.featured || layout === "reversed";
+    const colours = cardColours(layout === "cards" && !reversed);
     // The page's name for its own colours isn't known to a component yet (#1592), so the example
     // flips a card on the page's colours only.
-    const flipped = values.featured ? { "data-theme": INVERSE_THEME } : {};
+    const flipped = reversed ? { "data-theme": INVERSE_THEME } : {};
     return (
       <div
-        className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${values.featured ? "bg-base-100 text-base-content" : colours.card}`}
+        className={`site-turning-card wf-card flex flex-col items-start gap-4 rounded-box p-6 ${reversed ? "bg-base-100 text-base-content" : colours.card}`}
         {...flipped}
       >
         <TextGroundContext value={colours.ground}>
@@ -88,20 +94,25 @@ const turningCards = defineSection({
     title: TITLE_FIELD,
     text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.features"), allow: ["TurningCard"] },
+    turned: { kind: "toggle", label: t("field.title") },
+    reversed: { kind: "toggle", label: t("field.title") },
   },
   defaults: {
     contentWidth: "wide",
     title: "What we bake",
     text: "<p>Something for every morning.</p>",
     items: [],
+    turned: false,
+    reversed: false,
   },
   render: ({ values, slots }) => {
     const Items = slots.items;
-    const turns = values.variant === "cards" ? ` ${CARD_TURNS_CLASS}` : "";
+    const layout = values.reversed ? "reversed" : values.turned ? "cards" : values.variant;
+    const turns = layout === "cards" ? ` ${CARD_TURNS_CLASS}` : "";
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
         <SectionHeader title={values.title} text={values.text} align="narrow" />
-        <CardsItems layout={values.variant} hover="">
+        <CardsItems layout={layout} hover="">
           <Items className={`${CARD_ROWS.threeGap6}${turns}`} />
         </CardsItems>
       </div>

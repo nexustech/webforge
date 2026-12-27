@@ -58,7 +58,9 @@ describe("cardColours (#1641)", () => {
     const library = withComponents(siteLibrary, turningCardsComponents);
     expect(catalogueOf(library).TurningCard?.ownSurface).toEqual([
       { draws: "flipped", when: { featured: true } },
+      { draws: "flipped", whenParent: { reversed: true } },
       { draws: "turns", whenParent: { variant: "cards" } },
+      { draws: "turns", whenParent: { turned: true } },
     ]);
   });
 

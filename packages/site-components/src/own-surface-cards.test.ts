@@ -38,11 +38,11 @@ const written = (def: ComponentDef): Values =>
     ),
   );
 
-/** `def` with its defaults, then with each other choice of its own, one at a time. */
-const choicesOf = (def: ComponentDef, only?: string): Values[] => [
+/** `def` with its defaults, then with each other choice of its `fields`, one at a time. */
+const choicesOf = (fields: ComponentDef["fields"]): Values[] => [
   {},
-  ...Object.entries(def.fields).flatMap(([name, field]) => {
-    if (name.startsWith("look") || (only !== undefined && name !== only)) return [];
+  ...Object.entries(fields).flatMap(([name, field]) => {
+    if (name.startsWith("look")) return [];
     const values: readonly unknown[] =
       field.kind === "toggle"
         ? [true, false]
@@ -53,11 +53,17 @@ const choicesOf = (def: ComponentDef, only?: string): Values[] => [
   }),
 ];
 
-/** Each card in a row that holds its kind, in each layout of the row, and each element alone. */
+/** `def` in each of its layouts, with each choice of its other settings, one at a time. */
+function rowsOf({ fields: { variant, ...others } }: ComponentDef): Values[] {
+  const layouts = variant === undefined ? [{}] : choicesOf({ variant }).slice(1);
+  return layouts.flatMap((layout) => choicesOf(others).map((own) => ({ ...own, ...layout })));
+}
+
+/** Each card in a row that holds its kind, however the row is set, and each element alone. */
 function* placed(): Generator<{ node: NodeDoc; row: NodeDoc | undefined }> {
   for (const [type, def] of Object.entries(library.components)) {
-    if (def.place === "element") {
-      for (const own of choicesOf(def)) {
+    if ((def.place ?? "element") === "element") {
+      for (const own of choicesOf(def.fields)) {
         yield { node: testNode(type, "it", { ...def.defaults, ...own }), row: undefined };
       }
     }
@@ -66,10 +72,10 @@ function* placed(): Generator<{ node: NodeDoc; row: NodeDoc | undefined }> {
       for (const held of field.allow ?? []) {
         const card = library.components[held];
         if (card?.place !== "child") continue;
-        for (const layout of choicesOf(def, "variant")) {
-          for (const own of choicesOf(card)) {
+        for (const set of rowsOf(def)) {
+          for (const own of choicesOf(card.fields)) {
             const node = testNode(held, "it", { ...card.defaults, ...written(card), ...own });
-            const row = testNode(type, "row", { ...def.defaults, ...layout, [slot]: [node] });
+            const row = testNode(type, "row", { ...def.defaults, ...set, [slot]: [node] });
             yield { node, row };
           }
         }
@@ -78,19 +84,26 @@ function* placed(): Generator<{ node: NodeDoc; row: NodeDoc | undefined }> {
   }
 }
 
-it("says a card or element draws in the other palette exactly where it does, and what a turned card's small lines sit on", () => {
+// A test for each section and element, as all together are near the time a test has.
+const KINDS = [...Map.groupBy(placed(), ({ node, row }) => (row ?? node).type)];
+
+it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (type, cases) => {
   let flipped = 0;
   let turned = 0;
-  for (const { node, row } of placed()) {
-    const what = `${node.type} ${JSON.stringify(node.props)} in ${row?.type} ${row?.props.variant}`;
+  for (const { node, row } of cases) {
+    const what = `${JSON.stringify(node)} in ${JSON.stringify(row?.props)}`;
     const html = drawn([row ?? node]);
     const says = ownSurfaceOf(facts, node, row) === "flipped";
-    expect(html.querySelector(`[data-theme="${INVERSE_THEME}"]`) !== null, what).toBe(says);
+    // In the row only: a Reversed section carries the other palette itself, on its outer element.
+    const within = row === undefined ? html : html.firstElementChild;
+    expect(within?.querySelector(`[data-theme="${INVERSE_THEME}"]`) != null, what).toBe(says);
     if (says) flipped += 1;
     for (const card of html.querySelectorAll(`.${TURNED_CARD_CLASS}`)) {
       // Neither a fade nor the main colour can be read on all three colours (`cardColours`).
       const faint = [...card.querySelectorAll("*")].filter((each) =>
-        /(?:^| )(?:text-primary|opacity-\d+)(?: |$)/.test(each.getAttribute("class") ?? ""),
+        /(?:^|[ :])(?:text-primary|opacity-\d+|text-[\w-]+\/\d+)(?: |$)/.test(
+          each.getAttribute("class") ?? "",
+        ),
       );
       expect(
         faint.map((each) => each.outerHTML),
@@ -99,6 +112,6 @@ it("says a card or element draws in the other palette exactly where it does, and
       turned += 1;
     }
   }
-  expect(flipped).toBeGreaterThan(0);
-  expect(turned).toBeGreaterThan(0);
+  // The example has both, so neither check passes by finding nothing.
+  expect(type !== "TurningCards" || (flipped > 0 && turned > 0)).toBe(true);
 });
