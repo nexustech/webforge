@@ -51,4 +51,14 @@ describe("what a site's own components drew, before a build uses it (#2163)", ()
     });
     expect(drawings.card).toBe(card);
   });
+
+  it("can't be shown when a browser would read it as more than its own element", async () => {
+    const card = { html: '<p class="p-4">Cakes</p>' };
+    const drawings = await checked({
+      card,
+      bad: { html: "<table><main><table><tr><td>x</td></tr></table></main></table>" },
+    });
+
+    expect(drawings).toEqual({ card, bad: { problem: "code" } });
+  });
 });

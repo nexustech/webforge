@@ -1,5 +1,5 @@
 // What the site's own components drew, checked before a build uses it (#2163, ADR 0028 point 7).
-import type { OwnDrawingsByKey, ThemeTokens } from "@webforge/model";
+import type { OwnDrawing, OwnDrawingsByKey, ThemeTokens } from "@webforge/model";
 import { cleanedDrawing, withoutClasses } from "@webforge/site-components";
 import {
   classCandidates,
@@ -7,6 +7,7 @@ import {
   siteStylesheetSource,
   tailwindLoaders,
 } from "./css.js";
+import { staysInPlace } from "./drawing-parse.js";
 import { createOwnClassGate, type OwnClassGate } from "./own-class-gate.js";
 
 /** `drawings` as a build of a site with `theme` may use them; see {@link createDrawingsCheck}. */
@@ -20,7 +21,9 @@ export type DrawingsCheck = (
  * Checks what a site's own components drew before a build uses it: a class the canvas's stylesheet
  * would refuse, by what it compiles to ({@link createOwnClassGate}), is taken out of the HTML. So
  * it's in no page, and neither the site's stylesheet nor the one a developer makes again from its
- * pages has it. A drawing with none is the same object, and a site without any loads nothing.
+ * pages has it. One a browser would read as more than its own element ({@link staysInPlace}) can't be
+ * shown, as for any other fault of the component's code. A drawing with neither is the same object,
+ * and a site without any loads nothing.
  */
 export function createDrawingsCheck(): DrawingsCheck {
   let gate: OwnClassGate | undefined;
@@ -35,14 +38,14 @@ export function createDrawingsCheck(): DrawingsCheck {
     const source = siteStylesheetSource({ theme, candidates: [], fontsUrl: "" });
     const names = [...classesOf.values()].flatMap((each) => each.names);
     const refused = new Set(await gate.refused(source, [...new Set(names)]));
-    if (refused.size === 0) return drawings;
-    return Object.fromEntries(
-      Object.entries(drawings).map(([key, drawing]) => {
-        const drawn = classesOf.get(key);
-        return drawn?.names.some((name) => refused.has(name)) === true
-          ? [key, { html: withoutClasses(drawn.html, refused) }]
-          : [key, drawing];
-      }),
-    );
+    // Loaded here, as only a build of a site with a component of its own reads HTML as a browser.
+    const parse = classesOf.size === 0 ? undefined : (await import("parse5")).parse;
+    const changed: Record<string, OwnDrawing> = {};
+    for (const [key, { html, names }] of classesOf) {
+      const plain = names.some((name) => refused.has(name)) ? withoutClasses(html, refused) : html;
+      if (parse !== undefined && !staysInPlace(plain, parse)) changed[key] = { problem: "code" };
+      else if (plain !== html) changed[key] = { html: plain };
+    }
+    return Object.keys(changed).length === 0 ? drawings : { ...drawings, ...changed };
   };
 }
