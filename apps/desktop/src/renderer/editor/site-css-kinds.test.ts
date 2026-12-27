@@ -9,7 +9,7 @@ import {
 } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { canvasSettingsContext, shownPostContext } from "../site-settings/canvas-settings.js";
+import { canvasSettingsContext, shownPostContext } from "../site-settings/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { classesOfHtml, siteClasses, siteSelectors } from "./site-css.js";
 
@@ -161,10 +161,10 @@ describe("every kind in the library, alone on a site (#2955)", () => {
     const collected = new Set(siteClasses(site, session));
     const ids = new Set<string | undefined>(["main"]);
     const missing: string[] = [];
-    // The Header alone changes its own look with what is around it: each of its choices in each.
-    const drawnIn = Object.entries(contexts);
     for (const [index, node] of nodes.entries()) {
-      for (const [when, context] of drawnIn) {
+      for (const [when, context] of Object.entries(contexts)) {
+        // As added, in every state; each choice, with everything filled in and with nothing, but
+        // for the Header's, whose look changes with what is around it: those in every state too.
         if (index > 0 && type !== "Header" && when !== "empty" && when !== "full") continue;
         const html = renderNodesToHtml([node], siteLibrary, context, { includeHidden: true });
         for (const id of idsOf(html)) ids.add(id);
