@@ -42,6 +42,15 @@ describe("movedByKey (#2836)", () => {
     expect(movedByKey()).toBe(false);
   });
 
+  it("is true for a letter in a menu, which goes to the item it starts, but not for a shortcut's", () => {
+    const menu = document.body.appendChild(document.createElement("div"));
+    menu.setAttribute("role", "menu");
+    press("r", menu);
+    expect(movedByKey()).toBe(true);
+    menu.dispatchEvent(new KeyboardEvent("keydown", { key: "r", ctrlKey: true, bubbles: true }));
+    expect(movedByKey()).toBe(false);
+  });
+
   it("holds for a focus moved in a timer set while the key is answered, as Radix's groups do", async () => {
     let seen: boolean | undefined;
     document.body.addEventListener(

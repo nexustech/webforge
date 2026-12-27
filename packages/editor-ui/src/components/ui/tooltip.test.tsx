@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { type ReactNode, StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { focusByKey } from "../../testing.js";
 import { Button } from "./button.js";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "./dialog.js";
 import {
@@ -183,6 +184,28 @@ describe("a closed tooltip mounts nothing of Radix's (#2505)", () => {
     expect(undo.isConnected).toBe(true);
     expect(described(undo)).toBe("Your last change");
     expect(undo.dataset.state).toBe("closed");
+  });
+
+  it("stays shut for a focus or a pointer gone before Radix's tree is there to hear of either", async () => {
+    render(
+      <TooltipProvider delayDuration={0}>
+        <Button tooltip="Undo (Ctrl+Z)">Undo</Button>
+      </TooltipProvider>,
+    );
+    const undo = screen.getByRole("button", { name: "Undo" });
+    act(() => {
+      focusByKey(undo);
+      undo.blur();
+    });
+    await rest();
+    expect(tip()).toBeUndefined();
+    act(() => {
+      focusByKey(undo);
+      fireEvent.pointerDown(undo);
+    });
+    await rest();
+    expect(tip()).toBeUndefined();
+    expect(radix.mounted).toBe(0);
   });
 
   it("opens on resting the pointer, not on passing over, and stays shut after Escape until it comes back", async () => {

@@ -99,15 +99,25 @@ class Relay {
       // Radix drops a tooltip it was about to open, too, until the pointer comes back.
       this.#spend();
     }
-    // In the order they came: Radix, just mounted, hears what waited first.
+    const opens = name === "onPointerMove" || name === "onFocus";
     if (this.#waiting.length > 0) {
-      this.#waiting.push({ name, event });
+      // Radix, not mounted yet, hears only what may still open the tooltip. Told of the focus and
+      // its loss at once, it would open the tooltip and miss the second.
+      if (opens) this.#waiting.push({ name, event });
+      else this.#drop(name);
     } else if (this.#radix !== null) {
       this.#answer({ name, event });
-    } else if (name === "onPointerMove" || name === "onFocus") {
+    } else if (opens) {
       this.#waiting.push({ name, event });
       this.#setLive(true);
     }
+  }
+
+  /** Forgets what waits and `name` ends: the pointer's moves as it leaves, else everything. */
+  #drop(name: EventName): void {
+    this.#waiting =
+      name === "onPointerLeave" ? this.#waiting.filter((heard) => heard.name === "onFocus") : [];
+    if (this.#waiting.length === 0) this.#setLive(false);
   }
 
   #answer({ name, event }: Heard): void {

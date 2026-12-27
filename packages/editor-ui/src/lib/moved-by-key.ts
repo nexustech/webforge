@@ -12,6 +12,15 @@ const MOVING_KEYS: ReadonlySet<string> = new Set([
   "F6",
 ]);
 
+/** Whether `event`'s key moves the focus: one of those, or a letter in a menu, to its item. */
+function moves(event: KeyboardEvent): boolean {
+  if (MOVING_KEYS.has(event.key)) return true;
+  if (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey) return false;
+  // Not `instanceof`: the canvas frame's elements are of its own window's classes.
+  const target = event.target as Partial<Element> | null;
+  return target?.closest?.('[role="menu"]') != null;
+}
+
 /** Whether a key that moves the focus is being answered now. */
 let moving = false;
 /** Counts the keys and presses heard, so an earlier key's timer doesn't end a later one. */
@@ -35,7 +44,7 @@ export function movedByKey(): boolean {
 export function watchMovingKeys(target: Window): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     heard += 1;
-    moving = MOVING_KEYS.has(event.key);
+    moving = moves(event);
     if (!moving) return;
     const key = heard;
     // Radix moves the focus inside a group in a timer it sets while the key is answered: this ends
