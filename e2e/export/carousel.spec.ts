@@ -117,6 +117,16 @@ test("has a dot for each page of logos, as many as the width has room for, the l
   await expect.poll(cut).toBeLessThanOrEqual(1);
 });
 
+/** Gives the pages opened next the theme's Spacing `unit`, before their scripts run. */
+const useSpacing = (page: Page, unit: string) =>
+  page.addInitScript((value) => {
+    // No page yet: its first element is the root.
+    new MutationObserver((_, seen) => {
+      seen.disconnect();
+      document.documentElement.style.setProperty("--spacing", value);
+    }).observe(document, { childList: true });
+  }, unit);
+
 for (const [name, count, widths] of [
   // 1279 and 1001 leave a slot a fraction of a pixel, which mustn't make a second stop.
   ["logos-four", 4, [1280, 1279, 1001, 768]],
@@ -124,31 +134,38 @@ for (const [name, count, widths] of [
   ["logos-four-narrow", 4, [1280]],
   ["logos-two", 2, [375, 376, 767]],
 ] as const) {
-  test(`shows ${count} wide logos whole, and keeps them still (${name}, #2981)`, async ({
-    page,
-  }) => {
-    for (const width of widths) {
-      const { dots, slides, track, button, status } = await open(page, name, width);
+  // A theme's Spacing changes the gaps between the logos: Normal, as the site is, Compact and Roomy.
+  for (const spacing of ["0.25rem", "0.225rem", "0.275rem"]) {
+    test(`shows ${count} wide logos whole, and keeps them still (${name}, Spacing ${spacing}, #2981)`, async ({
+      page,
+    }) => {
+      await useSpacing(page, spacing);
+      for (const width of widths) {
+        const { dots, slides, track, button, status } = await open(page, name, width);
 
-      const image = slides.last().locator("img");
-      // Loaded, and wider than 3:1, so it would be cut in a slot that ran past the strip.
-      const shape = async () => {
-        const { width: across, height: down } = await box(image);
-        return down === 0 ? 0 : across / down;
-      };
-      await expect.poll(shape, `${width} px`).toBeGreaterThan(3);
-      const [strip, logo] = [await box(track), await box(image)];
-      expect(logo.x + logo.width, `${width} px`).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
-      expect(
-        await track.evaluate((element) => element.scrollWidth - element.clientWidth),
-        `${width} px`,
-      ).toBeLessThanOrEqual(1);
-      await expect(dots).toBeHidden();
-      await button("Next slide").click();
-      await expect(status).toHaveText(`1 to ${count} of ${count}`);
-      expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
-    }
-  });
+        expect(
+          await track.evaluate((strip) => Number.parseFloat(getComputedStyle(strip).columnGap)),
+        ).toBeCloseTo(Number.parseFloat(spacing) * 4 * 16, 1);
+        const image = slides.last().locator("img");
+        // Loaded, and wider than 3:1, so it would be cut in a slot that ran past the strip.
+        const shape = async () => {
+          const { width: across, height: down } = await box(image);
+          return down === 0 ? 0 : across / down;
+        };
+        await expect.poll(shape, `${width} px`).toBeGreaterThan(3);
+        const [strip, logo] = [await box(track), await box(image)];
+        expect(logo.x + logo.width, `${width} px`).toBeLessThanOrEqual(strip.x + strip.width + 0.5);
+        expect(
+          await track.evaluate((element) => element.scrollWidth - element.clientWidth),
+          `${width} px`,
+        ).toBeLessThanOrEqual(1);
+        await expect(dots).toBeHidden();
+        await button("Next slide").click();
+        await expect(status).toHaveText(`1 to ${count} of ${count}`);
+        expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
+      }
+    });
+  }
 }
 
 for (const [name, width, stops] of [

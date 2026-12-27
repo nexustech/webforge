@@ -32,10 +32,11 @@ const AUTOPLAY_GROUP = { id: "autoplay", label: t("field.autoplayGroup") };
 
 /**
  * A logo's share of the strip: half of it on a phone and a quarter from there up, less the strip's
- * `gap-4` between them, so those in view fit it exactly and none is cut (#2981).
+ * `gap-4` between them, so those in view fit it exactly and none is cut (#2981). In the theme's
+ * unit, as the gap is: a theme's Spacing changes it, and 1rem would be cut in a Roomy one.
  */
 const LOGO_SLIDE_CLASSES =
-  "group-data-[layout=logos]/carousel:basis-[calc((100%-1rem)/2)] md:group-data-[layout=logos]/carousel:basis-[calc((100%-3rem)/4)]";
+  "group-data-[layout=logos]/carousel:basis-[calc((100%-var(--spacing)*4)/2)] md:group-data-[layout=logos]/carousel:basis-[calc((100%-var(--spacing)*12)/4)]";
 
 /**
  * Slides of images, testimonials or logos (2.10, G9): one image after another in a strip that
