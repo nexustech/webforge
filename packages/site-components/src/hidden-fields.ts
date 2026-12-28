@@ -1,6 +1,7 @@
 import {
   imageValueSchema,
   isResponsiveValue,
+  LOOK_FIELDS,
   type Responsive,
   resolveResponsive,
 } from "@webforge/model";
@@ -66,6 +67,7 @@ export type Hiding = {
   readonly hidesWhen?: Readonly<Record<string, HidesWhen>> | undefined;
   readonly fields?: Readonly<Record<string, unknown>> | undefined;
   readonly pictureBehind?: readonly PictureBehind[] | undefined;
+  readonly subtitleField?: string | undefined;
   readonly defaults?: Readonly<Record<string, unknown>> | undefined;
 };
 
@@ -83,24 +85,35 @@ const HIDDEN_BY_VALUES = [
   "lookGradientOpacity",
 ] as const;
 
+/** The settings of a section's subtitle, the line under its title (3.13b): *Subtitle size* and on. */
+const SUBTITLE_SETTINGS = LOOK_FIELDS.filter((name) => name.startsWith("lookSubtitle"));
+
 /**
- * Whether `fields` have the switch for a section's text under its title (#2966): a toggle, so a
- * site's own component with a choice it calls `showText` keeps its text.
+ * Whether `component`, with the settings of a subtitle every titled section has, draws none while
+ * the fields in `hidden` are hidden (#2947): it has no `subtitleField`, or that field is hidden.
  */
-function hasTextSwitch(fields: NonNullable<Hiding["fields"]>): boolean {
-  const { showText } = fields;
-  return (
-    typeof showText === "object" &&
-    showText !== null &&
-    "kind" in showText &&
-    showText.kind === "toggle"
-  );
-}
+const withoutSubtitle = ({ subtitleField }: Hiding, hidden: ReadonlySet<string>): boolean =>
+  subtitleField === undefined || hidden.has(subtitleField);
+
+/**
+ * Whether `field`, called `name`, is the switch for a section's text under its title (#2966): a
+ * toggle, so a site's own component with a choice it calls `showText` keeps its text.
+ */
+export const isTextSwitch = (name: string, field: unknown): boolean =>
+  name === "showText" &&
+  typeof field === "object" &&
+  field !== null &&
+  "kind" in field &&
+  field.kind === "toggle";
+
+/** Whether `fields` have the switch for a section's text under its title: {@link isTextSwitch}. */
+const hasTextSwitch = (fields: NonNullable<Hiding["fields"]>): boolean =>
+  isTextSwitch("showText", fields.showText);
 
 /**
  * The fields of `component` that {@link hiddenFieldsOf} can hide, with some values or other: its
- * layouts' and {@link HIDDEN_BY_VALUES} it has. A field not among them is never hidden, so a
- * reader can leave the work of hiding out for it (#670).
+ * layouts' and {@link HIDDEN_BY_VALUES} it has, and its subtitle's settings. A field not among them
+ * is never hidden, so a reader can leave the work of hiding out for it (#670).
  */
 export function hideableFieldsOf(component: Hiding): Set<string> {
   const names = new Set([
@@ -114,6 +127,9 @@ export function hideableFieldsOf(component: Hiding): Set<string> {
     if (Object.hasOwn(fields, name)) names.add(name);
   }
   if (hasTextSwitch(fields)) names.add("text");
+  if (withoutSubtitle(component, names)) {
+    for (const name of SUBTITLE_SETTINGS) if (Object.hasOwn(fields, name)) names.add(name);
+  }
   return names;
 }
 
@@ -189,6 +205,11 @@ export function hiddenFieldsOf(
   if (Object.hasOwn(fields, "overlay") && !under) {
     hidden.add("overlay");
     hidden.add("overlayColor");
+  }
+  // The settings of a section's subtitle, only while it draws one (#2947). Last, as its text can be
+  // hidden by any rule above.
+  if (withoutSubtitle(component, hidden)) {
+    for (const name of SUBTITLE_SETTINGS) if (Object.hasOwn(fields, name)) hidden.add(name);
   }
   return hidden;
 }

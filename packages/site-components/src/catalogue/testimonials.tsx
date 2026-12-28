@@ -5,13 +5,13 @@ import { useBox, useFaded } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
+import { contentWidthClass, defineSection, OPTIONAL_TEXT_FIELDS, TITLE_FIELD } from "../frame.js";
 import { LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
-import { BODY_TEXT_CLASSES, SectionTitle } from "../typography.js";
+import { BODY_TEXT_CLASSES, SectionHeader } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
@@ -40,6 +40,8 @@ const testimonials = defineSection({
   variants: optionsOf("field.testimonialsLayout.", TESTIMONIALS_LAYOUTS),
   fields: {
     title: TITLE_FIELD,
+    // Off on a site saved before it had one, and on a new section (#1598).
+    ...OPTIONAL_TEXT_FIELDS,
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
@@ -47,6 +49,8 @@ const testimonials = defineSection({
   defaults: {
     contentWidth: "wide",
     title: t("starter.testimonialsTitle"),
+    showText: false,
+    text: `<p>${t("starter.testimonialsText")}</p>`,
     items: starterItems(
       "Testimonial",
       "testimonial",
@@ -61,9 +65,12 @@ const testimonials = defineSection({
     const Items = slots.items;
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
-        <div className="text-center">
-          <SectionTitle>{values.title}</SectionTitle>
-        </div>
+        <SectionHeader
+          title={values.title}
+          text={values.text}
+          showText={values.showText}
+          align={values.showText ? "narrow" : "centre"}
+        />
         <TestimonialsItems layout={values.variant} hover={hoverClasses(values, "card")}>
           <Items className={GRID_CLASS[values.variant]} />
         </TestimonialsItems>

@@ -7,12 +7,14 @@ import {
   isPageIn,
   isSharedSectionIn,
   type NodeDoc,
+  type NotDrawn,
   type SharedSectionId,
   type SiteDoc,
   shownSharedSections,
   valuesWithLook,
 } from "@webforge/model";
 import {
+  type CatalogueComponent,
   type CatalogueField,
   type HidingParent,
   hiddenFieldsOf,
@@ -138,6 +140,47 @@ function parentOf(
   };
 }
 
+/** The fields of `node`, of `component`, that aren't drawn with `values` in what holds it (#670). */
+const hiddenIn = (
+  catalogue: CheckInput["catalogue"],
+  component: CatalogueComponent,
+  values: Readonly<Record<string, unknown>>,
+  ancestors: readonly NodeDoc[],
+  looks: SiteDoc["theme"]["looks"],
+) =>
+  hiddenFieldsOf(
+    component,
+    { ...component.defaults, ...values },
+    parentOf(catalogue, ancestors.at(-1), looks),
+  );
+
+/** Each component's fields that can be hidden, worked out once, as {@link PLANS} are. */
+const HIDEABLE = new WeakMap<CatalogueComponent, ReadonlySet<string>>();
+
+function canHide(component: CatalogueComponent, field: string): boolean {
+  let fields = HIDEABLE.get(component);
+  if (fields === undefined) {
+    fields = hideableFieldsOf(component);
+    HIDEABLE.set(component, fields);
+  }
+  return fields.has(field);
+}
+
+/**
+ * For the model's walks of a site's links and text (`eachLink`, `findUnderlinedText`): the fields
+ * {@link eachFieldValue} leaves out as not drawn, so every rule reads the same (#1598). What's
+ * hidden is worked out only for a field that can be, as few can (ADR 0022).
+ */
+export function notDrawnIn({ site, catalogue }: CheckInput): NotDrawn {
+  const { looks } = site.theme;
+  return (node, ancestors, field) => {
+    const component = catalogue[node.type];
+    if (component === undefined || !canHide(component, field)) return false;
+    const values = valuesWithLook(node.props, looks?.[node.type]);
+    return hiddenIn(catalogue, component, values, ancestors, looks).has(field);
+  };
+}
+
 /**
  * Calls `visit` with each value of a field of one of `kinds` on the site's elements, as the
  * catalogue describes them, list items' fields included. A field the element doesn't set itself
@@ -172,11 +215,7 @@ export function eachFieldValue(
         const value = values[name];
         if (value === undefined) continue;
         if (mayHide && component !== undefined) {
-          hidden ??= hiddenFieldsOf(
-            component,
-            { ...component.defaults, ...values },
-            parentOf(catalogue, ancestors.at(-1), looks),
-          );
+          hidden ??= hiddenIn(catalogue, component, values, ancestors, looks);
           if (hidden.has(name)) continue;
         }
         if (wantedField) {
