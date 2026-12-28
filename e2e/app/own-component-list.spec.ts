@@ -185,6 +185,8 @@ test.describe("a made-up detail in an item", () => {
     await again.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
     const examples = drawer.locator('[data-rule="sampleDetails"]');
     await expect(examples).toContainText("£45 looks like an example");
+    // From another tab of the same column, the Edit panel comes to the front.
+    await again.getByRole("tab", { name: "Media" }).click();
     await examples.getByRole("button", { name: /^Show Member “Tom” in Team cards on / }).click();
     await expect(right.getByRole("textbox", { name: "Bio" })).toHaveText("Makes cakes from £45");
     await expect(right.getByLabel("Name")).toHaveValue("Tom");

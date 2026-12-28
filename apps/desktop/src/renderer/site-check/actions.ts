@@ -84,11 +84,10 @@ function showCode(settings: SiteCheckActions["settings"]): void {
 
 /**
  * Shows where `place` is (F-CHK-1, click to jump): an element selected on its page (the Header's
- * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post),
- * and in the Edit panel the row of the list's item it's in,
- * a page in the Pages panel,
- * Media, a setting in the Theme panel, Site Settings at the web address, Contact or Search engines, or Settings'
- * Custom Code. A guide opens its page in the browser.
+ * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post,
+ * and for one in a list's item its row in the Edit panel, brought to the front), a page in the
+ * Pages panel, Media, a setting in the Theme panel, Site Settings at the web address, Contact or
+ * Search engines, or Settings' Custom Code. A guide opens its page in the browser.
  */
 export function jumpTo(
   place: FindingPlace,
@@ -102,13 +101,15 @@ export function jumpTo(
     case "element": {
       const { on, nodeId, item } = place;
       // A design with no posts to show it on: the Site panel, where its collection is.
-      if (!showElement(session, on, nodeId) && designAt(site, on) !== undefined) {
-        panels.show(SITE_PANEL_ID);
+      if (!showElement(session, on, nodeId)) {
+        if (designAt(site, on) !== undefined) panels.show(SITE_PANEL_ID);
         return;
       }
       // The element shown may be a copy of a shared section's, with an id of its own.
       const shown = session.ui.getState().nodeId;
       if (item?.id !== undefined && shown !== null) {
+        // Its row is only there: the canvas shows the whole list.
+        panels.show("edit");
         actions.itemToShow?.setState({ item: { nodeId: shown, list: item.list, id: item.id } });
       }
       return;

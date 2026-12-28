@@ -40,7 +40,7 @@ function setUp() {
 
 describe("a finding in a list's item (#2942)", () => {
   it("asks for the item's row once its element is selected, and for none when it's in no item", () => {
-    const { session, actions } = setUp();
+    const { session, panels, actions } = setUp();
     const on = session.history.document.getState().homePageId;
     const nodeId = session.history.document.getState().pages[on]?.doc.content[0]?.props.id ?? "";
     const { setState } = actions.itemToShow;
@@ -53,7 +53,18 @@ describe("a finding in a list's item (#2942)", () => {
       { kind: "element", on, nodeId, item: { list: "members", index: 0, field: "bio" } },
       actions,
     );
+    // Its page has gone, and another element is still selected.
+    jumpTo(
+      {
+        kind: "element",
+        on: "gone" as PageId,
+        nodeId,
+        item: { list: "members", index: 0, id: "rosa", field: "bio" },
+      },
+      actions,
+    );
     expect(setState).not.toHaveBeenCalled();
+    expect(panels.show).not.toHaveBeenCalled();
     jumpTo(
       {
         kind: "element",
@@ -66,6 +77,8 @@ describe("a finding in a list's item (#2942)", () => {
     expect(setState).toHaveBeenCalledExactlyOnceWith({
       item: { nodeId, list: "members", id: "rosa" },
     });
+    // In front of Media, say, where the row would open unseen.
+    expect(panels.show).toHaveBeenCalledExactlyOnceWith("edit");
   });
 });
 
