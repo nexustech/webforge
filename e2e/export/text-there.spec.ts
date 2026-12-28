@@ -56,7 +56,9 @@ const HARD_TO_READ: Readonly<Record<string, readonly string[]>> = {
   ],
   "text-there-workshop": [
     "a Hero on a gradient seen through, over a surface",
+    "a Hero on a gradient seen through, over a surface, Reversed",
     "a Hero on a gradient, Reversed",
+    "a gradient seen through, over a surface, Reversed",
   ],
   "text-there-atelier": [
     "a Hero on a gradient",

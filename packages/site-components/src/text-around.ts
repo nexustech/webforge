@@ -75,6 +75,16 @@ export const givenText = (rest: TextOn, hovered = rest): TextAround => ({
 const ON_PAGE = givenText({ text: "base-content", on: "base-100", by: "frame" });
 export const PAGE_TEXT: TextsAround = onEveryDevice(ON_PAGE);
 
+/**
+ * What's round an element whose text has a colour of its own, a Button's label (#3017): what it's on
+ * decides on a Background of its own, though a Text colour chosen round it doesn't reach it.
+ */
+export const forOwnText = ({ mobile, tablet, desktop }: TextsAround): TextsAround => ({
+  mobile: { ...mobile, chosen: false },
+  tablet: { ...tablet, chosen: false },
+  desktop: { ...desktop, chosen: false },
+});
+
 /** What's behind a section in the page's own colours: the page. */
 const PAGE_GROUND: Ground = { on: "base-100" };
 

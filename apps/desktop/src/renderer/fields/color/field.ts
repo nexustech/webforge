@@ -33,7 +33,7 @@ export const textThereIn = (
  * What's hard to read on a computer by a colour of the last of `nodes`, which run from a section down
  * to it, by that colour's field (#2980): its own text, or a text in it.
  */
-export function hardTextsIn(
+function hardTextsIn(
   session: Pick<EditorSession, "catalogue">,
   theme: ThemeTokens,
   nodes: readonly NodeDoc[],

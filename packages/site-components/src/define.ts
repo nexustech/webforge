@@ -29,7 +29,7 @@ import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
-import { PAGE_TEXT } from "./text-around.js";
+import { forOwnText } from "./text-around.js";
 import { textOnBackgroundClasses } from "./text-on-background.js";
 import { PageHeadingHere, SectionTitleAppearance } from "./typography.js";
 
@@ -586,7 +586,7 @@ function build<const F extends Fields, const Variant extends string = never>(
         hasOwnBackground(values) || hasHoverColour(values)
           ? textOnBackgroundClasses(
               values,
-              ownText ? PAGE_TEXT : textAround(),
+              ownText ? forOwnText(textAround()) : textAround(),
               !ownText && def.graphic !== true,
             )
           : "",

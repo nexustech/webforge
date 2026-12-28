@@ -538,6 +538,21 @@ describe("a Button with a colour of its own when hovered", () => {
     ]);
   });
 
+  it("has a label for that colour over what's round the button, whatever was chosen there (#3017)", () => {
+    const label = (around: Props, own: Props = { lookHoverColor: "accent/20" }) =>
+      section(around, button({ style: "outline", ...own }))
+        .querySelector(".btn")
+        ?.className.match(/\S*text-\(--wf-on-\S+/)?.[0];
+    expect(label({})).toBe("hover:text-(--wf-on-accent-o20--from--base-content--over--section)!");
+    const onBrand = "text-(--wf-on-accent-o20--from--primary-content--over--primary)!";
+    expect(label(BRAND)).toBe(`hover:${onBrand}`);
+    expect(label(BRAND, { lookBackground: "accent/20" })).toBe(onBrand);
+    // A Text colour chosen round it isn't its label's, so its own Background still sees to that.
+    expect(label({ ...BRAND, lookColor: "accent" }, { lookBackground: "secondary/90" })).toBe(
+      "text-(--wf-on-secondary-o90--from--secondary-content--over--primary)!",
+    );
+  });
+
   it("does on the devices that have one alone, and not on a page's surface", () => {
     const lookHoverColor = perDevice({ mobile: "accent/20", desktop: "default" });
     const phone = hovered(lookHoverColor);
