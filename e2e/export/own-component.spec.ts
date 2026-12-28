@@ -28,10 +28,50 @@ test("shows each with its own picture, text and link", async ({ page }) => {
   await expect(page).toHaveURL(/about\.html$/);
 });
 
+for (const [device, viewport] of [
+  ["a computer", { width: 1280, height: 800 }],
+  ["a phone", { width: 375, height: 700 }],
+] as const) {
+  test.describe(`a list's items on ${device} (#2942)`, () => {
+    test.use({ viewport });
+
+    test("show each its own picture, text and link", async ({ page }) => {
+      const items = page.locator(".wf-own li");
+      await expect(items).toHaveCount(2);
+      const files: string[] = [];
+      for (const [name, alt, text] of [
+        ["Rosa", "Rosa kneading", "Up at four"],
+        ["Tom", "Tom icing", "Makes the cakes"],
+      ] as const) {
+        const item = items.filter({ has: page.getByRole("heading", { name }) });
+        const picture = item.getByRole("img", { name: alt });
+        await picture.scrollIntoViewIfNeeded();
+        await expect
+          .poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth))
+          .toBeGreaterThan(0);
+        // From the site's own folder, as WebP where the browser takes it.
+        const file = await picture.evaluate((image: HTMLImageElement) => image.currentSrc);
+        expect(file).toMatch(/^file:.*\.webp$/);
+        files.push(file);
+        await expect(item.getByText(text)).toBeVisible();
+      }
+      expect(new Set(files).size).toBe(2);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+
+      const link = items.first().getByRole("link", { name: "About Rosa" });
+      await expect(link).toHaveAttribute("href", "about.html");
+      await link.click();
+      await expect(page).toHaveURL(/about\.html$/);
+    });
+  });
+}
+
 test("runs nothing one drew, and leaves out one that would break the page", async ({ page }) => {
   await expect(page).not.toHaveTitle("run");
   await expect(page.locator(".wf-own script, .wf-own [onerror]")).toHaveCount(0);
-  await expect(page.locator(".wf-own")).toHaveCount(2);
+  await expect(page.locator(".wf-own")).toHaveCount(3);
   await expect(page.getByText("Broken")).toHaveCount(0);
 });
 

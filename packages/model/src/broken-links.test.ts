@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findBrokenLinks, findUnpublishedLinks } from "./broken-links.js";
+import { eachLink, findBrokenLinks, findUnpublishedLinks } from "./broken-links.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, MediaId, PageId, SharedSectionId } from "./ids.js";
 import { SHARED_COPY_TYPE } from "./shared-sections.js";
@@ -366,5 +366,66 @@ describe("findUnpublishedLinks (#2872)", () => {
     doc.layout.footer = [anchored("foot", { hidden: true })];
 
     expect(hiddenOf(doc)).toEqual([{ on: "footer", nodeId: "foot" }]);
+  });
+});
+
+describe("links in a list's items (#2942)", () => {
+  const gone = { kind: "page", pageId: "page-gone" };
+  it("have no id for an item with one an earlier item has: it would find the earlier", () => {
+    const found = findBrokenLinks(
+      site([
+        team([
+          { id: "a", more: gone },
+          { id: "a", more: gone },
+        ]),
+      ]),
+    );
+    expect(found.map(({ item }) => item?.id)).toEqual(["a", undefined]);
+  });
+
+  const team = (members: readonly unknown[]) => testNode("custom:team", "team", { members });
+
+  it("are told apart by their item, its field and which of its links they are", () => {
+    const bio = `<p><a href="webforge:page/page-gone">One</a> <a href="webforge:page/page-gone">two</a></p>`;
+    const found: unknown[] = [];
+    eachLink(
+      site([
+        team([
+          { id: "a", more: gone },
+          { bio, more: gone },
+        ]),
+      ]),
+      (...args) => {
+        if (args[0] !== "menu") found.push(args.slice(3));
+      },
+    );
+    expect(found).toEqual([
+      ["members#0", { list: "members", index: 0, id: "a", field: "more", nth: 0 }],
+      ["members#1", { list: "members", index: 1, id: undefined, field: "bio", nth: 0 }],
+      ["members#2", { list: "members", index: 1, id: undefined, field: "bio", nth: 1 }],
+      ["members#3", { list: "members", index: 1, id: undefined, field: "more", nth: 0 }],
+    ]);
+  });
+
+  it("are found where the item's own fields read as a link's do", () => {
+    // An item whose fields are called what a link's parts are isn't a link itself.
+    const item = { id: "a", kind: "page", pageId: "page-gone", mediaId: "x", more: gone };
+    expect(findBrokenLinks(site([team([item])]))).toMatchObject([
+      { nodeId: "team", item: { field: "more" } },
+    ]);
+  });
+
+  it("say so in a broken link and in one to an unpublished section, and no other link does", () => {
+    const [own, inItem] = findBrokenLinks(
+      site([button("hero", gone), team([{ id: "a", more: gone }])]),
+    );
+    expect(own).not.toHaveProperty("item");
+    expect(inItem?.item).toMatchObject({ list: "members", id: "a", field: "more" });
+
+    const times = { kind: "page", pageId: ABOUT, anchor: "opening-times" };
+    const hidden = site([button("hero", times), team([{ id: "a", more: times }])]);
+    const section = hidden.pages[ABOUT]?.doc.content[0];
+    if (section !== undefined) section.props.hidden = true;
+    expect(findUnpublishedLinks(hidden).map((link) => link.item?.id)).toEqual([undefined, "a"]);
   });
 });

@@ -47,8 +47,8 @@ const listItemFieldNameSchema = fieldNameSchema.refine((name) => !RESERVED_ITEM_
   message: "A list item's field can't take this name",
 });
 
-const listItemFieldDataSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ ...common, kind: z.literal("text"), inline: z.boolean().optional() }),
+/** The kinds that are the same in a list's item as on a component: each a choice (C4). */
+const choiceFieldSchemas = [
   z.strictObject({ ...common, kind: z.literal("select"), options: z.array(optionSchema) }),
   z.strictObject({ ...common, kind: z.literal("toggle") }),
   z.strictObject({
@@ -59,6 +59,18 @@ const listItemFieldDataSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ ...common, kind: z.literal("color"), options: z.array(optionSchema) }),
   z.strictObject({ ...common, kind: z.literal("spacing"), options: z.array(optionSchema) }),
+] as const;
+
+/**
+ * A list item's field. A picture, a link and rich text (#2942, since format 29) have none of the
+ * options they have on a component: nothing in an item is bound to a post, or labels a button.
+ */
+const listItemFieldDataSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ ...common, kind: z.literal("text"), inline: z.boolean().optional() }),
+  ...choiceFieldSchemas,
+  z.strictObject({ ...common, kind: z.literal("richtext") }),
+  z.strictObject({ ...common, kind: z.literal("media") }),
+  z.strictObject({ ...common, kind: z.literal("link") }),
 ]);
 
 /** A component's field as data: its kind and what the kind needs (a select's options…). */
@@ -78,7 +90,7 @@ export const fieldDataSchema = z.discriminatedUnion("kind", [
     /** Can show a field of the post it is drawn for, in a Blog's design (6.10a). */
     itemBindable: z.literal(true).optional(),
   }),
-  ...listItemFieldDataSchema.options.slice(1),
+  ...choiceFieldSchemas,
   z.strictObject({
     ...common,
     kind: z.literal("box"),

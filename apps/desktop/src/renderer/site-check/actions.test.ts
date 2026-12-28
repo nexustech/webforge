@@ -106,6 +106,30 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
     session.history.undo();
     expect(isExample(marked(), field)).toBe(true);
   });
+
+  it("finds a list item's mark by the item the finding names, whatever its key is (#2942)", () => {
+    const { session, actions } = setUp();
+    const site = session.history.document.getState();
+    const pageId = site.pageOrder[0] as PageId;
+    const nodeId = site.pages[pageId]?.doc.content[0]?.props.id ?? "";
+    session.edit("props", "Marked an example", (draft) => {
+      const target = draft.pages[pageId]?.doc.content[0];
+      if (target !== undefined) target.props.examples = { "members.a.bio": true };
+    });
+    const finding = (id: string): Finding => ({
+      key: `${pageId}/${nodeId}/members/${id}/bio`,
+      place: {
+        kind: "element",
+        on: pageId,
+        nodeId,
+        item: { list: "members", id, field: "bio" },
+      },
+    });
+    expect(confirmFor("sampleDetails", finding("b"), actions)).toBeUndefined();
+    confirmFor("sampleDetails", finding("a"), actions)?.();
+    const props = session.history.document.getState().pages[pageId]?.doc.content[0]?.props;
+    expect(props).not.toHaveProperty("examples");
+  });
 });
 
 describe("Fixes that open Page Settings (#1443)", () => {

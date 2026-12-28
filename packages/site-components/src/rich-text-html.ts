@@ -1,4 +1,4 @@
-import { TEXT_MARK_CLASSES } from "@webforge/model";
+import { createRecentlyUsed, TEXT_MARK_CLASSES } from "@webforge/model";
 import sanitizeHtml from "sanitize-html";
 import { isDocumentPath } from "./document-path.js";
 
@@ -77,4 +77,30 @@ const STORED_OPTIONS: sanitizeHtml.IOptions = {
 /** Rich-text HTML cleaned as {@link sanitizeRichText} does, keeping links to the site's pages and documents. */
 export function sanitizeStoredRichText(html: string): string {
   return sanitizeHtml(html, STORED_OPTIONS);
+}
+
+/**
+ * The most characters {@link rememberedByText} keeps, of texts and what was made of them: the
+ * longest list there is, 100 items of 20,000 characters each, before and after.
+ */
+const REMEMBERED_MAX = 5_000_000;
+
+/**
+ * `make`, remembering what it made of each text (#2942): a list of a hundred texts is read whole,
+ * more than once, at each letter typed in one of them, and cleaning is what takes the time.
+ */
+export function rememberedByText(
+  make: (text: string) => string | undefined,
+): (text: string) => string | undefined {
+  const kept = createRecentlyUsed<{ readonly made: string | undefined; readonly size: number }>(
+    REMEMBERED_MAX,
+    ({ size }) => size,
+  );
+  return (text) => {
+    const known = kept.get(text);
+    if (known !== undefined) return known.made;
+    const made = make(text);
+    kept.set(text, { made, size: text.length + (made?.length ?? 0) });
+    return made;
+  };
 }

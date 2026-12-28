@@ -17,6 +17,54 @@ const CARD = testComponent("photocard0000000", {
   defaults: { title: "Our bread", blurb: "" },
 });
 
+/** A list of people, each with a picture, a link and a text of its own (#2942). */
+const TEAM = testComponent("teamcards0000000", {
+  label: "Team cards",
+  place: "section",
+  fields: {
+    members: {
+      kind: "list",
+      label: "Members",
+      itemLabel: "Member",
+      fields: {
+        name: { kind: "text", label: "Name" },
+        photo: { kind: "media", label: "Picture" },
+        more: { kind: "link", label: "Link" },
+        bio: { kind: "richtext", label: "Text" },
+      },
+      defaults: {},
+    },
+  },
+  defaults: {},
+});
+
+const MEMBERS = [
+  {
+    // An id a file made by hand may have, which its places' names have to hold.
+    id: "rosa's/1",
+    name: "Rosa",
+    photo: { mediaId: "photo", alt: "Rosa kneading" },
+    more: { kind: "page", pageId: "about" },
+    bio: "<p>Up at <strong>four</strong></p>",
+  },
+  {
+    id: "tom",
+    name: "Tom",
+    photo: { mediaId: "portrait", alt: "Tom icing" },
+    more: { kind: "url", href: "#first" },
+    bio: "<p>Makes the cakes</p>",
+  },
+];
+const TEAM_NODE = testNode(TEAM.type, "team", { members: MEMBERS });
+
+/** What the hidden view gives for {@link TEAM_NODE}: a place for each value of each item. */
+const TEAM_DRAWING = {
+  html: `<ul class="grid gap-4 p-4 sm:grid-cols-2">${MEMBERS.map(({ id, name }) => {
+    const place = `members/${encodeURIComponent(id)}`;
+    return `<li><img data-wf-field="${place}/photo" class="h-40 w-full object-cover"><h3>${name}</h3><div data-wf-field="${place}/bio"></div><a data-wf-field="${place}/more" class="link">About ${name}</a></li>`;
+  }).join("")}</ul>`,
+};
+
 /** What the hidden view gives for a card titled `title`, with hostile markup a page mustn't run. */
 const drawingOf = (title: string) => ({
   html: `<div class="relative p-4 text-primary">
@@ -68,7 +116,7 @@ const SHORT = {
 
 /**
  * A page with two of a component of the site's own, each with a picture, a text and a link of its
- * own (C5, #2163), and one that can't be drawn. What they drew is written here, as the app's hidden
+ * own (C5, #2163), one that can't be drawn, and one whose list's items have theirs (#2942). What they drew is written here, as the app's hidden
  * view would send it: `app/own-component-canvas.spec.ts` exports one the app drew. In `short/`, {@link SHORT}.
  */
 export const OWN_COMPONENT_SITE: FixtureSite = {
@@ -86,11 +134,29 @@ export const OWN_COMPONENT_SITE: FixtureSite = {
     const pages = await exportThroughPipeline(
       {
         ...sample,
-        media: [{ id: "photo", name: "photo", mimeType: "image/png", data: blackPng(1200, 800) }],
+        media: [
+          { id: "photo", name: "photo", mimeType: "image/png", data: blackPng(1200, 800) },
+          { id: "portrait", name: "portrait", mimeType: "image/png", data: blackPng(600, 900) },
+        ],
         documents: [],
-        components: { [id]: { id, type, contract, descriptor } },
-        drawings: { ...drawings, [ownDrawingKey(CARD, broken.props)]: { html: "<li>Broken</li>" } },
-        pages: [{ ...home, doc: { root: { props: {} }, content: [...CARDS, broken] } }, ...others],
+        components: {
+          [id]: { id, type, contract, descriptor },
+          [TEAM.id]: {
+            id: TEAM.id,
+            type: TEAM.type,
+            contract: TEAM.contract,
+            descriptor: TEAM.descriptor,
+          },
+        },
+        drawings: {
+          ...drawings,
+          [ownDrawingKey(CARD, broken.props)]: { html: "<li>Broken</li>" },
+          [ownDrawingKey(TEAM, TEAM_NODE.props)]: TEAM_DRAWING,
+        },
+        pages: [
+          { ...home, doc: { root: { props: {} }, content: [...CARDS, broken, TEAM_NODE] } },
+          ...others,
+        ],
       },
       dir,
     );

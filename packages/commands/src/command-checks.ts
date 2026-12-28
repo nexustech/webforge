@@ -9,7 +9,9 @@ import {
   isPageIn,
   isResponsiveValue,
   isSharedCopy,
+  itemFieldsOfKind,
   linkValueSchema,
+  mapListItemValues,
   mediaItem,
   type NodeDoc,
   newId,
@@ -167,6 +169,19 @@ function missingReference(site: SiteDoc, value: unknown): Failure | undefined {
   return missingReference(site, Object.values(named));
 }
 
+const RICH_TEXT: ReadonlySet<string> = new Set(["richtext"]);
+
+/** `value` as `field` stores it: its rich text cleaned, a list's items' too (#2942). */
+function withCleanText(field: CatalogueField | undefined, value: unknown): unknown {
+  if (field === undefined) return value;
+  if (field.kind === "richtext") {
+    return typeof value === "string" ? sanitizeStoredRichText(value) : value;
+  }
+  return mapListItemValues(value, itemFieldsOfKind(field, RICH_TEXT), (each) =>
+    typeof each.value === "string" ? sanitizeStoredRichText(each.value) : each.value,
+  );
+}
+
 /**
  * `values` for `component` as the site will hold them, or why not: each checked against its
  * field's schema, rich text cleaned as the editor's is, and no link or image to a page or file the
@@ -182,9 +197,7 @@ export function storedValues(
   const stored = Object.fromEntries(
     Object.entries(values).map(([name, value]) => [
       name,
-      component.fields[name]?.kind === "richtext" && typeof value === "string"
-        ? sanitizeStoredRichText(value)
-        : value,
+      withCleanText(component.fields[name], value),
     ]),
   );
   const missing =

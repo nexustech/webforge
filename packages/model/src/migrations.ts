@@ -53,6 +53,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   25: siteComponents,
   26: featureRows,
   27: testimonialLayouts,
+  28: richListItems,
 };
 
 /**
@@ -89,6 +90,16 @@ function featureRows(site: RawSite): RawSite {
  */
 function testimonialLayouts(site: RawSite): RawSite {
   return { ...site, formatVersion: 28 };
+}
+
+/**
+ * Format 28 → 29 (#2942): the items of a list in a site's own component may hold a picture, a link
+ * and rich text. No older site has a component that says so, so nothing changes but the version:
+ * a build that reads only format 28 refuses a site with one as from a newer version, rather than
+ * as damaged.
+ */
+function richListItems(site: RawSite): RawSite {
+  return { ...site, formatVersion: 29 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

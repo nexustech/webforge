@@ -9,6 +9,8 @@ import {
   escapeHtmlText,
   escapeRegExp,
   itemBindingOf,
+  itemFieldsOfKind,
+  listItemValues,
   MENU_LABEL_MAX,
   type MenuItem,
   type MenuLeaf,
@@ -259,6 +261,7 @@ function setField(draft: SiteDoc, spot: TextSpot, value: string): void {
 
 /** The kinds of field that hold text the owner writes, and whether it's rich text. */
 const TEXT_KINDS = { text: false, richtext: true } as const;
+const TEXTS: ReadonlySet<string> = new Set(Object.keys(TEXT_KINDS));
 
 /**
  * The text field of `component` a service reads rather than visitors, if it has one: a sign-up's
@@ -302,22 +305,15 @@ export function* textFieldsOf(
       if (bindingOf(node.props.bindings, name) !== undefined) continue;
       if (itemBindingOf(node.props.bindings, name) !== undefined) continue;
       yield { field: name, value, rich: TEXT_KINDS[def.kind] };
-    } else if (def.kind === "list" && Array.isArray(value)) {
-      for (const item of value) {
-        if (typeof item !== "object" || item === null) continue;
-        const values = item as Record<string, unknown>;
-        if (typeof values.id !== "string") continue;
-        for (const [itemField, itemDef] of Object.entries(def.fields)) {
-          const text = values[itemField];
-          if (itemDef.kind === "text" && typeof text === "string") {
-            yield {
-              field: name,
-              item: { id: values.id, field: itemField },
-              value: text,
-              rich: false,
-            };
-          }
-        }
+    } else if (def.kind === "list") {
+      // An item without an id of its own can't be found again to be changed.
+      for (const { id, field, value: text } of listItemValues(
+        value,
+        itemFieldsOfKind(def, TEXTS),
+      )) {
+        if (id === undefined || typeof text !== "string") continue;
+        const rich = def.fields[field]?.kind === "richtext";
+        yield { field: name, item: { id, field }, value: text, rich };
       }
     }
   }

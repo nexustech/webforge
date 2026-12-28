@@ -33,6 +33,7 @@ export {
   eachLink,
   findBrokenLinks,
   findUnpublishedLinks,
+  type LinkItem,
 } from "./broken-links.js";
 export type { CopiedElements } from "./clipboard.js";
 export {
@@ -227,6 +228,12 @@ export {
   linkValueSchema,
   webUrlSchema,
 } from "./link.js";
+export {
+  itemFieldsOfKind,
+  type ListItemValue,
+  listItemValues,
+  mapListItemValues,
+} from "./list-items.js";
 export type { Looks } from "./look.js";
 export {
   CUSTOM_COLOUR,
@@ -460,6 +467,7 @@ export {
   shownSharedSections,
   unpublishedRoots,
   walk,
+  withElementLists,
 } from "./site-elements.js";
 export { isDeviceName, sitePathSchema } from "./site-path.js";
 export type {

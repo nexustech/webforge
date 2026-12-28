@@ -9,6 +9,7 @@ import {
 } from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
 import { isRecord } from "./is-record.js";
+import { itemFieldsOfKind, listItemValues, mapListItemValues } from "./list-items.js";
 import { responsiveSchema } from "./responsive.js";
 
 /**
@@ -331,36 +332,78 @@ export type OwnDrawingsByKey = Readonly<Record<string, OwnDrawing>>;
 /** See {@link OwnDrawingsByKey}. */
 export const ownDrawingsByKeySchema = z.record(z.string(), ownDrawingSchema);
 
+/** A component's fields, as {@link gonePictures} reads them. */
+type FieldKinds = Readonly<Record<string, Parameters<typeof itemFieldsOfKind>[0]>>;
+
+/** A picture chosen for an element and gone from Media since, and the field it's in. */
+type GonePicture = {
+  readonly field: string;
+  readonly mediaId: string;
+  /**
+   * For one in a list's item (#2942): the item's place, as two in a file the editor didn't write
+   * may have one id, and its field.
+   */
+  readonly item?: { readonly index: number; readonly field: string };
+};
+
+const PICTURES: ReadonlySet<string> = new Set(["media"]);
+
+/** The picture `value` names, if `hasPicture` doesn't know it. */
+const goneFrom = (value: unknown, hasPicture: (mediaId: string) => boolean): string | undefined =>
+  isRecord(value) && typeof value.mediaId === "string" && !hasPicture(value.mediaId)
+    ? value.mediaId
+    : undefined;
+
 /**
  * The pictures in `props`, of an element of a component with `fields`, that `hasPicture` doesn't
- * know: deleted from Media since they were chosen. Each with its field's name.
+ * know: deleted from Media since they were chosen. Those in its lists' items too.
  */
 export function gonePictures(
-  fields: Readonly<Record<string, { readonly kind: string }>>,
+  fields: FieldKinds,
   props: Readonly<Record<string, unknown>>,
   hasPicture: (mediaId: string) => boolean,
-): readonly { readonly field: string; readonly mediaId: string }[] {
-  return Object.entries(fields).flatMap(([field, { kind }]) => {
-    const value = kind === "media" && Object.hasOwn(props, field) ? props[field] : undefined;
-    return isRecord(value) && typeof value.mediaId === "string" && !hasPicture(value.mediaId)
-      ? [{ field, mediaId: value.mediaId }]
-      : [];
+): readonly GonePicture[] {
+  return Object.entries(fields).flatMap(([field, def]): GonePicture[] => {
+    const value = Object.hasOwn(props, field) ? props[field] : undefined;
+    if (def.kind === "media") {
+      const mediaId = goneFrom(value, hasPicture);
+      return mediaId === undefined ? [] : [{ field, mediaId }];
+    }
+    return [...listItemValues(value, itemFieldsOfKind(def, PICTURES))].flatMap((each) => {
+      const mediaId = goneFrom(each.value, hasPicture);
+      return mediaId === undefined
+        ? []
+        : [{ field, mediaId, item: { index: each.index, field: each.field } }];
+    });
   });
 }
+
+/** A field that isn't there: of a kind with no items. */
+const NO_FIELD = { kind: "none" } as const;
 
 /**
  * `props`, of an element of a component with `fields`, without the pictures `hasPicture` doesn't
  * know: one deleted from Media counts as not chosen, so the component is told there's none (C5,
- * #2163). The same object when none is gone.
+ * #2163). A list's item stays, without its picture. The same object when none is gone.
  */
 export function withoutGonePictures<Props extends Readonly<Record<string, unknown>>>(
-  fields: StoredComponent["descriptor"]["fields"],
+  fields: FieldKinds,
   props: Props,
   hasPicture: (mediaId: string) => boolean,
 ): Props {
   const gone = gonePictures(fields, props, hasPicture);
   if (gone.length === 0) return props;
-  return { ...props, ...Object.fromEntries(gone.map(({ field }) => [field, undefined])) };
+  const without = gone.map(({ field, item }) => [
+    field,
+    item === undefined
+      ? undefined
+      : mapListItemValues(
+          props[field],
+          itemFieldsOfKind(fields[field] ?? NO_FIELD, PICTURES),
+          (each) => (goneFrom(each.value, hasPicture) === undefined ? each.value : undefined),
+        ),
+  ]);
+  return { ...props, ...Object.fromEntries(without) };
 }
 
 /**

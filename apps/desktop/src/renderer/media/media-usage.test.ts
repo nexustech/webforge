@@ -9,11 +9,11 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { settingsWithPictures } from "@webforge/model/testing";
-import { siteLibrary } from "@webforge/site-components";
+import { settingsWithPictures, testComponent } from "@webforge/model/testing";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
-import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
+import { filesPlacedIn, mediaUsage, unplacedSharedUsage } from "./media-usage.js";
 
 const hero = (id: string, mediaId: string, more: Record<string, unknown> = {}): NodeDoc => ({
   type: "Hero",
@@ -120,6 +120,35 @@ describe("mediaUsage", () => {
     for (const id of [...Object.values(pictures), "prices"]) {
       expect(usage.get(id), id).toBe(site.pageOrder.length);
     }
+  });
+
+  it("counts every file in a list's items, those past the most a page draws too (#2942)", () => {
+    const rows = {
+      kind: "list",
+      label: "Rows",
+      itemLabel: "Row",
+      fields: {
+        photo: { kind: "media", label: "Photo" },
+        more: { kind: "link", label: "More" },
+        bio: { kind: "richtext", label: "Bio" },
+      },
+      defaults: {},
+    } as const;
+    const own = testComponent("teamcards0000000", { fields: { rows }, defaults: {} });
+    const library = withStoredComponents(siteLibrary, [own]);
+    const items = Array.from({ length: 101 }, (_, id) => ({ id: String(id) }));
+    items[100] = {
+      id: "last",
+      photo: { mediaId: "photo" },
+      more: { kind: "file", mediaId: "menu" },
+      bio: '<p><a href="webforge:file/prices">Prices</a></p>',
+    } as never;
+    const team = { type: own.type, props: { id: "team", rows: items as never } };
+
+    // What a copy of it takes to another site with it is these too.
+    expect(filesPlacedIn([team], library)).toEqual(new Set(["photo", "menu", "prices"]));
+    const usage = mediaUsage(siteWith({ about: [team] }), library);
+    for (const file of ["photo", "menu", "prices"]) expect(usage.get(file), file).toBe(1);
   });
 
   it("ignores values that aren't image placements", () => {

@@ -431,3 +431,14 @@ Point 7 as built. It says how a value that needs the site's files or pages gets 
   - an `<h1>` in it, with words or a picture, is the page's main heading, so no section's title is made one, and Site Check counts it;
   - a section of the site's own is one of those a theme's every second colour goes by, on the canvas and the website alike;
   - on a page shorter than the window, the Footer sits on a last section of the site's own, the space going above it. Its colour is only in its HTML, so it's taken for a coloured one, but it never grows: the space in it would show as the page's colour.
+
+## Amendment, 28 Dec 2026 (#2942): pictures, links and rich text in a list's items
+
+A list's items may have `media`, `link` and `richtext` fields, as the component itself may, from site format 29 (ADR 0012). They hold what those fields hold elsewhere, with none of the options that need a post or a button's label. The contract offers them in #2942's second part, still as version 1.
+
+- **A place in an item is `list/item/field`,** the item by the id it's drawn with, as `encodeURIComponent` writes it. `valueByPlace` (`drawn-values.ts`) is the one reader of a place's name, for what the canvas and a website put in and for what's counted as empty. It never decodes a name: it compares it with the names the element's own items have, so a name a component writes by hand gets nothing but the element's own values, of the tag's own kind.
+- **An item is drawn with an id its places can be named by.** One with half a character in it (a lone surrogate) gets one of its own, as a missing, repeated or too long one does.
+- **Stored or drawn.** What's put on a page goes by the items drawn (`drawnItems`: the first 100, each with its own value or the field's default): the export's pictures and documents, the canvas's styles, the places. What's kept goes by every item stored: Media's count, what a copy takes with it, the cleaning, Find & Replace, Site Check, and the pictures deleted from Media. An item past the hundredth is still the person's, and still in the Edit panel.
+- **One walk of a list's items** (`listItemValues` in `@webforge/model`) serves them all, and says an item's id only for the first item with it, so nothing found by an id is ever another item.
+- **Site Check names the item.** A finding's place has the item, and the keys of a picture's, a link's and a rich text's are by its id, so what's ignored stays so as items are moved. A text's keep its place in the list, as sites store those ignored.
+- **Each text is cleaned once, by what it says** (`rememberedByText`): typing a letter in a list of 100 cleans one text, not 100.

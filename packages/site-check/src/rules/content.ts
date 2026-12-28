@@ -15,6 +15,7 @@ import {
   isSampleEmail,
   isSamplePhone,
   isStoredComponentType,
+  type LinkItem,
   linkValueSchema,
   mayHoldSampleDetail,
   mediaItem,
@@ -35,8 +36,10 @@ import {
   elementPlace,
   exportedPlaces,
   fieldKey,
+  itemKey,
   notDrawnIn,
   type PlacedValue,
+  placeInItem,
   plainText,
 } from "../fields.js";
 import { withoutLeftOut } from "../left-out.js";
@@ -46,12 +49,17 @@ import type { CheckInput, CheckRule, Finding, FindingPlace } from "../types.js";
 type DeadLink = ReturnType<typeof findBrokenLinks>[number];
 
 /** Where a link is, for the panel to jump to it: a menu item, or its element. */
-const linkPlace = ({ on, nodeId }: Pick<DeadLink, "on" | "nodeId">): FindingPlace =>
-  on === "menu" ? { kind: "menu", itemId: nodeId } : { kind: "element", on, nodeId };
+const linkPlace = ({ on, nodeId, item }: Pick<DeadLink, "on" | "nodeId" | "item">): FindingPlace =>
+  on === "menu"
+    ? { kind: "menu", itemId: nodeId }
+    : { kind: "element", on, nodeId, ...placeInItem(item) };
+
+/** Which link of a list's item `item` is, in a finding's key: two items' links are two findings. */
+const linkInItem = (item: LinkItem): string => `${itemKey(item)}#${item.nth}`;
 
 /** A dead link's finding: its place, and a key of that and what it goes to. */
 const deadLinkFinding = (link: DeadLink): Finding => ({
-  key: `${link.on}/${link.nodeId}/${
+  key: `${link.on}/${link.nodeId}/${link.item === undefined ? "" : `${linkInItem(link.item)}/`}${
     "mediaId" in link
       ? link.mediaId
       : "collectionId" in link
@@ -111,7 +119,8 @@ export const leftOutLinksRule: CheckRule = {
     if (withoutLeftOut(site, catalogue) === site) return [];
     return deadLinks(input).flatMap((link) => {
       if (!("leftOut" in link)) return [];
-      const { on, nodeId, at, pageId, anchor, leftOut } = link;
+      const { on, nodeId, item, pageId, anchor, leftOut } = link;
+      const at = item === undefined ? link.at : linkInItem(item);
       const page = site.pages[pageId];
       if (page === undefined || isDraftPage(site, page)) return [];
       const values = { pageId, leftOutOn: leftOut.on, leftOutId: leftOut.nodeId };
@@ -182,13 +191,13 @@ export const draftLinksRule: CheckRule = {
     const found: Finding[] = [];
     eachLink(
       site,
-      (on, nodeId, link) => {
+      (on, nodeId, link, _at, item) => {
         if (on === "menu" || link.kind !== "page" || !exported(on)) return;
         const page = site.pages[link.pageId];
         if (page === undefined || !isDraftPage(site, page)) return;
         found.push({
-          key: `${on}/${nodeId}/${link.pageId}#${link.anchor ?? ""}`,
-          place: { kind: "element", on, nodeId },
+          key: `${on}/${nodeId}/${item === undefined ? "" : `${linkInItem(item)}/`}${link.pageId}#${link.anchor ?? ""}`,
+          place: linkPlace({ on, nodeId, ...(item === undefined ? {} : { item }) }),
           values: { pageId: link.pageId, draftPage: page.title },
         });
       },
@@ -214,11 +223,15 @@ export const unpublishedLinksRule: CheckRule = {
     const exported = exportedPlaces(published);
     return findUnpublishedLinks(published, anchorsIn(input), { notDrawn: notDrawnIn(input) })
       .filter((link) => exported(link.on))
-      .map(({ on, nodeId, at, pageId, anchor, hidden }) => ({
-        key: `${on}/${nodeId}/${at}/${pageId}#${anchor}`,
-        place: linkPlace({ on, nodeId }),
-        values: { pageId, hiddenOn: hidden.on, hiddenId: hidden.nodeId },
-      }));
+      .map((link) => {
+        const { on, nodeId, item, pageId, anchor, hidden } = link;
+        const at = item === undefined ? link.at : linkInItem(item);
+        return {
+          key: `${on}/${nodeId}/${at}/${pageId}#${anchor}`,
+          place: linkPlace(link),
+          values: { pageId, hiddenOn: hidden.on, hiddenId: hidden.nodeId },
+        };
+      });
   },
 };
 

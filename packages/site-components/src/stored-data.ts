@@ -4,6 +4,8 @@
 
 import {
   type FieldData,
+  itemFieldsOfKind,
+  mapListItemValues,
   type OwnDrawing,
   type OwnDrawingsByKey,
   ownDrawingKey,
@@ -43,6 +45,19 @@ const ITEM_LEFT_OUT: ReadonlySet<string> = new Set([...WEBFORGE_ONLY, "responsiv
 const without = (data: object, left: ReadonlySet<string>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(data).filter(([key]) => !left.has(key)));
 
+const RICH_TEXT: ReadonlySet<string> = new Set(["richtext"]);
+
+/**
+ * `value`, a default `field` may hold, with its rich text cleaned as a page's is when the site opens
+ * (S23), a list's items' too: what's in a component's file isn't trusted to be what an editor wrote.
+ */
+function withCleanText(field: FieldData, value: unknown): unknown {
+  if (field.kind === "richtext") return sanitizeStoredRichText(String(value));
+  return mapListItemValues(value, itemFieldsOfKind(field, RICH_TEXT), (each) =>
+    sanitizeStoredRichText(String(each.value)),
+  );
+}
+
 /**
  * A field as a site's own component has it: without {@link WEBFORGE_ONLY}'s options, set per
  * device only where `defineComponent` lets a field be (a design token, C4), and a list's defaults
@@ -57,10 +72,11 @@ function storedField(data: FieldData): FieldData {
     );
     field.fields = fields;
     field.defaults = Object.fromEntries(
-      Object.entries(data.defaults).filter(([name, value]) => {
+      Object.entries(data.defaults).flatMap(([name, value]) => {
         // An item's value is the same on every device.
-        const item = Object.hasOwn(data.fields, name) ? data.fields[name] : undefined;
-        return item !== undefined && acceptsFieldValue(item, value, { responsive: false });
+        const item = kindIn(data.fields, name);
+        if (item === undefined || !acceptsFieldValue(item, value, { responsive: false })) return [];
+        return [[name, withCleanText(item, value)]];
       }),
     );
   }
@@ -98,11 +114,7 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
     const field = kindIn(fields, name);
     if (field === undefined) continue;
     if (!acceptsFieldValue(field, value, { responsive: field.responsive === true })) continue;
-    // Rich text from the file is cleaned as a page's is when the site opens (S23).
-    held[name] =
-      field.kind === "richtext" && typeof value === "string"
-        ? sanitizeStoredRichText(value)
-        : value;
+    held[name] = withCleanText(field, value);
   }
   return {
     label,
