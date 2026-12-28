@@ -1,11 +1,11 @@
 import { cn, describedBy, editableBoxClass, type FieldRendererProps } from "@webforge/editor-ui";
 import type { TextEditor } from "@webforge/engine";
 import { t } from "@webforge/i18n";
-import { type RichTextLink, richTextHref, richTextLinkValue, type SiteDoc } from "@webforge/model";
+import type { SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { type FocusEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { RichTextFieldChange } from "../../editor/link-change.js";
-import { LinkDialog, linkTargets } from "../../links/index.js";
+import { createTextLinkRequests, TextLinkDialog, type TextLinkRequest } from "../../links/index.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { FormatBar } from "./FormatBar.js";
 
@@ -21,13 +21,6 @@ type RichTextFieldContext = Pick<FieldRendererContext, "createTextEditor"> & {
 
 /** The anchor to give a section that has none. */
 type Anchor = Exclude<RichTextFieldChange, string>["anchor"];
-
-/** A link asked for, waiting for the dialog: the one at the caret, and the site as it was then. */
-type Request = {
-  readonly current: RichTextLink | null;
-  readonly site: SiteDoc;
-  readonly answer: (link: RichTextLink | null | undefined) => void;
-};
 
 /**
  * Text with formatting and links, edited in the Edit panel (#2853): a format bar with the canvas
@@ -55,7 +48,7 @@ export function RichTextField({
   const { maxLength } = field;
   const box = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<TextEditor | null>(null);
-  const [request, setRequest] = useState<Request | null>(null);
+  const [request, setRequest] = useState<TextLinkRequest<null> | null>(null);
   // What the editor calls, as last drawn: it's made once, and what records its changes isn't.
   const latest = useRef({ stored, onChange, currentSite });
   useLayoutEffect(() => {
@@ -69,7 +62,7 @@ export function RichTextField({
 
   useLayoutEffect(() => {
     if (box.current === null) return undefined;
-    let waiting: Request | undefined;
+    const requests = createTextLinkRequests<null>(setRequest, () => latest.current.currentSite());
     const made = createTextEditor({
       element: box.current,
       text: latest.current.stored,
@@ -83,26 +76,14 @@ export function RichTextField({
         anchoring.current = undefined;
         latest.current.onChange({ text, anchor: wanted.anchor } satisfies RichTextFieldChange);
       },
-      pickLink: (current) =>
-        new Promise((resolve) => {
-          // A new request answers one still open: it leaves its text as it is.
-          waiting?.answer(undefined);
-          anchoring.current = undefined;
-          const asked: Request = {
-            current,
-            site: latest.current.currentSite(),
-            answer: (link) => {
-              waiting = undefined;
-              setRequest(null);
-              resolve(link);
-            },
-          };
-          waiting = asked;
-          setRequest(asked);
-        }),
+      pickLink: (current) => {
+        anchoring.current = undefined;
+        return requests.ask(current, null);
+      },
     });
     setEditor(made);
     return () => {
+      // One still asked for a link goes with the field: answered, it would write in an editor gone.
       setEditor(null);
       made.destroy();
     };
@@ -160,26 +141,13 @@ export function RichTextField({
         </p>
       </div>
       {/* Outside the box above: the focus going round in it isn't the field's to hear. */}
-      <LinkDialog
-        open={request !== null}
-        link={
-          request === null || request.current === null
-            ? undefined
-            : richTextLinkValue(request.current)
-        }
-        site={request?.site ?? currentSite()}
-        targets={request === null ? [] : linkTargets(request.site, library())}
-        onSave={({ link, anchor }) => {
-          if (request === null) return;
-          if (link === undefined) {
-            request.answer(null);
-            return;
-          }
-          const href = richTextHref(link);
+      <TextLinkDialog
+        request={request}
+        currentSite={currentSite}
+        library={library}
+        onLink={({ anchor }, href) => {
           anchoring.current = anchor === undefined ? undefined : { href, anchor };
-          request.answer({ href, newTab: link.newTab === true });
         }}
-        onCancel={() => request?.answer(undefined)}
       />
     </>
   );

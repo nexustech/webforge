@@ -1,26 +1,11 @@
 import type { CanvasEngine, RichTextAt } from "@webforge/engine";
-import {
-  findNode,
-  type RichTextLink,
-  richTextHref,
-  richTextLinkValue,
-  type SiteDoc,
-} from "@webforge/model";
-import { useEffect, useRef, useState } from "react";
+import { findNode, type SiteDoc } from "@webforge/model";
+import { useEffect, useState } from "react";
 import { ADVANCED_FIELDS, advancedFieldLabel } from "../editor/editing/advanced-fields.js";
 import { currentPage, type EditorSession, textSessionKey } from "../editor/editor-session.js";
 import { changedLabel, labelFor } from "../editor/labels.js";
 import { applyAnchor, type LinkFieldChange } from "../editor/link-change.js";
-import { LinkDialog } from "./LinkDialog.js";
-import { linkTargets } from "./link-targets.js";
-
-/** A link the format toolbar asked for, waiting for the dialog. */
-type Request = {
-  readonly current: RichTextLink | null;
-  /** The rich-text field the link goes in, when the engine knows it. */
-  readonly at: RichTextAt | null;
-  readonly answer: (link: RichTextLink | null | undefined) => void;
-};
+import { createTextLinkRequests, TextLinkDialog, type TextLinkRequest } from "./TextLinkDialog.js";
 
 /**
  * Gives a section linked to for the first time its anchor (F-ED-18), as part of the text-editing
@@ -86,62 +71,28 @@ export function RichTextLinkHost({
   readonly engine: CanvasEngine | null;
 }) {
   const { document } = session.history;
-  const [request, setRequest] = useState<Request | null>(null);
-  // The site as it was when the dialog opened (R9): read then, not as this draws.
-  const [site, setSite] = useState(() => document.getState());
-  const open = useRef<Request | null>(null);
+  const [request, setRequest] = useState<TextLinkRequest<RichTextAt | null> | null>(null);
 
   useEffect(() => {
     if (engine === null) {
       return;
     }
-    engine.setLinkPicker(
-      (current, at) =>
-        new Promise((resolve) => {
-          // A new request answers one still open: it leaves its text as it is.
-          open.current?.answer(undefined);
-          const next: Request = {
-            current,
-            at,
-            answer: (link) => {
-              if (open.current === next) {
-                open.current = null;
-                setRequest(null);
-              }
-              resolve(link);
-            },
-          };
-          open.current = next;
-          setSite(document.getState());
-          setRequest(next);
-        }),
+    const requests = createTextLinkRequests<RichTextAt | null>(setRequest, () =>
+      document.getState(),
     );
+    engine.setLinkPicker(requests.ask);
     return () => {
       engine.setLinkPicker(null);
-      open.current?.answer(undefined);
+      requests.cancel();
     };
   }, [engine, document]);
 
   return (
-    <LinkDialog
-      open={request !== null}
-      link={
-        request?.current === null || request === null
-          ? undefined
-          : richTextLinkValue(request.current)
-      }
-      site={site}
-      targets={request === null ? [] : linkTargets(site, session.library)}
-      onSave={(change) => {
-        if (request === null) return;
-        if (change.link === undefined) {
-          request.answer(null);
-          return;
-        }
-        giveAnchor(session, document.getState(), change, request.at);
-        request.answer({ href: richTextHref(change.link), newTab: change.link.newTab === true });
-      }}
-      onCancel={() => request?.answer(undefined)}
+    <TextLinkDialog
+      request={request}
+      currentSite={() => document.getState()}
+      library={() => session.library}
+      onLink={(change, _href, at) => giveAnchor(session, document.getState(), change, at)}
     />
   );
 }
