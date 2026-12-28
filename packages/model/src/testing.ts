@@ -120,6 +120,14 @@ export function picturePathsIn(schema: z.core.$ZodType, path: readonly string[] 
   }
 }
 
+/** `object` with `value` at `path`, making the objects on the way that aren't there. */
+const withValueAt = (object: unknown, path: readonly string[], value: unknown): unknown => {
+  const [key, ...rest] = path;
+  if (key === undefined) return value;
+  const parts = (object ?? {}) as Readonly<Record<string, unknown>>;
+  return { ...parts, [key]: withValueAt(parts[key], rest, value) };
+};
+
 /**
  * `settings` with a different picture in every field that can hold one (#2948), and those pictures
  * by path (`general.logo`). The fields come from {@link siteSettingsSchema} itself, so a test that
@@ -129,17 +137,12 @@ export function settingsWithPictures(settings: SiteSettings): {
   readonly settings: SiteSettings;
   readonly pictures: Readonly<Record<string, MediaId>>;
 } {
-  const filled: Record<string, unknown> = structuredClone(settings);
+  let filled: unknown = settings;
   const pictures: Record<string, MediaId> = {};
   for (const path of picturePathsIn(siteSettingsSchema)) {
     const mediaId = mediaIdSchema.parse(`picture-${path.join("-")}`);
     pictures[path.join(".")] = mediaId;
-    let into = filled;
-    for (const key of path.slice(0, -1)) {
-      into[key] ??= {};
-      into = into[key] as Record<string, unknown>;
-    }
-    into[path.at(-1) ?? ""] = mediaId;
+    filled = withValueAt(filled, path, mediaId);
   }
   return { settings: siteSettingsSchema.parse(filled), pictures };
 }
