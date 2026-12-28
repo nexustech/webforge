@@ -75,7 +75,12 @@ export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
 // What an element's text is on, and its colour there (#3026).
 export { textDownTo } from "./text-around.js";
 // Which chosen colour decides whether a text can be read (#2980).
-export { type TextByColour, type TextFacts, textsByColour } from "./text-by-colour.js";
+export {
+  choosesColour,
+  type TextByColour,
+  type TextFacts,
+  textsByColour,
+} from "./text-by-colour.js";
 // What each colour field colours, and so the contrast it needs (#2945).
 export { COLOUR_FIELDS, colourUseOf } from "./text-colour-fields.js";
 

@@ -7,7 +7,11 @@ import {
   pageElements,
   valuesWithLook,
 } from "@webforge/model";
-import { countedSections, textDownTo } from "@webforge/site-components/catalogue-data";
+import {
+  choosesColour,
+  countedSections,
+  textDownTo,
+} from "@webforge/site-components/catalogue-data";
 import { hardestBehind, isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
 import type { PlacedElement, PlacedValue } from "./fields.js";
 import { type HardToRead, hardToRead, worstOf } from "./hard-to-read.js";
@@ -78,15 +82,27 @@ export function textThereIn(input: CheckInput) {
  * then `found` has the worst text for each colour.
  */
 function hardToReadIn(
-  { site: { theme } }: CheckInput,
+  { site: { theme }, catalogue }: CheckInput,
   { evens, ...facts }: Facts,
 ): {
   readonly look: (placed: PlacedElement) => void;
   readonly found: () => Hard[];
 } {
   const found = new Map<ElementPlace, HardToRead[]>();
+  /** The kinds whose look, or whose values as added, choose a colour a text can go by. */
+  const types = new Set(
+    Object.entries(catalogue).flatMap(([type, { defaults }]) =>
+      choosesColour({ ...theme.looks?.[type] }) || choosesColour(defaults) ? [type] : [],
+    ),
+  );
+  /** The elements that choose one, each found before those in it. */
+  const chosen = new Set<NodeDoc>();
   return {
     look: ({ on, node, ancestors }) => {
+      if (choosesColour(node.props) || types.has(node.type)) chosen.add(node);
+      // Most sites have few, so it's asked before anything is worked out for a text.
+      if (chosen.size === 0) return;
+      if (!chosen.has(node) && !ancestors.some((each) => chosen.has(each))) return;
       for (const even of evens(ancestors[0] ?? node)) {
         const hard = hardToRead(theme, [...ancestors, node], { ...facts, even });
         if (hard.length > 0) found.set(on, [...(found.get(on) ?? []), ...hard]);

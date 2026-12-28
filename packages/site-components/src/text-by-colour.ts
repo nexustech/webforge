@@ -174,11 +174,27 @@ function writtenBy(nodes: readonly NodeDoc[], facts: TextFacts): ColourUse | und
   return uses.find((use) => use === own) ?? uses[0];
 }
 
-/** Whether an element with `values` chose a colour that {@link textsByColour} can answer with. */
-export const choosesColour = (values: Readonly<Record<string, unknown>>): boolean =>
-  [textColourOn, gradientEndsOn, backgroundColourOn, hoverColourOn].some(
-    (chosenOn) => chosenOn(values, "desktop") !== undefined,
-  );
+/** The fields {@link textsByColour} can answer with; a gradient draws by its direction. */
+const CHOOSING: ReadonlySet<string> = new Set([
+  "color",
+  "lookColor",
+  "lookBackground",
+  "lookGradientDirection",
+  "lookHoverColor",
+]);
+
+/**
+ * Whether `values` may choose a colour that {@link textsByColour} answers with: a colour for one
+ * device, or one that's no colour, counts too. Site Check asks it of every element, and one stores a
+ * few values, so going through those costs a third of asking for each field, which most don't have.
+ */
+export function choosesColour(values: Readonly<Record<string, unknown>>): boolean {
+  for (const name in values) {
+    if (name !== "color" && !name.startsWith("look")) continue;
+    if (CHOOSING.has(name) && values[name] !== undefined && values[name] !== "default") return true;
+  }
+  return false;
+}
 
 /** The last colour field chosen of `nodes` that a text in them is by; see {@link textsByColour}. */
 type Chosen = { readonly at: number; readonly field: string };
