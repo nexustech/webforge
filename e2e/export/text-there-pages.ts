@@ -37,7 +37,18 @@ export type Said = {
 };
 
 /** The field that's a kind's own text, the first of these it has. */
-const TEXTS = ["title", "question", "quote", "number", "name", "label", "text", "heading", "cell1"];
+const TEXTS = [
+  "siteName",
+  "title",
+  "question",
+  "quote",
+  "number",
+  "name",
+  "label",
+  "text",
+  "heading",
+  "cell1",
+];
 
 /**
  * Kinds whose text isn't on what's round them but on a fill of their own, which isn't asked about: a
