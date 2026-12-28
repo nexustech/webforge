@@ -7,7 +7,8 @@
     "settings": {
       "general": {
         "name": "Circuit Lab Repairs",
-        "language": "en"
+        "language": "en",
+        "businessKind": "LocalBusiness"
       },
       "address": {},
       "social": {
@@ -364,7 +365,7 @@
           "props": {
             "id": "footer",
             "contentWidth": "wide",
-            "text": "Circuit Lab Repairs · Phones, laptops and consoles, repaired in Derby",
+            "text": "Circuit Lab Repairs · We fix phones, laptops and consoles",
             "variant": "columns",
             "columns": [
               {
@@ -451,7 +452,7 @@
                   "pageId": "repair-book",
                   "newTab": false
                 },
-                "secondButtonLabel": "Repairs and prices",
+                "secondButtonLabel": "Repairs & prices",
                 "secondButtonLink": {
                   "kind": "page",
                   "pageId": "repair-prices",
@@ -657,7 +658,7 @@
                 "id": "prices",
                 "variant": "cards",
                 "colors": "page",
-                "title": "Repairs and prices",
+                "title": "Repairs & prices",
                 "text": "<p>No two faults are quite alike, so we price a repair once we’ve seen it.</p>",
                 "listStyle": "ticks",
                 "highlightStyle": "reversed",
@@ -862,7 +863,7 @@
                       "image": {
                         "mediaId": "repair-controller"
                       },
-                      "caption": "Games controllers"
+                      "caption": "Consoles and controllers"
                     }
                   },
                   {
@@ -885,7 +886,7 @@
                 "variant": "split",
                 "colors": "inverse",
                 "title": "Can’t see yours?",
-                "text": "Ask us. If it isn’t something we fix, we’ll say so.",
+                "text": "Tell us what it is. If we can’t fix it, we’ll say so.",
                 "buttonLabel": "Ask us",
                 "buttonLink": {
                   "kind": "page",

@@ -1,6 +1,6 @@
 # The Repair template and the Neon theme
 
-**Status:** ✅ Decided (RP-1…RP-6)
+**Status:** ✅ Decided (RP-1…RP-8)
 **Date:** 2026-12-28 (research of 27 Nov 2026)
 **Question:** Every template Webforge ships is calm: light, or dark in muted colours. What would a bold, bright starting site look like, and for whom? ([#1556](https://github.com/nexustech/webforge/issues/1556))
 
@@ -29,3 +29,5 @@ Searches for "cyberpunk" and "neon" return nothing. The look is filed under its 
 | RP-4 | **No other made-up claims:** no Stats, no before and after, no warranty, turnaround or free diagnosis                                                                                                                                                                      | Coordinating session, 27 Dec 2026 |
 | RP-5 | **Trades stays first.** A template named after its business type comes before the type's others, as the quick start and an AI app's brief start from the first. A test names the first of each type that has several                                                       | Coordinating session, 27 Dec 2026 |
 | RP-6 | **The gradient ends in Brand at 20%.** Ending in a dark Brand shade, the page's text can't be read in 11 of the 16 built-in themes, and a site can start from Repair in any of them                                                                                        | The plan, 27 Dec 2026             |
+| RP-7 | **No text names a place** that filling in the business's details doesn't replace: the footer says what the shop fixes, not where. A test exports a site made from Repair for another business and looks for the sample's name, yard, town and postcode                     | Coordinating session, 28 Dec 2026 |
+| RP-8 | **Search engines are told it's a `LocalBusiness`,** not Trades' own `HomeAndConstructionBusiness`. The kind is now offered under Trades, last in _More precisely_, for a shop none of the others fits. Trades' default stays                                               | Coordinating session, 28 Dec 2026 |

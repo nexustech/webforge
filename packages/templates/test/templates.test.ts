@@ -280,6 +280,33 @@ describe("the templates' styling (2.29, ST-8)", () => {
   });
 });
 
+describe("the Repair template's words (#1556)", () => {
+  const { pages } = readTemplate("repair").template.site;
+  const page = (slug: string) => Object.values(pages).find((each) => each.slug === slug);
+  const texts = (slug: string, type: string, prop: string) =>
+    (page(slug)?.doc.content ?? []).flatMap((section) =>
+      [section, ...((section.props.items ?? section.props.images ?? []) as NodeDoc[])]
+        .filter((node) => node.type === type)
+        .map(({ props }) => String(props[prop])),
+    );
+
+  it("show everything Home says it fixes on What we fix", () => {
+    const fixes = texts("home", "Feature", "title").filter((title) => title !== "Something else?");
+    expect(fixes).toEqual(["Phones", "Tablets", "Laptops", "Computers", "Consoles"]);
+    const shown = texts("what-we-fix", "GalleryImage", "caption").join(", ");
+    expect(fixes.filter((thing) => !shown.includes(thing))).toEqual([]);
+  });
+
+  it("call the prices page one thing in the menu, its heading and Home's button", () => {
+    const prices = page("repairs-and-prices");
+    expect(prices?.title).toBe("Repairs & prices");
+    // The menu shows a page's title unless the page has a menu label of its own.
+    expect(prices?.navLabel).toBeUndefined();
+    expect(texts("repairs-and-prices", "Pricing", "title")).toEqual([prices?.title]);
+    expect(texts("home", "Hero", "secondButtonLabel")).toEqual([prices?.title]);
+  });
+});
+
 describe("every template's sample contact details (#1254)", () => {
   it("never reach Site Settings when skipped, and Site Check finds any left in a page, and every sample testimonial", () => {
     for (const { template, images } of templates) {
