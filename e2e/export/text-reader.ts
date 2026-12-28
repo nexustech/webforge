@@ -16,16 +16,21 @@ type Drawn = {
 };
 
 /**
- * Every text in the page's sections, and every tick and icon button's icon, on the nearest solid
+ * Every text in the page's sections, and every tick, dot and icon, on the nearest solid
  * background behind it, a fade between the two counted. That's its box, or its section's own
  * Background, or its gradient, read at both ends. A section over a picture has one gone from Media, under a Neutral overlay, which
  * is read at full strength: the least a picture under it can do to a text. What a visitor types is
  * read on its field, and what the script writes (a lightbox's caption) where it will be. Returns
- * those under AA's contrast, how many were read, and which of the `boxes` hold none.
+ * those under AA's contrast, how many were read, and which of the `boxes` hold none. With `within`,
+ * only what's in an element it matches; with `rings`, each button's focus ring too.
  */
-export async function readTexts(page: Page, boxes: readonly string[] = []) {
+export async function readTexts(
+  page: Page,
+  boxes: readonly string[] = [],
+  { within, rings = false }: { readonly within?: string; readonly rings?: boolean } = {},
+) {
   const { drawn, missing } = await page.evaluate(
-    (known) => {
+    ({ known, within, rings }) => {
       const canvas = document.createElement("canvas");
       canvas.width = 1;
       canvas.height = 1;
@@ -72,7 +77,7 @@ export async function readTexts(page: Page, boxes: readonly string[] = []) {
         ink = getComputedStyle(element).color,
         mark = false,
       ) => {
-        const button = element.closest(".btn");
+        if (within !== undefined && element.closest(within) === null) return;
         const colour = pixel(ink);
         const add = (ground: readonly number[], fade: number, box: Element) => {
           const reversed = section.hasAttribute("data-theme") ? ", Reversed" : "";
@@ -86,6 +91,13 @@ export async function readTexts(page: Page, boxes: readonly string[] = []) {
         // A picture's layers are in a stacking context of the section's own.
         const picture = section.matches(".isolate");
         let fade = 1;
+        // A see-through Background, nearest first: it tints whatever solid one is behind it.
+        const tints: (readonly number[])[] = [];
+        const tinted = (ground: readonly number[]) =>
+          tints.reduceRight<readonly number[]>((under, tint) => {
+            const { r, g, b } = over(tint, under, (tint[3] ?? 0) / 255);
+            return [r * 255, g * 255, b * 255, 255];
+          }, ground);
         for (let box: Element | null = element; box !== null; box = box.parentElement) {
           const style = getComputedStyle(box);
           const ground = pixel(style.backgroundColor);
@@ -95,7 +107,7 @@ export async function readTexts(page: Page, boxes: readonly string[] = []) {
               )
             : [];
           if (ends.length === 2 && ends.every((end) => end[3] === 255)) {
-            for (const end of ends) add(end, fade, box);
+            for (const end of ends) add(tinted(end), fade, box);
             return;
           }
           // A Carousel's current dot is filled with its own colour: what's behind it is what counts.
@@ -103,21 +115,27 @@ export async function readTexts(page: Page, boxes: readonly string[] = []) {
             box === element && element.matches("[data-wf-carousel-dots] .border-current");
           if (ground[3] === 255 && !itself && !(picture && box === section)) {
             for (const selector of known) if (box.matches(selector)) found.add(selector);
-            add(ground, fade, box);
+            add(tinted(ground), fade, box);
             return;
           }
+          const covered = picture && box === section;
+          if (!itself && !covered && ground[3] !== 0 && ground[3] !== 255) tints.push(ground);
           // A fading Carousel's slides wait at no strength: each is read as it is on its turn.
           if (!box.matches(".site-carousel-slide")) fade *= Number(style.opacity);
-          // An outlined button, or one drawn as a link, is Brand whatever it's on: #2979's.
-          if (box === button && !button.matches(".btn-ghost")) return;
-          if (box === section) {
-            add(neutralIn(section), fade, section);
+          if (box === section && picture) {
+            add(tinted(neutralIn(section)), fade, section);
             return;
           }
         }
+        // A page with no colour of its own is white.
+        add(tinted([255, 255, 255, 255]), fade, section);
       };
       const unseen = "script, style, noscript, template, option, [hidden], :disabled";
       for (const section of document.querySelectorAll("main > section")) {
+        // Read once for each button, a page of them takes minutes: only the section that has it.
+        if (within !== undefined && !section.matches(within) && !section.querySelector(within)) {
+          continue;
+        }
         const texts = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
         for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
           const words = node.textContent?.trim() ?? "";
@@ -136,8 +154,21 @@ export async function readTexts(page: Page, boxes: readonly string[] = []) {
         )) {
           if (field.closest("[hidden]") === null) check(field, section, "typed");
         }
-        for (const icon of section.querySelectorAll(".btn-ghost svg, .btn-ghost .border-current")) {
-          if (icon.closest(unseen) === null) check(icon, section, "an icon", undefined, true);
+        // An Icon element's colour is one someone chose.
+        for (const icon of section.querySelectorAll("svg, .btn-ghost .border-current")) {
+          if (icon.closest(`${unseen}, .site-icon`) === null) {
+            check(icon, section, "an icon", undefined, true);
+          }
+        }
+        for (const item of section.querySelectorAll(".wf-ticks ul > li, .site-step.border-s-2")) {
+          const ink = getComputedStyle(item, "::before").backgroundColor;
+          check(item, section, "a mark", ink, true);
+        }
+        for (const button of rings ? section.querySelectorAll(".btn") : []) {
+          const { parentElement } = button;
+          if (parentElement === null || button.closest(unseen) !== null) continue;
+          const ring = getComputedStyle(button).outlineColor;
+          check(parentElement, section, `the ring of ${button.className}`, ring, true);
         }
         for (const tick of section.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) {
           tick.checked = true;
@@ -147,7 +178,7 @@ export async function readTexts(page: Page, boxes: readonly string[] = []) {
       }
       return { drawn, missing: known.filter((selector) => !found.has(selector)) };
     },
-    [...boxes],
+    { known: [...boxes], within, rings },
   );
   const failures = drawn
     .map(({ ink, ground, mark, where }) => ({ contrast: srgbContrast(ink, ground), mark, where }))

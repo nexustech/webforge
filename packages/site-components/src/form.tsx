@@ -2,6 +2,7 @@ import type { SiteText } from "@webforge/i18n/site-text";
 import { type FormService, formServiceUnset, httpsAddress, THANKS_FIELD } from "@webforge/model";
 import type { ReactNode } from "react";
 import { useBox, useByText } from "./box-text.js";
+import { type ButtonPlace, useOnGround } from "./on-ground.js";
 import type { FormUnset } from "./schema.js";
 import { BUTTON_CLASSES, SmallLine } from "./typography.js";
 
@@ -324,6 +325,7 @@ export function SiteForm({
   siteText,
   consent,
   row = false,
+  buttonPlace,
 }: {
   readonly target: FormTarget | FormUnset;
   /** What the form is for, for screen readers ("Contact form"). */
@@ -338,9 +340,12 @@ export function SiteForm({
   /** A line under the button, which it describes (#1638): nothing drawn while its text is empty. */
   readonly consent?: { readonly id: string; readonly text: string | undefined };
   readonly row?: boolean;
+  /** Where its button is, as a `ButtonLink`'s `place`. */
+  readonly buttonPlace?: ButtonPlace | undefined;
 }) {
   const consentId = (consent?.text ?? "").trim() === "" ? undefined : consent?.id;
   const unset = typeof target === "string" ? target : undefined;
+  const onGround = useOnGround(buttonPlace);
   const hidden = typeof target === "string" ? {} : target.hidden;
   const shownHint = unset === undefined ? undefined : hint?.(unset);
   return (
@@ -378,7 +383,7 @@ export function SiteForm({
       {/* Without a target the form would post to the page itself and lose the message: no send. */}
       <button
         type="submit"
-        className={BUTTON_CLASSES.primary}
+        className={onGround(BUTTON_CLASSES.primary)}
         {...(unset === undefined ? {} : { disabled: true })}
         {...(consentId === undefined ? {} : { "aria-describedby": consentId })}
       >

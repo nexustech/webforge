@@ -428,8 +428,16 @@ const hero = defineSection({
     // A button's text of spaces only is no text: no empty box drawn for it.
     const firstLabel = values.buttonLabel.trim() === "" ? "" : values.buttonLabel;
     const secondLabel = values.secondButtonLabel.trim() === "" ? "" : values.secondButtonLabel;
+    // Over the picture, the theme's stylesheet and the overlay's own classes colour them, and a
+    // sign-up's.
+    const buttonPlace = layout === "background" ? "box" : "around";
     const firstButton = (
-      <ButtonLink label={firstLabel} link={values.buttonLink} context={context} />
+      <ButtonLink
+        label={firstLabel}
+        link={values.buttonLink}
+        context={context}
+        place={buttonPlace}
+      />
     );
     // A second button, outlined, beside the first (HH-5), wrapping under it on a phone. A theme whose
     // main buttons are outlined already draws it as a text link (`wf-second-button`), so the two
@@ -451,6 +459,7 @@ const hero = defineSection({
             link={values.secondButtonLink}
             context={context}
             kind="outline"
+            place={buttonPlace}
             className={
               layout === "background"
                 ? `wf-second-button ${overlayLayer(values).button}`
@@ -466,6 +475,7 @@ const hero = defineSection({
           values={{ ...values, buttonLabel: values.signUpLabel }}
           context={context}
           row
+          buttonPlace={buttonPlace}
           // As wide as a Narrow Hero's text, at Wide too: an email box needs no more. Its boxes fill
           // their line, so only a button on a line of its own is centred.
           className={aligned === "text-center" ? "mx-auto max-w-xl justify-center" : "max-w-xl"}

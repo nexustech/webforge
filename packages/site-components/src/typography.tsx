@@ -1,6 +1,7 @@
 import { hasLink, TICKS_CLASS } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
 import { linkAttributes } from "./bindings.js";
+import { type ButtonPlace, useMarkColour, useOnGround } from "./on-ground.js";
 import type { RenderContext } from "./schema.js";
 
 /**
@@ -215,19 +216,19 @@ export function SmallLine({
   );
 }
 
-/** The classes of a mark in the main colour, and of one in the text's. */
-const MARK_CLASSES = {
-  main: { icon: "text-primary", ticks: `${TICKS_CLASS} [--wf-tick:var(--color-primary)]` },
-  text: { icon: "", ticks: TICKS_CLASS },
-} as const;
-
 /**
  * The colour of a small mark in running content (#1589, #1593), as classes for an `icon` and for
  * text whose lists have `ticks`: the main colour on one of the page's surfaces, and the text's own
- * where the main colour can't be sure to show ({@link TextGround}). The one place that says so.
+ * on anything else ({@link useMarkColour}). `inBox` is for a mark in a box its component fills with
+ * a surface of the page, whatever is around the box.
  */
-export const useMark = (): (typeof MARK_CLASSES)[keyof typeof MARK_CLASSES] =>
-  MARK_CLASSES[useContext(TextGroundContext) === "surface" ? "main" : "text"];
+export function useMark(inBox = false): { readonly icon: string; readonly ticks: string } {
+  const mark = useMarkColour(inBox);
+  return {
+    icon: mark("text-primary"),
+    ticks: `${TICKS_CLASS} ${mark("[--wf-tick:var(--color-primary)]")}`,
+  };
+}
 
 /** Where a {@link SectionHeader} puts its title and intro: the wrapper's classes. */
 const HEADER_CLASSES = {
@@ -305,7 +306,8 @@ export const drawsButton = (label: string, link: unknown, context: RenderContext
   label !== "" && (hasLink(link) || (context.elementHint?.("buttonLink") ?? null) !== null);
 
 /**
- * A link drawn as a button of `kind`, if it has a label; `className` places it ("mt-8"). Without a
+ * A link drawn as a button of `kind`, if it has a label; `className` places it ("mt-8"), and
+ * `place` says where its component has it ({@link ButtonPlace}), so it can be read there. Without a
  * link it is left out of the export, never a link to `#` (#1256): on the canvas it is drawn
  * disabled, with a hint saying to add one. Site Check lists it.
  */
@@ -315,6 +317,7 @@ export function ButtonLink({
   context,
   kind = "primary",
   className,
+  place,
 }: {
   readonly label: string;
   /** A link field's value, resolved with the render context. */
@@ -322,10 +325,13 @@ export function ButtonLink({
   readonly context: RenderContext;
   readonly kind?: "primary" | "primarySmall" | "primaryLarge" | "outline" | "outlineSmall";
   readonly className?: string;
+  readonly place?: ButtonPlace;
 }) {
+  const onGround = useOnGround(place);
   if (!drawsButton(label, link, context)) return null;
-  const classes =
-    className === undefined ? BUTTON_CLASSES[kind] : `${BUTTON_CLASSES[kind]} ${className}`;
+  const classes = onGround(
+    className === undefined ? BUTTON_CLASSES[kind] : `${BUTTON_CLASSES[kind]} ${className}`,
+  );
   if (!hasLink(link)) {
     return (
       <>

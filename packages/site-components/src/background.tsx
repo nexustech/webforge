@@ -132,8 +132,6 @@ const OVERLAY_CLASSES: Readonly<Record<OverlayColor, Readonly<Record<Overlay, st
 export function overlayLayer(values: BackgroundValues): {
   readonly layer: string;
   readonly text: string;
-  /** The same as a colour ref, and what it's on, for the boxes on it (`SectionBoxText`). */
-  readonly given: TextOn;
   /** The overlay's colour as a background, for the section where it has no picture. */
   readonly ground: string;
   /**
@@ -147,9 +145,6 @@ export function overlayLayer(values: BackgroundValues): {
   return {
     layer: OVERLAY_CLASSES[color][opacity],
     text: neutral ? "text-neutral-content" : "text-base-content",
-    given: neutral
-      ? { text: "neutral-content", on: "neutral", by: "picture" }
-      : { text: "base-content", on: "base-100", by: "picture" },
     ground: neutral ? "bg-neutral" : "bg-base-100",
     button: neutral
       ? "[--btn-color:var(--color-neutral-content)] [--btn-fg:var(--color-neutral)]"
@@ -191,6 +186,24 @@ export function sectionTextColour(
 ): string | undefined {
   return own ?? backgroundText(values);
 }
+
+/**
+ * The text a section's frame or its picture gives what's in it, and what that's on (#2979): `text`
+ * is {@link sectionTextColour}'s, `ground` the theme colour its frame fills it with, and `covered`
+ * whether a picture's overlay is behind its text (`coversBackground`), whose colour it then takes
+ * without one of its own: a Hero's picture set in from the edges (#1637).
+ */
+export const sectionTextOn = (
+  text: string | undefined,
+  ground: string | undefined,
+  covered: boolean,
+  values: BackgroundValues,
+): TextOn => {
+  if (!covered) return { text: text ?? "base-content", on: ground ?? "base-100", by: "frame" };
+  return overlayOf(values).color === "neutral"
+    ? { text: text ?? "neutral-content", on: "neutral", by: "picture" }
+    : { text: text ?? "base-content", on: "base-100", by: "picture" };
+};
 
 /**
  * The background image and its overlay, behind the section's content (2.26): a responsive

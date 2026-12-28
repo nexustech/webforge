@@ -19,9 +19,9 @@ import {
   BACKGROUND_FIELD_NAMES,
   BACKGROUND_FIELDS,
   backgroundClasses,
-  overlayLayer,
   SectionBackground,
   sectionTextColour,
+  sectionTextOn,
 } from "./background.js";
 import { boxClasses } from "./box-classes.js";
 import { SectionBoxText } from "./box-text.js";
@@ -45,7 +45,7 @@ import type {
   SpareHeight,
   ValuesOf,
 } from "./schema.js";
-import { type TextOn, textOnBackgroundClasses } from "./text-on-background.js";
+import { textOnBackgroundClasses } from "./text-on-background.js";
 import {
   PageHeadingHere,
   SectionSubtitleAppearance,
@@ -547,13 +547,12 @@ export function defineSection<const F extends Fields, const Variant extends stri
           : "",
       ].filter((part) => part !== "");
       // The text its frame or its picture gives it, and what that's on (#2965, #2974).
-      const under: TextOn = covered
-        ? overlayLayer(stored).given
-        : { text: "base-content", on: frameGround(ownFrame) ?? "base-100", by: "frame" };
-      const given: TextOn = {
-        ...under,
-        text: sectionTextColour(frameText(ownFrame), stored) ?? under.text,
-      };
+      const given = sectionTextOn(
+        sectionTextColour(frameText(ownFrame), stored),
+        frameGround(ownFrame),
+        covered,
+        stored,
+      );
       // What its small lines sit on, and so whether they fade (#1640).
       const textGround: TextGround = hasOwnTextColour(stored)
         ? "chosen"

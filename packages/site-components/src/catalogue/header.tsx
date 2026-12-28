@@ -2,6 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { hasLink, INVERSE_THEME } from "@webforge/model";
 import type { ReactNode } from "react";
 import { boundString, boundText } from "../bindings.js";
+import { TextAroundIs } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { CONTENT_WIDTH_FIELD, type ContentWidth, contentWidthClass } from "../frame.js";
@@ -266,7 +267,7 @@ const header = defineComponent({
         {logos === null || beside ? boundText(values, "siteName", context) : null}
       </a>
     );
-    const bar = (
+    const links = (
       <>
         {layout === "centred" ? (
           name
@@ -286,6 +287,9 @@ const header = defineComponent({
         {button}
       </>
     );
+    // Its buttons are on the section it's joined to (#2979), until it's scrolled.
+    const bar =
+      joined === undefined ? links : <TextAroundIs around={joined.around}>{links}</TextAroundIs>;
     const sticky = {
       // "header-hide" finds a Header that hides on the way down (HH-7) by its value.
       ...(values.sticky ? { "data-wf-sticky": values.scrollStyle === "hide" ? "hide" : "" } : {}),
@@ -403,6 +407,7 @@ function headerButton(
       link={values.buttonLink}
       context={context}
       className="hidden md:inline-flex"
+      place="header"
     />
   );
   if (!hasLink(values.buttonLink)) return { button, menuButton: null };
@@ -410,7 +415,13 @@ function headerButton(
     button,
     menuButton: (
       <li>
-        <ButtonLink label={label} link={values.buttonLink} context={context} kind="primarySmall" />
+        <ButtonLink
+          label={label}
+          link={values.buttonLink}
+          context={context}
+          kind="primarySmall"
+          place="box"
+        />
       </li>
     ),
   };

@@ -32,6 +32,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import type { ButtonPlace } from "../on-ground.js";
 import type { FieldDef, FormUnset, RenderContext } from "../schema.js";
 import { SectionHeader, SectionIntro } from "../typography.js";
 
@@ -250,12 +251,14 @@ export function NewsletterForm({
   values,
   context,
   row = false,
+  buttonPlace,
   className,
 }: {
   readonly id: string;
   readonly values: SignUpValues;
   readonly context: RenderContext;
   readonly row?: boolean;
+  readonly buttonPlace?: ButtonPlace;
   readonly className?: string;
 }) {
   return (
@@ -267,6 +270,7 @@ export function NewsletterForm({
       submitLabel={plainText(values.buttonLabel) ?? t("starter.newsletterButton")}
       consent={{ id: `${id}-consent`, text: values.consent }}
       row={row}
+      buttonPlace={buttonPlace}
       {...(className === undefined ? {} : { className })}
     >
       {values.askName && (

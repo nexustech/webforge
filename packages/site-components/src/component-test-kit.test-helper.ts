@@ -55,6 +55,16 @@ export function renderComponent(
   return renderNodesToHtml([node], siteLibrary, context);
 }
 
+/** `type` with its defaults and `props`; its id is `type` unless `props` sets one. */
+export const siteNode = (type: string, props: Readonly<Record<string, unknown>> = {}): NodeDoc => ({
+  type,
+  props: { ...siteLibrary.components[type]?.defaults, id: type, ...props },
+});
+
+/** `nodes` as the export draws them, in a page to query: inside a test only, as {@link pageOf}. */
+export const drawnPage = (nodes: readonly NodeDoc[], context: Partial<RenderContext> = {}) =>
+  pageOf(renderNodesToHtml(nodes, siteLibrary, { ...EDITOR_RENDER_CONTEXT, ...context }));
+
 /** The library's component `type`. */
 export function definitionOf(type: string): ComponentDef {
   const def = siteLibrary.components[type];

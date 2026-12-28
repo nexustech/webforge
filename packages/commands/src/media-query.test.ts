@@ -1,4 +1,4 @@
-import { testFile, testImage } from "@webforge/model/testing";
+import { settingsWithPictures, testFile, testImage } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { createCommandApi } from "./api.js";
 import { setup } from "./api.test-helper.js";
@@ -64,6 +64,23 @@ describe("the media query (4.12b, AIB-7)", () => {
       status: "done",
       data: { general: { logo: photo.id, icon: photo.id } },
     });
+  });
+
+  it("says so of every picture Site Settings can hold, the share image too (#2948)", () => {
+    let paths: readonly string[] = [];
+    const { host } = setup(true, (doc) => {
+      const { settings, pictures } = settingsWithPictures(doc.settings);
+      doc.settings = settings;
+      for (const id of Object.values(pictures)) doc.media[id] = testImage(id);
+      paths = Object.keys(pictures);
+    });
+
+    // Each by its field's name in Site Settings: "general.logo" as "logo".
+    expect(createCommandApi(host).query("media", {})).toMatchObject({
+      status: "done",
+      data: paths.map((path) => ({ usedAs: [path.split(".").at(-1)] })),
+    });
+    expect(paths).toContain("social.shareImage");
   });
 
   it("answers an empty list for a site with no Media, and takes nothing", () => {
