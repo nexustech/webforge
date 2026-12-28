@@ -93,14 +93,13 @@ test("opens another menu clicked while the first is still closing (#689)", async
   await expect(file).toBeVisible();
 });
 
-for (const width of [1440, 960]) {
-  test(`gives the focus back to where it was as a dialog opened from a menu closes, ${width} px wide (#2385)`, async ({
-    app,
-  }) => {
+test("gives the focus back to where it was as a dialog opened from a menu closes (#2385)", async ({
+  app,
+}) => {
+  const preview = page.getByRole("button", { name: "Preview", exact: true }).first();
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  for (const width of [1440, 960]) {
     await sizeWindow(app, page, { width, height: 600 });
-    const preview = page.getByRole("button", { name: "Preview", exact: true }).first();
-    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
-
     await preview.focus();
     await title("Site").click();
     await page.getByRole("menuitem", { name: "Site Settings…" }).click();
@@ -108,8 +107,8 @@ for (const width of [1440, 960]) {
     await page.keyboard.press("Escape");
     await expect(settings).toBeHidden();
     await expect(preview).toBeFocused();
-  });
-}
+  }
+});
 
 test("closes an open menu from its title, or a press outside it", async () => {
   const view = page.getByRole("menu", { name: "View" });

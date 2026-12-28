@@ -260,7 +260,7 @@ async function expectTitleBarFits(name: string, context: Context): Promise<numbe
       .poll(async () => {
         try {
           const layout = await titleBarLayout(page, short, whole);
-          spare = layout.searchWidth - 140;
+          spare = layout.spare;
           faults = titleBarFaults(layout);
         } catch (error) {
           spare = Number.NaN;
@@ -374,8 +374,8 @@ const TOOLS_AT = [
 /**
  * The title bar with every optional control on, in each mode (#2475): at the round's size, the least
  * room there is ({@link LEAST_ROOM}), where its first row keeps {@link LEAST_SPARE}, and
- * {@link WIDTHS}, with each save status. Then what its second row leaves the canvas toolbar
- * ({@link TOOLS_AT}).
+ * {@link WIDTHS}, with a failed save; the other save statuses, which take the same room, at the
+ * least only. Then what its second row leaves the canvas toolbar ({@link TOOLS_AT}).
  */
 async function checkTitleBarWidths(context: Context): Promise<void> {
   const { app, page, round } = context;
@@ -390,12 +390,12 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
     return Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
   });
   const least = Math.ceil(LEAST_ROOM + beside);
-  const sweep = async (status: string) => {
+  const sweep = async (status: string, widths: readonly number[]) => {
     for (const level of LEVELS) {
       await sizeWindow(app, page, round);
       await switchTo(context, level);
       const spares: string[] = [];
-      for (const width of [round.width, least, ...WIDTHS]) {
+      for (const width of widths) {
         await sizeWindow(app, page, { ...round, width });
         const name = `the title bar in ${level} mode, “${status}”, ${width} px wide`;
         const spare = await expectTitleBarFits(name, context);
@@ -412,7 +412,7 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
       console.log(`[dialog-fit] ${level}, “${status}”, px to spare at ${spares.join(", ")}`);
     }
   };
-  await sweep("Not saved");
+  await sweep("Not saved", [round.width, least, ...WIDTHS]);
   // In Advanced, whose mark the second row has too, as the sweep leaves it.
   for (const [width, tools] of TOOLS_AT) {
     await sizeWindow(app, page, { ...round, width });
@@ -431,13 +431,13 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   await failing();
   await pressSave(app);
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
-  await sweep("Saved");
+  await sweep("Saved", [least]);
 
   const holding = await holdSaves(app);
   await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
   await pressSave(app);
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
-  await sweep("Saving…");
+  await sweep("Saving…", [least]);
   await holding();
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
 }

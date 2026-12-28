@@ -225,13 +225,12 @@ async function expectTitleBarFits(count: string, width: number): Promise<void> {
   await expect(async () => {
     const layout = await titleBarLayout(page, count);
     console.log(
-      `[work] ${width} px title bar, "${count}": Publish ends at ${layout.publishRight.toFixed(1)} of ${layout.room} px, ${(layout.searchWidth - 140).toFixed(1)} px to spare`,
+      `[work] ${width} px title bar, "${count}": Publish ends at ${layout.publishRight.toFixed(1)} of ${layout.room} px, ${layout.spare.toFixed(1)} px to spare`,
     );
     expect(titleBarFaults(layout), count).toEqual([]);
     // Half a pixel for the zoom's rounding (#1195).
     expect(layout.publishRight, count).toBeLessThanOrEqual(layout.room + 0.5);
-    // The spare is what the search box has over its least, 140 px.
-    expect(layout.searchWidth - 140, count).toBeGreaterThanOrEqual(LEAST_SPARE);
+    expect(layout.spare, count).toBeGreaterThanOrEqual(LEAST_SPARE);
   }).toPass({ timeout: 5_000 });
 }
 
