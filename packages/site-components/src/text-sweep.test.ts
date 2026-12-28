@@ -1,4 +1,4 @@
-import { type Ground, type Oklch, parseTextOn, type ThemeTokens } from "@webforge/model";
+import { type Ground, type Oklch, parseTextOn, sameJson, type ThemeTokens } from "@webforge/model";
 import {
   AA_TEXT,
   contrastOn,
@@ -11,7 +11,7 @@ import {
 } from "@webforge/themes";
 import { beforeAll, describe, expect, it } from "vitest";
 import BEFORE from "./text-sweep.before.json" with { type: "json" };
-import { STATES, sweep } from "./text-sweep.test-helper.js";
+import { notAsChosen, STATES, sameTexts, sweep } from "./text-sweep.test-helper.js";
 
 // Text on every combination of a section's colours, an element's in it and where the pointer is, in
 // every theme (#3017). Each colour alone was tested when the merge review of the first version found
@@ -59,6 +59,17 @@ describe("text on each combination of colours, as its classes give it", () => {
     const drawn = new Set(all.map(({ name }) => name));
     expect(drawn.size).toBe(all.length);
     expect(Object.keys(before).filter((name) => !drawn.has(name))).toEqual([]);
+  });
+
+  it("is the same in a box with no colours, and on each device whatever the others have", () => {
+    const texts = new Map(all.map(({ name, text }) => [name, text]));
+    const others = sameTexts();
+    expect(others.length).toBeGreaterThan(2000);
+    expect(others.filter(({ name, text }) => !sameJson(texts.get(name), text))).toEqual([]);
+  });
+
+  it("is the Text colour chosen on its section, whatever's on or round it", () => {
+    expect(notAsChosen()).toEqual([]);
   });
 
   it.each(THEME_PRESETS.map((theme) => [theme.preset, theme] as const))(

@@ -823,6 +823,68 @@ describe("text on a colour someone chose (#2980)", () => {
     ]);
   });
 
+  it("measures a shared section in its even places and its odd ones, whichever comes first (#3017)", () => {
+    const theme = {
+      ...studio,
+      sections: { rhythm: "alternating" as const },
+      colors: { ...studio.colors, "base-200": { l: 0.2, c: 0, h: 0 } },
+    };
+    const white = { lookColor: "[#ffffff]", lookHoverColor: "primary/10" };
+    const shared = testNode("Section", "shared", {
+      lookBackground: "[#000000]",
+      content: [
+        testNode("Columns", "columns", {
+          columns: [
+            testNode("Column", "column", {
+              content: [text("one", { ...white, lookBackground: "[#000000]" })],
+            }),
+          ],
+        }),
+      ],
+      lookHoverColor: "accent/10",
+    });
+    const copy = testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: "hours" });
+    const pages = { odd: [copy], even: [testNode("Section", "first"), copy] };
+    const found = (...contents: NodeDoc[][]) => {
+      const [home = [], about = []] = contents;
+      const site = testSite(home, { theme });
+      const page = site.pages[site.homePageId];
+      if (page === undefined) throw new Error("No home page");
+      const id = "about" as PageId;
+      return findIn(contrastRule, {
+        ...site,
+        pages: { ...site.pages, [id]: { ...page, id, doc: { ...page.doc, content: about } } },
+        sharedSections: {
+          hours: { id: "hours" as SharedSectionId, name: "Hours", section: shared },
+        },
+      }).filter(({ place }) => place.kind !== "theme").length;
+    };
+    // White, hovered: read on the dark stripe, and lost on the page's own white.
+    expect(found(pages.even, pages.even)).toBe(0);
+    expect(found(pages.odd, pages.odd)).toBe(1);
+    expect(found(pages.even, pages.odd)).toBe(1);
+    expect(found(pages.odd, pages.even)).toBe(1);
+  });
+
+  it("keeps nothing from one check to the next: what's round an element may change (#3017)", () => {
+    // The Columns and what's in them are the same objects each time, as an edit leaves them.
+    const inside = testNode("Columns", "columns", {
+      columns: [
+        testNode("Column", "column", {
+          content: [text("one", { lookColor: "[#ffffff]", lookBackground: "secondary/10" })],
+        }),
+      ],
+    });
+    const on = (lookBackground: string) => rows([section({ lookBackground }, inside)]).length;
+    expect([on("[#000000]"), on("[#ffffff]"), on("[#000000]")]).toEqual([0, 1, 0]);
+    // Nor of the theme's colours.
+    const dark = { ...studio, colors: { ...studio.colors, "base-100": { l: 0.1, c: 0, h: 0 } } };
+    const nodes = [testNode("Section", "plain", { content: [inside] })];
+    expect([rows(nodes, dark).length, rows(nodes).length, rows(nodes, dark).length]).toEqual([
+      0, 1, 0,
+    ]);
+  });
+
   it("suggests a theme colour that reads on a whole gradient, where one does", () => {
     const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
     const pale = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };

@@ -1,4 +1,4 @@
-import type { Ground, NodeDoc } from "@webforge/model";
+import { type Breakpoint, type Ground, type NodeDoc, sameJson } from "@webforge/model";
 import type { Element } from "happy-dom";
 import { drawnPage, siteNode } from "./component-test-kit.test-helper.js";
 
@@ -7,6 +7,8 @@ import { drawnPage, siteNode } from "./component-test-kit.test-helper.js";
 // Neither asks `text-around.ts`, which is what `text-sweep.test.ts` checks with them.
 
 type Look = Readonly<Record<string, string>>;
+
+const DEVICES: readonly Breakpoint[] = ["mobile", "tablet", "desktop"];
 
 const gradient = (from: string, to: string): Look => ({
   lookGradientDirection: "toRight",
@@ -77,8 +79,31 @@ function laid(look: Look, behind: NonNullable<Ground["behind"]>, hovered: boolea
 const hasHoverColour = (element: Element) =>
   element.className.split(/\s+/).some((name) => /(^|:)hover:bg-/.test(name));
 
-/** The colour `element`'s text has in `state`, by its classes and those of what it's in. */
-function shownText(element: Element, item: Element, state: State): string {
+/** The classes in `names` that count on `device`, without the widths they're for. */
+function onDevice(names: readonly string[], device: Breakpoint): string[] {
+  const range = /^(?:(max-md|max-lg|md|lg):)?(?:(max-lg):)?/;
+  const at = DEVICES.indexOf(device);
+  const counts = { "max-md": at < 1, "max-lg": at < 2, md: at > 0, lg: at > 1 } as const;
+  return names
+    .filter((name) =>
+      (range.exec(name)?.slice(1) ?? []).every(
+        (each) => each === undefined || counts[each as keyof typeof counts],
+      ),
+    )
+    .map((name) => name.replace(range, ""));
+}
+
+/**
+ * The colour `element`'s text has in `state` on `device`, by its classes and those of what it's in;
+ * `none` where they give it none.
+ */
+function shownText(
+  element: Element,
+  item: Element,
+  state: State,
+  device: Breakpoint = "desktop",
+  none = "base-content",
+): string {
   for (let each: Element | null = element; each !== null; each = each.parentElement) {
     const hovered = state === "hovered" || (state === "round" && !item.contains(each));
     let round = false;
@@ -87,7 +112,9 @@ function shownText(element: Element, item: Element, state: State): string {
     }
     // The strongest first, as the theme's stylesheet has them.
     const before = [...(hovered ? ["hover:"] : []), ...(round ? ["wf-round-hovered:"] : []), ""];
-    const names = each.className.split(/\s+/);
+    const names = onDevice(each.className.split(/\s+/), device);
+    // One chosen is marked to win over a layout's own.
+    if (names.includes("text-primary-600!")) return none;
     for (const variant of before) {
       const found = names
         .filter((name) => name.startsWith(variant))
@@ -101,7 +128,7 @@ function shownText(element: Element, item: Element, state: State): string {
       if (text !== undefined) return text;
     }
   }
-  return "base-content";
+  return none;
 }
 
 const named = ({ lookHoverColor: hovered, lookColor: text, ...look }: Look) =>
@@ -119,6 +146,128 @@ const inEach = <T>(give: (state: State) => T): Record<State, T> => ({
 });
 
 const LOOKS = ELEMENTS.flatMap((look) => ELEMENTS_HOVERED.map((each) => withHover(look, each)));
+
+/** The Texts with {@link LOOKS} that a page is drawn with, each one's label on `device`. */
+const textOf = (page: ReturnType<typeof drawnPage>, at: number) => {
+  const item = page.getElementById(`e${at}`);
+  const label = item && [...item.querySelectorAll("*"), item].find((e) => e.children.length === 0);
+  if (!item || !label) throw new Error(`No element ${at}`);
+  return { item, label };
+};
+const textsWith = (looks: readonly Readonly<Record<string, unknown>>[]) =>
+  looks.map((look, at) =>
+    siteNode("Text", { id: `e${at}`, advanced: { anchorId: `e${at}` }, ...look }),
+  );
+
+const SECTION_LOOKS = SECTIONS.flatMap((look) => SECTIONS_HOVERED.map((c) => withHover(look, c)));
+const inPalettes = <T>(give: (palette: "colors" | "inverse", colors: string) => T[]): T[] => [
+  ...give("colors", "default"),
+  ...give("inverse", "inverse"),
+];
+
+/**
+ * The texts of combinations that {@link sweep} has too, drawn another way that changes none of them,
+ * by its names: in Columns with no colours of their own, and with other colours on each other device.
+ */
+export function sameTexts(): { readonly name: string; readonly text: Placed["text"] }[] {
+  const nameOf = (palette: string, section: Look, look: Look) =>
+    `${palette}, ${named(section)} > Text ${named(look)}`;
+  const boxed = inPalettes((palette, colors) =>
+    SECTION_LOOKS.flatMap((section) => {
+      const page = inSection(section, colors, textsWith(LOOKS), {});
+      return LOOKS.map((look, at) => {
+        const { item, label } = textOf(page, at);
+        return {
+          name: nameOf(palette, section, look),
+          text: inEach((state) => shownText(label, item, state)),
+        };
+      });
+    }),
+  );
+  const nth = (looks: readonly Look[], at: number) => looks[at % looks.length] ?? {};
+  // Each with none on some devices and colours on others, as `SECTIONS` and `ELEMENTS` begin with none.
+  const sections = (at: number, device: number) => nth(SECTION_LOOKS, at + device * 7);
+  const elements = (at: number, device: number) => nth(LOOKS, at + device * 5);
+  const perDevice = (on: (device: number) => Look) => {
+    const looks = DEVICES.map((_, device) => on(device));
+    const fields = new Set(looks.flatMap((look) => Object.keys(look)));
+    return Object.fromEntries(
+      [...fields].map((field) => {
+        const [mobile, tablet, desktop] = looks.map((look) => look[field] ?? "default");
+        return [field, { $responsive: { mobile, tablet, desktop } }];
+      }),
+    );
+  };
+  const devices = inPalettes((palette, colors) =>
+    SECTION_LOOKS.flatMap((_, s) => {
+      const page = drawnPage([
+        siteNode("Section", {
+          id: "s",
+          colors,
+          ...perDevice((device) => sections(s, device)),
+          content: textsWith(LOOKS.map((_look, at) => perDevice((d) => elements(at, d)))),
+        }),
+      ]);
+      return LOOKS.flatMap((_look, at) => {
+        const { item, label } = textOf(page, at);
+        return DEVICES.map((device, d) => ({
+          name: nameOf(palette, sections(s, d), elements(at, d)),
+          text: inEach((state) => shownText(label, item, state, device)),
+        }));
+      });
+    }),
+  );
+  return [...boxed, ...devices];
+}
+
+/**
+ * What gives a text another colour than the one chosen on its section, which nothing may: straight in
+ * it, in Columns with no colours, and in a Hero.
+ */
+export function notAsChosen(): string[] {
+  const COLOR = { lookColor: "primary-600" };
+  const wrong: string[] = [];
+  const read = (where: string, label: Element, item: Element) => {
+    const text = inEach((state) => shownText(label, item, state, "desktop", "chosen"));
+    if (
+      !sameJson(
+        text,
+        inEach(() => "chosen"),
+      )
+    )
+      wrong.push(`${where}: ${JSON.stringify(text)}`);
+  };
+  inPalettes((palette, colors) => {
+    for (const section of SECTION_LOOKS) {
+      for (const box of [undefined, {}]) {
+        const page = inSection({ ...section, ...COLOR }, colors, textsWith(LOOKS), box);
+        for (const [at, look] of LOOKS.entries()) {
+          const { item, label } = textOf(page, at);
+          read(`${palette}, ${named(section)} > ${named(look)}`, label, item);
+        }
+      }
+    }
+    for (const hero of HEROES) {
+      const { root, text } = heroOf({ colors, ...hero, ...COLOR });
+      read(`${palette}, Hero ${named(hero)}`, text, root);
+    }
+    return [];
+  });
+  return wrong;
+}
+
+/** A Hero with **Image behind the text** and no image, and its line of text. */
+function heroOf(props: Look) {
+  const page = drawnPage([
+    siteNode("Hero", { id: "h", variant: "background", text: "Hero text", ...props }),
+  ]);
+  const root = page.querySelector("section");
+  const text = [...page.querySelectorAll("*")].find(
+    (each) => each.children.length === 0 && each.textContent === "Hero text",
+  );
+  if (root === null || text === undefined) throw new Error("No text in the Hero");
+  return { root, text };
+}
 
 /** The texts of `items`, in a section with `look`: straight in it, or in Columns with `box` in that. */
 function inSection(look: Look, colors: string, items: readonly NodeDoc[], box?: Look) {
@@ -198,21 +347,7 @@ export function sweep(): Placed[] {
         { overlayColor: "neutral" },
         { overlayColor: "base", overlay: "80" },
       ]) {
-        const page = drawnPage([
-          siteNode("Hero", {
-            id: "h",
-            colors,
-            variant: "background",
-            text: "Hero text",
-            ...hero,
-            ...overlay,
-          }),
-        ]);
-        const root = page.querySelector("section");
-        const text = [...page.querySelectorAll("*")].find(
-          (each) => each.children.length === 0 && each.textContent === "Hero text",
-        );
-        if (root === null || text === undefined) throw new Error("No text in the Hero");
+        const { root, text } = heroOf({ colors, ...hero, ...overlay });
         const on = overlay.overlayColor === "neutral" ? "neutral/60" : "base-100/80";
         found.push({
           name: `${palette}, Hero ${named(hero)} under ${on}`,
@@ -222,6 +357,25 @@ export function sweep(): Placed[] {
         });
       }
     }
+  }
+  // A band that a section's layout draws, whose text isn't the page's: an Announcement bar's.
+  for (const look of SECTION_LOOKS) {
+    const page = drawnPage([
+      siteNode("AnnouncementBar", { id: "bar", text: "Open late", ...look }),
+    ]);
+    const root = page.querySelector("section");
+    const text = page.querySelector("p");
+    if (root === null || text === null) throw new Error("No Announcement bar");
+    const covered = look.lookBackground !== undefined;
+    found.push({
+      name: `colors, Announcement bar ${named(look)}`,
+      palette: "colors",
+      text: inEach((state) => shownText(text, root, state)),
+      ground: inEach((state) => {
+        const isHovered = state === "hovered" && look.lookHoverColor !== undefined;
+        return laid(look, { on: covered || isHovered ? "base-100" : "neutral" }, isHovered);
+      }),
+    });
   }
   return found;
 }
