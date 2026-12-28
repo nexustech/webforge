@@ -1,4 +1,4 @@
-import { chmodSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, linkSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { createSite, type SiteDocumentChange } from "@webforge/model";
 import { ProjectStore, writeSiteZip } from "@webforge/storage";
@@ -15,6 +15,20 @@ import { type ProjectDeps, type ProjectDialogs, projectFeature } from "./project
 import type { ProjectSession } from "./project-session.js";
 import { projectDepsForTest } from "./project-session.test-helper.js";
 import { setUsageSink, type UsageEvent } from "./usage/usage.js";
+
+// A disk that fills part-way through a copy, when a test says so (#2468).
+const disk = vi.hoisted(() => ({ full: false }));
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return {
+    ...fs,
+    writeSync: (fd: number, bytes: Buffer, offset: number, length: number) => {
+      if (!disk.full) return fs.writeSync(fd, bytes, offset, length);
+      fs.writeSync(fd, bytes, offset, 1);
+      throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+    },
+  };
+});
 
 const tempDir = tempDirFactory();
 const project = {
@@ -717,6 +731,53 @@ describe("the copy from before an update (#1525)", () => {
     expect(chooseKeptCopyToSave).toHaveBeenCalledWith("Bakery (for Webforge 0.1.0 to 0.3.1)");
     expect(statSync(join(dir, "Saved.wforge")).mode & 0o200).toBe(0o200);
     expect(readFileSync(join(dir, "Saved.wforge")).equals(readFileSync(kept))).toBe(true);
+  });
+
+  it("leaves the kept file whole when it's saved over itself, or over a link to it (#2468)", async () => {
+    const dir = tempDir();
+    const kept = join(dir, "kept.wforge");
+    const link = join(dir, "link.wforge");
+    writeFileSync(kept, "Bakery");
+    linkSync(kept, link);
+    for (const chosen of [kept, link]) {
+      const { invoke } = setUp(
+        { chooseKeptCopyToSave: async () => chosen },
+        { keptCopies: { backups: keptAt(kept), version: "0.4.0" } },
+      );
+
+      // True: the file they chose holds the copy.
+      await expect(invoke(projectChannels.saveKeptCopy, project.sessionId)).resolves.toEqual({
+        status: "saved",
+        fileName: basename(chosen),
+      });
+      expect(readFileSync(kept, "utf8")).toBe("Bakery");
+      expect(readFileSync(chosen, "utf8")).toBe("Bakery");
+    }
+  });
+
+  it("leaves no broken file, and the one it would replace whole, when the disk fills (#2468)", async () => {
+    const dir = tempDir();
+    const kept = join(dir, "kept.wforge");
+    writeFileSync(kept, "Bakery");
+    writeFileSync(join(dir, "Old.wforge"), "earlier");
+    disk.full = true;
+    try {
+      for (const name of ["New.wforge", "Old.wforge"]) {
+        const { invoke } = setUp(
+          { chooseKeptCopyToSave: async () => join(dir, name) },
+          { keptCopies: { backups: keptAt(kept), version: "0.4.0" } },
+        );
+        await expect(invoke(projectChannels.saveKeptCopy, project.sessionId)).resolves.toEqual({
+          status: "failed",
+          reason: "unknown",
+        });
+      }
+    } finally {
+      disk.full = false;
+    }
+
+    expect(readdirSync(dir).sort()).toEqual(["Old.wforge", "kept.wforge"]);
+    expect(readFileSync(join(dir, "Old.wforge"), "utf8")).toBe("earlier");
   });
 
   it("names the copy for the one release that opens it, or for the update when none does", async () => {

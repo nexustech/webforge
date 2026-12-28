@@ -19,6 +19,7 @@ import { createBackups, KeepCopyError } from "./backups.js";
 
 // A write-protected file can't be replaced or deleted, as in the app on Windows (#2468): Linux and
 // macOS allow both, and the Node the tests run in deletes one where Electron's refuses.
+const disk = vi.hoisted(() => ({ full: false }));
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   const refuseProtected = (path: string) => {
@@ -27,6 +28,12 @@ vi.mock("node:fs", async (importOriginal) => {
   };
   return {
     ...fs,
+    // A disk that fills part-way through a copy.
+    writeSync: (fd: number, bytes: Buffer, offset: number, length: number) => {
+      if (!disk.full) return fs.writeSync(fd, bytes, offset, length);
+      fs.writeSync(fd, bytes, offset, 1);
+      throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+    },
     renameSync: (from: string, to: string) => {
       refuseProtected(to);
       fs.renameSync(from, to);
@@ -300,6 +307,22 @@ describe("the copy kept from before an update (#1525)", () => {
       backed.keepBeforeUpdate(join(dir, "missing.wforge"), store.info.projectId, NEWER),
     ).toThrow(KeepCopyError);
     expect(existsSync(earlier.path)).toBe(true);
+  });
+
+  it("leaves the earlier copy whole, and no part of the new one, when the disk fills (#2468)", () => {
+    const backed = backups();
+    const id = store.info.projectId;
+    const { path } = backed.keepBeforeUpdate(sitePath, id, OLD);
+    const earlier = readFileSync(path);
+    disk.full = true;
+    try {
+      expect(() => backed.keepBeforeUpdate(sitePath, id, OLD)).toThrow(KeepCopyError);
+    } finally {
+      disk.full = false;
+    }
+
+    expect(readFileSync(path).equals(earlier)).toBe(true);
+    expect(existsSync(`${path}.tmp`)).toBe(false);
   });
 
   it("leaves no part-copied file behind when the copy can't be put in place", () => {

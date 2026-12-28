@@ -9,6 +9,7 @@ import {
   SITE_ZIP_MAX_BYTES,
   type SiteZip,
   SiteZipError,
+  writeInPlace,
 } from "@webforge/storage";
 import type { NewSiteRequest, ProjectResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
@@ -320,7 +321,8 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             if (open !== undefined && samePath(open, path))
               return { status: "failed", reason: "open-site" };
             try {
-              copyContents(kept.path, path);
+              // Whole or not at all, and safe over the kept copy itself, or a link to it (#2468).
+              await writeInPlace(path, async (temp) => copyContents(kept.path, temp));
               return { status: "saved", fileName: basename(path) };
             } catch (error) {
               logFailure("Webforge could not save the copy from before the update", error);

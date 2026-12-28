@@ -180,6 +180,7 @@ export function createBackups(options: BackupOptions) {
         mkdirSync(folder, { recursive: true });
         // One cut short may still be there, protected as its site's file was.
         unprotect(incoming);
+        rmSync(incoming, { force: true });
         // On main, synchronously, as the write waits for it anyway: a few hundred milliseconds
         // for a 400 MB site file (#1525's follow-up), up to half as long again as `copyFileSync`
         // (#2468). Once per site file and format change, so not worth a thread.

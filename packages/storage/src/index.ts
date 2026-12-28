@@ -1,5 +1,5 @@
 export { reachableBlobs } from "./blob-reach.js";
-export { buildSiteFile } from "./create-project.js";
+export { buildSiteFile, writeInPlace } from "./create-project.js";
 export {
   ProjectFileError,
   type ProjectFileErrorCode,
