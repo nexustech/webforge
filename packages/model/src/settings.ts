@@ -361,7 +361,7 @@ export const siteSettingsSchema = z.strictObject({
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
 
 /** A picture Site Settings hold: what the site uses it as, and which one in Media it is. */
-export type SettingsPicture = {
+type SettingsPicture = {
   readonly use: "logo" | "logoOnDark" | "icon" | "shareImage";
   readonly mediaId: MediaId;
 };
