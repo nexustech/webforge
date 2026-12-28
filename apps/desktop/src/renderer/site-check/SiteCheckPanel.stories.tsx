@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { t } from "@webforge/i18n";
+import { formatList, plural, t } from "@webforge/i18n";
 import type { CheckReport, Finding, RuleResult, SearchGuide } from "@webforge/site-check";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { SiteCheckPanel } from "./SiteCheckPanel.js";
@@ -85,6 +85,30 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
     detail: "Marked as an example until you check it",
   },
   phone: { place: "Button on “Home”" },
+  // An item of a list, by its text or its number, and a form field's choices (#2942).
+  rosa: {
+    place: "Member “Rosa” in Team cards on “Home”",
+    detail: plural("siteCheck.detail.examples", 2, { details: formatList(["£45", "9am"]) }),
+  },
+  "member-2": {
+    place: "Member 2 in Team cards on “Home”",
+    detail: plural("siteCheck.detail.examples", 12, {
+      details: formatList(
+        Array.from({ length: 10 }, (_, index) => `£${index + 10}`),
+        { more: 2 },
+      ),
+    }),
+  },
+  choices: {
+    place: "Form field “Price” on “Contact us”",
+    detail: plural("siteCheck.detail.examples", 5, {
+      details: formatList(["£45", "£60", "£75", "£90", "£110"]),
+    }),
+  },
+  "choices-2": {
+    place: "Form field “Price” on “Contact us”",
+    detail: plural("siteCheck.detail.examples", 1, { details: "£125" }),
+  },
 };
 
 /** Links to sections the website doesn't have, as the panel words them. */
@@ -222,6 +246,39 @@ export const Examples: Story = {
     confirmFor: (rule, finding) =>
       rule === "sampleDetails" && finding.key !== "phone" ? noop : undefined,
   },
+};
+
+/** The rows of {@link Items} in a report, for it at each width. */
+const ITEMS: Story["args"] = {
+  ignored: 0,
+  report: {
+    mode: "publish",
+    results: [
+      {
+        rule: "sampleDetails",
+        level: "must",
+        findings: [at("rosa"), at("member-2"), at("choices"), at("choices-2")],
+        ignored: 0,
+      },
+    ],
+  },
+  confirmFor: () => noop,
+};
+
+/**
+ * Examples in lists (#2942): an item's row names each detail in it, or as many as fit and how many
+ * more there are, and a form field's choices have a row for every five.
+ */
+export const Items: Story = { args: ITEMS };
+
+/** The same in the panel's narrowest place, a side column. */
+export const ItemsNarrow: Story = {
+  args: ITEMS,
+  render: (args) => (
+    <div className="h-[32rem] w-56 border border-border-strong bg-panel">
+      <SiteCheckPanel {...args} />
+    </div>
+  ),
 };
 
 /** The words {@link LINKS} has for a finding's place. */
