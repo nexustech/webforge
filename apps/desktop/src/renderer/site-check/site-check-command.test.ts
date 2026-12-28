@@ -45,11 +45,10 @@ describe("siteCheckStatus", () => {
     expect(status({ mode: "export", results: [] })).toBe("No problems");
   });
 
-  it("says for a narrow title bar only what most needs doing, in words (#1166)", () => {
+  it("says in the title bar only what most needs doing, in words (#1166)", () => {
     expect(short(reportOf({ must: 2, should: 10, tip: 23 }))).toBe("12 to fix");
     expect(short(reportOf({ must: 0, should: 0, tip: 13 }))).toBe("13 tips");
-    // Narrower than any count, as "No problems" isn't (#2475).
-    expect(short(reportOf({ must: 0, should: 0, tip: 0 }))).toBe("0 to fix");
+    expect(short(reportOf({ must: 0, should: 0, tip: 0 }))).toBe("No problems");
   });
 });
 

@@ -77,7 +77,11 @@
   --destructive-foreground: #ffffff;
   /* --destructive is a fill (2.5:1 on panels as text); errors under fields use this lighter red. */
   --destructive-text: #ff7a7c;
+  /* The same two as marks on a toolbar, the lightest surface: 3:1 there, under the pointer and in
+     a tag's fill too (#3025). */
+  --destructive-text-raised: #ff9a9b;
   --success: #28c174;
+  --success-raised: #45d28b;
   --warning: #fba929;
   --info: #3bc0f7;
   /* UI1's #e23c81 is 2.5:1 on the title bar; lightened for the Publish icon. */
@@ -137,7 +141,9 @@
   --destructive: #c42f31;
   --destructive-foreground: #ffffff;
   --destructive-text: #c42f31;
+  --destructive-text-raised: #c42f31;
   --success: #1b7f49;
+  --success-raised: #1b7f49;
   --warning: #9a5b00;
   --info: #0a6f96;
   --publish: #b8236a;
@@ -158,6 +164,10 @@
  */
 :is(.bg-toolbar, .bg-titlebar, .bg-muted) {
   --control-edge: var(--control-edge-raised);
+}
+.bg-toolbar {
+  --destructive-text: var(--destructive-text-raised);
+  --success: var(--success-raised);
 }
 
 /*

@@ -21,13 +21,6 @@ export const shell = {
   "shell.disabled.noSite": "No site open: open or start a site first.",
   // Show or hide a side's panels, with none on that side (#2187).
   "shell.disabled.noPanels": "No panels on this side.",
-  // The arrow beside Undo (UX-16).
-  "shell.undoSteps": "Undo several steps",
-  "shell.undoSteps.title": "Undo back to…",
-  "shell.undoSteps.hint": "Undoes the step you choose and every later one.",
-  // plural("shell.undoSteps.count", n): the steps undoing an entry takes back, itself included.
-  "shell.undoSteps.count.one": "Undoes this step",
-  "shell.undoSteps.count.other": "Undoes {count} steps",
   "ui.close": "Close",
   // The last of a list's items left out, counted (#1754): formatList(names, { more: n }) ends the
   // list with it, "“Home”, “About” and 3 more".
@@ -151,13 +144,7 @@ export const shell = {
   "shell.menu.site": "Site",
   "shell.menu.help": "Help",
   // The panel buttons as one menu, while the title bar is narrow (#1195).
-  "shell.panelsMenu": "Show or hide panels",
-  "shell.panelsMenu.left": "Left Panels",
-  "shell.panelsMenu.bottom": "Bottom Panel",
-  "shell.panelsMenu.right": "Right Panels",
   // The menus' titles folded into one button, while the title bar is narrow (#1166).
-  "shell.menu.folded": "Menu",
-  "shell.menu.folded.tooltip": "File, Edit, View, Site and Help",
 
   // Title-bar buttons: short labels; the command's full label is in its tooltip.
   "shell.preview": "Preview",
@@ -225,10 +212,8 @@ export const shell = {
     "Anyone on this Wi-Fi who has this address can see the preview while {appName} is open.",
   "preview.phone.offline":
     "A phone can open the preview only on a home or office network. Connect this computer to your Wi-Fi and try again.",
-  // The title bar's cue while a phone can open the preview, with a button that stops it (3.2).
+  // The title bar's cue while a phone can open the preview (3.2).
   "preview.phone.on": "Phone preview on",
-  // Stop, in the cue and in the phone's dialog: its name is Stop Phone Preview (#1438).
-  "preview.phone.stop": "Stop",
   "preview.phone.onDescription":
     "Anyone on this Wi-Fi who has the address can see the preview. Stop it when you're done.",
   // The title bar's mark while Advanced mode is on (UR-9, #1749): its word, what it means, and
@@ -251,6 +236,8 @@ export const shell = {
   "shell.export": "Export",
   "shell.publish": "Publish",
   "shell.actions": "Site actions",
+  // The title bar's second row: Undo, Redo, the save status, Design | Content (UR-16).
+  "shell.editingTools": "Editing",
   // A title-bar button's caret (LF-13), named by the button: "More Export options".
   // names: a command's label, the app's own words
   "shell.moreOptions": "More {name} options",
@@ -494,6 +481,9 @@ export const shell = {
 
   // The canvas toolbar (F-ED-8): the page shown, the device view and the canvas width.
   "canvasToolbar.label": "Canvas",
+  // In the toolbar's place, on one line, when it fails (#3025): the row shows the save status.
+  "canvasToolbar.error.message": "The zoom and page buttons stopped working. Reload them.",
+  "canvasToolbar.error.reload": "Reload",
   "canvasToolbar.page": "Page shown",
   "canvasToolbar.device": "Device view",
   "canvasToolbar.width": "Canvas width in pixels",

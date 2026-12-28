@@ -24,3 +24,19 @@ type Story = StoryObj<typeof meta>;
 
 /** A panel that threw while rendering, in its tab. */
 export const Panel: Story = {};
+
+/** A toolbar that threw, in its place on one line, at the least room the canvas toolbar has. */
+export const Toolbar: Story = {
+  args: {
+    message: "The zoom and page buttons stopped working. Reload them.",
+    actionLabel: "Reload",
+    line: true,
+  },
+  decorators: [
+    (Story) => (
+      <div className="-m-px h-9 w-[439px] bg-toolbar text-foreground">
+        <Story />
+      </div>
+    ),
+  ],
+};

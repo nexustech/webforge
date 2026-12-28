@@ -88,7 +88,7 @@ type CommandFields = {
    */
   readonly status?: string | undefined;
   /**
-   * The part of {@link status} that most needs doing, for a narrow title bar to show in its place
+   * The part of {@link status} that most needs doing, which the title bar shows in its place
    * (#1166): Site Check's "5 to fix". Its tooltip and name keep the whole status.
    */
   readonly shortStatus?: string | undefined;
