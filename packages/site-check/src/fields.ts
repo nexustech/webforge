@@ -154,27 +154,30 @@ const hiddenIn = (
     parentOf(catalogue, ancestors.at(-1), looks),
   );
 
-/** The kinds of field that hold a link, or text with one or an underline in it. */
-const LINKS_AND_TEXT: ReadonlySet<string> = new Set(["link", "richtext", "text"]);
+/** Each component's fields that can be hidden, worked out once, as {@link PLANS} are. */
+const HIDEABLE = new WeakMap<CatalogueComponent, ReadonlySet<string>>();
+
+function canHide(component: CatalogueComponent, field: string): boolean {
+  let fields = HIDEABLE.get(component);
+  if (fields === undefined) {
+    fields = hideableFieldsOf(component);
+    HIDEABLE.set(component, fields);
+  }
+  return fields.has(field);
+}
 
 /**
  * For the model's walks of a site's links and text (`eachLink`, `findUnderlinedText`): the fields
- * {@link eachFieldValue} leaves out as not drawn, so every rule reads the same (#1598). Worked out
- * only for an element with a link or text that can be hidden, as few have.
+ * {@link eachFieldValue} leaves out as not drawn, so every rule reads the same (#1598). What's
+ * hidden is worked out only for a field that can be, as few can (ADR 0022).
  */
 export function notDrawnIn({ site, catalogue }: CheckInput): NotDrawn {
   const { looks } = site.theme;
-  return (node, ancestors) => {
+  return (node, ancestors, field) => {
     const component = catalogue[node.type];
-    const plan = planFor(catalogue, LINKS_AND_TEXT, "links and text", node.type);
-    if (component === undefined || !plan.some(({ mayHide }) => mayHide)) return undefined;
-    return hiddenIn(
-      catalogue,
-      component,
-      valuesWithLook(node.props, looks?.[node.type]),
-      ancestors,
-      looks,
-    );
+    if (component === undefined || !canHide(component, field)) return false;
+    const values = valuesWithLook(node.props, looks?.[node.type]);
+    return hiddenIn(catalogue, component, values, ancestors, looks).has(field);
   };
 }
 
