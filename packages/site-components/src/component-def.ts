@@ -66,6 +66,11 @@ export type ComponentDef = {
    * open. What draws the list then tells it, for `useIsFirstShown`.
    */
   readonly asksIfFirst?: true;
+  /**
+   * Its rich text field that an item hides while it's closed (#3043): an FAQ question's answer. On
+   * the canvas a click doesn't open the item, so the Edit panel has a field for this text too.
+   */
+  readonly foldedField?: string;
   /** Set on a section {@link defineSection} framed: every section is (2.19). */
   readonly framed?: true;
   readonly fields: Readonly<Record<string, FieldDef>>;

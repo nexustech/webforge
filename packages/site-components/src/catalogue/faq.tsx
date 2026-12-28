@@ -301,6 +301,7 @@ const faqItem = defineComponent({
     { draws: { box: "base-100" }, whenParent: { variant: "columns" } },
   ],
   asksIfFirst: true,
+  foldedField: "answer",
   fields: {
     question: { kind: "text", label: t("field.question"), inline: true },
     answer: { kind: "richtext", label: t("field.answer"), inline: true },

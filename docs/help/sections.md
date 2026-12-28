@@ -124,9 +124,11 @@ Your menu, or any list of prices: each **Dish or drink** has a name and a price,
 
 Questions and answers. A new FAQ comes with three sample questions to change, such as _When are you open?_ **Layouts:**
 
-- _Questions that open:_ visitors click a question to see its answer (on the page in the editor, a click selects the question and doesn't open it). This works even when the visitor's browser has scripts turned off.
+- _Questions that open:_ visitors click a question to see its answer. This works even when the visitor's browser has scripts turned off.
 - _Two columns._
 - _All answers shown._
+
+**To change an answer,** click its question on the page and type in **Answer**, under **Question** in the [Edit panel](edit-panel.md). In the editor, a click selects a question and doesn't open it. An answer that's showing can be changed on the page too.
 
 What you can change:
 

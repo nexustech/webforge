@@ -69,6 +69,7 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   | "ratings"
   | "expires"
   | "showsBusiness"
+  | "foldedField"
 > & {
   /**
    * The Lucide icon it is known by in the Add panel and Layers, by its current name ("megaphone").
@@ -117,6 +118,8 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   readonly ratings?: readonly (keyof F & string)[];
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   readonly expires?: { readonly lastDayField: keyof F & string };
+  /** Its rich text field that's hidden while it's closed (#3043), which the Edit panel shows too. */
+  readonly foldedField?: keyof F & string;
   /** Which of Site Settings' business facts it shows (#1995): see `businessShownBy`. */
   readonly showsBusiness?: readonly {
     readonly fact: BusinessFact;
