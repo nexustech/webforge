@@ -2,11 +2,14 @@ import { t } from "@webforge/i18n/components";
 import type { NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { fieldsHiddenBy } from "../component-def.js";
-import { definitionOf, pageOf, renderComponent } from "../component-test-kit.test-helper.js";
+import {
+  definitionOf,
+  drawnPage,
+  pageOf,
+  renderComponent,
+} from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
-import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext } from "../schema.js";
-import { siteLibrary } from "./index.js";
 
 const LINK = { kind: "url", href: "https://example.com/" };
 
@@ -89,7 +92,7 @@ describe.each(LISTS)("what opens in %s (#1542)", (type, child) => {
 
 it("opens an item drawn alone, outside its list, closed (#1542)", () => {
   for (const node of [question("a", { openFirst: "first" }), item("a")]) {
-    const doc = pageOf(renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT));
+    const doc = drawnPage([node]);
     expect(openIn(doc)).toEqual([false]);
   }
 });
@@ -112,7 +115,11 @@ describe("the FAQ's question style (#1606)", () => {
       expect(list, variant).toContain("*:border-b *:border-current/20 *:first:border-t");
       // Two columns have two questions at the top.
       expect(list.includes("md:*:nth-2:border-t"), variant).toBe(variant === "columns");
-      for (const each of items) expect(each.className, variant).not.toMatch(/\bbg-|\bborder\b/);
+      for (const each of items) {
+        expect(each.className, variant).not.toMatch(/\bbg-|\bborder\b/);
+        // A question to open takes the focus, and its ring is on the section's own Background.
+        expect(each.classList.contains("outline-current"), variant).toBe(variant !== "open");
+      }
     }
   });
 

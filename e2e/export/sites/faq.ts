@@ -1,9 +1,7 @@
-import { expect } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import { sampleSite } from "@webforge/test-utils";
 import { slugOf } from "../../slug.js";
-import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
+import { exportPages, type FixtureSite, siteDir } from "./site.js";
 
 /** The questions of each FAQ, the first left out of the site; the third has a long word. */
 export const QUESTIONS = [
@@ -64,19 +62,5 @@ const CONTENT: readonly NodeDoc[] = [
 export const FAQ_SITE: FixtureSite = {
   title: "export a page of FAQs with their options (#1542, #1606 to #1610)",
   dir: siteDir("faq"),
-  async build(dir) {
-    const sample = sampleSite();
-    const [home] = sample.pages;
-    if (home === undefined) throw new Error("The fixture site has no home");
-    const pages = await exportThroughPipeline(
-      {
-        ...sample,
-        media: [],
-        documents: [],
-        pages: [{ ...home, doc: { root: { props: {} }, content: [...CONTENT] } }],
-      },
-      dir,
-    );
-    expect(pages).toContain("index.html");
-  },
+  build: (dir) => exportPages({ index: [...CONTENT] }, [], dir),
 };

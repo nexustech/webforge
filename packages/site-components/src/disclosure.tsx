@@ -91,7 +91,7 @@ export function Disclosure({
   className,
   title,
   group,
-  opening: { openFirst, icon, iconSide } = DEFAULT_OPENING,
+  opening: { openFirst, icon, iconSide },
   look = "boxes",
   children,
 }: {
@@ -99,7 +99,7 @@ export function Disclosure({
   readonly className: string;
   readonly title: ReactNode;
   readonly group?: string | undefined;
-  readonly opening?: Opening;
+  readonly opening: Opening;
   /** With `lines`, its list draws them: {@link disclosureLines}. */
   readonly look?: DisclosureLook;
   readonly children: ReactNode;
@@ -114,7 +114,8 @@ export function Disclosure({
       className={
         look === "boxes"
           ? box(`${root} border border-base-300 bg-base-100`)
-          : `${root} rounded-none`
+          : // Straight on the section, so its focus ring is in the text's colour, as that reads there.
+            `${root} rounded-none outline-current`
       }
       name={group}
       open={openFirst === "first" && first}

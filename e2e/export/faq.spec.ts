@@ -88,6 +88,23 @@ test("numbers the questions a visitor sees, unheard, as nothing in their names i
   }
 });
 
+test("rings the question with the focus in the colour of its text, on any Background (#1606)", async ({
+  page,
+}) => {
+  await openSite(page, FAQ_SITE, "index.html");
+  for (const title of ["Lines", "Reversed", "Coloured"]) {
+    const question = section(page, title).locator("details").nth(1);
+    await question.locator("summary").focus();
+    await page.keyboard.press("Shift");
+    await expect(question, title).toHaveCSS("outline-style", "solid");
+    const { ring, text } = await question.evaluate((one) => {
+      const { outlineColor, color } = getComputedStyle(one);
+      return { ring: outlineColor, text: color };
+    });
+    expect(ring, title).toBe(text);
+  }
+});
+
 for (const [width, columns] of [
   [1366, 2],
   [768, 2],

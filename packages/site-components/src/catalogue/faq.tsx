@@ -160,14 +160,16 @@ const faq = defineSection({
   render: ({ values, slots, context }) => {
     const Items = slots.items;
     const { variant: layout, questionStyle: look, numbered, showText } = values;
-    const header = (bare: boolean) => {
-      const { title, text } = values;
-      return bare ? (
-        <SectionTitle>{title}</SectionTitle>
-      ) : (
-        <SectionHeader title={title} text={text} showText={showText} />
-      );
-    };
+    const beside =
+      values.titlePlace === "beside" && layout !== "columns" && hasRoomBeside(values.contentWidth);
+    const header = (
+      <SectionHeader
+        title={values.title}
+        text={values.text}
+        showText={showText}
+        bare={!showText && !beside}
+      />
+    );
     const items = (
       <FaqItems
         facts={{
@@ -195,16 +197,12 @@ const faq = defineSection({
     const width = `mx-auto ${contentWidthClass(values.contentWidth)}`;
     // The page has them in this order either way: the title, the questions, then the button. A long
     // word breaks rather than leave the title's narrow column.
-    if (
-      values.titlePlace === "beside" &&
-      layout !== "columns" &&
-      hasRoomBeside(values.contentWidth)
-    ) {
+    if (beside) {
       return (
         <div
           className={`${width} grid gap-8 wrap-anywhere lg:grid-cols-3 lg:grid-rows-[auto_1fr] lg:gap-x-12`}
         >
-          {header(false)}
+          {header}
           <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             {items}
           </div>
@@ -214,7 +212,7 @@ const faq = defineSection({
     }
     return (
       <div className={`${width} ${showText ? "space-y-8" : "space-y-4"}`}>
-        {header(!showText)}
+        {header}
         {items}
         {button}
       </div>

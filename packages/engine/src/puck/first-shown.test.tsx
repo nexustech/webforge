@@ -5,6 +5,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CanvasEngine } from "../canvas-engine.js";
 import { createPuckEngine } from "./puck-engine.js";
+import { settle } from "./settle.test-helper.js";
 
 // The canvas tells each item of a list whether it's the first a visitor sees (#1542), from Puck's
 // own order, as the export does from the document's: the FAQ's first question starts open.
@@ -18,13 +19,6 @@ const page = (...items: readonly NodeDoc[]): PageDoc => ({
   root: { props: {} },
   content: [{ type: "Faq", props: { id: "faq", title: "Questions", openFirst: "first", items } }],
 });
-
-/** Lets Puck's effects and deferred dispatches run. */
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-}
 
 describe("the first item shown on the canvas (#1542)", { timeout: 15_000 }, () => {
   let element: HTMLDivElement;
