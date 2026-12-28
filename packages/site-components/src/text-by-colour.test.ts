@@ -1,0 +1,161 @@
+import type { NodeDoc } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
+import { describe, expect, it } from "vitest";
+import { siteLibrary } from "./catalogue/index.js";
+import { CATALOGUE } from "./catalogue-data.js";
+import { TEXT_FIELDS, textsByColour } from "./text-by-colour.js";
+
+type Props = Readonly<Record<string, unknown>>;
+
+const GRADIENT = { lookGradientDirection: "toRight" };
+const facts = {
+  componentOf: (type: string) => CATALOGUE[type],
+  valuesOf: (node: NodeDoc) => node.props,
+};
+const section = (props: Props = {}, type = "Section") => testNode(type, "section", props);
+const text = (props: Props = {}) => testNode("Text", "text", { text: "<p>Fresh</p>", ...props });
+
+/** For the last of `nodes`: which field of which item decides it, how, and the text's colour. */
+const decided = (...nodes: NodeDoc[]) =>
+  textsByColour(nodes, facts).map(({ node, field, how, there }) => ({
+    by: `${node.props.id} ${field}`,
+    how,
+    text: there.text,
+  }));
+
+describe("TEXT_FIELDS (#2980)", () => {
+  it("has every text field of the library and no other, so a new one says what it writes", () => {
+    const found = new Set(
+      Object.values(siteLibrary.components).flatMap((def) =>
+        Object.entries(def.fields).flatMap(([name, { kind }]) =>
+          kind === "text" || kind === "richtext" ? [name] : [],
+        ),
+      ),
+    );
+    expect([...found].sort()).toEqual(Object.keys(TEXT_FIELDS).sort());
+  });
+});
+
+describe("textsByColour (#2980)", () => {
+  it("is the nearest Background or gradient chosen behind a text", () => {
+    const on = { by: "section lookGradientTo", how: "behind", text: "on-primary--secondary" };
+    expect(decided(section(GRADIENT), text())).toEqual([on]);
+    expect(decided(section({ ...GRADIENT, title: "Fresh" }, "TextSection"))).toEqual([on]);
+    // Its own, over the section's.
+    expect(decided(section(GRADIENT), text({ lookBackground: "[#777777]" }))).toEqual([
+      { by: "text lookBackground", how: "behind", text: "on-777777" },
+    ]);
+  });
+
+  it("is nothing on the theme's own pairs, which the Theme tab checks", () => {
+    expect(decided(section(), text())).toEqual([]);
+    expect(decided(section({ lookBackground: "primary" }), text())).toEqual([]);
+    expect(decided(section({ lookBackground: "base-200/50" }), text())).toEqual([]);
+    expect(decided(section({ lookHoverColor: "primary" }), text())).toEqual([]);
+  });
+
+  it("is nothing for a text in a colour chosen on what it's on: that colour's field says so", () => {
+    expect(decided(section(GRADIENT), text({ lookColor: "accent" }))).toEqual([]);
+    expect(decided(section({ ...GRADIENT, lookColor: "accent" }), text())).toEqual([]);
+    // But a Background put under it further in is what changed.
+    const pale = text({ lookBackground: "primary" });
+    expect(decided(section({ lookColor: "accent" }), pale)).toEqual([
+      { by: "text lookBackground", how: "behind", text: "accent" },
+    ]);
+  });
+
+  it("is a colour when hovered, in a chosen Text colour too", () => {
+    expect(decided(section({ lookHoverColor: "primary", lookColor: "accent" }), text())).toEqual([
+      { by: "section lookHoverColor", how: "hovered", text: "accent" },
+    ]);
+    // A solid Background further in covers it.
+    const covered = text({ lookBackground: "primary-300" });
+    expect(decided(section({ lookHoverColor: "accent-300" }), covered)).toEqual([
+      expect.objectContaining({ by: "text lookBackground", how: "behind" }),
+    ]);
+  });
+
+  it("is a Text colour that goes into a box, said on what it was chosen on", () => {
+    const question = [
+      testNode("Accordion", "questions", {}),
+      testNode("AccordionItem", "question", { title: "When?", text: "<p>Now.</p>" }),
+    ];
+    const chosen = section({ lookBackground: "primary", lookColor: "primary-content" });
+    const [found, ...more] = textsByColour([chosen, ...question], facts);
+    expect(more).toEqual([]);
+    expect(found).toMatchObject({
+      field: "lookColor",
+      how: "inBox",
+      there: { text: "primary-content", on: "base-100" },
+      chosenOn: { text: "primary-content", on: "primary" },
+    });
+    expect(found?.node.props.id).toBe("section");
+    // The box covers the section's Background.
+    expect(decided(section(GRADIENT), ...question)).toEqual([]);
+  });
+
+  it("is nothing where there's no text: none written, one left out, or one in its own colour", () => {
+    const on = (...nodes: NodeDoc[]) => decided(section(GRADIENT), ...nodes);
+    expect(on()).toEqual([]);
+    expect(on(testNode("Image", "image", {}))).toEqual([]);
+    expect(on(testNode("Image", "image", { caption: "The oven" }))).toHaveLength(1);
+    expect(on(text({ text: "<p></p>" }))).toEqual([]);
+    expect(on(testNode("Button", "button", { label: "Book" }))).toEqual([]);
+    const title = { ...GRADIENT, title: "Fresh", text: "" };
+    expect(decided(section(title, "TextSection"))).toHaveLength(1);
+    expect(decided(section({ ...title, lookTitleColor: "accent" }, "TextSection"))).toEqual([]);
+    // A Hero's small line, in a layout that has it and one that doesn't.
+    const card = (variant: string) =>
+      decided(
+        section({ ...GRADIENT, variant, title: "", text: "" }, "Features"),
+        testNode("Feature", "feature", { title: "Bread", text: "" }),
+      );
+    expect(card("list")).toHaveLength(1);
+    expect(card("cards")).toEqual([]);
+  });
+
+  it("asks of a title what its size needs, and of other text beside it what that does", () => {
+    const styles = (props: Props) =>
+      textsByColour([section({ ...GRADIENT, ...props }, "TextSection")], facts)[0]?.use.styles;
+    expect(styles({ title: "Fresh", text: "" })).toEqual(["h2"]);
+    expect(styles({ title: "Fresh", text: "<p>Every day</p>" })).toEqual([]);
+  });
+
+  it("finds the text of every kind that writes one straight on what's round it", () => {
+    const quiet = Object.entries(CATALOGUE).flatMap(([type, { place, fields }]) => {
+      const words = Object.keys(fields).flatMap((name) =>
+        TEXT_FIELDS[name] === undefined ? [] : [[name, "Fresh"] as const],
+      );
+      const made = testNode(type, "item", { ...Object.fromEntries(words), ...GRADIENT });
+      const nodes = place === "section" ? [made] : [section(GRADIENT), made];
+      return decided(...nodes).length === 0 ? [type] : [];
+    });
+    expect(quiet.sort()).toEqual(
+      [
+        // They hold others that do, or write nothing.
+        "FooterColumn",
+        "Section",
+        "Spacer",
+        "Columns",
+        "Column",
+        "List",
+        "Carousel",
+        "Tabs",
+        "Accordion",
+        "Icon",
+        "SocialLinks",
+        "EmbedVideo",
+        "EmbedMap",
+        "Logo",
+        "CustomCode",
+        // On a button's fill, or in a box of its own.
+        "Button",
+        "BuyButton",
+        "Form",
+        "ContactButtons",
+        "ShareButtons",
+        "AccordionItem",
+      ].sort(),
+    );
+  });
+});

@@ -641,6 +641,79 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     cleanup();
   });
 
+  it("warns under a Background, a gradient or a colour when hovered of the text on it (#2980)", () => {
+    const FAR_APART = {
+      lookGradientDirection: "toRight",
+      lookGradientFrom: "[#000000]",
+      lookGradientTo: "[#ffffff]",
+    };
+    /** What the field `name` of section `s` says, or of its Heading's, with `section`'s and `own` values. */
+    const says = (
+      name: string,
+      section: Readonly<Record<string, unknown>>,
+      own: Readonly<Record<string, unknown>> = {},
+      { of = "s", level = "advanced" }: { of?: string; level?: EditorLevel } = {},
+    ) => {
+      const site = structuredClone(starterSite());
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("No home page");
+      const questions = {
+        type: "Accordion",
+        props: {
+          id: "questions",
+          items: [{ type: "AccordionItem", props: { id: "q", title: "When?" } }],
+        },
+      };
+      home.doc.content = [
+        {
+          type: "Section",
+          props: {
+            id: "s",
+            ...section,
+            content: [{ type: "Heading", props: { id: "h", text: "Hours", ...own } }, questions],
+          },
+        },
+      ];
+      const session = sessionWith(site);
+      session.select(of);
+      const Field = colourField({ session, toOwn: undefined });
+      const { container } = render(
+        <Field
+          id="field"
+          labelId="label"
+          name={name}
+          field={FIELD}
+          value={of === "s" ? section[name] : own[name]}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel(level) },
+      );
+      const said = screen.queryByText(/hard to read/i)?.textContent;
+      const codes = level === "simple" ? simpleModeCodesIn(container) : [];
+      cleanup();
+      expect(codes).toEqual([]);
+      return said;
+    };
+    expect(says("lookGradientTo", FAR_APART)).toMatch(/^The text is hard to read on one end/);
+    expect(says("lookGradientFrom", FAR_APART)).toBeUndefined();
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    expect(says("lookBackground", white)).toBeUndefined();
+    expect(says("lookHoverColor", { ...white, lookHoverColor: "[#eeeeee]" })).toMatch(
+      /with the pointer on it: contrast 1\.1:1, less than the 3:1/,
+    );
+    // In a question's pale box, though it reads on the section.
+    expect(says("lookColor", white)).toMatch(/^Hard to read in the boxes inside it: contrast 1/);
+    // On an element's own, unless its own Colour field says it: a Heading's does.
+    const pale = { lookBackground: "[#eeeeee]" };
+    expect(says("lookBackground", white, pale, { of: "h" })).toBeUndefined();
+    expect(says("lookBackground", white, pale)).toBeUndefined();
+    // Simple mode has no ratio (UI rules §8.3).
+    expect(says("lookGradientTo", FAR_APART, {}, { level: "simple" })).not.toMatch(/:1/);
+    expect(says("lookColor", white, {}, { level: "simple" })).not.toMatch(/:1/);
+  });
+
   it("neither warns of nor offers a shade for a colour that's no text's or drawing's (#2945)", () => {
     // On the page a background in the same colour is as low as contrast goes.
     const pale = { on: "[#f5d0c5]" };

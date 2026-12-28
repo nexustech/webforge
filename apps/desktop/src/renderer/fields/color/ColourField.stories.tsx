@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
+import type { HardToRead } from "@webforge/site-check";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
@@ -185,6 +186,60 @@ export const OnlyTextWarns: Story = {
                   labelId={`${level}-${name}-label`}
                   name={name}
                   field={{ kind: "color", label, options }}
+                  value={value}
+                  onChange={() => undefined}
+                  onCommit={() => undefined}
+                />
+              </div>
+            ))}
+          </div>
+        </At>
+      ))}
+    </div>
+  ),
+};
+
+/** What the text on each colour falls short by, as the Edit panel finds it for the selected section. */
+const HARD_TEXTS: Readonly<Record<string, Omit<HardToRead, "node" | "field">>> = {
+  lookGradientTo: { how: "behind", ratio: 1.9, needed: 4.5, gradient: true },
+  lookHoverColor: { how: "hovered", ratio: 2.3, needed: 4.5, gradient: false },
+  lookColor: { how: "inBox", ratio: 1.2, needed: 4.5, gradient: false },
+};
+const TextOnColours = colourFieldRenderer({
+  session,
+  use: () => undefined,
+  hardText: (name) => {
+    const hard = HARD_TEXTS[name];
+    return hard && { ...hard, node: { type: "Section", props: { id: "section" } }, field: name };
+  },
+});
+const WITH_TEXT = [
+  { name: "lookGradientTo", label: "To", value: "base-300" },
+  { name: "lookHoverColor", label: "Background when hovered", value: "neutral" },
+  { name: "lookColor", label: "Text colour", value: "base-100" },
+];
+
+/**
+ * A section's gradient, its colour when hovered and its Text colour, whose text can't be read on one
+ * end, with the pointer on it and in the boxes inside it (#2980), in Simple and Advanced mode.
+ */
+export const TextOnIt: Story = {
+  render: () => (
+    <div className="flex gap-4">
+      {LEVELS.map(({ level, At }) => (
+        <At key={level}>
+          <div className="flex w-60 flex-col gap-3 border border-border-strong bg-panel p-2">
+            <span className="text-xs">{level}</span>
+            {WITH_TEXT.map(({ name, label, value }) => (
+              <div key={name} className="flex flex-col gap-1">
+                <span id={`${level}-${name}-label`} className="text-xs text-muted-foreground">
+                  {label}
+                </span>
+                <TextOnColours
+                  id={`${level}-${name}`}
+                  labelId={`${level}-${name}-label`}
+                  name={name}
+                  field={{ kind: "color", label, options: BACKGROUNDS }}
                   value={value}
                   onChange={() => undefined}
                   onCommit={() => undefined}

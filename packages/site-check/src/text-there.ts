@@ -1,4 +1,5 @@
 import {
+  type ElementPlace,
   isDraftPage,
   type NodeDoc,
   type Oklch,
@@ -8,7 +9,8 @@ import {
 } from "@webforge/model";
 import { countedSections, textDownTo } from "@webforge/site-components/catalogue-data";
 import { hardestBehind, isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
-import type { PlacedValue } from "./fields.js";
+import type { PlacedElement, PlacedValue } from "./fields.js";
+import { type HardToRead, hardToRead, worstOf } from "./hard-to-read.js";
 import type { CheckInput } from "./types.js";
 
 /**
@@ -43,6 +45,38 @@ export function evenPlaces({
   };
 }
 
+/** What the functions that ask what a text is on read of a site; see `textDownTo`. */
+const factsOf = ({ site, catalogue }: CheckInput) => ({
+  componentOf: (type: string) => catalogue[type],
+  valuesOf: (each: NodeDoc) => valuesWithLook(each.props, site.theme.looks?.[each.type]),
+});
+
+/** A text that's hard to read, and what holds the element its colour was chosen on. */
+type Hard = HardToRead & Pick<PlacedElement, "on">;
+
+/**
+ * For one check of a site: finds the text that's hard to read by a colour someone chose (#2980). Give
+ * `look` each element, then `found` has the worst text for each colour.
+ */
+export function hardToReadIn(input: CheckInput): {
+  readonly look: (placed: PlacedElement) => void;
+  readonly found: () => Hard[];
+} {
+  const { theme } = input.site;
+  const facts = factsOf(input);
+  const evens = evenPlaces(input);
+  const found = new Map<ElementPlace, HardToRead[]>();
+  return {
+    look: ({ on, node, ancestors }) => {
+      for (const even of evens(ancestors[0] ?? node)) {
+        const hard = hardToRead(theme, [...ancestors, node], { ...facts, even });
+        if (hard.length > 0) found.set(on, [...(found.get(on) ?? []), ...hard]);
+      }
+    },
+    found: () => [...found].flatMap(([on, hard]) => worstOf(hard).map((each) => ({ ...each, on }))),
+  };
+}
+
 /** What a placed value's text is on; see {@link behindIn}. */
 type Behind = {
   readonly palette: SeenBehind["palette"];
@@ -57,12 +91,8 @@ type Behind = {
 export function behindIn(
   input: CheckInput,
 ): (placed: Pick<PlacedValue, "ancestors" | "node">) => Behind | undefined {
-  const { site, catalogue } = input;
-  const { theme } = site;
-  const facts = {
-    componentOf: (type: string) => catalogue[type],
-    valuesOf: (each: NodeDoc) => valuesWithLook(each.props, theme.looks?.[each.type]),
-  };
+  const { theme } = input.site;
+  const facts = factsOf(input);
   const evens = evenPlaces(input);
   return ({ ancestors, node }) => {
     const nodes = [...ancestors, node];

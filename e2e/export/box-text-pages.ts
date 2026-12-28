@@ -340,7 +340,7 @@ export function everythingOnBackgrounds(
   };
 }
 
-/** The main colour, too see-through to choose the text's colour by. */
+/** The main colour, faint enough for what's behind it to show. */
 const FAINT = "primary/20";
 
 /** A link for a button: one without isn't drawn. */
@@ -378,8 +378,15 @@ export function buttonsAndMarks(
   const faintWhenHovered = ["theme", "outline"].map((style) =>
     made("Button", { label: `Ask (${style})`, link: LINK, style, lookHoverColor: "accent/20" }),
   );
-  /** A faint Background shows the page under it, not the band a banner's text is chosen for. */
-  const isFaint = (ground: Props) => ground.lookBackground === FAINT;
+  /** Outlined ones with a see-through shade when hovered, whose label suits what that's seen over. */
+  const shadedWhenHovered = ["primary-200/80", "primary-800/80"].map((lookHoverColor) =>
+    made("Button", {
+      label: `Ask (${lookHoverColor})`,
+      link: LINK,
+      style: "outline",
+      lookHoverColor,
+    }),
+  );
   const on = (ground: Props): NodeDoc[] => [
     made("Section", {
       ...ground,
@@ -402,9 +409,7 @@ export function buttonsAndMarks(
         ),
       }),
     ),
-    ...(isFaint(ground)
-      ? []
-      : [made("CallToAction", { ...ground, variant: "banner", buttonLink: LINK })]),
+    made("CallToAction", { ...ground, variant: "banner", buttonLink: LINK }),
     // A Hero takes no background image: its own picture is hero-overlay.spec.ts's.
     ...(ground === PICTURE
       ? []
@@ -418,8 +423,7 @@ export function buttonsAndMarks(
           }),
         ]),
   ];
-  // Its fields are optional: a required one's red mark falls short on some of these (#3026).
-  const form = made("Form", { fields: [made("FormField", { label: "Name", required: false })] });
+  const form = made("Form", { fields: [made("FormField", { label: "Name", required: true })] });
   /** Two that hold a mark and a button, on a Background of their own, and the buttons beside them. */
   const holding = (lookBackground: string): NodeDoc[] => [
     withProps(list, { lookBackground }),
@@ -447,6 +451,7 @@ export function buttonsAndMarks(
       ),
       few({ lookBackground: "base-200/80" }),
       ...[{ lookBackground: "primary" }, PICTURE].map((ground) => few(ground, faintWhenHovered)),
+      few({ lookBackground: FAINT }, shadedWhenHovered),
       // A Buy button goes by its own Background, whatever its section's is.
       few({}, [pay({ lookBackground: "primary" }), pay({ lookBackground: "accent" })]),
       few({ lookBackground: "primary" }, [pay({ lookBackground: "base-100" })]),

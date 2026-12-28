@@ -1,5 +1,6 @@
 import type { FieldRenderer } from "@webforge/editor-ui";
-import type { NodeDoc, ThemeTokens } from "@webforge/model";
+import { eachNode, type NodeDoc, type ThemeTokens } from "@webforge/model";
+import { type HardToRead, hardToRead, worstOf } from "@webforge/site-check";
 import { colourUseOf, type TextThere, textDownTo, withLook } from "@webforge/site-components";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { fieldTarget } from "../../editor/field-target.js";
@@ -29,6 +30,33 @@ export const textThereIn = (
   });
 
 /**
+ * What's hard to read on a computer by a colour of the last of `nodes`, which run from a section down
+ * to it, by that colour's field (#2980): its own text, or a text in it.
+ */
+export function hardTextsIn(
+  session: Pick<EditorSession, "catalogue">,
+  theme: ThemeTokens,
+  nodes: readonly NodeDoc[],
+  evens: readonly boolean[] = [false],
+): ReadonlyMap<string, HardToRead> {
+  const target = nodes.at(-1);
+  if (target === undefined) return new Map();
+  const facts = placeFacts(session, theme);
+  const above = nodes.slice(0, -1);
+  const found = [...eachNode([target])].flatMap(({ node, ancestors }) => {
+    if ([...ancestors, node].some(({ props }) => props.hidden === true)) return [];
+    // A Heading's own Colour field measures its text where it is, whichever it's in.
+    const says = node === target && session.catalogue()[node.type]?.fields.color !== undefined;
+    return evens.flatMap((even) =>
+      hardToRead(theme, [...above, ...ancestors, node], { ...facts, even }).filter(
+        (each) => each.node === target && !(says && each.how === "behind"),
+      ),
+    );
+  });
+  return new Map(worstOf(found).map((each) => [each.field, each]));
+}
+
+/**
  * The Edit panel's colour fields (1.37, UX-25): the theme's own colours and a contrast warning, for
  * what each colours on the selected element, wherever it is (the page, the shared Header or Footer, a
  * linked copy), as the Edit panel finds it; *Style this ‹kind›…*'s too (3.13a).
@@ -36,8 +64,11 @@ export const textThereIn = (
 export const colourField = ({
   session,
   toOwn,
-}: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> =>
-  colourFieldRenderer({
+}: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> => {
+  /** The last answer, which each of an element's colour fields asks for. */
+  let known: { readonly of: readonly unknown[]; readonly texts: ReturnType<typeof hardTextsIn> };
+  known = { of: [], texts: new Map() };
+  return colourFieldRenderer({
     session,
     toOwn,
     // What this field colours on the selected element, as Site Check asks it (#2945), with its
@@ -60,4 +91,19 @@ export const colourField = ({
       const thereIf = (even: boolean) => textThereIn(session, site.theme, nodes, even);
       return [thereIf(first), ...others.map(thereIf)];
     },
+    hardText: (name) => {
+      const { pageId, nodeId } = session.ui.getState();
+      const site = session.history.document.getState();
+      const of = [site, pageId, nodeId, session.catalogue()];
+      if (!of.every((each, at) => each === known.of[at])) {
+        const target = fieldTarget(site, session.library, pageId, nodeId);
+        const { nodes, evens } =
+          target === undefined
+            ? { nodes: [], evens: [false] }
+            : placed(session, site, pageId, target);
+        known = { of, texts: hardTextsIn(session, site.theme, nodes, evens) };
+      }
+      return known.texts.get(name);
+    },
   });
+};

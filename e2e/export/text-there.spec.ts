@@ -35,77 +35,32 @@ const KINDS = [
 
 /** Those in every theme: see {@link HARD_TO_READ}. */
 const HARD_IN_ALL = [
-  "a Hero on a faint Brand, Reversed",
   "a Hero on a gradient seen through",
   "a Hero on a gradient seen through, Reversed",
-  "a Hero on a shade",
-  "a Hero on a shade, Reversed",
-  "a Hero on a surface",
-  "a Hero on a surface, Reversed",
-  "a faint Brand",
-  "a faint Brand, Reversed",
-  "a faint Brand, Reversed, in secondary/30",
   "a gradient seen through",
   "a gradient seen through, Reversed",
   "a gradient seen through, Reversed, in secondary/30",
   "a gradient seen through, in secondary/30",
-  "a gradient seen through, over a surface",
-  "a gradient seen through, over a surface, Reversed",
-  "a gradient seen through, over a surface, Reversed, in secondary/30",
-  "a gradient seen through, over a surface, in secondary/30",
-  "a see-through shade",
-  "a see-through shade, Reversed",
-  "a see-through shade, Reversed, in secondary/30",
 ];
 
 /**
- * The grounds on which some text can't be read today, in each theme: what #3017
- * puts right, or #2980 warns about. One that
- * isn't here fails, and so does one here that reads. A Hero's are its own, as its overlay is over
- * them where it has no picture.
+ * The grounds on which some text can't be read, in each theme: gradients alone, whose ends are too
+ * far apart for one colour to be read on both, which #2980 warns about. On anything else the text is
+ * worked out so it can (#3017). One that isn't here fails, and so does one here that reads. A Hero's
+ * are its own, as its overlay is over them where it has no picture.
  */
 const HARD_TO_READ: Readonly<Record<string, readonly string[]>> = {
   "text-there-studio": [
-    "a Hero on Brand, Reversed",
-    "a Hero on a faint Brand",
-    "a Hero on a gradient",
-    "a Hero on a gradient, Reversed",
-    "a Hero on a see-through Accent, Reversed",
-    "a Hero on a see-through shade",
-    "a colour off the theme, Reversed",
-    "a colour off the theme, Reversed, in secondary/30",
-    "a see-through shade, in secondary/30",
+    "a gradient seen through, over a surface",
+    "a gradient seen through, over a surface, in secondary/30",
   ],
   "text-there-workshop": [
-    "a Hero on a faint Brand",
     "a Hero on a gradient seen through, over a surface",
-    "a Hero on a gradient seen through, over a surface, Reversed",
     "a Hero on a gradient, Reversed",
-    "a Hero on a see-through Accent",
-    "a Hero on a see-through Accent, Reversed",
-    "a Hero on a see-through shade",
-    "a colour off the theme, Reversed",
-    "a colour off the theme, Reversed, in secondary/30",
-    "a see-through Accent",
-    "a see-through shade, in secondary/30",
-  ],
-  "text-there-darkroom": [
-    "a Hero on Brand",
-    "a Hero on a gradient",
-    "a Hero on a gradient seen through, over a surface, Reversed",
-    "a Hero on a see-through shade, Reversed",
-    "a colour off the theme",
-    "a colour off the theme, in secondary/30",
   ],
   "text-there-atelier": [
-    "a Hero on Brand",
-    "a Hero on a faint Brand",
     "a Hero on a gradient",
-    "a Hero on a gradient seen through, over a surface",
     "a Hero on a gradient seen through, over a surface, Reversed",
-    "a Hero on a see-through shade, Reversed",
-    "a colour off the theme",
-    "a colour off the theme, in secondary/30",
   ],
 };
 
