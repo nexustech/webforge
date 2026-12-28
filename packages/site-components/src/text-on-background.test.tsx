@@ -155,6 +155,10 @@ describe("textOnBackgroundClasses", () => {
     expect(textInside({ lookBackground: "secondary-800/70" }, solid).desktop.rest.text).toBe(
       "neutral-content",
     );
+    // Hovered, from the text the page's surface has, not from the overlay's (#3017).
+    expect(textInside({ lookHoverColor: "secondary-800/70" }, solid).desktop.hovered).toMatchObject(
+      { from: "base-content" },
+    );
   });
 
   it("leaves a faint one to the text around it where that changes as something else is hovered", () => {
@@ -487,7 +491,9 @@ describe("what draws in a colour of the page's own (#2974)", () => {
   it("fades a lesser line anywhere but on a Background the text follows", () => {
     const label = (props: Readonly<Record<string, unknown>>) =>
       drawn([node("Stats", props)]).querySelector(".site-stat span + span")?.className;
-    for (const props of [{}, NEUTRAL, { lookBackground: "base-200" }]) {
+    // A faint one's text is the page's unless that can't be read (#3017), so it's faded as there.
+    const faint = { lookBackground: "primary/20" };
+    for (const props of [{}, NEUTRAL, { lookBackground: "base-200" }, faint]) {
       expect(label(props)).toBe("opacity-80");
     }
     expect(label(BRAND)).toBe("");

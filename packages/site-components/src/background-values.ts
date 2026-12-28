@@ -7,7 +7,6 @@ import {
 } from "@webforge/model";
 import { colorClass } from "./color-class.js";
 import { onAnyDevice } from "./hidden-fields.js";
-import { DEVICES } from "./responsive-classes.js";
 import { COLOUR_FIELDS } from "./text-colour-fields.js";
 
 // What an item's Appearance values say of its colours: its text's, its Background's, its gradient's

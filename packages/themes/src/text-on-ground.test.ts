@@ -124,6 +124,15 @@ describe("the text's colour on a colour the theme has none for (#2974)", () => {
 });
 
 describe("the text's colour on a see-through Background (#3017)", () => {
+  it("keeps the text it has on a gradient nothing reads on, where the theme's is worse", () => {
+    const studio = theme("studio");
+    const ends = { on: "[#ffffff]/90", to: "[#000000]/90", behind: { on: "base-100" } };
+    // A mid grey, better on both ends than any light or dark colour, though short of 4.5:1.
+    const grey = resolveColorRef(studio, "[#767676]", "mark")?.color;
+    expect(grey).toBeDefined();
+    expect(textOnGround(studio, { ...ends, from: "[#767676]" }, "colors")).toEqual(grey);
+  });
+
   const PAGE: Ground = { on: "base-100" };
   const SECTION: Ground = { on: "base-100", surface: "section" };
   const STRIPE: Ground = { on: "base-100", surface: "stripe" };

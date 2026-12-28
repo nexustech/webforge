@@ -8,7 +8,7 @@ import {
   renderNodesToHtml,
   siteLibrary,
 } from "@webforge/site-components";
-import { oklchCss } from "@webforge/themes";
+import { oklchCss, THEME_VALUES_MARKER } from "@webforge/themes";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadClassCatalogue } from "./class-catalogue.js";
 import {
@@ -525,6 +525,21 @@ describe("createStyleCompiler (3.1)", () => {
     expect(await styles.css(options(some))).not.toContain(".skew-x-12");
   });
 
+  it("has the text's colour in a preview's own striped sections (#3017)", async () => {
+    const css = await createStyleCompiler(resources).css(
+      {
+        ...options(["text-(--wf-on-primary-o10--from--base-content--over--section)"], {
+          ...DEFAULT_THEME,
+          sections: { rhythm: "alternating" },
+        }),
+        evenSections: [".canvas-even"],
+      },
+      true,
+    );
+    const values = css.slice(css.indexOf(THEME_VALUES_MARKER));
+    expect(values).toMatch(/\.canvas-even[^{]*\{[^}]*--wf-on-primary-o10/);
+  });
+
   it("keeps a preview's compiler through an export, and an export's through a preview (#671)", async () => {
     const styles = createStyleCompiler(resources);
     await styles.css(options(more), true);
@@ -604,6 +619,8 @@ describe("the text's colour on a Background the theme has none for (#2974)", () 
     // Neutral's own text is light, which couldn't be read there: the theme's dark Text can.
     const text = DEFAULT_THEME.colors["base-content"];
     expect(css).toContain(`--wf-${name}: ${oklchCss(text)};`);
+    // Nor is the overlay's own text colour left on what's round the title.
+    expect(html).not.toContain("text-neutral-content");
     // Over a picture nothing is worked out, and a chosen Text colour wins.
     expect(hero({ image: { mediaId: "shop" } })).not.toContain("--wf-on-");
     expect(hero({ lookColor: "accent" })).not.toContain("text-(--wf-on-");

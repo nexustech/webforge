@@ -795,6 +795,34 @@ describe("text on a colour someone chose (#2980)", () => {
     expect(rows([section({ ...white, lookHoverColor: "[#222222]" }, text("one"))])).toEqual([]);
   });
 
+  it("measures it on the stripe a section is on, where that shows through (#3017)", () => {
+    const theme = {
+      ...studio,
+      sections: { rhythm: "alternating" as const },
+      colors: { ...studio.colors, "base-200": { l: 0.2, c: 0, h: 0 } },
+    };
+    const own = {
+      lookBackground: "[#000000]",
+      lookColor: "[#ffffff]",
+      lookHoverColor: "primary/10",
+    };
+    const faint = (id: string) =>
+      testNode("Section", `${id}-section`, { content: [text(id, own)] });
+    // White, hovered: lost on the page's own white, and read on the second section's dark stripe.
+    expect(rows([faint("one"), faint("two")], theme).map(({ place }) => place)).toEqual([
+      expect.objectContaining({ nodeId: "one" }),
+    ]);
+  });
+
+  it("suggests a theme colour that reads on a whole gradient, where one does", () => {
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    const pale = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };
+    const suggested = (props: Readonly<Record<string, unknown>>) =>
+      rows([section(white, text("one", props))]).map(({ values }) => values?.suggested);
+    expect(suggested(pale)).toEqual(["base-content"]);
+    expect(suggested(FAR_APART)).toEqual([undefined]);
+  });
+
   it("says once of a section that its Text colour can't be read in its boxes", () => {
     const item = (id: string) =>
       testNode("AccordionItem", id, { title: "When?", text: "<p>Now.</p>" });

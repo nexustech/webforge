@@ -603,6 +603,47 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(screen.queryByText(/Hard to read/)).toBeNull();
   });
 
+  it("measures a see-through Background's text in each place of a shared section (#3017, #2980)", () => {
+    const says = (name: string, props: Readonly<Record<string, unknown>>, about: NodeDoc[]) => {
+      const site = siteWith([copy("a")], about, "alternating");
+      // Dark stripes: the page's dark text reads on the page, and white on them.
+      site.theme.colors["base-200"] = hexToOklch("#111111");
+      const heading = { type: "Heading", props: { id: "heading", text: "Hours", ...props } };
+      const section = { type: "Section", props: { id: "shared", content: [heading] } };
+      site.sharedSections[HOURS] = { id: HOURS, name: "Hours", section };
+      const session = sessionWith(site);
+      session.select(copiedNodeId("a", "heading"));
+      const Field = colourField({ session, toOwn: undefined });
+      render(
+        <Field
+          id="field"
+          labelId="label"
+          name={name}
+          field={FIELD}
+          value={props[name] ?? "default"}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+      const said = screen.queryByText(/hard to read/i)?.textContent;
+      cleanup();
+      return said;
+    };
+    const everywhere = [spacer, copy("b")];
+    // *Text* is another colour on the stripe, where it's measured as that one.
+    expect(says("lookColor", { lookBackground: "primary/10" }, everywhere)).toBeUndefined();
+    // Black, hovered: read on the page, and lost on About's stripe.
+    const black = {
+      lookBackground: "[#ffffff]",
+      lookColor: "[#000000]",
+      lookHoverColor: "primary/10",
+    };
+    expect(says("lookHoverColor", black, [])).toBeUndefined();
+    expect(says("lookHoverColor", black, everywhere)).toMatch(/with the pointer on it/);
+  });
+
   it("suggests no shade that can't be read in another of its places (#3026)", () => {
     const site = siteWith([copy("a")], [spacer, copy("b")], "alternating");
     // Hardest to read on the page's white. A darker grey would read there, but not on the stripe.
@@ -698,6 +739,8 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     };
     expect(says("lookGradientTo", FAR_APART)).toMatch(/^The text is hard to read on one end/);
     expect(says("lookGradientFrom", FAR_APART)).toBeUndefined();
+    // Nothing for text that isn't published.
+    expect(says("lookGradientTo", FAR_APART, { hidden: true })).toBeUndefined();
     const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
     expect(says("lookBackground", white)).toBeUndefined();
     expect(says("lookHoverColor", { ...white, lookHoverColor: "[#eeeeee]" })).toMatch(

@@ -104,7 +104,14 @@ describe("textsByColour (#2980)", () => {
     const title = { ...GRADIENT, title: "Fresh", text: "" };
     expect(decided(section(title, "TextSection"))).toHaveLength(1);
     expect(decided(section({ ...title, lookTitleColor: "accent" }, "TextSection"))).toEqual([]);
-    // A Hero's small line, in a layout that has it and one that doesn't.
+    // A Hero's words about its sign-up, which are kept while it shows its buttons instead.
+    const hero = (under: string) =>
+      decided(
+        section({ ...GRADIENT, title: "", text: "", consent: "We write weekly", under }, "Hero"),
+      );
+    expect(hero("signup")).toHaveLength(1);
+    expect(hero("buttons")).toEqual([]);
+    // Straight on the section, and in a card.
     const card = (variant: string) =>
       decided(
         section({ ...GRADIENT, variant, title: "", text: "" }, "Features"),
