@@ -154,7 +154,7 @@ test.describe(() => {
           testNode("Accordion", "accordion", {
             oneOpen: true,
             openFirst: "first",
-            items: ["Allergies", "Delivery"].map((title, index) =>
+            items: ["Allergies", "Delivery", "Collection", "Payment"].map((title, index) =>
               testNode("AccordionItem", `a${index}`, { title, text: "<p>Ask us.</p>" }),
             ),
           }),
@@ -168,13 +168,30 @@ test.describe(() => {
     // of the same set.
     const accordion = canvas().locator(".site-accordion-item");
     const shown = () => openIn(accordion);
-    await expect.poll(shown).toEqual(["Allergies open", "Delivery"]);
+    const start = ["Allergies open", "Delivery", "Collection", "Payment"];
+    await expect.poll(shown).toEqual(start);
     await drag(page, accordion.first().locator("summary"), () => below(accordion.last(), -3), 0.8);
-    await expect.poll(shown).toEqual(["Delivery open", "Allergies"]);
+    const moved = ["Delivery open", "Collection", "Payment", "Allergies"];
+    await expect.poll(shown).toEqual(moved);
     await page.keyboard.press("ControlOrMeta+z");
-    await expect.poll(shown).toEqual(["Allergies open", "Delivery"]);
+    await expect.poll(shown).toEqual(start);
     await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect.poll(shown).toEqual(["Delivery open", "Allergies"]);
+    await expect.poll(shown).toEqual(moved);
+  });
+
+  test("keeps an Accordion's first item open as two others are deleted at once", async () => {
+    const accordion = canvas().locator(".site-accordion-item");
+    const heading = (title: string) => accordion.locator("summary").filter({ hasText: title });
+    await expect.poll(() => openIn(accordion)).toHaveLength(4);
+    await clickOnCanvas(heading("Collection"));
+    await clickOnCanvas(heading("Payment"), { modifiers: ["ControlOrMeta"] });
+    await expect(panel().getByText("2 elements selected")).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect.poll(() => openIn(accordion)).toEqual(["Allergies open", "Delivery"]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect
+      .poll(() => openIn(accordion))
+      .toEqual(["Allergies open", "Delivery", "Collection", "Payment"]);
   });
 });
 
@@ -218,12 +235,15 @@ test.describe(() => {
 
     await setting("Icon").selectOption("plus");
     await expect(items().first().locator("summary svg").first()).toBeVisible();
+    await setting("Numbered questions").click();
+    await expect.poll(numbers).toEqual(["1, visible", "2, visible", "3, visible"]);
     await setting("Question open at first").selectOption("first");
     await expect.poll(open).toEqual(["Open on Sunday? open", "Any parking?", "Do you deliver?"]);
 
     await editor(page).left.getByRole("tab", { name: "Undo History", exact: true }).click();
     await expect(editor(page).undoSteps).toHaveText([
       "Changed FAQ question open at first",
+      "Changed FAQ numbered questions",
       "Changed FAQ icon",
       "Changed FAQ question style",
       "Changed FAQ title place",

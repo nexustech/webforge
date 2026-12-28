@@ -215,6 +215,27 @@ describe("Apply Look to Every… (2.27, ST-4)", () => {
     expect(session.history.document.getState()).toEqual(before);
   });
 
+  it("gives a hover's speed with the effect it needs, one left to the theme's look included", async () => {
+    // The effect is the source's own, or the theme's for every Button, which "plain" turns off.
+    for (const [own, looks] of [
+      [{ hover: "lift" }, undefined],
+      [{}, { Button: { hover: "lift" } }],
+    ] as const) {
+      const { session, home, props } = setUp((site) => {
+        site.theme.looks = looks;
+        const find = (id: string) =>
+          findNode(site.pages[site.homePageId]?.doc.content ?? [], (node) => node.props.id === id);
+        Object.assign(find("styled")?.props ?? {}, own, { hoverSpeed: "slow" });
+        Object.assign(find("plain")?.props ?? {}, { hover: "none" });
+      });
+
+      expect(await applyLookToAll(session, "page", siteWideForTest(), () => undefined)).toBe(true);
+
+      expect(props(home, "plain")?.hover).toBe(own.hover);
+      expect(props(home, "plain")?.hoverSpeed).toBe("slow");
+    }
+  });
+
   it("copies a gradient and borders on one side, as the dialog sets them (3.13b)", async () => {
     const deeper = {
       lookGradientDirection: "toRight",

@@ -42,11 +42,22 @@ const AROUND = {
 };
 const LINES = { questionStyle: "lines", numbered: true, icon: "plus" };
 
+/** Two columns whose rows are both full: every question published. */
+const FOUR = section("Faq", "Four in columns", {
+  ...LINES,
+  variant: "columns",
+  contentWidth: "wide",
+  items: QUESTIONS.map((question, index) =>
+    testNode("FaqItem", `four-${index}`, { question, answer: "<p>Yes, every week.</p>" }),
+  ),
+});
+
 const CONTENT: readonly NodeDoc[] = [
   section("Faq", "Boxes", { numbered: true }),
   section("Faq", "Icon before", { iconSide: "before" }),
   section("Faq", "Lines", { ...LINES, ...AROUND }),
   section("Faq", "Columns", { ...LINES, variant: "columns", contentWidth: "wide" }),
+  FOUR,
   section("Faq", "Answers", { ...LINES, variant: "open" }),
   section("Faq", BESIDE, { ...LINES, ...AROUND, titlePlace: "beside", contentWidth: "wide" }),
   section("Faq", "Reversed", { ...LINES, ...AROUND, colors: "inverse" }),

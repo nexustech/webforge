@@ -130,6 +130,8 @@ for (const [width, columns] of [
     expect(await bordersOf("Lines")).toEqual([top, rest, rest]);
     expect(await bordersOf("Answers")).toEqual([top, rest, rest]);
     expect(await bordersOf("Columns")).toEqual([top, columns === 2 ? top : rest, rest]);
+    const four = await bordersOf("Four in columns");
+    expect(four).toEqual([top, columns === 2 ? top : rest, rest, rest]);
 
     // Nothing on the page is wider than the window, a long word included.
     expect(
@@ -182,7 +184,7 @@ for (const [width, beside] of [
 
 test("passes axe with every option on", async ({ page }) => {
   await openSite(page, FAQ_SITE, "index.html");
-  await expect(page.locator(".site-faq")).toHaveCount(8);
+  await expect(page.locator(".site-faq")).toHaveCount(9);
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations).toEqual([]);
 });

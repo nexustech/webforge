@@ -64,6 +64,24 @@ describe("the first item shown on the canvas (#1542)", { timeout: 15_000 }, () =
     expect(open()).toEqual(["a false", "b false", "c true"]);
   });
 
+  it("is never one being deleted, with another or alone", async () => {
+    await load(page(question("a"), question("b"), question("c"), question("d")));
+    const opened: string[] = [];
+    const note = (records: readonly MutationRecord[]) => {
+      for (const { target } of records) {
+        if (target instanceof HTMLDetailsElement && target.open)
+          opened.push(target.textContent ?? "");
+      }
+    };
+    const observer = new MutationObserver(note);
+    observer.observe(element, { subtree: true, attributes: true, attributeFilter: ["open"] });
+    await load(page(question("a"), question("b")));
+    note(observer.takeRecords());
+    observer.disconnect();
+    expect(opened).toEqual([]);
+    expect(open()).toEqual(["a true", "b false"]);
+  });
+
   it("stays closed once it's closed by hand, while it's still the first", async () => {
     await load(page(question("a"), question("b")));
     const [first] = details();

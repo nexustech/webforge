@@ -330,7 +330,9 @@ export type EmptyPage = { readonly shown: () => boolean; readonly add: () => voi
 function TellFirst({ id, children }: { readonly id: string; readonly children: ReactNode }) {
   const first = usePuckState((state) => {
     const at = state.getSelectorForId(id);
-    if (at === undefined) return false;
+    // One being deleted with others is still in Puck's index for a moment, at -1: told it was the
+    // first, it would open, and an Accordion with one open at a time would close the real first.
+    if (at === undefined || at.index < 0) return false;
     const isShownAt = (index: number) =>
       state.getItemBySelector({ zone: at.zone, index })?.props.hidden !== true;
     for (let index = 0; index < at.index; index += 1) if (isShownAt(index)) return false;

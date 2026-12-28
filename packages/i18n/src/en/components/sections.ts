@@ -90,7 +90,7 @@ export const sections = {
     "Too narrow for a title beside the questions: set Content width to Wide or Full first.",
   "field.faqButtonLine": "Line over the button",
   "field.faqButtonLine.help": "A few words under the questions, such as Still have a question?",
-  "field.faqButton.help": "Shown under the questions once it has text.",
+  "field.faqButton.help": "Shown once it has text and a link.",
   "field.question": "Question",
   "field.answer": "Answer",
   "starter.heroTitle": "Fresh ideas, made by hand",

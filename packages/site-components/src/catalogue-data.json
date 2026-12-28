@@ -4662,7 +4662,7 @@
         "buttonLabel": {
           "kind": "text",
           "label": "Button text",
-          "help": "Shown under the questions once it has text."
+          "help": "Shown once it has text and a link."
         },
         "buttonLink": {
           "kind": "link",
