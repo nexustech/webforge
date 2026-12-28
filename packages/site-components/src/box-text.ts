@@ -1,6 +1,13 @@
+import { isFaint, parseColorRef, type TextOn } from "@webforge/model";
 import { createContext, createElement, type ReactNode, use } from "react";
 import { byDevices } from "./appearance.js";
-import { PAGE_TEXT, type TextAround, type TextsAround, textInside } from "./text-around.js";
+import {
+  isSurface,
+  PAGE_TEXT,
+  type TextAround,
+  type TextsAround,
+  textInside,
+} from "./text-around.js";
 
 // The colour of the text around something (#2965, #2974), for what can't just inherit it. A box (a
 // card, a question, a form's field, a recommended plan) is filled with one of the page's surfaces
@@ -107,9 +114,26 @@ export function useBox(): (classes: string) => string {
  * ```
  */
 export function useFaded(): (classes?: string) => string {
-  const fade = useByText(({ colour }) => (colour === "background" ? "" : "opacity-80"));
+  const fade = useByText(({ colour, rest }) =>
+    colour !== "background" || isTint(rest) ? "opacity-80" : "",
+  );
   return (classes = "") => [classes, fade].filter((each) => each !== "").join(" ");
 }
+
+/**
+ * Whether a text is on a faint colour over the page's own, where it's the page's colour unless that
+ * can't be read (#3017): a lesser line there is as faded as on the page.
+ */
+const isTint = ({ on, from, behind }: TextOn): boolean => {
+  const colour = parseColorRef(on);
+  return (
+    from === "base-content" &&
+    colour !== undefined &&
+    isFaint(colour) &&
+    typeof behind === "object" &&
+    isSurface(behind)
+  );
+};
 
 /**
  * The classes `classesFor` gives on each device by the text around it, for what doesn't take that

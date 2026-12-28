@@ -4,8 +4,10 @@ import {
   COLOR_ROLES,
   DEFAULT_THEME,
   type FontRef,
+  type Ground,
   INVERSE_THEME,
   LINKS_AS_TEXT_CLASS,
+  labelledText,
   type Oklch,
   ON_GROUND_CLASS,
   ONE_PLAN_CLASS,
@@ -28,7 +30,7 @@ import {
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
 import { isStriped } from "./ground-colours.js";
-import { textOnGround } from "./text-on-ground.js";
+import { inEvenSection, labelOnGround, textOnGround } from "./text-on-ground.js";
 
 /** Each corner token in CSS, as daisyUI's own themes use them. */
 const RADIUS: Readonly<Record<ThemeTokens["radius"]["box"], string>> = {
@@ -365,19 +367,45 @@ const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
 
 /**
  * The text's colour on each Background of `textsOn` (`textOnName`), as the variables their classes
- * read (#2974). A name is made of colours only, so it goes into a variable's as it is; one with a
- * colour the theme lacks is left out.
+ * read (#2974), and the labels that read on it (`labelOnName`). A name is made of colours only, so it
+ * goes into a variable's as it is; one with a colour the theme lacks is left out.
  */
 const textOnValues = (
   tokens: ThemeTokens,
   palette: "colors" | "inverse",
   textsOn: readonly string[],
+  inPlace: (ground: Ground) => Ground = (ground) => ground,
 ) =>
   textsOn.flatMap((name) => {
-    const grounds = parseTextOn(name);
-    const color = grounds === undefined ? undefined : textOnGround(tokens, grounds, palette);
+    const text = labelledText(name);
+    const ground = parseTextOn(text ?? name);
+    if (ground === undefined) return [];
+    const colourOn = text === undefined ? textOnGround : labelOnGround;
+    const color = colourOn(tokens, inPlace(ground), palette);
     return color === undefined ? [] : [`  ${textOnVariable(name)}: ${oklchCss(color)};`];
   });
+
+/**
+ * {@link textOnValues} again in the sections the theme stripes (#3017), for the names that say a
+ * section's own colour shows through: under the same selectors as the stripe, so the two can't
+ * disagree, wherever a section is moved.
+ */
+function stripedTextRules(
+  tokens: ThemeTokens,
+  selectors: readonly string[],
+  textsOn: readonly string[],
+): string[] {
+  if (!isStriped(tokens)) return [];
+  const values = textOnValues(
+    tokens,
+    "colors",
+    textsOn.filter((name) => /--section$/.test(name)),
+    inEvenSection,
+  );
+  return values.length === 0
+    ? []
+    : evenSectionRules(selectors, "", values.map((each) => each.trim()).join("\n    "));
+}
 
 /**
  * What a palette declares besides its roles and its links' colour: the shades, own colours and the
@@ -1007,6 +1035,7 @@ export type ThemeCssOptions = {
  */
 export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): string {
   const textsOn = options.textsOn ?? [];
+  const evenSections = [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])];
   const inverse = inverseColors(tokens);
   const themes = [
     daisyTheme(tokens, tokens.preset, tokens.colors, { default: true, scheme: tokens.scheme }),
@@ -1075,7 +1104,8 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),
     "}",
-    ...styleRules(tokens, [PAGE_EVEN_SECTIONS, ...(options.evenSections ?? [])]),
+    ...styleRules(tokens, evenSections),
+    ...stripedTextRules(tokens, evenSections, textsOn),
   ].join("\n");
 }
 
@@ -1153,10 +1183,13 @@ export const THEME_VALUES_MARKER = "/* The theme's values (Webforge preview) */"
  * CSS to follow the shape's compiled stylesheet (3.2): the page's theme, then the inverse one, each
  * under its own selectors, so a change of colour or scale needs no new compile. Outside any layer,
  * after the stylesheet, so it wins over the shape's own values (daisyUI's themes and Tailwind's
- * `@theme` are in layers). With the text's colour on each Background of `textsOn`, as
- * {@link ThemeCssOptions} has them.
+ * `@theme` are in layers). With the text's colour on each Background of `textsOn`, in the places
+ * `evenSections` says too, as {@link ThemeCssOptions} has them.
  */
-export function themeValuesCss(tokens: ThemeTokens, textsOn: readonly string[]): string {
+export function themeValuesCss(
+  tokens: ThemeTokens,
+  { textsOn = [], evenSections = [] }: Pick<ThemeCssOptions, "textsOn" | "evenSections">,
+): string {
   const inverse = inverseColors(tokens);
   return [
     THEME_VALUES_MARKER,
@@ -1178,5 +1211,6 @@ export function themeValuesCss(tokens: ThemeTokens, textsOn: readonly string[]):
     `.${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),
     "}",
+    ...stripedTextRules(tokens, [PAGE_EVEN_SECTIONS, ...evenSections], textsOn),
   ].join("\n");
 }

@@ -1,17 +1,9 @@
 import type { FieldRenderer } from "@webforge/editor-ui";
-import {
-  type ElementPlace,
-  type NodeDoc,
-  nodesDownTo,
-  type PageId,
-  type SiteDoc,
-  type ThemeTokens,
-} from "@webforge/model";
-import { evenPlaces } from "@webforge/site-check";
+import type { NodeDoc, ThemeTokens } from "@webforge/model";
 import { colourUseOf, type TextThere, textDownTo, withLook } from "@webforge/site-components";
-import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { EditorSession } from "../../editor/editor-session.js";
-import { type FieldTarget, fieldTarget } from "../../editor/field-target.js";
+import { fieldTarget } from "../../editor/field-target.js";
+import { placed, placeFacts } from "../../editor/where-placed.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { colourFieldRenderer } from "./ColourField.js";
 
@@ -28,20 +20,13 @@ export const textThereIn = (
   even = false,
 ): TextThere =>
   textDownTo(nodes, {
-    componentOf: (type) => session.catalogue()[type],
+    ...placeFacts(session, theme),
     valuesOf: (node) => {
       const values = withLook(node.props, node.type, theme.looks);
       return node === nodes.at(-1) ? { ...values, lookColor: undefined, color: undefined } : values;
     },
     even,
   });
-
-/**
- * Where `target` is kept: the Header or Footer, a shared section, a Blog's design, or the page shown
- * (#670).
- */
-const placeOf = (target: FieldTarget, pageId: PageId): ElementPlace =>
-  target.region ?? target.inCopy?.shared.id ?? target.design?.collection ?? pageId;
 
 /**
  * The Edit panel's colour fields (1.37, UX-25): the theme's own colours and a contrast warning, for
@@ -51,23 +36,8 @@ const placeOf = (target: FieldTarget, pageId: PageId): ElementPlace =>
 export const colourField = ({
   session,
   toOwn,
-}: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> => {
-  /** Where the document as it is has its sections, which each colour field asks as it's drawn. */
-  let known:
-    | {
-        readonly site: SiteDoc;
-        readonly catalogue: Catalogue;
-        readonly evens: ReturnType<typeof evenPlaces>;
-      }
-    | undefined;
-  const evensIn = (site: SiteDoc) => {
-    const catalogue = session.catalogue();
-    if (known?.site !== site || known.catalogue !== catalogue) {
-      known = { site, catalogue, evens: evenPlaces({ site, catalogue }) };
-    }
-    return known.evens;
-  };
-  return colourFieldRenderer({
+}: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> =>
+  colourFieldRenderer({
     session,
     toOwn,
     // What this field colours on the selected element, as Site Check asks it (#2945), with its
@@ -85,11 +55,9 @@ export const colourField = ({
       const site = session.history.document.getState();
       const target = fieldTarget(site, session.library, pageId, nodeId);
       if (target === undefined) return [textThereIn(session, site.theme, [])];
-      const nodes = nodesDownTo(site, placeOf(target, pageId), target.node.props.id);
-      // In each place a shared section or a design is, as Site Check measures it.
-      const [first, ...others] = evensIn(site)(nodes[0]);
+      const { nodes, evens } = placed(session, site, pageId, target);
+      const [first, ...others] = evens;
       const thereIf = (even: boolean) => textThereIn(session, site.theme, nodes, even);
       return [thereIf(first), ...others.map(thereIf)];
     },
   });
-};

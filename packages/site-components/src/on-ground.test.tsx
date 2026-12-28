@@ -113,8 +113,9 @@ describe("a button and a mark straight on a section", () => {
   it("do on a see-through one, where Brand fails long before the text does", () => {
     const page = section({ lookBackground: "primary/10" }, button(), list());
     expect(ground(page).slice(1)).toEqual([
-      "[--wf-ink:var(--color-base-content)]",
-      "[--wf-paper:var(--color-base-100)]",
+      "[--wf-ink:var(--wf-on-primary-o10--from--base-content--over--base-100)]",
+      // What reads on that, which only the theme knows (#3017).
+      "[--wf-paper:var(--wf-label-on-primary-o10--from--base-content--over--base-100)]",
     ]);
     expect(icon(page)).toEqual(["print:text-primary"]);
   });
@@ -174,7 +175,7 @@ describe("a button and a mark straight on a section", () => {
     const labelOver = (behind: Props, lookBackground = "base-200/20") =>
       ground(section(behind, node("Form", { lookBackground })), "button.btn")[2];
     expect(labelOver({ lookBackground: "primary-300" })).toBe(
-      "[--wf-paper:var(--wf-color-primary-300)]",
+      "[--wf-paper:var(--wf-label-on-base-200-o20--over--primary-300)]",
     );
     expect(
       labelOver({
@@ -182,7 +183,7 @@ describe("a button and a mark straight on a section", () => {
         lookGradientFrom: "primary-200",
         lookGradientTo: "accent-200",
       }),
-    ).toBe("[--wf-paper:var(--wf-color-primary-200)]");
+    ).toBe("[--wf-paper:var(--wf-label-on-base-200-o20--over--primary-200--accent-200)]");
     expect(labelOver({ ...BRAND, lookColor: "[#ffffff]" })).toBe(
       "[--wf-paper:var(--color-primary)]",
     );
@@ -194,7 +195,7 @@ describe("a button and a mark straight on a section", () => {
       const around = onEveryDevice({
         colour: "background",
         chosen: false,
-        under: "base-content",
+        under: { rest: "base-content", hovered: "base-content" },
         rest: texts,
         hovered: texts,
       });
@@ -246,10 +247,11 @@ describe("a button and a mark straight on a section", () => {
       }
       // A Reversed section's own shows the page, in its own colours, through it.
       const reversed = section({ colors: "inverse", lookBackground: surface }, button(), list());
+      const name = surface.replace("/", "-o");
       expect(ground(reversed), surface).toEqual([
         ON_GROUND_CLASS,
-        "[--wf-ink:var(--color-base-content)]",
-        "[--wf-paper:var(--color-base-100)]",
+        `[--wf-ink:var(--wf-on-${name}--from--base-content--over--other)]`,
+        `[--wf-paper:var(--wf-label-on-${name}--from--base-content--over--other)]`,
       ]);
       expect(icon(reversed), surface).toEqual(["print:text-primary"]);
     }

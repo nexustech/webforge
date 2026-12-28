@@ -181,7 +181,13 @@ export function EditPanelHost({
       styleAction={styleAction}
       advancedFooter={
         itemCss === undefined ? undefined : (
-          <ItemCss session={session} node={node} component={component} services={itemCss} />
+          <ItemCss
+            session={session}
+            node={node}
+            target={target}
+            component={component}
+            services={itemCss}
+          />
         )
       }
     />

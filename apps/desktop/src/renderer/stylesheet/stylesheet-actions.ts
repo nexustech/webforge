@@ -1,11 +1,13 @@
 import { refusal, t } from "@webforge/i18n";
 import { anchorFrom, type NodeAdvanced, type SiteDoc, siteToSnapshot } from "@webforge/model";
-import { itemClassGroups, TEXT_GROUND_FIELDS } from "@webforge/site-components";
+import { itemClassGroups, TEXT_GROUND_FIELDS, textDownTo } from "@webforge/site-components";
+import { textItHas } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
 import { classNames, groupsDrawn, type ItemCssApi, imageSizes } from "../editor/item-css.js";
 import { elementName } from "../editor/labels.js";
 import { classesOfHtml, siteSelectors } from "../editor/site-css.js";
+import { placed, placeFacts } from "../editor/where-placed.js";
 
 /** Typing in the stylesheet merges into one undo step until a pause (CT-8). */
 const TYPING_KEY = "site-css";
@@ -13,7 +15,7 @@ const TYPING_KEY = "site-css";
 /** The session's parts the stylesheet's actions use. */
 export type StylesheetSession = Pick<
   EditorSession,
-  "history" | "ui" | "library" | "edit" | "codeWritten"
+  "history" | "ui" | "library" | "catalogue" | "edit" | "codeWritten"
 >;
 
 /** The stylesheet as `site` has it. */
@@ -181,6 +183,24 @@ async function coloursMove(
   return { classes: [...now.root].filter((name) => !then.root.has(name)) };
 }
 
+/**
+ * What a rule has in place of class `name` (#3017): the same, but for a text's colour on a
+ * see-through Background, which is a name for the ground it's on now. Where the theme gives it the
+ * colour it has anyway, the rule says that one, or nothing for the colour of the text around it.
+ */
+function movedClass(
+  name: string,
+  theme: SiteDoc["theme"],
+  palette: "colors" | "inverse",
+  evens: readonly boolean[],
+): readonly string[] {
+  const [, before = "", text = ""] = /^(.*)text-\(--wf-(on-[\w-]+)\)!$/.exec(name) ?? [];
+  // The name says the right colour in each place of a shared section; a role only where it's one.
+  const [has, ...others] = new Set(evens.map((even) => textItHas(theme, text, palette, even)));
+  if (has === undefined || others.length > 0) return [name];
+  return has === "around" ? [] : [`${before}text-${has}!`];
+}
+
 /** What *Move this look to CSS* did. */
 export type Moved =
   | {
@@ -207,7 +227,13 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   if (target === undefined) return { refused: t("stylesheet.target.none") };
   const { pageId } = session.ui.getState();
   const site = session.history.document.getState();
-  const all = itemClassGroups(target.node.props);
+  const { nodes, evens } = placed(session, site, pageId, target);
+  const facts = placeFacts(session, site.theme);
+  const all = itemClassGroups(nodes, {
+    ...facts,
+    // Its own settings are what moves, not its kind's look.
+    valuesOf: (node) => (node === nodes.at(-1) ? node.props : facts.valuesOf(node)),
+  });
   if (all.length === 0) return { refused: refusal("stylesheet.move.nothing") };
   /** An item as the export of `drawn` writes it, or undefined when it can't be drawn. */
   const draw = async (drawn: SiteDoc, nodeId: string) => {
@@ -241,11 +267,14 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
         : refusal("stylesheet.move.inside"),
     };
   }
+  const { palette } = textDownTo(nodes, facts);
   const classes = [
-    ...new Set([
-      ...movable.flatMap((group) => classNames(group.classes)),
-      ...(move === "stay" ? [] : move.classes),
-    ]),
+    ...new Set(
+      [
+        ...movable.flatMap((group) => classNames(group.classes)),
+        ...(move === "stay" ? [] : move.classes),
+      ].flatMap((name) => movedClass(name, site.theme, palette, evens)),
+    ),
   ];
   const compiled = await api.classCss(site.theme, classes);
   if (compiled.status === "failed") return { refused: t("stylesheet.move.failed") };

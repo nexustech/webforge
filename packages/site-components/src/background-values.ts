@@ -96,16 +96,3 @@ export function gradientEndsOn(
     (name) => refOn(values[name], device) ?? GRADIENT_END_DEFAULTS[name],
   );
 }
-
-/**
- * The colours the Appearance group fills an item with on each device, smallest first, as colour
- * refs (HH-2): a gradient's two ends where it draws one (each its default without its own), else
- * its Background; none on a device where it leaves the item's own. A Header joined to a section
- * sits on them.
- */
-export function backgroundColoursOf(values: AppearanceValues): readonly (readonly string[])[] {
-  return DEVICES.map((device) => {
-    const background = backgroundColourOn(values, device);
-    return gradientEndsOn(values, device) ?? (background === undefined ? [] : [background]);
-  });
-}

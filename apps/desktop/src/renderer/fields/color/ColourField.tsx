@@ -42,7 +42,6 @@ import {
   AA_LARGE,
   contrastNeeded,
   contrastOn,
-  hardestBehind,
   hexOf,
   hexToOklch,
   nearestReadable,
@@ -334,15 +333,16 @@ export function ColourField({
 
   // On what the text is drawn on, in those colours (#670); none over a picture.
   const places = there();
-  // Its places differ only in what's behind it.
-  const [{ rest: text, palette }] = places;
+  const [{ palette }] = places;
   const drawnAs = name !== undefined && isGroundField(name) ? "ground" : "mark";
   const shown =
     ref === undefined ? undefined : resolveColorRef(theme, formatColorRef(ref), drawnAs, palette);
   // Measured as it's drawn there, though the swatch shows the theme's text colour.
-  const drawn = value === "default" ? resolveTextColour(theme, text.text, palette) : shown;
-  const seen = places.map((each) => seenBehind(theme, each.rest, each.palette));
-  const behind = drawn === undefined ? undefined : hardestOf(seen, drawn);
+  const inPlaces = places.map((each) => ({
+    behind: seenBehind(theme, each.rest, each.palette),
+    drawn: value === "default" ? resolveTextColour(theme, each.rest, each.palette) : shown,
+  }));
+  const { behind, drawn } = hardestOf(inPlaces) ?? {};
   // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
   const use = name === undefined ? undefined : colourUse(name);
   // On a gradient, on the end where it's hardest to read (CT-13).
@@ -376,8 +376,9 @@ export function ColourField({
     warning === undefined || hex === undefined || behind === undefined
       ? undefined
       : nearestReadable(hexToOklch(hex), (shade) => {
-          const under = hardestOf(seen, { color: shade, opacity: shown?.opacity });
-          return under !== undefined && contrastOn(under, shade, shown?.opacity) >= needed;
+          const as = { color: shade, opacity: shown?.opacity };
+          const worst = hardestOf(inPlaces.map((each) => ({ ...each, drawn: as })));
+          return worst !== undefined && contrastOn(worst.behind, shade, as.opacity) >= needed;
         });
   const readableHex = readable === undefined ? undefined : hexOf(readable);
   const darker = readable !== undefined && hex !== undefined && readable.l < hexToOklch(hex).l;
@@ -548,14 +549,21 @@ export function ColourField({
 const onPage = () =>
   [textDownTo([], { componentOf: () => undefined, valuesOf: (node) => node.props })] as const;
 
-/** The one of `places` where what's `drawn` is hardest to read; none where one can't be known. */
-function hardestOf(
-  places: readonly (SeenBehind | undefined)[],
-  drawn: { readonly color: Oklch; readonly opacity?: number | undefined },
-): SeenBehind | undefined {
-  const [first, ...others] = places.flatMap((each) => each ?? []);
-  if (first === undefined || others.length + 1 < places.length) return undefined;
-  return hardestBehind([first, ...others], drawn.color, drawn.opacity);
+/** What's drawn in one place, and what's behind it there: neither where it can't be known. */
+type InPlace = {
+  readonly behind: SeenBehind | undefined;
+  readonly drawn: { readonly color: Oklch; readonly opacity?: number | undefined } | undefined;
+};
+
+/** The one of `places` where what's drawn is hardest to read; none where one can't be known. */
+function hardestOf(places: readonly InPlace[]) {
+  const known = places.flatMap(({ behind, drawn }) =>
+    behind === undefined || drawn === undefined
+      ? []
+      : [{ behind, drawn, ratio: contrastOn(behind, drawn.color, drawn.opacity) }],
+  );
+  if (known.length < places.length) return undefined;
+  return known.sort((one, other) => one.ratio - other.ratio)[0];
 }
 
 /** What a field colours by its name alone, for a kind that isn't known. */

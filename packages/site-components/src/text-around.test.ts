@@ -46,8 +46,9 @@ describe("textDownTo", () => {
     expect(down([section({ lookBackground: "own-sky" }), text()]).rest.text).toBe("on-own-sky");
     // All that shows through a faint one.
     expect(down([section(BRAND), text({ lookBackground: "accent/20" })]).rest).toEqual({
-      text: "primary-content",
+      text: "on-accent-o20--from--primary-content--over--primary",
       on: "accent/20",
+      from: "primary-content",
       behind: { on: "primary" },
       by: "background",
     });
@@ -82,18 +83,28 @@ describe("textDownTo", () => {
       down([
         node("Hero", { variant: "background", overlay: "60", overlayColor: "neutral", ...props }),
       ]).rest;
-    expect(hero({})).toEqual({
-      text: "neutral-content",
+    // Neutral over Neutral is Neutral.
+    expect(hero({})).toEqual({ text: "neutral-content", on: "neutral", by: "picture" });
+    // All that's seen is known, so the theme sees to the text (#3017).
+    expect(hero(BRAND)).toEqual({
+      text: "on-neutral-o60--from--neutral-content--over--primary",
       on: "neutral/60",
-      behind: { on: "neutral" },
+      from: "neutral-content",
+      behind: { on: "primary" },
       by: "picture",
     });
-    expect(hero(BRAND)).toMatchObject({ on: "neutral/60", behind: { on: "primary" } });
-    expect(hero({ ...BRAND, overlay: "0" })).toMatchObject({ on: "primary" });
+    expect(hero({ ...BRAND, overlay: "0" })).toMatchObject({
+      text: "on-primary--from--neutral-content",
+      on: "primary",
+    });
+    expect(hero({ overlayColor: "base" })).toMatchObject({ text: "base-content" });
+    // A chosen Text colour wins, and so does the overlay's text once there's a picture.
+    expect(hero({ ...BRAND, lookColor: "accent" }).text).toBe("accent");
+    expect(hero({ ...BRAND, image: { mediaId: "shop" } }).text).toBe("neutral-content");
     // Hovered, its Background is that one, still under the overlay.
     const hovered = down([node("Hero", { variant: "background", lookHoverColor: "accent" })]);
     expect(hovered.hovered.behind).toEqual({ on: "accent" });
-    expect(hovered.rest.behind).toEqual({ on: "neutral" });
+    expect(hovered.rest.on).toBe("neutral");
     expect(hero({ ...BRAND, image: { mediaId: "shop" } })).toMatchObject({ behind: "picture" });
   });
 

@@ -2,6 +2,9 @@ import {
   type Breakpoint,
   formatColorRef,
   type Ground,
+  isFaint,
+  labelledText,
+  labelOnName,
   ON_GROUND_CLASS,
   parseColorRef,
   parseTextOn,
@@ -19,7 +22,7 @@ import {
   useTextAroundKey,
 } from "./box-text.js";
 import type { JoinedHeader } from "./schema.js";
-import { isFaint, isSurface, onEveryDevice, PAGE_TEXT, type TextsAround } from "./text-around.js";
+import { isSurface, onEveryDevice, PAGE_TEXT, type TextsAround } from "./text-around.js";
 
 // Buttons and small marks on a Background someone chose (#2979): the theme draws an outlined button
 // and a mark (a List's icon, a plan's ticks) in its main colour, which reads on the page's surfaces
@@ -33,23 +36,28 @@ import { isFaint, isSurface, onEveryDevice, PAGE_TEXT, type TextsAround } from "
  * - `band`: on a layout's own dark band, where the theme's stylesheet gives it the band's colours
  *   already (`.bg-neutral .btn-primary`), until a Background covers the band;
  * - `header`: in the Header joined to a section, until the page scrolls and it has its own band;
- * - `box`: in a box its component fills with a surface of the page, or over a Hero's Neutral
- *   overlay, whose colours the component gives it itself.
+ * - `box`: in a box its component fills with a surface of the page;
+ * - `overlay`: over a Hero's Neutral overlay, whose colours the component gives it itself, unless
+ *   the theme works out the text there (#3017).
  */
-export type ButtonPlace = "around" | "band" | "header" | "box";
+export type ButtonPlace = "around" | "band" | "header" | "box" | "overlay";
 
 /** What a button itself has on a device, as {@link useOnGround} takes it. */
 type OwnLook = (device: Breakpoint) => "colours" | "hoverFill" | undefined;
 
 /** Whether a button in `place` takes the text's colour on `on`. */
 const follows = (on: TextOn, place: Exclude<ButtonPlace, "box">): boolean =>
-  place === "band" ? on.by === "background" : !isSurface(on);
+  place === "band"
+    ? on.by === "background"
+    : place === "overlay"
+      ? isWorkedOut(on.text)
+      : !isSurface(on);
 
 /**
  * Whether `text` names a colour the site's stylesheet works out for a Background the theme pairs
  * with none, such as a shade (`textOnName`, #2974).
  */
-const isWorkedOut = (text: string) => parseTextOn(text) !== undefined;
+export const isWorkedOut = (text: string) => parseTextOn(text) !== undefined;
 
 /**
  * A colour ref as a CSS value; the name of a variable (`--wf-turn`) as that variable, or a plain
@@ -59,7 +67,7 @@ function colourValue(ref: string, use: "text" | "ground"): string {
   if (ref.startsWith("--")) {
     return `var(${ref},var(--color-${use === "text" ? "base-content" : "base-200"}))`;
   }
-  if (isWorkedOut(ref)) return `var(${textOnVariable(ref)})`;
+  if (isWorkedOut(labelledText(ref) ?? ref)) return `var(${textOnVariable(ref)})`;
   const colour = parseColorRef(ref);
   if (colour === undefined) return "currentColor";
   const { base, shade } = colour;
@@ -76,6 +84,8 @@ function colourValue(ref: string, use: "text" | "ground"): string {
  * surface where that isn't a colour known here. Over a picture, it's the overlay's colour.
  */
 function labelOn({ text, on, behind }: Ground & Pick<TextOn, "text">): string {
+  // See-through, only the theme knows the colour that's seen (#3017).
+  if (parseTextOn(text)?.behind !== undefined) return labelOnName(text);
   if (text === "base-content") return "base-100";
   if (!isWorkedOut(text) && text.endsWith("-content")) return text.slice(0, -"-content".length);
   if (behind === "picture") return on.split("/")[0] ?? on;
@@ -172,7 +182,7 @@ const OWN_GROUNDS = {
     onEveryDevice({
       colour: "background",
       chosen: false,
-      under: "base-content",
+      under: { rest: "base-content", hovered: "base-content" },
       rest: TURNED_TEXT,
       hovered: TURNED_TEXT,
     }),
