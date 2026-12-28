@@ -1,5 +1,5 @@
 import type { PageDoc } from "@webforge/model";
-import { testComponent, testNode, testSite } from "@webforge/model/testing";
+import { teamComponent, testComponent, testNode, testSite } from "@webforge/model/testing";
 import {
   ICON_NAMES,
   MAX_TEXT_LENGTH,
@@ -331,6 +331,24 @@ describe("the switch for a section's text under its title (#2966)", () => {
     const written = switched({ showText: false, text: words });
     written.controller.paste({ showText: true }, "Options");
     expect(written.stored()).toMatchObject({ showText: true, text: words });
+  });
+});
+
+describe("a list in a site's own component (#2942)", () => {
+  it("isn't pasted with its option group", () => {
+    const team = teamComponent();
+    const site = starterSite();
+    site.components[team.id] = team;
+    const members = [{ id: "tom", name: "Tom" }];
+    site.pages[site.homePageId]?.doc.content.push(testNode(team.type, "team", { members }));
+    const session = sessionWith(site);
+    session.select("team");
+    createEditPanelController(session, () => undefined).paste(
+      { members: [{ id: "rosa", photo: { mediaId: "rosa" } }] },
+      "Options",
+    );
+    expect(currentPage(session)?.doc.content.at(-1)?.props.members).toEqual(members);
+    expect(session.history.entries()).toEqual([]);
   });
 });
 
