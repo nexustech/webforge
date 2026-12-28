@@ -1,8 +1,15 @@
-import { t } from "@webforge/i18n/components";
-import { createContext, type ReactNode, useContext } from "react";
+import { optionsOf, t } from "@webforge/i18n/components";
+import type { ReactNode } from "react";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { Disclosure } from "../disclosure.js";
+import {
+  DEFAULT_OPENING,
+  DISCLOSURE_ICON_FIELD,
+  Disclosure,
+  ICON_SIDES,
+  OPEN_FIRST,
+  type Opening,
+} from "../disclosure.js";
 import { MARGIN_FIELD, marginClasses, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
 import {
   ENTRANCE_FIELDS,
@@ -10,17 +17,42 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
-import { starterItems } from "../section-items.js";
+import type { FieldDef } from "../schema.js";
+import { createFactsContext, starterItems } from "../section-items.js";
 
-/** The `<details name>` its items share while only one may be open at a time, else none. */
-const AccordionGroupContext = createContext<string | undefined>(undefined);
+/** How an Accordion's items open (#1542). */
+const OPENING_FIELDS = {
+  openFirst: {
+    kind: "select",
+    label: t("field.accordionOpenFirst"),
+    group: "style",
+    options: optionsOf("field.accordionOpenFirst.", OPEN_FIRST),
+  },
+  icon: DISCLOSURE_ICON_FIELD,
+  iconSide: {
+    kind: "select",
+    label: t("field.disclosureIconSide"),
+    group: "style",
+    options: optionsOf("field.accordionIconSide.", ICON_SIDES),
+  },
+} as const satisfies Readonly<Record<string, FieldDef>>;
+
+/**
+ * What an Accordion tells its items: how they open, and the `<details name>` they share while only
+ * one may be open at a time, else "".
+ */
+const [AccordionItems, useAccordion] = createFactsContext<Opening & { readonly group: string }>({
+  ...DEFAULT_OPENING,
+  group: "",
+});
 
 /**
  * An Accordion (6.16a, CC-10): items that open and close, each a title over its text, inside any
  * section. Each is a native `<details>`, as the FAQ's "Questions that open" draws its questions
  * (`Disclosure`), so it opens with the keyboard and a pointer, and says so to screen readers, with
  * no script. With "One open at a time", its items share a `<details name>` unique on the page,
- * which closes the others as one opens; in a browser without it, each opens on its own.
+ * which closes the others as one opens; in a browser without it, each opens on its own. Its first
+ * item can start open, and its icon can be a plus, on either side of the titles (#1542).
  */
 const accordion = defineComponent({
   label: t("element.accordion"),
@@ -33,6 +65,7 @@ const accordion = defineComponent({
       label: t("field.accordionOneOpen"),
       help: t("field.accordionOneOpen.help"),
     },
+    ...OPENING_FIELDS,
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,
   },
@@ -57,9 +90,16 @@ const accordion = defineComponent({
         className={`site-accordion${marginClasses(values.margin)}${entranceClasses(values)}`}
         {...entranceAttributes(values)}
       >
-        <AccordionGroupContext value={values.oneOpen ? `accordion-${id}` : undefined}>
+        <AccordionItems
+          facts={{
+            openFirst: values.openFirst,
+            icon: values.icon,
+            iconSide: values.iconSide,
+            group: values.oneOpen ? `accordion-${id}` : "",
+          }}
+        >
           <Items className="space-y-2" />
-        </AccordionGroupContext>
+        </AccordionItems>
       </div>
     );
   },
@@ -72,6 +112,7 @@ const accordionItem = defineComponent({
   place: "child",
   // Its box, as `Disclosure` fills it: what its text is measured on (#3026).
   ownSurface: [{ draws: { box: "base-100" } }],
+  asksIfFirst: true,
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
@@ -83,7 +124,7 @@ const accordionItem = defineComponent({
   render: ({ values }) => <AccordionItemView title={values.title} text={values.text} />,
 });
 
-/** An item, in its Accordion's group when only one may be open. */
+/** An item as its Accordion opens it, in its group when only one may be open. */
 function AccordionItemView({
   title,
   text,
@@ -91,11 +132,13 @@ function AccordionItemView({
   readonly title: ReactNode;
   readonly text: ReactNode;
 }) {
+  const { group, ...opening } = useAccordion();
   return (
     <Disclosure
       className="site-accordion-item"
       title={title}
-      group={useContext(AccordionGroupContext)}
+      group={group === "" ? undefined : group}
+      opening={opening}
     >
       {text}
     </Disclosure>

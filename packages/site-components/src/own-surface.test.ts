@@ -256,7 +256,15 @@ describe("the children that say they fill a box (#3026)", () => {
               return values.map((value) => ({ [name]: value }));
             }),
           ];
-          for (const ofRow of choices(def)) {
+          // Each of the row's other choices in each of its layouts too: Lines takes the box away in all.
+          const rowChoices = choices(def);
+          const layouts = rowChoices.filter((each) => Object.hasOwn(each, "variant"));
+          const pairs = layouts.flatMap((layout) =>
+            rowChoices
+              .filter((each) => Object.keys(each).some((name) => name !== "variant"))
+              .map((each) => ({ ...layout, ...each })),
+          );
+          for (const ofRow of [...rowChoices, ...pairs]) {
             // Each choice of the card's in each layout, and its defaults with the row's others.
             const inLayout = Object.keys(ofRow).every((name) => name === "variant");
             for (const ofCard of inLayout ? choices(card) : [{}]) {

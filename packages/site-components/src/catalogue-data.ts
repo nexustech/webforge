@@ -195,7 +195,7 @@ export const catalogueComponentSchema = z.strictObject({
     .array(
       z.strictObject({
         draws: z.union([
-          z.enum(["turns", "flipped"]),
+          z.enum(["none", "turns", "flipped"]),
           z.strictObject({ ground: z.enum(COLOR_ROLES) }),
           z.strictObject({ box: z.enum(BOXES) }),
         ]),

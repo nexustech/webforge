@@ -62,6 +62,14 @@ const NOT_READ: ReadonlySet<string> = new Set([
 const CHOICES: Readonly<Record<string, readonly Props[]>> = {
   Pricing: [{ highlightStyle: "reversed" }],
   CallToAction: [{ buttonNote: "Open every day" }],
+  // Between lines there's no box, in any layout (#1606), with a number and another icon.
+  Faq: ["accordion", "columns", "open"].map((variant) => ({
+    variant,
+    questionStyle: "lines",
+    numbered: true,
+    icon: "plus",
+    iconSide: "before",
+  })),
   Hero: [
     ...["neutral", "base"].map((overlayColor) => ({
       variant: "background",

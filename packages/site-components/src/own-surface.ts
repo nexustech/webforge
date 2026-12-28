@@ -8,6 +8,7 @@ export type Box = (typeof BOXES)[number];
 /**
  * A surface a component draws itself on, besides its Appearance's (#1641), by its own fields and
  * its parent's; the first that matches is what it draws:
+ * - `none`: nothing, for a setting that takes away what a row after it says;
  * - `turns`: a card that takes the theme's colours in turn with the others of its row, as
  *   `cardColours` draws it;
  * - `flipped`: the other palette's page colour, a reversed card on the page and the page's in a
@@ -23,13 +24,18 @@ export type Box = (typeof BOXES)[number];
  * do. A field not set counts as its default.
  */
 export type OwnSurface = {
-  readonly draws: "turns" | "flipped" | { readonly ground: ColorRole } | { readonly box: Box };
+  readonly draws:
+    | "none"
+    | "turns"
+    | "flipped"
+    | { readonly ground: ColorRole }
+    | { readonly box: Box };
   readonly when?: When | undefined;
   readonly whenParent?: When | undefined;
 };
 
 /** What {@link ownSurfaceOf} says an element draws on: a colour of its palette, or the other's page. */
-type DrawnSurface = Exclude<OwnSurface["draws"], "turns">;
+type DrawnSurface = Exclude<OwnSurface["draws"], "none" | "turns">;
 
 type Values = Readonly<Record<string, unknown>>;
 
@@ -76,6 +82,7 @@ export function ownSurfaceOf(
   parent: NodeDoc | undefined,
 ): DrawnSurface | undefined {
   const draws = declared(facts, node, parent);
+  if (draws === "none") return undefined;
   if (draws !== "turns") return draws;
   const lists = parent === undefined ? [] : childListsOf(parent);
   const row = lists.map(([, nodes]) => nodes).find((nodes) => nodes.includes(node)) ?? [];

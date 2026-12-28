@@ -76,6 +76,7 @@ export async function checkKeyboard(root: HTMLElement): Promise<void> {
     .filter(shut)
     .map((element) => ({ element, tabIndex: element.getAttribute("tabindex") }));
   for (const { element } of skipped) element.tabIndex = -1;
+  const openAtFirst = [...root.querySelectorAll<HTMLDetailsElement>("details[open]")];
   const active = document.activeElement;
   if (active instanceof HTMLElement) active.blur();
   const still = document.createElement("style");
@@ -99,6 +100,8 @@ export async function checkKeyboard(root: HTMLElement): Promise<void> {
           await expect(details.open, `${describe(control)} opens and closes`).toBe(!open);
           control.click();
           await expect(details.open).toBe(open);
+          // Opening one of a set of which only one is open closes the one that was (#1542).
+          for (const other of openAtFirst) other.open = true;
         }
       }
     }

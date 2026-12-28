@@ -10,6 +10,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CanvasEngine, ElementRequest } from "../canvas-engine.js";
 import { createPuckEngine } from "./puck-engine.js";
+import { settle } from "./settle.test-helper.js";
 
 const library: ComponentLibrary = {
   components: {
@@ -66,13 +67,6 @@ const page: PageDoc = {
     },
   ],
 };
-
-/** Lets Puck's effects and deferred dispatches run. */
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-}
 
 describe("an unpublished element's badge on the canvas (#1512)", { timeout: 15_000 }, () => {
   let element: HTMLDivElement;

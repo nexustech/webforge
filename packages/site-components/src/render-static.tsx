@@ -24,6 +24,7 @@ import { withLook } from "./looks.js";
 import { pageHeadings } from "./main-heading.js";
 import { RichText } from "./rich-text.js";
 import type { BehaviourName, RenderContext, SlotComponent } from "./schema.js";
+import { FirstShownItem } from "./section-items.js";
 import { isShown } from "./shown-header.js";
 import { spareHeightOf } from "./spare-height.js";
 
@@ -206,12 +207,12 @@ function renderNode(node: NodeDoc, rendering: Rendering): ReactNode {
       // As Puck's drop zone holds them on the canvas: in an element of their own, if it is styled.
       slots[name] = ({ className, as: List }) => {
         if (List !== undefined) {
-          return <List className={className}>{renderNodes(children, inside)}</List>;
+          return <List className={className}>{renderItems(children, inside)}</List>;
         }
         return className === undefined ? (
-          renderNodes(children, inside)
+          renderItems(children, inside)
         ) : (
-          <div className={className}>{renderNodes(children, inside)}</div>
+          <div className={className}>{renderItems(children, inside)}</div>
         );
       };
     }
@@ -233,6 +234,20 @@ function renderNodes(nodes: readonly NodeDoc[], rendering: Rendering): ReactNode
   return nodes
     .filter(rendering.keep)
     .map((node) => <StaticNode key={node.props.id} node={node} rendering={rendering} />);
+}
+
+/** The nodes in a slot: as {@link renderNodes}, each kind that asks told whether it's the first. */
+function renderItems(nodes: readonly NodeDoc[], rendering: Rendering): ReactNode[] {
+  return nodes.filter(rendering.keep).map((node, index) => {
+    const drawn = <StaticNode key={node.props.id} node={node} rendering={rendering} />;
+    return kindIn(rendering.library.components, node.type)?.asksIfFirst === true ? (
+      <FirstShownItem key={node.props.id} first={index === 0}>
+        {drawn}
+      </FirstShownItem>
+    ) : (
+      drawn
+    );
+  });
 }
 
 function StaticNode(props: { readonly node: NodeDoc; readonly rendering: Rendering }) {
