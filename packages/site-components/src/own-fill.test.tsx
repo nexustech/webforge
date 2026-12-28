@@ -352,6 +352,17 @@ describe("the places in a list's items (#2942)", () => {
     }
   });
 
+  it("are empty with a value of another tag's in them, so an element of them alone is", () => {
+    for (const [tag, field] of [
+      ["div", "more"],
+      ["div", "photo"],
+      ["img", "bio"],
+    ]) {
+      const html = `<${tag} data-wf-field="members/a/${field}">${tag === "div" ? "</div>" : ""}`;
+      expect(team(html, [{ id: "a", ...rosa }]), `${tag} ${field}`).toBe("empty");
+    }
+  });
+
   it("get nothing from an item past the most a page draws", () => {
     const items = Array.from({ length: 101 }, (_, id) => ({ id: `n${id}`, ...rosa }));
     expect(team(card("n99"), items)).toContain("<picture");

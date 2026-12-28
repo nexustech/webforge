@@ -9,8 +9,8 @@ import {
   listItemValues,
   plainText,
   type StoredComponent,
-  unescapeHtml,
 } from "@webforge/model";
+import { kindIn } from "./component-facts.js";
 import { acceptsFieldValue, ITEM_ID_MAX, LIST_ITEMS_MAX } from "./field-values.js";
 import { rememberedByText, sanitizeStoredRichText } from "./rich-text-html.js";
 
@@ -153,14 +153,14 @@ export function valueByPlace(
     return made;
   };
   const find = (hole: string, kind: FieldData["kind"]): unknown => {
-    const [name = "", item, itemField, ...rest] = unescapeHtml(hole).split("/");
-    const field = Object.hasOwn(fields, name) ? fields[name] : undefined;
+    const [name = "", item, itemField, ...rest] = hole.split("/");
+    const field = kindIn(fields, name);
     if (item === undefined) {
       if (field?.kind !== kind) return undefined;
       return placedValue(field, ownValue(values, name), defaults[name]);
     }
     if (field?.kind !== "list" || itemField === undefined || rest.length > 0) return undefined;
-    const inItem = Object.hasOwn(field.fields, itemField) ? field.fields[itemField] : undefined;
+    const inItem = kindIn(field.fields, itemField);
     const held = itemsOf(name, field).get(item);
     // Its default is in the item already.
     return inItem?.kind === kind ? placedValue(inItem, held?.[itemField], undefined) : undefined;

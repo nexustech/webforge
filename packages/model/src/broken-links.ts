@@ -102,7 +102,7 @@ function walkLinks(value: unknown, visit: (link: SiteTarget) => void): void {
   for (const item of Object.values(value)) walkLinks(item, visit);
 }
 
-/** Whether `value` is a list's item: a link value in a list has no id. */
+/** Whether `value` is a list's item: a link value has no id, so one with an id needs no more asked. */
 const isItem = (value: unknown): value is Record<string, unknown> =>
   isRecord(value) &&
   !isNodeDoc(value) &&

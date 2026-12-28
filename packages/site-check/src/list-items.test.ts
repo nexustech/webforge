@@ -1,11 +1,12 @@
 import type { FieldData, MediaId, NodeDoc, PageId, SiteDoc } from "@webforge/model";
 import { testComponent, testImage, testNode, testSite } from "@webforge/model/testing";
-import { catalogueWith } from "@webforge/site-components/catalogue-data";
+import { catalogueWith, drawnForBuild } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import {
   altTextRule,
   brokenLinksRule,
   draftLinksRule,
+  leftOutLinksRule,
   missingImagesRule,
   placeholdersRule,
   sampleDetailsRule,
@@ -123,6 +124,24 @@ describe("findings in a list's items (#2942)", () => {
     expect(find(unpublishedLinksRule, site)).toEqual([
       { key: `members/a/more#0/${site.homePageId}#hours`, item: at("a", "more") },
     ]);
+  });
+
+  it("name the item of a link to an element a build leaves out", () => {
+    // It draws nothing, so a build leaves it out (#2163).
+    const blank = testComponent("blankcard0000000", { place: "section" });
+    const teamAlone = catalogueWith([TEAM])[TEAM.type];
+    if (teamAlone === undefined) throw new Error("No team");
+    const site = siteOf([]);
+    const more = { kind: "page", pageId: site.homePageId, anchor: "prices" };
+    site.pages[site.homePageId]?.doc.content.push(
+      testNode(blank.type, "blank", { advanced: { anchorId: "prices" } }),
+      team([{ id: "a", more }]),
+    );
+    const [found] = findIn(leftOutLinksRule, site, {
+      catalogue: { ...catalogueWith([blank], drawnForBuild({})), [TEAM.type]: teamAlone },
+    });
+    expect(found?.key).toBe(`${site.homePageId}/team/members/a/more#0/${site.homePageId}#prices`);
+    expect(found?.place).toMatchObject({ item: at("a", "more") });
   });
 
   it("go by its place for an item with no id of its own, and open no other's", () => {
