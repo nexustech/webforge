@@ -45,26 +45,45 @@ export function evenPlaces({
   };
 }
 
-/** What the functions that ask what a text is on read of a site; see `textDownTo`. */
-const factsOf = ({ site, catalogue }: CheckInput) => ({
-  componentOf: (type: string) => catalogue[type],
-  valuesOf: (each: NodeDoc) => valuesWithLook(each.props, site.theme.looks?.[each.type]),
-});
+/** What the functions here read of a site, worked out once for one check of it; see `textDownTo`. */
+function factsOf(input: CheckInput) {
+  const { site, catalogue } = input;
+  const read = new Map<NodeDoc, NodeDoc["props"]>();
+  return {
+    evens: evenPlaces(input),
+    componentOf: (type: string) => catalogue[type],
+    // Asked again of an element for each one in it, so copied from the site once.
+    valuesOf: (each: NodeDoc) => {
+      const values = read.get(each) ?? {
+        ...valuesWithLook(each.props, site.theme.looks?.[each.type]),
+      };
+      read.set(each, values);
+      return values;
+    },
+  };
+}
+type Facts = ReturnType<typeof factsOf>;
 
 /** A text that's hard to read, and what holds the element its colour was chosen on. */
 type Hard = HardToRead & Pick<PlacedElement, "on">;
 
+/** For one check of a site: what its texts are on, and which of them are hard to read there. */
+export function textThereIn(input: CheckInput) {
+  const facts = factsOf(input);
+  return { behindOf: behindIn(input, facts), hard: hardToReadIn(input, facts) };
+}
+
 /**
- * For one check of a site: finds the text that's hard to read by a colour someone chose (#2980). Give
- * `look` each element, then `found` has the worst text for each colour.
+ * Finds the text that's hard to read by a colour someone chose (#2980). Give `look` each element,
+ * then `found` has the worst text for each colour.
  */
-export function hardToReadIn(input: CheckInput): {
+function hardToReadIn(
+  { site: { theme } }: CheckInput,
+  { evens, ...facts }: Facts,
+): {
   readonly look: (placed: PlacedElement) => void;
   readonly found: () => Hard[];
 } {
-  const { theme } = input.site;
-  const facts = factsOf(input);
-  const evens = evenPlaces(input);
   const found = new Map<ElementPlace, HardToRead[]>();
   return {
     look: ({ on, node, ancestors }) => {
@@ -85,15 +104,13 @@ type Behind = {
 };
 
 /**
- * For one check of a site: what the text of an element is drawn on, as `textDownTo` says and the
- * theme colours it (#670, #3026). None where a picture is behind it, whose colours can't be known.
+ * What the text of an element is drawn on, as `textDownTo` says and the theme colours it (#670,
+ * #3026). None where a picture is behind it, whose colours can't be known.
  */
-export function behindIn(
-  input: CheckInput,
+function behindIn(
+  { site: { theme } }: CheckInput,
+  { evens, ...facts }: Facts,
 ): (placed: Pick<PlacedValue, "ancestors" | "node">) => Behind | undefined {
-  const { theme } = input.site;
-  const facts = factsOf(input);
-  const evens = evenPlaces(input);
   return ({ ancestors, node }) => {
     const nodes = [...ancestors, node];
     const seen: SeenBehind[] = [];

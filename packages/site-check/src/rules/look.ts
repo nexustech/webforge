@@ -29,7 +29,7 @@ import {
   notDrawnIn,
   type PlacedValue,
 } from "../fields.js";
-import { behindIn, hardToReadIn } from "../text-there.js";
+import { textThereIn } from "../text-there.js";
 import type { CheckInput, CheckRule, Finding } from "../types.js";
 
 /** The settings that show as the Theme tab opens, by id. */
@@ -106,8 +106,7 @@ export const contrastRule: CheckRule = {
     // The person's own colours (TC-1a, #1217) are measured where an element uses one, below, and
     // never on their own: a pale colour kept for backgrounds isn't hard to read until it's text.
     // One walk for both: rich text's colour marks, and the fields that colour text.
-    const behindOf = behindIn(input);
-    const hard = hardToReadIn(input);
+    const { behindOf, hard } = textThereIn(input);
     const marks = (placed: PlacedValue) => {
       if (typeof placed.value !== "string") return;
       let there: ReturnType<typeof behindOf>;

@@ -44,7 +44,7 @@ export const seeThroughBands = (place: Place): NodeDoc[] => [
   place("Hero", "see-through-hero", {
     variant: "background",
     overlay: "20",
-    lookBackground: "primary-200",
+    lookBackground: "base-300",
     buttonLink: LINK,
   }),
   place("Section", "see-through-inside", {
@@ -81,7 +81,7 @@ export const SEE_THROUGH_NAMES: readonly string[] = [
     "primary-o40--from--base-content--over--other",
     "primary-o80--from--primary-content--over--other",
     "primary-o20--from--base-content--over--base-100",
-    "neutral-o20--from--neutral-content--over--primary-200",
+    "neutral-o20--from--neutral-content--over--base-300",
     // With the label of an outlined button with the pointer on it.
   ].flatMap((ground) => [`on-${ground}`, `label-on-${ground}`]),
   "on-base-200-o40--from--primary-content--over--primary",
