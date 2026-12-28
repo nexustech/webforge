@@ -19,6 +19,7 @@ import {
   BELOW_THE_FOOTER,
   type ComponentLibrary,
   componentIcon,
+  footerIn,
   libraryFields,
   secondOfOne,
 } from "@webforge/site-components";
@@ -388,7 +389,7 @@ function alongPath(
  */
 function footerHolding(site: SiteDoc, selectedId: string | null): NodeDoc | undefined {
   if (selectedId === null) return undefined;
-  const footer = site.layout.footer.find((node) => node.type === "Footer");
+  const footer = footerIn(site.layout.footer);
   return footer !== undefined && pathTo([footer], selectedId) !== undefined ? footer : undefined;
 }
 

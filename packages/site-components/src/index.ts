@@ -34,6 +34,7 @@ export {
 export { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
 export {
   footerColumnsOf,
+  footerIn,
   inFooterColumn,
   MAX_FOOTER_COLUMNS,
   pageIdsOf,

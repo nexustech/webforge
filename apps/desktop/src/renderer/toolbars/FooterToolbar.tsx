@@ -14,6 +14,7 @@ import {
   type ComponentLibrary,
   FOOTER_PRESETS,
   type FooterPreset,
+  footerIn,
   footerPreset,
   MAX_FOOTER_COLUMNS,
 } from "@webforge/site-components";
@@ -27,8 +28,7 @@ import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
 import { IconButton } from "./ColumnsToolbar.js";
 
 /** The site's Footer, in the shared layout (C5). */
-const footerOf = (site: SiteDoc): NodeDoc | undefined =>
-  site.layout.footer.find((node) => node.type === "Footer");
+const footerOf = (site: SiteDoc): NodeDoc | undefined => footerIn(site.layout.footer);
 
 /** The Footer's columns, as the document holds them. */
 const columnsOf = (footer: NodeDoc | undefined): readonly NodeDoc[] =>

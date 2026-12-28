@@ -16,6 +16,7 @@ import {
   componentLabel,
   EDITOR_RENDER_CONTEXT,
   footerColumnsOf,
+  footerIn,
   joinedHeaderOf,
   pageHeadings,
   type RenderContext,
@@ -239,12 +240,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     dragKeys,
     editorRevisions,
     frameDocument: frame.document,
-    onDocs: () => {
-      followPageHeading();
-      followJoinedHeader();
-      followPageFoot();
-      followFooterColumns();
-    },
+    onDocs: () => followPage(),
   });
 
   /** Whether any text being typed in holds back a new main heading (see `followPageHeading`). */
@@ -312,7 +308,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     () => canvasDocument(),
     () => followFooterColumns(),
     (text) => {
-      const footer = page.docs().layout.footer.find(({ type }) => type === "Footer");
+      const footer = footerIn(page.docs().layout.footer);
       return (
         footer !== undefined &&
         text.closest(COMPONENT)?.matches(componentSelector(footer.props.id)) === true
@@ -331,6 +327,14 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     if (parts.footerColumns === footerColumns || footerTextHeld()) return;
     changeContext({ parts: withParts(parts, { footerColumns }) });
   });
+
+  /** Finds again all that the page decides, once it or the list of components has changed. */
+  const followPage = () => {
+    followPageHeading();
+    followJoinedHeader();
+    followPageFoot();
+    followFooterColumns();
+  };
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */
   const view = createCanvasView(puck, dispatch);
@@ -464,10 +468,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       hidePuckLayout(el);
       takeLibrary(opts.library);
       // A page given before the library was has its heading, and its joined Header, found now.
-      followPageHeading();
-      followJoinedHeader();
-      followPageFoot();
-      followFooterColumns();
+      followPage();
       const editorWindow = el.ownerDocument.defaultView;
       stopEditorListeners =
         editorWindow === null
@@ -624,10 +625,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       commands.whenSent(() => {
         if (next !== wantedLibrary || next === library) return;
         takeLibrary(next);
-        followPageHeading();
-        followJoinedHeader();
-        followPageFoot();
-        followFooterColumns();
+        followPage();
         const doc = canvasDocument() ?? null;
         const typingIn = focusedRichTextId(doc);
         preserveCaret(doc);

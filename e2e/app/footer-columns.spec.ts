@@ -1,6 +1,6 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import type { NodeDoc, PageId } from "@webforge/model";
-import { clickOnCanvas, showDevice } from "./canvas-click.js";
+import { canvasPageWidth, clickOnCanvas, showDevice } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { openPreview, previewAddress } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
@@ -74,9 +74,7 @@ for (const variant of ["columns", "centred"]) {
             await expect
               .poll(async () => {
                 // The room the canvas has for the page, without its scrollbar: it follows the view.
-                const width = await canvas
-                  .locator("body")
-                  .evaluate((body) => body.ownerDocument.documentElement.clientWidth);
+                const width = await canvasPageWidth(canvas);
                 if (device === "Mobile" && width > 600) return `${width} px wide still`;
                 await site.setViewportSize({ width, height: 800 });
                 const [here, there] = [await places(canvas), await places(site)];
@@ -108,7 +106,7 @@ test.describe("a Footer with no columns", () => {
   test.use({ siteFile: siteWith("columns") });
 
   test("takes a column, and a Heading added to it, over its ruled line", async ({ page }) => {
-    const { canvas, left } = editor(page);
+    const { canvas, addFromPanel } = editor(page);
     const footer = canvas.locator(".site-footer");
     const line = footer.locator(".site-footer-line");
     const column = footer.locator(".site-footer-column");
@@ -125,14 +123,8 @@ test.describe("a Footer with no columns", () => {
     await expect(column).toHaveCount(1);
     await expect(line).toHaveCount(0);
 
-    await left.getByRole("tab", { name: "Add" }).click();
-    await left.getByRole("tab", { name: "Elements" }).click();
     // Into the column just added, which is selected.
-    await left
-      .getByRole("list", { name: "Text", exact: true })
-      .getByRole("button", { name: "Heading", exact: true })
-      .focus();
-    await page.keyboard.press("Enter");
+    await addFromPanel("Elements", "Heading");
 
     await expect(column.locator(".site-heading")).toHaveCount(1);
     // Ruled off and styled, its classes compiled with the page's.

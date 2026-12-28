@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasEngine } from "../canvas-engine.js";
 import { COMPONENT } from "./puck-dom.js";
 import { createPuckEngine } from "./puck-engine.js";
+import { settle } from "./settle.test-helper.js";
 
 // The Footer on the canvas with nothing in its columns (#2983): Puck gives it a place to drop into,
 // not what the place holds, so the engine finds whether the site would show any of it.
@@ -53,12 +54,6 @@ const layout = (content?: readonly NodeDoc[]): LayoutDoc => ({
     },
   ],
 });
-
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
-}
 
 describe("a Footer's columns on the canvas (#2983)", () => {
   let element: HTMLDivElement;

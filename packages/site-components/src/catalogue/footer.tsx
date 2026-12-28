@@ -1,6 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
-import { isChildList, type NodeDoc } from "@webforge/model";
+import { isChildList, type NodeDoc, nodesIn } from "@webforge/model";
 import type { ReactNode } from "react";
 import { boundText } from "../bindings.js";
 import { FooterColumnContext } from "../column-form.js";
@@ -10,6 +10,7 @@ import { CONTENT_WIDTH_FIELD, type ContentWidth, contentWidthClass } from "../fr
 import { FOOTER_COLUMN } from "../hidden-fields.js";
 import { leftOutBy } from "../left-out.js";
 import type { NavItem, NavLink, RenderContext } from "../schema.js";
+import { isShown } from "../shown-header.js";
 import { NavAnchor } from "./header-navigation.js";
 
 export const FOOTER_LAYOUTS = ["centred", "columns"] as const;
@@ -137,11 +138,21 @@ const holdsShown = (slot: unknown, context: RenderContext): boolean =>
         (node.type !== "MenuLinks" || menuLinksOf(node.props, context).length > 0),
     ));
 
-/** Whether one of the Footer's `columns`, as stored, is shown and has something shown in it. */
-const columnsShow = (columns: unknown, context: RenderContext): boolean =>
-  isChildList(columns) &&
-  columns.some(
-    (column) => column.props.hidden !== true && holdsShown(column.props.content, context),
+/** The site's Footer in its Footer region, `footer` (C5), which Contact buttons can follow. */
+export const footerIn = (footer: readonly NodeDoc[]): NodeDoc | undefined =>
+  footer.find(({ type }) => type === "Footer");
+
+/**
+ * Whether one of the Footer's `columns`, as stored, is shown and has something shown in it, each
+ * list of nodes read with `read`.
+ */
+const columnsShow = (
+  columns: unknown,
+  context: RenderContext,
+  read: (list: unknown) => readonly NodeDoc[] = nodesIn,
+): boolean =>
+  read(columns).some(
+    (column) => isShown(column) && holdsShown(read(column.props.content), context),
   );
 
 /**
@@ -155,17 +166,11 @@ export function footerColumnsOf(
   library: ComponentLibrary,
   context: RenderContext,
 ): RenderContext["footerColumns"] {
-  const node = footer.find(({ type }) => type === "Footer");
+  const node = footerIn(footer);
   if (node === undefined) return undefined;
   const built = (list: unknown) =>
-    isChildList(list)
-      ? list.filter((node) => leftOutBy(library.components, node) === undefined)
-      : [];
-  const drawn = built(node.props.columns).map((column) => ({
-    ...column,
-    props: { ...column.props, content: built(column.props.content) },
-  }));
-  return columnsShow(drawn, context) ? "shown" : "none";
+    nodesIn(list).filter((each) => leftOutBy(library.components, each) === undefined);
+  return columnsShow(node.props.columns, context, built) ? "shown" : "none";
 }
 
 /**
@@ -287,19 +292,14 @@ const footer = defineComponent({
     // Without columns, as it was before them: its text, links and Cookie settings side by side,
     // centred, or to one side.
     const plainGrid = centred ? "footer footer-center" : "footer sm:footer-horizontal";
-    const plain = centred ? (
+    const own = (
       <>
         {text}
         {links}
         {cookies}
       </>
-    ) : (
-      <aside>
-        {text}
-        {links}
-        {cookies}
-      </aside>
     );
+    const plain = centred ? own : <aside>{own}</aside>;
     // The export leaves out the grid of a Footer with nothing shown in its columns, so a Footer of
     // its text alone is drawn as it was before columns. On the canvas the slot is a component,
     // there to drop into, so the grid stays, and `footerColumns` says whether it shows anything.
@@ -335,9 +335,7 @@ const footer = defineComponent({
       if (centred) {
         return (
           <div className="site-footer-line flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 border-base-content/15 border-t pt-6">
-            {text}
-            {links}
-            {cookies}
+            {own}
           </div>
         );
       }
