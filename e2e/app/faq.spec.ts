@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
+import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { dontPublish } from "./dont-publish.js";
+import { below, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { expect, type SiteFile, test } from "./test.js";
@@ -78,7 +80,8 @@ test.describe(() => {
     await page.keyboard.press("ControlOrMeta+z");
     await expect.poll(open).toEqual(["Open on Sunday? open", "Any parking?", "Do you deliver?"]);
 
-    await dontPublish(page, "Open on Sunday?");
+    // Layers names each "Question": the first of them.
+    await dontPublish(page, "Question");
     await expect.poll(open).toEqual(["Open on Sunday?", "Any parking? open", "Do you deliver?"]);
     await expect.poll(numbers).toEqual(["none, hidden", "1, visible", "2, visible"]);
     await page.keyboard.press("ControlOrMeta+z");
@@ -89,22 +92,95 @@ test.describe(() => {
     await expect.poll(open).toEqual(["Any parking? open", "Do you deliver?"]);
   });
 
-  test("leaves the first question closed once it's closed by hand, as its text is typed", async () => {
-    await expect.poll(open).toEqual(["Open on Sunday? open", "Any parking?", "Do you deliver?"]);
-    const first = items().first();
-    // The summary's own space, past its words.
-    const box = await first.locator("summary").boundingBox();
-    if (box === null) throw new Error("no first question");
-    await clickOnCanvas(first.locator("summary"), {
-      position: { x: box.width - 12, y: box.height / 2 },
-    });
-    await expect(first).not.toHaveAttribute("open");
+  test("leaves each question open or closed as it's clicked, typed in and undone", async () => {
+    const start = ["Open on Sunday? open", "Any parking?", "Do you deliver?"];
+    await expect.poll(open).toEqual(start);
+    for (const nth of [0, 1]) {
+      const summary = items().nth(nth).locator("summary");
+      const box = await summary.boundingBox();
+      if (box === null) throw new Error("no question");
+      // Beside its words, which selects it, and on them, which edits them.
+      for (const x of [box.width - 12, 60]) {
+        await clickOnCanvas(summary, { position: { x, y: box.height / 2 } });
+        await expect(panel().getByRole("heading", { name: "Question", exact: true })).toBeVisible();
+        expect(await open()).toEqual(start);
+      }
+    }
 
-    await canvas().getByText("Open on Sunday?").dblclick();
+    // Space opens a question that has the focus, but not one whose words are being typed.
+    await canvas().getByText("Any parking?").click();
     await page.keyboard.press("End");
-    await page.keyboard.type(" Or Monday?", { delay: 5 });
-    await expect(first.locator("summary")).toHaveText("Open on Sunday? Or Monday?");
-    await expect(first).not.toHaveAttribute("open");
+    await page.keyboard.type(" For a van?", { delay: 20 });
+    const typed = ["Open on Sunday? open", "Any parking? For a van?", "Do you deliver?"];
+    await expect.poll(open).toEqual(typed);
+
+    // The answer of the open one, on the page.
+    const answer = items().first().locator(RICH_TEXT);
+    await items().first().getByText("Yes, every week.").click();
+    await answer.click();
+    await expect(answer).toBeFocused();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Until noon.", { delay: 20 });
+    await expect(answer).toHaveText("Yes, every week. Until noon.");
+    expect(await open()).toEqual(typed);
+    await selectFaq();
+
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(answer).toHaveText("Yes, every week.");
+    expect(await open()).toEqual(typed);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(open).toEqual(start);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(open).toEqual(typed);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(answer).toHaveText("Yes, every week. Until noon.");
+    expect(await open()).toEqual(typed);
+  });
+});
+
+test.describe(() => {
+  test.use({
+    siteFile: {
+      name: "One open",
+      build: (doc) => {
+        const home = doc.pages[doc.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content = [
+          testNode("Section", "section", {
+            content: [
+              testNode("Heading", "heading", { text: "Before you order" }),
+              testNode("Accordion", "accordion", {
+                oneOpen: true,
+                openFirst: "first",
+                items: ["Allergies", "Delivery"].map((title, index) =>
+                  testNode("AccordionItem", `a${index}`, { title, text: "<p>Ask us.</p>" }),
+                ),
+              }),
+            ],
+          }),
+        ];
+      },
+    },
+  });
+
+  test("keeps an Accordion's first item open as the open one is dragged, with one open at a time", async () => {
+    // A drag leaves a copy of the item in its place, and a browser closes one of two open items
+    // of the same set.
+    const accordion = canvas().locator(".site-accordion-item");
+    const shown = () =>
+      accordion.evaluateAll((all) =>
+        all.map(
+          (item) =>
+            `${item.querySelector("summary")?.textContent?.trim()}${item.hasAttribute("open") ? " open" : ""}`,
+        ),
+      );
+    await expect.poll(shown).toEqual(["Allergies open", "Delivery"]);
+    await drag(page, accordion.first().locator("summary"), () => below(accordion.last(), -3), 0.8);
+    await expect.poll(shown).toEqual(["Delivery open", "Allergies"]);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(shown).toEqual(["Allergies open", "Delivery"]);
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect.poll(shown).toEqual(["Delivery open", "Allergies"]);
   });
 });
 

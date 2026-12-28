@@ -112,7 +112,7 @@ In the editor, and for visitors whose browser has scripts turned off, every pane
 
 ### Accordion
 
-Items that open and close: each **Accordion item** has a **Title**, which visitors click or tap to show its **Text** under it, and click again to hide it. Use it for details most visitors can skip, such as delivery times or what to bring to a first visit. For questions and answers, the FAQ section does the same.
+Items that open and close: each **Accordion item** has a **Title**, which visitors click or tap to show its **Text** under it, and click again to hide it. On the page in the editor, a click selects an item and doesn't open it. Use it for details most visitors can skip, such as delivery times or what to bring to a first visit. For questions and answers, the FAQ section does the same.
 
 - **One open at a time:** opening an item closes the one that was open. Leave it off to let visitors open several.
 - **Item open at first:** _The first item_ starts open, so visitors see that the others open too.
