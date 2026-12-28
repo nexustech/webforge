@@ -391,8 +391,8 @@ describe("rich text in a site's own component (#2853)", () => {
     expect(props("card")?.blurb).toBe("<p>Bread</p>");
   });
 
-  it("takes one over the limit shortened, or as it is with an anchor, but no longer (#3043)", () => {
-    const { site, session, controller, props, labels } = card();
+  it("takes one over the limit shortened, but no longer (#3043)", () => {
+    const { session, controller, props, labels } = card();
     const long = (letters: number) => `<p>${"a".repeat(MAX_TEXT_LENGTH + letters)}</p>`;
     session.edit("props", "Imported", (draft) => {
       const node = draft.pages[draft.homePageId]?.doc.content.find(
@@ -408,9 +408,6 @@ describe("rich text in a site's own component (#2853)", () => {
     expect(props("card")).toMatchObject({ title: long(50), blurb: long(50) });
     expect(labels()).toEqual(["Imported"]);
 
-    const anchor = { pageId: site.homePageId, nodeId: "times", anchorId: "opening-times" };
-    controller.change("blurb", { text: long(50), anchor });
-    expect(props("times")?.advanced).toEqual({ anchorId: "opening-times" });
     controller.change("blurb", long(49));
     expect(props("card")?.blurb).toBe(long(49));
     expect(labels()).toHaveLength(2);

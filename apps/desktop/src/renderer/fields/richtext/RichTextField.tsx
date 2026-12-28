@@ -19,6 +19,9 @@ type RichTextFieldContext = Pick<FieldRendererContext, "createTextEditor"> & {
   readonly library: () => ComponentLibrary;
 };
 
+/** The anchor to give a section that has none. */
+type Anchor = Exclude<RichTextFieldChange, string>["anchor"];
+
 /** A link asked for, waiting for the dialog: the one at the caret, and the site as it was then. */
 type Request = {
   readonly current: RichTextLink | null;
@@ -58,6 +61,11 @@ export function RichTextField({
   useLayoutEffect(() => {
     latest.current = { stored, onChange, currentSite };
   });
+  // The anchor of a section a link was asked to, until the text has the link: one refused for its
+  // length gives none.
+  const anchoring = useRef<{ readonly href: string; readonly anchor: Anchor } | undefined>(
+    undefined,
+  );
 
   useLayoutEffect(() => {
     if (box.current === null) return undefined;
@@ -66,11 +74,20 @@ export function RichTextField({
       element: box.current,
       text: latest.current.stored,
       maxLength,
-      onChange: (text) => latest.current.onChange(text satisfies RichTextFieldChange),
+      onChange: (text) => {
+        const wanted = anchoring.current;
+        if (wanted === undefined || !text.includes(wanted.href)) {
+          latest.current.onChange(text satisfies RichTextFieldChange);
+          return;
+        }
+        anchoring.current = undefined;
+        latest.current.onChange({ text, anchor: wanted.anchor } satisfies RichTextFieldChange);
+      },
       pickLink: (current) =>
         new Promise((resolve) => {
           // A new request answers one still open: it leaves its text as it is.
           waiting?.answer(undefined);
+          anchoring.current = undefined;
           const asked: Request = {
             current,
             site: latest.current.currentSite(),
@@ -158,11 +175,9 @@ export function RichTextField({
             request.answer(null);
             return;
           }
-          // The anchor first, with the text as it is: the link that follows joins its step.
-          if (anchor !== undefined) {
-            onChange({ text: stored, anchor } satisfies RichTextFieldChange);
-          }
-          request.answer({ href: richTextHref(link), newTab: link.newTab === true });
+          const href = richTextHref(link);
+          anchoring.current = anchor === undefined ? undefined : { href, anchor };
+          request.answer({ href, newTab: link.newTab === true });
         }}
         onCancel={() => request?.answer(undefined)}
       />

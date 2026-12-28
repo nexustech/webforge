@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { withKeys } from "@webforge/editor-ui";
 import { createTextEditor } from "@webforge/engine";
 import { reason } from "@webforge/i18n";
 import { MAX_TEXT_LENGTH } from "@webforge/site-components";
@@ -116,7 +117,7 @@ describe("RichTextField (#2853)", () => {
     expect(onCommit).toHaveBeenCalledOnce();
   });
 
-  it("links the text to a section, reporting the anchor it needs before the link", async () => {
+  it("links the text to a section, with the anchor it needs in the same change", async () => {
     const { session, box, changes, onCommit, select, user } = shown("<p>Our bread</p>");
     act(() => box.focus());
     select(5, 10);
@@ -125,13 +126,30 @@ describe("RichTextField (#2853)", () => {
     const page = currentPage(session);
     await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    await vi.waitFor(() => expect(changes).toHaveLength(2));
+    await vi.waitFor(() => expect(changes).toHaveLength(1));
     expect(changes[0]).toEqual({
-      text: "<p>Our bread</p>",
+      text: expect.stringMatching(/^<p>Our <a href="webforge:page\/[^"]+">bread<\/a><\/p>$/),
       anchor: { pageId: page?.id, nodeId: "times", anchorId: expect.any(String) },
     });
-    expect(changes[1]).toMatch(/^<p>Our <a href="webforge:page\/[^"]+">bread<\/a><\/p>$/);
     expect(onCommit).not.toHaveBeenCalled();
+    // The next change has none to give.
+    act(() => void box.editor.commands.insertContentAt(1, "All "));
+    expect(changes[1]).toMatch(/^<p>All Our <a /);
+  });
+
+  it("gives no anchor for a link refused as the text would be too long", async () => {
+    const { box, changes, select, user } = shown(`<p>${"a".repeat(MAX_TEXT_LENGTH - 10)}</p>`);
+    act(() => box.focus());
+    select(1, 5);
+    await user.click(button("Link…"));
+    const dialog = await openedDialog("Link");
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(screen.getByRole("status").textContent).toContain("Too long"));
+    expect(changes).toEqual([]);
+    // Nor for a later change without the link.
+    act(() => void box.editor.commands.insertContentAt(1, "b"));
+    expect(changes).toEqual([expect.stringMatching(/^<p>ba/)]);
   });
 
   it("says why Link… and Remove link are off, Remove link staying in its place", () => {
@@ -142,6 +160,22 @@ describe("RichTextField (#2853)", () => {
     select(7, 7);
     expect(button("Link…").getAttribute("aria-disabled")).toBe("false");
     expect(button("Remove link").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("names each button's key in its tooltip, as the shortcut sheet does", async () => {
+    const { user } = shown("<p>Our bread</p>");
+    for (const [name, keys] of [
+      ["Bold", "Mod+B"],
+      ["Italic", "Mod+I"],
+      ["Underline", "Mod+U"],
+      ["Link…", "Mod+K"],
+    ] as const) {
+      await user.hover(button(name));
+      const tip = await screen.findByRole("tooltip");
+      expect(tip.textContent).toContain(withKeys(name, keys));
+      await user.unhover(button(name));
+      await user.keyboard("{Escape}");
+    }
   });
 
   it("says how much of its room is used once most is, and that a longer text was refused", async () => {

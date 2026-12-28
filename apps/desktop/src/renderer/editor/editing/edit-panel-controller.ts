@@ -52,15 +52,14 @@ const panelTakes = (field: FieldDef, value: unknown) =>
   (field.kind !== "icon" || value === undefined || isIconName(value));
 
 /**
- * Whether `value` is a rich text longer than a site takes, but no longer than `stored`, the one the
- * site has: that one shortened, which its editor allows (`lengthLimit`, #2853), or as it is, with
- * the anchor of a section it's about to link to.
+ * Whether `value` is a rich text longer than a site takes, but shorter than `stored`, the one the
+ * site has: its editor allows that one to be shortened (`lengthLimit`, #2853).
  */
 const shortensRichText = (field: FieldDef, value: unknown, stored: unknown) =>
   field.kind === "richtext" &&
   typeof value === "string" &&
   typeof stored === "string" &&
-  (value === stored || value.length < stored.length);
+  value.length < stored.length;
 
 /** What the Edit panel does to the document, which {@link createEditPanelController} makes. */
 export type EditPanelController = {
@@ -296,7 +295,7 @@ export function createEditPanelController(
       changeLink(where, name, field, reported);
       return;
     }
-    // Rich text can bring the anchor of a section it's about to link to, for the same step (#2853).
+    // Rich text can bring the anchor of a section it now links to, for the same step (#2853).
     const { text: value, anchor } =
       field.kind === "richtext" ? richTextChange(reported) : { text: reported };
     const stored = live.storedOr(name, live.node.props[name]);

@@ -43,9 +43,9 @@ export function asLinkFieldChange(value: unknown): LinkFieldChange | undefined {
 }
 
 /**
- * What a rich text field reports (#2853): its text or, just before a link in it goes to a section
- * that has no anchor yet, its text as it is with the anchor to give. Whoever records the changes
- * puts the two in one step, so undo takes the anchor away with the link.
+ * What a rich text field reports (#2853): its text or, as a link in it first goes to a section that
+ * has no anchor yet, its text with the anchor to give. Whoever records it makes both one step, so
+ * undo takes the anchor away with the link.
  */
 export type RichTextFieldChange =
   | string

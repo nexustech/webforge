@@ -1,4 +1,4 @@
-import { Button, Select, ToggleGroup, ToggleGroupItem } from "@webforge/editor-ui";
+import { Button, Select, ToggleGroup, ToggleGroupItem, withKeys } from "@webforge/editor-ui";
 import type {
   TextAlignment,
   TextEditor,
@@ -22,17 +22,23 @@ import {
   UnlinkIcon,
 } from "lucide-react";
 
-/** A button of the bar: what it sets, its name and its icon. */
+/** A button of the bar: what it sets, its name, its icon and, for its tooltip, its key. */
 type FormatButton<K extends string> = {
   readonly value: K;
   readonly label: () => string;
   readonly icon: LucideIcon;
+  readonly keys?: string;
 };
 
 const STYLES: readonly FormatButton<TextFormat>[] = [
-  { value: "bold", label: () => t("puck.richText.bold"), icon: BoldIcon },
-  { value: "italic", label: () => t("puck.richText.italic"), icon: ItalicIcon },
-  { value: "underline", label: () => t("puck.richText.underline"), icon: UnderlineIcon },
+  { value: "bold", label: () => t("puck.richText.bold"), icon: BoldIcon, keys: "Mod+B" },
+  { value: "italic", label: () => t("puck.richText.italic"), icon: ItalicIcon, keys: "Mod+I" },
+  {
+    value: "underline",
+    label: () => t("puck.richText.underline"),
+    icon: UnderlineIcon,
+    keys: "Mod+U",
+  },
 ];
 
 const LISTS: readonly FormatButton<TextFormat>[] = [
@@ -73,12 +79,12 @@ function Toggles({
         if (pressed !== undefined) editor?.toggle(pressed.value);
       }}
     >
-      {buttons.map(({ value, label, icon: Icon }) => (
+      {buttons.map(({ value, label, icon: Icon, keys }) => (
         <ToggleGroupItem
           key={value}
           value={value}
           aria-label={label()}
-          tooltip={label()}
+          tooltip={withKeys(label(), keys)}
           unavailable={off ?? false}
           className="px-1.5"
         >
@@ -131,7 +137,7 @@ export function FormatBar({ labelId, ...bar }: BarProps & { readonly labelId: st
           variant="ghost"
           size="icon-sm"
           aria-label={t("canvas.richText.link")}
-          tooltip={t("canvas.richText.link")}
+          tooltip={withKeys(t("canvas.richText.link"), "Mod+K")}
           aria-pressed={state?.inLink === true}
           unavailable={off ?? state?.linkOff ?? false}
           onClick={() => editor?.link()}

@@ -1,5 +1,6 @@
 import type { NodeDoc } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
@@ -70,6 +71,22 @@ describe("styleFieldsOf (1.37)", () => {
 });
 
 describe("copyStyle and pasteStyle (UX-14)", () => {
+  it("leaves out the rich text a site's own component puts on its Style tab (#2853)", () => {
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      fields: {
+        blurb: { kind: "richtext", label: "Description", group: "style" },
+        sale: { kind: "toggle", label: "On sale", group: "style" },
+      },
+      defaults: {},
+    });
+    const own = withStoredComponents(siteLibrary, [card]).components[card.type];
+    if (own === undefined) throw new Error("not in the library");
+    const copied = styleFieldsOf(own);
+    expect(copied).toContain("sale");
+    expect(copied).not.toContain("blurb");
+  });
+
   it("gives a Heading another Heading's style as one step, its text kept, undone in one go", () => {
     const { session, select, node, labels } = setUp();
     select("big");
