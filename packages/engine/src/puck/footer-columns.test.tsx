@@ -120,8 +120,9 @@ describe("a Footer's columns on the canvas (#2983)", () => {
   it.each(["before", "after"])(
     "is never drawn over a ruled line first, its page loaded %s the mount",
     async (when) => {
+      // In a turn of its own, where the engine has no list of components to ask yet.
+      if (when === "before") await act(async () => engine.loadPage(page, layout()));
       await act(async () => {
-        if (when === "before") engine.loadPage(page, layout());
         mount();
         if (when === "after") engine.loadPage(page, layout());
       });
