@@ -325,9 +325,26 @@ The examples are the ones the reviews gave; most have been fixed since, and they
   - Sonner's 200 ms removal timer after a toast closed (#1477);
   - Puck's 500 ms loader timer, started as its canvas mounts (#2781). Five test files waited 600 ms in an `afterAll` for it; `rich-text-library.test.tsx` didn't, and failed in CI.
 - **Why it hurts:** it fails only when the timer fires in the moments between the teardown and the worker's end, so it passes on a re-run, names a library's file rather than the test, and looks like noise. A wait in each test file is a copy every new file has to remember.
-- **Instead:** clear the timer where it starts. In a library, that's a patch (`patches/`, with a contract test that fails without it, as `patch-contract.test.tsx`'s item 13 does for Puck's). Where the library can't be patched, one shared end-of-test wait for it, as `settleToasts` is for Sonner's (#1487), not one in each file. To find one, record the timers a test starts with a `setTimeout` wrapper and see what is pending when the file ends, as #2781's investigation did: `vitest run --detectAsyncLeaks` finds some, but not a timer started in a React effect, whose stack doesn't pass through the test file.
+- **Instead:** clear the timer where it starts. In a library, that's a patch (`patches/`, with a contract test that fails without it, as `patch-contract.test.tsx`'s item 13 does for Puck's). Where the library isn't patched for it, one shared end-of-test wait, as `settleToasts` is for Sonner's (#1487; the patch in `patches/` is for something else), not one in each file. To find one, record the timers a test starts with a `setTimeout` wrapper and see what is pending when the file ends, as #2781's investigation did: `vitest run --detectAsyncLeaks` finds some, but not a timer started in a React effect, whose stack doesn't pass through the test file.
 - **Not yet checked:** a check of every pending timer would have to wrap `setTimeout` in every test, and most timers left at a file's end are harmless (#1487's comment of 23 Dec 2026 gives the reasons).
 - **Found by:** #1477, 26 Nov 2026; #2781, 23 Dec 2026.
+
+### 40. A test that passes by finding nothing
+
+- **Looks like:** a test looks through a set of things for a fault, and passes when the set is empty or nothing was measured, because it only fails on a fault it finds:
+  - the title bar's round of the dialog-fit specs swallowed an error in a poll's `catch`, so a width whose bar was never measured passed (PR 2986);
+  - the export's walk of text on Backgrounds drew carousels with no slides, so their arrows never showed and were never read (PR 2998);
+  - a guard over every kind of section asked `type !== "TurningCards" || …`, true of every other kind, so it would have gone on passing if the walk stopped yielding the one it was written for (PR 2972).
+- **Why it hurts:** it's green on the day it's written and stays green when the thing it guards breaks, or leaves the page. Nothing in the run says that it looked at nothing.
+- **Instead:** assert that there was something to look at, before asserting that it's right: the count, the names, or the one example by name. Start a measurement as "wasn't measured", so an error or a time-out is a fault with its reason, and never swallow an error in a poll. Then take the fix out and see the test fail (`CLAUDE.md`, _The author's review_). Beside it, [#30](#30-a-refusal-test-that-another-check-would-pass-too): a test that passes for another reason.
+- **Found by:** the merge reviews of PR 2972 and PR 2986 and the work on PR 2998, 27 Dec 2026.
+
+### 41. A fault in a committed screenshot that nobody looked at
+
+- **Looks like:** a story's screenshot shows a fault, and it's committed as the picture to compare with, so the visual check passes for as long as the fault stays. The photo beside a long quote in Testimonials is an oval in `site-components-testimonials--photo-beside-each-quote--light--desktop.png` (#3034, since #387).
+- **Why it hurts:** a screenshot test says that nothing changed, not that it's right. Once the fault is in the picture, the check protects it, and a later fix looks like the regression.
+- **Instead:** open each new or changed screenshot and look at it before committing it, at its full size: shapes, cut text, what overlaps, what's missing. Give the story content that would show a fault (a long quote, more items than fit), as short text hides one: Team's _List_ has the same cause, and its story doesn't show it.
+- **Found by:** the coordinating session, 28 Dec 2026 (#3034).
 
 ## Planning
 
