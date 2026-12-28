@@ -26,15 +26,16 @@ How a beta session differs from 5.4a's:
 
 ## One survey, two weeks into each round
 
-Two weeks after a round's build goes out, email every tester in the round these five questions. Answers come back as a reply, so they stay in the team's mailbox; no survey service is used, and nothing is sent by Webforge.
+Two weeks after a round's build goes out, email every tester in the round these six questions. Answers come back as a reply, so they stay in the team's mailbox; no survey service is used, and nothing is sent by Webforge.
 
-> Thanks for testing Webforge. Five quick questions; a line or two each is plenty, and you can skip any.
+> Thanks for testing Webforge. Six quick questions; a line or two each is plenty, and you can skip any.
 >
 > 1. **Did you publish your site?** Yes, to my web host / I exported it as files / Not yet.
 > 2. **What stopped you, or slowed you down most?**
 > 3. **What was missing** that you expected Webforge to do?
-> 4. **Would you pay for Webforge** once it's finished? Yes / Maybe / No. What would decide it?
-> 5. **Anything else** you'd like to tell us?
+> 4. **Which sections or elements** did you look for and not find? Name each, or say none.
+> 5. **Would you pay for Webforge** once it's finished? Yes / Maybe / No. What would decide it?
+> 6. **Anything else** you'd like to tell us?
 
 Send it once per round, with one reminder a week later to those who haven't answered. Never more than that.
 
@@ -45,6 +46,7 @@ Send it once per round, with one reminder a week later to those who haven't answ
    - **Did you publish:** compare with the totals' _Published_ share. More "Not yet" answers than installs that stopped short mean testers who never sent a report; their answers to question 2 are the reason the totals can't show.
    - **What stopped you:** match each answer to the totals' _Where do they stop?_ (Start a Site's steps, the tour, publishing) and _What breaks?_. An answer with no count behind it is something the summary doesn't count. A count with no answer behind it is worth a question in the next round's sessions.
    - **What was missing:** check against the totals' _What goes unused?_. A feature asked for that exists but goes unused is a wording or discovery problem, not a missing feature.
+   - **Sections or elements not found:** count the testers who name each, and note whether they went without it, used Custom HTML, or made or asked for a component of their own. One that exists already is a wording or discovery problem, as above.
    - **Would you pay:** record the counts and the reasons. They go to the licensing decision (Phase 6), not to the fix list.
 3. File what the survey finds as issues, as the sessions' are, quoting the answer by the tester's number.
 

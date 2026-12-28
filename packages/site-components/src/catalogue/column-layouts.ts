@@ -43,6 +43,11 @@ export const COLUMN_LAYOUT_CLASS: Readonly<Record<ColumnLayout, string>> = {
     "grid-flow-row [&>*:first-child:nth-last-child(-n+3)]:col-span-1 [&>*:last-child:nth-child(-n+3)]:col-span-1 [&>*:nth-child(2):nth-last-child(2)]:col-span-1",
 };
 
+/** Two equal columns from a tablet up, one above the other on a phone: `md:grid-cols-2`. */
+export const BESIDE_FROM_TABLET = {
+  $responsive: { desktop: "equal", tablet: "equal", mobile: "stacked" },
+} as const;
+
 /** Where a Columns element's columns sit when one is taller than another (CP-14, #1544). */
 export const COLUMN_LINE_UPS = ["top", "middle", "bottom"] as const;
 type ColumnLineUp = (typeof COLUMN_LINE_UPS)[number];

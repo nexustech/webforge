@@ -3,9 +3,10 @@ import { Window } from "happy-dom";
 import { afterEach } from "vitest";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { siteLibrary } from "./catalogue/index.js";
+import type { ComponentDef } from "./component-def.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
-import type { BehaviourName, RenderContext } from "./schema.js";
+import type { BehaviourName, RenderContext, ResolvedImage } from "./schema.js";
 
 // The site components' test kit (#1982): a page to query, a component rendered from its defaults,
 // and a behaviour run on a page, where each test had its own. For this package's tests only; it
@@ -53,6 +54,28 @@ export function renderComponent(
   const node: NodeDoc = { type, props: { ...defaults, ...props, id } };
   return renderNodesToHtml([node], siteLibrary, context);
 }
+
+/** The library's component `type`. */
+export function definitionOf(type: string): ComponentDef {
+  const def = siteLibrary.components[type];
+  if (def === undefined) throw new Error(`No ${type}`);
+  return def;
+}
+
+/** A picture `width` × `height` as a component is given it, `more` over what it has. */
+export const testPicture = (
+  width: number,
+  height: number,
+  more: Partial<ResolvedImage> = {},
+): ResolvedImage => ({
+  sources: [],
+  src: "shot.jpg",
+  fallback: { type: "image/jpeg", srcset: `shot.jpg ${width}w` },
+  width,
+  height,
+  alt: "Our shop",
+  ...more,
+});
 
 /** `type` in kebab case, split before each capital as `namesOf` in `tools/src/lib/names.ts` does. */
 const kebab = (type: string) =>

@@ -365,6 +365,18 @@ export type ResolvedImage = {
    * `objectPosition`. Set on the canvas, which shows the uncut original; exports cut the files.
    */
   readonly aspectRatio?: string;
+  /**
+   * On the canvas, whose file is uncut, a crop as the export's file has it (#1636), for what cuts
+   * it again: the `object-view-box` that shows the crop alone, and the focal point inside it.
+   * `objectPosition` can't say it: that only moves the original, so a smaller cut of the crop
+   * would show what's outside it.
+   */
+  readonly cropped?: {
+    readonly objectViewBox: string;
+    readonly objectPosition: string | undefined;
+  };
+  /** Only the part of the file to draw, of a `cropped` image cut again. The canvas's only. */
+  readonly objectViewBox?: string;
 };
 
 /**
