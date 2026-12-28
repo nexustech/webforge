@@ -30,7 +30,13 @@ import {
   shadeOf,
 } from "./colors.js";
 import { contrastIssues, nearestReadable, readableShade } from "./contrast.js";
-import { CURATED_BATCHES, CURATED_THEMES } from "./curated/index.js";
+import {
+  CURATED_BATCHES,
+  CURATED_THEMES,
+  CURATED_THEMES_A,
+  CURATED_THEMES_B,
+  CURATED_THEMES_C,
+} from "./curated/index.js";
 import { FONT_CATALOGUE, FONT_PAIRINGS } from "./fonts/catalogue.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";
 import {
@@ -553,8 +559,7 @@ describe("curated themes (2.13)", () => {
     }
     // The first three batches have one of each colour character, the range the product owner
     // approved for themes 1–4 (2.13d) and asked of the rest (2.13c).
-    expect(batches.length).toBeGreaterThan(3);
-    for (const batch of batches.slice(0, 3)) {
+    for (const batch of [CURATED_THEMES_A, CURATED_THEMES_B, CURATED_THEMES_C]) {
       expect(
         batch.map(character).toSorted(),
         batch.map((theme) => theme.preset).join(", "),

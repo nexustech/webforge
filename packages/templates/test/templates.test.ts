@@ -13,6 +13,7 @@ import {
   type SiteDoc,
   sampleDetailsIn,
   siteDocSchema,
+  type ThemeTokens,
 } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
 import {
@@ -243,19 +244,29 @@ describe("the templates' styling (2.29, ST-8)", () => {
     }
   });
 
-  it("keep Repair's colours readable in every built-in theme, as New Site offers them all (#1556)", () => {
-    const repair = readTemplate("repair");
-    // Its gradient is there to be read on, not left out.
-    const chosen = elementsOf(repair.template.site).flatMap(({ props }) =>
-      [props.lookGradientTo, props.lookBackground].filter((value) => value !== undefined),
+  /** What Site Check's contrast rule finds in a site made from `source` in `theme`. */
+  const contrastFindings = (
+    { template, images }: (typeof templates)[number],
+    theme: ThemeTokens,
+  ) => {
+    const site = siteFromTemplate(template, images, { name: "Rosa's", theme });
+    const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
+    return results.find(({ rule }) => rule === "contrast")?.findings;
+  };
+
+  it("keep backgrounds of a template's own readable in every built-in theme, as New Site offers them all (#1556)", () => {
+    const own = templates.filter(({ template }) =>
+      elementsOf(template.site).some(
+        ({ props }) => props.lookGradientTo !== undefined || props.lookBackground !== undefined,
+      ),
     );
-    expect(chosen).toEqual(["primary/20"]);
-    for (const theme of THEME_PRESETS) {
-      const site = siteFromTemplate(repair.template, repair.images, { name: "Rosa's", theme });
-      const contrast = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
-        ({ rule }) => rule === "contrast",
-      );
-      expect(contrast?.findings, theme.preset).toEqual([]);
+    // Repair's gradient is there to be read on, not left out.
+    expect(own.map(({ template }) => template.id)).toContain("repair");
+    for (const source of own) {
+      for (const theme of THEME_PRESETS) {
+        const name = `${source.template.id} in ${theme.preset}`;
+        expect(contrastFindings(source, theme), name).toEqual([]);
+      }
     }
   });
 
@@ -264,11 +275,7 @@ describe("the templates' styling (2.29, ST-8)", () => {
     for (const name of ["light", "dark"]) {
       const theme = themePreset(name);
       if (theme === undefined) throw new Error(`no ${name} theme`);
-      const site = siteFromTemplate(blank.template, blank.images, { name: "Rosa's", theme });
-      const contrast = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
-        ({ rule }) => rule === "contrast",
-      );
-      expect(contrast?.findings, name).toEqual([]);
+      expect(contrastFindings(blank, theme), name).toEqual([]);
     }
   });
 });

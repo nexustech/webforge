@@ -167,7 +167,7 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
         r,
         colour,
       });
-      const kinds: readonly (readonly Shape[])[] = [
+      const kinds: readonly Shape[][] = [
         [
           rect(-0.18, 0.14, 0.36, 0.72, a),
           rect(-0.155, 0.19, 0.31, 0.6, b),
@@ -215,7 +215,7 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
           rect(-0.09, 0.41, 0.18, 0.18, d),
         ],
       ];
-      return [...(kinds[spec.seed % kinds.length] ?? [])];
+      return kinds[spec.seed % kinds.length] ?? [];
     }
     case "desk":
       // A table, a laptop, a cup and a plant: a workplace.
