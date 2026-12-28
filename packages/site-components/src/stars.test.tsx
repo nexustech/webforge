@@ -8,6 +8,10 @@ import type { RenderContext } from "./schema.js";
 
 // Star ratings (#1532, #1599): a testimonial's, a slide's and a section's overall one.
 
+/** A page of markup, and an element of it. */
+type Doc = ReturnType<typeof pageOf>;
+type Found = ReturnType<Doc["querySelector"]>;
+
 const inLanguage = (language: string): RenderContext => ({
   ...EDITOR_RENDER_CONTEXT,
   language,
@@ -34,7 +38,7 @@ const testimonial = (
   );
 
 /** How each star of `element`'s rating is drawn: "full", "half" or "empty". */
-const starsOf = (element: Element | null | undefined) =>
+const starsOf = (element: Found | undefined) =>
   [...(element?.children ?? [])]
     .filter((child) => !child.classList.contains("sr-only"))
     .map((star) => {
@@ -43,7 +47,7 @@ const starsOf = (element: Element | null | undefined) =>
       return star.querySelectorAll("svg").length === 2 ? "half" : "unknown";
     });
 
-const spoken = (root: ParentNode) =>
+const spoken = (root: Doc) =>
   [...root.querySelectorAll(".sr-only")].filter((each) =>
     /out of|von|sur|de 5/.test(each.textContent),
   );
@@ -121,7 +125,7 @@ describe("a section's overall rating (#1599)", () => {
     context: RenderContext = inLanguage("en"),
   ) => testimonial("cards", "none", { overallRating, ratingLine }, context);
   /** The overall rating's own row, under the title. */
-  const rowOf = (doc: Document) =>
+  const rowOf = (doc: Doc) =>
     doc.querySelector(".site-testimonials h2")?.parentElement?.nextElementSibling;
 
   it("fills to the nearest half star, and gives the number as set", () => {

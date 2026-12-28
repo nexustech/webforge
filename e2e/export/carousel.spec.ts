@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { boxOf, ended } from "./exported-site.js";
+import { boxOf, ended, useSpacing } from "./exported-site.js";
 import { CAROUSEL_SITE } from "./sites/carousel.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -110,21 +110,6 @@ test("has a dot for each page of logos, as many as the width has room for, the l
   await button("Slides 9 to 10 of 10").click();
   await expect.poll(cut).toBeLessThanOrEqual(1);
 });
-
-/** Gives the pages opened next the theme's Spacing `unit`, before their scripts run. */
-const useSpacing = (page: Page, unit: string) =>
-  page.addInitScript((value) => {
-    const set = () => document.documentElement.style.setProperty("--spacing", value);
-    // Firefox has the root by now. In the others it's the first element to come.
-    if (document.firstElementChild !== null) {
-      set();
-      return;
-    }
-    new MutationObserver((_, seen) => {
-      seen.disconnect();
-      set();
-    }).observe(document, { childList: true });
-  }, unit);
 
 for (const [name, count, widths] of [
   // 1279 and 1001 leave a slot a fraction of a pixel, which mustn't make a second stop.

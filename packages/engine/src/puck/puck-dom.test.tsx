@@ -55,6 +55,7 @@ import {
   ROOT_DROP_ZONE,
   SELECTED_COMPONENT,
   TABLE_ROW_WRAPPER,
+  UNPUBLISHED_WRAPPER_ATTRIBUTE,
 } from "./puck-dom.js";
 import { createPuckEngine } from "./puck-engine.js";
 
@@ -460,33 +461,32 @@ describe("the canvas's cards that take turns (#1641)", () => {
       type: "Card",
       props: { id: text, text, ...more },
     });
+    /** A page of one row, with its second card set to Don't Publish while `hidden`. */
+    const rowOf = (hidden: boolean) => ({
+      root: { props: {} },
+      content: [
+        {
+          type: "Row",
+          props: {
+            id: "row",
+            items: [
+              card("a"),
+              card("unpublished", hidden ? { hidden } : {}),
+              card("b"),
+              card("featured"),
+              card("c"),
+              card("d"),
+            ],
+          },
+        },
+      ],
+    });
     const element = document.createElement("div");
     document.body.append(element);
     const engine = createPuckEngine({ iframe: false });
     await act(async () => {
       engine.mount(element, { library: rows, theme: { ...DEFAULT_THEME, preset: "test" } });
-      engine.loadPage(
-        {
-          root: { props: {} },
-          content: [
-            {
-              type: "Row",
-              props: {
-                id: "row",
-                items: [
-                  card("a"),
-                  card("unpublished", { hidden: true }),
-                  card("b"),
-                  card("featured"),
-                  card("c"),
-                  card("d"),
-                ],
-              },
-            },
-          ],
-        },
-        { header: [], footer: [] },
-      );
+      engine.loadPage(rowOf(true), { header: [], footer: [] });
     });
     await settle(50);
 
@@ -516,7 +516,18 @@ describe("the canvas's cards that take turns (#1641)", () => {
         (wrapper) => wrapper.querySelector(".card")?.textContent,
       ),
     ).toEqual(["a", "b", "featured", "c", "d"]);
+    // A wall counts them inside `:has()` (#1601), where CSS takes no other: the unpublished one is
+    // told on its wrapper itself, and no longer once it's published.
+    expect(CANVAS_SHOWN_CARD).not.toContain(":has(");
+    const marked = () => [...element.querySelectorAll(`[${UNPUBLISHED_WRAPPER_ATTRIBUTE}]`)];
+    expect(marked().map((wrapper) => wrapper.getAttribute(COMPONENT_ATTRIBUTE))).toEqual([
+      "unpublished",
+    ]);
     place.remove();
+    await act(async () => engine.loadPage(rowOf(false), { header: [], footer: [] }));
+    await settle(50);
+    expect(marked()).toEqual([]);
+    expect(element.querySelectorAll(`.row > ${CANVAS_SHOWN_CARD}`)).toHaveLength(6);
     engine.destroy();
     await settle();
     element.remove();

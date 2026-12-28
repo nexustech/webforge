@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Sections
@@ -78,8 +78,14 @@ A set of images, each with an optional caption.
 
 ## Testimonials
 
-What your customers say: a quote, their name, who they are and an optional image. **Layouts:** _Cards_, _Large quotes_ or _Image beside each quote_.
+What your customers say: a quote, their name, who they are, an optional image and an optional rating.
 
+- **Layouts:** _Cards_, _Large quotes_, _Image beside each quote_, _One at a time_ or _Wall_.
+- **One at a time** shows each testimonial as large as a page's main quote, with arrows and dots to move to the next. On a phone, visitors swipe. It never moves by itself. **Dots** puts them _Above_ the testimonials, _Under_ them, or _Off_. While you edit, the testimonials are shown one under another, so you can change each; the arrows and dots show in [Preview](preview.md) and on your website.
+- **Wall** keeps each card at the height of its own words and fits them together in columns: three on a computer, two on a tablet, one on a phone. Visitors read down the first column, then the next. Four testimonials stand in two columns, and three or fewer in a row.
+- **Rating:** click a testimonial and choose _1 star_ to _5 stars_ in its **Content** tab. The stars show with its quote, in every layout. _None_ shows no stars.
+- **Overall rating:** in the section's **Content** tab, a rating from 1 to 5 in tenths, such as 4.7, shown under the title as stars and a number. **Text beside the rating** adds a few words, such as "from 120 reviews". Either can be used without the other.
+- Give only a rating you really have. The ratings are for your visitors to read: search engines don't show stars in their results for a rating a business gives itself.
 - **Text under the title:** turn it on in the **Style** tab to add a line or two, such as "Families I've worked with since 2015". Click the text on the page to change it.
 
 ## Team

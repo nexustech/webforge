@@ -66,3 +66,9 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
   - A test holds the floor at or below that release's format.
 - **The product owner's answers (9 Dec 2026, on #2091):** no site saved by 0.5.x or earlier needed opening and saving first ("No, nothing to keep"), and versions saved before the floor becoming unrestorable, with a message, is "acceptable". The storage format (1–3) keeps its own steps; it was out of this item's scope.
 - **The repository's own old sites** were brought to format 24 first, in a commit of their own, while the steps still existed: the `.wforge` storage fixtures' sites (their storage format unchanged). Their versions keep the formats they were saved in, which hold the refusals' tests.
+
+## Amendment, 28 Dec 2026 (#1597, #1601): format 27, two layouts for Testimonials
+
+- **A new choice of a stored setting is a format step** (point 1): _One at a time_ (`single`) and _Wall_ (`wall`) are values of the Testimonials `variant` that an older build has no drawing for. `MIGRATIONS[26]` only raises the number, as no stored site has either, and `test/fixtures/` gains `v27`.
+- **The ratings added with them need none:** a site without `rating`, `overallRating`, `ratingLine` or `dots` means what it meant before (decision 1).
+- It lands before the beta, so the beta ships with format 27. The floor stays at 24.
