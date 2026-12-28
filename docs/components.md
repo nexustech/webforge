@@ -234,7 +234,7 @@ As the module loads:
 
 `FieldDef` in `src/schema.ts` lists the kinds. `FieldValue` says what `render` gets for each, and `StoredValue` what a site file stores. A field shared by several components is a constant with `as const satisfies FieldDef` (like `PADDING_FIELD`), so it keeps its kind and the components' values stay typed.
 
-- **Content:** `text` and `richtext`, which can be edited on the canvas with `inline`. `text` can also be bound to a Site Settings value with `bindable`.
+- **Content:** `text` and `richtext`, which can be edited on the canvas with `inline`. The Edit panel edits a site's own component's `richtext`; it leaves out one of Webforge's own, which needs `inline`. `text` can also be bound to a Site Settings value with `bindable`.
 - **Media and links:** `media` and `link`.
   - **`media`** is an image from Media. Write the field as `pictureField(t("field.image"))` (`src/picture.tsx`, #1642), under the component's own label.
     - **A picture drawn as it is:** draw it with `<PlacedPicture placed={values.image} context={context} sizes="…" className="…" />`. It takes the alt text set for it, else Media's, and keeps an empty one empty, as a decorative picture's is. It draws nothing until a picture is placed, or once that picture has gone from Media.
