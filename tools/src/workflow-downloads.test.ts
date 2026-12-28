@@ -30,3 +30,20 @@ describe("a workflow that checks out the code (#3063)", () => {
     expect(text.match(/GIT_HTTP_LOW_SPEED_\w+:/g)).toHaveLength(2);
   });
 });
+
+describe("a file a workflow downloads with curl (#3063)", () => {
+  const downloads = workflows.flatMap(({ name, text }) =>
+    text
+      .split("\n")
+      .filter((line) => /^\s*curl /.test(line))
+      .map((line) => ({ name, line: line.trim() })),
+  );
+
+  it("is given up once it stands still for a minute, and tried again", () => {
+    expect(downloads).not.toEqual([]);
+    for (const { line } of downloads) {
+      expect(line).toContain(" --speed-limit 1000 --speed-time 60 ");
+      expect(line).toMatch(/ --retry \d/);
+    }
+  });
+});
