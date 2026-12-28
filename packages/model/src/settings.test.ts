@@ -1,15 +1,66 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { collectionIdSchema, mediaIdSchema, pageIdSchema } from "./ids.js";
 import {
   CONSENT_MESSAGE_LABEL,
   defaultSiteSettings,
   onlyStyleBriefChanged,
   SITE_LABEL_MAX,
+  settingsPictures,
   siteLabelsOf,
   siteSettingsSchema,
   verificationCodeOf,
   verificationCodeSchema,
   webAddressSchema,
 } from "./settings.js";
+import { picturePathsIn, settingsWithPictures } from "./testing.js";
+
+describe("the pictures Site Settings hold (#2948)", () => {
+  const empty = defaultSiteSettings("Bakery", "en");
+
+  it("gives every one the schema has a field for, by its use", () => {
+    const { settings, pictures } = settingsWithPictures(empty);
+
+    expect(
+      Object.fromEntries(settingsPictures(settings).map(({ use, mediaId }) => [use, mediaId])),
+    ).toEqual(
+      Object.fromEntries(
+        Object.entries(pictures).map(([path, id]) => [path.split(".").at(-1), id]),
+      ),
+    );
+    // The fields there are today: a search of the schema that finds none fails here.
+    expect(Object.keys(pictures).sort()).toEqual([
+      "general.icon",
+      "general.logo",
+      "general.logoOnDark",
+      "social.shareImage",
+    ]);
+  });
+
+  it("gives none for a new site, and one picture once for each use", () => {
+    expect(settingsPictures(empty)).toEqual([]);
+    const id = mediaIdSchema.parse("brand");
+    const twice = { ...empty, general: { ...empty.general, logo: id, icon: id } };
+    expect(settingsPictures(twice)).toEqual([
+      { use: "logo", mediaId: id },
+      { use: "icon", mediaId: id },
+    ]);
+  });
+
+  it("is tested by a search of the schema that misses no picture: it throws instead", () => {
+    const paths = (field: z.ZodType) => picturePathsIn(z.strictObject({ a: z.object({ field }) }));
+
+    expect(paths(mediaIdSchema.nullable().optional())).toEqual([["a", "field"]]);
+    expect(paths(z.array(pageIdSchema))).toEqual([]);
+    expect(() => paths(z.array(z.object({ id: mediaIdSchema })))).toThrow("a.field holds pictures");
+    expect(() => paths(z.record(z.string(), mediaIdSchema))).toThrow("a.field holds pictures");
+    expect(() => paths(z.union([z.string(), mediaIdSchema]))).toThrow("a.field holds pictures");
+    // A copy of the schema, or another kind of id.
+    expect(() => paths(mediaIdSchema.describe("The logo"))).toThrow("a.field holds an id");
+    expect(() => paths(collectionIdSchema)).toThrow("a.field holds an id");
+    expect(() => paths(z.unknown())).toThrow("a.field is a unknown");
+  });
+});
 
 describe("verification codes (3.15, SEO-8)", () => {
   it("takes the code from what was pasted: the code, or the whole tag", () => {

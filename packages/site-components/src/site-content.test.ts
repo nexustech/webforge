@@ -6,6 +6,7 @@ import {
   type PageId,
   siteToSnapshot,
 } from "@webforge/model";
+import { settingsWithPictures, testImage } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { siteContentFor, siteSnapshotFor } from "./site-content.js";
@@ -75,6 +76,18 @@ describe("siteContentFor's logo (HF-1)", () => {
       icon.id,
       unused.id,
     ]);
+  });
+});
+
+describe("siteContentFor's pictures from Site Settings (#2948)", () => {
+  it("names every picture Site Settings can hold", () => {
+    const doc = site();
+    const { settings, pictures } = settingsWithPictures(doc.settings);
+    const ids = Object.values(pictures);
+    doc.settings = settings;
+    doc.media = Object.fromEntries([...ids, unused.id].map((id) => [id, testImage(id)]));
+
+    expect(siteContentFor(doc, siteLibrary).media.map((image) => image.id)).toEqual(ids);
   });
 });
 

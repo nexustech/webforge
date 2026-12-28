@@ -385,6 +385,7 @@ export {
   SITE_NAME_MAX,
   SOCIAL_NETWORKS,
   STYLE_BRIEF_MAX,
+  settingsPictures,
   siteLabelsOf,
   siteSettingsSchema,
   VERIFICATION_TAGS,
