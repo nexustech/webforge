@@ -95,5 +95,12 @@ test.describe("one at a time", () => {
       // Apart, or one's stars touch the name above: the strip's 16 px, at the zoom that fits.
       if (before !== undefined) expect(box.y).toBeGreaterThan(before.y + before.height + 6);
     }
+    // As far as the strip has them on the site, whose gap goes by the theme's Spacing.
+    const gap = await card("Ben").evaluate((element) => {
+      element.ownerDocument.documentElement.style.setProperty("--spacing", "0.275rem");
+      const wrapper = element.closest("[data-puck-component]");
+      return wrapper === null ? "" : getComputedStyle(wrapper).marginTop;
+    });
+    expect(Number.parseFloat(gap)).toBeCloseTo(17.6, 1);
   });
 });

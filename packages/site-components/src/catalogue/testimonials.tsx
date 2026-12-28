@@ -16,10 +16,11 @@ import {
 import { LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { PlacedPicture, pictureField } from "../picture.js";
+import { plainText } from "../plain-text.js";
 import { ratingOf } from "../ratings.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
-import { OverallRating, overallRatingField, ratingField, Stars } from "../stars.js";
+import { OVERALL_RATING_FIELD, OverallRating, RATING_FIELD, Stars } from "../stars.js";
 import { BODY_TEXT_CLASSES, SectionHeader, useMark } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos", "single", "wall"] as const;
@@ -36,7 +37,7 @@ const GRID_CLASS = {
   large: "mx-auto grid max-w-3xl gap-16",
   photos: CARD_ROWS.twoGap10,
   single: undefined,
-  wall: `flex flex-wrap items-start justify-center gap-6 *:w-full sm:*:w-[calc((100%-var(--spacing)*6)/2)] lg:*:w-[calc((100%-var(--spacing)*12)/3)] ${WALL_CLASS}`,
+  wall: `${CARD_ROWS.twoThreeLgGap6} items-start ${WALL_CLASS}`,
 } as const satisfies Record<TestimonialsLayout, string | undefined>;
 
 /** What a layout has no use for: dots without a strip, and a hover the strip would cut. */
@@ -74,7 +75,7 @@ const testimonials = defineSection({
     title: TITLE_FIELD,
     // Off on a site saved before it had one, and on a new section (#1598).
     ...OPTIONAL_TEXT_FIELDS,
-    overallRating: overallRatingField(t("field.overallRating"), t("field.rating.help")),
+    overallRating: OVERALL_RATING_FIELD,
     ratingLine: smallLineField(t("field.ratingLine"), t("field.ratingLine.help")),
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },
     dots: { ...CAROUSEL_DOTS_FIELD, help: t("field.testimonialsDots.help") },
@@ -99,7 +100,7 @@ const testimonials = defineSection({
       })),
     ),
   },
-  ratings: ["overallRating"],
+  ratings: ["overallRating", "ratingLine"],
   behaviours: ({ variant }) => (variant === "single" ? ["carousel"] : []),
   render: ({ values, slots, context }) => {
     const Items = slots.items;
@@ -126,10 +127,7 @@ const testimonials = defineSection({
           {layout === "single" ? (
             carouselFrame({
               // The canvas has an editor for a title, not its text.
-              label:
-                typeof values.title === "string" && values.title.trim() !== ""
-                  ? values.title
-                  : context.siteText("siteText.testimonials"),
+              label: plainText(values.title) ?? context.siteText("siteText.testimonials"),
               siteText: context.siteText,
               className: "mx-auto max-w-3xl",
               dots: values.dots,
@@ -218,7 +216,8 @@ function TestimonialView({
     return (
       <figure className={`site-testimonial flex items-start gap-6${hover}`}>
         <Photo photo={photo} context={context} className="size-24" />
-        <div className="space-y-4">
+        {/* A long word breaks: the photo gives no room for it. */}
+        <div className="space-y-4 wrap-anywhere">
           <Stars value={rating} context={context} />
           <blockquote className={BODY_TEXT_CLASSES}>
             <p>{quote}</p>
@@ -274,7 +273,7 @@ const testimonial = defineComponent({
     name: { kind: "text", label: t("field.testimonialName"), inline: true },
     role: { kind: "text", label: t("field.testimonialRole"), inline: true },
     photo: pictureField(t("field.photo")),
-    rating: ratingField(t("field.rating"), t("field.rating.help")),
+    rating: RATING_FIELD,
   },
   defaults: {
     quote: t("starter.testimonialQuote"),

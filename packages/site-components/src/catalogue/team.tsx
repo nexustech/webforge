@@ -124,7 +124,8 @@ function TeamMemberView({
       <div className={`site-team-member flex items-start gap-6${hover}`}>
         {/* On the `<picture>`, the row's own item: a long text beside it would squash it (#3034). */}
         {picture("size-24 rounded-box", "96px", "shrink-0")}
-        <div>{words}</div>
+        {/* A long word breaks: the photo gives no room for it. */}
+        <div className="wrap-anywhere">{words}</div>
       </div>
     );
   }

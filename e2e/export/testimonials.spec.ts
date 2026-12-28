@@ -1,8 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { boxOf, useSpacing } from "./exported-site.js";
+import { screenColours } from "../screen-colour.js";
+import { boxOf, stripParts, useSpacing } from "./exported-site.js";
 import { MOST_IN_WALL, TESTIMONIALS_SITE } from "./sites/testimonials.js";
-import { expect, openSite, test } from "./test.js";
+import { colourOf, expect, openSite, pageSection, test } from "./test.js";
 
 // Testimonials on an exported site, opened from disk, in each browser: one at a time (#1597), as a
 // wall (#1601), and ratings in every layout (#1532, #1599). What the strip's script does for any
@@ -10,10 +11,6 @@ import { expect, openSite, test } from "./test.js";
 
 type Box = Awaited<ReturnType<typeof boxOf>>;
 
-const section = (page: Page, title: string) =>
-  page
-    .locator(".site-testimonials")
-    .filter({ has: page.getByRole("heading", { name: title, exact: true }) });
 const cardsOf = (wall: Locator) => wall.locator(".wf-wall > *");
 const boxesOf = (cards: Locator) =>
   cards.evaluateAll((all) =>
@@ -39,7 +36,7 @@ for (const [width, most] of [
     await page.setViewportSize({ width, height: 800 });
     await openSite(page, TESTIMONIALS_SITE, "index.html");
     for (let count = 1; count <= MOST_IN_WALL; count++) {
-      const wall = section(page, `Wall of ${count}`);
+      const wall = pageSection(page, `Wall of ${count}`);
       const boxes = await boxesOf(cardsOf(wall));
       expect(boxes, `${count}`).toHaveLength(count);
       expect(
@@ -87,52 +84,38 @@ test.describe("with motion", () => {
 
   test("draws a card lifted in any column of a wall whole, its shadow too (#1601)", async ({
     page,
-    context,
   }) => {
     await page.setViewportSize({ width: 1366, height: 900 });
     await openSite(page, TESTIMONIALS_SITE, "index.html");
-    const reader = await context.newPage();
-    /** The colours down the middle of `clip` on the page, from its top. */
-    const down = async (clip: Box) => {
-      const png = (await page.screenshot({ clip })).toString("base64");
-      return reader.evaluate(async (data) => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${data}`;
-        await image.decode();
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const drawing = canvas.getContext("2d");
-        if (drawing === null) throw new Error("No canvas to read colours with");
-        drawing.drawImage(image, 0, 0);
-        return Array.from({ length: image.height }, (_, y) =>
-          [...drawing.getImageData(0, y, 1, 1).data].slice(0, 3).join(),
-        );
-      }, png);
-    };
     // Two columns, and three uneven and full: every place a card can have in one.
     const places = [4, 5, MOST_IN_WALL].flatMap((count) =>
       Array.from({ length: count }, (_, index) => ({ count, index })),
     );
     for (const { count, index } of places) {
-      const card = cardsOf(section(page, `Wall of ${count}`)).nth(index);
+      const card = cardsOf(pageSection(page, `Wall of ${count}`)).nth(index);
       const name = `card ${index + 1} of ${count}`;
       await page.mouse.move(0, 0);
       await card.evaluate((element) => element.scrollIntoView({ block: "center" }));
       const rest = await boxOf(card);
-      await card.hover();
-      await expect.poll(async () => rest.y - (await boxOf(card)).y).toBeCloseTo(4, 1);
+      // Not `hover()`, which scrolls the page to try again when WebKit on Linux tells it of a pointer
+      // still where it was before the page scrolled.
+      await page.mouse.move(rest.x + rest.width / 2, rest.y + rest.height / 2);
+      await expect
+        .poll(async () => rest.y - (await boxOf(card)).y, { message: `${name}: lifted` })
+        .toBeCloseTo(4, 1);
       const middle = Math.round(rest.x + rest.width / 2);
-      // From above where the card was, to under where it is: the page, then the card.
-      const above = await down({ x: middle, y: Math.floor(rest.y) - 12, width: 4, height: 20 });
-      const page_ = above[0];
-      const own = above.at(-1);
-      expect(own, name).not.toBe(page_);
-      expect(above[10], `${name}: its lifted top`).toBe(own);
-      // Its shadow falls on the page under it.
+      const top = Math.floor(rest.y);
       const under = Math.ceil(rest.y + rest.height);
-      const below = await down({ x: middle, y: under, width: 4, height: 24 });
-      expect(below[1], `${name}: its shadow`).not.toBe(page_);
+      const [behind, lifted, own, shadow] = await screenColours(page, [
+        [middle, top - 12],
+        [middle, top - 2],
+        [middle, top + 7],
+        // Well down it: Safari cuts at the column's end, 16px down, where it has all but faded.
+        [middle, under + 10],
+      ]);
+      expect(own, name).not.toEqual(behind);
+      expect(lifted, `${name}: its lifted top`).toEqual(own);
+      expect(shadow, `${name}: its shadow on the page under it`).not.toEqual(behind);
     }
   });
 });
@@ -144,12 +127,8 @@ async function open(page: Page, name: string, width = 1280) {
   const strip = page.locator("[data-wf-carousel]");
   return {
     strip,
-    track: strip.locator("[data-wf-carousel-track]"),
-    slides: strip.locator("[data-wf-carousel-track] > *"),
+    ...stripParts(strip),
     controls: strip.locator("[data-wf-carousel-controls]"),
-    dots: strip.getByRole("group", { name: "Choose a slide" }),
-    status: strip.locator("[data-wf-carousel-status]"),
-    button: (label: string) => strip.getByRole("button", { name: label, exact: true }),
     after: page.getByText("After the testimonials"),
   };
 }
@@ -236,16 +215,21 @@ test.describe("with no script", () => {
 });
 
 for (const width of [1366, 768, 375]) {
-  test(`keeps a photo's shape beside a long text, at ${width} px (#3034)`, async ({ page }) => {
+  test(`keeps a photo's shape beside a long text or word, at ${width} px (#3034)`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 800 });
     for (const [file, count] of [
       ["ratings.html", 30],
       ["team.html", 2],
+      ["long-words.html", 3],
     ] as const) {
       await openSite(page, TESTIMONIALS_SITE, file);
       const photos = page.locator(".site-testimonial img, .site-team-member img");
       await expect(photos).toHaveCount(count);
       for (const box of await boxesOf(photos)) expect(box.width, file).toBeCloseTo(box.height, 0);
+      // A word too long for the line breaks, and doesn't widen the page.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), file).toBe(width);
     }
   });
 }
@@ -255,7 +239,7 @@ test("ratings are read out once, claim nothing to search engines, and pass axe (
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openSite(page, TESTIMONIALS_SITE, "ratings.html");
-  const cards = section(page, "cards on the page");
+  const cards = pageSection(page, "cards on the page");
   const spoken = await cards.ariaSnapshot();
   expect(spoken.match(/Rated 4\.7 out of 5/g)).toHaveLength(1);
   expect(spoken).toContain("from 120 reviews");
@@ -274,7 +258,7 @@ test("a filled star is told from an empty one in a visitor's own colours, and on
   await page.setViewportSize({ width: 1280, height: 800 });
   await openSite(page, TESTIMONIALS_SITE, "ratings.html");
   // The third testimonial has three of five.
-  const row = section(page, "cards on the page").locator(".site-testimonial").nth(2);
+  const row = pageSection(page, "cards on the page").locator(".site-testimonial").nth(2);
   const stars = row.locator("div:has(> .sr-only) > svg");
   const drawn = () =>
     stars.evaluateAll((all) =>
@@ -291,14 +275,7 @@ test("a filled star is told from an empty one in a visitor's own colours, and on
     expect(each.map((star) => star.filled)).toEqual(filled);
     expect(each.every((star) => star.visibility === "visible")).toBe(true);
     if (!("forcedColors" in media)) continue;
-    const text = await page.evaluate(() => {
-      const probe = document.createElement("i");
-      probe.style.color = "CanvasText";
-      document.body.append(probe);
-      const { color } = getComputedStyle(probe);
-      probe.remove();
-      return color;
-    });
+    const text = await colourOf(page.locator("body"), "CanvasText");
     expect(new Set(each.map((star) => star.stroke))).toEqual(new Set([text]));
   }
 });

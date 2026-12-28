@@ -766,10 +766,10 @@ const WALL_THREE_WIDTH = "64rem";
  * at the top of a column, as each does with a block's, and Safari not always.
  */
 function wallRules(shownCards: readonly string[]): string[] {
-  const gap = "calc(var(--spacing) * 6)";
+  const space = (steps: number) => `calc(var(--spacing) * ${steps})`;
   // The gap, in two: a card lifts by 1, and its shadow falls further.
-  const above = "calc(var(--spacing) * 2)";
-  const below = "calc(var(--spacing) * 4)";
+  const [above, below] = [2, 4];
+  const gap = space(above + below);
   const from = (width: string, ...rules: readonly string[]) => [
     `  @media (width >= ${width}) {`,
     ...rules.map((rule) => `    ${rule}`),
@@ -782,8 +782,8 @@ function wallRules(shownCards: readonly string[]): string[] {
       return [
         ...from(
           WALL_TWO_WIDTH,
-          `${atLeast(4)} { display: block; columns: 2; column-gap: ${gap}; margin-block: calc(var(--spacing) * -2) calc(var(--spacing) * -4); }`,
-          `${atLeast(4)} > * { display: inline-block; width: 100%; margin-block: ${above} ${below}; vertical-align: top; break-inside: avoid; }`,
+          `${atLeast(4)} { display: block; columns: 2; column-gap: ${gap}; margin-block: ${space(-above)} ${space(-below)}; }`,
+          `${atLeast(4)} > * { display: inline-block; width: 100%; margin-block: ${space(above)} ${space(below)}; vertical-align: top; break-inside: avoid; }`,
           // The card itself, which lays out what's in it, where nothing is around it.
           `${atLeast(4)} > .site-testimonial { display: inline-flex; }`,
         ),
@@ -822,6 +822,8 @@ const STAGGER_MOST_MS = 500;
  * Never the cards of a section inside a moving Section that doesn't move itself (5.44: only a
  * page's own sections follow the theme): they move with the Section, all at once. A browser that
  * can't read the `:not()` drops the rules, and every card shows.
+ * A wall's only fade in, as their section rises: one lower than its place would cross the end of its
+ * column, where Safari cuts it and draws the rest at the top of the next (`wallRules`).
  */
 function staggerRules(): string[] {
   const items = `:is(${STAGGERED.join(", ")}):not([data-wf-entrance] section:not([data-wf-entrance]) *)`;
@@ -838,6 +840,9 @@ function staggerRules(): string[] {
     "      opacity: 0%;",
     "      translate: 0 2rem;",
     "      transition: none;",
+    "    }",
+    `    ${waiting}:is(.${WALL_CLASS} > *) {`,
+    "      translate: none;",
     "    }",
     `    ${entering} {`,
     "      transition-property: opacity, translate;",

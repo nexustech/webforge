@@ -17,6 +17,15 @@ export const EXPORTED_SITE_DIR =
  */
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
 
+/** The parts of the strip of slides that `root` is or holds (`carouselFrame`). */
+export const stripParts = (root: Locator) => ({
+  track: root.locator("[data-wf-carousel-track]"),
+  slides: root.locator("[data-wf-carousel-track] > *"),
+  dots: root.getByRole("group", { name: "Choose a slide" }),
+  status: root.locator("[data-wf-carousel-status]"),
+  button: (label: string) => root.getByRole("button", { name: label, exact: true }),
+});
+
 /** `target`'s box in the window, which fails when it isn't drawn. */
 export async function boxOf(target: Locator) {
   const box = await target.boundingBox();

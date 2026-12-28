@@ -17,7 +17,7 @@ import {
   pictureToDraw,
 } from "../picture.js";
 import { starterItems } from "../section-items.js";
-import { ratingField, Stars } from "../stars.js";
+import { RATING_FIELD, Stars } from "../stars.js";
 import { LEAD_TEXT_CLASSES } from "../typography.js";
 import { ColumnsLayoutContext, imageSizes, spansWindow } from "./column-layouts.js";
 import { IMAGE_SHAPE } from "./image-shapes.js";
@@ -171,7 +171,7 @@ const carouselSlide = defineComponent({
     image: pictureField(t("field.image")),
     text: PLAIN_TEXT_FIELD,
     name: { kind: "text", label: t("field.slideName"), inline: true },
-    rating: ratingField(t("field.rating"), t("field.rating.help")),
+    rating: RATING_FIELD,
   },
   defaults: { text: t("starter.slideText"), name: "", rating: "none" },
   hidesWhen: { rating: { unless: { variant: "testimonials" }, of: "parent" } },

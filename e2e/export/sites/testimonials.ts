@@ -1,8 +1,7 @@
-import { expect } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import { blackPng, sampleSite } from "@webforge/test-utils";
-import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
+import { blackPng } from "@webforge/test-utils";
+import { exportPages, type FixtureSite, siteDir } from "./site.js";
 
 const SHORT = "Friendly and quick.";
 const LONG =
@@ -49,20 +48,24 @@ const single = (props: Readonly<Record<string, unknown>> = {}, count = 4) => [
   }),
 ];
 
-/** People with a photo beside a long text (#3034). */
-const TEAM = testNode("Team", "team", {
-  title: "Our people",
-  variant: "list",
-  contentWidth: "wide",
-  items: Array.from({ length: 2 }, (_, index) =>
-    testNode("TeamMember", `person-${index + 1}`, {
-      name: `Person ${index + 1}`,
-      role: "Baker",
-      text: `<p>${LONG}</p>`,
-      photo: { mediaId: "photo" },
-    }),
-  ),
-});
+/** Longer than the line beside a photo on a phone. */
+const LONG_WORD = "Donaudampfschifffahrtsgesellschaftskapitaen";
+
+/** People with a photo beside `text` (#3034). */
+const team = (text: string) =>
+  testNode("Team", "team", {
+    title: "Our people",
+    variant: "list",
+    contentWidth: "wide",
+    items: Array.from({ length: 2 }, (_, index) =>
+      testNode("TeamMember", `person-${index + 1}`, {
+        name: `Person ${index + 1}`,
+        role: "Baker",
+        text: `<p>${text}</p>`,
+        photo: { mediaId: "photo" },
+      }),
+    ),
+  });
 
 /** Each page's file, without `.html`, and what's on it. The first is the site's home page. */
 const PAGES: Readonly<Record<string, NodeDoc[]>> = {
@@ -72,7 +75,23 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
   single: single(),
   "single-under": single({ dots: "under" }),
   "single-one": single({}, 1),
-  team: [TEAM],
+  team: [team(LONG)],
+  "long-words": [
+    testNode("Testimonials", "long-word", {
+      title: "One long word",
+      variant: "photos",
+      contentWidth: "wide",
+      items: [
+        testNode("Testimonial", "long-word-1", {
+          quote: LONG_WORD,
+          name: LONG_WORD,
+          role: LONG_WORD,
+          photo: { mediaId: "photo" },
+        }),
+      ],
+    }),
+    team(LONG_WORD),
+  ],
   // Every kind of thing a rating can be on.
   ratings: ["cards", "large", "photos", "single", "wall"].flatMap((variant) => [
     section(`${variant} on the page`, 3, {
@@ -88,23 +107,10 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
 export const TESTIMONIALS_SITE: FixtureSite = {
   title: "export testimonials in every layout, with ratings (#1532, #1597, #1601)",
   dir: siteDir("testimonials"),
-  async build(dir) {
-    const sample = sampleSite();
-    const [home] = sample.pages;
-    if (home === undefined) throw new Error("The fixture site has no home");
-    const pages = await exportThroughPipeline(
-      {
-        ...sample,
-        media: [{ id: "photo", name: "photo", mimeType: "image/png", data: blackPng(160, 160) }],
-        documents: [],
-        pages: Object.entries(PAGES).map(([path, content], index) => ({
-          ...home,
-          ...(index === 0 ? {} : { id: path, path, title: path }),
-          doc: { root: { props: {} }, content },
-        })),
-      },
+  build: (dir) =>
+    exportPages(
+      PAGES,
+      [{ id: "photo", name: "photo", mimeType: "image/png", data: blackPng(160, 160) }],
       dir,
-    );
-    expect(pages).toHaveLength(Object.keys(PAGES).length);
-  },
+    ),
 };

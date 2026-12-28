@@ -121,7 +121,7 @@ ${SELECTED_OUTLINE} {
 }
 /* Slides one under another (\`STACKED_SLIDE\`), as far apart as the strip's own \`gap-4\`. */
 ${STACKED_SLIDE} {
-  margin-top: 1rem;
+  margin-top: calc(var(--spacing) * 4);
 }
 /* *Show column outlines* (2.17): each Column's edges, dashed in the grid's magenta (LF-1). */
 [${PREVIEW_ATTRIBUTE}="column-outline"] {

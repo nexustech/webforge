@@ -30,6 +30,7 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { plainText } from "../plain-text.js";
 import type { FormUnset, RenderContext } from "../schema.js";
 import { SectionHeader, SectionIntro } from "../typography.js";
 
@@ -48,9 +49,8 @@ const layoutVariants = FORM_LAYOUTS.map((value) => ({
  */
 const english = siteTextFor("en");
 
-/** `value` as text, if it is some: what a plain text field holds in the export. */
-const plainText = (value: unknown) =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+/** `value` as text with no space around it, if it is some ({@link plainText}). */
+const trimmedText = (value: unknown) => plainText(value)?.trim();
 
 /**
  * What a form posting to Site Settings' service is called: what screen readers hear, and the base
@@ -62,7 +62,7 @@ export function serviceFormLabel(node: {
   readonly props: Readonly<Record<string, unknown>>;
 }): string | undefined {
   if (node.type === "ContactForm") return english("siteText.form.contact");
-  if (node.type === "Form") return plainText(node.props.label) ?? t("starter.formLabel");
+  if (node.type === "Form") return trimmedText(node.props.label) ?? t("starter.formLabel");
   return undefined;
 }
 
@@ -101,7 +101,7 @@ function FormSection({
 
 /** A field name a newsletter service may use (`EMAIL`, `fields[email]`); `email` for any other. */
 export function emailFieldName(value: unknown): string {
-  const text = plainText(value);
+  const text = trimmedText(value);
   return text !== undefined && /^[A-Za-z0-9_.[\]-]{1,64}$/.test(text) ? text : "email";
 }
 
@@ -149,7 +149,7 @@ const contactForm = defineSection({
         <SiteForm
           target={formAction(context.formService, context.thanksPage, netlifyFormName(context, id))}
           label={context.siteText("siteText.form.contact")}
-          submitLabel={plainText(values.buttonLabel) ?? t("starter.contactFormButton")}
+          submitLabel={trimmedText(values.buttonLabel) ?? t("starter.contactFormButton")}
           hint={context.formHint}
           siteText={context.siteText}
         >
@@ -225,7 +225,7 @@ function NewsletterForm({
       hint={context.formHint}
       siteText={context.siteText}
       label={context.siteText("siteText.form.newsletter")}
-      submitLabel={plainText(values.buttonLabel) ?? t("starter.newsletterButton")}
+      submitLabel={trimmedText(values.buttonLabel) ?? t("starter.newsletterButton")}
     >
       {values.askName && (
         <FormField
@@ -476,7 +476,7 @@ const form = defineComponent({
               netlifyFormName(context, id),
             )}
             label={serviceFormLabel({ type: "Form", props: values }) ?? t("starter.formLabel")}
-            submitLabel={plainText(values.buttonLabel) ?? t("starter.formButton")}
+            submitLabel={trimmedText(values.buttonLabel) ?? t("starter.formButton")}
             hint={context.formHint}
             siteText={context.siteText}
           >

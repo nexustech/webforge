@@ -19,31 +19,29 @@ const OVERALL_RATINGS = [
 ];
 
 /**
- * A testimonial's *Rating*, labelled `label`. Drawn with {@link Stars}. Content, as what someone
- * said is, so Copy Style never gives one person's to another.
+ * A testimonial's *Rating*. Drawn with {@link Stars}. Content, as what someone said is, so Copy
+ * Style never gives one person's to another.
  */
-export const ratingField = (label: string, help: string) =>
-  ({
-    kind: "select",
-    label,
-    help,
-    group: "content",
-    options: optionsOf("field.rating.", RATINGS),
-  }) as const satisfies FieldDef;
+export const RATING_FIELD = {
+  kind: "select",
+  label: t("field.rating"),
+  help: t("field.rating.help"),
+  group: "content",
+  options: optionsOf("field.rating.", RATINGS),
+} as const satisfies FieldDef;
 
-/** A section's *Overall rating*, labelled `label`. Drawn with {@link OverallRating}. */
-export const overallRatingField = (label: string, help: string) =>
-  ({
-    kind: "select",
-    label,
-    help,
-    group: "content",
-    // The numbers are their own names.
-    options: OVERALL_RATINGS.map((value) => ({
-      label: value === "none" ? t("field.rating.none") : value,
-      value,
-    })),
-  }) as const satisfies FieldDef;
+/** A section's *Overall rating*. Drawn with {@link OverallRating}. */
+export const OVERALL_RATING_FIELD = {
+  kind: "select",
+  label: t("field.overallRating"),
+  help: t("field.rating.help"),
+  group: "content",
+  // The numbers are their own names.
+  options: OVERALL_RATINGS.map((value) => ({
+    label: value === "none" ? t("field.rating.none") : value,
+    value,
+  })),
+} as const satisfies FieldDef;
 
 /**
  * Star `place` of a rating drawn as `shown` stars: filled, half filled or an outline, so each is

@@ -8061,7 +8061,8 @@
       "titleField": "title",
       "subtitleField": "text",
       "ratings": [
-        "overallRating"
+        "overallRating",
+        "ratingLine"
       ]
     },
     "Testimonial": {

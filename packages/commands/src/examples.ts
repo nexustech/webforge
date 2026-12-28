@@ -47,7 +47,8 @@ const KNOWN = new WeakMap<SiteDoc, ReadonlySet<string>>();
 
 /**
  * Marks the fields of `node`, a draft of `component`, that a command wrote with `values` and that
- * hold an example (#1228, WN-3): each rating (#1532), which is always one, and of the texts, each
+ * hold an example (#1228, WN-3): each rating (#1532) and the text beside one ("from 312 reviews"),
+ * which always are, and of the other texts, each
  * one the app `flagged`, each whose text holds a detail shaped like a fact that appears nowhere in
  * `known`, and every field of a testimonial, which is always an example. A text written without
  * one is the app's own, and loses a mark it had, as a rating taken off does. Any other field is
@@ -64,8 +65,12 @@ export function markWritten(
   const marked: string[] = [];
   for (const [name, value] of Object.entries(values)) {
     if (component.ratings?.includes(name) === true) {
-      if (ratingOf(value) === undefined) clearExample(node.props, name);
-      else marked.push(name);
+      const given =
+        component.fields[name]?.kind === "text"
+          ? typeof value === "string" && value.trim() !== ""
+          : ratingOf(value) !== undefined;
+      if (given) marked.push(name);
+      else clearExample(node.props, name);
       continue;
     }
     const kind = component.fields[name]?.kind;

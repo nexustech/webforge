@@ -663,6 +663,8 @@ describe("sample contact details (#1254)", () => {
       });
     expect(values(section({ overallRating: true }))).toEqual([{ exampleRating: "4.9" }]);
     expect(values(section({ overallRating: true, ratingLine: true }))).toHaveLength(1);
+    // Its text alone, once the person has picked a rating of their own.
+    expect(values(section({ ratingLine: true }))).toEqual([{ exampleText: "from 120 reviews" }]);
   });
 
   it("looks at no other choice: only what a component says is a rating (#1532)", () => {

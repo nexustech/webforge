@@ -565,21 +565,34 @@ export const sampleDetailsRule: CheckRule = {
     // The finding of each element with a text marked as an example, by its place and id, and
     // whether its text is named by a name or title field yet.
     const markedAt = new Map<string, { readonly index: number; named: boolean }>();
+    const elementOf = ({ on, node }: PlacedValue) => `${on}/${node.props.id}`;
+    const addMarked = (
+      placed: PlacedValue,
+      named: boolean,
+      values: NonNullable<Finding["values"]>,
+    ) => {
+      markedAt.set(elementOf(placed), { index: found.length, named });
+      found.push({ key: fieldKey(placed), place: elementPlace(placed), values });
+    };
     eachFieldValue(input, ["text", "richtext", "link", "rating"], (placed) => {
       const { node, field, value } = placed;
       const bindings = node.props.bindings;
       if (typeof bindings === "object" && bindings !== null && field in bindings) return;
-      if (input.catalogue[node.type]?.ratings?.includes(field) === true) {
+      const component = input.catalogue[node.type];
+      // The text beside a rating is a text as any other here.
+      if (
+        component?.ratings?.includes(field) === true &&
+        component.fields[field]?.kind !== "text"
+      ) {
         // One finding an element here too (#1532): its rating's own only while no text of it is
         // marked, as a text says better which it is.
-        const at = `${placed.on}/${node.props.id}`;
-        if (ratingOf(value) === undefined || !isMarked(node, field) || markedAt.has(at)) return;
-        markedAt.set(at, { index: found.length, named: false });
-        found.push({
-          key: fieldKey(placed),
-          place: elementPlace(placed),
-          values: { exampleRating: String(value) },
-        });
+        if (
+          ratingOf(value) !== undefined &&
+          isMarked(node, field) &&
+          !markedAt.has(elementOf(placed))
+        ) {
+          addMarked(placed, false, { exampleRating: String(value) });
+        }
         return;
       }
       if (typeof value === "string" && isMarked(node, field)) {
@@ -592,17 +605,11 @@ export const sampleDetailsRule: CheckRule = {
         const [detail] = factDetailsIn(plain);
         const naming = NAMING_FIELD.test(field);
         const text = shortened(plain, EXAMPLE_TEXT_SHOWN);
-        const at = `${placed.on}/${node.props.id}`;
-        const marked = markedAt.get(at);
+        const marked = markedAt.get(elementOf(placed));
         if (marked === undefined) {
-          markedAt.set(at, { index: found.length, named: naming });
-          found.push({
-            key: fieldKey(placed),
-            place: elementPlace(placed),
-            values: {
-              exampleText: text,
-              ...(detail === undefined ? {} : { example: detail.text }),
-            },
+          addMarked(placed, naming, {
+            exampleText: text,
+            ...(detail === undefined ? {} : { example: detail.text }),
           });
           return;
         }

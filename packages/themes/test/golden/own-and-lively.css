@@ -748,6 +748,9 @@
       translate: 0 2rem;
       transition: none;
     }
+    :root[data-wf-animate] [data-wf-entrance]:not([data-wf-shown]) :is(.wf-card, .site-pricing-plan):not([data-wf-entrance] section:not([data-wf-entrance]) *):is(.wf-wall > *) {
+      translate: none;
+    }
     :root[data-wf-animate] [data-wf-entrance][data-wf-shown]:not([data-wf-done]) :is(.wf-card, .site-pricing-plan):not([data-wf-entrance] section:not([data-wf-entrance]) *) {
       transition-property: opacity, translate;
       transition-duration: 700ms;

@@ -1,4 +1,4 @@
-import { findNode, type NodeDoc } from "@webforge/model";
+import { clearEditedExamples, findNode, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { createCommandApi } from "./api.js";
 import { app, content, home, setup } from "./api.test-helper.js";
@@ -142,6 +142,38 @@ describe("text an AI writes holds an example (#1228, WN-3)", () => {
     expect(added("Testimonial").examples).toMatchObject({ rating: true });
     await api.run("updateFields", { location, nodeId, values: { rating: "none" } }, app);
     expect(Object.keys(added("Testimonial").examples ?? {})).not.toContain("rating");
+  });
+
+  it("always marks the text beside a rating, which picking another rating leaves marked (#1599)", async () => {
+    const { api, location, history } = writing();
+    const line = "from 312 reviews";
+    await api.run(
+      "addNode",
+      {
+        location,
+        type: "Testimonials",
+        parentId: null,
+        slot: null,
+        // Not flagged, and no detail in it is shaped like a fact.
+        values: { overallRating: "4.9", ratingLine: line },
+      },
+      app,
+    );
+    const said = () => {
+      const found = findNode(content(history), (each) => each.type === "Testimonials");
+      if (found === undefined) throw new Error("No Testimonials");
+      return found.props;
+    };
+    expect(said().examples).toEqual({ overallRating: true, ratingLine: true });
+
+    // As an edit of the person's own does, field by field.
+    const edited = { ...said() };
+    clearEditedExamples(edited, "overallRating", "4.9", "4.6");
+    expect(edited.examples).toEqual({ ratingLine: true });
+
+    const nodeId = said().id;
+    await api.run("updateFields", { location, nodeId, values: { ratingLine: " " } }, app);
+    expect(said().examples).toEqual({ overallRating: true });
   });
 
   it("always marks a testimonial, and those in a section added with them", async () => {

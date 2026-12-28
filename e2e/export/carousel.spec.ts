@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { boxOf, ended, useSpacing } from "./exported-site.js";
+import { boxOf, ended, stripParts, useSpacing } from "./exported-site.js";
 import { CAROUSEL_SITE } from "./sites/carousel.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -12,16 +12,12 @@ async function open(page: Page, name: string, width = 1280, height = 800, hash =
   await page.setViewportSize({ width, height });
   await openSite(page, CAROUSEL_SITE, `${name}.html`, hash);
   const carousel = page.getByRole("region", { name: "Our work" });
-  const dots = carousel.getByRole("group", { name: "Choose a slide" });
+  const parts = stripParts(carousel);
   return {
     carousel,
-    track: carousel.locator("[data-wf-carousel-track]"),
-    status: carousel.locator("[data-wf-carousel-status]"),
-    button: (label: string) => carousel.getByRole("button", { name: label, exact: true }),
-    dots,
+    ...parts,
     /** The dot marked as the one in view. */
-    marked: dots.locator('[aria-current="true"]'),
-    slides: carousel.locator("[data-wf-carousel-track] > *"),
+    marked: parts.dots.locator('[aria-current="true"]'),
     after: page.getByText("After the slides"),
   };
 }

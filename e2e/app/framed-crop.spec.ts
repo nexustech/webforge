@@ -2,9 +2,9 @@ import { deflateSync } from "node:zlib";
 import type { Locator } from "@playwright/test";
 import type { ImageMeta, MediaId, NodeDoc } from "@webforge/model";
 import { pngChunk, pngHeader, testNode } from "@webforge/model/testing";
+import { coloursOf, type Point } from "../screen-colour.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { coloursOf, type Point } from "./screen-colour.js";
 import { openPreview, previewAddress } from "./sites.js";
 import { expect, test } from "./test.js";
 

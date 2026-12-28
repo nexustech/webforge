@@ -1,7 +1,7 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
-import { pageOf, renderComponent } from "./component-test-kit.test-helper.js";
+import { drawnPage, pageOf, renderComponent, siteNode } from "./component-test-kit.test-helper.js";
 import { hiddenFieldsOf } from "./hidden-fields.js";
 import { ratingOf, ratingText } from "./ratings.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
@@ -87,6 +87,24 @@ describe("a testimonial's rating (#1532)", () => {
         expect(testimonial(variant, rating).documentElement.outerHTML, variant).toBe(never);
       }
     }
+  });
+
+  it("on a slide goes by its Carousel's own Background (#2979)", () => {
+    const starsOn = (lookBackground: string | undefined) => {
+      const slide = siteNode("CarouselSlide", { id: "slide", text: "Lovely.", rating: "5" });
+      const carousel = siteNode("Carousel", {
+        id: "strip",
+        variant: "testimonials",
+        slides: [slide],
+        ...(lookBackground === undefined ? {} : { lookBackground }),
+      });
+      const [said, ...more] = spoken(drawnPage([siteNode("Section", { content: [carousel] })]));
+      expect(more).toEqual([]);
+      return said?.parentElement?.className.split(" ").filter((name) => name.includes("primary"));
+    };
+    expect(starsOn(undefined)).toEqual(["text-primary"]);
+    // Brand on Brand couldn't be seen.
+    expect(starsOn("primary")).toEqual(["print:text-primary"]);
   });
 
   it("is a testimonial slide's too, between its photo and its text, and no other slide's", () => {
@@ -207,8 +225,11 @@ describe("the rating fields", () => {
       "CarouselSlide.rating",
       "Testimonial.rating",
       "Testimonials.overallRating",
+      "Testimonials.ratingLine",
     ]);
     for (const [type, name, field] of declared) {
+      // The text beside the overall one.
+      if (field?.kind === "text") continue;
       if (field?.kind !== "select") throw new Error(`${type}.${name} is no choice`);
       const [none, ...ratings] = field.options.map(({ value }) => value);
       expect(none).toBe("none");
