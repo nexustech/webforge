@@ -183,6 +183,8 @@ const BOX = cn(
   "[&_ul]:list-disc [&_ol]:list-decimal",
   "[&_a]:text-info [&_a]:underline",
   "[&_span[class^=bg-]]:rounded-xs [&_span[class^=bg-]]:bg-ring/25!",
+  // A link's own colour is too faint on a highlight: its underline still shows it's one.
+  "[&_a_span[class^=bg-]]:text-foreground [&_span[class^=bg-]_a]:text-foreground",
   "[&_span[class^=text-]]:border-b [&_span[class^=text-]]:border-dotted",
   "[&_span[class^=text-]]:border-current [&_span[class^=text-]]:text-inherit!",
 );
