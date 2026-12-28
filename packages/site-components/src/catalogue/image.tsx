@@ -214,7 +214,14 @@ const image = defineComponent({
       steps: optionsOf("field.imageHeight.", IMAGE_HEIGHTS),
     },
     alignment: ALIGNMENT_FIELD,
-    rounded: { kind: "toggle", label: t("field.rounded"), group: "style" },
+    rounded: {
+      kind: "toggle",
+      label: t("field.rounded"),
+      group: "style",
+      // Not with a frame, but a logo in a Footer column has none, whatever its Frame says.
+      shownWhen: (values, site) =>
+        site.parent?.type === FOOTER_COLUMN || drawnFrame(values.frame) === undefined,
+    },
     caption: { kind: "text", label: t("field.caption") },
     // Where a click goes (CP-9, #1541). A link wins over Open larger, whose value is kept for when
     // the link is removed. In a Blog's design there's no link: one there anyway (a paste, an AI app)
@@ -232,11 +239,10 @@ const image = defineComponent({
     ...ENTRANCE_FIELDS,
   },
   columnHides: ["width", "frame", "shape", "height"],
-  // A frame has its own shape and corners, and a phone its own width (#1636).
+  // A frame has its own shape and corners (`rounded`), and a phone its own width (#1636).
   hidesWhen: {
     width: { when: { frame: "phone" } },
     height: { unless: { frame: "none" } },
-    rounded: { unless: { frame: "none" } },
   },
   defaults: {
     width: "full",

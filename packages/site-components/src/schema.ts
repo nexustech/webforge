@@ -366,11 +366,17 @@ export type ResolvedImage = {
    */
   readonly aspectRatio?: string;
   /**
-   * The `object-position` of the image cut again to `ratio`, its width ÷ its height (#1636): at its
-   * focal point, or from its top without one. Only for a crop on the canvas, whose
-   * `objectPosition` is where the crop is in the original; anywhere else that is the focal point.
+   * On the canvas, whose file is uncut, a crop as the export's file has it (#1636), for what cuts
+   * it again: the `object-view-box` that shows the crop alone, and the focal point inside it.
+   * `objectPosition` can't say it: that only moves the original, so a smaller cut of the crop
+   * would show what's outside it.
    */
-  readonly cutPosition?: (ratio: number) => string;
+  readonly cropped?: {
+    readonly objectViewBox: string;
+    readonly objectPosition: string | undefined;
+  };
+  /** Only the part of the file to draw, of a `cropped` image cut again. The canvas's only. */
+  readonly objectViewBox?: string;
 };
 
 /**

@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n/components";
+import type { MediaId } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { heroImageFit } from "./catalogue/hero.js";
 import { fieldsHiddenBy } from "./component-def.js";
@@ -102,20 +103,50 @@ describe("where a framed image is cut", () => {
     expect(img("Image", { frame: "phone" }, focal).style.objectPosition).toBe("20% 60%");
   });
 
-  it("is from the crop's own top on the canvas, for the frame's shape", () => {
-    const asked: number[] = [];
+  it("is from the crop alone on the canvas, at its focal point or its top", () => {
     const cropped = {
       ...tall,
       aspectRatio: "3 / 4",
       objectPosition: "50% 80%",
-      cutPosition: (ratio: number) => {
-        asked.push(ratio);
-        return "50% 40%";
-      },
+      cropped: { objectViewBox: "inset(10% 0% 20% 0%)", objectPosition: undefined },
     };
-    expect(img("Image", { frame: "browser" }, cropped).style.objectPosition).toBe("50% 40%");
-    expect(img("Image", { frame: "phone" }, cropped).style.objectPosition).toBe("50% 40%");
-    expect(asked).toEqual([1, 9 / 19.5]);
+    const focal = { ...cropped, cropped: { ...cropped.cropped, objectPosition: "20% 60%" } };
+    for (const frame of ["browser", "phone"]) {
+      const top = img("Image", { frame }, cropped).getAttribute("style");
+      expect(top).toContain("object-view-box:inset(10% 0% 20% 0%)");
+      expect(top).toContain("object-position:50% 0%");
+      expect(img("Image", { frame }, focal).getAttribute("style")).toContain(
+        "object-position:20% 60%",
+      );
+    }
+    // Without a frame, at the crop's own shape, as before.
+    const plain = img("Image", { frame: "none" }, cropped).getAttribute("style");
+    expect(plain).toContain("object-position:50% 80%");
+    expect(plain).not.toContain("object-view-box");
+  });
+
+  it("follows each post's picture in a Blog's design: tall, wide, or none (6.10a)", () => {
+    const post = (frame: string, shown: ResolvedImage | null) =>
+      pageOf(
+        renderComponent(
+          "Image",
+          { image: undefined, frame, bindings: { image: "item.picture" } },
+          {
+            ...showing(shown),
+            item: () =>
+              shown === null ? undefined : { kind: "image", mediaId: "shot" as MediaId },
+          },
+        ),
+      );
+    const ratio = (frame: string, shown: ResolvedImage) =>
+      post(frame, shown).querySelector("img")?.style.aspectRatio;
+
+    expect(ratio("browser", tall)).toBe("1 / 1");
+    expect(ratio("browser", wide)).toBe("");
+    expect(ratio("phone", tall)).toBe("9 / 19.5");
+    expect(ratio("phone", wide)).toBe("9 / 19.5");
+    // No picture: no empty frame on the page.
+    for (const frame of ["browser", "phone"]) expect(post(frame, null).body.innerHTML).toBe("");
   });
 });
 
@@ -157,6 +188,9 @@ describe("the Image element", () => {
   it("has no frame in a Footer column, where it's a logo", () => {
     expect(hidden("Image", {}, FOOTER_COLUMN).has("frame")).toBe(true);
     expect(hidden("Image", {}).has("frame")).toBe(false);
+    // So the frame it had elsewhere doesn't take its corners' setting away.
+    expect(hidden("Image", { frame: "browser" }, FOOTER_COLUMN).has("rounded")).toBe(false);
+    expect(hidden("Image", { frame: "browser" }).has("rounded")).toBe(true);
   });
 
   it("puts its link and its larger image's round the whole frame, the ring at its corners", () => {

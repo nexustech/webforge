@@ -2,7 +2,7 @@ import type { CanvasEngine } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import {
   croppedArea,
-  focalInCrop,
+  focalPosition,
   type ImageMeta,
   isImageMeta,
   mediaItem,
@@ -43,21 +43,16 @@ export function canvasImage(
   // free span 1 - width, that is x / (1 - width).
   const along = (start: number, size: number, fallback: number) =>
     size >= 1 ? fallback : start / (1 - size);
-  // Cut again to a frame's shape (#1636), as the export cuts its file, which has only the crop: at
-  // the focal point, or the crop's top without one. Each way, `shown` of the original shows.
-  const original = item.width / item.height;
-  const inCrop = focal === undefined ? { x: 0.5, y: 0 } : focalInCrop(focal, crop);
-  const cut = (start: number, size: number, shown: number, point: number) =>
-    percent(Math.min(1, Math.max(0, along(start + point * (size - shown), shown, 0.5))));
-  const cutPosition = (ratio: number) =>
-    `${cut(crop.x, crop.width, Math.min(1, ratio / original), inCrop.x)} ${cut(
-      crop.y,
-      crop.height,
-      Math.min(1, original / ratio),
-      inCrop.y,
-    )}`;
   // As the export cuts it.
-  const { width, height } = croppedArea(item, crop);
+  const { x, y, width, height } = croppedArea(item, crop);
+  // The crop alone, for a frame that cuts it again (#1636): the original's edges outside it, and
+  // the focal point inside it, as the export's file has them.
+  const viewBox = [
+    y / item.height,
+    1 - (x + width) / item.width,
+    1 - (y + height) / item.height,
+    x / item.width,
+  ].map((edge) => `${edge * 100}%`);
   return {
     ...base,
     width,
@@ -66,7 +61,10 @@ export function canvasImage(
     objectPosition: `${percent(along(crop.x, crop.width, focal?.x ?? 0.5))} ${percent(
       along(crop.y, crop.height, focal?.y ?? 0.5),
     )}`,
-    cutPosition,
+    cropped: {
+      objectViewBox: `inset(${viewBox.join(" ")})`,
+      objectPosition: focalPosition(item),
+    },
   };
 }
 

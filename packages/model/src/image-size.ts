@@ -54,17 +54,28 @@ export function croppedArea(
   };
 }
 
-/** Where `focal` is inside `crop`, as fractions of the crop; its nearest edge when it's outside. */
-export function focalInCrop(
-  focal: { readonly x: number; readonly y: number },
-  crop: ImageCrop,
-): { x: number; y: number } {
+/** An image's focal point and crop, as fractions of the original. */
+type Cut = {
+  readonly focal?: { readonly x: number; readonly y: number } | undefined;
+  readonly crop?: ImageCrop | undefined;
+};
+
+/**
+ * Where `item`'s focal point is inside its crop, as fractions of the crop: its nearest edge when
+ * it's outside, `undefined` without one.
+ */
+export function focalInCrop({ focal, crop }: Cut): { x: number; y: number } | undefined {
+  if (focal === undefined) return undefined;
+  const { x, y, width, height } = crop ?? { x: 0, y: 0, width: 1, height: 1 };
   const inside = (point: number, start: number, size: number) =>
     Math.min(Math.max((point - start) / size, 0), 1);
-  return {
-    x: inside(focal.x, crop.x, crop.width),
-    y: inside(focal.y, crop.y, crop.height),
-  };
+  return { x: inside(focal.x, x, width), y: inside(focal.y, y, height) };
+}
+
+/** {@link focalInCrop} as CSS `object-position` for the cropped image: `30% 50%`. */
+export function focalPosition(item: Cut): string | undefined {
+  const focal = focalInCrop(item);
+  return focal && `${Math.round(focal.x * 100)}% ${Math.round(focal.y * 100)}%`;
 }
 
 /** How high an image of `size` is made `width` pixels wide: at least 1, however thin a line it is. */

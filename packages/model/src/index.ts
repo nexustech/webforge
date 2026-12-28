@@ -200,6 +200,7 @@ export {
   decodableImage,
   exportedFit,
   focalInCrop,
+  focalPosition,
   heightAtWidth,
   MAX_EXPORTED_IMAGE_HEIGHT,
   pngOrientation,

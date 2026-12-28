@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { NodeDoc } from "@webforge/model";
 import { featureRows, rowsSection } from "../feature-rows.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
@@ -74,5 +75,28 @@ test.describe(() => {
 
     await expect.poll(sides).toEqual(["none", "left", "none"]);
     await expect(hint.filter({ visible: true })).toHaveCount(0);
+  });
+});
+
+test.describe(() => {
+  const site = rows([false, false]);
+  test.use({
+    siteFile: {
+      ...site,
+      build: (doc, store) => {
+        site.build(doc, store);
+        const [section] = doc.pages[doc.homePageId]?.doc.content ?? [];
+        for (const feature of (section?.props.items ?? []) as NodeDoc[]) {
+          feature.props.title = "Geschwindigkeitsbegrenzungsverordnung";
+        }
+      },
+    },
+  });
+
+  test("breaks a long word beside a place for an image, on Mobile", async () => {
+    const { canvas } = editor(page);
+    await page.getByRole("radio", { name: "Mobile" }).click();
+    await expect.poll(sides).toEqual(["above", "above"]);
+    expect((await featureRows(canvas))["What we do"]?.faults).toEqual([]);
   });
 });

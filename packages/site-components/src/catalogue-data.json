@@ -2319,11 +2319,6 @@
           "unless": {
             "frame": "none"
           }
-        },
-        "rounded": {
-          "unless": {
-            "frame": "none"
-          }
         }
       },
       "columnHides": [

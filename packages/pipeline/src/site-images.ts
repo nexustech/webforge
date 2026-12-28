@@ -1,7 +1,7 @@
 import encodeJpeg from "@jsquash/jpeg/encode.js";
 import encodePng from "@jsquash/png/encode.js";
 import resize from "@jsquash/resize";
-import { heightAtWidth, type MediaItem } from "@webforge/model";
+import { focalInCrop, heightAtWidth, type MediaItem } from "@webforge/model";
 import type { SiteIcon } from "./html.js";
 import {
   cropKey,
@@ -70,16 +70,7 @@ const ICON_ENCODING = `icons-png-${ICONS.map((icon) => icon.size).join(".")}-ico
 const SHARE_ENCODING = `share-jpeg${JPEG_QUALITY}-${SHARE_WIDTH}x${SHARE_HEIGHT}`;
 
 /** The focal point within `item`'s crop, as fractions of it; the middle without one. */
-function focalInCrop(item: MediaItem): { readonly x: number; readonly y: number } {
-  if (item.focal === undefined) return { x: 0.5, y: 0.5 };
-  const crop = item.crop ?? { x: 0, y: 0, width: 1, height: 1 };
-  const within = (point: number, start: number, size: number) =>
-    Math.min(Math.max((point - start) / size, 0), 1);
-  return {
-    x: within(item.focal.x, crop.x, crop.width),
-    y: within(item.focal.y, crop.y, crop.height),
-  };
-}
+const focalOrMiddle = (item: MediaItem) => focalInCrop(item) ?? { x: 0.5, y: 0.5 };
 
 /**
  * The largest part of `image` with `aspect` (width ÷ height), centred on the focal point as far as
@@ -181,7 +172,7 @@ async function decoded(
 }
 
 const focalKey = (item: MediaItem) => {
-  const focal = focalInCrop(item);
+  const focal = focalOrMiddle(item);
   return `${focal.x.toFixed(6)},${focal.y.toFixed(6)}`;
 };
 
@@ -210,7 +201,7 @@ export async function iconFiles(
   const make = async () => {
     const image = await decoded(item, original, codecs);
     if (image === undefined) return undefined;
-    const square = coverCrop(image, 1, focalInCrop(item));
+    const square = coverCrop(image, 1, focalOrMiddle(item));
     const made: SiteImageFile[] = [];
     const ico: { size: number; png: Uint8Array }[] = [];
     for (const size of ICO_SIZES.filter((each) => each <= square.width)) {
@@ -265,7 +256,7 @@ export async function shareImageFile(
   const files = await cachedFiles(cache, keyOf, [path], async () => {
     const image = await decoded(item, original, codecs);
     if (image === undefined) return undefined;
-    const cut = coverCrop(image, SHARE_WIDTH / SHARE_HEIGHT, focalInCrop(item));
+    const cut = coverCrop(image, SHARE_WIDTH / SHARE_HEIGHT, focalOrMiddle(item));
     const width = Math.min(SHARE_WIDTH, cut.width);
     const height = heightAtWidth(cut, width);
     const jpeg = await encodeJpeg(onWhite(await scaled(cut, width, height)), {

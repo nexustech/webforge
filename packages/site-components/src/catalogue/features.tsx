@@ -239,7 +239,7 @@ function FeatureRow({
     );
   }
   const across = (
-    <div className="flex items-start gap-4">
+    <div className="flex min-w-0 items-start gap-4">
       {symbol}
       {words}
     </div>

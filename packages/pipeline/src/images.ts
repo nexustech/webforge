@@ -10,7 +10,7 @@ import {
   croppedArea,
   decodableImage,
   exportedFit,
-  focalInCrop,
+  focalPosition,
   heightAtWidth,
   isRecord,
   MAX_EXPORTED_IMAGE_HEIGHT,
@@ -213,18 +213,6 @@ export function cropPixels(image: ImageData, crop: NonNullable<MediaItem["crop"]
     data.set(image.data.subarray(start, start + width * 4), row * width * 4);
   }
   return new ImageData(data, width, height);
-}
-
-/**
- * The focal point as CSS `object-position`, measured in the exported (cropped) image: e.g.
- * `30% 50%`. `undefined` without a focal point, so the browser's centre applies.
- */
-function objectPositionOf(item: MediaItem): string | undefined {
-  if (item.focal === undefined) {
-    return undefined;
-  }
-  const { x, y } = focalInCrop(item.focal, item.crop ?? { x: 0, y: 0, width: 1, height: 1 });
-  return `${Math.round(x * 100)}% ${Math.round(y * 100)}%`;
 }
 
 /** One exported image file. */
@@ -535,7 +523,7 @@ function resolvedImage(
     return { sources, fallback };
   };
   const largest = sizes.at(-1) ?? plan;
-  const objectPosition = objectPositionOf(item);
+  const objectPosition = focalPosition(item);
   return {
     ...setsAt(widths),
     src: `${assetsUrl}${fileNameOf(item, largest.width, fallbackExtension)}`,

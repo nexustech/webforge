@@ -44,12 +44,14 @@ export const FRAME_CORNERS: Readonly<Record<DrawnFrame, string>> = {
 /**
  * `image` cut to a shape: at its focal point, or from its top without one, where a screenshot
  * says what it is. The shape is on the picture itself, as a crop's is, so its classes are the same
- * whatever the image, and the canvas has them before one is chosen.
+ * whatever the image, and the canvas has them before one is chosen. A crop, whose file the canvas
+ * has uncut, is cut there from the crop alone, as the site's file is.
  */
 const cutTo = (image: ResolvedImage, [across, down]: Shape): ResolvedImage => ({
   ...image,
   aspectRatio: `${across} / ${down}`,
-  objectPosition: image.cutPosition?.(across / down) ?? image.objectPosition ?? "50% 0%",
+  objectPosition: (image.cropped ?? image).objectPosition ?? "50% 0%",
+  ...(image.cropped === undefined ? {} : { objectViewBox: image.cropped.objectViewBox }),
 });
 
 /**
