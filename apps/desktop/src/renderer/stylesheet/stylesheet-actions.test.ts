@@ -351,9 +351,32 @@ describe("moveLookToCss (CT-8)", () => {
       expect(await ruleIn({ colors: "inverse", lookBackground: "[#ffffff]" })).toEqual([
         "text-base-content!",
       ]);
-      // The one it would have had: the pair as it is, or the text around it, which it inherits.
+      // The one it would have had: the pair as it is, or that of the text around it.
       expect(await ruleIn({}, { lookBackground: "primary/90" })).toEqual(["text-primary-content!"]);
-      expect(await ruleIn({}, { lookBackground: "primary/10" })).toEqual([]);
+      expect(await ruleIn({}, { lookBackground: "primary/10" })).toEqual(["text-inherit!"]);
+    });
+
+    it("goes back to the text round it, when hovered or over a layout's own colour (#3017)", async () => {
+      const hovered = { lookBackground: "primary", lookHoverColor: "primary/10" };
+      const inPage = await move("a", section("s", {}, heading("a", hovered)));
+      expect(inPage.rule.filter((name) => name?.includes("text-"))).toEqual([
+        "text-primary-content!",
+        "hover:text-inherit!",
+      ]);
+      const banner: NodeDoc = {
+        type: "CallToAction",
+        props: {
+          ...siteLibrary.components.CallToAction?.defaults,
+          id: "c",
+          variant: "banner",
+          lookBackground: "primary/10",
+        },
+      };
+      const onBanner = await move("c", banner);
+      expect(onBanner.done).toMatchObject({ moved: 1 });
+      expect(onBanner.rule.filter((name) => name?.includes("text-"))).toEqual([
+        "text-base-content!",
+      ]);
     });
 
     it("moves the text's colour too where the kind's look has the same Background (#3017)", async () => {
@@ -389,7 +412,7 @@ describe("moveLookToCss (CT-8)", () => {
         return [...css().matchAll(/--was: "(text-[^"]+)"/g)].map((match) => match[1]);
       };
       const name = "text-(--wf-on-primary-o10--from--base-content--over--section)!";
-      expect(await ruleIn(copy("one"))).toEqual([]);
+      expect(await ruleIn(copy("one"))).toEqual(["text-inherit!"]);
       expect(await ruleIn(copy("one"), copy("two"))).toEqual([name]);
     });
 

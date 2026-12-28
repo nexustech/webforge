@@ -1,5 +1,11 @@
 import type { FieldRenderer } from "@webforge/editor-ui";
-import { eachNode, type NodeDoc, type ThemeTokens } from "@webforge/model";
+import {
+  eachNode,
+  type NodeDoc,
+  type PageId,
+  type SiteDoc,
+  type ThemeTokens,
+} from "@webforge/model";
 import { type HardToRead, hardToRead, worstOf } from "@webforge/site-check";
 import { colourUseOf, type TextThere, textDownTo, withLook } from "@webforge/site-components";
 import type { EditorSession } from "../../editor/editor-session.js";
@@ -56,6 +62,24 @@ function hardTextsIn(
   return new Map(worstOf(found).map((each) => [each.field, each]));
 }
 
+/** What the selected element's text is on, in each of its places, and what's hard to read by it. */
+function answersIn(
+  session: Pick<EditorSession, "catalogue" | "library">,
+  site: SiteDoc,
+  pageId: PageId,
+  nodeId: string | null,
+) {
+  const target = fieldTarget(site, session.library, pageId, nodeId);
+  const { nodes, evens } =
+    target === undefined
+      ? { nodes: [], evens: [false] as const }
+      : placed(session, site, pageId, target);
+  const [first, ...others] = evens;
+  const thereIf = (even: boolean) => textThereIn(session, site.theme, nodes, even);
+  const there: readonly [TextThere, ...TextThere[]] = [thereIf(first), ...others.map(thereIf)];
+  return { there, hard: hardTextsIn(session, site.theme, nodes, evens) };
+}
+
 /**
  * The Edit panel's colour fields (1.37, UX-25): the theme's own colours and a contrast warning, for
  * what each colours on the selected element, wherever it is (the page, the shared Header or Footer, a
@@ -65,9 +89,19 @@ export const colourField = ({
   session,
   toOwn,
 }: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> => {
-  /** The last answer, which each of an element's colour fields asks for. */
-  let known: { readonly of: readonly unknown[]; readonly texts: ReturnType<typeof hardTextsIn> };
-  known = { of: [], texts: new Map() };
+  /** The last answers, which each of an element's colour fields asks for at every change. */
+  let known:
+    | { readonly of: readonly unknown[]; readonly answers: ReturnType<typeof answersIn> }
+    | undefined;
+  const answers = () => {
+    const { pageId, nodeId } = session.ui.getState();
+    const site = session.history.document.getState();
+    const of = [site, pageId, nodeId, session.catalogue()];
+    if (known?.of.every((each, at) => each === of[at]) !== true) {
+      known = { of, answers: answersIn(session, site, pageId, nodeId) };
+    }
+    return known.answers;
+  };
   return colourFieldRenderer({
     session,
     toOwn,
@@ -81,29 +115,7 @@ export const colourField = ({
       const { type, props } = target.node;
       return colourUseOf(session.catalogue()[type], name, withLook(props, type, site.theme.looks));
     },
-    there: () => {
-      const { pageId, nodeId } = session.ui.getState();
-      const site = session.history.document.getState();
-      const target = fieldTarget(site, session.library, pageId, nodeId);
-      if (target === undefined) return [textThereIn(session, site.theme, [])];
-      const { nodes, evens } = placed(session, site, pageId, target);
-      const [first, ...others] = evens;
-      const thereIf = (even: boolean) => textThereIn(session, site.theme, nodes, even);
-      return [thereIf(first), ...others.map(thereIf)];
-    },
-    hardText: (name) => {
-      const { pageId, nodeId } = session.ui.getState();
-      const site = session.history.document.getState();
-      const of = [site, pageId, nodeId, session.catalogue()];
-      if (!of.every((each, at) => each === known.of[at])) {
-        const target = fieldTarget(site, session.library, pageId, nodeId);
-        const { nodes, evens } =
-          target === undefined
-            ? { nodes: [], evens: [false] }
-            : placed(session, site, pageId, target);
-        known = { of, texts: hardTextsIn(session, site.theme, nodes, evens) };
-      }
-      return known.texts.get(name);
-    },
+    there: () => answers().there,
+    hardText: (name) => answers().hard.get(name),
   });
 };

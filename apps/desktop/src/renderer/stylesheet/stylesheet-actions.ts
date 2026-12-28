@@ -1,5 +1,11 @@
 import { refusal, t } from "@webforge/i18n";
-import { anchorFrom, type NodeAdvanced, type SiteDoc, siteToSnapshot } from "@webforge/model";
+import {
+  anchorFrom,
+  type NodeAdvanced,
+  parseTextOn,
+  type SiteDoc,
+  siteToSnapshot,
+} from "@webforge/model";
 import { itemClassGroups, TEXT_GROUND_FIELDS, textDownTo } from "@webforge/site-components";
 import { textItHas } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -186,19 +192,23 @@ async function coloursMove(
 /**
  * What a rule has in place of class `name` (#3017): the same, but for a text's colour on a
  * see-through Background, which is a name for the ground it's on now. Where the theme gives it the
- * colour it has anyway, the rule says that one, or nothing for the colour of the text around it.
+ * colour it has anyway, the rule says that one: for an element's on a faint colour, the one of the
+ * text around it, whatever that becomes. It's said, as the element's own style, or its Background
+ * when it isn't hovered, may give it another. A section has its frame's, which isn't around it.
  */
 function movedClass(
   name: string,
   theme: SiteDoc["theme"],
   palette: "colors" | "inverse",
   evens: readonly boolean[],
-): readonly string[] {
+  isSection: boolean,
+): string {
   const [, before = "", text = ""] = /^(.*)text-\(--wf-(on-[\w-]+)\)!$/.exec(name) ?? [];
   // The name says the right colour in each place of a shared section; a role only where it's one.
   const [has, ...others] = new Set(evens.map((even) => textItHas(theme, text, palette, even)));
-  if (has === undefined || others.length > 0) return [name];
-  return has === "around" ? [] : [`${before}text-${has}!`];
+  if (has === undefined || others.length > 0) return name;
+  const from = isSection ? parseTextOn(text)?.from : undefined;
+  return `${before}text-${has === "around" ? (from ?? "inherit") : has}!`;
 }
 
 /** What *Move this look to CSS* did. */
@@ -268,12 +278,13 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
     };
   }
   const { palette } = textDownTo(nodes, facts);
+  const isSection = facts.componentOf(target.node.type)?.place === "section";
   const classes = [
     ...new Set(
       [
         ...movable.flatMap((group) => classNames(group.classes)),
         ...(move === "stay" ? [] : move.classes),
-      ].flatMap((name) => movedClass(name, site.theme, palette, evens)),
+      ].map((name) => movedClass(name, site.theme, palette, evens, isSection)),
     ),
   ];
   const compiled = await api.classCss(site.theme, classes);

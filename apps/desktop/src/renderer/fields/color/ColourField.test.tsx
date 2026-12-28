@@ -644,6 +644,65 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(says("lookHoverColor", black, everywhere)).toMatch(/with the pointer on it/);
   });
 
+  it("follows what's round its text and in it, though its own value stays as it is (#2980)", () => {
+    const site = structuredClone(starterSite());
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const heading = { type: "Heading", props: { id: "h", text: "Hours", lookColor: "[#ffffff]" } };
+    home.doc.content = [
+      { type: "Section", props: { id: "s", lookBackground: "[#000000]", content: [heading] } },
+    ];
+    const session = sessionWith(site);
+    const show = (nodeId: string, name: string, value: string) => {
+      session.select(nodeId);
+      const Field = colourField({ session, toOwn: undefined });
+      render(
+        <Field
+          id="field"
+          labelId="label"
+          name={name}
+          field={FIELD}
+          value={value}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+    };
+    /** Changes the page with the field still there, as Undo does. */
+    const edit = (change: (section: NodeDoc) => void) =>
+      act(() =>
+        session.edit("props", "Edited", (draft) => {
+          const [section] = draft.pages[draft.homePageId]?.doc.content ?? [];
+          if (section !== undefined) change(section);
+        }),
+      );
+    show("h", "lookColor", "[#ffffff]");
+    expect(screen.queryByText(/hard to read/i)).toBeNull();
+    edit(({ props }) => {
+      props.lookBackground = "[#ffffff]";
+    });
+    expect(screen.queryByText(/hard to read/i)).not.toBeNull();
+    cleanup();
+
+    edit(({ props }) => {
+      Object.assign(props, {
+        lookBackground: undefined,
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "[#000000]",
+        lookGradientTo: "[#ffffff]",
+        content: [{ type: "Heading", props: { id: "h", text: "" } }],
+      });
+    });
+    show("s", "lookGradientTo", "[#ffffff]");
+    expect(screen.queryByText(/hard to read/i)).toBeNull();
+    edit(({ props }) => {
+      props.content = [{ type: "Heading", props: { id: "h", text: "Hours" } }];
+    });
+    expect(screen.queryByText(/hard to read/i)).not.toBeNull();
+  });
+
   it("suggests no shade that can't be read in another of its places (#3026)", () => {
     const site = siteWith([copy("a")], [spacer, copy("b")], "alternating");
     // Hardest to read on the page's white. A darker grey would read there, but not on the stripe.

@@ -367,6 +367,14 @@ export function ColourField({
         ? { own }
         : undefined;
 
+  // Drawn again when either answer is another: Undo changes what's round the selected element, or a
+  // text in it, with nothing of this field's own changed (#2980).
+  useDocument(session, () =>
+    JSON.stringify([
+      there(),
+      { ...(name === undefined ? undefined : hardText?.(name)), node: undefined },
+    ]),
+  );
   // On what the text is drawn on, in those colours (#670); none over a picture.
   const places = there();
   const [{ palette }] = places;
