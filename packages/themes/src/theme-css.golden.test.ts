@@ -22,7 +22,9 @@ const THEMES = [...THEME_PRESETS, OWN_AND_LIVELY];
 describe("every theme's CSS (#1999)", () => {
   it.each(THEMES.map((theme) => [theme.preset, theme] as const))("%s", async (preset, theme) => {
     await expect(themeCss(theme)).toMatchFileSnapshot(`../test/golden/${preset}.css`);
-    await expect(themeValuesCss(theme)).toMatchFileSnapshot(`../test/golden/${preset}.values.css`);
+    await expect(themeValuesCss(theme, [])).toMatchFileSnapshot(
+      `../test/golden/${preset}.values.css`,
+    );
     await expect(`${JSON.stringify(themeShape(theme), null, 2)}\n`).toMatchFileSnapshot(
       `../test/golden/${preset}.shape.json`,
     );

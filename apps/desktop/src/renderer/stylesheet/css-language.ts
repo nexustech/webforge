@@ -2,7 +2,7 @@ import type { Completion, CompletionContext, CompletionResult } from "@codemirro
 import type { Diagnostic } from "@codemirror/lint";
 import type { Tree } from "@lezer/common";
 import { t } from "@webforge/i18n";
-import type { SiteDoc, Theme } from "@webforge/model";
+import { type SiteDoc, type Theme, textOnNamesIn, textOnVariable } from "@webforge/model";
 import {
   cssResources,
   isAllowed,
@@ -11,7 +11,7 @@ import {
   withCodeWords,
 } from "@webforge/site-check";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
-import { themeCss } from "@webforge/themes";
+import { resolveTextColour, themeCss } from "@webforge/themes";
 
 /**
  * What the stylesheet editor knows of the site (CT-8, 6.8): the theme's CSS variables, the classes
@@ -37,6 +37,15 @@ export function themeVariables(theme: Theme): readonly string[] {
   variablesOfTheme.set(theme, variables);
   return variables;
 }
+
+/**
+ * The variables `css` reads for its text's colour on a Background (#2974), as *Move This Look to
+ * CSS* writes them: the export's CSS has those the stylesheet reads, unless their colour has gone.
+ */
+const textOnVariables = (css: string, theme: Theme) =>
+  textOnNamesIn([css])
+    .filter((name) => resolveTextColour(theme, name, "colors") !== undefined)
+    .map(textOnVariable);
 
 /** The variables `css` defines itself (`--brand: …`), which it may use as the theme's. */
 const ownVariables = (css: string) => new Set(css.match(/--[\w-]+(?=\s*:)/g));
@@ -120,7 +129,11 @@ export function cssDiagnostics(css: string, tree: Tree, data: CssLintData): Diag
       });
     },
   });
-  const known = new Set([...data.variables, ...ownVariables(css)]);
+  const known = new Set([
+    ...data.variables,
+    ...ownVariables(css),
+    ...textOnVariables(css, data.site.theme),
+  ]);
   // A name with a fallback after it is read knowing it may be missing, as Tailwind's own are.
   for (const match of css.matchAll(/var\(\s*(--[\w-]+)\s*(,?)/g)) {
     const name = match[1] ?? "";

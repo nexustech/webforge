@@ -1,4 +1,4 @@
-import { toast, useEditorLevel } from "@webforge/editor-ui";
+import { toast, useEditorLevel, watchMovingKeys } from "@webforge/editor-ui";
 import {
   type CanvasEngine,
   createPuckEngine,
@@ -264,17 +264,21 @@ export function Editor({
     );
     // The areas' connections to the canvas, and their commands on it (2.20, B1).
     const detach = host.attach({ engine, connection });
-    let removeFrameShortcuts: (() => void) | undefined;
+    const frameStops: (() => void)[] = [];
+    const stopFrameKeys = () => {
+      for (const stop of frameStops.splice(0)) stop();
+    };
     const stopFrameWindow = engine.onFrameWindow((frameWindow) => {
-      removeFrameShortcuts?.();
-      removeFrameShortcuts =
-        frameWindow === null ? undefined : installCommandShortcuts(frameWindow, registry);
+      stopFrameKeys();
+      if (frameWindow === null) return;
+      // The keys that move the focus out of the canvas, before the shortcuts: F6 is one (#2836).
+      frameStops.push(watchMovingKeys(frameWindow), installCommandShortcuts(frameWindow, registry));
     });
 
     return () => {
       setEngine(null);
       stopFrameWindow();
-      removeFrameShortcuts?.();
+      stopFrameKeys();
       detach();
       removeKeys();
       // An Undo held for a change's version has no editor to run in any more.

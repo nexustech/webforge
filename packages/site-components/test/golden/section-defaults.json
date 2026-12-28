@@ -17,6 +17,7 @@
     "buttonLabel": "Get in touch",
     "secondButtonLabel": "",
     "alignment": "centre",
+    "imageFit": "own",
     "height": "fit",
     "textPlace": "middle",
     "textWidth": "narrow",
@@ -195,6 +196,8 @@
     "overlayColor": "base",
     "contentWidth": "wide",
     "title": "What our customers say",
+    "showText": false,
+    "text": "<p>Say in a sentence who your customers are.</p>",
     "items": [
       {
         "type": "Testimonial",

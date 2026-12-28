@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { descriptionsOf } from "../../testing.js";
+import { descriptionsOf, focusByKey } from "../../testing.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -592,7 +592,7 @@ describe("Tooltip", () => {
       </TooltipProvider>,
     );
     await act(async () => {
-      screen.getByRole("button", { name: "Undo" }).focus();
+      focusByKey(screen.getByRole("button", { name: "Undo" }));
     });
     expect(await screen.findByRole("tooltip")).toBeTruthy();
   });
@@ -609,11 +609,6 @@ describe("Tooltip", () => {
       </TooltipProvider>,
     );
     const button = screen.getByRole("button", { name: "Publish…" });
-    const matches = button.matches.bind(button);
-    // As Chromium answers after a click: the focus isn't the keyboard's.
-    vi.spyOn(button, "matches").mockImplementation((selector) =>
-      selector === ":focus-visible" ? false : matches(selector),
-    );
     await act(async () => {
       button.focus();
     });
@@ -630,7 +625,7 @@ describe("Tooltip", () => {
     const button = screen.getByRole("button", { name: "Rotate" });
     expect(button.hasAttribute("title")).toBe(false);
     await act(async () => {
-      button.focus();
+      focusByKey(button);
     });
     expect((await screen.findByRole("tooltip")).textContent).toBe("Rotate the device");
   });
@@ -797,7 +792,7 @@ describe("Tooltip", () => {
       document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent;
     // What it does alone, while it's available.
     await act(async () => {
-      button.focus();
+      focusByKey(button);
     });
     expect((await screen.findByRole("tooltip")).textContent).toBe(tip);
 

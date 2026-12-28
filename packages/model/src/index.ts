@@ -452,6 +452,7 @@ export {
   elementsAt,
   leftOutRoots,
   mapSiteElements,
+  type NotDrawn,
   pageWithCopy,
   shownSharedSections,
   unpublishedRoots,
@@ -477,6 +478,7 @@ export {
   TEXT_MARK_CLASSES,
   TEXT_MARK_ROLES,
 } from "./text-marks.js";
+export { parseTextOn, textOnName, textOnNamesIn, textOnVariable } from "./text-on.js";
 export type {
   ColorRole,
   FontRef,

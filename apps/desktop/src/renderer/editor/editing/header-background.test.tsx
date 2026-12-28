@@ -2,7 +2,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { siteLibrary } from "@webforge/site-components";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith } from "../../testing/fixtures.js";
@@ -90,23 +89,41 @@ describe("a Hero that opens its page (HH-1)", () => {
     expect(session.ui.getState().nodeId).toBe("header");
   });
 
-  it("says so while the Header is on it", () => {
+  /** Whether the line says the Header is on a Hero with `props`, set to join the first section. */
+  const joinedTo = (props: Readonly<Record<string, unknown>>) => {
     const { session } = setup("hero");
     act(() => {
-      session.history.run("Changed shared Header", (draft) => {
-        const props = draft.layout.header[0]?.props;
-        if (props !== undefined) props.background = "section";
+      session.history.run("Changed the page", (draft) => {
+        const header = draft.layout.header[0]?.props;
+        if (header !== undefined) header.background = "section";
+        Object.assign(draft.pages[draft.homePageId]?.doc.content[0]?.props ?? {}, props);
       });
     });
     const site = session.history.document.getState();
-    expect(headerBackgroundLine(site, site.homePageId, "hero", CATALOGUE)?.joined).toBe(true);
+    const line = headerBackgroundLine(site, site.homePageId, "hero", siteLibrary);
+    cleanup();
+    return line?.joined;
+  };
+  const image = { mediaId: "photo", alt: "" };
+
+  it("says so while the Header is on it", () => {
+    expect(joinedTo({ colors: "inverse" })).toBe(true);
+    expect(joinedTo({ variant: "background", image })).toBe(true);
+    // On an inset image's Hero too, where a colour of the section's own shows round the card.
+    const inset = { variant: "background", imageFit: "inset", image };
+    expect(joinedTo({ ...inset, colors: "inverse" })).toBe(true);
+  });
+
+  it("says the Header has its own band where the Hero is on the page's colours (#1588)", () => {
+    expect(joinedTo({ variant: "background", imageFit: "inset", image })).toBe(false);
+    expect(joinedTo({ variant: "background", overlayColor: "base" })).toBe(false);
   });
 
   it("shows no line further down the page, or on a page whose Header is hidden", () => {
     const { session } = setup("hero");
     const site = session.history.document.getState();
     const second = site.pages[site.homePageId]?.doc.content[1]?.props.id;
-    expect(headerBackgroundLine(site, site.homePageId, second, CATALOGUE)).toBeUndefined();
+    expect(headerBackgroundLine(site, site.homePageId, second, siteLibrary)).toBeUndefined();
     act(() => {
       session.history.run("Changed Page Settings", (draft) => {
         const page = draft.pages[draft.homePageId];
@@ -114,6 +131,6 @@ describe("a Hero that opens its page (HH-1)", () => {
       });
     });
     const hidden = session.history.document.getState();
-    expect(headerBackgroundLine(hidden, hidden.homePageId, "hero", CATALOGUE)).toBeUndefined();
+    expect(headerBackgroundLine(hidden, hidden.homePageId, "hero", siteLibrary)).toBeUndefined();
   });
 });

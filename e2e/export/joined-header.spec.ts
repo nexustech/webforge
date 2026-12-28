@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { HERO_IMAGE_FIT_SITE } from "./sites/hero-image-fit.js";
 import { JOINED_SITE } from "./sites/joined.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -125,6 +126,18 @@ test("on a phone, keeps its menu's button on the section and the opened menu sol
   expect(await drawn(page, panelColours)).toEqual(
     await drawn(page, [shown.pageBackground, shown.pageText]),
   );
+});
+
+test("keeps its own band over a Hero's inset image, which the page's colour is above (#1588)", async ({
+  page,
+}) => {
+  await openSite(page, HERO_IMAGE_FIT_SITE, "inset-screen/index.html");
+  const shown = await layout(page);
+  // Not the overlay's text colour, which couldn't be read there.
+  expect(await drawn(page, [shown.headerBackground, shown.headerText])).toEqual(
+    await drawn(page, [shown.pageBackground, shown.pageText]),
+  );
+  expect(shown.section.y).toBeGreaterThanOrEqual(shown.header.y + shown.header.height - 1);
 });
 
 test.describe("without JavaScript", () => {

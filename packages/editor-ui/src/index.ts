@@ -213,6 +213,7 @@ export {
 } from "./components/ui/tooltip.js";
 export { TourCard } from "./components/ui/tour-card.js";
 export { cn } from "./lib/cn.js";
+export { moveFocusNextFrame, watchMovingKeys } from "./lib/moved-by-key.js";
 export { FIELD_SELECT_CHROME_PX } from "./lib/select-chrome.js";
 export {
   isSelectTextCut,

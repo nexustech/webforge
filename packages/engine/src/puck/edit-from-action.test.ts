@@ -145,6 +145,68 @@ describe("editFromAction", () => {
     ).toMatchObject({ field: "text", patch: { nodeId: "e", field: "text", value: "b" } });
   });
 
+  it("reports the field edited after a list whose elements Puck copied, and a list that did change (#1598)", () => {
+    const section = (text: string, item: string): NodeDoc => ({
+      // The text comes last, as in a section saved before it had one.
+      type: "Section",
+      props: { id: "s", content: [heading("i", item)], text },
+    });
+    const edited = (after: NodeDoc) =>
+      editFromAction(
+        { type: "replace", destinationIndex: 0, destinationZone: ROOT, data: after },
+        state([after]),
+        state([section("a", "Same")]),
+        library,
+      );
+
+    expect(edited(section("b", "Same"))).toMatchObject({
+      field: "text",
+      patch: { nodeId: "s", field: "text", value: "b" },
+    });
+    const changed = edited(section("a", "Other"));
+    expect(changed).toMatchObject({ kind: "props", field: "content" });
+    expect(changed).not.toHaveProperty("patch");
+  });
+
+  it("records a real change to a section's children as theirs, whole, beside a text's too (#1598)", () => {
+    const section = (text: string, content: NodeDoc[]): NodeDoc => ({
+      type: "Section",
+      props: { id: "s", content, text },
+    });
+    const items = () => [heading("i"), heading("j")];
+    const changes: Readonly<Record<string, NodeDoc[]>> = {
+      added: [...items(), heading("k")],
+      moved: items().reverse(),
+      removed: [heading("i")],
+      edited: [heading("i"), heading("j", "Other")],
+      "given another setting": [
+        heading("i"),
+        { type: "Heading", props: { id: "j", text: "j", size: "large" } },
+      ],
+    };
+    for (const [name, content] of Object.entries(changes)) {
+      for (const text of ["a", "b"]) {
+        const next = state([section(text, content)]);
+        const edit = editFromAction(
+          {
+            type: "replace",
+            destinationIndex: 0,
+            destinationZone: ROOT,
+            data: section(text, content),
+          },
+          next,
+          state([section("a", items())]),
+          library,
+        );
+        // One edit, named for the children, with the page it leaves and no patch, which would
+        // write one field of it alone.
+        expect(edit, name).toMatchObject({ kind: "props", nodeId: "s", field: "content" });
+        expect(edit, name).not.toHaveProperty("patch");
+        expect(edit?.page.content, name).toEqual([section(text, content)]);
+      }
+    }
+  });
+
   it("reports other changed fields as property edits", () => {
     const changed: NodeDoc = { type: "Heading", props: { id: "a", text: "a", size: "large" } };
     const next = state([changed, heading("b")]);

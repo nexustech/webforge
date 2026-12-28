@@ -1,4 +1,5 @@
 import { DEFAULT_THEME } from "@webforge/model";
+import { THEME_VALUES_MARKER } from "@webforge/themes";
 import * as tailwind from "tailwindcss";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildSiteCss, createStyleCompiler } from "./css.js";
@@ -67,5 +68,33 @@ describe("createStyleCompiler, asked again while its compiler is prepared (#945)
 
     expect(compile).toHaveBeenCalledTimes(2);
     expect(css).toBe(await buildSiteCss(resources, options(shownPage)));
+  });
+});
+
+describe("a preview's text on a Background the theme has no text colour for (#2974)", () => {
+  it("has its colour for a new Background, and a new theme colour, from the one compiler", async () => {
+    const styles = createStyleCompiler(resources);
+    const on = (name: string) => `text-(--wf-on-${name})!`;
+    /** What the preview's page draws text on `name` in: the last to say so wins. */
+    const colour = (css: string, name: string) =>
+      css.slice(css.indexOf(THEME_VALUES_MARKER)).match(`--wf-on-${name}: (.*);`)?.[1];
+    await styles.css(options(shownPage), true);
+
+    const shade = await styles.css(options([...shownPage, on("primary-300")]), true);
+    const light = options([...shownPage, on("primary-300"), on("primary--accent")]);
+    const both = await styles.css(light, true);
+    const { primary, accent } = DEFAULT_THEME.colors;
+    const colors = { ...DEFAULT_THEME.colors, primary: { ...primary, l: 0.95 } };
+    const pale = { ...colors, accent: { ...accent, l: 0.95 } };
+    const recoloured = await styles.css(
+      { ...light, theme: { ...DEFAULT_THEME, colors: pale } },
+      true,
+    );
+
+    expect(compile).toHaveBeenCalledOnce();
+    expect(colour(shade, "primary-300")).toMatch(/^oklch/);
+    expect(colour(shade, "primary--accent")).toBeUndefined();
+    expect(colour(both, "primary--accent")).toMatch(/^oklch/);
+    expect(colour(recoloured, "primary--accent")).not.toBe(colour(both, "primary--accent"));
   });
 });

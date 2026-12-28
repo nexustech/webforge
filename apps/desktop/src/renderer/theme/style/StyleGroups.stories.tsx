@@ -18,8 +18,11 @@ const meta = { title: "Dialogs/Style This/Groups", tags: ["full-window"] } satis
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A page with a Hero and a Button, `values` set on the one `item`. */
-function site(item: "hero" | "button", values: Readonly<Record<string, unknown>>): SiteDoc {
+/** What a story styles. */
+type Styled = "hero" | "button" | "logos";
+
+/** A page with a Hero, a Button and a Logos section, `values` set on the one `item`. */
+function site(item: Styled, values: Readonly<Record<string, unknown>>): SiteDoc {
   const made = starterSite();
   const home = made.pages[made.homePageId];
   const button: NodeDoc = {
@@ -38,6 +41,10 @@ function site(item: "hero" | "button", values: Readonly<Record<string, unknown>>
         },
       },
       { type: "Section", props: { id: "s", content: [button] } },
+      {
+        type: "Logos",
+        props: { id: "logos", title: "Who we work with", ...(item === "logos" ? values : {}) },
+      },
     ];
   }
   return made;
@@ -45,7 +52,7 @@ function site(item: "hero" | "button", values: Readonly<Record<string, unknown>>
 
 /** The dialog open on `item` with `values`, scrolled to the group named `group`. */
 const groupStory = (
-  item: "hero" | "button",
+  item: Styled,
   group: string,
   values: Readonly<Record<string, unknown>>,
 ): Story => ({
@@ -103,6 +110,11 @@ export const Title: Story = groupStory("hero", "Title", {
   lookTitleColor: "primary",
   lookSubtitleSize: "h5",
   lookSubtitleCase: "uppercase",
+});
+
+/** Title, on a section that draws no subtitle: the title's settings alone (#2947). */
+export const TitleWithoutSubtitle: Story = groupStory("logos", "Title", {
+  lookTitleColor: "primary",
 });
 
 /** When hovered: 2.28's effect, with a colour of its own. */

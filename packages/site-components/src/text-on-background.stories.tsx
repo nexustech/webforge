@@ -3,7 +3,8 @@ import type { NodeDoc } from "@webforge/model";
 import { siteLibrary } from "./catalogue/index.js";
 import { SiteNodes } from "./stories/site-nodes.js";
 
-// Text on a Background someone chose (#2974): in the colour the theme pairs with it, its links with
+// Text on a Background someone chose (#2974): in the colour the theme pairs with it, or one that
+// reads on a shade, another colour or a gradient, its links with
 // it, and the text in the boxes on it in the page's.
 
 const meta = {
@@ -38,6 +39,38 @@ const elements = (colors: "page" | "inverse"): NodeDoc =>
 
 /** Text on each colour, on the page and in reversed colours. */
 export const Elements: Story = { args: { nodes: [elements("page"), elements("inverse")] } };
+
+/** Those the theme pairs no text colour with: shades, another colour, and a gradient. */
+const UNPAIRED = {
+  pale: { lookBackground: "primary-200" },
+  dark: { lookBackground: "accent-800" },
+  other: { lookBackground: "[#1f6feb]" },
+  gradient: { lookGradientDirection: "toRight" },
+} as const;
+
+/** Text on a shade, another colour and a gradient, on the page and in reversed colours. */
+export const ShadesAndGradients: Story = {
+  args: {
+    nodes: [
+      ...(["page", "inverse"] as const).map((colors) =>
+        node("Section", `unpaired-${colors}`, {
+          colors,
+          content: Object.entries(UNPAIRED).map(([name, look]) =>
+            node("Text", `${name}-${colors}`, { text: LINKED, lookPadding: "m", ...look }),
+          ),
+        }),
+      ),
+      // A pale one in a section on the main colour, and boxes on a gradient.
+      node("Section", "in-band", {
+        lookBackground: "primary",
+        content: [
+          node("Text", "pale-in-band", { text: LINKED, lookPadding: "m", ...UNPAIRED.pale }),
+        ],
+      }),
+      node("Faq", "faq-gradient", UNPAIRED.gradient),
+    ],
+  },
+};
 
 /**
  * What draws in a colour of its own on the page: a required mark and a tick box. A Tabs' labels and

@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { isMac, QUIET_CONTROL_CLASSES } from "@webforge/editor-ui";
+import { laidOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { LucideIcon } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
@@ -942,6 +943,38 @@ describe("LayersPanel's shared Header and Footer (#673)", () => {
     // Among the page's own, as before.
     dragRow(row("s2"), row("s1"));
     expect(actions.move).toHaveBeenCalledWith("s2", 1);
+  });
+});
+
+describe("a cut name's tooltip on the keyboard (#2836)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows a cut name whole as an arrow key reaches its row, and not as a menu gives it the focus back (#2836)", async () => {
+    // A frame that comes long after the key's own work is done, as a busy machine's does.
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((run) =>
+      Number(setTimeout(() => run(0), 30)),
+    );
+    const { item, lastMenu } = setUp("b");
+    /** The Section's first Heading, above Hours. */
+    const first = () => screen.getAllByRole("treeitem", { name: /^Heading/ })[0] as HTMLElement;
+    // A test's page lays nothing out: cut Hours's name short by hand.
+    const name = item(/Hours/).querySelector(".truncate");
+    if (name === null) throw new Error("no name");
+    laidOut(name, 400, 100);
+
+    act(() => first().focus());
+    await userEvent.keyboard("{ArrowDown}");
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Hours Heading");
+    expect(document.activeElement).toBe(item(/Hours/));
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    act(() => first().focus());
+    act(() => lastMenu()?.onCloseFocus?.());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
   });
 });
 

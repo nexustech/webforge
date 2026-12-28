@@ -155,6 +155,20 @@ describe("a section's text with a switch (#2966)", () => {
     expect(component?.fields.text?.help).toContain("Text under the title");
   });
 
+  it("keeps a subtitle setting a section stored without a subtitle, which draws nothing until it has one (#2947)", () => {
+    const stored = { lookSubtitleSize: "h5", lookSubtitleCase: "uppercase" };
+    const drawn = (type: string, props: Readonly<Record<string, unknown>>) =>
+      renderNodesToHtml(
+        [{ type, props: { ...siteLibrary.components[type]?.defaults, id: "it", ...props } }],
+        siteLibrary,
+        EDITOR_RENDER_CONTEXT,
+      );
+    for (const type of ["Logos", "LatestPosts", "Testimonials"]) {
+      expect(drawn(type, stored), type).toBe(drawn(type, {}));
+    }
+    expect(drawn("Testimonials", { ...stored, showText: true })).toContain("uppercase!");
+  });
+
   it("hides no text for a component whose own showText isn't a switch", () => {
     const fields = {
       showText: { kind: "select", label: "Show text", options: [] },

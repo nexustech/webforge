@@ -7,6 +7,7 @@ import { CAROUSEL_SITE } from "./carousel.js";
 import { CONTACT_BUTTONS_SITE } from "./contact-buttons.js";
 import { FIXTURE_SITE } from "./fixture.js";
 import { HERO_HEIGHT_SITE } from "./hero-height.js";
+import { HERO_IMAGE_FIT_SITE } from "./hero-image-fit.js";
 import { HERO_OVERLAY_SITE } from "./hero-overlay.js";
 import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
@@ -34,6 +35,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   ...BOX_TEXT_THEMED_SITES,
   ...GROUND_SITES,
   HERO_HEIGHT_SITE,
+  HERO_IMAGE_FIT_SITE,
   PAGE_FOOT_SITE,
   CARD_ROWS_SITE,
   PICTURE_WIDTHS_SITE,

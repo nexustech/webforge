@@ -1,4 +1,4 @@
-import { isMac } from "@webforge/editor-ui";
+import { isMac, moveFocusNextFrame } from "@webforge/editor-ui";
 import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import type { Layer } from "../editor/layers.js";
 import { useLatest } from "../editor/use-latest.js";
@@ -48,7 +48,7 @@ export function useLayersTree({
 
   /** Puts the focus on row `id` once React has drawn: where a closed menu leaves it. */
   const focusRowOnly = (id: string) => {
-    requestAnimationFrame(() => {
+    moveFocusNextFrame(() => {
       treeRef.current?.querySelector<HTMLElement>(`[data-layer="${CSS.escape(id)}"]`)?.focus();
     });
   };
@@ -61,7 +61,7 @@ export function useLayersTree({
 
   /** Focuses the selected layer's row, as it is once React has drawn it. */
   const focusSelected = () =>
-    requestAnimationFrame(() => {
+    moveFocusNextFrame(() => {
       const id = latest.current.selectedId;
       if (id === null) return;
       treeRef.current?.querySelector<HTMLElement>(`[data-layer="${CSS.escape(id)}"]`)?.focus();

@@ -15,6 +15,7 @@ export const testimonials = {
   "field.testimonialRole": "Who they are",
   "field.photo": "Image",
   "starter.testimonialsTitle": "What our customers say",
+  "starter.testimonialsText": "Say in a sentence who your customers are.",
   "starter.testimonialQuote": "Friendly, quick and good value. We'll be back.",
   "starter.testimonialName": "A happy customer",
   "starter.testimonialRole": "Regular customer",

@@ -122,7 +122,8 @@ function animates(
     animations !== undefined && def !== undefined && followsThemeAnimations(def.fields);
   if (!hasEntrance(follows ? sectionEntrance(values, animations) : node.props)) return false;
   if (def === undefined || parent === undefined) return true;
-  const where = { type: parent.type, values: parent.props };
+  const held = kindIn(library.components, parent.type)?.defaults;
+  const where = { type: parent.type, values: { ...held, ...parent.props } };
   return !fieldsHiddenBy(def, values, { menuLinksToSections: false, parent: where }).has(
     "entrance",
   );

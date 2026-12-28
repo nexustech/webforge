@@ -37,14 +37,33 @@ function focusEnd(dialog: Locator, end: "first" | "last") {
   }, end);
 }
 
-/** Takes off {@link focusEnd}'s mark. */
+/** Takes off {@link focusEnd}'s mark, and {@link hearThrown}'s. */
 function unmark(dialog: Locator): Promise<void> {
   return dialog.evaluate((element) => {
     for (const each of element.querySelectorAll("[data-fit-from]")) {
       each.removeAttribute("data-fit-from");
     }
+    element.removeAttribute("data-fit-thrown");
   });
 }
+
+/**
+ * Marks `dialog` with `data-fit-thrown` whenever the focus goes to the dialog itself, from now on.
+ * Heard as it happens, not read after a key: one thrown a moment late was missed on a slow machine,
+ * and the next Tab, from the dialog to its first control, read as having come all the way round
+ * (#2827).
+ */
+function hearThrown(dialog: Locator): Promise<void> {
+  return dialog.evaluate((element) => {
+    element.addEventListener("focusin", (event) => {
+      if (event.target === element) element.setAttribute("data-fit-thrown", "");
+    });
+  });
+}
+
+/** Whether {@link hearThrown} has heard the focus go to `dialog` itself. */
+const wasThrown = (dialog: Locator): Promise<boolean> =>
+  dialog.evaluate((element) => element.hasAttribute("data-fit-thrown"));
 
 /**
  * Rule 7 (#1650): from `dialog`'s first control Shift+Tab, and from its last Tab, moves the focus to
@@ -81,6 +100,9 @@ export async function keyboardFaults(page: Page, dialog: Locator): Promise<FitFa
 /** How long rule 8 gives a tooltip to open on the control the focus reached: its delay and more. */
 const TOOLTIP_OPENS_MS = 800;
 
+/** How long rule 8 gives a dialog's last control to throw the focus, once Tab has come round. */
+const THROWN_LATE_MS = 600;
+
 /**
  * The most keys rule 8 presses: a dialog with a long list (the licences) isn't gone all round, as
  * the trap it looks for shows within its first few controls, wherever a tooltip is.
@@ -98,6 +120,9 @@ const TAB_ROUND_MOST = 60;
 export async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFault[]> {
   const start = await focusEnd(dialog, "first");
   if (start === null) return [];
+  await hearThrown(dialog);
+  /** Whether the control the focus was on last had its tooltip open. */
+  let tipOpen = false;
   const passed: string[] = [];
   const fault = (says: string): FitFault[] => [
     {
@@ -116,7 +141,9 @@ export async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFa
         const focused = document.activeElement;
         const label = focused?.getAttribute("aria-label") ?? focused?.textContent ?? "";
         return {
-          dialog: focused?.matches('[role="dialog"], [role="alertdialog"]') === true,
+          dialog:
+            element.hasAttribute("data-fit-thrown") ||
+            focused?.matches('[role="dialog"], [role="alertdialog"]') === true,
           inside: focused !== null && element.contains(focused),
           back: focused?.hasAttribute("data-fit-from") === true,
           name: `${focused?.tagName.toLowerCase()} "${label.trim().slice(0, 30)}"`,
@@ -124,26 +151,38 @@ export async function tabRoundFaults(page: Page, dialog: Locator): Promise<FitFa
       });
       if (at.dialog) return fault(`went to the dialog itself at key ${pressed}`);
       if (!at.inside) return fault(`left the dialog at key ${pressed}, to ${at.name}`);
-      if (at.back) return [];
+      if (at.back) {
+        // No next key to show a throw that comes late, so it's waited for: only after a control
+        // whose tooltip closed as the focus left it, as each dialog's round would grow by it.
+        // biome-ignore lint/suspicious/noPlaywrightWaitForTimeout: nothing to wait for: none may come.
+        if (tipOpen) await page.waitForTimeout(THROWN_LATE_MS);
+        return (await wasThrown(dialog))
+          ? fault(`went to the dialog itself after key ${pressed}`)
+          : [];
+      }
       passed.push(at.name);
       // Its own tooltip open, not the last control's still fading: the one that describes it, or
       // the wrapper it hangs on. Not the trigger's `data-state`, which on a menu's button is the
       // menu's. Off a trigger this holds at once; one that opens only when its text is cut short
       // stays shut, and then this is the wait.
-      await page
+      tipOpen = await page
         .waitForFunction(
           () => {
             const focused = document.activeElement;
             const trigger = focused?.closest("[data-tooltip-trigger]") ?? null;
-            if (trigger === null) return true;
-            return [focused, trigger]
+            if (trigger === null) return "no tooltip";
+            const open = [focused, trigger]
               .flatMap((each) => each?.getAttribute("aria-describedby")?.split(" ") ?? [])
               .some((id) => document.getElementById(id)?.role === "tooltip");
+            return open && "open";
           },
           undefined,
           { timeout: TOOLTIP_OPENS_MS },
         )
-        .catch(() => undefined);
+        .then(async (tip) => (await tip.jsonValue()) === "open")
+        .catch(() => false);
+      // Thrown since the key was read, a timer or a frame later.
+      if (await wasThrown(dialog)) return fault(`went to the dialog itself at key ${pressed}`);
     }
     return most < round ? [] : fault(`didn't come back to it in ${most} keys`);
   } finally {

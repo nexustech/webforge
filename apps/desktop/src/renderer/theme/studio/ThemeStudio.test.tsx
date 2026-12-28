@@ -3,6 +3,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
+import { focusByKey } from "@webforge/editor-ui/testing";
 import { t } from "@webforge/i18n";
 import {
   DEFAULT_THEME,
@@ -508,7 +509,7 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     expect(reset().getAttribute("aria-disabled")).toBe("false");
     // Available, its tooltip says what it does alone.
     await act(async () => {
-      reset().focus();
+      focusByKey(reset());
     });
     expect((await screen.findByRole("tooltip")).textContent).toBe(
       t("theme.components.resetHelp", { item: "Button" }),
@@ -657,6 +658,21 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     if (first === undefined) throw new Error("no colour field");
     await user.click(first);
     await waitFor(() => expect(JSON.stringify(theme().looks?.Button)).toContain('"own-csky"'));
+  });
+
+  it("offers a subtitle's look for a kind that can draw one, though its text starts off (#2947)", async () => {
+    const { dialog, user } = setUp("components");
+    const subtitle = async (kind: string) => {
+      const choice = dialog().getByRole("combobox", { name: "Section or element to style" });
+      await user.selectOptions(choice, kind);
+      const look = within(dialog().getByRole("region", { name: kind }));
+      expect(look.getByLabelText("Title colour"), kind).toBeDefined();
+      return look.queryAllByLabelText(/^Subtitle/).length;
+    };
+
+    expect(await subtitle("Testimonials")).toBe(5);
+    expect(await subtitle("Features")).toBe(5);
+    expect(await subtitle("Logos")).toBe(0);
   });
 
   it("shows the card style as the Card look, changed at once", async () => {

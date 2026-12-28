@@ -2,16 +2,11 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { laidOut } from "../../testing.js";
 import { CutText } from "./cut-text.js";
 import { TooltipProvider } from "./tooltip.js";
 
 afterEach(cleanup);
-
-/** Lays `element` out as a test's page can't: `scrollWidth` wide in a box `clientWidth` wide. */
-function laidOut(element: HTMLElement, scrollWidth: number, clientWidth: number) {
-  Object.defineProperty(element, "scrollWidth", { configurable: true, value: scrollWidth });
-  Object.defineProperty(element, "clientWidth", { configurable: true, value: clientWidth });
-}
 
 const NAME = "Hightown Plumbing, Heating and Bathrooms";
 

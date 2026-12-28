@@ -3,7 +3,7 @@ import { appearanceColourClasses, backgroundColoursOf } from "./appearance.js";
 import { overlayOf, sectionTextColour } from "./background.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";
-import { coversBackground } from "./picture-behind.js";
+import { coversBackground, drawsPictureBehind, picturePastEdges } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 import { sectionGroundOf } from "./section-ground.js";
 import { HEADER, isShown, shownHeaderIn } from "./shown-header.js";
@@ -46,9 +46,12 @@ export function joinedHeaderOf(
   // On the page's own colours the Header looks as it does with its own background: it keeps it.
   if (pageColoured) return undefined;
   const drawn = sectionTextColour(def.sectionText?.(values), values);
+  // A picture set in from the edges covers the Background behind the content only: at the top, where
+  // the Header is, the Background shows (#1588).
+  const inset = drawsPictureBehind(def, values) && !picturePastEdges(def, values);
   const text = [
     drawn === undefined ? "" : `text-${drawn}`,
-    coversBackground(def, values) ? "" : textOnBackgroundAtRest(values),
+    coversBackground(def, values) && !inset ? "" : textOnBackgroundAtRest(values),
     appearanceColourClasses(values),
   ]
     .filter((part) => part !== "")
