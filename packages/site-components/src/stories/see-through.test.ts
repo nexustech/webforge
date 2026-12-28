@@ -3,9 +3,14 @@ import { expect, it } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
-import { SEE_THROUGH_NAMES, seeThroughBands, seeThroughSections } from "./see-through.js";
+import {
+  SEE_THROUGH_BACKGROUNDS,
+  SEE_THROUGH_NAMES,
+  seeThroughBands,
+  seeThroughSections,
+} from "./see-through.js";
 
-it("lists the text colours its stories draw in, which their stylesheets are written with (#3017)", () => {
+it("lists the Backgrounds and text colours its stories draw in, which their stylesheets are written with (#3017)", () => {
   const place = (type: string, id: string, props: Readonly<Record<string, unknown>>): NodeDoc => ({
     type,
     props: { ...siteLibrary.components[type]?.defaults, ...props, id },
@@ -15,9 +20,12 @@ it("lists the text colours its stories draw in, which their stylesheets are writ
     ...seeThroughSections(place, "inverse"),
     ...seeThroughBands(place),
   ];
-  const drawn = textOnNamesIn([renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT)]);
+  const html = renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT);
+  const drawn = textOnNamesIn([html]);
   // The shades' are in every story's stylesheet already.
   expect([...SEE_THROUGH_NAMES].sort()).toEqual(
     drawn.filter((name) => name.includes("--over--")).sort(),
   );
+  const backgrounds = new Set(html.match(/(?<=[ "])bg-[^ "]+\/\d+!/g));
+  expect([...backgrounds].sort()).toEqual([...SEE_THROUGH_BACKGROUNDS].sort());
 });

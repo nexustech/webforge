@@ -59,6 +59,13 @@ export const seeThroughBands = (place: Place): NodeDoc[] => [
   }),
 ];
 
+/** The classes those Backgrounds are drawn with, which no source file writes out either. */
+export const SEE_THROUGH_BACKGROUNDS: readonly string[] = [
+  ...GROUNDS,
+  "primary/20",
+  "base-200/40",
+].map((ground) => `bg-${ground}!`);
+
 /**
  * The names of the text colours the theme works out for those (`textOnName`), which their
  * stylesheets have, as no source file writes them out. A test holds the list to what's drawn.

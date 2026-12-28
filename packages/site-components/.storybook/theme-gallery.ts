@@ -11,7 +11,7 @@ import {
 import { type FontFace, fontFacesFor, THEME_PRESETS, themeCss } from "@webforge/themes";
 import type { Plugin } from "vite";
 import { OWN_COLOURS_THEME } from "../src/stories/own-colours-theme.js";
-import { SEE_THROUGH_NAMES } from "../src/stories/see-through.js";
+import { SEE_THROUGH_BACKGROUNDS, SEE_THROUGH_NAMES } from "../src/stories/see-through.js";
 
 /** The themes a stylesheet is written for: every preset, and one with colours of the person's own. */
 const THEMES: readonly ThemeTokens[] = [...THEME_PRESETS, OWN_COLOURS_THEME];
@@ -97,6 +97,7 @@ function stylesheet(preset: ThemeTokens, sources: readonly string[]): string {
     themeCss(preset, { textsOn: textsOn(preset) }),
     ...sources,
     ...textsOn(preset).flatMap(textOnSources),
+    ...SEE_THROUGH_BACKGROUNDS.map((name) => `@source inline("${name}");`),
     ...ownColourSources(preset),
     fontFaces(fontFacesFor(preset)),
   ].join("\n");
