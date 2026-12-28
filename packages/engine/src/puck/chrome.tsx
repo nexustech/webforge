@@ -44,6 +44,7 @@ import {
   RICH_TEXT_MENU,
   SELECTED_COMPONENT,
   SELECTED_OUTLINE,
+  STACKED_SLIDE,
   TABLE_ROW_WRAPPER,
   WRAPPING_ROW_ELEMENT,
 } from "./puck-dom.js";
@@ -117,6 +118,10 @@ ${SELECTED_OUTLINE} {
 [${OUTLINED_ATTRIBUTE}] {
   outline: calc(1px / var(--wf-zoom, 1)) solid var(--wf-outline-color);
   outline-offset: calc(-1px / var(--wf-zoom, 1));
+}
+/* Slides one under another (\`STACKED_SLIDE\`), as far apart as the strip's own \`gap-4\`. */
+${STACKED_SLIDE} {
+  margin-top: 1rem;
 }
 /* *Show column outlines* (2.17): each Column's edges, dashed in the grid's magenta (LF-1). */
 [${PREVIEW_ATTRIBUTE}="column-outline"] {

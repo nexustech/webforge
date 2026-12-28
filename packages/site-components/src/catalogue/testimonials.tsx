@@ -77,7 +77,7 @@ const testimonials = defineSection({
     overallRating: overallRatingField(t("field.overallRating"), t("field.rating.help")),
     ratingLine: smallLineField(t("field.ratingLine"), t("field.ratingLine.help")),
     items: { kind: "slot", label: t("field.testimonials"), allow: ["Testimonial"] },
-    dots: CAROUSEL_DOTS_FIELD,
+    dots: { ...CAROUSEL_DOTS_FIELD, help: t("field.testimonialsDots.help") },
     // Every card alike under the pointer, those added later too (F-DS-5, 2.12).
     ...CARD_HOVER_FIELDS,
   },

@@ -25,6 +25,8 @@ export const testimonials = {
   "field.rating.4": "4 stars",
   "field.rating.5": "5 stars",
   "field.overallRating": "Overall rating",
+  "field.testimonialsDots.help":
+    "They show visitors where they are, and take them to a testimonial. See them in Preview.",
   "field.ratingLine": "Text beside the rating",
   "field.ratingLine.help": "Such as “from 120 reviews”.",
   // Read by screen readers: a rating's stars, and what the testimonials are called where they show

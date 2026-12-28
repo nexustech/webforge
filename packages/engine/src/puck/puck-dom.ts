@@ -167,6 +167,13 @@ export const TABLE_ROW_WRAPPER = `tbody${COMPONENT_DROP_ZONE} > ${COMPONENT}`;
 export const WRAPPING_ROW_ELEMENT = `${COMPONENT_DROP_ZONE}.flex-wrap > ${COMPONENT} > *`;
 
 /**
+ * A slide after another on the canvas (#1597): the wrapper of an element in a strip of slides
+ * (`carouselFrame`), whose slot's drop zone is the strip's one item and so stacks them. The canvas
+ * styles (`chrome.tsx`) keep the strip's space between them, which the site has.
+ */
+export const STACKED_SLIDE = `[data-wf-carousel-track] > ${COMPONENT_DROP_ZONE} > ${COMPONENT} ~ ${COMPONENT}`;
+
+/**
  * A table's body with no rows on the canvas (6.16c): a slot's drop zone, which Puck keeps open
  * with a minimum height that a table's body, laid out as one, doesn't take (`chrome.tsx`).
  */

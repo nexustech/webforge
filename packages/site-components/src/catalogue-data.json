@@ -7687,7 +7687,7 @@
         "dots": {
           "kind": "select",
           "label": "Dots",
-          "help": "They show visitors where they are, and take them to a slide. On a full-width Carousel, dots under the slides can start off the bottom of the screen. See them in Preview.",
+          "help": "They show visitors where they are, and take them to a testimonial. See them in Preview.",
           "options": [
             {
               "label": "Off",

@@ -153,6 +153,9 @@ describe("the Testimonials section", () => {
     if (typeof behaviours !== "function") throw new Error("Not by its values");
     const { variant: layout } = def.fields;
     if (layout?.kind !== "select") throw new Error("No layouts");
+    // In its own words, not a Carousel's.
+    const { dots } = def.fields;
+    expect(dots !== undefined && "help" in dots ? dots.help : "").toMatch(/testimonial/);
     // From the setting, as `variantHides` leaves out a layout that hides nothing.
     const layouts = layout.options.map(({ value }) => value);
     expect(layouts.filter((variant) => behaviours({ variant }).length > 0)).toEqual(["single"]);

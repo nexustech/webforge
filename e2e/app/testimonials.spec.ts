@@ -92,7 +92,8 @@ test.describe("one at a time", () => {
     const boxes = await Promise.all(["Ana", "Ben", "Cara"].map((name) => boxOf(card(name), name)));
     for (const [index, box] of boxes.entries()) {
       const before = boxes[index - 1];
-      if (before !== undefined) expect(box.y).toBeGreaterThanOrEqual(before.y + before.height);
+      // Apart, or one's stars touch the name above: the strip's 16 px, at the zoom that fits.
+      if (before !== undefined) expect(box.y).toBeGreaterThan(before.y + before.height + 6);
     }
   });
 });
