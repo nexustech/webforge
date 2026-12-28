@@ -4,7 +4,7 @@ id: forms
 title: Forms
 summary: Let visitors send you messages, and choose the service that delivers them to you.
 related: [sections, elements, site-settings, site-check]
-updated: 2026-11-16
+updated: 2026-12-27
 ---
 
 # Forms
@@ -41,4 +41,4 @@ Forms include a hidden check that stops most spam robots. A form sent within a f
 
 ## Newsletter signup
 
-The **Newsletter signup** section sends to your newsletter service's own form address, not to the form service. See [Sections](sections.md#newsletter-signup).
+The **Newsletter signup** section sends to your newsletter service's own form address, not to the form service. A **Hero** can end in the same sign-up: set its **Under the text** to _Email sign-up_. Both have a **Consent line** to say what people are signing up for. See [Sections](sections.md#newsletter-signup).

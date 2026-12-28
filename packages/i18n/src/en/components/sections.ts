@@ -34,6 +34,18 @@ export const sections = {
   "field.secondButtonLabel": "Second button text",
   "field.secondButtonLabel.help": "Shown, outlined, beside the first button once it has text.",
   "field.secondButtonLink": "Second button link",
+  // Small lines round the Hero's text and buttons (#1585, #1586); the note is a Call to action's too.
+  "field.eyebrow": "Line above the title",
+  "field.eyebrow.help":
+    "A few words on who you are or why to trust you, such as Family bakery since 1982.",
+  "field.buttonNote": "Note under the buttons",
+  "field.buttonNote.help": "One short line on what happens next, such as We reply within a day.",
+  // What a Hero has under its text (#1637).
+  "field.heroUnder": "Under the text",
+  "field.heroUnder.help":
+    "Email sign-up asks for an email address, sent to your newsletter service.",
+  "field.heroUnder.buttons": "Buttons",
+  "field.heroUnder.signup": "Email sign-up",
   "field.heroTextPlace": "Text on the image",
   "field.heroTextPlace.help":
     "Where the title, text and button sit on the image. At the bottom, the image's subject stays in view above them, most on a tall Hero.",

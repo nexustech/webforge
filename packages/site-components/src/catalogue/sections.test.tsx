@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageOf } from "../component-test-kit.test-helper.js";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary } from "./index.js";
@@ -30,6 +30,43 @@ const ctaFrame = (props: Record<string, unknown>) => {
   ).querySelector("section.site-cta");
   return { classes: section?.className ?? "", theme: section?.getAttribute("data-theme") };
 };
+
+describe("the Call to action's note under the button (#1585)", () => {
+  const cta = (props: Record<string, unknown>) =>
+    pageOf(
+      renderComponent("CallToAction", {
+        buttonLabel: "Call",
+        buttonLink: "tel:+441234567890",
+        ...props,
+      }),
+    );
+
+  it("is straight after the button in both layouts, and nothing changes without one", () => {
+    for (const variant of ["banner", "split"]) {
+      const next = cta({ variant, buttonNote: "Open every day" }).querySelector(
+        "a",
+      )?.nextElementSibling;
+      expect(next?.textContent, variant).toBe("Open every day");
+      const frame = (props: Record<string, unknown>) =>
+        cta({ variant, ...props }).querySelector("section")?.innerHTML;
+      expect(frame({ buttonNote: " " })).toBe(frame({}));
+    }
+  });
+
+  it("shares one column with the button beside the text, so it stays under it", () => {
+    const copy = (props: Record<string, unknown>) =>
+      cta({ variant: "split", ...props }).querySelector("h2")?.parentElement;
+    const beside = copy({ buttonNote: "Open every day" })?.nextElementSibling;
+    expect(beside?.querySelector("a")).not.toBeNull();
+    const note = beside?.querySelector("a")?.nextElementSibling;
+    expect(note?.textContent).toBe("Open every day");
+    // Only the note is kept narrow: the button keeps the width of its words.
+    expect(note?.classList.contains("md:max-w-64")).toBe(true);
+    expect(beside?.className).not.toContain("max-w");
+    expect(beside?.nextElementSibling).toBeNull();
+    expect(copy({})?.nextElementSibling?.tagName).toBe("A");
+  });
+});
 
 describe("the Call to action's colours (#1257)", () => {
   it("draws the Banner in the theme's dark colour on the page's colours", () => {

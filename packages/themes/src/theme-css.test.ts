@@ -120,6 +120,17 @@ describe("a theme's shape and values (3.2)", () => {
   });
 });
 
+describe("the line above a title (#1586)", () => {
+  const cssWith = (headingCase: ThemeTokens["headings"]["case"]) =>
+    themeCss({ ...DEFAULT_THEME, headings: { ...DEFAULT_THEME.headings, case: headingCase } });
+
+  it("is in capitals only where the theme's headings are", () => {
+    expect(cssWith("uppercase")).toMatch(/\.wf-eyebrow \{\s+text-transform: uppercase;/);
+    expect(cssWith("normal")).not.toContain("wf-eyebrow");
+    expect(cssWith("small-caps")).not.toContain("wf-eyebrow");
+  });
+});
+
 describe("a Lively theme's cards (5.45, MO-1)", () => {
   const css = (animations?: ThemeTokens["animations"]) =>
     themeCss(animations === undefined ? DEFAULT_THEME : { ...DEFAULT_THEME, animations });

@@ -287,6 +287,11 @@ describe("a Call to action's banner", () => {
     ]);
   });
 
+  it("does with a note under its button too (#1585)", () => {
+    expect(banner({ buttonNote: "Open every day" })).toEqual([]);
+    expect(banner({ buttonNote: "Open every day", ...BRAND })).toEqual(ON_BRAND);
+  });
+
   it("has no such band in Reversed colours", () => {
     expect(banner({ colors: "inverse" })).toEqual([]);
     expect(banner({ colors: "inverse", ...NEUTRAL_PICTURE })[0]).toBe(ON_GROUND_CLASS);
@@ -416,6 +421,22 @@ describe("a Hero's buttons over its own picture", () => {
         expect(buttons).toHaveLength(2);
         for (const each of buttons) expect([...each.classList]).not.toContain(ON_GROUND_CLASS);
       }
+    },
+  );
+
+  it.each(["neutral", "base"])(
+    "keep them in its sign-up's too, over the %s overlay (#1637)",
+    (overlayColor) => {
+      const signUp = { under: "signup", overlayColor };
+      for (const around of [{}, BRAND]) {
+        expect(
+          ground(drawn([node("Hero", { variant: "background", ...signUp, ...around })])),
+        ).toEqual([]);
+      }
+      // Beside its picture, it's on the Background.
+      expect(ground(drawn([node("Hero", { variant: "split", ...signUp, ...BRAND })]))).toEqual(
+        ON_BRAND,
+      );
     },
   );
 });

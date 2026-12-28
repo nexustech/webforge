@@ -148,12 +148,11 @@ describe("the FAQ's text and button (#1608, #1609)", () => {
       faq(props).querySelector(".site-faq > div")?.lastElementChild;
     expect(last(button)?.textContent).toBe("Call us");
     expect(last({ buttonLine: "Ring the bell." })?.textContent).toBe("Ring the bell.");
-    // Nothing set, and only a space: the questions come last.
-    for (const props of [{}, { buttonLine: " " }]) {
+    // Nothing set, only a space, or a button with no link, which the site leaves out: the questions
+    // come last.
+    for (const props of [{}, { buttonLine: " " }, { buttonLabel: "Call us" }]) {
       expect(last(props)?.querySelectorAll("details")).toHaveLength(3);
     }
-    // Text and no link: the site leaves the button out.
-    expect(last({ buttonLabel: "Call us" })?.outerHTML).toMatch(/empty:hidden"><\/div>$/);
   });
 });
 

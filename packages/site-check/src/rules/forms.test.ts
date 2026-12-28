@@ -66,11 +66,11 @@ describe("forms (3.7)", () => {
     expect(findIn(formsRule, site).map((found) => [found.place, found.values])).toEqual([
       [
         { kind: "element", on: site.homePageId, nodeId: "none" },
-        { reason: "noAddress", form: "newsletter" },
+        { reason: "noAddress", form: "signup" },
       ],
       [
         { kind: "element", on: site.homePageId, nodeId: "plain" },
-        { reason: "insecure", form: "newsletter" },
+        { reason: "insecure", form: "signup" },
       ],
     ]);
   });

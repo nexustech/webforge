@@ -23,7 +23,14 @@ import {
 } from "../frame.js";
 import type { RenderContext } from "../schema.js";
 import { createFactsContext, starterItems } from "../section-items.js";
-import { BodyText, ButtonLink, SectionHeader, SectionTitle, SmallLine } from "../typography.js";
+import {
+  BodyText,
+  ButtonLink,
+  drawsButton,
+  SectionHeader,
+  SectionTitle,
+  SmallLine,
+} from "../typography.js";
 
 const FAQ_LAYOUTS = ["accordion", "columns", "open"] as const;
 type FaqLayout = (typeof FAQ_LAYOUTS)[number];
@@ -217,7 +224,7 @@ const faq = defineSection({
 
 /**
  * The button under an FAQ's questions, for what they didn't answer (#1609), with its line over it.
- * Nothing while both are empty.
+ * Nothing while neither is drawn.
  */
 function FaqButton({
   line,
@@ -230,10 +237,9 @@ function FaqButton({
   readonly link: unknown;
   readonly context: RenderContext;
 }) {
-  if (line.trim() === "" && label === "") return null;
+  if (line.trim() === "" && !drawsButton(label, link, context)) return null;
   return (
-    // Hidden with a button that has no link, which the site leaves out, and nothing beside it.
-    <div className="space-y-3 empty:hidden">
+    <div className="space-y-3">
       <SmallLine text={line} />
       <ButtonLink label={label} link={link} context={context} />
     </div>
