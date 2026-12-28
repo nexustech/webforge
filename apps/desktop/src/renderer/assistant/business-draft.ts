@@ -68,12 +68,12 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
   for (const pageId of pagesOf(site)) {
     const page = site.pages[pageId];
     if (page === undefined) continue;
-    const walk = (nodes: readonly NodeDoc[]) => {
+    const walk = (nodes: readonly NodeDoc[], parent?: NodeDoc) => {
       for (const node of nodes) {
         if (node.props.hidden === true) continue;
         const nodeId = node.props.id;
         const component = library.components[node.type];
-        for (const field of textFieldsOf(node, library)) {
+        for (const field of textFieldsOf(node, library, parent)) {
           const sample = field.rich ? plain(field.value) : field.value.trim();
           if (sample === "" || typeof nodeId !== "string" || component === undefined) continue;
           const name = field.item?.field ?? field.field;
@@ -95,7 +95,7 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
           });
         }
         for (const value of Object.values(node.props)) {
-          if (isChildList(value)) walk(value);
+          if (isChildList(value)) walk(value, node);
         }
       }
     };

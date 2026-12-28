@@ -14,7 +14,7 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
-import { type ComponentLibrary, fieldsHiddenBy } from "@webforge/site-components";
+import { type ComponentLibrary, undrawnFields } from "@webforge/site-components";
 import { DRAFT_TEXT_MAX, type DraftRequest } from "../../shared/ipc/assistant.js";
 import { assistantLabel } from "../assistant/index.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -59,12 +59,10 @@ function textOf(nodes: readonly NodeDoc[], library: ComponentLibrary, max: numbe
   const walk = (list: readonly NodeDoc[]) => {
     for (const node of list) {
       if (length >= max || node.props.hidden === true) continue;
-      const def = library.components[node.type];
-      const fields = def?.fields ?? {};
-      const hidden =
-        def === undefined ? undefined : fieldsHiddenBy(def, { ...def.defaults, ...node.props });
+      const fields = library.components[node.type]?.fields ?? {};
+      const hidden = undrawnFields(library, node);
       for (const [name, field] of Object.entries(fields)) {
-        if (hidden?.has(name) === true) continue;
+        if (hidden.has(name)) continue;
         const value = node.props[name];
         if ((field.kind !== "text" && field.kind !== "richtext") || typeof value !== "string") {
           continue;

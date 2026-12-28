@@ -35,6 +35,7 @@ import {
   elementPlace,
   exportedPlaces,
   fieldKey,
+  notDrawnIn,
   type PlacedValue,
   plainText,
 } from "../fields.js";
@@ -66,15 +67,14 @@ const anchorsIn = ({ site, catalogue }: CheckInput) =>
 
 /**
  * The published links of the person's own site that go nowhere on the website, each to an element a
- * build leaves out with that (`leftOut`). Links in hidden elements aren't exported, so they don't
- * count, nor do those on a draft page.
+ * build leaves out with that (`leftOut`). Links in hidden elements, and in fields not drawn, aren't
+ * exported, so they don't count, nor do those on a draft page.
  */
 function deadLinks(input: CheckInput): DeadLink[] {
   const kept = withoutLeftOut(input.site, input.catalogue);
   const exported = exportedPlaces(publishedSite(kept));
-  return findBrokenLinks(kept, { skipHidden: true }, anchorsIn(input)).filter((link) =>
-    exported(link.on),
-  );
+  const options = { skipHidden: true, notDrawn: notDrawnIn(input) };
+  return findBrokenLinks(kept, options, anchorsIn(input)).filter((link) => exported(link.on));
 }
 
 /**
@@ -157,7 +157,8 @@ export const draftLinksRule: CheckRule = {
   level: "should",
   strictOnPublish: true,
   drafts: true,
-  check: ({ site }) => {
+  check: (input) => {
+    const { site } = input;
     const published = publishedSite(site);
     // A site without drafts, as most are, has no link to one: no walk of its links for it.
     if (published === site) return [];
@@ -175,7 +176,7 @@ export const draftLinksRule: CheckRule = {
           values: { pageId: link.pageId, draftPage: page.title },
         });
       },
-      { skipHidden: true },
+      { skipHidden: true, notDrawn: notDrawnIn(input) },
     );
     return found;
   },
@@ -195,7 +196,7 @@ export const unpublishedLinksRule: CheckRule = {
   check: (input) => {
     const published = publishedSite(withoutLeftOut(input.site, input.catalogue));
     const exported = exportedPlaces(published);
-    return findUnpublishedLinks(published, anchorsIn(input))
+    return findUnpublishedLinks(published, anchorsIn(input), { notDrawn: notDrawnIn(input) })
       .filter((link) => exported(link.on))
       .map(({ on, nodeId, at, pageId, anchor, hidden }) => ({
         key: `${on}/${nodeId}/${at}/${pageId}#${anchor}`,

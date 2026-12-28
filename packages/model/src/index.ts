@@ -450,6 +450,7 @@ export {
   elementAt,
   elementsAt,
   mapSiteElements,
+  type NotDrawn,
   pageWithCopy,
   shownSharedSections,
   unpublishedRoots,

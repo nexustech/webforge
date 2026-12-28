@@ -41,6 +41,16 @@ export function elementAt(site: SiteDoc, on: string, nodeId: string): NodeDoc | 
   return findNode(elementsAt(site, on), (node) => node.props.id === nodeId);
 }
 
+/**
+ * The fields of `node`, held by `ancestors`, that aren't drawn where it is: a text whose switch is
+ * off (#2966), a layout's unused ones (#670). Only the components know, so a walk of a site's text
+ * or links is told: its links and words are then no visitor's. None for an element with no such field.
+ */
+export type NotDrawn = (
+  node: NodeDoc,
+  ancestors: readonly NodeDoc[],
+) => ReadonlySet<string> | undefined;
+
 /** What {@link eachElement} walks over. */
 type EachElementOptions = {
   /** Leaves out elements hidden in Layers, and everything in them: what the export leaves out. */

@@ -16,7 +16,7 @@ import { stringValue } from "./bindings.js";
 import { TextAroundIs, useTextAroundKey } from "./box-text.js";
 import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
 import { FooterColumnContext } from "./column-form.js";
-import { type ComponentDef, type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
+import { type ComponentDef, type ComponentLibrary, undrawnFields } from "./component-def.js";
 import { kindIn } from "./component-facts.js";
 import { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
 import { leftOutBy } from "./left-out.js";
@@ -81,36 +81,12 @@ export function walkNodes(
   }
 }
 
-/**
- * The fields of `node` the export doesn't draw where it is, in `parent` (#670): its layout's
- * unused ones, those its values or its parent's leave unused, and a section's frame in a Footer
- * column (#1334). Their pictures, files and behaviours aren't exported.
- */
-function undrawn(
-  node: NodeDoc,
-  def: ComponentDef,
-  parent: NodeDoc | undefined,
-  library: ComponentLibrary,
-): ReadonlySet<string> {
-  const held = parent === undefined ? undefined : library.components[parent.type];
-  return fieldsHiddenBy(
-    def,
-    { ...def.defaults, ...node.props },
-    {
-      menuLinksToSections: false,
-      ...(parent === undefined
-        ? {}
-        : { parent: { type: parent.type, values: { ...held?.defaults, ...parent.props } } }),
-    },
-  );
-}
-
 /** The media ids that `nodes` use in `media` fields (image values). */
 export function mediaUsedBy(nodes: readonly NodeDoc[], library: ComponentLibrary): Set<string> {
   const ids = new Set<string>();
   walkNodes(nodes, library, (node, def, parent) => {
     // A field the layout doesn't use isn't drawn: its picture isn't exported (#670).
-    const hidden = undrawn(node, def, parent, library);
+    const hidden = undrawnFields(library, node, parent);
     for (const [name, field] of Object.entries(def.fields)) {
       if (hidden.has(name)) continue;
       const placed = field.kind === "media" ? imageValueSchema.safeParse(node.props[name]) : null;
@@ -155,7 +131,7 @@ export function documentsLinkedBy(
 ): Set<string> {
   const ids = new Set<string>();
   walkNodes(nodes, library, (node, def, parent) => {
-    const hidden = undrawn(node, def, parent, library);
+    const hidden = undrawnFields(library, node, parent);
     for (const [name, field] of Object.entries(def.fields)) {
       if (hidden.has(name)) continue;
       const value = node.props[name];
@@ -184,7 +160,7 @@ export function behavioursUsedBy(
     }
     // A field it doesn't draw where it is asks for nothing: a section's entrance in a Footer
     // column, which draws its column form without it (#1334).
-    const hidden = undrawn(node, def, parent, library);
+    const hidden = undrawnFields(library, node, parent);
     const values = Object.fromEntries(
       Object.entries({ ...def.defaults, ...node.props }).filter(([name]) => !hidden.has(name)),
     );

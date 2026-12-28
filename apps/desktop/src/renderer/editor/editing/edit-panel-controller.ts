@@ -448,6 +448,7 @@ export function createEditPanelController(
    * Sets an option group's values copied from an element (SP-7) as one step: "Pasted Spacing on
    * Heading". Only plain fields this element has, each with a value it takes (#667): a Section's
    * gap "none" isn't one of Columns' steps. A field set per device takes it for the device shown.
+   * Each sets what it sets when changed by hand (`withPartners`): a section's switch, its text.
    */
   const paste = (values: Readonly<Record<string, unknown>>, group: string) => {
     const where = now();
@@ -471,6 +472,10 @@ export function createEditPanelController(
       "props",
       live.copyLabel ?? pasteGroupLabel(live.editOf("props", first[0]), session.library, group),
       (draft) => {
+        // First, so a partner pasted with it keeps its own value.
+        for (const [name, value] of known) {
+          withPartners(where, name, value, breakpoint, () => undefined)(draft);
+        }
         for (const [name, value] of known) {
           const responsive = component.fields[name]?.responsive === true;
           live.write(draft, name, (stored) =>
