@@ -100,8 +100,15 @@ function* placed(): Generator<{ node: NodeDoc; row: NodeDoc | undefined }> {
   }
 }
 
-// A test for each section and element, as all together are near the time a test has.
-const KINDS = [...Map.groupBy(placed(), ({ node, row }) => (row ?? node).type)];
+// A test for each layout of each section, and each element, as all together are near the time a
+// test has, and so were the layouts of Testimonials.
+const KINDS = [
+  ...Map.groupBy(placed(), ({ node, row }) =>
+    typeof row?.props.variant === "string"
+      ? `${row.type} (${row.props.variant})`
+      : (row ?? node).type,
+  ),
+];
 
 it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (_type, cases) => {
   const window = openWindow();
@@ -134,13 +141,12 @@ it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (_t
 
 it("reaches a card flipped, and one turned, by a setting of its row that isn't the layout", () => {
   const window = openWindow();
-  const example = KINDS.find(([type]) => type === "TurningCards")?.[1] ?? [];
+  const example = KINDS.find(([kind]) => kind === "TurningCards (list)")?.[1] ?? [];
   // Each by that setting alone: the card doesn't stand out, and the list layout turns none.
   const by = (setting: string, found: string) =>
     example.filter(
       ({ node, row }) =>
         row?.props[setting] === true &&
-        row.props.variant === "list" &&
         node.props.featured !== true &&
         drawn([row], window).querySelector(found) !== null,
     ).length;
