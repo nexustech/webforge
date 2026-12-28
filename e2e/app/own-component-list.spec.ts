@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Page } from "@playwright/test";
 import { teamComponent, testNode } from "@webforge/model/testing";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
@@ -60,17 +61,22 @@ const siteWith = (more: Readonly<Record<string, unknown>> = {}): SiteFile => ({
 
 test.use({ siteFile: siteWith() });
 
+/** The app opened again with the list's code kept: until then its section isn't drawn or published. */
+async function kept<Opened>(page: Page, relaunch: () => Promise<Opened>): Promise<Opened> {
+  await expect(
+    editor(page).canvas.getByText("keep the code in “Team cards”").first(),
+  ).toBeVisible();
+  await trustSources(page, [TEAM.source]);
+  return relaunch();
+}
+
 test("an item's picture, link and words are edited in its row, undone, saved and exported", async ({
   page,
   relaunch,
   folder,
 }) => {
   test.slow();
-  await expect(
-    editor(page).canvas.getByText("keep the code in “Team cards”").first(),
-  ).toBeVisible();
-  await trustSources(page, [TEAM.source]);
-  const { page: first } = await relaunch();
+  const { page: first } = await kept(page, relaunch);
   const { canvas, right, undoSteps } = editor(first);
   const open = async (within = right) => {
     await within.getByRole("button", { name: "Rosa", exact: true }).click();
@@ -122,7 +128,6 @@ test("an item's picture, link and words are edited in its row, undone, saved and
 
   // Deleted from Media, which counts it as placed: the row says so, and another can be chosen.
   await clickOnCanvas(later.canvas.getByRole("heading", { name: "Rosa", exact: true }));
-  await open(later.right);
   await again.getByRole("tab", { name: "Media" }).click();
   const media = again.getByRole("region", { name: "Media" });
   await media.getByRole("button", { name: "Shop front.jpg" }).click();
@@ -131,7 +136,10 @@ test("an item's picture, link and words are edited in its row, undone, saved and
   await expect(warning).toContainText("It's used on 1 page.");
   await answerQuestion(warning, "Delete", "The confirmation to delete “Shop front.jpg”");
   await expect(later.canvas.getByRole("img", { name: "Our shop front" })).toHaveCount(0);
-  await expect(later.right.getByRole("button", { name: /^Photo Ch.* Image…$/ })).toBeVisible();
+  await again.getByRole("tab", { name: "Edit", exact: true }).click();
+  await open(later.right);
+  await expect(later.right.getByText("This image is no longer in Media.")).toBeVisible();
+  await expect(later.right.getByRole("button", { name: "Photo Change Image…" })).toBeVisible();
 });
 
 test("an open row fits the Edit panel at its narrowest, at every size of window and text", async ({
@@ -139,11 +147,7 @@ test("an open row fits the Edit panel at its narrowest, at every size of window 
   relaunch,
 }) => {
   test.slow();
-  await expect(
-    editor(page).canvas.getByText("keep the code in “Team cards”").first(),
-  ).toBeVisible();
-  await trustSources(page, [TEAM.source]);
-  const { app, page: again } = await relaunch();
+  const { app, page: again } = await kept(page, relaunch);
   const { canvas, right } = editor(again);
   await clickOnCanvas(canvas.getByRole("heading", { name: "Rosa", exact: true }));
   await right.getByRole("button", { name: "Rosa", exact: true }).click();
@@ -172,9 +176,13 @@ test("an open row fits the Edit panel at its narrowest, at every size of window 
 test.describe("a made-up detail in an item", () => {
   test.use({ siteFile: siteWith({ examples: { "members.tom.bio": true } }) });
 
-  test("is found by Site Check, which opens its row, and is confirmed there", async ({ page }) => {
-    const { drawer, right } = editor(page);
-    await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  test("is found by Site Check, which opens its row, and is confirmed there", async ({
+    page,
+    relaunch,
+  }) => {
+    const { page: again } = await kept(page, relaunch);
+    const { drawer, right } = editor(again);
+    await again.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
     const examples = drawer.locator('[data-rule="sampleDetails"]');
     await expect(examples).toContainText("£45 looks like an example");
     await examples.getByRole("button", { name: /^Show Member “Tom” in Team cards on / }).click();
