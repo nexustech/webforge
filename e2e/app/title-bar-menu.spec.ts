@@ -345,7 +345,8 @@ test("keeps Edit, with nothing selected, inside the smallest window at 125% and 
       "Nothing selected: select an element first.",
     );
     const at = `at ${zoom * 100}%`;
-    expect(fitFaults(await fitOf(edit), [2]), at).toEqual([]);
+    // A menu hangs from its title, 2 px over the title bar (dialog-fit/run.ts).
+    expect(fitFaults(await fitOf(edit), [2], 2), at).toEqual([]);
     await endReachesLastItem(edit, at);
     await closeTitleBarMenus(page);
   }
