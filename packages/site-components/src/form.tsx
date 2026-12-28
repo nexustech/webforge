@@ -2,9 +2,9 @@ import type { SiteText } from "@webforge/i18n/site-text";
 import { type FormService, formServiceUnset, httpsAddress, THANKS_FIELD } from "@webforge/model";
 import type { ReactNode } from "react";
 import { useBox, useByText } from "./box-text.js";
-import { useOnGround } from "./on-ground.js";
+import { type ButtonPlace, useOnGround } from "./on-ground.js";
 import type { FormUnset } from "./schema.js";
-import { BUTTON_CLASSES } from "./typography.js";
+import { BUTTON_CLASSES, SmallLine } from "./typography.js";
 
 /**
  * The kinds of field a form can ask for (S1's form fields): a line of text, an email address, a
@@ -49,8 +49,11 @@ export type FormFieldProps = {
 
 /** The label's text, with a mark a screen reader skips when the field is required. */
 function LabelText({ label, required }: { readonly label: string; readonly required: boolean }) {
-  // Red reads on the page's surfaces alone: elsewhere the mark has the label's colour (#2974).
-  const red = useByText(({ colour }) => (colour === "page" ? "text-error" : ""));
+  // Red reads on the page's surfaces alone: elsewhere the mark has the label's colour (#2974), and
+  // over a picture too, whatever its overlay's colour (#1637).
+  const red = useByText(({ colour, rest }) =>
+    colour === "page" && rest.by !== "picture" ? "text-error" : "",
+  );
   return (
     <>
       {label}
@@ -295,12 +298,22 @@ export const netlifyFormName = (
 ): string | undefined => context.netlifyForms?.get(id);
 
 /**
+ * A form whose fields are beside its button (`row`): one under another on a phone, their labels at
+ * the start whatever the alignment of the text around, and each paragraph on a line of its own.
+ */
+const ROW_CLASSES =
+  "flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end [&>.site-form-field]:text-left sm:[&>.site-form-field]:grow sm:[&>.site-form-field]:basis-48 sm:[&>p]:basis-full";
+
+/**
  * A form that posts its fields to `target`, a form service (F-CM-1, F-CM-6): plain HTML, no
  * script, the honeypot included. When `target` says why there's nowhere to send, the form still
  * draws, so the person sees it while setting it up, but has no `action` and its button is
  * disabled: it would post to the page itself, and a static host would answer with an error page
  * and lose the visitor's message. It is marked `data-wf-form-unset` with the reason, for Site
  * Check (3.7); `hint` says on the canvas what to do.
+ *
+ * Its fields are one under another, or with `row` beside its button from a tablet up, wrapping
+ * where there isn't room (#1637).
  */
 export function SiteForm({
   target,
@@ -310,6 +323,9 @@ export function SiteForm({
   children,
   className,
   siteText,
+  consent,
+  row = false,
+  buttonPlace,
 }: {
   readonly target: FormTarget | FormUnset;
   /** What the form is for, for screen readers ("Contact form"). */
@@ -321,14 +337,20 @@ export function SiteForm({
   readonly className?: string;
   /** The site's labels, in its language. */
   readonly siteText: SiteText;
+  /** A line under the button, which it describes (#1638): nothing drawn while its text is empty. */
+  readonly consent?: { readonly id: string; readonly text: string | undefined };
+  readonly row?: boolean;
+  /** Where its button is, as a `ButtonLink`'s `place`. */
+  readonly buttonPlace?: ButtonPlace | undefined;
 }) {
+  const consentId = (consent?.text ?? "").trim() === "" ? undefined : consent?.id;
   const unset = typeof target === "string" ? target : undefined;
-  const onGround = useOnGround();
+  const onGround = useOnGround(buttonPlace);
   const hidden = typeof target === "string" ? {} : target.hidden;
   const shownHint = unset === undefined ? undefined : hint?.(unset);
   return (
     <form
-      className={`site-form space-y-4${className === undefined ? "" : ` ${className}`}`}
+      className={`site-form ${row ? ROW_CLASSES : "space-y-4"}${className === undefined ? "" : ` ${className}`}`}
       method="post"
       acceptCharset="UTF-8"
       aria-label={label}
@@ -363,9 +385,11 @@ export function SiteForm({
         type="submit"
         className={onGround(BUTTON_CLASSES.primary)}
         {...(unset === undefined ? {} : { disabled: true })}
+        {...(consentId === undefined ? {} : { "aria-describedby": consentId })}
       >
         {submitLabel}
       </button>
+      <SmallLine text={consent?.text} id={consentId} />
       {/* Empty until the form is held for a moment before it's sent (3.7), then read out. */}
       {unset === undefined && <p role="status" className="text-sm" data-wf-form-status="" />}
     </form>

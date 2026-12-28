@@ -1,31 +1,19 @@
 import type { SiteDoc } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
-import {
-  CATALOGUE,
-  type Catalogue,
-  catalogueComponentSchema,
-} from "@webforge/site-components/catalogue-data";
+import { CATALOGUE, catalogueComponentSchema } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { collectedBy } from "./collected.js";
 import { formsRule } from "./rules/forms.js";
 import { privacyPageRule, siteCollects } from "./rules/privacy.js";
 import { findIn } from "./test-site.test-helper.js";
 
-// Forms found by what a component declares it collects, never by its name (#1643): a made-up
-// sign-up in the Hero, collected only with "Email sign-up", as #1637 will add, and found by both
-// checks just as a Newsletter is.
+// Forms found by what a component declares it collects, never by its name (#1643): the Hero's
+// sign-up, collected only with "Email sign-up" (#1637), and found by both checks just as a
+// Newsletter is.
 
 const hero = CATALOGUE.Hero;
 if (hero === undefined) throw new Error("no Hero in the catalogue");
-/** The catalogue with a Hero that collects a sign-up while `under` is "signup", "buttons" by default. */
-const catalogue: Catalogue = {
-  ...CATALOGUE,
-  Hero: {
-    ...hero,
-    defaults: { ...hero.defaults, under: "buttons" },
-    collects: { what: "signup", addressField: "signupAction", when: { under: "signup" } },
-  },
-};
+const catalogue = CATALOGUE;
 
 const heroWith = (props: Record<string, unknown>): SiteDoc =>
   testSite([testNode("Hero", "top", props)]);
@@ -37,7 +25,7 @@ describe("forms found by what they collect (#1643)", () => {
       {
         key: `${signup.homePageId}/top/form`,
         place: { kind: "element", on: signup.homePageId, nodeId: "top" },
-        values: { reason: "noAddress", form: "newsletter" },
+        values: { reason: "noAddress", form: "signup" },
       },
     ]);
     expect(siteCollects(signup, catalogue)).toMatchObject({ signups: true, messages: false });
@@ -52,11 +40,11 @@ describe("forms found by what they collect (#1643)", () => {
   });
 
   it("reads the sign-up's address from the field its kind names", () => {
-    const set = heroWith({ under: "signup", signupAction: "https://example.com/join" });
+    const set = heroWith({ under: "signup", action: "https://example.com/join" });
     expect(findIn(formsRule, set, { catalogue })).toEqual([]);
-    const plain = heroWith({ under: "signup", signupAction: "http://example.com/join" });
+    const plain = heroWith({ under: "signup", action: "http://example.com/join" });
     expect(findIn(formsRule, plain, { catalogue })).toMatchObject([
-      { values: { reason: "insecure", form: "newsletter" } },
+      { values: { reason: "insecure", form: "signup" } },
     ]);
   });
 

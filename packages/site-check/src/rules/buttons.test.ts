@@ -56,6 +56,20 @@ describe("buttons without a link (#1256)", () => {
     ]);
   });
 
+  it("passes a button that isn't drawn: a Header's switched off, a Hero's behind its sign-up", () => {
+    const site = testSite([
+      testNode("Hero", "signup", { under: "signup", buttonLabel: "Book", buttonLink: "" }),
+    ]);
+    const header = (button: boolean) => [
+      testNode("Header", "header", { button, buttonLabel: "Call us", buttonLink: "" }),
+    ];
+
+    site.layout.header = header(false);
+    expect(findIn(buttonLinksRule, site)).toEqual([]);
+    site.layout.header = header(true);
+    expect(findIn(buttonLinksRule, site)).toMatchObject([{ key: "header/header/buttonLink" }]);
+  });
+
   it("finds one of the site's own components with a button whose link isn't chosen (#2937)", () => {
     const own = testComponent("pricecard0000000", {
       fields: { link: { kind: "link", label: "Link" } },
