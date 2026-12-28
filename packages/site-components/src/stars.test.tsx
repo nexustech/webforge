@@ -105,17 +105,24 @@ describe("a testimonial's rating (#1532)", () => {
     }
   });
 
-  it("takes the colour of the marks where it is: a card's own, or its section's (#1644)", () => {
+  it("is in Brand where the page's own surface is behind it, and else in the text's colour (#2979)", () => {
     const rowIn = (variant: string, props: Readonly<Record<string, unknown>>) =>
-      spoken(testimonial(variant, "4", props))[0]?.parentElement?.className;
-    // A card is a surface of the page, whatever its section's text is coloured for.
-    expect(rowIn("cards", {})).toContain("text-primary");
-    expect(rowIn("wall", { lookColor: "secondary" })).toContain("text-primary");
-    expect(rowIn("large", {})).toContain("text-primary");
-    // On the section itself, in the text's colour where the person chose one.
-    for (const variant of ["large", "photos", "single"]) {
-      expect(rowIn(variant, { lookColor: "secondary" }), variant).not.toContain("text-primary");
+      spoken(testimonial(variant, "4", props)).map((said) =>
+        said.parentElement?.className.split(" ").filter((name) => name.includes("primary")),
+      );
+    const onBrand = { lookBackground: "primary" };
+    const [brand, text] = [["text-primary"], ["print:text-primary"]];
+    // A card is a surface of the page, whatever its section has behind it.
+    for (const variant of ["cards", "wall"]) {
+      expect(rowIn(variant, onBrand), variant).toEqual([brand]);
     }
+    for (const variant of ["large", "photos", "single"]) {
+      expect(rowIn(variant, {}), variant).toEqual([brand]);
+      expect(rowIn(variant, { lookBackground: "base-200" }), variant).toEqual([brand]);
+      expect(rowIn(variant, onBrand), variant).toEqual([text]);
+    }
+    // The overall rating is on the section, over the cards too.
+    expect(rowIn("cards", { ...onBrand, overallRating: "4.7" })).toEqual([text, brand]);
   });
 });
 
