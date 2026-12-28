@@ -9,6 +9,7 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { settingsWithPictures } from "@webforge/model/testing";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -83,11 +84,12 @@ describe("mediaUsage", () => {
     expect(usage.get("cakes")).toBe(1);
   });
 
-  it("counts the site icon, the logo, the share image and files the menu links to on every page", () => {
+  it("counts every picture Site Settings hold, and files the menu links to, on every page", () => {
     const site = siteWith({ about: [] });
-    site.settings.general.icon = "icon" as MediaId;
-    site.settings.general.logo = "brand" as MediaId;
-    site.settings.social.shareImage = "share" as MediaId;
+    // Found in the schema, so a field added later is covered: the logo for dark backgrounds was
+    // missed, and its picture deleted without a question (#2948).
+    const { settings, pictures } = settingsWithPictures(site.settings);
+    site.settings = settings;
     site.menu.items.push({
       id: "group" as MenuItemId,
       kind: "group",
@@ -106,8 +108,8 @@ describe("mediaUsage", () => {
 
     const usage = mediaUsage(site, siteLibrary);
 
-    for (const id of ["icon", "brand", "share", "prices"]) {
-      expect(usage.get(id)).toBe(site.pageOrder.length);
+    for (const id of [...Object.values(pictures), "prices"]) {
+      expect(usage.get(id), id).toBe(site.pageOrder.length);
     }
   });
 

@@ -9,6 +9,7 @@ import {
   publishedSite,
   type SiteDoc,
   type SiteSnapshot,
+  settingsPictures,
   siteToSnapshot,
 } from "@webforge/model";
 import type { ComponentLibrary } from "./component-def.js";
@@ -61,10 +62,7 @@ function contentOf(site: SiteDoc, library: ComponentLibrary): SiteContent {
   // The favicon set's source, the Header's logos (HF-1, HH-2) and the share pictures (3.4), from Site
   // Settings and Page Settings, and the pictures of posts their design shows (6.10a).
   for (const id of [
-    site.settings.general.icon,
-    site.settings.general.logo,
-    site.settings.general.logoOnDark,
-    site.settings.social.shareImage,
+    ...settingsPictures(site.settings).map(({ mediaId }) => mediaId),
     ...snapshot.pages.map((page) => page.shareImage),
     ...snapshot.pages.flatMap(itemPicturesShown),
     // Every published post's picture: Latest posts' cards show it (6.10b).

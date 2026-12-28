@@ -1,8 +1,10 @@
+import type { z } from "zod";
 import { COMPONENT_CONTRACT, type StoredComponent, storedComponentSchema } from "./components.js";
 import type { NodeDoc } from "./documents.js";
-import { mediaIdSchema } from "./ids.js";
+import { isIdFormIssue, type MediaId, mediaIdSchema, pageIdSchema } from "./ids.js";
 import { crc32 } from "./image-size.js";
 import type { FileMeta, ImageMeta } from "./media.js";
+import { type SiteSettings, siteSettingsSchema } from "./settings.js";
 import { createSite, type SiteDoc } from "./site-doc.js";
 
 // Builders for tests' sites (#1980), at @webforge/model/testing: one way to make a test site, its
@@ -64,6 +66,82 @@ export function testFile(id: string, size: number, changes: Partial<FileMeta> = 
     size,
     ...changes,
   };
+}
+
+/** A zod schema's definition, as zod 4 keeps it: its kind, and what that kind has. */
+type SchemaDef = { readonly type: string; readonly [key: string]: unknown };
+
+/**
+ * The paths in `schema` that hold a picture: every {@link mediaIdSchema}. It throws rather than
+ * miss one: at a kind of schema it doesn't know, at an id it can't tell the kind of (a copy that
+ * `.describe()` or `.meta()` made, say), and at a picture in a list, which
+ * {@link settingsWithPictures} can't fill in yet.
+ */
+export function picturePathsIn(schema: z.core.$ZodType, path: readonly string[] = []): string[][] {
+  if (schema === mediaIdSchema) return [[...path]];
+  if (schema === pageIdSchema) return [];
+  const at = path.join(".");
+  const def = schema._zod.def as unknown as SchemaDef;
+  const inside = (part: unknown, ...key: string[]) =>
+    picturePathsIn(part as z.core.$ZodType, [...path, ...key]);
+  const inList = (...parts: readonly unknown[]): string[][] => {
+    if (parts.some((part) => inside(part).length > 0)) {
+      throw new Error(`${at} holds pictures in a list or a choice: teach picturePathsIn about it`);
+    }
+    return [];
+  };
+  switch (def.type) {
+    case "object":
+      return Object.entries(def.shape as object).flatMap(([key, part]) => inside(part, key));
+    case "optional":
+    case "nullable":
+      return inside(def.innerType);
+    case "array":
+      return inList(def.element);
+    case "record":
+      return inList(def.keyType, def.valueType);
+    case "union":
+      return inList(...(def.options as readonly unknown[]));
+    case "string": {
+      // Refused for an id's form, it is an id, of a kind not known here.
+      const refused = (schema as z.ZodType).safeParse("-").error?.issues ?? [];
+      if (refused.some((issue) => isIdFormIssue(issue as z.core.$ZodRawIssue))) {
+        throw new Error(`${at} holds an id that is neither mediaIdSchema nor pageIdSchema`);
+      }
+      return [];
+    }
+    case "boolean":
+    case "number":
+    case "enum":
+    case "literal":
+      return [];
+    default:
+      throw new Error(`${at} is a ${def.type}: teach picturePathsIn about it`);
+  }
+}
+
+/**
+ * `settings` with a different picture in every field that can hold one (#2948), and those pictures
+ * by path (`general.logo`). The fields come from {@link siteSettingsSchema} itself, so a test that
+ * goes through them covers one added later.
+ */
+export function settingsWithPictures(settings: SiteSettings): {
+  readonly settings: SiteSettings;
+  readonly pictures: Readonly<Record<string, MediaId>>;
+} {
+  const filled: Record<string, unknown> = structuredClone(settings);
+  const pictures: Record<string, MediaId> = {};
+  for (const path of picturePathsIn(siteSettingsSchema)) {
+    const mediaId = mediaIdSchema.parse(`picture-${path.join("-")}`);
+    pictures[path.join(".")] = mediaId;
+    let into = filled;
+    for (const key of path.slice(0, -1)) {
+      into[key] ??= {};
+      into = into[key] as Record<string, unknown>;
+    }
+    into[path.at(-1) ?? ""] = mediaId;
+  }
+  return { settings: siteSettingsSchema.parse(filled), pictures };
 }
 
 /**

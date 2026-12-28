@@ -361,6 +361,7 @@ export type {
   Day,
   FormService,
   OpeningHours,
+  SettingsPicture,
   SiteSettings,
   SocialProfile,
 } from "./settings.js";
@@ -383,6 +384,7 @@ export {
   SITE_NAME_MAX,
   SOCIAL_NETWORKS,
   STYLE_BRIEF_MAX,
+  settingsPictures,
   siteLabelsOf,
   siteSettingsSchema,
   VERIFICATION_TAGS,
