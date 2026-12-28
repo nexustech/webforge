@@ -32,7 +32,13 @@ export {
   MIN_COLUMNS,
 } from "./catalogue/column-layouts.js";
 export { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
-export { inFooterColumn, MAX_FOOTER_COLUMNS, pageIdsOf } from "./catalogue/footer.js";
+export {
+  footerColumnsOf,
+  footerIn,
+  inFooterColumn,
+  MAX_FOOTER_COLUMNS,
+  pageIdsOf,
+} from "./catalogue/footer.js";
 export { FOOTER_PRESETS, type FooterPreset, footerPreset } from "./catalogue/footer-presets.js";
 export { serviceFormLabel } from "./catalogue/forms.js";
 export {

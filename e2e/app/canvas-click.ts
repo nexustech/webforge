@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { timeForRun } from "./budget.js";
@@ -18,6 +18,10 @@ export async function sizeReadout(page: Page): Promise<string> {
     .catch(() => null);
   return /^Page size (.*): choose a device$/.exec(label ?? "")?.[1] ?? "";
 }
+
+/** The page's width inside the `canvas`, less its scrollbar, in CSS pixels, whatever the zoom. */
+export const canvasPageWidth = (canvas: FrameLocator): Promise<number> =>
+  canvas.locator("body").evaluate((body) => body.ownerDocument.documentElement.clientWidth);
 
 /**
  * Scrolls the canvas fully to `side`, as its scrollbar would, and returns how far it's scrolled:
