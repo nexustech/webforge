@@ -160,6 +160,21 @@ describe("buildSiteCss", () => {
     expect(css).not.toContain("--tw-inset-shadow: inset 0 0 var(--tw-inset-shadow-color, #0000)");
   });
 
+  it("turns the arrow of an open question or Accordion item with less motion too, only on a site with one (#1542)", async () => {
+    const cssWith = (candidates: readonly string[]) =>
+      buildSiteCss(resources, { theme: DEFAULT_THEME, candidates, fontsUrl: "../fonts/" });
+    for (const item of ["site-faq-item", "site-accordion-item"]) {
+      const css = await cssWith([item, "collapse", "collapse-arrow"]);
+      const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {"));
+      expect(reduced.replace(/\s+/g, " ")).toMatch(
+        new RegExp(
+          `^@media [^{]+\\{ \\.${item}\\[open\\]\\.collapse-arrow > \\.collapse-title::after \\{ transform: translateY\\(-50%\\) rotate\\(225deg\\);`,
+        ),
+      );
+    }
+    expect(await cssWith(["collapse", "collapse-arrow"])).not.toContain("site-faq-item");
+  });
+
   it("hides an entrance only once the page is marked, and only where motion is welcome (2.12)", async () => {
     const candidates =
       `${entranceClasses({ entrance: "slideLeft", entranceDelay: "long" })}${hoverClasses({ hover: "lift", hoverSpeed: "slow", hoverEasing: "springy" }, "card")}`

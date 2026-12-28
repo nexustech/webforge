@@ -1,4 +1,4 @@
-import type { NodeDoc } from "@webforge/model";
+import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
@@ -16,8 +16,9 @@ import {
 } from "./style-clipboard.js";
 
 /** A session on a page of `content`, with helpers to select, read and list steps. */
-function sessionOn(content: NodeDoc[]) {
+function sessionOn(content: NodeDoc[], looks?: SiteDoc["theme"]["looks"]) {
   const site = starterSite();
+  if (looks !== undefined) site.theme.looks = looks;
   const home = site.pages[site.homePageId];
   if (home === undefined) throw new Error("no home page");
   home.doc.content = content;
@@ -300,6 +301,42 @@ describe("Paste Style and fields a target can't use (2.9b)", () => {
     expect(pasteStyle(session, copied)).toBe(false);
     expect(top("ticked")?.style).toBeUndefined();
     expect(labels()).toEqual([]);
+  });
+
+  /** Pastes `from`'s style on `to`, both of `type`, and gives what `to` then stores. */
+  const pasted = (
+    type: string,
+    from: Readonly<Record<string, unknown>>,
+    to: Readonly<Record<string, unknown>>,
+    looks?: SiteDoc["theme"]["looks"],
+  ) => {
+    const { session, select, top } = sessionOn(
+      [
+        { type, props: { id: "from", ...from } },
+        { type, props: { id: "to", ...to } },
+      ],
+      looks,
+    );
+    select("from");
+    const copied = copyStyle(session);
+    if (copied === undefined) throw new Error("No style copied");
+    select("to");
+    pasteStyle(session, copied);
+    return top("to");
+  };
+
+  it("gives a field that works only with another it brings: an FAQ's title beside (#1607)", () => {
+    const beside = { contentWidth: "wide", titlePlace: "beside" };
+    expect(pasted("Faq", { ...beside, items: [] }, { items: [] })).toMatchObject(beside);
+    // An Image's shape, once its frame goes.
+    const cut = pasted("Image", { shape: "square" }, { frame: "browser" });
+    expect(cut).toMatchObject({ shape: "square" });
+    expect(cut?.frame ?? "none").toBe("none");
+  });
+
+  it("leaves a field that stops working with another it brings: a framed Image's shape", () => {
+    const to = pasted("Image", { shape: "square", frame: "browser" }, { shape: "circle" });
+    expect(to).toMatchObject({ frame: "browser", shape: "circle" });
   });
 });
 

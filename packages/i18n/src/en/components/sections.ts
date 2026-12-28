@@ -66,6 +66,31 @@ export const sections = {
   "field.faqLayout.accordion": "Questions that open",
   "field.faqLayout.columns": "Two columns",
   "field.faqLayout.open": "All answers shown",
+  // The FAQ's questions: which starts open and its icon's side (#1542), and boxes or lines (#1606).
+  "field.faqOpenFirst": "Question open at first",
+  "field.faqOpenFirst.none": "None",
+  "field.faqOpenFirst.first": "The first question",
+  "field.faqIconSide.after": "After the question",
+  "field.faqIconSide.before": "Before the question",
+  "field.questionStyle": "Question style",
+  "field.questionStyle.help":
+    "Each question in a box, or lines between them. With All answers shown, Boxes draws none.",
+  "field.questionStyle.boxes": "Boxes",
+  "field.questionStyle.lines": "Lines",
+  "field.numberedQuestions": "Numbered questions",
+  "field.numberedQuestions.help":
+    "01, 02 and so on before each question. They change by themselves when you move one.",
+  // Where the FAQ's title is (#1607), and the button under its questions (#1609).
+  "field.titlePlace": "Title place",
+  "field.titlePlace.help":
+    "Beside the questions is for wide screens. On a narrower one, the title is above them.",
+  "field.titlePlace.above": "Above the questions",
+  "field.titlePlace.beside": "Beside the questions",
+  "field.titlePlace.unavailable":
+    "Too narrow for a title beside the questions: set Content width to Wide or Full first.",
+  "field.faqButtonLine": "Line over the button",
+  "field.faqButtonLine.help": "A few words under the questions, such as Still have a question?",
+  "field.faqButton.help": "Shown once it has text and a link.",
   "field.question": "Question",
   "field.answer": "Answer",
   "starter.heroTitle": "Fresh ideas, made by hand",
@@ -80,6 +105,7 @@ export const sections = {
   "starter.ctaText": "Tell visitors the one thing you would like them to do next.",
   "starter.ctaButton": "Contact us",
   "starter.faqTitle": "Frequently asked questions",
+  "starter.faqText": "Can't find your answer? Get in touch and we'll help.",
   "starter.faqQuestion": "When are you open?",
   "starter.faqAnswer": "Add your opening hours here.",
   // A new FAQ's other sample questions (#1012), so it's edited rather than built.

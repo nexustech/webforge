@@ -30,6 +30,7 @@ import {
   ACTIONS,
   ACTIONS_OVERLAY,
   COMPONENT,
+  canvasChild,
   componentSelector,
   EMPTY_TABLE_BODY,
   ENTRY,
@@ -233,6 +234,11 @@ ${EMPTY_TABLE_BODY}::after {
 /* Not Puck's dashed outline for its controls inside an element: its buttons have their own. */
 ${ENTRY} .${UNPUBLISHED_BADGE_CLASS}${OVERLAY_PORTAL} {
   outline: none !important;
+}
+/* Only a question a visitor would see is numbered (#1610), and the one held, not its place. */
+${COMPONENT}:has(> .site-faq-item):not(${canvasChild("site-faq-item")}) .site-faq-number {
+  counter-increment: none;
+  visibility: hidden;
 }
 /* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. */
 [${NOTE_ATTRIBUTE}] {

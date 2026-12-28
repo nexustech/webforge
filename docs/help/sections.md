@@ -124,9 +124,21 @@ Your menu, or any list of prices: each **Dish or drink** has a name and a price,
 
 Questions and answers. A new FAQ comes with three sample questions to change, such as _When are you open?_ **Layouts:**
 
-- _Questions that open:_ visitors click a question to see its answer. This works even when the visitor's browser has scripts turned off.
+- _Questions that open:_ visitors click a question to see its answer (on the page in the editor, a click selects the question and doesn't open it). This works even when the visitor's browser has scripts turned off.
 - _Two columns._
 - _All answers shown._
+
+What you can change:
+
+- **Text under the title:** a line or two under the title. It's off until you turn it on.
+- **Button:** shown under the questions once it has a **Button text** and a **Button link**, for whatever they didn't answer. **Line over the button** adds a few words above it, such as _Still have a question?_
+- **Title place:** _Above the questions_, or _Beside the questions_ on a wide screen, with the text and the button under the title. It needs **Content width** set to _Wide_ or _Full_, and isn't there in _Two columns_.
+- **Question style:** _Boxes_, or _Lines_ between the questions.
+- **Numbered questions:** 01, 02 and so on before each question. They stay in order when you move a question.
+- **Question open at first:** _The first question_ starts open, so visitors see that the others open too.
+- **Icon** and **Icon side:** an arrow, or a plus that becomes a minus, after or before each question.
+
+With _All answers shown_ there's nothing to open, so the last two aren't there.
 
 ## Stats
 

@@ -679,6 +679,23 @@ const TICK_RULES: readonly string[] = [
   "}",
 ];
 
+/**
+ * The arrow of an open question or Accordion item, for a visitor who prefers less motion (#1542):
+ * daisyUI turns it only for the others, so it would look closed. It turns at once. Utilities, so
+ * only a site with one has its rule.
+ */
+const OPEN_ARROW_RULES: readonly string[] = ["site-faq-item", "site-accordion-item"].flatMap(
+  (item) => [
+    `@utility ${item} {`,
+    "  @media (prefers-reduced-motion: reduce) {",
+    "    &[open].collapse-arrow > .collapse-title::after {",
+    "      transform: translateY(-50%) rotate(225deg);",
+    "    }",
+    "  }",
+    "}",
+  ],
+);
+
 /** The most parts of a plan beside its details: its image or icon, name, price, description, button and a canvas hint. */
 const PLAN_PARTS = 6;
 
@@ -1054,6 +1071,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...LINKS_AS_TEXT_RULE,
     ...onGroundRule(tokens),
     ...TICK_RULES,
+    ...OPEN_ARROW_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     ...wallRules(options.shownCards ?? []),
     // A utility, so only a site with such a card has it.
