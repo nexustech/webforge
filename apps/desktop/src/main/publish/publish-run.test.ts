@@ -448,6 +448,74 @@ describe("Publish (4.5, ADR 0018)", () => {
       }
     });
 
+    describe("what Publish asks for before it starts (#2937)", () => {
+      const ask = (run: ReturnType<typeof handlers>) =>
+        run.invoke(publishChannels.drawings, SESSION, OPERATION);
+
+      it("draws what would go live, saved first, and publishes nothing", async () => {
+        const drawOwn = draws({ status: "drawn", drawings: DRAWN });
+        const drawings = { "a:1": { problem: "loose-in-table" as const } };
+        const run = handlers({
+          site: withCards(publishable()),
+          drawOwn,
+          checked: async () => ({ type: "drawings-checked", drawings }),
+        });
+
+        expect(await ask(run)).toEqual({ status: "drawn", drawings });
+        expect(run.order).toEqual(["flush", "read"]);
+        const [shown, sources, options] = drawOwn.mock.calls[0] ?? [];
+        expect(JSON.stringify(shown?.pages)).not.toContain("draftcard");
+        expect(sources).toEqual({ [card.id]: TRUSTED });
+        expect(options).toMatchObject({ goesOn: true, triesAgain: true });
+        expect(run.runner.publish).not.toHaveBeenCalled();
+        expect(run.store.listVersions()).toEqual([]);
+      });
+
+      it("gives no code its owner hasn't trusted to be drawn", async () => {
+        const site = withCards(publishable());
+        const drawOwn = draws({ status: "drawn", drawings: {} });
+        site.components = { [card.id]: { ...card, source: "steal()" } };
+        await ask(handlers({ site, drawOwn }));
+        expect(drawOwn.mock.calls[0]?.[1]).toEqual({ [card.id]: "" });
+      });
+
+      it("knows nothing when it's cancelled, the site has closed, or they can't be checked", async () => {
+        const site = withCards(publishable());
+        const unknown = { status: "unknown" };
+        const held = handlers({
+          site,
+          drawOwn: (_site, _sources, options) =>
+            new Promise((resolve) =>
+              options?.signal?.addEventListener("abort", () => resolve({ status: "cancelled" })),
+            ),
+        });
+        const asked = ask(held);
+        await vi.waitFor(() => expect(held.order).toContain("read"));
+        await held.invoke(publishChannels.cancel, OPERATION);
+        expect(await asked).toEqual(unknown);
+
+        const closed = draws();
+        expect(await ask(handlers({ site, drawOwn: closed, siteOpen: false }))).toEqual(unknown);
+        expect(closed).not.toHaveBeenCalled();
+        const failing = handlers({
+          site,
+          drawOwn: draws({ status: "drawn", drawings: DRAWN }),
+          checked: async () => ({ type: "failed", detail: "timeout" }),
+        });
+        expect(await ask(failing)).toEqual(unknown);
+      });
+    });
+
+    it("tells the window what the build left out (#2937)", async () => {
+      const leftOut = {
+        warnings: [{ code: "item-faulty" as const, page: "index", detail: "Card" }],
+        warningCount: 1,
+      };
+      const outcome = async (): Promise<PublishOutcome> => ({ ...LIVE, leftOut });
+      expect(await handlers({ outcome }).publish()).toMatchObject({ leftOut });
+      expect(await handlers().publish()).not.toHaveProperty("leftOut");
+    });
+
     /** A version of `saved` whose deploy Netlify no longer has, ready to republish. */
     const goneFromNetlify = (saved: SiteDoc, drawOwn: PublishRunDeps["drawOwn"]) => {
       const netlify: PublishDestination = {

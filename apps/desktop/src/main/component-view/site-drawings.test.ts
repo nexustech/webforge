@@ -186,6 +186,22 @@ describe("what a site's own components draw for a build (C5, #2163)", () => {
     expect(draw.mock.calls.some(([, , { afresh }]) => afresh)).toBe(false);
   });
 
+  it("gives one that hung, or couldn't be drawn, its one more try where it says so (#2937)", async () => {
+    const hung = setUp([own(card, "a", "Cakes")], (_text, asked) =>
+      asked === 1 ? failed("failing") : { status: "drawn", html: "<p>Cakes</p>" },
+    );
+    const how = { goesOn: true, triesAgain: true };
+    expect(await hung.run(how)).toEqual({
+      status: "drawn",
+      drawings: { [hung.keyOf("Cakes")]: { html: "<p>Cakes</p>" } },
+    });
+    expect(hung.draw.mock.calls.filter(([, , { afresh }]) => afresh)).toHaveLength(1);
+    // A passing fault twice over is no drawing, and stops nothing.
+    const stopped = setUp([own(card, "a", "Cakes")], () => failed("stopped"));
+    expect(await stopped.run(how)).toEqual({ status: "drawn", drawings: {} });
+    expect(stopped.draw.mock.calls.some(([, , { afresh }]) => afresh)).toBe(true);
+  });
+
   it("keeps a component's good drawings in a preview that couldn't draw another of its", async () => {
     const { run, keyOf } = setUp([own(card, "a", "Cakes"), own(card, "b", "Buns")], (text) =>
       text === "Buns" ? failed("stopped") : { status: "drawn", html: "<p>Cakes</p>" },

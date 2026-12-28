@@ -6,25 +6,10 @@ import {
   type SiteSnapshot,
   snapshotWithout,
 } from "@webforge/model";
-import { type ComponentLibrary, type LeftOutReason, leftOutBy } from "@webforge/site-components";
+import { type ComponentLibrary, leftOutBy } from "@webforge/site-components";
 import { kindIn } from "@webforge/site-components/catalogue-data";
 import type { BuildWarning } from "../export-context.js";
-
-/**
- * What the report calls each reason one of the site's own components was left out for (C5): what the
- * person can do about it differs. A drawing with nothing to see is the values' doing too.
- */
-const CODES = {
-  untrusted: "item-untrusted",
-  values: "item-nothing-shown",
-  empty: "item-nothing-shown",
-  code: "item-faulty",
-  "loose-list-item": "item-loose-list-item",
-  "loose-table-part": "item-loose-table-part",
-  "loose-in-table": "item-loose-in-table",
-  "too-many-classes": "item-too-many-classes",
-  newer: "item-newer",
-} as const satisfies Record<Exclude<LeftOutReason, "unknown">, BuildWarning["code"]>;
+import { LEFT_OUT_CODES } from "./left-out-codes.js";
 
 /** A site without what the build leaves out, and what the report says of it on each page. */
 type WithoutLeftOut = {
@@ -63,9 +48,9 @@ export function withoutLeftOut(site: SiteSnapshot, library: ComponentLibrary): W
         isUnknown = true;
         continue;
       }
-      const names = named.get(CODES[reason]) ?? new Set();
+      const names = named.get(LEFT_OUT_CODES[reason]) ?? new Set();
       const kind = kindIn(kinds, node.type);
-      named.set(CODES[reason], names.add(kind?.label ?? ""));
+      named.set(LEFT_OUT_CODES[reason], names.add(kind?.label ?? ""));
       const missing = gonePictures(kind?.fields ?? {}, node.props, (id) => pictures.has(id));
       for (const { mediaId } of missing) gone.add(mediaId);
     }

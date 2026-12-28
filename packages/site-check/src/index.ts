@@ -2,6 +2,7 @@ export {
   blockingCount,
   checkSite,
   ignoreKey,
+  leftOutCount,
   reportOf,
   runRule,
   SITE_CHECK_RULES,
@@ -13,6 +14,7 @@ export {
 export { cssResources, isAllowed } from "./external.js";
 export { publishGate } from "./publish-gate.js";
 export { withCodeWords } from "./rules/css.js";
+export { leftOutRule } from "./rules/left-out.js";
 export { siteCollects, siteEmbeds } from "./rules/privacy.js";
 export type {
   CheckInput,

@@ -8,9 +8,10 @@ import {
 } from "@webforge/pipeline";
 import type { ComponentLibrary } from "@webforge/site-components";
 import type { ExportJob, ExportOutcome } from "../shared/export-worker-protocol.js";
-import { type ExportProgress, MAX_REPORTED_WARNINGS } from "../shared/ipc/site.js";
+import type { ExportProgress } from "../shared/ipc/site.js";
 import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
+import { reportedWarnings } from "./reported-warnings.js";
 
 /** What an export reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
 export type ExportChannel = {
@@ -51,20 +52,12 @@ export async function runExport(
       channel.onProgress?.({ stage: "writing" });
       const write = job.format === "zip" ? writeSiteZip : writeSiteFolder;
       await write(built.files, job.destination, channel.signal, channel.movedOn);
-      const { warnings } = built.report;
       return {
         type: "exported",
         pages: built.report.pages,
         files: built.report.files,
         bytes: built.report.bytes,
-        // For the report, within the protocol's limits.
-        warnings: warnings.slice(0, MAX_REPORTED_WARNINGS).map((warning) => ({
-          code: warning.code,
-          page: warning.page.slice(0, 1024),
-          detail: warning.detail.slice(0, 2048),
-          ...(warning.place === undefined ? {} : { place: warning.place }),
-        })),
-        warningCount: warnings.length,
+        ...reportedWarnings(built.report.warnings),
         durationMs: Math.round(performance.now() - started),
       };
     }

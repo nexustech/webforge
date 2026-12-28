@@ -1,4 +1,5 @@
-import { testNode, testSite } from "@webforge/model/testing";
+import { testComponent, testNode, testSite } from "@webforge/model/testing";
+import { catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { levelIn } from "../check.js";
 import { findIn } from "../test-site.test-helper.js";
@@ -67,6 +68,36 @@ describe("buttons without a link (#1256)", () => {
     expect(findIn(buttonLinksRule, site)).toEqual([]);
     site.layout.header = header(true);
     expect(findIn(buttonLinksRule, site)).toMatchObject([{ key: "header/header/buttonLink" }]);
+  });
+
+  it("finds one of the site's own components with a button whose link isn't chosen (#2937)", () => {
+    const own = testComponent("pricecard0000000", {
+      fields: { link: { kind: "link", label: "Link" } },
+      defaults: {},
+    });
+    const site = testSite([
+      testNode(own.type, "card"),
+      testNode(own.type, "off", { hidden: true }),
+    ]);
+    site.components[own.id] = own;
+    const placesIn = (html: string) =>
+      findIn(buttonLinksRule, site, {
+        catalogue: catalogueWith([own], () => () => ({ html })),
+      }).map(({ place }) => place);
+    const button = (place: string, words = "Order") =>
+      `<p>Cakes</p><a class="btn"${place}>${words}</a>`;
+
+    expect(placesIn(button(' data-wf-field="-"'))).toEqual([
+      { kind: "element", on: site.homePageId, nodeId: "card" },
+    ]);
+    // Only an icon in it (#2937).
+    const icon = '<svg viewBox="0 0 24 24"><path d="M4 12h16"></path></svg>';
+    expect(placesIn(button(' data-wf-field="-"', icon))).toHaveLength(1);
+    // One chosen, one the component gave no link itself, one with nothing in it, and no button.
+    expect(placesIn(button(' data-wf-field="link"'))).toEqual([]);
+    expect(placesIn(button(""))).toEqual([]);
+    expect(placesIn(button(' data-wf-field="-"', ""))).toEqual([]);
+    expect(placesIn("<p>Cakes</p>")).toEqual([]);
   });
 
   it("passes a button with a link, one with no text, and a hidden one", () => {

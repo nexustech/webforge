@@ -49,6 +49,25 @@ describe("the quick start's business words (QS-7, #873)", () => {
     );
   });
 
+  it("leaves out a section's text while its switch is off: no visitor reads it (#1598)", () => {
+    const samples = (showText: boolean) => {
+      const site = bakery();
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("No home page");
+      home.doc.content = [
+        {
+          type: "Testimonials",
+          props: { id: "said", title: "Kind words", showText, text: "<p>Since 1990.</p>" },
+        },
+      ];
+      return businessTexts(site, siteLibrary)
+        .filter((text) => text.nodeId === "said")
+        .map((text) => text.sample);
+    };
+    expect(samples(false)).toEqual(["Kind words"]);
+    expect(samples(true)).toEqual(["Kind words", "Since 1990."]);
+  });
+
   it("asks with the business and each text's role and sample, and nothing else of the site", () => {
     const site = bakery();
     const texts = businessTexts(site, siteLibrary);

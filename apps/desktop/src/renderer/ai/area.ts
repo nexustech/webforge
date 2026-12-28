@@ -88,7 +88,7 @@ export const aiRequestsArea: Area<WindowContext> = {
       catalogue: use(OwnDrawings).catalogue,
       allowListConfirmed: () => codeTrust.allowListConfirmed.getState(),
       onNetlify: () => onNetlify.getState(),
-      ignored: () => siteCheckIgnored.initial,
+      ignored: () => [...siteCheckIgnored.now.getState()],
       // Asked for before the command runs, so the open it starts is the one told (#1255).
       openPreview: () =>
         openPreviewFor({

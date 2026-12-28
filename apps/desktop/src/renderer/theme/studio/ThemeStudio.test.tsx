@@ -660,6 +660,21 @@ describe("Theme Studio's Sections and elements (3.12, CT-1; M1)", () => {
     await waitFor(() => expect(JSON.stringify(theme().looks?.Button)).toContain('"own-csky"'));
   });
 
+  it("offers a subtitle's look for a kind that can draw one, though its text starts off (#2947)", async () => {
+    const { dialog, user } = setUp("components");
+    const subtitle = async (kind: string) => {
+      const choice = dialog().getByRole("combobox", { name: "Section or element to style" });
+      await user.selectOptions(choice, kind);
+      const look = within(dialog().getByRole("region", { name: kind }));
+      expect(look.getByLabelText("Title colour"), kind).toBeDefined();
+      return look.queryAllByLabelText(/^Subtitle/).length;
+    };
+
+    expect(await subtitle("Testimonials")).toBe(5);
+    expect(await subtitle("Features")).toBe(5);
+    expect(await subtitle("Logos")).toBe(0);
+  });
+
   it("shows the card style as the Card look, changed at once", async () => {
     const { dialog, labels, theme, user } = setUp("components");
 

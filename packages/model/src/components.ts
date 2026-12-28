@@ -298,7 +298,7 @@ export type SnapshotComponent = z.infer<typeof snapshotComponentSchema>;
  * cell in no table, and something in a table that's in no cell of it. Or it has more classes than
  * the canvas's stylesheet can be compiled for in time.
  */
-const OWN_DRAWING_PROBLEMS = [
+export const OWN_DRAWING_PROBLEMS = [
   "untrusted",
   "values",
   "code",

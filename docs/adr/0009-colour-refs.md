@@ -77,4 +77,4 @@ The product owner's decision (26 Dec 2026): in a reversed section, one of the pe
    - A ground is as chosen, on the page and reversed. The text on it is what has to be read.
    - A shade is the same for both: it has a lightness of its own.
 2. **The theme's CSS** has a variable for each: `--wf-color-own-<id>` for a mark, and `--wf-ground-own-<id>`, which the classes `bg-`, `from-` and `to-` read (Tailwind's `--background-color-*`). A site's own CSS and components get the same from those classes; one that reads `--wf-color-own-<id>` itself gets the fitted colour, as before.
-3. **Nothing stored changes.** The values are worked out at each preview and export.
+3. **Nothing stored changes.** The values are worked out at each preview and export. One case is accepted (27 Dec 2026): a Background whose look was moved to the site's stylesheet before this amendment reads `--wf-color-own-<id>` there, so it shows the fitted colour, not the chosen one; the stylesheet is the person's own text, and the app doesn't rewrite it.

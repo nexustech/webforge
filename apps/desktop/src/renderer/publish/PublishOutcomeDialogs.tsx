@@ -11,6 +11,7 @@ import {
 import { t } from "@webforge/i18n";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { BuildReportList } from "../editor/BuildReportList.js";
 import { SiteCheckToFixNote } from "../site-check/index.js";
 import type { LivePublish } from "./publish-flow.js";
 
@@ -111,7 +112,7 @@ export function PublishOutcomeDialogs({
   return (
     <>
       <Dialog open={live !== undefined} onOpenChange={(next) => (next ? undefined : close())}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="flex flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("publish.live.title")}</DialogTitle>
             <DialogDescription className="break-all">
@@ -130,7 +131,9 @@ export function PublishOutcomeDialogs({
             </div>
           )}
           {live !== undefined && (
-            <div className="space-y-2 text-sm">
+            // Past the list's least height this scrolls, never lying over the buttons. The room at its
+            // edges keeps the focus ring whole.
+            <div className="-mx-4 -my-1.5 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1.5 text-sm">
               {(live.check === "different" || live.check === "unreachable") && (
                 <p>{t(`publish.live.check.${live.check}`)}</p>
               )}
@@ -154,6 +157,9 @@ export function PublishOutcomeDialogs({
                     showSiteCheck();
                   }}
                 />
+              )}
+              {live.leftOut !== undefined && (
+                <BuildReportList title={t("publish.live.leftOut")} {...live.leftOut} />
               )}
             </div>
           )}

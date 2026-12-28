@@ -163,6 +163,30 @@ describe("findInSite", () => {
     expect(spots.join()).not.toMatch(/"bound"|"video"|email/);
   });
 
+  it("leaves out a section's text while its switch is off, and Replace All leaves it be (#1598)", () => {
+    const starter = starterSite();
+    const site = (showText: boolean) =>
+      produce(starter, (draft) => {
+        const home = draft.pages[draft.homePageId];
+        if (home === undefined) throw new Error("No home page");
+        home.doc.content = [
+          {
+            type: "Testimonials",
+            props: { id: "said", title: "Reviews", showText, text: "<p>Ask Smith.</p>" },
+          },
+        ];
+      });
+    expect(findInSite(site(false), siteLibrary, SMITH)).toEqual([]);
+    const [found] = findInSite(site(true), siteLibrary, SMITH);
+    expect(found?.spot).toMatchObject({ nodeId: "said", field: "text" });
+
+    // Turned off since it was found: what's replaced is what the list would show now.
+    const off = site(false);
+    const spots = found === undefined ? [] : [found.spot];
+    expect(replaceInSite(off, siteLibrary, SMITH, "Jones", spots)).toEqual([]);
+    expect(replaceInSite(site(true), siteLibrary, SMITH, "Jones", spots)).toEqual(spots);
+  });
+
   it("finds a list item's text", () => {
     const site = produce(starterSite(), (draft) => {
       draft.pages[draft.homePageId]?.doc.content.push({

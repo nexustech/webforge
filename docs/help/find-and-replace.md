@@ -23,7 +23,7 @@ Open it with **Edit › Find and Replace…**, or Ctrl+F (Cmd+F on a Mac). It op
 - your [blog](blog.md)'s design, once, however many posts show it;
 - the business details in Site Settings: **Site name**, **Description**, **Business name**, **Address** and **Note on opening hours**.
 
-Hidden elements are searched too.
+Hidden elements are searched too. Text that is switched off, such as a section's **Text under the title**, isn't: turn it on first.
 
 It leaves alone what a change could break: web addresses (such as a video's link), the email address and phone number in Site Settings, payment links and email sign-up settings. Text that shows a Site Settings value, such as a heading showing your business name, is found in Site Settings instead: change it there and every place showing it changes. Text in the blog's design that shows a post's title, date or summary is found in each post instead.
 
