@@ -24,8 +24,8 @@ export type StyleSession = Pick<EditorSession, "history" | "ui" | "library" | "e
 /**
  * The fields Copy Style copies: those on the Edit panel's Style tab (sizes, colours, spacing,
  * widths), never content, lists or slots, nor rich text a site's own component puts there (#2853),
- * nor the switch for a section's text (#2966), which says
- * whether its words show: pasted, it would hide one section's, or show another's starter sentence.
+ * nor the switch for a section's text (#2966), which says whether its words show: pasted, it would
+ * hide one section's, or show another's starter sentence.
  */
 export function styleFieldsOf(component: ComponentDef): string[] {
   return Object.entries(component.fields)
