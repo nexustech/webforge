@@ -319,6 +319,14 @@ export const canvas = {
   "editPanel.box.pxHelp": "{help}; in px, 0 to {max}",
   // A box field with no help line of its own: the range alone (PR 1959's review).
   "editPanel.box.pxHelpAlone": "In px, 0 to {max}",
+  // A rich text field's format bar (#2853), for screen readers: "Description formatting".
+  "editPanel.richText.bar": "Formatting",
+  // Why Remove link is off.
+  "editPanel.richText.noLink": "No link here: click in one first.",
+  // Under it, once most of the longest text there may be is used; its formatting counts.
+  "editPanel.richText.used":
+    "{percent}% of the room for this text is used, counting its formatting.",
+  "editPanel.richText.full": "Too long: nothing was added. Shorten this text first, or add less.",
   // The Advanced tab (Advanced mode, F-ED-11): technical words are fine here, clearly labelled.
   "editPanel.advanced": "Advanced",
   // Advanced mode's CSS tab (3.14): the selected item as the export writes it, read only.

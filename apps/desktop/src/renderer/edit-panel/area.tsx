@@ -1,4 +1,5 @@
 import { FieldRenderersProvider, toast, useEditorLevel } from "@webforge/editor-ui";
+import { createTextEditor } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { SlidersHorizontalIcon } from "lucide-react";
 import type { EditPanelPreferences } from "../../shared/ipc/prefs.js";
@@ -126,6 +127,7 @@ export const editPanelArea: Area<EditorContext> = {
       session,
       preferences,
       imagePicks,
+      createTextEditor,
       toOwn: oneOffToOwn(session, {
         siteWide: use(SiteWide),
         names: use(OwnThemes),

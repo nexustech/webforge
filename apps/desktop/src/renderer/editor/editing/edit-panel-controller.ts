@@ -11,7 +11,7 @@ import {
 import type { EditorSession } from "../editor-session.js";
 import { fieldTarget } from "../field-target.js";
 import { changedLabel, labelFor, pasteGroupLabel, resetGroupLabel, resetLabel } from "../labels.js";
-import { applyAnchor, asLinkFieldChange } from "../link-change.js";
+import { applyAnchor, asLinkFieldChange, richTextChange } from "../link-change.js";
 import { placedOverlay } from "../placed-overlay.js";
 import { breakpointOf, valueAt, withoutOverride, withValueAt } from "../responsive-value.js";
 import { advancedFieldLabel, isAdvancedField, withAdvancedChange } from "./advanced-fields.js";
@@ -257,24 +257,24 @@ export function createEditPanelController(
     };
   };
 
-  const change = (name: string, value: unknown, given?: Breakpoint) => {
+  const change = (name: string, reported: unknown, given?: Breakpoint) => {
     const where = now();
     if (where === undefined) return;
     const { live, pageId, breakpoint, selectionAfter } = where;
     const at = given ?? breakpoint;
     if (isAdvancedField(name)) {
-      changeAdvanced(where, name, value);
+      changeAdvanced(where, name, reported);
       return;
     }
     if (isBindingField(name)) {
-      changeBinding(where, boundFieldOf(name), value);
+      changeBinding(where, boundFieldOf(name), reported);
       return;
     }
     const { component } = live;
     const field = component.fields[name];
     const list = field === undefined ? undefined : editableList(field, session.library);
     if (list !== undefined) {
-      const accepted = acceptedListChange(value, list);
+      const accepted = acceptedListChange(reported, list);
       if (accepted !== undefined) changeList(where, name, list, accepted);
       return;
     }
@@ -282,9 +282,12 @@ export function createEditPanelController(
       return;
     }
     if (field.kind === "link") {
-      changeLink(where, name, field, value);
+      changeLink(where, name, field, reported);
       return;
     }
+    // Rich text can bring the anchor of a section it's about to link to, for the same step (#2853).
+    const { text: value, anchor } =
+      field.kind === "richtext" ? richTextChange(reported) : { text: reported };
     if (!panelTakes(field, value)) {
       return;
     }
@@ -324,9 +327,10 @@ export function createEditPanelController(
     }
     flush();
     const textKey = `field:${pageId}:${live.id}:${key}`;
-    // Typing in a field is one step per visit (D1), like typing on the canvas: a text field, or
-    // an image's alt text for this placement.
-    const typed = field.kind === "text" || field.kind === "media";
+    // Typing in a field is one step per visit (D1), like typing on the canvas: a text field, rich
+    // text, its formatting and links included, or an image's alt text for this placement.
+    const text = field.kind === "text" || field.kind === "richtext";
+    const typed = text || field.kind === "media";
     const site = history.document.getState();
     // A section's first background image brings the overlay its text needs (ST-9), in one step.
     const overlay = placedOverlay(
@@ -339,15 +343,14 @@ export function createEditPanelController(
     const recipe = withPartners(where, name, value, at, live.recipe(name, next));
     const codeBefore = live.storedOr(name, live.node.props[name]);
     session.edit(
-      field.kind === "text" ? "text" : "props",
+      text ? "text" : "props",
       // Named by what changed: "Changed Image alt text", not "Changed Image image" (#1370).
       live.labelOf(name, field, at, false, { from: codeBefore, to: value }),
-      overlay === undefined
-        ? recipe
-        : (draft) => {
-            recipe(draft);
-            live.write(draft, "overlay", () => overlay);
-          },
+      (draft) => {
+        recipe(draft);
+        if (overlay !== undefined) live.write(draft, "overlay", () => overlay);
+        if (anchor !== undefined) applyAnchor(draft, site, anchor);
+      },
       { selectionAfter, ...(typed ? { coalesceKey: textKey } : {}) },
     );
     // Code the owner writes in a Custom Code element is theirs (#649).

@@ -1,3 +1,4 @@
+import type { TextEditor, TextEditorOptions } from "@webforge/engine";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { ImagePickRequests } from "../media/index.js";
@@ -13,6 +14,11 @@ export type FieldRendererContext = {
   readonly preferences: PreferencesStore;
   /** Requests to open the image picker from the canvas (*Edit* on an image, F-ED-25). */
   readonly imagePicks: ImagePickRequests;
+  /**
+   * Makes a rich text field's editor (the engine's `createTextEditor`, #2853): given, as the start
+   * screen loads this area's code, for Settings, and must not load Puck's with it (#896).
+   */
+  readonly createTextEditor: (options: TextEditorOptions) => TextEditor;
   /** How a colour field makes a one-off one of the person's colours (TC-3), where it can. */
   readonly toOwn?: OneOffToOwn | undefined;
 };

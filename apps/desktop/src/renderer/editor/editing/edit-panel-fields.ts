@@ -49,8 +49,7 @@ import { type EditableList, editableList, listItems } from "./list-edit.js";
 
 /**
  * The Edit panel's spec for a field (R11): its kind with everything its renderer needs, or undefined
- * for fields edited elsewhere. Rich text is edited on the canvas (1.23), slots by dragging elements
- * in. Lists, and slots of one type, are drawn as lists by {@link listField} (see editableList).
+ * for fields edited elsewhere, as slots are, by dragging elements in. Lists, and slots of one type, are drawn as lists by {@link listField} (see editableList).
  */
 export function specOf(field: FieldDef): FieldSpec | undefined {
   const { label } = field;
@@ -99,8 +98,10 @@ export function specOf(field: FieldDef): FieldSpec | undefined {
     // Some of the site's pages (HF-8): see PagesField.
     case "pages":
       return { kind: "pages", label, from: field.from };
-    case "list":
+    // Text with formatting: see RichTextField. `fieldsFor` draws it where the canvas can't edit it.
     case "richtext":
+      return { kind: "richtext", label, maxLength: MAX_TEXT_LENGTH };
+    case "list":
     case "slot":
       return undefined;
   }
@@ -373,6 +374,9 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
     // Style this ‹component›…'s deeper groups (3.13b) are the dialog's own: the Style tab keeps
     // the Appearance basics.
     if (hidden.has(name) || (field.inDialog === true && dialogGroups === undefined)) return [];
+    // Rich text is edited where it is, on the canvas (1.23). A site's own component is finished
+    // HTML there, with no text to click into, so its is edited here (#2853).
+    if (field.kind === "richtext" && component.stored === undefined) return [];
     const list = editableList(field, library);
     if (list !== undefined) {
       // A list of elements leaves out the fields this element hides in them: a Table's rows,

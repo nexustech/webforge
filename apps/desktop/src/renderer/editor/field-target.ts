@@ -202,7 +202,10 @@ export function fieldTarget(
     change?: FieldChange,
   ) => {
     if (copyLabel !== undefined) return copyLabel;
-    const edit = editOf(field.kind === "text" ? "text" : "props", name);
+    const edit = editOf(
+      field.kind === "text" || field.kind === "richtext" ? "text" : "props",
+      name,
+    );
     return field.responsive === true && (reset || breakpoint !== "desktop")
       ? deviceLabelFor(edit, library, t(`device.${breakpoint}`), reset)
       : labelFor(edit, library, undefined, undefined, change);

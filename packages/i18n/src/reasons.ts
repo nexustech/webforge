@@ -156,6 +156,7 @@ export const DISABLED_REASON_KEYS = [
   "quickStart.homePage.stays",
   "layers.arrow.filtering",
   "canvas.richText.noText",
+  "editPanel.richText.noLink",
 ] as const satisfies readonly (MessageKey | keyof typeof components)[];
 
 /**

@@ -1,0 +1,165 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createTextEditor } from "@webforge/engine";
+import { reason } from "@webforge/i18n";
+import { MAX_TEXT_LENGTH } from "@webforge/site-components";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { currentPage } from "../../editor/editor-session.js";
+import { openedDialog } from "../../shell/opened-dialog.test-helper.js";
+import { sessionWith } from "../../testing/fixtures.js";
+import { richTextField } from "./field.js";
+
+afterEach(cleanup);
+
+/** What the test needs of the Tiptap editor, which keeps itself on its box. */
+type Typing = {
+  readonly commands: {
+    insertContentAt(at: number, text: string): boolean;
+    setTextSelection(at: number | { from: number; to: number }): boolean;
+  };
+  getHTML(): string;
+};
+
+/** The field on `text`, its value kept as the Edit panel keeps it, and what it reported. */
+function shown(text: unknown, off = false) {
+  const session = sessionWith();
+  session.edit("insert", "Added", (draft) => {
+    draft.pages[draft.homePageId]?.doc.content.push({
+      type: "Section",
+      props: { id: "times", layerName: "Opening times", content: [] },
+    });
+  });
+  const RichText = richTextField({ session, createTextEditor });
+  const changes: unknown[] = [];
+  const onCommit = vi.fn();
+  let set: (value: unknown) => void = () => undefined;
+  function Host() {
+    const [value, setValue] = useState(text);
+    set = setValue;
+    return (
+      <>
+        <span id="label">Description</span>
+        <RichText
+          id="field"
+          labelId="label"
+          field={{ kind: "richtext", label: "Description", maxLength: MAX_TEXT_LENGTH }}
+          value={value}
+          onChange={(next) => {
+            changes.push(next);
+            setValue(typeof next === "string" ? next : (next as { text: string }).text);
+          }}
+          onCommit={onCommit}
+          {...(off
+            ? { disabled: true as const, disabledReason: reason("canvas.richText.noText") }
+            : {})}
+        />
+        <button type="button">Elsewhere</button>
+      </>
+    );
+  }
+  render(<Host />);
+  const box = screen.getByRole<HTMLElement & { editor: Typing }>("textbox", {
+    name: "Description",
+  });
+  const select = (from: number, to: number) =>
+    act(() => void box.editor.commands.setTextSelection({ from, to }));
+  return {
+    session,
+    box,
+    changes,
+    onCommit,
+    select,
+    setValue: (value: unknown) => act(() => set(value)),
+    user: userEvent.setup({ delay: null }),
+  };
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+
+describe("RichTextField (#2853)", () => {
+  it("reports each change, and nothing as it opens or is given another text", () => {
+    const { box, changes, setValue } = shown("Our <b>bread</b>");
+    expect(changes).toEqual([]);
+    setValue("<p>Cakes</p>");
+    expect(box.textContent).toBe("Cakes");
+    expect(changes).toEqual([]);
+    act(() => void box.editor.commands.insertContentAt(6, "!"));
+    expect(changes).toEqual(["<p>Cakes!</p>"]);
+    // An Undo of it.
+    setValue("<p>Cakes</p>");
+    expect(box.textContent).toBe("Cakes");
+    expect(changes).toHaveLength(1);
+  });
+
+  it("formats the selected text from its bar, and shows what's on", async () => {
+    const { changes, select, user } = shown("<p>Our bread</p>");
+    select(5, 10);
+    await user.click(button("Bold"));
+    expect(changes).toEqual(["<p>Our <strong>bread</strong></p>"]);
+    expect(button("Bold").getAttribute("aria-pressed")).toBe("true");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Text colour" }), "Accent");
+    expect(changes.at(-1)).toMatch(/<span class="[^"]+">/);
+    await user.click(button("Bulleted list"));
+    expect(changes.at(-1)).toMatch(/^<ul><li>/);
+  });
+
+  it("is left when the focus leaves it, not as it goes to its bar", async () => {
+    const { box, onCommit, select, user } = shown("<p>Our bread</p>");
+    act(() => box.focus());
+    select(5, 10);
+    await user.click(button("Bold"));
+    act(() => screen.getByRole("combobox", { name: "Highlight" }).focus());
+    expect(onCommit).not.toHaveBeenCalled();
+    act(() => button("Elsewhere").focus());
+    expect(onCommit).toHaveBeenCalledOnce();
+  });
+
+  it("links the text to a section, reporting the anchor it needs before the link", async () => {
+    const { session, box, changes, onCommit, select, user } = shown("<p>Our bread</p>");
+    act(() => box.focus());
+    select(5, 10);
+    await user.click(button("Link…"));
+    const dialog = await openedDialog("Link");
+    const page = currentPage(session);
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(changes).toHaveLength(2));
+    expect(changes[0]).toEqual({
+      text: "<p>Our bread</p>",
+      anchor: { pageId: page?.id, nodeId: "times", anchorId: expect.any(String) },
+    });
+    expect(changes[1]).toMatch(/^<p>Our <a href="webforge:page\/[^"]+">bread<\/a><\/p>$/);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("says why Link… and Remove link are off, Remove link staying in its place", () => {
+    const { select } = shown('<p>Our <a href="https://a.example">bread</a></p>');
+    select(2, 2);
+    expect(button("Link…").getAttribute("aria-disabled")).toBe("true");
+    expect(button("Remove link").getAttribute("aria-disabled")).toBe("true");
+    select(7, 7);
+    expect(button("Link…").getAttribute("aria-disabled")).toBe("false");
+    expect(button("Remove link").getAttribute("aria-disabled")).toBe("false");
+  });
+
+  it("says how much of its room is used once most is, and that a longer text was refused", async () => {
+    const { box, changes } = shown("<p>Bread</p>");
+    const note = () => screen.getByRole("status").textContent;
+    expect(note()).toBe("");
+    act(() => void box.editor.commands.insertContentAt(6, "a".repeat(17_000)));
+    expect(note()).toContain("85%");
+    expect(box.getAttribute("aria-describedby")).toContain("field-length");
+    act(() => void box.editor.commands.insertContentAt(6, "a".repeat(5000)));
+    await vi.waitFor(() => expect(note()).toContain("Too long"));
+    expect(changes).toHaveLength(1);
+  });
+
+  it("is off with its bar, and says why", () => {
+    const { box } = shown("<p>Bread</p>", true);
+    expect(box.getAttribute("contenteditable")).toBe("false");
+    expect(box.getAttribute("aria-disabled")).toBe("true");
+    expect(button("Bold").getAttribute("aria-disabled")).toBe("true");
+  });
+});
