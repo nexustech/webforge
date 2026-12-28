@@ -4,14 +4,11 @@ import {
   designAt,
   type ElementPlace,
   elementsAt,
-  exampleFields,
-  exampleKey,
   findNode,
   isChildList,
   isDeviceName,
   isExample,
   isPageIn,
-  itemExampleKey,
   type NodeDoc,
   type PageEntry,
   type PageId,
@@ -111,7 +108,7 @@ export function jumpTo(
       }
       // The element shown may be a copy of a shared section's, with an id of its own.
       const shown = session.ui.getState().nodeId;
-      if (item !== undefined && shown !== null) {
+      if (item?.id !== undefined && shown !== null) {
         actions.itemToShow?.setState({ item: { nodeId: shown, list: item.list, id: item.id } });
       }
       return;
@@ -345,37 +342,31 @@ export function fixFor(
 }
 
 /**
- * *This is correct* for an element with a text marked as holding an example (#1228, WN-3), when the
- * example happens to be right: every mark it has is cleared (a testimonial's quote, name and role
- * alike, as Site Check lists the element once) as one undo step of its own, and Site Check finds it
- * no more. `undefined` for any other finding, or one whose marks have gone.
+ * *This is correct* for texts marked as holding an example (#1228, WN-3), when the example happens to
+ * be right: the marks `finding`'s row is about are cleared (a testimonial's quote, name and role
+ * alike, or what it names in a list's items, #2942) as one undo step of its own, and Site Check finds
+ * them no more. `undefined` for any other finding, or one whose marks have gone.
  */
 export function confirmFor(
   rule: string,
-  finding: Finding,
+  { place, examples }: Finding,
   { session }: SiteCheckActions,
 ): (() => void) | undefined {
-  const { place, key } = finding;
-  if (rule !== "sampleDetails" || place.kind !== "element") return undefined;
+  if (rule !== "sampleDetails" || place.kind !== "element" || examples === undefined) {
+    return undefined;
+  }
   const site = session.history.document.getState();
   const marked = (nodes: readonly NodeDoc[]) =>
     findNode(nodes, (node) => node.props.id === place.nodeId);
   const node = marked(elementsAt(site, place.on));
-  if (node === undefined) return undefined;
-  // The mark is by the id of the item the place names (`items.k3f.text`), as it is: an id may be a
-  // number, which `exampleKey` reads as an item's place. Without an item, it's the field that ends
-  // the finding's key: `<place>/<node id>/<field>`.
-  const { item: placedItem } = place;
-  const mark =
-    placedItem === undefined
-      ? exampleKey(node.props, key.slice(key.lastIndexOf("/") + 1))
-      : itemExampleKey(placedItem.list, placedItem.id, placedItem.field);
-  if (!isExample(node.props, mark)) return undefined;
+  if (node === undefined || !examples.marks.some((mark) => isExample(node.props, mark))) {
+    return undefined;
+  }
   const item = quotedElementName(node, session.library, site.sharedSections);
   return () =>
     session.edit("props", t("siteCheck.history.confirmedExample", { item }), (draft) => {
       const found = marked(elementsAt(draft, place.on));
       if (found === undefined) return;
-      for (const each of exampleFields(found.props)) clearExample(found.props, each);
+      for (const mark of examples.marks) clearExample(found.props, mark);
     });
 }

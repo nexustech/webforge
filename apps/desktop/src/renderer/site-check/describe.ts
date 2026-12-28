@@ -1,4 +1,4 @@
-import { formatFileSize, plural } from "@webforge/i18n";
+import { formatFileSize, formatList, plural } from "@webforge/i18n";
 import { t } from "@webforge/i18n/components";
 import { type ColorRole, elementAt, isKeyOf, type MenuItem, type SiteDoc } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
@@ -36,14 +36,10 @@ export function describePlace(
   switch (place.kind) {
     case "element":
       // An example to check is told apart from others of its kind by its text (#1449).
-      return elementPlaceName(
-        site,
-        library,
-        place.on,
-        place.nodeId,
-        onPage,
-        typeof values.exampleText === "string" ? values.exampleText : undefined,
-      );
+      return elementPlaceName(site, library, place.on, place.nodeId, onPage, {
+        text: typeof values.exampleText === "string" ? values.exampleText : undefined,
+        item: place.item,
+      });
     case "menu": {
       const item = menuItem(site, place.itemId);
       const label =
@@ -136,7 +132,17 @@ export function describeDetail(
   library: ComponentLibrary,
   advanced: boolean,
 ): string | undefined {
-  const { values } = finding;
+  const { values, examples } = finding;
+  // What a row about a list's items asks to have confirmed: all of it (#2942).
+  if (examples?.named !== undefined) {
+    const { named, more = 0 } = examples;
+    const details = named.map(({ text, words }) =>
+      words === true ? t("siteCheck.detail.examples.words", { text }) : text,
+    );
+    return plural("siteCheck.detail.examples", named.length + more, {
+      details: formatList(details, { more }),
+    });
+  }
   if (values === undefined) return undefined;
   // A linked picture with no alt text (#1541): its link has no name either.
   if (values.linked === 1) return t("siteCheck.detail.linkedPicture");

@@ -4,7 +4,7 @@ import {
   anchorFinder,
   eachElement,
   eachLink,
-  exampleKey,
+  exampleFields,
   factDetailsIn,
   findBrokenLinks,
   findUnpublishedLinks,
@@ -15,11 +15,11 @@ import {
   isSampleEmail,
   isSamplePhone,
   isStoredComponentType,
+  itemExampleOf,
   type LinkItem,
   linkValueSchema,
   mayHoldSampleDetail,
   mediaItem,
-  type NodeDoc,
   publishedSite,
   sampleDetailsIn,
   shortened,
@@ -31,6 +31,7 @@ import {
   leftOutBy,
   ratingOf,
 } from "@webforge/site-components/catalogue-data";
+import { EXAMPLE_TEXT_SHOWN, exampleRows, type MarkedInList, markOf } from "../example-rows.js";
 import {
   eachFieldValue,
   elementPlace,
@@ -515,7 +516,7 @@ export const placeholdersRule: CheckRule = {
     eachFieldValue(input, ["text", "richtext", "link"], (placed) => {
       const { value } = placed;
       // A text marked as an example is {@link sampleDetailsRule}'s: reported once (#1228).
-      if (typeof value === "string" && isMarked(placed.node, placed.field)) return;
+      if (typeof value === "string" && isMarked(placed)) return;
       const text = typeof value === "string" ? plainText(value) : undefined;
       const placeholder =
         text === undefined
@@ -543,12 +544,8 @@ function holdsSampleDetail(html: string): boolean {
 /** A field that names its element, a testimonial's `name` or a card's `title`, in a list too. */
 const NAMING_FIELD = /(^|\.)(name|title)$/;
 
-/** The most characters of an example's text a Site Check row shows (#1449). */
-const EXAMPLE_TEXT_SHOWN = 40;
-
-/** Whether `field` of `node`, as Site Check names it (`items.2.text`), is marked as an example. */
-const isMarked = (node: NodeDoc, field: string) =>
-  isExample(node.props, exampleKey(node.props, field));
+/** Whether the value `placed` is marked as an example. */
+const isMarked = (placed: PlacedValue) => isExample(placed.node.props, markOf(placed));
 
 /** Whether `value`, a link field's value, rings a phone number kept for drama and examples. */
 function isSamplePhoneLink(value: unknown): boolean {
@@ -566,15 +563,18 @@ function isSamplePhoneLink(value: unknown): boolean {
  *
  * And every text marked as holding an example (#1228, WN-3): a detail a generated text made up,
  * or a template's sample testimonial, until the person edits it or says it's correct. Each element
- * is found once, however many of its texts are marked, naming the first detail in them that looks
- * like a fact, and never as a placeholder too. So is a rating a generated change gave (#1532).
+ * is found once, however many of its own texts are marked, naming the first detail in them that
+ * looks like a fact, and never as a placeholder too. So is a rating a generated change gave (#1532).
+ * The marked texts in its lists' items have rows of their own, by {@link exampleRows} (#2942).
  */
 export const sampleDetailsRule: CheckRule = {
   id: "sampleDetails",
   level: "should",
   strictOnPublish: true,
   check: (input) => {
-    const found: Finding[] = [];
+    // A list's marked texts keep its place until their rows are made.
+    const found: (Finding | MarkedInList)[] = [];
+    const lists = new Map<string, MarkedInList>();
     const { contact } = input.site.settings;
     if (contact.email !== undefined && isSampleEmail(contact.email)) {
       found.push({ key: "contact.email", place: { kind: "contact", field: "email" } });
@@ -592,7 +592,17 @@ export const sampleDetailsRule: CheckRule = {
       values: NonNullable<Finding["values"]>,
     ) => {
       markedAt.set(elementOf(placed), { index: found.length, named });
-      found.push({ key: fieldKey(placed), place: elementPlace(placed), values });
+      found.push({
+        key: fieldKey(placed),
+        place: elementPlace(placed),
+        values,
+        // All of the element's own: it has one row for them.
+        examples: {
+          marks: exampleFields(placed.node.props).filter(
+            (mark) => itemExampleOf(mark) === undefined,
+          ),
+        },
+      });
     };
     eachFieldValue(input, ["text", "richtext", "link", "rating"], (placed) => {
       const { node, field, value } = placed;
@@ -606,22 +616,32 @@ export const sampleDetailsRule: CheckRule = {
       ) {
         // One finding an element here too (#1532): its rating's own only while no text of it is
         // marked, as a text says better which it is.
-        if (
-          ratingOf(value) !== undefined &&
-          isMarked(node, field) &&
-          !markedAt.has(elementOf(placed))
-        ) {
+        if (ratingOf(value) !== undefined && isMarked(placed) && !markedAt.has(elementOf(placed))) {
           addMarked(placed, false, { exampleRating: String(value) });
         }
         return;
       }
-      if (typeof value === "string" && isMarked(node, field)) {
+      if (typeof value === "string" && isMarked(placed)) {
         // One finding an element, however many of its texts are marked (a testimonial's quote,
         // name and role), with the first detail of any of them that looks like a fact, and the
         // text it's known by (#1449): its name or title, else its first marked text.
         const plain = plainText(value);
         // An empty text holds nothing to check: no row for it (#1449).
         if (plain === "") return;
+        const { item } = placed;
+        if (item !== undefined) {
+          const key = `${elementOf(placed)}/${item.list}`;
+          let list = lists.get(key);
+          if (list === undefined) {
+            // An item of a list in the site's own component is a card with a row to open; one of
+            // Webforge's own lists is a form field's choices, a word or two each.
+            list = { texts: [], byItem: isStoredComponentType(node.type) };
+            lists.set(key, list);
+            found.push(list);
+          }
+          list.texts.push({ placed: { ...placed, item }, plain });
+          return;
+        }
         const [detail] = factDetailsIn(plain);
         const naming = NAMING_FIELD.test(field);
         const text = shortened(plain, EXAMPLE_TEXT_SHOWN);
@@ -634,7 +654,7 @@ export const sampleDetailsRule: CheckRule = {
           return;
         }
         const first = found[marked.index];
-        if (first === undefined) return;
+        if (first === undefined || "texts" in first) return;
         const values = { ...first.values };
         if (detail !== undefined && values.example === undefined) values.example = detail.text;
         if (values.exampleText === undefined || (naming && !marked.named)) {
@@ -651,6 +671,6 @@ export const sampleDetailsRule: CheckRule = {
           : isSamplePhoneLink(value);
       if (sample) found.push({ key: fieldKey(placed), place: elementPlace(placed) });
     });
-    return found;
+    return found.flatMap((each) => ("texts" in each ? exampleRows(each) : [each]));
   },
 };

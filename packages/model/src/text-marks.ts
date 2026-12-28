@@ -1,4 +1,6 @@
 import { isNodeDoc } from "./documents.js";
+import { isRecord } from "./is-record.js";
+import { type ItemPlace, itemIds } from "./list-items.js";
 import type { SiteDoc } from "./site-doc.js";
 import { type ElementPlace, eachElement, type NotDrawn } from "./site-elements.js";
 
@@ -46,6 +48,8 @@ export const TEXT_MARK_CLASSES: readonly string[] = [
 export type UnderlinedText = {
   readonly on: ElementPlace;
   readonly nodeId: string;
+  /** For one in a list's item: the item, and the first field of it that has one. */
+  readonly item?: ItemPlace;
 };
 
 /** Underlines in rich-text `html` that aren't links: any `<u>` with text, once links are taken out. */
@@ -66,10 +70,22 @@ function underlinedIn(value: unknown): boolean {
   return Object.values(value).some(underlinedIn);
 }
 
+/** The items of `value`, field `list`'s, that have such an underline: elements are none of them. */
+function underlinedItems(list: string, value: unknown): ItemPlace[] {
+  if (!Array.isArray(value)) return [];
+  const idOf = itemIds();
+  return value.flatMap((item, index) => {
+    if (!isRecord(item) || isNodeDoc(item)) return [];
+    const id = idOf(item);
+    const field = Object.keys(item).find((name) => underlinedIn(item[name]));
+    return field === undefined ? [] : [{ list, index, id, field }];
+  });
+}
+
 /**
  * Underlined text that isn't a link (2.25, ST-3), which a visitor can take for one. Site Check (3.6)
- * lists each as a tip; it never blocks publishing. `skipHidden` leaves out hidden elements, and
- * `notDrawn` the fields it says.
+ * lists each element with some as a tip, and each item of its lists with some; it never blocks
+ * publishing. `skipHidden` leaves out hidden elements, and `notDrawn` the fields it says.
  */
 export function findUnderlinedText(
   site: SiteDoc,
@@ -79,10 +95,23 @@ export function findUnderlinedText(
   eachElement(
     site,
     (node, on, ancestors) => {
-      const underlined = Object.entries(node.props).some(
-        ([name, value]) => underlinedIn(value) && notDrawn?.(node, ancestors, name) !== true,
-      );
-      if (underlined) found.push({ on, nodeId: node.props.id });
+      const nodeId = node.props.id;
+      let own = false;
+      const items: ItemPlace[] = [];
+      for (const [name, value] of Object.entries(node.props)) {
+        const inItems = underlinedItems(name, value);
+        const inOwn: boolean =
+          !own &&
+          (Array.isArray(value)
+            ? value.some((each) => !isRecord(each) && underlinedIn(each))
+            : underlinedIn(value));
+        if ((!inOwn && inItems.length === 0) || notDrawn?.(node, ancestors, name) === true)
+          continue;
+        own ||= inOwn;
+        items.push(...inItems);
+      }
+      if (own) found.push({ on, nodeId });
+      for (const item of items) found.push({ on, nodeId, item });
     },
     options,
   );

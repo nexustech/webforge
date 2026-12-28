@@ -23,6 +23,7 @@ export type {
   CheckMode,
   CheckReport,
   CheckRule,
+  ConfirmedExamples,
   Finding,
   FindingPlace,
   RuleResult,

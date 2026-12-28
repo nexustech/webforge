@@ -7,7 +7,7 @@
  */
 
 import type { NodeDoc } from "./documents.js";
-import { isExample } from "./examples.js";
+import { isExample, itemExampleKey } from "./examples.js";
 import { plainText } from "./plain-text.js";
 import type { SiteSettings } from "./settings.js";
 import type { SiteDoc } from "./site-doc.js";
@@ -87,7 +87,8 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
   rest = rest.replace(WEB, " ");
   for (const [price] of rest.matchAll(PRICE)) {
     const amount = Number(price.replace(/[^\d.]/g, ""));
-    add("price", price, amount.toFixed(2));
+    // Not the comma or full stop after it: "£45, or £60".
+    add("price", price.replace(/[.,]+$/, ""), amount.toFixed(2));
   }
   rest = rest.replace(PRICE, " ");
   for (const [phone] of rest.matchAll(PHONE)) {
@@ -155,7 +156,8 @@ function givenTextsOf(node: NodeDoc): string[] {
         if (isNode(item) || typeof item !== "object" || item === null) continue;
         const id = (item as { id?: unknown }).id;
         for (const [name, text] of Object.entries(item as Record<string, unknown>)) {
-          const marked = typeof id === "string" && isExample(props, `${field}.${id}.${name}`);
+          const marked =
+            typeof id === "string" && isExample(props, itemExampleKey(field, id, name));
           if (!marked) texts.push(...stringsIn(text));
         }
       }

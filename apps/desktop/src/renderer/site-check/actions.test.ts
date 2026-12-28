@@ -49,9 +49,18 @@ describe("a finding in a list's item (#2942)", () => {
     });
 
     jumpTo({ kind: "element", on, nodeId }, actions);
+    jumpTo(
+      { kind: "element", on, nodeId, item: { list: "members", index: 0, field: "bio" } },
+      actions,
+    );
     expect(setState).not.toHaveBeenCalled();
     jumpTo(
-      { kind: "element", on, nodeId, item: { list: "members", id: "rosa", field: "bio" } },
+      {
+        kind: "element",
+        on,
+        nodeId,
+        item: { list: "members", index: 0, id: "rosa", field: "bio" },
+      },
       actions,
     );
     expect(setState).toHaveBeenCalledExactlyOnceWith({
@@ -110,51 +119,49 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
       const target = draft.pages[pageId]?.doc.content[0];
       if (target !== undefined) target.props.examples = { [field]: true, text: true };
     });
-    const finding = (named = field): Finding => ({
-      key: `${pageId}/${nodeId}/${named}`,
+    const finding = (...marks: string[]): Finding => ({
+      key: `${pageId}/${nodeId}/${field}`,
       place: { kind: "element", on: pageId, nodeId },
+      examples: { marks },
     });
-    expect(confirmFor("placeholders", finding(), actions)).toBeUndefined();
+    const both = finding(field, "text");
+    expect(confirmFor("placeholders", both, actions)).toBeUndefined();
     expect(confirmFor("sampleDetails", finding("label"), actions)).toBeUndefined();
 
-    const confirm = confirmFor("sampleDetails", finding(), actions);
+    const confirm = confirmFor("sampleDetails", both, actions);
     confirm?.();
     const marked = () =>
       session.history.document.getState().pages[pageId]?.doc.content[0]?.props ?? {};
-    // Every mark of the element, as Site Check lists it once.
     expect(marked()).not.toHaveProperty("examples");
     expect(session.history.entries().at(-1)?.label).toMatch(/example as correct/);
     // Gone, nothing more is offered; undone, it's marked again.
-    expect(confirmFor("sampleDetails", finding(), actions)).toBeUndefined();
+    expect(confirmFor("sampleDetails", both, actions)).toBeUndefined();
     session.history.undo();
     expect(isExample(marked(), field)).toBe(true);
   });
 
-  it("finds a list item's mark by the item the finding names, whatever its key is (#2942)", () => {
+  it("clears the marks its row is about and no other (#2942)", () => {
     const { session, actions } = setUp();
     const site = session.history.document.getState();
     const pageId = site.pageOrder[0] as PageId;
     const nodeId = site.pages[pageId]?.doc.content[0]?.props.id ?? "";
     session.edit("props", "Marked an example", (draft) => {
       const target = draft.pages[pageId]?.doc.content[0];
-      if (target === undefined) return;
-      // An id that's a number is an id still, not an item's place.
-      target.props.members = [{ id: "1" }, { id: "b" }];
-      target.props.examples = { "members.1.bio": true };
+      if (target !== undefined) {
+        target.props.examples = { title: true, "members.1.bio": true, "members.b.bio": true };
+      }
     });
-    const finding = (id: string): Finding => ({
-      key: `${pageId}/${nodeId}/members/${id}/bio`,
-      place: {
-        kind: "element",
-        on: pageId,
-        nodeId,
-        item: { list: "members", id, field: "bio" },
-      },
-    });
-    expect(confirmFor("sampleDetails", finding("b"), actions)).toBeUndefined();
-    confirmFor("sampleDetails", finding("1"), actions)?.();
+    const finding: Finding = {
+      key: `${pageId}/${nodeId}/members#x`,
+      place: { kind: "element", on: pageId, nodeId },
+      examples: { marks: ["members.1.bio"] },
+    };
+    confirmFor("sampleDetails", finding, actions)?.();
     const props = session.history.document.getState().pages[pageId]?.doc.content[0]?.props;
-    expect(props).not.toHaveProperty("examples");
+    expect(props?.examples).toEqual({ title: true, "members.b.bio": true });
+    // A made-up phone number is no mark: there's nothing to confirm.
+    const { examples: _, ...sample } = finding;
+    expect(confirmFor("sampleDetails", sample, actions)).toBeUndefined();
   });
 });
 

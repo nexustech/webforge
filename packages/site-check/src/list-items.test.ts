@@ -1,4 +1,4 @@
-import type { FieldData, MediaId, NodeDoc, PageId, SiteDoc } from "@webforge/model";
+import type { MediaId, NodeDoc, PageId, SiteDoc } from "@webforge/model";
 import {
   teamComponent,
   testComponent,
@@ -18,6 +18,7 @@ import {
   sampleDetailsRule,
   unpublishedLinksRule,
 } from "./rules/content.js";
+import { underlinedTextRule } from "./rules/look.js";
 import { DRAFT, findIn, withDraft } from "./test-site.test-helper.js";
 import type { CheckRule } from "./types.js";
 
@@ -35,11 +36,13 @@ function siteOf(nodes: NodeDoc[]): SiteDoc {
   return { ...site, media: { [SHOP.id as MediaId]: SHOP } };
 }
 
+const inTeam = { catalogue: catalogueWith([TEAM]) };
+
 const find = (rule: CheckRule, site: SiteDoc) =>
-  findIn(rule, site, { catalogue: catalogueWith([TEAM]) }).map(({ key, place }) => ({
-    key: key.replace(`${site.homePageId}/team/`, ""),
-    item: place.kind === "element" ? place.item : undefined,
-  }));
+  findIn(rule, site, inTeam).map(({ key, place }) => {
+    const { index: _, ...item } = (place.kind === "element" ? place.item : undefined) ?? {};
+    return { key: key.replace(`${site.homePageId}/team/`, ""), item };
+  });
 
 const gone = { kind: "page", pageId: "page-gone" };
 const at = (id: string, field: string) => ({ list: "members", id, field });
@@ -90,6 +93,7 @@ describe("findings in a list's items (#2942)", () => {
       { more: { kind: "phone", number: "020 7946 0123" } },
       "more",
     ],
+    ["underlined text", underlinedTextRule, { bio: "<p><u>Baker</u></p>" }, "bio"],
   ] as const)("name the item: %s", (_what, rule, values, field) => {
     const site = siteOf([team([{ id: "a" }, { id: "b", ...values }])]);
     expect(find(rule, site)).toEqual([{ key: `members/b/${field}`, item: at("b", field) }]);
@@ -136,10 +140,17 @@ describe("findings in a list's items (#2942)", () => {
   it("go by its place for an item with no id of its own, and open no other's", () => {
     const photo = { mediaId: "gone" };
     const site = siteOf([team([{ id: "a", photo }, { photo }, { id: "a", photo }])]);
+    const noId = { list: "members", field: "photo" };
+    const places = findIn(missingImagesRule, site, inTeam).map(({ place }) => place);
+    expect(places).toMatchObject([
+      { item: { index: 0 } },
+      { item: { index: 1 } },
+      { item: { index: 2 } },
+    ]);
     expect(find(missingImagesRule, site)).toEqual([
       { key: "members/a/photo", item: at("a", "photo") },
-      { key: "members/#1/photo", item: undefined },
-      { key: "members/#2/photo", item: undefined },
+      { key: "members/#1/photo", item: noId },
+      { key: "members/#2/photo", item: noId },
     ]);
   });
 
@@ -147,12 +158,6 @@ describe("findings in a list's items (#2942)", () => {
     const site = siteOf([team([{ id: "a" }, { id: "b", name: "Lorem ipsum" }])]);
     expect(find(placeholdersRule, site)).toEqual([
       { key: "members.1.name", item: at("b", "name") },
-    ]);
-    const marked = siteOf([
-      team([{ id: "a", name: "Rosa" }], { examples: { "members.a.name": true } }),
-    ]);
-    expect(find(sampleDetailsRule, marked)).toEqual([
-      { key: "members.0.name", item: at("a", "name") },
     ]);
   });
 });

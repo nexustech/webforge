@@ -210,11 +210,11 @@ describe("the item asked for (#2942)", () => {
     expect(itemToShow.getState().item).toBeDefined();
   });
 
-  it("opens once its tab is shown", async () => {
-    const { user, itemToShow } = setUp([{ id: "a", name: "Rosa" }]);
-    await user.click(screen.getByRole("tab", { name: "Advanced" }));
+  it("opens once its list is shown", () => {
+    const { session, itemToShow } = setUp([{ id: "a", name: "Rosa" }]);
+    act(() => session.select("times"));
     ask(itemToShow, "a");
-    await user.click(screen.getByRole("tab", { name: "Content" }));
+    act(() => session.select("team"));
     expect(isOpen("Rosa")).toBe(true);
   });
 });

@@ -16,6 +16,9 @@ export const PICTURES: ReadonlySet<string> = new Set(["media"]);
 /** The kinds of field that hold rich text, for {@link itemFieldsOfKind}. */
 export const RICH_TEXT: ReadonlySet<string> = new Set(["richtext"]);
 
+/** The kinds of field that hold words, plain or rich, for {@link itemFieldsOfKind}. */
+export const TEXTS: ReadonlySet<string> = new Set(["text", "richtext"]);
+
 /** A field of a list's item, and where the item is, so what's found in one can be told from another's. */
 export type ItemPlace = {
   /** The element's field that holds the list. */
@@ -68,7 +71,7 @@ export function firstTextOf(
 ): string | undefined {
   for (const { name, kind } of fields) {
     const value = Object.hasOwn(item, name) ? item[name] : undefined;
-    if (typeof value !== "string" || (kind !== "text" && kind !== "richtext")) continue;
+    if (typeof value !== "string" || !TEXTS.has(kind)) continue;
     const text = (kind === "richtext" ? plainText(value) : value).trim();
     if (text !== "") return text;
   }

@@ -254,7 +254,15 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
             kind: "list",
             label: "Rows",
             itemLabel: "Row",
-            fields: { text: { kind: "text", label: "Text", responsive: true, inDialog: true } },
+            fields: {
+              text: {
+                kind: "text",
+                label: "Text",
+                responsive: true,
+                inDialog: true,
+                sensitive: true,
+              },
+            },
             defaults: {},
           },
         },

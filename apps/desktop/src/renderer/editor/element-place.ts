@@ -3,11 +3,15 @@ import {
   designAt,
   type ElementPlace,
   elementAt,
+  firstTextOf,
   isPageIn,
+  isRecord,
+  type NodeDoc,
   pageEntryOf,
   pagePath,
   type SiteDoc,
   sharedSectionOf,
+  shortened,
 } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { elementKind, givenElementName } from "./labels.js";
@@ -61,11 +65,40 @@ const knownBy = (kind: string, text: string | undefined) =>
     ? kind
     : t("siteCheck.place.named", { element: kind, text });
 
+/** The item of an element's list a place is in: the list's field, and its place and id there. */
+type ItemAt = { readonly list: string; readonly index: number; readonly id?: string };
+
+/** The most characters of an item's text its name shows, as an example's in Site Check. */
+const ITEM_TEXT_SHOWN = 40;
+
+/**
+ * What an item of `node`'s list is called (#2942), as its row in the Edit panel is: "Member “Rosa”",
+ * or its number, "Member 2", when it has no text. Undefined for one that has gone.
+ */
+function itemName(
+  node: NodeDoc,
+  library: ComponentLibrary,
+  { list, index, id }: ItemAt,
+): string | undefined {
+  const field = library.components[node.type]?.fields[list];
+  const items = node.props[list];
+  if (field?.kind !== "list" || !Array.isArray(items)) return undefined;
+  const at = id === undefined ? index : items.findIndex((each) => isRecord(each) && each.id === id);
+  const item: unknown = items[at];
+  if (!isRecord(item)) return undefined;
+  const fields = Object.entries(field.fields).map(([name, { kind }]) => ({ name, kind }));
+  const text = firstTextOf(item, fields);
+  return text === undefined
+    ? t("siteCheck.place.itemNumber", { item: field.itemLabel, number: at + 1 })
+    : knownBy(field.itemLabel, shortened(text, ITEM_TEXT_SHOWN));
+}
+
 /**
  * Where element `nodeId`, kept `on`, is: its name, and its page, the Header or Footer, a shared
  * section or a collection's design. `onPage` words an element on a page, for a caller with words
  * of its own (the code trust prompt). With no name given in Layers, `text` tells it apart from
- * others of its kind (#1449): "Testimonial “Margaret” on “Home”".
+ * others of its kind (#1449): "Testimonial “Margaret” on “Home”". `item` is the item of its list
+ * it's about: "Member “Rosa” in Team cards on “Home”".
  */
 export function elementPlaceName(
   site: SiteDoc,
@@ -73,14 +106,18 @@ export function elementPlaceName(
   on: ElementPlace,
   nodeId: string,
   onPage: (element: string, page: string) => string = ON_PAGE,
-  text?: string,
+  { text, item }: { readonly text?: string | undefined; readonly item?: ItemAt | undefined } = {},
 ): string {
   const node = elementAt(site, on, nodeId);
-  const element =
+  const whole =
     node === undefined
       ? missingElement(nodeId, library)
       : (givenElementName(node, site.sharedSections) ??
         knownBy(elementKind(node, library, site.sharedSections), text));
+  const inList =
+    node === undefined || item === undefined ? undefined : itemName(node, library, item);
+  const element =
+    inList === undefined ? whole : t("siteCheck.place.item", { item: inList, element: whole });
   const region = layoutRegion(on);
   if (region !== undefined) return t(`siteCheck.place.${region}`, { element });
   if (isPageIn(site.pages, on)) return onPage(element, quotablePageName(site, on));

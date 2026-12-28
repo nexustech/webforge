@@ -10,6 +10,7 @@ import {
   type PageId,
 } from "./ids.js";
 import { findNode, mapNodes } from "./node-tree.js";
+import { shortHash } from "./short-hash.js";
 import { isDeviceName } from "./site-path.js";
 
 /**
@@ -189,23 +190,13 @@ export function tagSlug(name: string): string {
   // page of its own: a name made from it, the same every time, as pages' file names are lowercase
   // ASCII letters, digits and hyphens. Never one Latin tag's: "Café Νέα" isn't "Café".
   if (/[^\p{ASCII}]/u.test(plain.replace(/[^\p{L}\p{N}]/gu, ""))) {
-    return `tag-${nameHash(name.normalize("NFC").trim().toLowerCase())}`;
+    return `tag-${shortHash(name.normalize("NFC").trim().toLowerCase())}`;
   }
   const slug = plain
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, TAG_SLUG_MAX)
     .replace(/^-+|-+$/g, "");
   return slug !== "" && isDeviceName(slug) ? `${slug}-tag` : slug;
-}
-
-/** A short name for `text`, the same for the same text (FNV-1a, in base 36). */
-function nameHash(text: string): string {
-  let hash = 0x811c9dc5;
-  for (const unit of text) {
-    hash ^= unit.codePointAt(0) ?? 0;
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(36);
 }
 
 /** The longest file name a tag's page has. */
