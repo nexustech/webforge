@@ -42,8 +42,15 @@ const written = (def: ComponentDef): Values =>
     ),
   );
 
-/** `def` with its defaults, then with each other choice of its `fields`, one at a time. */
-const choicesOf = (fields: ComponentDef["fields"]): Values[] => [
+/**
+ * `def` with its defaults, then with each other choice of its `fields`, one at a time. Of a field
+ * holding a rating (`ratings`, #1532), None and one other: its choices differ only in how many
+ * stars are filled, and there are 42 of an overall one.
+ */
+const choicesOf = (
+  fields: ComponentDef["fields"],
+  ratings: ComponentDef["ratings"] = [],
+): Values[] => [
   {},
   ...Object.entries(fields).flatMap(([name, field]) => {
     if (name.startsWith("look")) return [];
@@ -51,19 +58,19 @@ const choicesOf = (fields: ComponentDef["fields"]): Values[] => [
       field.kind === "toggle"
         ? [true, false]
         : field.kind === "select"
-          ? field.options.map(({ value }) => value)
+          ? field.options.map(({ value }) => value).slice(0, ratings.includes(name) ? 2 : undefined)
           : [];
     return values.map((value) => ({ [name]: value }));
   }),
 ];
 
 /** `def` in each of its layouts, on the page and Reversed, with each choice of its others in turn. */
-function rowsOf({ fields: { variant, colors, ...others } }: ComponentDef): Values[] {
+function rowsOf({ fields: { variant, colors, ...others }, ratings }: ComponentDef): Values[] {
   const each = (field: ComponentDef["fields"][string] | undefined, name: string) =>
     field === undefined ? [{}] : choicesOf({ [name]: field }).slice(1);
   return each(variant, "variant").flatMap((layout) =>
     each(colors, "colors").flatMap((palette) =>
-      choicesOf(others).map((own) => ({ ...own, ...palette, ...layout })),
+      choicesOf(others, ratings).map((own) => ({ ...own, ...palette, ...layout })),
     ),
   );
 }
@@ -72,7 +79,7 @@ function rowsOf({ fields: { variant, colors, ...others } }: ComponentDef): Value
 function* placed(): Generator<{ node: NodeDoc; row: NodeDoc | undefined }> {
   for (const [type, def] of Object.entries(library.components)) {
     if ((def.place ?? "element") === "element") {
-      for (const own of choicesOf(def.fields)) {
+      for (const own of choicesOf(def.fields, def.ratings)) {
         yield { node: testNode(type, "it", { ...def.defaults, ...own }), row: undefined };
       }
     }
@@ -82,7 +89,7 @@ function* placed(): Generator<{ node: NodeDoc; row: NodeDoc | undefined }> {
         const card = library.components[held];
         if (card?.place !== "child") continue;
         for (const set of rowsOf(def)) {
-          for (const own of choicesOf(card.fields)) {
+          for (const own of choicesOf(card.fields, card.ratings)) {
             const node = testNode(held, "it", { ...card.defaults, ...written(card), ...own });
             const row = testNode(type, "row", { ...def.defaults, ...set, [slot]: [node] });
             yield { node, row };

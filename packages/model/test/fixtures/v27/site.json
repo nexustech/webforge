@@ -500,7 +500,7 @@
             "type": "Testimonials",
             "props": {
               "id": "kindwords",
-              "variant": "one",
+              "variant": "single",
               "title": "Kind words",
               "showText": true,
               "text": "<p>From our regulars.</p>",

@@ -63,7 +63,7 @@ describe("migrateSite", () => {
     const testimonials = site.pages[site.homePageId]?.doc.content.filter(
       (node) => node.type === "Testimonials",
     );
-    expect(testimonials?.map((node) => node.props.variant)).toEqual(["one", "wall"]);
+    expect(testimonials?.map((node) => node.props.variant)).toEqual(["single", "wall"]);
     expect(testimonials?.[0]?.props).toMatchObject({ overallRating: "4.9", dots: "under" });
   });
 

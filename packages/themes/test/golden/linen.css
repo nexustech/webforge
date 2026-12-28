@@ -506,6 +506,17 @@
     }
   }
 }
+@utility wf-wall {
+  @media (width >= 40rem) {
+    &:has(> :nth-child(4 of .site-testimonial)) { display: block; columns: 2; column-gap: calc(var(--spacing) * 6); }
+    &:has(> :nth-child(4 of .site-testimonial)) > * { width: auto; break-inside: avoid; }
+    &:has(> :nth-child(4 of .site-testimonial)) > * + * { margin-top: calc(var(--spacing) * 6); }
+  }
+  @media (width >= 64rem) {
+    &:has(> :nth-child(4 of .site-testimonial)):not(:has(> :nth-child(5 of .site-testimonial))) { width: calc((200% - calc(var(--spacing) * 6)) / 3); margin-inline: auto; }
+    &:has(> :nth-child(5 of .site-testimonial)) { columns: 3; }
+  }
+}
 @utility wf-page-palette {
   color-scheme: light;
   --color-base-100: oklch(97% 0.012 75);

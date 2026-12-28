@@ -10,7 +10,7 @@ export const testimonials = {
   "field.testimonialsLayout.cards": "Cards",
   "field.testimonialsLayout.large": "Large quotes",
   "field.testimonialsLayout.photos": "Image beside each quote",
-  "field.testimonialsLayout.one": "One at a time",
+  "field.testimonialsLayout.single": "One at a time",
   "field.testimonialsLayout.wall": "Wall",
   "field.quote": "Quote",
   "field.testimonialName": "Name",

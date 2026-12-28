@@ -22,7 +22,7 @@ import { createItemsContext, starterItems } from "../section-items.js";
 import { OverallRating, overallRatingField, ratingField, Stars } from "../stars.js";
 import { BODY_TEXT_CLASSES, SectionHeader, TextGroundContext, useMark } from "../typography.js";
 
-const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos", "one", "wall"] as const;
+const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos", "single", "wall"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
 
 /**
@@ -35,7 +35,7 @@ const GRID_CLASS = {
   cards: CARD_ROWS.threeGap6,
   large: "mx-auto grid max-w-3xl gap-16",
   photos: CARD_ROWS.twoGap10,
-  one: undefined,
+  single: undefined,
   wall: `flex flex-wrap items-start justify-center gap-6 *:w-full sm:*:w-[calc((100%-var(--spacing)*6)/2)] lg:*:w-[calc((100%-var(--spacing)*12)/3)] ${WALL_CLASS}`,
 } as const satisfies Record<TestimonialsLayout, string | undefined>;
 
@@ -44,7 +44,7 @@ const HIDDEN_IN = {
   cards: ["dots"],
   large: ["dots"],
   photos: ["dots"],
-  one: ["hover", "hoverSpeed", "hoverEasing"],
+  single: ["hover", "hoverSpeed", "hoverEasing"],
   wall: ["dots"],
 } as const satisfies Record<
   TestimonialsLayout,
@@ -100,7 +100,7 @@ const testimonials = defineSection({
     ),
   },
   ratings: ["overallRating"],
-  behaviours: ({ variant }) => (variant === "one" ? ["carousel"] : []),
+  behaviours: ({ variant }) => (variant === "single" ? ["carousel"] : []),
   render: ({ values, slots, context }) => {
     const Items = slots.items;
     const layout = values.variant;
@@ -121,9 +121,9 @@ const testimonials = defineSection({
         />
         <TestimonialsItems
           layout={layout}
-          hover={layout === "one" ? "" : hoverClasses(values, "card")}
+          hover={layout === "single" ? "" : hoverClasses(values, "card")}
         >
-          {layout === "one" ? (
+          {layout === "single" ? (
             carouselFrame({
               // The canvas has an editor for a title, not its text.
               label:
@@ -223,10 +223,10 @@ function TestimonialView({
       </figure>
     );
   }
-  if (layout === "large" || layout === "one") {
+  if (layout === "large" || layout === "single") {
     const figure = (
       <figure
-        className={`site-testimonial flex${layout === "one" ? " w-full" : ""} flex-col items-center gap-6 text-center${hover}`}
+        className={`site-testimonial flex${layout === "single" ? " w-full" : ""} flex-col items-center gap-6 text-center${hover}`}
       >
         <Stars value={rating} context={context} />
         {/* A pull quote, larger than running text. */}
@@ -239,7 +239,7 @@ function TestimonialView({
         </div>
       </figure>
     );
-    return layout === "one" ? <div className={CAROUSEL_SLIDE_CLASSES}>{figure}</div> : figure;
+    return layout === "single" ? <div className={CAROUSEL_SLIDE_CLASSES}>{figure}</div> : figure;
   }
   return (
     <figure

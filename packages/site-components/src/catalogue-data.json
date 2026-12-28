@@ -7866,7 +7866,7 @@
             },
             {
               "label": "One at a time",
-              "value": "one"
+              "value": "single"
             },
             {
               "label": "Wall",
@@ -7927,7 +7927,7 @@
         "photos": [
           "dots"
         ],
-        "one": [
+        "single": [
           "hover",
           "hoverSpeed",
           "hoverEasing"
