@@ -5,13 +5,16 @@ import { sampleSite } from "@webforge/test-utils";
 import { slugOf } from "../../slug.js";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
-/** The questions of each FAQ, the first left out of the site; the third is long and unbroken. */
+/** The questions of each FAQ, the first left out of the site; the third has a long word. */
 export const QUESTIONS = [
   "Not published yet?",
   "Are you open on Sundays?",
-  "Gibt es eine Geschwindigkeitsbegrenzungsausnahmegenehmigung?",
+  "Gibt es eine Geschwindigkeitsbegrenzung?",
   "Is there parking?",
 ] as const;
+
+/** The title beside its questions: a word wider than its column on a small laptop. */
+export const BESIDE = "Geschwindigkeitsbegrenzungen";
 
 const section = (
   type: "Faq" | "Accordion",
@@ -47,7 +50,7 @@ const CONTENT: readonly NodeDoc[] = [
   section("Faq", "Lines", { ...LINES, ...AROUND }),
   section("Faq", "Columns", { ...LINES, variant: "columns", contentWidth: "wide" }),
   section("Faq", "Answers", { ...LINES, variant: "open" }),
-  section("Faq", "Beside", { ...LINES, ...AROUND, titlePlace: "beside", contentWidth: "wide" }),
+  section("Faq", BESIDE, { ...LINES, ...AROUND, titlePlace: "beside", contentWidth: "wide" }),
   section("Faq", "Reversed", { ...LINES, ...AROUND, colors: "inverse" }),
   section("Faq", "Coloured", { ...LINES, ...AROUND, lookBackground: "primary" }),
   testNode("Section", "holder", {

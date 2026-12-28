@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { boxOf } from "./exported-site.js";
-import { FAQ_SITE, QUESTIONS } from "./sites/faq.js";
+import { BESIDE, FAQ_SITE, QUESTIONS } from "./sites/faq.js";
 import { expect, openSite, test } from "./test.js";
 
 // The FAQ's and the Accordion's options on an exported site, opened from disk, in each browser: the
@@ -92,6 +92,7 @@ for (const [width, columns] of [
   [1366, 2],
   [768, 2],
   [375, 1],
+  [320, 1],
 ] as const) {
   test(`draws a line over and under each question, and none twice, at ${width} px (#1606)`, async ({
     page,
@@ -123,6 +124,7 @@ for (const [width, columns] of [
 for (const [width, beside] of [
   [1920, true],
   [1366, true],
+  [1024, true],
   [960, false],
   [375, false],
 ] as const) {
@@ -131,8 +133,13 @@ for (const [width, beside] of [
   }) => {
     await page.setViewportSize({ width, height: 768 });
     await openSite(page, FAQ_SITE, "index.html");
-    const faq = section(page, "Beside");
-    const title = await boxOf(faq.getByRole("heading", { name: "Beside" }));
+    const faq = section(page, BESIDE);
+    const heading = faq.getByRole("heading", { name: BESIDE });
+    const title = await boxOf(heading);
+    // Its word breaks in its column, rather than run over the questions.
+    expect(await heading.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(
+      0,
+    );
     const text = await boxOf(faq.getByText("What people ask us most."));
     const first = await boxOf(faq.locator("details").first());
     const last = await boxOf(faq.locator("details").last());

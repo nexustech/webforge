@@ -186,14 +186,17 @@ const faq = defineSection({
       />
     );
     const width = `mx-auto ${contentWidthClass(values.contentWidth)}`;
-    // The page has them in this order either way: the title, the questions, then the button.
+    // The page has them in this order either way: the title, the questions, then the button. A long
+    // word breaks rather than leave the title's narrow column.
     if (
       values.titlePlace === "beside" &&
       layout !== "columns" &&
       hasRoomBeside(values.contentWidth)
     ) {
       return (
-        <div className={`${width} grid gap-8 lg:grid-cols-3 lg:grid-rows-[auto_1fr] lg:gap-x-12`}>
+        <div
+          className={`${width} grid gap-8 wrap-anywhere lg:grid-cols-3 lg:grid-rows-[auto_1fr] lg:gap-x-12`}
+        >
           {header(false)}
           <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             {items}
@@ -240,6 +243,7 @@ function FaqButton({
 /**
  * A question with its number before it (#1610), which the page's CSS counts, so it's right however
  * the questions are moved. The number is in an element screen readers leave out, empty in the page.
+ * It narrows the question, so a long word breaks rather than leave a phone's screen.
  */
 function Numbered({ children }: { readonly children: ReactNode }) {
   const faded = useFaded();
@@ -251,7 +255,7 @@ function Numbered({ children }: { readonly children: ReactNode }) {
           "site-faq-number shrink-0 font-accent tabular-nums [counter-increment:question] before:content-[counter(question,decimal-leading-zero)]",
         )}
       />
-      <span className="min-w-0">{children}</span>
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </span>
   );
 }
