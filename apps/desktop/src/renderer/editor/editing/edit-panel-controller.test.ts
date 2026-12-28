@@ -320,4 +320,16 @@ describe("the switch for a section's text under its title (#2966)", () => {
     session.history.undo();
     expect(stored()).toEqual({ id: "it" });
   });
+
+  it("does the same when its option group is pasted, and leaves a text there is (#1598)", () => {
+    const { controller, stored, steps } = switched({});
+    controller.paste({ showText: true }, "Options");
+    expect(stored()).toMatchObject({ showText: true, text: starter });
+    expect(steps()).toHaveLength(1);
+
+    const words = "<p>Ask us anything.</p>";
+    const written = switched({ showText: false, text: words });
+    written.controller.paste({ showText: true }, "Options");
+    expect(written.stored()).toMatchObject({ showText: true, text: words });
+  });
 });

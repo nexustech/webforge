@@ -96,18 +96,19 @@ const withoutSubtitle = ({ subtitleField }: Hiding, hidden: ReadonlySet<string>)
   subtitleField === undefined || hidden.has(subtitleField);
 
 /**
- * Whether `fields` have the switch for a section's text under its title (#2966): a toggle, so a
- * site's own component with a choice it calls `showText` keeps its text.
+ * Whether `field`, called `name`, is the switch for a section's text under its title (#2966): a
+ * toggle, so a site's own component with a choice it calls `showText` keeps its text.
  */
-function hasTextSwitch(fields: NonNullable<Hiding["fields"]>): boolean {
-  const { showText } = fields;
-  return (
-    typeof showText === "object" &&
-    showText !== null &&
-    "kind" in showText &&
-    showText.kind === "toggle"
-  );
-}
+export const isTextSwitch = (name: string, field: unknown): boolean =>
+  name === "showText" &&
+  typeof field === "object" &&
+  field !== null &&
+  "kind" in field &&
+  field.kind === "toggle";
+
+/** Whether `fields` have the switch for a section's text under its title: {@link isTextSwitch}. */
+const hasTextSwitch = (fields: NonNullable<Hiding["fields"]>): boolean =>
+  isTextSwitch("showText", fields.showText);
 
 /**
  * The fields of `component` that {@link hiddenFieldsOf} can hide, with some values or other: its

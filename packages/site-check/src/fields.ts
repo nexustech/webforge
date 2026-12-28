@@ -7,12 +7,14 @@ import {
   isPageIn,
   isSharedSectionIn,
   type NodeDoc,
+  type NotDrawn,
   type SharedSectionId,
   type SiteDoc,
   shownSharedSections,
   valuesWithLook,
 } from "@webforge/model";
 import {
+  type CatalogueComponent,
   type CatalogueField,
   type HidingParent,
   hiddenFieldsOf,
@@ -138,6 +140,44 @@ function parentOf(
   };
 }
 
+/** The fields of `node`, of `component`, that aren't drawn with `values` in what holds it (#670). */
+const hiddenIn = (
+  catalogue: CheckInput["catalogue"],
+  component: CatalogueComponent,
+  values: Readonly<Record<string, unknown>>,
+  ancestors: readonly NodeDoc[],
+  looks: SiteDoc["theme"]["looks"],
+) =>
+  hiddenFieldsOf(
+    component,
+    { ...component.defaults, ...values },
+    parentOf(catalogue, ancestors.at(-1), looks),
+  );
+
+/** The kinds of field that hold a link, or text with one or an underline in it. */
+const LINKS_AND_TEXT: ReadonlySet<string> = new Set(["link", "richtext", "text"]);
+
+/**
+ * For the model's walks of a site's links and text (`eachLink`, `findUnderlinedText`): the fields
+ * {@link eachFieldValue} leaves out as not drawn, so every rule reads the same (#1598). Worked out
+ * only for an element with a link or text that can be hidden, as few have.
+ */
+export function notDrawnIn({ site, catalogue }: CheckInput): NotDrawn {
+  const { looks } = site.theme;
+  return (node, ancestors) => {
+    const component = catalogue[node.type];
+    const plan = planFor(catalogue, LINKS_AND_TEXT, "links and text", node.type);
+    if (component === undefined || !plan.some(({ mayHide }) => mayHide)) return undefined;
+    return hiddenIn(
+      catalogue,
+      component,
+      valuesWithLook(node.props, looks?.[node.type]),
+      ancestors,
+      looks,
+    );
+  };
+}
+
 /**
  * Calls `visit` with each value of a field of one of `kinds` on the site's elements, as the
  * catalogue describes them, list items' fields included. A field the element doesn't set itself
@@ -172,11 +212,7 @@ export function eachFieldValue(
         const value = values[name];
         if (value === undefined) continue;
         if (mayHide && component !== undefined) {
-          hidden ??= hiddenFieldsOf(
-            component,
-            { ...component.defaults, ...values },
-            parentOf(catalogue, ancestors.at(-1), looks),
-          );
+          hidden ??= hiddenIn(catalogue, component, values, ancestors, looks);
           if (hidden.has(name)) continue;
         }
         if (wantedField) {

@@ -1,5 +1,5 @@
 import { eachLink, imageValueSchema, type MediaId, mediaItem } from "@webforge/model";
-import { eachFieldValue } from "../fields.js";
+import { eachFieldValue, notDrawnIn } from "../fields.js";
 import type { CheckRule } from "../types.js";
 
 /** Wider or taller than this, an original is far more than any screen shows (X5). */
@@ -74,14 +74,15 @@ export const templateImagesRule: CheckRule = {
 export const largeFilesRule: CheckRule = {
   id: "largeFiles",
   level: "tip",
-  check: ({ site }) => {
+  check: (input) => {
+    const { site } = input;
     const linked = new Set<MediaId>();
     eachLink(
       site,
       (_on, _nodeId, link) => {
         if (link.kind === "file") linked.add(link.mediaId);
       },
-      { skipHidden: true },
+      { skipHidden: true, notDrawn: notDrawnIn(input) },
     );
     return [...linked].flatMap((mediaId) => {
       const meta = mediaItem(site.media, mediaId);
