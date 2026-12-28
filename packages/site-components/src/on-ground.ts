@@ -82,13 +82,15 @@ function colourValue(ref: string, use: "text" | "ground"): string {
 
 /**
  * What reads on a fill in the text's colour: the colour the theme pairs with that text, else what
- * the text is on, or the page's surface where that is too see-through to say.
+ * the text is on. Where that is too see-through to say, it's what shows through it, or the page's
+ * surface where that isn't a colour known here.
  */
-function labelOn({ text, on }: TextOn): string {
+function labelOn({ text, on, behind }: Ground & Pick<TextOn, "text">): string {
   if (text === "base-content") return "base-100";
   const pair = isWorkedOut(text) ? text : text.replace(/-content$/, "");
   if (pair !== text) return pair;
-  return (parseColorRef(on)?.opacity ?? 100) < FOLLOWED_FROM ? "base-100" : on;
+  if ((parseColorRef(on)?.opacity ?? 100) >= FOLLOWED_FROM) return on;
+  return typeof behind === "object" ? labelOn({ ...behind, text }) : "base-100";
 }
 
 const coloursOn = (on: TextOn) => [

@@ -107,7 +107,7 @@ export async function readTexts(
               )
             : [];
           if (ends.length === 2 && ends.every((end) => end[3] === 255)) {
-            for (const end of ends) add(end, fade, box);
+            for (const end of ends) add(tinted(end), fade, box);
             return;
           }
           // A Carousel's current dot is filled with its own colour: what's behind it is what counts.

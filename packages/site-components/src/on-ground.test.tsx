@@ -160,6 +160,25 @@ describe("a button and a mark straight on a section", () => {
     expect(ground(faint)[2]).toBe("[--wf-paper:var(--color-base-100)]");
   });
 
+  it("have a label in what shows through a faint Background, where the text goes with that", () => {
+    // The page's surface can be the text's own colour there, and the hovered label couldn't be seen.
+    const labelOver = (behind: Props, lookBackground = "base-200/20") =>
+      ground(section(behind, node("Form", { lookBackground })), "button.btn")[2];
+    expect(labelOver({ lookBackground: "primary-300" })).toBe(
+      "[--wf-paper:var(--wf-color-primary-300)]",
+    );
+    expect(
+      labelOver({
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "primary-200",
+        lookGradientTo: "accent-200",
+      }),
+    ).toBe("[--wf-paper:var(--wf-color-primary-200)]");
+    expect(labelOver({ ...BRAND, lookColor: "[#ffffff]" })).toBe(
+      "[--wf-paper:var(--color-primary)]",
+    );
+  });
+
   it("follow a text colour worked out for a Background the theme has none for (#2974)", () => {
     const joined = (text: string, on: string) => {
       const texts = { text, on, by: "background" } as const;

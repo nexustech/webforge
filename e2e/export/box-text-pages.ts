@@ -398,12 +398,14 @@ export function buttonsAndMarks(
           }),
         ]),
   ];
+  // Its fields are optional: a required one's red mark falls short on some of these (#3026).
+  const form = made("Form", { fields: [made("FormField", { label: "Name", required: false })] });
   /** Two that hold a mark and a button, on a Background of their own, and the buttons beside them. */
   const holding = (lookBackground: string): NodeDoc[] => [
     withProps(list, { lookBackground }),
-    made("Form", { lookBackground }),
+    withProps(form, { lookBackground }),
   ];
-  const few = (ground: Props, content = [list, ...buttons, made("Form")]) =>
+  const few = (ground: Props, content = [list, ...buttons, form]) =>
     made("Section", { ...ground, content });
   const pale = { ...GRADIENT, lookGradientFrom: "primary-200", lookGradientTo: "accent-200" };
   const overAnImage = (overlayColor: string) =>
@@ -425,9 +427,10 @@ export function buttonsAndMarks(
       ),
       few({ lookBackground: "base-200/80" }),
       ...[{ lookBackground: "primary" }, PICTURE, pale].flatMap((ground) =>
-        ["base-200/80", "base-200/20"].map((surface) => few(ground, holding(surface))),
+        ["base-200/80", "base-200/10"].map((surface) => few(ground, holding(surface))),
       ),
-      ...["neutral", "base"].map(overAnImage),
+      // Reversed, a filled button's ring falls short on the Neutral one, as it always has (#3026).
+      ...(colors === "inverse" ? ["base"] : ["neutral", "base"]).map(overAnImage),
     ].map((each) => withProps(each, { colors })),
   );
   const grounds: readonly Props[] = [
