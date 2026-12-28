@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
-import { boxOf, ended } from "./exported-site.js";
+import { boxOf, ended, stripParts, useSpacing } from "./exported-site.js";
 import { CAROUSEL_SITE } from "./sites/carousel.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -12,16 +12,12 @@ async function open(page: Page, name: string, width = 1280, height = 800, hash =
   await page.setViewportSize({ width, height });
   await openSite(page, CAROUSEL_SITE, `${name}.html`, hash);
   const carousel = page.getByRole("region", { name: "Our work" });
-  const dots = carousel.getByRole("group", { name: "Choose a slide" });
+  const parts = stripParts(carousel);
   return {
     carousel,
-    track: carousel.locator("[data-wf-carousel-track]"),
-    status: carousel.locator("[data-wf-carousel-status]"),
-    button: (label: string) => carousel.getByRole("button", { name: label, exact: true }),
-    dots,
+    ...parts,
     /** The dot marked as the one in view. */
-    marked: dots.locator('[aria-current="true"]'),
-    slides: carousel.locator("[data-wf-carousel-track] > *"),
+    marked: parts.dots.locator('[aria-current="true"]'),
     after: page.getByText("After the slides"),
   };
 }
@@ -110,21 +106,6 @@ test("has a dot for each page of logos, as many as the width has room for, the l
   await button("Slides 9 to 10 of 10").click();
   await expect.poll(cut).toBeLessThanOrEqual(1);
 });
-
-/** Gives the pages opened next the theme's Spacing `unit`, before their scripts run. */
-const useSpacing = (page: Page, unit: string) =>
-  page.addInitScript((value) => {
-    const set = () => document.documentElement.style.setProperty("--spacing", value);
-    // Firefox has the root by now. In the others it's the first element to come.
-    if (document.firstElementChild !== null) {
-      set();
-      return;
-    }
-    new MutationObserver((_, seen) => {
-      seen.disconnect();
-      set();
-    }).observe(document, { childList: true });
-  }, unit);
 
 for (const [name, count, widths] of [
   // 1279 and 1001 leave a slot a fraction of a pixel, which mustn't make a second stop.

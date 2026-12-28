@@ -24,6 +24,7 @@ import {
   TICKS_CLASS,
   TURNED_CARD_CLASS,
   textOnVariable,
+  WALL_CLASS,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
 import { textOnGround } from "./text-on-ground.js";
@@ -763,6 +764,57 @@ function onePlanRules(shownCards: readonly string[], emptyTexts: readonly string
   ];
 }
 
+/** From where a wall has two columns, and three: Tailwind's `sm` and `lg`, as its row's widths. */
+const WALL_TWO_WIDTH = "40rem";
+const WALL_THREE_WIDTH = "64rem";
+
+/**
+ * A wall of testimonials (#1601), as a utility on their row, so only a site that uses it has it:
+ * CSS columns, each card at its own height, none split between two. The row's own classes centre one
+ * to three cards side by side, which these leave: a browser fills columns by height, and with so
+ * few leaves one empty. Four go in two columns, for the same reason, in the middle and as wide as
+ * two of three. `shownCards` are more selectors of a card, besides the site's own: the canvas's,
+ * where one a visitor wouldn't see doesn't count. Each is a rule of its own, and stands inside
+ * `:has()`, so it can hold no `:has()` itself. Without `:has()` the cards stay in rows.
+ *
+ * A column's edge is a cut in Safari: it would take the top off a card lifted under the pointer, and
+ * the shadow off the last one. So the space between cards is part above each and part below, which
+ * the row takes back at its own edges, and each is an inline box, whose space no browser leaves out
+ * at the top of a column, as each does with a block's, and Safari not always.
+ */
+function wallRules(shownCards: readonly string[]): string[] {
+  const space = (steps: number) => `calc(var(--spacing) * ${steps})`;
+  // The gap, in two: a card lifts by 1, and its shadow falls further.
+  const [above, below] = [2, 4];
+  const gap = space(above + below);
+  const from = (width: string, ...rules: readonly string[]) => [
+    `  @media (width >= ${width}) {`,
+    ...rules.map((rule) => `    ${rule}`),
+    "  }",
+  ];
+  return [
+    `@utility ${WALL_CLASS} {`,
+    ...[".site-testimonial", ...shownCards].flatMap((card) => {
+      const atLeast = (count: number) => `&:has(> :nth-child(${count} of ${card}))`;
+      return [
+        ...from(
+          WALL_TWO_WIDTH,
+          `${atLeast(4)} { display: block; columns: 2; column-gap: ${gap}; margin-block: ${space(-above)} ${space(-below)}; }`,
+          `${atLeast(4)} > * { display: inline-block; width: 100%; margin-block: ${space(above)} ${space(below)}; vertical-align: top; break-inside: avoid; }`,
+          // The card itself, which lays out what's in it, where nothing is around it.
+          `${atLeast(4)} > .site-testimonial { display: inline-flex; }`,
+        ),
+        ...from(
+          WALL_THREE_WIDTH,
+          `${atLeast(4)}:not(:has(> :nth-child(5 of ${card}))) { width: calc((200% - ${gap}) / 3); margin-inline: auto; }`,
+          `${atLeast(5)} { columns: 3; }`,
+        ),
+      ];
+    }),
+    "}",
+  ];
+}
+
 /**
  * What comes in one after another on a Lively theme (5.45, MO-1): the cards of Features, Stats,
  * Team and Testimonials (`wf-card`, in their card layouts) and Pricing's plans, by its own class so
@@ -787,6 +839,8 @@ const STAGGER_MOST_MS = 500;
  * Never the cards of a section inside a moving Section that doesn't move itself (5.44: only a
  * page's own sections follow the theme): they move with the Section, all at once. A browser that
  * can't read the `:not()` drops the rules, and every card shows.
+ * A wall's only fade in, as their section rises: one lower than its place would cross the end of its
+ * column, where Safari cuts it and draws the rest at the top of the next (`wallRules`).
  */
 function staggerRules(): string[] {
   const items = `:is(${STAGGERED.join(", ")}):not([data-wf-entrance] section:not([data-wf-entrance]) *)`;
@@ -803,6 +857,9 @@ function staggerRules(): string[] {
     "      opacity: 0%;",
     "      translate: 0 2rem;",
     "      transition: none;",
+    "    }",
+    `    ${waiting}:is(.${WALL_CLASS} > *) {`,
+    "      translate: none;",
     "    }",
     `    ${entering} {`,
     "      transition-property: opacity, translate;",
@@ -914,7 +971,8 @@ export type ThemeCssOptions = {
   readonly canvasChild?: CanvasChild;
   /**
    * More selectors of a row's child that a visitor sees (#1589), besides the site's own, whose
-   * every child is one: the canvas's CSS gives the engine's (`CANVAS_SHOWN_CARD`).
+   * every child is one: the canvas's CSS gives the engine's (`CANVAS_SHOWN_CARD`). No `:has()` in
+   * one: a wall of testimonials counts them inside its own (#1601), where CSS takes none.
    */
   readonly shownCards?: readonly string[];
   /**
@@ -1015,6 +1073,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...TICK_RULES,
     ...OPEN_ARROW_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
+    ...wallRules(options.shownCards ?? []),
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),

@@ -1,8 +1,8 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { createContext, useContext } from "react";
+import { type ComponentProps, createContext, useContext } from "react";
 import {
   CAROUSEL_CHANGES,
-  CAROUSEL_DOTS,
+  CAROUSEL_DOTS_FIELD,
   CAROUSEL_SLIDE_CLASSES,
   carouselFrame,
 } from "../carousel-frame.js";
@@ -17,6 +17,7 @@ import {
   pictureToDraw,
 } from "../picture.js";
 import { starterItems } from "../section-items.js";
+import { RATING_FIELD, Stars } from "../stars.js";
 import { LEAD_TEXT_CLASSES } from "../typography.js";
 import { ColumnsLayoutContext, imageSizes, spansWindow } from "./column-layouts.js";
 import { IMAGE_SHAPE } from "./image-shapes.js";
@@ -58,12 +59,7 @@ const carousel = defineComponent({
   fields: {
     label: { kind: "text", label: t("field.carouselLabel") },
     slides: { kind: "slot", label: t("field.slides"), allow: ["CarouselSlide"] },
-    dots: {
-      kind: "select",
-      label: t("field.carouselDots"),
-      help: t("field.carouselDots.help"),
-      options: optionsOf("field.carouselDots.", CAROUSEL_DOTS),
-    },
+    dots: CAROUSEL_DOTS_FIELD,
     change: {
       kind: "select",
       label: t("field.carouselChange"),
@@ -155,10 +151,17 @@ function SlidePicture({ placed, context, ...props }: Omit<PlacedPictureProps, "s
   );
 }
 
+/** A slide's rating, in a Carousel of testimonials alone (#1532). */
+function SlideStars({ value, context }: ComponentProps<typeof Stars>) {
+  return useContext(CarouselLayoutContext) === "testimonials" ? (
+    <Stars value={value} context={context} />
+  ) : null;
+}
+
 /**
  * One slide of a Carousel: an image, a text and a name, shown as its Carousel's layout asks. Images
- * show large with the text as a caption; testimonials show the text as a quote, the name and a
- * small photo; logos show the image alone, several at once.
+ * show large with the text as a caption; testimonials show the text as a quote, the name, a small
+ * photo and a rating; logos show the image alone, several at once.
  */
 const carouselSlide = defineComponent({
   label: t("element.carouselSlide"),
@@ -168,8 +171,11 @@ const carouselSlide = defineComponent({
     image: pictureField(t("field.image")),
     text: PLAIN_TEXT_FIELD,
     name: { kind: "text", label: t("field.slideName"), inline: true },
+    rating: RATING_FIELD,
   },
-  defaults: { text: t("starter.slideText"), name: "" },
+  defaults: { text: t("starter.slideText"), name: "", rating: "none" },
+  hidesWhen: { rating: { unless: { variant: "testimonials" }, of: "parent" } },
+  ratings: ["rating"],
   render: ({ values, context }) => {
     // The slide's place in the strip, which the script names "slide, 2 of 5" (role="group"); the
     // figure inside it fills it. A <figure> with a caption may not take that role (#1156).
@@ -184,6 +190,7 @@ const carouselSlide = defineComponent({
             pictureClassName="group-data-[layout=images]/carousel:w-full"
             className="h-auto w-full rounded-box object-cover group-data-[layout=images]/carousel:aspect-video group-data-[layout=logos]/carousel:max-h-16 group-data-[layout=logos]/carousel:w-auto group-data-[layout=logos]/carousel:rounded-none group-data-[layout=logos]/carousel:object-contain group-data-[layout=testimonials]/carousel:size-16 group-data-[layout=testimonials]/carousel:rounded-full"
           />
+          <SlideStars value={values.rating} context={context} />
           <p
             className={`max-w-2xl ${LEAD_TEXT_CLASSES} group-data-[layout=images]/carousel:text-base group-data-[layout=logos]/carousel:hidden group-data-[layout=testimonials]/carousel:text-xl group-data-[layout=testimonials]/carousel:italic`}
           >

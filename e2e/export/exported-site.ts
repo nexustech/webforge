@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 /**
  * Where the setup project exports the fixture sites for the browser projects to open, each in a
@@ -17,12 +17,36 @@ export const EXPORTED_SITE_DIR =
  */
 export const CHECK_TEMPLATES = process.env.WEBFORGE_EXPORT_TEMPLATES !== "0";
 
+/** The parts of the strip of slides that `root` is or holds (`carouselFrame`). */
+export const stripParts = (root: Locator) => ({
+  track: root.locator("[data-wf-carousel-track]"),
+  slides: root.locator("[data-wf-carousel-track] > *"),
+  dots: root.getByRole("group", { name: "Choose a slide" }),
+  status: root.locator("[data-wf-carousel-status]"),
+  button: (label: string) => root.getByRole("button", { name: label, exact: true }),
+});
+
 /** `target`'s box in the window, which fails when it isn't drawn. */
 export async function boxOf(target: Locator) {
   const box = await target.boundingBox();
   if (box === null) throw new Error("Not visible");
   return box;
 }
+
+/** Gives the pages opened next the theme's Spacing `unit`, before their scripts run. */
+export const useSpacing = (page: Page, unit: string) =>
+  page.addInitScript((value) => {
+    const set = () => document.documentElement.style.setProperty("--spacing", value);
+    // Firefox has the root by now. In the others it's the first element to come.
+    if (document.firstElementChild !== null) {
+      set();
+      return;
+    }
+    new MutationObserver((_, seen) => {
+      seen.disconnect();
+      set();
+    }).observe(document, { childList: true });
+  }, unit);
 
 /** Springy, a hover's Movement: the theme's `--ease-spring`, as a browser gives it. */
 export const SPRINGY = "cubic-bezier(0.34, 1.56, 0.64, 1)";

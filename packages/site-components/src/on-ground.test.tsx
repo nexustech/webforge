@@ -507,6 +507,7 @@ describe("every component with a button or a mark", () => {
     "Pricing",
     "ShareButtons",
     "Steps",
+    "Testimonials",
   ];
 
   const placed = Object.entries(siteLibrary.components).filter(
@@ -547,7 +548,12 @@ describe("every component with a button or a mark", () => {
       if (!found.includes(type)) found.push(type);
       const what = each.outerHTML.slice(0, 200);
       if (isButton) expect([...each.classList], what).toContain(ON_GROUND_CLASS);
-      const brand = [...each.classList].filter(
+      // A mark can have its colour from what it's in, as a rating's stars do.
+      const classes: string[] = [];
+      for (let at: typeof each | null = each; at !== null && at !== box; at = at.parentElement) {
+        classes.push(...at.classList);
+      }
+      const brand = classes.filter(
         (name) => !name.startsWith("print:") && /text-primary$|bg-primary$|--wf-tick/.test(name),
       );
       expect(brand, what).toEqual([]);

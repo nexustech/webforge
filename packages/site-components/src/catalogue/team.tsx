@@ -95,11 +95,12 @@ function TeamMemberView({
   const box = useBox();
   const faded = useFaded();
   const sectionPx = use(SectionWidthContext);
-  const picture = (className: string, sizes: string) => (
+  const picture = (className: string, sizes: string, pictureClassName?: string) => (
     <PlacedPicture
       placed={photo}
       context={context}
       sizes={sizes}
+      {...(pictureClassName === undefined ? {} : { pictureClassName })}
       className={`${className} object-cover`}
     />
   );
@@ -121,8 +122,10 @@ function TeamMemberView({
   if (layout === "list") {
     return (
       <div className={`site-team-member flex items-start gap-6${hover}`}>
-        {picture("size-24 shrink-0 rounded-box", "96px")}
-        <div>{words}</div>
+        {/* On the `<picture>`, the row's own item: a long text beside it would squash it (#3034). */}
+        {picture("size-24 rounded-box", "96px", "shrink-0")}
+        {/* A long word breaks: the photo gives no room for it. */}
+        <div className="wrap-anywhere">{words}</div>
       </div>
     );
   }
