@@ -356,6 +356,18 @@ describe("moveLookToCss (CT-8)", () => {
       expect(await ruleIn({}, { lookBackground: "primary/10" })).toEqual([]);
     });
 
+    it("moves the text's colour too where the kind's look has the same Background (#3017)", async () => {
+      // Without its own, the item is drawn as it was, so no class of its element's says it goes.
+      const SHADE = { lookBackground: "accent-800/80" };
+      const { done, rule } = await moveWith(
+        { Heading: SHADE },
+        "a",
+        section("s", { lookBackground: "[#ffffff]" }, heading("a", SHADE)),
+      );
+      expect(done).toMatchObject({ moved: 1, keptColours: false });
+      expect(rule).toContain("text-(--wf-on-accent-800-o80--from--base-content--over--ffffff)!");
+    });
+
     it("moves the name of a colour that differs between a shared section's places (#3017)", async () => {
       const HOURS = "hours" as SharedSectionId;
       const copy = (id: string): NodeDoc => ({
