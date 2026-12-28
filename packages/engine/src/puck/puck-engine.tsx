@@ -7,6 +7,7 @@ import {
   type NodeDoc,
   SHARED_COPY_TYPE,
   type SharedSectionsDoc,
+  sameJson,
 } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import {
@@ -295,15 +296,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     const joined = joinedHeaderOf(regions, library, parts.looks);
     // A first section filling the window under the Header's own band (HH-4), found with it.
     const below = belowHeaderOf(regions, library, parts.looks);
-    const was = parts.joinedHeader;
-    if (
-      was?.section === joined?.section &&
-      was?.inverse === joined?.inverse &&
-      was?.text === joined?.text &&
-      parts.belowHeader === below
-    ) {
-      return;
-    }
+    if (sameJson(parts.joinedHeader, joined) && parts.belowHeader === below) return;
     changeContext({ parts: withParts(parts, { joinedHeader: joined, belowHeader: below }) });
   });
 

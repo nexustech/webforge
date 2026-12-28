@@ -30,7 +30,7 @@ import {
 } from "../picture.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { createFactsContext, createItemsContext, starterItems } from "../section-items.js";
-import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
+import { BodyText, SectionHeader, SectionTitle, useMark } from "../typography.js";
 import { BESIDE_FROM_TABLET, imageSizes } from "./column-layouts.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list", "rows"] as const;
@@ -265,13 +265,14 @@ function FeatureRow({
 function FeatureView({ icon, title, text, image, context }: FeatureViewProps) {
   const { layout, hover } = useFeaturesItems();
   const box = useBox();
+  const mark = useMark(layout === "cards");
   const symbol =
     icon === undefined ? null : layout === "centred" ? (
       <span className="mx-auto grid size-14 place-items-center rounded-full bg-primary text-primary-content">
         <LucideIcon name={icon} className="size-7" />
       </span>
     ) : (
-      <LucideIcon name={icon} className="size-8 shrink-0 text-primary" />
+      <LucideIcon name={icon} className={`size-8 shrink-0 ${mark.icon}`} />
     );
   if (layout === "rows") {
     return <FeatureRow symbol={symbol} title={title} text={text} image={image} context={context} />;

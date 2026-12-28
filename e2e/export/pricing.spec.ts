@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { boxOf } from "./exported-site.js";
 import { LINES, PRICING_SITE } from "./sites/pricing.js";
-import { expect, openSite, test } from "./test.js";
+import { colourOf, expect, openSite, test } from "./test.js";
 
 // Pricing's options on an exported site, opened from disk, in each browser: ticks and a single plan
 // across the width (#1589), a description (#1590), a note (#1591), a highlighted plan in reversed
@@ -25,17 +25,6 @@ const tickOf = (item: Locator) =>
       mask: maskImage !== "none",
     };
   });
-
-/** The CSS colour `colour` as it comes out on `locator`'s element (`var(--color-primary)`). */
-const colourOf = (locator: Locator, colour: string) =>
-  locator.evaluate((element, value) => {
-    const probe = document.createElement("i");
-    probe.style.color = value;
-    element.append(probe);
-    const { color } = getComputedStyle(probe);
-    probe.remove();
-    return color;
-  }, colour);
 
 test("marks each line of a bulleted list with a tick, and leaves its text alone (#1589)", async ({
   page,

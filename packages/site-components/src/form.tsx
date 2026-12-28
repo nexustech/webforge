@@ -2,6 +2,7 @@ import type { SiteText } from "@webforge/i18n/site-text";
 import { type FormService, formServiceUnset, httpsAddress, THANKS_FIELD } from "@webforge/model";
 import type { ReactNode } from "react";
 import { useBox, useByText } from "./box-text.js";
+import { useOnGround } from "./on-ground.js";
 import type { FormUnset } from "./schema.js";
 import { BUTTON_CLASSES } from "./typography.js";
 
@@ -322,6 +323,7 @@ export function SiteForm({
   readonly siteText: SiteText;
 }) {
   const unset = typeof target === "string" ? target : undefined;
+  const onGround = useOnGround();
   const hidden = typeof target === "string" ? {} : target.hidden;
   const shownHint = unset === undefined ? undefined : hint?.(unset);
   return (
@@ -359,7 +361,7 @@ export function SiteForm({
       {/* Without a target the form would post to the page itself and lose the message: no send. */}
       <button
         type="submit"
-        className={BUTTON_CLASSES.primary}
+        className={onGround(BUTTON_CLASSES.primary)}
         {...(unset === undefined ? {} : { disabled: true })}
       >
         {submitLabel}

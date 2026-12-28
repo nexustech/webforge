@@ -1,6 +1,7 @@
 import type { NodeDoc } from "@webforge/model";
 import { appearanceColourClasses, backgroundColoursOf } from "./appearance.js";
-import { overlayOf, sectionTextColour } from "./background.js";
+import { overlayOf, sectionTextColour, sectionTextOn } from "./background.js";
+import { headerTextKey } from "./box-text.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";
 import { coversBackground, drawsPictureBehind, picturePastEdges } from "./picture-behind.js";
@@ -49,14 +50,21 @@ export function joinedHeaderOf(
   // A picture set in from the edges covers the Background behind the content only: at the top, where
   // the Header is, the Background shows (#1588).
   const inset = drawsPictureBehind(def, values) && !picturePastEdges(def, values);
+  const covered = coversBackground(def, values) && !inset;
   const text = [
     drawn === undefined ? "" : `text-${drawn}`,
-    coversBackground(def, values) && !inset ? "" : textOnBackgroundAtRest(values),
+    covered ? "" : textOnBackgroundAtRest(values),
     appearanceColourClasses(values),
   ]
     .filter((part) => part !== "")
     .join(" ");
-  return { section: first.props.id, inverse, text, grounds: groundsOf(values, picture, ground) };
+  return {
+    section: first.props.id,
+    inverse,
+    text,
+    around: headerTextKey(sectionTextOn(drawn, ground, covered, values), values),
+    grounds: groundsOf(values, picture, ground),
+  };
 }
 
 /**

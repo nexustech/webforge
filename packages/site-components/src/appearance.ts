@@ -869,7 +869,7 @@ export function appearanceClassGroups(values: AppearanceValues): readonly ClassG
 const ownColour = (value: unknown) => colorClass("text", value) !== "";
 
 /** Whether the group gives an item a colour or background of its own on `device`. */
-const ownColourOn = (values: AppearanceValues, device: Breakpoint) =>
+export const hasColourOn = (values: AppearanceValues, device: Breakpoint) =>
   [values.lookColor, values.lookBackground].some((value) => ownColour(valueOn(value, device)));
 
 /**
@@ -888,6 +888,6 @@ export function whereOwnColour(
     return "";
   }
   const on = typeof classes === "string" ? () => classes : classes;
-  const drawn = byDevices((device) => (ownColourOn(values, device) ? on(device).trim() : ""));
+  const drawn = byDevices((device) => (hasColourOn(values, device) ? on(device).trim() : ""));
   return drawn === "" ? "" : ` ${drawn}`;
 }
