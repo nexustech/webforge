@@ -25,7 +25,7 @@ test.use({
 test("tips to publish again when the published site shows last year, and opens Publish", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
   const tip = editor(page).drawer.locator('[data-rule="outdatedYear"]');
 
   await expect(tip).toHaveAttribute("data-status", "warn");

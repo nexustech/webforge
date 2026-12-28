@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SiteDoc } from "@webforge/model";
+import { chooseFromMenu } from "./menus.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
@@ -119,7 +120,7 @@ test.describe("backups and recovery", () => {
       });
 
       // The editor's Open Site…: the test's window has a site open.
-      await page.getByRole("button", { name: "Open Site…", exact: true }).click();
+      await chooseFromMenu(app, page, "File", "Open Site…");
 
       // One message, in a notice, with what to do next.
       await expect(

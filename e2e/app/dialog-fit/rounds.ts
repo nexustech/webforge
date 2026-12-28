@@ -138,8 +138,8 @@ export const ROUNDS: readonly Round[] = [
     changes: true,
   },
   // A 1920 × 1080 laptop at Windows' 125%, the commonest screen with scaling, with 125% text as
-  // well: laid out at about 1229 × 653, at a `devicePixelRatio` of 1.5625, where the menus fold
-  // into Menu (below 1280). It skips the changes of state, which the round above drives.
+  // well: laid out at about 1229 × 653, at a `devicePixelRatio` of 1.5625, narrower than the window
+  // the app opens at. It skips the changes of state, which the round above drives.
   {
     name: "1536 × 816 at 125% scaling and 125% text, Dark",
     slug: "1536-scaled-125-text-125",
@@ -152,9 +152,8 @@ export const ROUNDS: readonly Round[] = [
     rules: [2, 3, 4, 6, 9, 10],
     changes: false,
   },
-  // The title bar alone, at 1440 × 900 and then at each side of every width something in it folds
-  // at (#2475): the rounds above draw it at 960, 1093, 1229, 1280 and 1366 px, and it ran under
-  // the window's own buttons at widths between and above them.
+  // The title bar alone, with every optional control on, from the least room there is to the widest
+  // (#2475, UR-16): it has one form, so it must fit there with room to spare.
   {
     name: "1440 × 900, the title bar, Dark",
     slug: "1440-bar",

@@ -296,10 +296,9 @@ test("keeps a chosen zoom as the window, the panels and the interface zoom chang
   await zoomStays("2");
   await expect.poll(size).toMatch(/@ 200%$/);
   // The left panels hidden and shown again.
-  const leftPanels = page.getByRole("button", { name: "Show or Hide Left Panels" });
-  await leftPanels.click();
+  await editor(page).togglePanels("Left");
   await zoomStays("2");
-  await leftPanels.click();
+  await editor(page).togglePanels("Left");
   await zoomStays("2");
   // The interface zoom, which changes the canvas's room too.
   await page.keyboard.press("ControlOrMeta+Alt+Equal");

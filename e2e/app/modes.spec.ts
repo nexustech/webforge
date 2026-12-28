@@ -244,7 +244,7 @@ test.describe("editor modes", () => {
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await expect(page.getByRole("menu")).toHaveCount(0);
     await expect.poll(() => hasMenuItem(app, page, "View", "Use Simple Mode")).toBe(true);
-    // One form shows at each width; it's there, and a screen reader heard the change.
+    // It's there, and a screen reader heard the change.
     await expect(mark).toBeVisible();
     await expect(status).toHaveText("Advanced mode on");
 

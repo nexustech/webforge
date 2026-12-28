@@ -532,15 +532,24 @@ export function movedFaults(before: Fit, after: Fit, change: string): FitFault[]
 }
 
 /**
- * The title bar's layout with Site Check showing `count` where it has room for no more, and `whole`
- * where it has room for its tips too (#2475), once the bar has fitted itself to them. They're given
- * to its command, as a check that finds them does, so the app draws them: text written into the
- * page is put back as the bar folds.
+ * The least the title bar's first row has to spare, in CSS px, with every optional control on, at the
+ * least room there is (`LEAST_ROOM`, dialog-fit/round.ts; UR-16). It has one form at every width, so
+ * this is all the room a new control could take: when one doesn't fit, it replaces a control or goes
+ * in a menu. Never lower the floor.
+ */
+export const LEAST_SPARE = 20;
+
+/**
+ * The title bar's layout, both rows, with Site Check showing `count` and named by `whole`, its tips
+ * too (#1166), once the canvas toolbar has fitted itself. They're given
+ * to its command, as a check that finds them does, so the app draws them.
  *
  * It says whether any two of its controls are over each other or anything is cut off, where the
  * controls end against the window's own buttons on the right (Windows, Linux) and start against
  * them on the left (macOS's traffic lights, #1549), and how wide the search box is, which takes
- * what's left (#1166). `area` says whether the window controls' area was measured at all. It throws
+ * what's left (#1166). The rows are one under the other, so each is compared within itself, and only
+ * the first is beside the window's own buttons. `tools` names the canvas toolbar's controls that
+ * show, in order. `area` says whether the window controls' area was measured at all. It throws
  * when it can't have the counts shown. The start screen's bar has no Site Check: it's measured as it
  * is, given no `count`.
  */
@@ -595,18 +604,25 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
       const start = area?.left ?? 0;
       // Each control: a button, a menu's title or a choice, not one holding another.
       const controls = [
-        ...header.querySelectorAll<HTMLElement>("button, [role='menuitem'], [role='radio']"),
+        ...header.querySelectorAll<HTMLElement>(
+          "button, select, [role='menuitem'], [role='radio']",
+        ),
       ]
         .filter((each) => each.getBoundingClientRect().width > 0)
         .filter((each) => each.querySelector("button, [role='menuitem'], [role='radio']") === null);
+      const rowOf = (each: HTMLElement) => each.closest('[data-slot="tool-row"]');
+      const inBar = controls.filter((each) => rowOf(each) === null);
+      const nameOf = (each: HTMLElement) =>
+        each.getAttribute("aria-label") ??
+        (each instanceof HTMLSelectElement ? each.labels[0]?.textContent : each.textContent) ??
+        "";
       const overlaps: string[] = [];
       controls.forEach((a, index) => {
         for (const b of controls.slice(index + 1)) {
+          if (rowOf(a) !== rowOf(b)) continue;
           const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
           if (ra.left < rb.right - 0.5 && rb.left < ra.right - 0.5) {
-            overlaps.push(
-              `${a.getAttribute("aria-label") ?? a.textContent} × ${b.getAttribute("aria-label") ?? b.textContent}`,
-            );
+            overlaps.push(`${nameOf(a)} × ${nameOf(b)}`);
           }
         }
       });
@@ -617,7 +633,7 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
         (button.textContent ?? "").startsWith("Search commands"),
       );
       // The control that reaches furthest right, against the window controls' area.
-      const furthest = controls.reduce<HTMLElement | undefined>(
+      const furthest = inBar.reduce<HTMLElement | undefined>(
         (far, each) =>
           far === undefined ||
           each.getBoundingClientRect().right > far.getBoundingClientRect().right
@@ -626,7 +642,7 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
         undefined,
       );
       // And the control that starts furthest left, against the area's left edge.
-      const leftmost = controls.reduce<HTMLElement | undefined>(
+      const leftmost = inBar.reduce<HTMLElement | undefined>(
         (near, each) =>
           near === undefined ||
           each.getBoundingClientRect().left < near.getBoundingClientRect().left
@@ -645,8 +661,14 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
         furthestRight: furthest?.getBoundingClientRect().right ?? 0,
         furthest: furthest?.getAttribute("aria-label") ?? furthest?.textContent ?? "",
         overlaps,
-        scrollWidth: header.scrollWidth,
-        clientWidth: header.clientWidth,
+        // What's wider than its place: a row, or the canvas toolbar, which hides what's past its end.
+        cut: [header, ...header.querySelectorAll('[data-slot="tool-row"], [role="toolbar"]')]
+          .filter((each) => each.scrollWidth > each.clientWidth + 1)
+          .map(
+            (each) =>
+              `${each.getAttribute("aria-label") ?? "the bar"}: ${each.scrollWidth} in ${each.clientWidth}`,
+          ),
+        tools: controls.filter((each) => each.closest('[role="toolbar"]') !== null).map(nameOf),
       };
     },
     { count, whole },
@@ -657,7 +679,7 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
 export type TitleBarLayout = Awaited<ReturnType<typeof titleBarLayout>>;
 
 /**
- * The faults of rule 6 in `layout`: controls over each other, the bar scrolling sideways, or a
+ * The faults of rule 6 in `layout`: controls over each other, a row wider than its room, or a
  * control reaching into the window controls' area, on the right or, under macOS's traffic lights,
  * on the left (#1549). On macOS, whose buttons are always drawn over the page, an area not measured
  * is a fault too, as the left edge would check nothing. Half a pixel for the zoom's rounding
@@ -677,11 +699,8 @@ export function titleBarFaults(
   if (layout.overlaps.length > 0) {
     faults.push({ rule: 6, says: `controls over each other: ${layout.overlaps.join(", ")}` });
   }
-  if (layout.scrollWidth > layout.clientWidth) {
-    faults.push({
-      rule: 6,
-      says: `the bar scrolls sideways: ${layout.scrollWidth} in ${layout.clientWidth}`,
-    });
+  if (layout.cut.length > 0) {
+    faults.push({ rule: 6, says: `wider than its room: ${layout.cut.join(", ")}` });
   }
   if (layout.furthestLeft < layout.start - 0.5) {
     faults.push({

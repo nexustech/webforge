@@ -61,7 +61,7 @@ test("keeps a copy of a file from another website with the site, once the person
 }) => {
   // Stood in for once the canvas shows, before Site Check is opened.
   await standInForTheWebsite(app);
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
   await expect(rule(page)).toHaveAttribute("data-status", "fail");
   await expect(rule(page)).toContainText(KIT);
 

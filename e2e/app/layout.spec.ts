@@ -164,17 +164,19 @@ test.describe("window layout", () => {
     await expect.poll(share).toBeCloseTo(0.4, 2);
   });
 
-  test("hides and shows the left panels from the title bar", async () => {
-    const toggle = page.getByRole("button", { name: "Show or Hide Left Panels" });
-    await toggle.click();
+  test("hides and shows the left panels from the View menu, the title bar having no button for it (UR-16)", async ({
+    app,
+  }) => {
+    const command = "Show or Hide Left Panels";
+    await expect(page.getByRole("banner").getByRole("button", { name: command })).toHaveCount(0);
+    await chooseFromMenu(app, page, "View", command);
     await expect.poll(leftWidth).toBeLessThan(2);
-    await toggle.click();
+    await chooseFromMenu(app, page, "View", command);
     await expect.poll(leftWidth).toBeGreaterThan(150);
   });
 
   test("leaves a strip of panel icons when a column is collapsed, which opens it at a panel (UX-13)", async () => {
-    const toggle = page.getByRole("button", { name: "Show or Hide Left Panels" });
-    await toggle.click();
+    await editor(page).togglePanels("Left");
     const strip = editor(page).leftStrip;
     // Its own button that opens it (#1412), then the panels' icons: Layers too, from the column's
     // lower pane (ADR 0011), and the Assistant (6.9c).

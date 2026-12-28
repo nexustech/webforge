@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { editor } from "./editor.js";
 import { fitFaults, fitOf, sizeWindow } from "./fits.js";
 import { reasonlessItems } from "./menu-reasons.js";
-import { closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
+import { chooseFromMenu, closeTitleBarMenus, openTitleBarMenu } from "./menus.js";
 import { expect, test } from "./test.js";
 
 // The editor's own menus in the title bar, on Windows and Linux; macOS uses the system's menu bar
@@ -15,7 +15,6 @@ let page: Page;
 
 test.beforeEach(async ({ app, page: window }) => {
   page = window;
-  // Wide enough for the menus' titles, which fold into one Menu button below 1280 px (#1166).
   await sizeWindow(app, page, { width: 1440, height: 900 });
 });
 
@@ -94,32 +93,23 @@ test("opens another menu clicked while the first is still closing (#689)", async
   await expect(file).toBeVisible();
 });
 
-test("gives the focus back to where it was as a dialog opened from a menu closes, folded too (#2385)", async ({
-  app,
-}) => {
-  const preview = page.getByRole("button", { name: "Preview", exact: true }).first();
-  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+for (const width of [1440, 960]) {
+  test(`gives the focus back to where it was as a dialog opened from a menu closes, ${width} px wide (#2385)`, async ({
+    app,
+  }) => {
+    await sizeWindow(app, page, { width, height: 600 });
+    const preview = page.getByRole("button", { name: "Preview", exact: true }).first();
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
 
-  await preview.focus();
-  await title("Site").click();
-  await page.getByRole("menuitem", { name: "Site Settings…" }).click();
-  await expect(settings).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
-  await expect(preview).toBeFocused();
-
-  // Folded into the Menu button, in the app's smallest window.
-  await sizeWindow(app, page, { width: 960, height: 600 });
-  await preview.focus();
-  await page.getByRole("menuitem", { name: "Menu", exact: true }).click();
-  await page.getByRole("menu").getByRole("menuitem", { name: "File", exact: true }).click();
-  // Its name has its shortcut after it.
-  await page.getByRole("menuitem", { name: /^Settings…/ }).click();
-  await expect(settings).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
-  await expect(preview).toBeFocused();
-});
+    await preview.focus();
+    await title("Site").click();
+    await page.getByRole("menuitem", { name: "Site Settings…" }).click();
+    await expect(settings).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeHidden();
+    await expect(preview).toBeFocused();
+  });
+}
 
 test("closes an open menu from its title, or a press outside it", async () => {
   const view = page.getByRole("menu", { name: "View" });
@@ -138,7 +128,7 @@ test("groups File, Edit and View to fit a 640 px window, and opens the history p
   app,
 }) => {
   // A little taller than the smallest window (MIN_WINDOW_SIZE, 600 px), which View and Edit fit
-  // from with 24 px rows (#1181), and wide enough for the menus' titles.
+  // from with 24 px rows (#1181).
   const { height: windowHeight } = await sizeWindow(app, page, { width: 1280, height: 640 });
 
   for (const name of ["File", "Edit", "View"]) {
@@ -308,68 +298,40 @@ test("shows View as the zoom fits.ts sets draws it: Reset Interface Zoom at 125%
   await closeTitleBarMenus(page);
 });
 
-test("is opened by the tests' helper while the window's resize folds or unfolds its titles (#3005)", async ({
+test("keeps a menu open under its button as the window is resized (UR-16, #3021)", async ({
   app,
 }) => {
-  for (const [from, to] of [
-    [960, 1440],
-    [1440, 960],
+  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
+  const mark = page.getByRole("banner").getByRole("button", { name: "Advanced", exact: true });
+  for (const [name, button] of [
+    ["View", title("View")],
+    ["Advanced", mark],
   ] as const) {
-    // At several moments: before the helper looks, and between its look and its click.
-    for (const after of [0, 5, 10, 20, 40]) {
-      await sizeWindow(app, page, { width: from, height: 600 });
-      await app.evaluate(
-        ({ BrowserWindow }, [width, ms]) => {
-          setTimeout(() => BrowserWindow.getAllWindows()[0]?.setContentSize(width, 600), ms);
-        },
-        [to, after] as const,
-      );
-      await openTitleBarMenu(page, "View");
-      await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(to);
-      await closeTitleBarMenus(page);
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    await button.click();
+    const menu = page.getByRole("menu", { name, exact: true });
+    for (const width of [960, 1440, 960]) {
+      await sizeWindow(app, page, { width, height: 600 });
+      await expect(menu, `${name}, ${width} px`).toHaveAttribute("data-state", "open");
+      await expect
+        .poll(async () => {
+          const [above, below] = await Promise.all([button.boundingBox(), menu.boundingBox()]);
+          if (above === null || below === null) return "not drawn";
+          const down = below.y - (above.y + above.height);
+          const across = below.x - above.x;
+          // Radix puts a menu bar's menu a few px either way of its title.
+          return down >= -2 && down <= 12 && Math.abs(across) <= 8 ? "under it" : { down, across };
+        }, `${name}, ${width} px`)
+        .toBe("under it");
     }
-  }
-});
-
-test("is opened by the tests' helper from its title while the folded Menu's own View shows too (#3011)", async ({
-  app,
-}) => {
-  await sizeWindow(app, page, { width: 1440, height: 600 });
-  // As the bar unfolds, for as long as the Menu button's menu takes to close: built in the page, so
-  // it's there for sure.
-  await page.evaluate(() => {
-    const menu = document.createElement("div");
-    menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "Menu");
-    menu.innerHTML = '<div role="menuitem">View</div>';
-    document.body.append(menu);
-  });
-  await openTitleBarMenu(page, "View");
-  await page.evaluate(() => document.querySelector('[role="menu"][aria-label="Menu"]')?.remove());
-  await closeTitleBarMenus(page);
-});
-
-test("closes an open menu as the window's resize folds or unfolds its title (#3011)", async ({
-  app,
-}) => {
-  const bar = page.getByRole("menubar", { name: "App menu" });
-  // Its Menu button goes as the bar unfolds, and View's title as it folds.
-  for (const [from, to, title] of [
-    [960, 1440, "Menu"],
-    [1440, 960, "View"],
-  ] as const) {
-    await sizeWindow(app, page, { width: from, height: 600 });
-    await bar.getByRole("menuitem", { name: title, exact: true }).click();
-    await expect(page.getByRole("menu", { name: title, exact: true })).toBeVisible();
-    await sizeWindow(app, page, { width: to, height: 600 });
-    await expect(page.getByRole("menu"), title).toHaveCount(0);
+    await closeTitleBarMenus(page);
   }
 });
 
 test("keeps Edit, with nothing selected, inside the smallest window at 125% and 150% text, scrolling to its last item (#2552)", async ({
   app,
 }) => {
-  // The issue's acceptance at these sizes: Edit, folded into the Menu button, sits inside the window
+  // The issue's acceptance at these sizes: Edit sits inside the window
   // and below the title bar, and its last item can be reached (#2552). Here it's capped at the title
   // bar's edge, a whole device pixel, so the rounding never shows: the check that fails without the
   // 1 px of room is dialog-fit's round at 1366 × 768 and 125%.
@@ -393,7 +355,7 @@ test("lists Edit in its groups, and the site's settings, theme and stylesheet un
   app,
 }) => {
   // As short as the smallest window (MIN_WINDOW_SIZE), where Edit, as View, is taller than the room
-  // below it by a row or two (#1181), and wide enough for the menus' titles.
+  // below it by a row or two (#1181).
   const { height: windowHeight } = await sizeWindow(app, page, { width: 1280, height: 600 });
 
   await title("Edit").click();
