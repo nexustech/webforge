@@ -52,7 +52,7 @@ export async function answerInMain(
 }
 
 /** Puts main's own handler of `channel` back, after {@link answerInMain}; nothing if it's there. */
-export function mainAnswersAgain(app: WebforgeApp, channel: string): Promise<void> {
+function mainAnswersAgain(app: WebforgeApp, channel: string): Promise<void> {
   return app.evaluate(({ ipcMain }, channel) => {
     type Handler = (...args: unknown[]) => unknown;
     const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })

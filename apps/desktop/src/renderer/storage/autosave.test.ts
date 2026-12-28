@@ -250,9 +250,11 @@ describe("createAutosave", () => {
       await autosave.flush();
       expect(autosave.status.getState()).toEqual({ status: "error", failure: reason });
 
+      // A blur, with nothing changed since: the same opening back after `no-site`, say.
       await autosave.flush();
 
       expect(commit).toHaveBeenCalledTimes(2);
+      expect(contentOf(commits[0]?.[0])).toMatchObject({ general: { name: "One" } });
       expect(autosave.status.getState()).toEqual({ status: "saved" });
     },
   );
