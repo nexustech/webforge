@@ -8,6 +8,12 @@ export const storage = {
     "Not saved: {appName} couldn't keep a copy of this site as the older version saved it. Freeing some space on the disk may help. {appName} will try again.",
   "storage.saveFailed.notOpen":
     "Your last changes weren't saved: another site was opened in its place. Open this site again to carry on.",
+  "storage.saveFailed.noSite":
+    "Your last changes weren't saved: this site is no longer open. Open it again to carry on.",
+  "storage.saveFailed.readOnly":
+    "Your changes aren't being saved: this site's file is read-only. Make a note of what you've changed, as it will be lost. Then close the site, allow changes to its file and open it again.",
+  "storage.saveFailed.invalid":
+    "One of your latest changes can't be saved, so nothing since it is either. Undo until this says Saved. If it happens again, report it from Help › Report a Problem.",
   "storage.recovery.title": "Site File Damaged",
   "storage.recovery.message": "This site file is damaged and can't be opened.",
   "storage.recovery.detail":

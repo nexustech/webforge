@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 import {
   changedDocuments,
@@ -514,6 +521,30 @@ describe("ProjectSession site documents", () => {
     await session.close();
     await session.open(path);
     expect(await session.readSite()).toEqual({ status: "ok", site });
+  });
+
+  it("says a write-protected file is read-only, and leaves it as it was (#2468)", async () => {
+    const path = join(dir, "site.wforge");
+    await session.create(path);
+    await session.commit(changedDocuments(undefined, site));
+    await session.close();
+    const before = readFileSync(path);
+    chmodSync(path, 0o444);
+    try {
+      expect(await session.open(path)).toMatchObject({ status: "opened" });
+      expect(await session.readSite()).toEqual({ status: "ok", site });
+      const next = { ...site, theme: { ...DEFAULT_THEME, preset: "cupcake" } };
+
+      expect(await session.commit(changedDocuments(site, next))).toEqual({
+        status: "failed",
+        reason: "read-only",
+      });
+      await session.close();
+      expect(readFileSync(path).equals(before)).toBe(true);
+    } finally {
+      // Or Windows can't delete the test's folder.
+      chmodSync(path, 0o644);
+    }
   });
 
   it("builds on the stored site when changes arrive before the editor read it", async () => {

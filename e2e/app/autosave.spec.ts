@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { chmodSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
@@ -454,6 +455,35 @@ test.describe("autosave", () => {
     expect(await search.boundingBox()).toEqual(before);
     await expect(search.getByRole("combobox")).toHaveValue("pre");
     await expect(search.getByRole("combobox")).toBeFocused();
+  });
+
+  test("says a write-protected site's changes aren't saved, and saves again once it can (#2468)", async ({
+    page: first,
+    relaunch,
+  }) => {
+    await expect(saveStatus(first)).toHaveText("Saved", UNTIL_SAVED);
+    // Protected while it's open, which stops nothing until it's opened again.
+    chmodSync(sitePath, 0o444);
+    try {
+      const { page } = await relaunch();
+      await typeIntoHeading(page, " today");
+      await expect(saveStatus(page)).toHaveAttribute("data-status", "error", UNTIL_SAVED);
+      await page
+        .getByRole("banner")
+        .getByRole("button", { name: "Not saved", exact: true })
+        .click();
+      await expect(page.getByRole("dialog", { name: "Not saved", exact: true })).toContainText(
+        "this site's file is read-only",
+      );
+    } finally {
+      // Before the clean-up too: Windows can't delete a write-protected file.
+      chmodSync(sitePath, 0o644);
+    }
+
+    const { page } = await relaunch();
+    await expect(canvas(page).locator("h1")).toHaveText(STARTER_HEADING);
+    await typeIntoHeading(page, " daily");
+    await expect(saveStatus(page)).toHaveText("Saved", UNTIL_SAVED);
   });
 
   test("Ctrl/Cmd+S saves now", async ({ app, page }, testInfo) => {

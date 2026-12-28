@@ -11,6 +11,7 @@ import { CheckIcon, CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
+import type { CommitFailure } from "../../shared/ipc/project.js";
 import type { SaveStatusFit } from "../shell/title-bar-fit.js";
 import type { AutosaveState } from "./autosave.js";
 
@@ -19,19 +20,17 @@ export type SaveStatusProps = SaveStatusFit & {
   readonly status: StoreApi<AutosaveState>;
 };
 
-/** What a failed save says, by why it failed. */
-function failedKey(failure: AutosaveState["failure"]) {
-  switch (failure) {
-    // The site's file couldn't be kept as an older version wrote it (#1525).
-    case "no-copy":
-      return "storage.saveFailed.noCopy";
-    // Another site replaced this one in the window: nothing will try again (#2447).
-    case "stale-session":
-      return "storage.saveFailed.notOpen";
-    default:
-      return "storage.saveFailed";
-  }
-}
+/** What a failed save says, by why it failed: only what autosave tries again says it will. */
+const FAILED_KEYS = {
+  unknown: "storage.saveFailed",
+  // The site's file couldn't be kept as an older version wrote it (#1525).
+  "no-copy": "storage.saveFailed.noCopy",
+  // Another site replaced this one in the window (#2447).
+  "stale-session": "storage.saveFailed.notOpen",
+  "no-site": "storage.saveFailed.noSite",
+  "read-only": "storage.saveFailed.readOnly",
+  invalid: "storage.saveFailed.invalid",
+} as const satisfies Record<CommitFailure, string>;
 
 /**
  * "Saved" or "Saving…" in the title bar (P2), instead of an unsaved-changes dot: a change waiting
@@ -57,7 +56,7 @@ export function SaveStatus({ status, words, onFailed }: SaveStatusProps) {
   return (
     <div role="status" data-status={current} className="flex items-center">
       {failed ? (
-        <SaveFailed message={t(failedKey(failure))} words={words} />
+        <SaveFailed message={t(FAILED_KEYS[failure ?? "unknown"])} words={words} />
       ) : (
         <SavedOrSaving saved={current === "saved"} words={words} />
       )}

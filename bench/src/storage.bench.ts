@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changedDocuments, type SiteDoc } from "@webforge/model";
+import { changedDocuments, type SiteDoc, validateSiteChanges } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { TEST_DIR_REMOVAL } from "@webforge/test-utils/vitest";
 import { describe, test } from "vitest";
@@ -40,5 +40,31 @@ describe(`autosave, a site of ${PAGES} large pages (§10)`, () => {
       store.close();
       rmSync(dir, TEST_DIR_REMOVAL);
     }
+  });
+
+  // Each pause in the typing while a change can't be saved (#2468): what main does before it
+  // answers, on its own thread.
+  test("refuse one changed page", async ({ bench }) => {
+    const site = largeSite();
+    const home = homeOf(site);
+    const [first, ...rest] = home.doc.content;
+    if (first === undefined) throw new Error("The home page has no section");
+    const broken: SiteDoc = {
+      ...site,
+      pages: {
+        ...site.pages,
+        [site.homePageId]: {
+          ...home,
+          // An emptied private note, which the schema refuses.
+          doc: {
+            ...home.doc,
+            content: [{ ...first, props: { ...first.props, note: "" } }, ...rest],
+          },
+        },
+      },
+    };
+    const changes = changedDocuments(site, broken);
+    if (validateSiteChanges(site, changes).success) throw new Error("The site wasn't refused");
+    await measure(bench, "autosave-refusal", () => validateSiteChanges(site, changes));
   });
 });

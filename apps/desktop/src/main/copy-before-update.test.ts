@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { chmodSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changedDocuments, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
@@ -57,6 +57,43 @@ describe("the copy kept from before an update, as the session saves (#1525)", ()
       expect(kept[0]).toMatch(/before-update-[0-9a-f]{12}-format-1-site-24\.wforge$/);
     } finally {
       await session.close();
+    }
+  });
+
+  it("saves a write-protected site once it's unprotected and opened again (#2468)", async () => {
+    const path = copyWforgeFixture(1, dir);
+    const original = readFileSync(path);
+    const backups = createBackups({ root: join(dir, "backups") });
+    const kept: string[] = [];
+    const session = sessionForTest(
+      {},
+      {
+        beforeFormatChange: (sitePath, info) => {
+          kept.push(backups.keepBeforeUpdate(sitePath, info.projectId, info).path);
+        },
+      },
+    );
+    /** Opens the site and changes its name, as autosave saves it. */
+    const openAndRename = async () => {
+      await session.open(path);
+      const read = await session.readSite();
+      if (read.status !== "ok") throw new Error("Not read");
+      return session.commit(renamed(read.site, "Rosa's"));
+    };
+    chmodSync(path, 0o444);
+    try {
+      expect(await openAndRename()).toEqual({ status: "failed", reason: "read-only" });
+      expect(statSync(kept[0] ?? "").mode & 0o200).toBe(0o200);
+      await session.close();
+      chmodSync(path, 0o644);
+
+      expect(await openAndRename()).toEqual({ status: "saved" });
+
+      expect(kept[1]).toBe(kept[0]);
+      expect(readFileSync(kept[0] ?? "").equals(original)).toBe(true);
+    } finally {
+      await session.close();
+      chmodSync(path, 0o644);
     }
   });
 
