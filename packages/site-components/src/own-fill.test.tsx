@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "./component-def.js";
-import { OWN_FILLED_MAX } from "./own-cleaned.js";
+import { nothingIn, OWN_FILLED_MAX } from "./own-cleaned.js";
 import { filledDrawing } from "./own-drawing.js";
 import { fillClasses } from "./own-fill.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
@@ -359,7 +359,10 @@ describe("the places in a list's items (#2942)", () => {
       ["img", "bio"],
     ]) {
       const html = `<${tag} data-wf-field="members/a/${field}">${tag === "div" ? "</div>" : ""}`;
-      expect(team(html, [{ id: "a", ...rosa }]), `${tag} ${field}`).toBe("empty");
+      const members = [{ id: "a", ...rosa }];
+      expect(team(html, members), `${tag} ${field}`).toBe("empty");
+      // What a build and Site Check go by, without putting anything in.
+      expect(nothingIn(html, TEAM as never, { members }), `${tag} ${field}`).toBe("empty");
     }
   });
 
