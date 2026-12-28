@@ -151,7 +151,10 @@ describe("the Testimonials section", () => {
     if (def === undefined) throw new Error("No Testimonials");
     const { behaviours } = def;
     if (typeof behaviours !== "function") throw new Error("Not by its values");
-    const layouts = Object.keys(def.variantHides ?? {});
+    const { variant: layout } = def.fields;
+    if (layout?.kind !== "select") throw new Error("No layouts");
+    // From the setting, as `variantHides` leaves out a layout that hides nothing.
+    const layouts = layout.options.map(({ value }) => value);
     expect(layouts.filter((variant) => behaviours({ variant }).length > 0)).toEqual(["single"]);
     expect(layouts.filter((variant) => !def.variantHides?.[variant]?.includes("dots"))).toEqual([
       "single",

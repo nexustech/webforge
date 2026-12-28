@@ -782,6 +782,17 @@ describe("themeCss (2.1)", () => {
     expect(rules.split("\n}")[0]).not.toMatch(/(?:gap|margin)[\w-]*:[^;]*rem/);
   });
 
+  it("counts a wall's testimonials on the site, and Puck's wrappers only when asked (#1601)", () => {
+    const wrapper = "[data-wrapper]";
+    const wall = (css: string) => css.split("@utility wf-wall {")[1]?.split("\n}")[0] ?? "";
+    const site = wall(themeCss(DEFAULT_THEME));
+    const canvas = wall(themeCss(DEFAULT_THEME, { shownCards: [wrapper] }));
+
+    expect(site).toContain("&:has(> :nth-child(5 of .site-testimonial)) { columns: 3; }");
+    expect(canvas).toContain(site.trimEnd());
+    expect(canvas).toContain(`&:has(> :nth-child(5 of ${wrapper})) { columns: 3; }`);
+  });
+
   it("gives a card in a Reversed section the page's own palette, whole and alone (#1592)", () => {
     /** What the block opened by `opener` declares. */
     const block = (css: string, opener: string) => {
