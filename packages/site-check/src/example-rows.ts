@@ -16,7 +16,7 @@ const NAMED_MAX = 10;
 const CHOICES_MAX = 5;
 
 /** A marked text in a list's item: where it is, and what it says without its formatting. */
-export type MarkedInItem = {
+type MarkedInItem = {
   readonly placed: PlacedValue & { readonly item: NonNullable<PlacedValue["item"]> };
   readonly plain: string;
 };

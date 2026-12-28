@@ -53,8 +53,7 @@ const KNOWN = new WeakMap<SiteDoc, ReadonlySet<string>>();
 /**
  * Marks the fields of `node`, a draft of `component`, that a command wrote with `values` and that
  * hold an example (#1228, WN-3): each rating (#1532) and the text beside one ("from 312 reviews"),
- * which always are, and of the other texts, each
- * one the app `flagged`, each whose text holds a detail shaped like a fact that appears nowhere in
+ * which always are, and of the other texts, each one the app `flagged`, each whose text holds a detail shaped like a fact that appears nowhere in
  * `known`, and every field of a testimonial, which is always an example. A text written without
  * one is the app's own, and loses a mark it had, as a rating taken off does. Any other field is
  * left as it is.

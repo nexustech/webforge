@@ -1,4 +1,4 @@
-import { Button, type FieldRenderer, type FieldRendererProps } from "@webforge/editor-ui";
+import { Button, CutText, type FieldRenderer, type FieldRendererProps } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { linkValue } from "@webforge/site-components";
@@ -56,8 +56,8 @@ function LinkField({
     <div className="grid gap-1.5">
       <div className="flex min-w-0 items-center gap-1.5 text-sm">
         <LinkIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span id={id} className="truncate">
-          {summary}
+        <span id={id} className="flex min-w-0">
+          <CutText text={summary} className="min-w-0" />
         </span>
       </div>
       {/* Wraps, so the two buttons never widen the panel (#1007). */}

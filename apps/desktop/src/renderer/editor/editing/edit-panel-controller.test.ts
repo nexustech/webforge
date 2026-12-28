@@ -2,6 +2,7 @@ import type { PageDoc } from "@webforge/model";
 import { teamComponent, testComponent, testNode, testSite } from "@webforge/model/testing";
 import {
   ICON_NAMES,
+  LIST_ITEMS_MAX,
   MAX_TEXT_LENGTH,
   OPTIONAL_TEXT_FIELDS,
   siteLibrary,
@@ -335,6 +336,32 @@ describe("the switch for a section's text under its title (#2966)", () => {
 });
 
 describe("a list in a site's own component (#2942)", () => {
+  it("takes no item past as many as are drawn", () => {
+    const team = teamComponent();
+    const site = starterSite();
+    site.components[team.id] = team;
+    const members = Array.from({ length: LIST_ITEMS_MAX - 1 }, (_, index) => ({ id: `m${index}` }));
+    site.pages[site.homePageId]?.doc.content.push(testNode(team.type, "team", { members }));
+    const session = sessionWith(site);
+    session.select("team");
+    const controller = createEditPanelController(session, () => undefined);
+    const stored = () => currentPage(session)?.doc.content.at(-1)?.props.members;
+    controller.change("members", { type: "add" });
+    expect(stored()).toHaveLength(LIST_ITEMS_MAX);
+    controller.change("members", { type: "add" });
+    expect(stored()).toHaveLength(LIST_ITEMS_MAX);
+  });
+
+  it("is the only kind with a limit: an FAQ takes a question past it", () => {
+    const items = Array.from({ length: LIST_ITEMS_MAX }, (_, index) =>
+      testNode("FaqItem", `q${index}`),
+    );
+    const session = sessionWith(testSite([testNode("Faq", "faq", { items })]));
+    session.select("faq");
+    createEditPanelController(session, () => undefined).change("items", { type: "add" });
+    expect(currentPage(session)?.doc.content[0]?.props.items).toHaveLength(LIST_ITEMS_MAX + 1);
+  });
+
   it("isn't pasted with its option group", () => {
     const team = teamComponent();
     const site = starterSite();

@@ -16,8 +16,8 @@ import type { ThemeColorPreview } from "./theme-color/ThemeColorField.js";
 
 /**
  * The Edit panel's renderers the app draws itself (R11, 2.20 B5), one per kind, each from its
- * folder (`fields/<kind>/`): images, links, icons, and colours and lists its way. The Edit panel has its own
- * for the other kinds; `FIELD_KINDS` (field-kinds.ts) says which kind each field is drawn by.
+ * folder (`fields/<kind>/`): images, links, icons, and colours and lists its way. The
+ * Edit panel has its own for the other kinds; `FIELD_KINDS` (field-kinds.ts) says which kind each field is drawn by.
  */
 export function fieldRenderers(context: FieldRendererContext): FieldRenderers {
   return {

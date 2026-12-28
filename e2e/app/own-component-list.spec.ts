@@ -9,19 +9,21 @@ import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
 import { addShopPicture } from "./shop-front.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
-import { expect, test } from "./test.js";
+import { expect, type SiteFile, test } from "./test.js";
 
 // The items of a list of the site's own component (#2942): each one's picture, link and rich text
 // is edited in its row in the Edit panel, drawn on the canvas, and in the website.
 
-const STORED = teamComponent();
+const STORED = teamComponent({ name: "", bio: "" });
+const DESCRIPTOR = { ...STORED.descriptor, defaults: { members: [] } };
 /** Its source says of itself what the site keeps of it, or main doesn't draw it. */
 const TEAM = {
   ...STORED,
+  descriptor: DESCRIPTOR,
   source: `
 import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
 export default defineCustomComponent({
-  ...${JSON.stringify(STORED.descriptor)},
+  ...${JSON.stringify(DESCRIPTOR)},
   render: ({ members }) => (
     <ul className="grid gap-4 p-24">
       {members.map((member) => (
@@ -38,23 +40,25 @@ export default defineCustomComponent({
 `,
 };
 
-test.use({
-  siteFile: {
-    name: "Rosa's Bakery",
-    build: (site, store) => {
-      addShopPicture(site, store);
-      site.components[TEAM.id] = TEAM;
-      site.pages[site.homePageId]?.doc.content.unshift(
-        testNode(TEAM.type, "team", {
-          members: [
-            { id: "rosa", name: "Rosa", bio: "<p>Up at four</p>" },
-            { id: "tom", name: "Tom", bio: "<p>Makes the cakes</p>" },
-          ],
-        }),
-      );
-    },
+/** A site with the list on its Home page, and `more` on its element: marks on its texts, say. */
+const siteWith = (more: Readonly<Record<string, unknown>> = {}): SiteFile => ({
+  name: "Rosa's Bakery",
+  build: (site, store) => {
+    addShopPicture(site, store);
+    site.components[TEAM.id] = TEAM;
+    site.pages[site.homePageId]?.doc.content.unshift(
+      testNode(TEAM.type, "team", {
+        members: [
+          { id: "rosa", name: "Rosa", bio: "<p>Up at four</p>" },
+          { id: "tom", name: "Tom", bio: "<p>Makes cakes from £45</p>" },
+        ],
+        ...more,
+      }),
+    );
   },
 });
+
+test.use({ siteFile: siteWith() });
 
 test("an item's picture, link and words are edited in its row, undone, saved and exported", async ({
   page,
@@ -163,4 +167,21 @@ test("an open row fits the Edit panel at its narrowest, at every size of window 
       await expect(last, at).toBeInViewport({ ratio: 1 });
     }
   }
+});
+
+test.describe("a made-up detail in an item", () => {
+  test.use({ siteFile: siteWith({ examples: { "members.tom.bio": true } }) });
+
+  test("is found by Site Check, which opens its row, and is confirmed there", async ({ page }) => {
+    const { drawer, right } = editor(page);
+    await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+    const examples = drawer.locator('[data-rule="sampleDetails"]');
+    await expect(examples).toContainText("£45 looks like an example");
+    await examples.getByRole("button", { name: /^Show Member “Tom” in Team cards on / }).click();
+    await expect(right.getByRole("textbox", { name: "Bio" })).toHaveText("Makes cakes from £45");
+    await expect(right.getByLabel("Name")).toHaveValue("Tom");
+
+    await examples.getByRole("button", { name: /^This is correct/i }).click();
+    await expect(drawer.getByText("£45 looks like an example")).toHaveCount(0);
+  });
 });

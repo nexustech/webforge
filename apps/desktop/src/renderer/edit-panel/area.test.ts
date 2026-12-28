@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
-import { OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
+import { createStore } from "zustand/vanilla";
+import { ItemToShow, OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
 import { editorContextForTest } from "../testing/editor-context.js";
 import { ownDrawingsForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
@@ -16,6 +17,7 @@ describe("editPanelArea (#668)", () => {
         [SiteWide, registries.siteWide],
         [OwnThemes, ownThemesForTest()],
         [OwnDrawings, ownDrawingsForTest(sessionWith())],
+        [ItemToShow, createStore(() => ({}))],
       ),
     });
 

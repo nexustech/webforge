@@ -224,8 +224,8 @@ export function applyListChange(items: unknown[], change: ListChange, list: Edit
 /**
  * The undo label for a change to a list's item (D2): "Added Question", "Moved Testimonial",
  * "Deleted Question", or for an item's field "Edited Testimonial quote", "Changed Testimonial
- * rating", "Changed Member photo alt text". `textLabel` names an element's text edit as the canvas does, and
- * `before` is the field's value before an edit.
+ * rating", "Changed Member photo alt text". `textLabel` names an element's text edit as the canvas
+ * does, and `before` is the field's value before an edit.
  */
 export function listChangeLabel(
   change: ListChange,

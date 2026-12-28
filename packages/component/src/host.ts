@@ -19,8 +19,8 @@ type ReadComponent = {
   /**
    * Draws it with `values`. It takes for granted that main took the descriptor, and that they're
    * its fields' own, one for each, that each field allows: main makes them so before they're sent.
-   * Rich text, a picture and a link, in a list's item too, come as whether there is one, and that's all a component learns
-   * of them: they're put in after the draw (ADR 0028 point 7).
+   * Rich text, a picture and a link, in a list's item too, come as whether there is one, and that's
+   * all a component learns of them: they're put in after the draw (ADR 0028 point 7).
    * `render` is called as a React component, so hooks work.
    */
   readonly draw: (values: Named) => ReactElement;
