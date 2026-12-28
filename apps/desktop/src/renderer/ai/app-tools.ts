@@ -73,7 +73,7 @@ const STRING_FACTS: Readonly<Record<string, (value: string) => boolean>> = {
   on: oneOf("gradient"),
   // An outside file's kind, and why a form can't send.
   kind: oneOf("script", "style", "font", "image", "media", "frame", "other"),
-  form: oneOf("service", "newsletter"),
+  form: oneOf("service", "signup"),
   reason: oneOf(...FORM_UNSET),
   // Why an item is left out of the website (#2937), as `LeftOutReason` has it.
   leftOut: oneOf("unknown", "empty", ...OWN_DRAWING_PROBLEMS),

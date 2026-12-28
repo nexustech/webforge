@@ -1,14 +1,24 @@
+import { optionsOf, t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
 import type { ReactNode } from "react";
 import { IconButton } from "./icon-button.js";
 import { PauseButton } from "./pause-button.js";
+import type { FieldDef } from "./schema.js";
 import { StrokeIcon } from "./stroke-icon.js";
 
 const PREVIOUS_ICON = "m15 18-6-6 6-6";
 const NEXT_ICON = "m9 18 6-6-6-6";
 
 /** Where a carousel's dots can go (#1543): none, in the arrows' row, or in a row under the strip. */
-export const CAROUSEL_DOTS = ["none", "above", "under"] as const;
+const CAROUSEL_DOTS = ["none", "above", "under"] as const;
+
+/** The *Dots* setting of anything drawn with {@link carouselFrame}: a Carousel's, and Testimonials' (#1597). */
+export const CAROUSEL_DOTS_FIELD = {
+  kind: "select",
+  label: t("field.carouselDots"),
+  help: t("field.carouselDots.help"),
+  options: optionsOf("field.carouselDots.", CAROUSEL_DOTS),
+} as const satisfies FieldDef;
 
 /** How one slide can give way to the next (#1543): the strip slides, or the slides fade. */
 export const CAROUSEL_CHANGES = ["slide", "fade"] as const;

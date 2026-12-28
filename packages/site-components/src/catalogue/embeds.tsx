@@ -22,15 +22,12 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
+import { plainText } from "../plain-text.js";
 import type { ElementHint, RenderContext } from "../schema.js";
 import { SectionHeader } from "../typography.js";
 
 const EMBED_LAYOUTS = ["stacked", "split"] as const;
 const layoutVariants = optionsOf("field.embedLayout.", EMBED_LAYOUTS);
-
-/** `value` as text, if it is some: what a plain text field holds in the export. */
-const plainText = (value: unknown) =>
-  typeof value === "string" && value.trim() !== "" ? value : undefined;
 
 /**
  * A section's title and text, and its embed: above it, centred (`stacked`), or beside it on wide

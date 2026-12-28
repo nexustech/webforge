@@ -10,7 +10,7 @@ import {
   siteFactKeys,
   TESTIMONIAL_EXAMPLE,
 } from "@webforge/model";
-import type { CatalogueField } from "@webforge/site-components/catalogue-data";
+import { type CatalogueComponent, ratingOf } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 
 /**
@@ -46,14 +46,17 @@ export function knownFacts(site: SiteDoc): () => ReadonlySet<string> {
 const KNOWN = new WeakMap<SiteDoc, ReadonlySet<string>>();
 
 /**
- * Marks the text fields of `node`, a draft, that a command wrote with `values` (#1228, WN-3): each
+ * Marks the fields of `node`, a draft of `component`, that a command wrote with `values` and that
+ * hold an example (#1228, WN-3): each rating (#1532) and the text beside one ("from 312 reviews"),
+ * which always are, and of the other texts, each
  * one the app `flagged`, each whose text holds a detail shaped like a fact that appears nowhere in
  * `known`, and every field of a testimonial, which is always an example. A text written without
- * one is the app's own, and loses a mark it had. Fields that aren't text are left as they are.
+ * one is the app's own, and loses a mark it had, as a rating taken off does. Any other field is
+ * left as it is.
  */
 export function markWritten(
   node: NodeDoc,
-  fields: Readonly<Record<string, CatalogueField>>,
+  component: Pick<CatalogueComponent, "fields" | "ratings">,
   values: Readonly<Record<string, unknown>>,
   flagged: readonly string[] | undefined,
   known: () => ReadonlySet<string>,
@@ -61,7 +64,16 @@ export function markWritten(
   const flags = new Set(flagged);
   const marked: string[] = [];
   for (const [name, value] of Object.entries(values)) {
-    const kind = fields[name]?.kind;
+    if (component.ratings?.includes(name) === true) {
+      const given =
+        component.fields[name]?.kind === "text"
+          ? typeof value === "string" && value.trim() !== ""
+          : ratingOf(value) !== undefined;
+      if (given) marked.push(name);
+      else clearExample(node.props, name);
+      continue;
+    }
+    const kind = component.fields[name]?.kind;
     if ((kind !== "text" && kind !== "richtext") || typeof value !== "string") continue;
     const details = flags.has(name) ? [] : factDetailsIn(plainText(value));
     const made = flags.has(name) || details.some(({ key }) => !known().has(key));

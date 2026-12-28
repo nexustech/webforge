@@ -16,6 +16,7 @@ import { FIXTURE_SITE } from "./fixture.js";
 import { HERO_HEIGHT_SITE } from "./hero-height.js";
 import { HERO_IMAGE_FIT_SITE } from "./hero-image-fit.js";
 import { HERO_OVERLAY_SITE } from "./hero-overlay.js";
+import { HERO_SIGN_UP_SITE } from "./hero-sign-up.js";
 import { HIDING_HEADER_SITE } from "./hiding-header.js";
 import { JOINED_SITE } from "./joined.js";
 import { LOGO_ON_DARK_SITE } from "./logo-on-dark.js";
@@ -26,6 +27,7 @@ import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
 import { PRICING_SITE } from "./pricing.js";
 import type { FixtureSite } from "./site.js";
 import { TEMPLATES_SITE } from "./templates.js";
+import { TESTIMONIALS_SITE } from "./testimonials.js";
 
 /**
  * Every fixture site, in the order `export.setup.ts` exports them (#1983). A new one is a module of
@@ -38,6 +40,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   JOINED_SITE,
   LOGO_ON_DARK_SITE,
   HERO_OVERLAY_SITE,
+  HERO_SIGN_UP_SITE,
   BOX_TEXT_SITE,
   ...BOX_TEXT_THEMED_SITES,
   ...GROUND_SITES,
@@ -56,5 +59,6 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   CONTACT_BUTTONS_SITE,
   BLOG_SITE,
   OWN_COMPONENT_SITE,
+  TESTIMONIALS_SITE,
   TEMPLATES_SITE,
 ];

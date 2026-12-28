@@ -33,6 +33,10 @@ export const forms = {
   "field.emailFieldName": "Email field's name",
   "field.emailFieldName.help":
     "What your newsletter service calls the email address, such as EMAIL. Leave it as email if unsure.",
+  // The line under a sign-up's button (#1638): empty until the owner writes it.
+  "field.consent": "Consent line",
+  "field.consent.help":
+    "Shown under the button. Say what you'll send, how often, and how to stop it, such as One email a month. Unsubscribe at any time.",
   "field.formLayout.stacked": "Text above",
   "field.formLayout.split": "Text beside",
   "starter.contactFormTitle": "Get in touch",

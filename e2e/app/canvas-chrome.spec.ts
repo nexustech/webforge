@@ -10,12 +10,12 @@ import {
   SELECTED_OUTLINE,
 } from "@webforge/engine/puck-dom";
 import { UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
+import { colourDistance, screenColours } from "../screen-colour.js";
 import { clickOnCanvas, scrollCanvas, settledFit } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { editor } from "./editor.js";
 import { openBothColumns, sizeWindow } from "./fits.js";
-import { colourDistance, screenColours } from "./screen-colour.js";
 import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
 import { clickSettled, settled } from "./settled.js";
 import { expect, test } from "./test.js";

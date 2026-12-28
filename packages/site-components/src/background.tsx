@@ -190,22 +190,20 @@ export function sectionTextColour(
 /**
  * The text a section's frame or its picture gives what's in it, and what that's on (#2979): `text`
  * is {@link sectionTextColour}'s, `ground` the theme colour its frame fills it with, and `covered`
- * whether a picture's overlay is behind its text (`coversBackground`).
+ * whether a picture's overlay is behind its text (`coversBackground`), whose colour it then takes
+ * without one of its own: a Hero's picture set in from the edges (#1637).
  */
 export const sectionTextOn = (
   text: string | undefined,
   ground: string | undefined,
   covered: boolean,
   values: BackgroundValues,
-): TextOn => ({
-  text: text ?? "base-content",
-  ...(covered
-    ? {
-        on: overlayOf(values).color === "neutral" ? "neutral" : "base-100",
-        by: "picture",
-      }
-    : { on: ground ?? "base-100", by: "frame" }),
-});
+): TextOn => {
+  if (!covered) return { text: text ?? "base-content", on: ground ?? "base-100", by: "frame" };
+  return overlayOf(values).color === "neutral"
+    ? { text: text ?? "neutral-content", on: "neutral", by: "picture" }
+    : { text: text ?? "base-content", on: "base-100", by: "picture" };
+};
 
 /**
  * The background image and its overlay, behind the section's content (2.26): a responsive

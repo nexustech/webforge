@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Elements
@@ -49,7 +49,7 @@ An image from [Media](media.md).
 
 Slides that visitors move through, one at a time.
 
-- **Layouts:** _Images_, _Testimonials_ or _Logos_. Each **Slide** has an image, a text and a name. In _Images_, each image is as wide as the carousel and cut to a wide shape, around its focal point: in a section whose content width is _Full_, that's nearly the whole window.
+- **Layouts:** _Images_, _Testimonials_ or _Logos_. Each **Slide** has an image, a text and a name, and in _Testimonials_ a **Rating** too, shown as stars. In _Images_, each image is as wide as the carousel and cut to a wide shape, around its focal point: in a section whose content width is _Full_, that's nearly the whole window.
 - **Dots:** _Off_, _Above_ the slides (beside the arrows) or _Under_ them. They show visitors where they are, and a click on one goes there. Each stands for one slide; in _Logos_, for the logos in view together. In a section whose content width is _Full_, dots under the slides can start off the bottom of the screen, so _Above_ is the safer choice there.
 - **Change by:** _Sliding_, or _Fading_ from one slide into the next in the same place. For visitors whose device asks for less motion, the slide changes at once. _Logos_ always slide.
 - **Play automatically**, with **Next slide after** _5_, _7_ or _10 seconds_. The slides pause while a visitor points at or moves into them. They never play by themselves for visitors whose device asks for less motion.

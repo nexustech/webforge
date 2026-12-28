@@ -185,6 +185,18 @@ describe("the window's own AI tools (4.9)", () => {
     expect(rules(true)).not.toContain("forms");
   });
 
+  it("says why a form can't send, and whether its address is its own (#1637)", () => {
+    const site = starterSite();
+    site.pages[site.homePageId]?.doc.content.push(
+      testNode("ContactForm", "c"),
+      testNode("Hero", "h", { under: "signup" }),
+    );
+    const said = JSON.stringify(setUp(site).tools.runSiteCheck());
+
+    expect(said).toContain('{"reason":"noService","form":"service"}');
+    expect(said).toContain('{"reason":"noAddress","form":"signup"}');
+  });
+
   it("checks with the site's own list of components (#2158)", () => {
     const site = starterSite();
     site.pages[site.homePageId]?.doc.content.push({

@@ -33,6 +33,7 @@ const KNOWN_BOXES = [
   ".site-contact-form input.input",
   ".site-contact-form textarea.textarea",
   ".site-form select.select",
+  ".site-hero input.input",
   ".modal-box",
 ] as const;
 

@@ -1,6 +1,12 @@
 import { THEME_ANIMATIONS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { AI_TOOLS, DESIGN_GUIDANCE, toMcpTool, UNTRUSTED_SITE_TEXT } from "./ai-tools.js";
+import {
+  AI_TOOLS,
+  DESIGN_GUIDANCE,
+  EXAMPLES_RULE,
+  toMcpTool,
+  UNTRUSTED_SITE_TEXT,
+} from "./ai-tools.js";
 import { COMMANDS } from "./commands.js";
 import { QUERIES } from "./queries.js";
 
@@ -52,6 +58,13 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
     // And the brief's query and command, as the tools have them (AS-1, 5.54).
     expect(Object.keys(QUERIES)).toContain("outline");
     expect(Object.keys(COMMANDS)).toContain("updateSettings");
+  });
+});
+
+describe("the rule on examples every AI is given (WN-3)", () => {
+  it("has it give no rating it wasn't told, and flag a testimonial it writes (#1532)", () => {
+    expect(EXAMPLES_RULE).toContain("A testimonial you write is always an example: flag it.");
+    expect(EXAMPLES_RULE).toContain("Give a star rating only if you were told it.");
   });
 });
 

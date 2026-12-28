@@ -53,6 +53,8 @@
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{,hover:}text-{base,primary,secondary,accent,neutral,info,success,warning,error}-content!");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{,hover:}wf-links-as-text");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{hover:text-inherit!,text-inherit,opacity-80,text-error,bg-base-100,[--btn-rest-fg:currentColor]}");
+/* The gap between a Hero's text and an image that fills its half (#1587), which hero.tsx builds. */
+@source inline("md:pr-[40px]");
 /*
  * A button and a mark on such a Background (#2979), which on-ground.ts builds from it. The test above
  * checks these too.
@@ -69,6 +71,6 @@
  */
 @source inline("{wf-card-turns,wf-turned-card}");
 /* And a card in the page's palette, text with ticks and a row for one plan (#1589, #1592). */
-@source inline("{wf-page-palette,wf-ticks,wf-one-plan}");
+@source inline("{wf-page-palette,wf-ticks,wf-one-plan,wf-wall}");
 /* And rows whose pictures take turns on each side (#1635). */
 @source inline("{wf-picture-rows,wf-picture-rows-right,wf-picture-row,wf-picture-place}");

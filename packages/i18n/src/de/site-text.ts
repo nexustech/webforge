@@ -94,4 +94,6 @@ export const de = {
   "siteText.postTags": "Schlagwörter",
   "siteText.shareButtons": "Diesen Beitrag teilen",
   "siteText.shareEmail": "E-Mail",
+  "siteText.rated": "Mit {rating} von 5 bewertet",
+  "siteText.testimonials": "Kundenstimmen",
 } as const satisfies SiteTextCatalogue;

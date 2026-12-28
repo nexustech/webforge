@@ -52,6 +52,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   24: themeAnimations,
   25: siteComponents,
   26: featureRows,
+  27: testimonialLayouts,
 };
 
 /**
@@ -80,6 +81,14 @@ function siteComponents(site: RawSite): RawSite {
  */
 function featureRows(site: RawSite): RawSite {
   return { ...site, formatVersion: 27 };
+}
+
+/**
+ * Format 27 → 28 (#1597, #1601): Testimonials gains two layouts, *One at a time* and *Wall*. No
+ * older site has them, so nothing changes but the version, as for Features' rows.
+ */
+function testimonialLayouts(site: RawSite): RawSite {
+  return { ...site, formatVersion: 28 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

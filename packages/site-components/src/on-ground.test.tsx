@@ -287,6 +287,11 @@ describe("a Call to action's banner", () => {
     ]);
   });
 
+  it("does with a note under its button too (#1585)", () => {
+    expect(banner({ buttonNote: "Open every day" })).toEqual([]);
+    expect(banner({ buttonNote: "Open every day", ...BRAND })).toEqual(ON_BRAND);
+  });
+
   it("has no such band in Reversed colours", () => {
     expect(banner({ colors: "inverse" })).toEqual([]);
     expect(banner({ colors: "inverse", ...NEUTRAL_PICTURE })[0]).toBe(ON_GROUND_CLASS);
@@ -418,6 +423,22 @@ describe("a Hero's buttons over its own picture", () => {
       }
     },
   );
+
+  it.each(["neutral", "base"])(
+    "keep them in its sign-up's too, over the %s overlay (#1637)",
+    (overlayColor) => {
+      const signUp = { under: "signup", overlayColor };
+      for (const around of [{}, BRAND]) {
+        expect(
+          ground(drawn([node("Hero", { variant: "background", ...signUp, ...around })])),
+        ).toEqual([]);
+      }
+      // Beside its picture, it's on the Background.
+      expect(ground(drawn([node("Hero", { variant: "split", ...signUp, ...BRAND })]))).toEqual(
+        ON_BRAND,
+      );
+    },
+  );
 });
 
 describe("a Button with a colour of its own when hovered", () => {
@@ -477,6 +498,7 @@ describe("every component with a button or a mark", () => {
     "Pricing",
     "ShareButtons",
     "Steps",
+    "Testimonials",
   ];
 
   const placed = Object.entries(siteLibrary.components).filter(
@@ -517,7 +539,12 @@ describe("every component with a button or a mark", () => {
       if (!found.includes(type)) found.push(type);
       const what = each.outerHTML.slice(0, 200);
       if (isButton) expect([...each.classList], what).toContain(ON_GROUND_CLASS);
-      const brand = [...each.classList].filter(
+      // A mark can have its colour from what it's in, as a rating's stars do.
+      const classes: string[] = [];
+      for (let at: typeof each | null = each; at !== null && at !== box; at = at.parentElement) {
+        classes.push(...at.classList);
+      }
+      const brand = classes.filter(
         (name) => !name.startsWith("print:") && /text-primary$|bg-primary$|--wf-tick/.test(name),
       );
       expect(brand, what).toEqual([]);

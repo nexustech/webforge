@@ -339,6 +339,7 @@ export const site = {
   "site.settings.labelPlace.menu": "Header and Footer",
   "site.settings.labelPlace.moved": "Moved pages",
   "site.settings.labelPlace.pictures": "Images and galleries",
+  "site.settings.labelPlace.testimonials": "Testimonials",
   "site.settings.error.labelEmpty":
     "Type your wording, or remove this label to keep the standard one.",
   "site.settings.error.labelTwice": "This label is changed above already. Remove one of them.",

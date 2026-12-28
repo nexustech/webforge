@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Sections
@@ -33,9 +33,12 @@ Many sections hold a list of items, such as a Gallery's images or an FAQ's quest
 The large opening section of a page: a title, a short text, a button and an image.
 
 - **Layouts:** _Image beside the text_, _Centred, image below_, _Image behind the text_, _Text only_.
+- **Line above the title:** a few words, small, over the title: who you are or why to trust you, such as _Family bakery since 1982_. It takes the theme's accent font and main colour, or the text's colour over an image, and shows in capitals in a theme whose titles do. Left empty, it isn't shown.
+- **Under the text:** _Buttons_ or _Email sign-up_. _Email sign-up_ puts an email box and a button there instead, for a waiting list or a newsletter. It works as the [Newsletter signup](#newsletter-signup) section does, with the same **Form address**, **Email field's name**, **Ask for a name** and **Consent line**, and its own **Button text**. Your buttons and their note are kept for when you change back.
 - **Alignment:** _Centre_ or _Left_, for the title, text and buttons. _Centre_ puts them in the middle of the section, or beside the image, in the middle of their half. _Left_ lines them up on the left: in _Image behind the text_ and _Text only_, at the left of the section's content, at either **Text width**; beside the image, on the left of their half. _Centred, image below_ is always centred, so it doesn't offer it.
 - **Height:** _Fits its content_, _Tall_ or _Whole screen_. _Tall_ is most of the window's height; _Whole screen_ fills the window, below the Header when the Header has its own band, or with the Header on it when its **Background** is _The first section's_. An **Announcement bar** above the Header keeps its own room, and the Hero grows to fill it when a visitor closes the bar or after its last day. A Hero is never shorter than its content: on a small screen it grows to show all of it. The title, text and buttons stay in the middle, or at the bottom of the image if you choose.
 - **Second button text** and **Second button link:** a second button beside the first, such as _Book a table_ beside _See the menu_. It shows once it has text, outlined so the first stands out, and on a phone it moves under the first when there isn't room. Over an image it takes the text's colour. If your theme already outlines its buttons, the second is shown as a link instead, so the two never look alike. {appName} reminds you in Site Check if it has text but no link.
+- **Note under the buttons:** one short line in small text, such as _We reply within a day_. Left empty, it isn't shown.
 - **Image fit**, once the Hero has an image: how the image sits in its layout. When it's cropped to fit, its [focal point](media.md) stays in view.
   - In _Image beside the text_: _Its own shape_, set beside the text, or _Fills its half_, from the middle of the section to the edge of the window and from top to bottom. On a phone it's above the text, as wide as the screen.
   - In _Image behind the text_: _Edge to edge_, filling the section, or _Inset_, a card with rounded corners and a margin round it. The margin is the page's colour, or the section's own background if you give it one.
@@ -55,7 +58,7 @@ Text beside an image. **Layouts:** _Image on the right_ or _Image on the left_.
 
 ## Call to action
 
-Asks visitors to do one thing, with a title, a short text and a button. **Layouts:** _Banner_, centred in the theme's dark colour (or in the reversed colours when its _Colours_ are _Reversed_), or _Button beside the text_.
+Asks visitors to do one thing, with a title, a short text and a button. **Layouts:** _Banner_, centred in the theme's dark colour (or in the reversed colours when its _Colours_ are _Reversed_), or _Button beside the text_. **Note under the buttons** adds one short line in small text under the button, such as _We reply within a day_.
 
 ## Features
 
@@ -83,8 +86,14 @@ A set of images, each with an optional caption.
 
 ## Testimonials
 
-What your customers say: a quote, their name, who they are and an optional image. **Layouts:** _Cards_, _Large quotes_ or _Image beside each quote_.
+What your customers say: a quote, their name, who they are, an optional image and an optional rating.
 
+- **Layouts:** _Cards_, _Large quotes_, _Image beside each quote_, _One at a time_ or _Wall_.
+- **One at a time** shows each testimonial as large as a page's main quote, with arrows and dots to move to the next. On a phone, visitors swipe. It never moves by itself. **Dots** puts them _Above_ the testimonials, _Under_ them, or _Off_. While you edit, the testimonials are shown one under another, so you can change each; the arrows and dots show in [Preview](preview.md) and on your website.
+- **Wall** keeps each card at the height of its own words and fits them together in columns: three on a computer, two on a tablet, one on a phone. Visitors read down the first column, then the next. Four testimonials stand in two columns, and three or fewer in a row.
+- **Rating:** click a testimonial and choose _1 star_ to _5 stars_ in its **Content** tab. The stars show with its quote, in every layout. _None_ shows no stars.
+- **Overall rating:** in the section's **Content** tab, a rating from 1 to 5 in tenths, such as 4.7, shown under the title as stars and a number. **Text beside the rating** adds a few words, such as "from 120 reviews". Either can be used without the other.
+- Give only a rating you really have. The ratings are for your visitors to read: search engines don't show stars in their results for a rating a business gives itself.
 - **Text under the title:** turn it on in the **Style** tab to add a line or two, such as "Families I've worked with since 2015". Click the text on the page to change it.
 
 ## Team
@@ -163,6 +172,8 @@ Messages are sent to the form service you choose in Site Settings. Until you cho
 ## Newsletter signup
 
 An email signup for a newsletter service you already use. {appName} doesn't include one of its own. Paste the service's form address (starting `https://`) into **Form address**, and the name it expects for the email field into **Email field's name**. Turn on **Ask for a name** if your service takes one.
+
+**Consent line** is a small line under the button. Use it to tell visitors what they're signing up for: what you'll send, how often, and how to stop it, such as _One email a month. Unsubscribe at any time._ It starts empty and isn't shown until you write it.
 
 This section sends sign-ups straight to that service, not to the form service in Site Settings.
 

@@ -1,9 +1,11 @@
 import { t } from "@webforge/i18n/components";
+import { WALL_CLASS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { CARD_ROWS } from "../card-rows.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
+import { siteLibrary } from "./index.js";
 
 const photo: ResolvedImage = {
   src: "media/rosa.jpg",
@@ -112,6 +114,64 @@ describe("the Testimonials section", () => {
     const title = before.querySelector(".site-testimonials h2")?.parentElement;
     expect(title?.className).toBe("text-center");
     expect(title?.children).toHaveLength(1);
+  });
+
+  it("shows one at a time in a strip, named by the title, each testimonial a slide (#1597)", () => {
+    const said = ["First.", "Second."].map((quote, index) => ({
+      type: "Testimonial",
+      props: { id: `said-${index}`, quote, name: "Sam", rating: "4" },
+    }));
+    const doc = pageOf(render({ variant: "single", items: said, hover: "lift" }));
+    const strip = doc.querySelector(".site-testimonials section.site-carousel");
+    expect(strip?.getAttribute("aria-label")).toBe(t("starter.testimonialsTitle"));
+    const slides = [...(strip?.querySelector("[data-wf-carousel-track]")?.children ?? [])];
+    expect(slides.map((slide) => slide.querySelector("blockquote")?.textContent)).toEqual([
+      "First.",
+      "Second.",
+    ]);
+    for (const slide of slides) {
+      expect(slide.children).toHaveLength(1);
+      // The strip would cut a card that lifts, so it has no hover, whatever is stored.
+      expect(slide.querySelector(".site-testimonial")?.className).not.toContain("hover:");
+      expect(slide.querySelector(".text-center > div:first-child .sr-only")).not.toBeNull();
+    }
+    // Its dots above the slides unless set: in the arrows' row.
+    expect(strip?.querySelector("[data-wf-carousel-controls] [role=group]")).not.toBeNull();
+    const off = pageOf(render({ variant: "single", dots: "none" }));
+    expect(off.querySelector("[data-wf-carousel-dots]")).toBeNull();
+    // With no title, in the site's own word: a region with no name is no landmark.
+    const untitled = pageOf(render({ variant: "single", title: " " }));
+    expect(untitled.querySelector(".site-carousel")?.getAttribute("aria-label")).toBe(
+      "Testimonials",
+    );
+  });
+
+  it("sends the slides' script only where they show one at a time, and hides what has no use", () => {
+    const def = siteLibrary.components.Testimonials;
+    if (def === undefined) throw new Error("No Testimonials");
+    const { behaviours } = def;
+    if (typeof behaviours !== "function") throw new Error("Not by its values");
+    const { variant: layout } = def.fields;
+    if (layout?.kind !== "select") throw new Error("No layouts");
+    // In its own words, not a Carousel's.
+    const { dots } = def.fields;
+    expect(dots !== undefined && "help" in dots ? dots.help : "").toMatch(/testimonial/);
+    // From the setting, as `variantHides` leaves out a layout that hides nothing.
+    const layouts = layout.options.map(({ value }) => value);
+    expect(layouts.filter((variant) => behaviours({ variant }).length > 0)).toEqual(["single"]);
+    expect(layouts.filter((variant) => !def.variantHides?.[variant]?.includes("dots"))).toEqual([
+      "single",
+    ]);
+    expect(layouts.filter((variant) => def.variantHides?.[variant]?.includes("hover"))).toEqual([
+      "single",
+    ]);
+  });
+
+  it("lays a wall out as rows until the theme's stylesheet gives it columns (#1601)", () => {
+    const doc = pageOf(render({ variant: "wall", items: withPhoto() }));
+    const wall = doc.querySelector(`.${WALL_CLASS}`);
+    expect(wall?.className).toContain("items-start");
+    expect(wall?.querySelector(":scope > .site-testimonial")?.className).toContain("bg-base-200");
   });
 
   it("casts a shadow under every testimonial when the section says so, and none unless it does", () => {

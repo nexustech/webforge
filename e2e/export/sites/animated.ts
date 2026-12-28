@@ -1,12 +1,26 @@
 import { expect } from "@playwright/test";
+import { testNode } from "@webforge/model/testing";
 import { sampleSite, withEntrancesOnly } from "@webforge/test-utils";
 import { CARD_ROW_SECTIONS, sameHeightTitle } from "../../card-rows.js";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
+/** Enough testimonials for a wall to have columns. */
+const WALL = testNode("Testimonials", "wall", {
+  title: "A wall",
+  variant: "wall",
+  contentWidth: "wide",
+  items: Array.from({ length: 5 }, (_, index) =>
+    testNode("Testimonial", `wall-${index + 1}`, {
+      quote: "Lovely.",
+      name: `Customer ${index + 1}`,
+    }),
+  ),
+});
+
 /**
  * The fixture's home page with no entrance of its own anywhere, its theme's Animations Lively and
  * its "Fresh every day" Section set to None (5.44, MO-1). Pricing has a Long delay (#2153), and
- * the seven cards of Features a slow, springy shadow when hovered (#2572).
+ * the seven cards of Features a slow, springy shadow when hovered (#2572). Last is a wall (#1601).
  */
 export const ANIMATED_SITE: FixtureSite = {
   title: "export a site whose theme moves its sections in (5.44, MO-1)",
@@ -32,7 +46,7 @@ export const ANIMATED_SITE: FixtureSite = {
     const homeId = sample.pages[0]?.id;
     const animatedPages = withEntrancesOnly(sample.pages, still).map((page) =>
       page.id === homeId
-        ? { ...page, doc: { ...page.doc, content: [...page.doc.content, ...staggered] } }
+        ? { ...page, doc: { ...page.doc, content: [...page.doc.content, ...staggered, WALL] } }
         : page,
     );
     // Its pages without their files, through the pipeline alone: only the sections matter here.

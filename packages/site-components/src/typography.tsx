@@ -172,10 +172,10 @@ const SMALL_LINE_CLASSES = {
     chosen: "text-small",
   },
   eyebrow: {
-    surface: "font-accent text-small text-primary",
-    band: "font-accent text-small",
-    other: "font-accent text-small",
-    chosen: "font-accent text-small",
+    surface: "wf-eyebrow font-accent text-small text-primary",
+    band: "wf-eyebrow font-accent text-small",
+    other: "wf-eyebrow font-accent text-small",
+    chosen: "wf-eyebrow font-accent text-small",
   },
 } as const satisfies Readonly<Record<string, Readonly<Record<TextGround, string>>>>;
 
@@ -188,22 +188,32 @@ const SMALL_LINE_CLASSES = {
  *
  * The fade is `opacity`, as a stat's label has it, which would fade a link and its focus ring too:
  * the line is plain text, so it holds neither.
+ *
+ * A theme whose headings are in capitals draws an eyebrow in them too (`wf-eyebrow`, #1586), by CSS
+ * alone, so the text itself stays as it was typed.
  */
 export function SmallLine({
   text,
   look = "note",
   className,
+  id,
 }: {
   /** The field's value: none for a section stored before it had the field. */
   readonly text: string | undefined;
   readonly look?: keyof typeof SMALL_LINE_CLASSES;
-  readonly className?: string;
+  readonly className?: string | undefined;
+  /** For what the line describes to name it by (`aria-describedby`): unique on the page. */
+  readonly id?: string | undefined;
 }) {
   const ground = useContext(TextGroundContext);
   const line = text?.trim() ?? "";
   if (line === "") return null;
   const classes = SMALL_LINE_CLASSES[look][ground];
-  return <p className={className === undefined ? classes : `${className} ${classes}`}>{line}</p>;
+  return (
+    <p id={id} className={className === undefined ? classes : `${className} ${classes}`}>
+      {line}
+    </p>
+  );
 }
 
 /**
@@ -289,6 +299,13 @@ export const BUTTON_CLASSES = {
 } as const;
 
 /**
+ * Whether a {@link ButtonLink} draws anything: with a label, and a link or, on the canvas, the hint
+ * saying to add one.
+ */
+export const drawsButton = (label: string, link: unknown, context: RenderContext): boolean =>
+  label !== "" && (hasLink(link) || (context.elementHint?.("buttonLink") ?? null) !== null);
+
+/**
  * A link drawn as a button of `kind`, if it has a label; `className` places it ("mt-8"), and
  * `place` says where its component has it ({@link ButtonPlace}), so it can be read there. Without a
  * link it is left out of the export, never a link to `#` (#1256): on the canvas it is drawn
@@ -311,20 +328,18 @@ export function ButtonLink({
   readonly place?: ButtonPlace;
 }) {
   const onGround = useOnGround(place);
-  if (label === "") return null;
+  if (!drawsButton(label, link, context)) return null;
   const classes = onGround(
     className === undefined ? BUTTON_CLASSES[kind] : `${BUTTON_CLASSES[kind]} ${className}`,
   );
   if (!hasLink(link)) {
-    const hint = context.elementHint?.("buttonLink");
-    if (hint === undefined || hint === null) return null;
     return (
       <>
         {/* Disabled, and said to be (2.15b), so it isn't taken for text to read at full contrast. */}
         <span className={`${classes} btn-disabled`} aria-disabled="true">
           {label}
         </span>
-        <span className="mt-2 block">{hint}</span>
+        <span className="mt-2 block">{context.elementHint?.("buttonLink")}</span>
       </>
     );
   }

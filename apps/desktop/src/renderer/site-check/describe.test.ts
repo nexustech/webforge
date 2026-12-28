@@ -310,6 +310,13 @@ describe("describeDetail", () => {
     );
   });
 
+  it("gives a rating that's to be checked (#1532)", () => {
+    const place = { kind: "element", on: "footer", nodeId: "small" } as const;
+    expect(inAdvanced(at(place, { exampleRating: "4.9" }))).toBe(
+      "Rated 4.9 out of 5, marked as an example until you check it",
+    );
+  });
+
   it("gives the year a published site shows (F-CM-8)", () => {
     const place = { kind: "element", on: "footer", nodeId: "copyright" } as const;
     expect(inAdvanced(at(place, { publishedYear: 2026 }))).toBe("Shows 2026");

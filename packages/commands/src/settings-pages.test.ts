@@ -32,9 +32,10 @@ import { QUERIES } from "./queries.js";
 
 /**
  * The most a Hero's answer may be, in characters, without its shared styling fields (#1250), and
- * with its two link fields' schemas named, not spelled out (#1480).
+ * with its two link fields' schemas named, not spelled out (#1480). 11,000 since its email sign-up
+ * and small lines (#1585, #1586, #1637), whose fields are all its own, and its image's frame (#1636).
  */
-const HERO_ANSWER_MAX = 10_000;
+const HERO_ANSWER_MAX = 11_000;
 
 describe("the catalogue, offered (4.11, AIB-1)", () => {
   it("lists the types AI apps may add, by place, never the Header, Footer or Custom Code", () => {
@@ -182,7 +183,7 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
     expect(Object.keys(full.fields).sort()).toEqual(
       [...Object.keys(own.fields), ...(own.styleFields ?? [])].sort(),
     );
-    // Under a written-down size: about 7,750 now, where the trial's Hero took about 30,000 (#1230).
+    // Under a written-down size: about 10,300 now, where the trial's Hero took about 30,000 (#1230).
     expect(JSON.stringify(own).length).toBeLessThan(HERO_ANSWER_MAX);
     expect(JSON.stringify(full).length).toBeGreaterThan(JSON.stringify(own).length * 2);
   });

@@ -2,6 +2,7 @@ import { optionsOf, t } from "@webforge/i18n/components";
 import { type SiteText, siteTextFor } from "@webforge/i18n/site-text";
 import { httpsAddress, type NodeDoc, newsletterUnset } from "@webforge/model";
 import { createContext, type ReactNode, useContext } from "react";
+import type { Collects } from "../collects.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { FooterColumnTitle } from "../footer-column.js";
@@ -21,6 +22,7 @@ import {
   defineSection,
   MARGIN_FIELD,
   marginClasses,
+  smallLineField,
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
@@ -30,7 +32,9 @@ import {
   entranceBehaviours,
   entranceClasses,
 } from "../motion.js";
-import type { FormUnset, RenderContext } from "../schema.js";
+import type { ButtonPlace } from "../on-ground.js";
+import { plainText } from "../plain-text.js";
+import type { FieldDef, FormUnset, RenderContext } from "../schema.js";
 import { SectionHeader, SectionIntro } from "../typography.js";
 
 const FORM_LAYOUTS = ["stacked", "split"] as const;
@@ -48,9 +52,8 @@ const layoutVariants = FORM_LAYOUTS.map((value) => ({
  */
 const english = siteTextFor("en");
 
-/** `value` as text, if it is some: what a plain text field holds in the export. */
-const plainText = (value: unknown) =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+/** `value` as text with no space around it, if it is some ({@link plainText}). */
+const trimmedText = (value: unknown) => plainText(value)?.trim();
 
 /**
  * What a form posting to Site Settings' service is called: what screen readers hear, and the base
@@ -62,7 +65,7 @@ export function serviceFormLabel(node: {
   readonly props: Readonly<Record<string, unknown>>;
 }): string | undefined {
   if (node.type === "ContactForm") return english("siteText.form.contact");
-  if (node.type === "Form") return plainText(node.props.label) ?? t("starter.formLabel");
+  if (node.type === "Form") return trimmedText(node.props.label) ?? t("starter.formLabel");
   return undefined;
 }
 
@@ -101,7 +104,7 @@ function FormSection({
 
 /** A field name a newsletter service may use (`EMAIL`, `fields[email]`); `email` for any other. */
 export function emailFieldName(value: unknown): string {
-  const text = plainText(value);
+  const text = trimmedText(value);
   return text !== undefined && /^[A-Za-z0-9_.[\]-]{1,64}$/.test(text) ? text : "email";
 }
 
@@ -149,7 +152,7 @@ const contactForm = defineSection({
         <SiteForm
           target={formAction(context.formService, context.thanksPage, netlifyFormName(context, id))}
           label={context.siteText("siteText.form.contact")}
-          submitLabel={plainText(values.buttonLabel) ?? t("starter.contactFormButton")}
+          submitLabel={trimmedText(values.buttonLabel) ?? t("starter.contactFormButton")}
           hint={context.formHint}
           siteText={context.siteText}
         >
@@ -198,26 +201,65 @@ const contactForm = defineSection({
  * the newsletter service gives its own signup form. No service is built in (GA3); the honeypot
  * comes with it. An address that isn't `https://` posts nowhere.
  */
-/** What a Newsletter signup's form is drawn from: its own fields. */
-type NewsletterValues = {
+/** What a sign-up's form is drawn from: {@link SIGN_UP_FIELDS}, and its button's text. */
+type SignUpValues = {
   readonly action: unknown;
   readonly buttonLabel: unknown;
   readonly askName: boolean;
   readonly emailName: unknown;
+  readonly consent: string | undefined;
 };
 
 /**
- * A Newsletter signup's form: an email address, and a name if it asks for one. The same in its
- * section and in a Footer column (5.39).
+ * The fields of a sign-up, besides its button's text: the Newsletter's, and the Hero's Email
+ * sign-up (#1637), so the two never drift.
  */
-function NewsletterForm({
+export const SIGN_UP_FIELDS = {
+  askName: { kind: "toggle", label: t("field.askName") },
+  action: {
+    kind: "text",
+    label: t("field.formAddress"),
+    help: t("field.formAddress.help"),
+    sensitive: true,
+  },
+  emailName: {
+    kind: "text",
+    label: t("field.emailFieldName"),
+    help: t("field.emailFieldName.help"),
+  },
+  // Empty until the owner writes it, so no published form says what they never chose (#1638).
+  consent: smallLineField(t("field.consent"), t("field.consent.help")),
+} as const satisfies Readonly<Record<string, FieldDef>>;
+
+/** {@link SIGN_UP_FIELDS}' values in a new section, and in one stored without them. */
+export const SIGN_UP_DEFAULTS = { askName: false, action: "", emailName: "email", consent: "" };
+
+/** What a component with {@link SIGN_UP_FIELDS} collects (#1643). */
+export const SIGN_UP_COLLECTS = {
+  what: "signup",
+  addressField: "action",
+  emailNameField: "emailName",
+} as const satisfies Collects;
+
+/**
+ * A sign-up's form: an email address, and a name if it asks for one, with its consent line under
+ * the button (#1638). The same in the Newsletter's section, in a Footer column (5.39) and, in a
+ * `row`, in the Hero (#1637).
+ */
+export function NewsletterForm({
   id,
   values,
   context,
+  row = false,
+  buttonPlace,
+  className,
 }: {
   readonly id: string;
-  readonly values: NewsletterValues;
+  readonly values: SignUpValues;
   readonly context: RenderContext;
+  readonly row?: boolean;
+  readonly buttonPlace?: ButtonPlace;
+  readonly className?: string;
 }) {
   return (
     <SiteForm
@@ -225,7 +267,11 @@ function NewsletterForm({
       hint={context.formHint}
       siteText={context.siteText}
       label={context.siteText("siteText.form.newsletter")}
-      submitLabel={plainText(values.buttonLabel) ?? t("starter.newsletterButton")}
+      submitLabel={trimmedText(values.buttonLabel) ?? t("starter.newsletterButton")}
+      consent={{ id: `${id}-consent`, text: values.consent }}
+      row={row}
+      buttonPlace={buttonPlace}
+      {...(className === undefined ? {} : { className })}
     >
       {values.askName && (
         <FormField
@@ -249,39 +295,30 @@ function NewsletterForm({
   );
 }
 
+/** The Newsletter's button text goes after its first field, where it always was. */
+const { askName, ...afterButton } = SIGN_UP_FIELDS;
+
 const newsletter = defineSection({
   label: t("section.newsletter"),
   icon: "mails",
   name: "newsletter",
   behaviours: ["form"],
   // An email address, posted to the person's own service's address (#1643).
-  collects: { what: "signup", addressField: "action" },
+  collects: SIGN_UP_COLLECTS,
   category: t("category.contact"),
   variants: layoutVariants,
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
-    askName: { kind: "toggle", label: t("field.askName") },
+    askName,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
-    action: {
-      kind: "text",
-      label: t("field.formAddress"),
-      help: t("field.formAddress.help"),
-      sensitive: true,
-    },
-    emailName: {
-      kind: "text",
-      label: t("field.emailFieldName"),
-      help: t("field.emailFieldName.help"),
-    },
+    ...afterButton,
   },
   defaults: {
     title: t("starter.newsletterTitle"),
     text: `<p>${t("starter.newsletterText")}</p>`,
-    askName: false,
+    ...SIGN_UP_DEFAULTS,
     buttonLabel: t("starter.newsletterButton"),
-    action: "",
-    emailName: "email",
     contentWidth: "wide",
   },
   // As data too, for the contrast of text on it (#2935). In a Footer column it has the same ground,
@@ -476,7 +513,7 @@ const form = defineComponent({
               netlifyFormName(context, id),
             )}
             label={serviceFormLabel({ type: "Form", props: values }) ?? t("starter.formLabel")}
-            submitLabel={plainText(values.buttonLabel) ?? t("starter.formButton")}
+            submitLabel={trimmedText(values.buttonLabel) ?? t("starter.formButton")}
             hint={context.formHint}
             siteText={context.siteText}
           >

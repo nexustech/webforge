@@ -251,6 +251,9 @@ export const TICKS_CLASS = "wf-ticks";
  */
 export const ONE_PLAN_CLASS = "wf-one-plan";
 
+/** The class on testimonials laid out as a wall (#1601): in columns, each at its own height. */
+export const WALL_CLASS = "wf-wall";
+
 /**
  * The classes on a list of rows (#1635), each with a picture beside its text, that puts every other
  * picture on the right: the second and on, or, with the second class, the first and on. The theme's

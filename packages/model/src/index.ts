@@ -524,6 +524,7 @@ export {
   TURNED_CARD_CLASS,
   themeTokensSchema,
   UNPUBLISHED_BADGE_CLASS,
+  WALL_CLASS,
 } from "./theme.js";
 export { siteCollectionsOf, siteToSnapshot } from "./to-snapshot.js";
 export type { VersionKind, VersionPublish, VersionReason } from "./versions.js";
