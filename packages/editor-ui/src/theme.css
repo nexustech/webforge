@@ -90,6 +90,8 @@
   /* A disabled control's text and icons: 3:1 on the title bar and the panels, and on --muted, a
      disabled button's fill (#1010). Lighter than UI1's #6e7880 (2.26:1 on the title bar). */
   --disabled: #868f97;
+  /* The same on a toolbar, the lightest surface: 3:1 there, and on a muted fill in it (#3025). */
+  --disabled-raised: #a2aab0;
   /* 3:1 on the panels, dialogs and background it scrolls over (WCAG 1.4.11, #1683). */
   --scrollbar-thumb: #808990;
   --scrollbar-thumb-hover: #8b949a;
@@ -150,6 +152,7 @@
   --save-status: #08617f;
   /* UI1's #9aa1a8 is 1.83:1 on the title bar (#1010). */
   --disabled: #737a82;
+  --disabled-raised: #737a82;
   /* 3:1 on the panels, dialogs and background it scrolls over (#1683). */
   --scrollbar-thumb: #7a8086;
   --scrollbar-thumb-hover: #6f757b;
@@ -167,6 +170,7 @@
 }
 .bg-toolbar {
   --destructive-text: var(--destructive-text-raised);
+  --disabled: var(--disabled-raised);
   --success: var(--success-raised);
 }
 

@@ -126,6 +126,8 @@ const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
  */
 const DISABLED_PAIRS: Readonly<Record<string, readonly string[]>> = {
   disabled: ["background", "panel", "panel-group", "tabs", "titlebar", "card", "popover", "muted"],
+  // On a toolbar, and a disabled field's or button's fill in one (#3025).
+  "disabled-raised": ["toolbar", "muted"],
 };
 
 /**
@@ -233,9 +235,9 @@ describe("theme contrast (WCAG AA)", () => {
     );
   });
 
-  it("gives a toolbar's marks their brighter red and green (#3025)", () => {
+  it("gives a toolbar's marks their brighter red and green, and its disabled controls their grey (#3025)", () => {
     expect(themeCss.replaceAll(/\s+/g, " ")).toContain(
-      ".bg-toolbar { --destructive-text: var(--destructive-text-raised); --success: var(--success-raised); }",
+      ".bg-toolbar { --destructive-text: var(--destructive-text-raised); --disabled: var(--disabled-raised); --success: var(--success-raised); }",
     );
   });
 

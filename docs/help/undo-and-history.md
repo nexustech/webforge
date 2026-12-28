@@ -13,7 +13,7 @@ Every change you make to your site can be undone: text, images, pages, the theme
 
 - **Undo:** the **Undo** button in the title bar, **Edit › Undo**, or Ctrl+Z (Cmd+Z on a Mac). **Edit › Undo** names the step it will undo, such as "Undo Changed Heading size", and so does the button when you hover over it. The command box names it too.
 - **Redo:** the **Redo** button, **Edit › Redo**, or Ctrl+Shift+Z or Ctrl+Y (Cmd+Shift+Z or Cmd+Y on a Mac). It names its step too.
-- **Undo several steps:** click a step in [Undo History](#the-undo-history-panel), and every step after it is undone too.
+- **Undo several steps:** click a step in [Undo History](#the-undo-history-panel). That step stays, and every step after it is undone. To undo that step as well, click the one below it.
 
 After you delete something, an **Undo** button also appears for a few seconds, in a notice at the bottom of the window. From the keyboard, press **Alt+T** (**Option+T** on a Mac) to go to it, then **Tab** to **Undo** and press **Enter**: with a dialog such as Theme Studio or Settings open too. The notice stays while you're in it, as it does while the pointer is on it, and goes a few seconds after you leave it. **Tab** on past the notice goes back to where you were.
 

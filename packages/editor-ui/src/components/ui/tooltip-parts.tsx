@@ -15,6 +15,7 @@ import {
 import { cn } from "../../lib/cn.js";
 import { movedByKey } from "../../lib/moved-by-key.js";
 import { describedBy } from "./field-control.js";
+import { useMenuCollision } from "./menu-clearance.js";
 
 // The tooltip's parts, on Radix's Tooltip. The editor has over a hundred tooltips and one open at
 // a time, so a closed one mounts nothing of Radix's (#2505): its trigger is a plain element with a
@@ -326,15 +327,21 @@ function Drawn() {
   return null;
 }
 
-/** The tooltip's text, wrapped at 252 px (18rem), as the Not saved popover's is (#2836). */
+/**
+ * The tooltip's text, wrapped at 252 px (18rem), as the Not saved popover's is (#2836). It keeps
+ * below the title bar's first row as menus do ({@link useMenuCollision}), opening under its control
+ * where there's no room above: the window's own buttons are drawn over that row (#3025).
+ */
 export function TooltipContent({
   className,
   sideOffset = 4,
+  collisionPadding,
   children,
   ...props
 }: ComponentProps<typeof TooltipPrimitive.Content>) {
   const { live, open, onOpenChange } = useParts();
   const provided = use(Provided);
+  const collision = useMenuCollision(collisionPadding);
   if (!live) return null;
   const root = (
     <TooltipPrimitive.Root data-slot="tooltip" open={open} onOpenChange={onOpenChange}>
@@ -345,6 +352,7 @@ export function TooltipContent({
         <TooltipPrimitive.Content
           data-slot="tooltip-content"
           sideOffset={sideOffset}
+          collisionPadding={collision}
           className={cn(
             // A line break in its text starts a new line: a card's name, then where it is (#1731).
             // Broken anywhere, a file's path has no spaces to wrap at.

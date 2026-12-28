@@ -1,13 +1,14 @@
 import { createContext, type ReactNode, useContext } from "react";
 
-/** How far below the window's top every menu keeps: the title bar's height (#1536, #1713). */
+/** How far below the window's top every menu and tooltip keeps: the title bar's height (#1536, #1713). */
 const Clearance = createContext(0);
 
 /**
  * Keeps every menu under it (the title bar's, a dropdown's, a right-click's, and their submenus)
  * `top` px below the window's top: a menu taller than the room scrolls, as its height is the room
  * left, rather than rising over the title bar, where the window is dragged and its controls sit
- * (#1536, #1713). The window sets it once, to its title bar's height.
+ * (#1536, #1713). Tooltips keep under it too (#3025). The window sets it once, to its title bar's
+ * height.
  */
 export function MenuClearance({
   top,
@@ -19,7 +20,7 @@ export function MenuClearance({
   return <Clearance value={top}>{children}</Clearance>;
 }
 
-/** The height every menu keeps below the window's top ({@link MenuClearance}), 0 outside one. */
+/** The height every menu and tooltip keeps below the window's top ({@link MenuClearance}), 0 outside one. */
 export function useMenuClearance(): number {
   return useContext(Clearance);
 }

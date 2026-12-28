@@ -66,7 +66,13 @@ export function ErrorFallback({
         className={cn("shrink-0 text-warning", line ? "size-4" : "size-5")}
       />
       <p className={line ? "m-0" : "max-w-64"}>{message}</p>
-      <Button size="sm" variant="outline" onClick={onAction}>
+      {/* On a toolbar, a control's edge: a panel's quiet one hardly shows there (UI rules §3). */}
+      <Button
+        size="sm"
+        variant="outline"
+        className={line ? "border-control-edge" : undefined}
+        onClick={onAction}
+      >
         {actionLabel}
       </Button>
     </div>

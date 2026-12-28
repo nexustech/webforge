@@ -223,6 +223,33 @@ test("a focus that leaves the canvas opens a tooltip after a key there, not afte
   await expectNoTooltip("after the mouse");
 });
 
+test("opens the title bar's tooltips below its first row, which the window's own buttons are over (UR-16)", async ({
+  app,
+}) => {
+  // Both columns open: Desktop, Tablet and Mobile are at the window's right edge whatever the
+  // columns do, under Windows' own buttons, and Undo at its left, under macOS's traffic lights.
+  await sizeWindow(app, page, { width: 1366, height: 768 });
+  const bar = page.getByRole("banner");
+  const firstRow = await bar.locator('[data-slot="title-bar"]').boundingBox();
+  if (firstRow === null) throw new Error("The title bar's first row isn't shown");
+  // Each reached from the far side of the window, which no tooltip before it is over.
+  const { left, right } = editor(page);
+  for (const [control, off] of [
+    ...["Desktop", "Tablet", "Mobile"].map(
+      (name) => [toolbar().getByRole("radio", { name }), left] as const,
+    ),
+    [bar.getByRole("button", { name: "Undo", exact: true }), right] as const,
+  ]) {
+    await hoverUntilShown(control, openTooltip(), off);
+    const box = await page
+      .locator('[data-slot="tooltip-content"]:not([data-state="closed"])')
+      .boundingBox();
+    expect
+      .soft(box?.y, `the top of ${await openTooltip().textContent()}`)
+      .toBeGreaterThanOrEqual(firstRow.y + firstRow.height);
+  }
+});
+
 test("says why a greyed-out Layers button is off", async () => {
   const moveUp = layersTools().getByRole("button", { name: "Move up" });
   await expect(moveUp).toBeDisabled();
