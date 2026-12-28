@@ -124,4 +124,43 @@ describe("drawnValues (6.23)", () => {
   it("draws a list with the 100 items its field may hold, and no more", () => {
     expect(prices(Array.from({ length: 150 }, (_, id) => ({ id: String(id) })))).toHaveLength(100);
   });
+
+  it("gives an item whose id no place can be named by one of its own (#2942)", () => {
+    // Half of an emoji, as a file cut in the middle of one can have: no address can hold it.
+    expect(prices([{ id: "a\uD83C" }, { id: "\u{1F370}" }])).toMatchObject([
+      { id: "item-1" },
+      { id: "\u{1F370}" },
+    ]);
+  });
+
+  it("says of an item's picture, link and rich text only whether there is one (#2942)", () => {
+    const team = {
+      fields: {
+        members: {
+          kind: "list",
+          label: "Members",
+          itemLabel: "Member",
+          fields: {
+            name: { kind: "text", label: "Name" },
+            photo: { kind: "media", label: "Photo" },
+            more: { kind: "link", label: "More" },
+            bio: { kind: "richtext", label: "Bio" },
+          },
+          defaults: { name: "Name", bio: "<p>Baker</p>" },
+        },
+      },
+      defaults: {},
+    } as const;
+    const more = { kind: "url", href: "https://rosa.example" };
+    const members = [
+      { id: "a", name: "Rosa", photo: { mediaId: "rosa" }, more, bio: "<p></p>" },
+      { id: "b", photo: "rosa", more: { kind: "url", href: "" } },
+    ];
+    expect(drawnValues(team, { members })).toEqual({
+      members: [
+        { id: "a", name: "Rosa", photo: true, more: true, bio: false },
+        { id: "b", name: "Name", photo: false, more: false, bio: true },
+      ],
+    });
+  });
 });

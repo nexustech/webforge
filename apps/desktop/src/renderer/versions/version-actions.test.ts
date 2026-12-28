@@ -1,7 +1,7 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type NodeDoc, newId, type SiteDoc } from "@webforge/model";
-import { testComponent, testImage } from "@webforge/model/testing";
+import { testComponent, testImage, testNode } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PreviewApi, VersionPreviewResult } from "../../shared/ipc/preview.js";
 import type { ProjectResult } from "../../shared/ipc/project.js";
@@ -208,6 +208,23 @@ describe("Version History's actions (4.6)", () => {
 
     session.history.undo();
     expect(doc()).toEqual(before);
+  });
+
+  it("restores a version with the rich text above and below a Blog's posts cleaned (#2826)", async () => {
+    const { site, version } = siteAndVersion();
+    const blogOf = (html: string) => {
+      const text = (id: string) => testNode("Text", id, { text: html });
+      return { blog: { id: "blog", design: { before: [text("b")], after: [text("a")] } } } as never;
+    };
+    version.collections = blogOf(HOSTILE);
+    const { actions, doc } = setUp(
+      fakeVersions({ readSite: async () => ({ status: "ok", site: version }) }),
+      site,
+    );
+
+    expect(await actions.restore(summary())).toBe(true);
+
+    expect(doc().collections).toEqual(blogOf("<p>Hi</p>"));
   });
 
   it("restores unasked with a notice that offers Undo, in place of its success (#2543)", async () => {

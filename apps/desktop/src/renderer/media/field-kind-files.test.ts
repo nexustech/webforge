@@ -31,8 +31,8 @@ const HOLDING_A_FILE = {
   link: { kind: "file", mediaId: FILE },
   icon: null,
   code: null,
-  // A list item's fields are text, choices, toggles, sliders and colours only (`ListItemFieldDef`).
-  list: null,
+  // A site's own component's list may have pictures, links and rich text (#2942).
+  list: [{ id: "one", photo: { mediaId: FILE } }],
   pages: null,
 } as const satisfies { readonly [Kind in FieldDef["kind"]]: unknown };
 

@@ -1,12 +1,6 @@
 // A drawing cleaned, and whether it shows anything (C4, C5): no React, so main reads it too.
-import {
-  type FieldData,
-  type OwnDrawing,
-  type OwnDrawingProblem,
-  plainText,
-} from "@webforge/model";
-import { kindIn } from "./component-facts.js";
-import { placedValue } from "./drawn-values.js";
+import { type OwnDrawing, type OwnDrawingProblem, plainText } from "@webforge/model";
+import { type DrawnFields, valueByPlace } from "./drawn-values.js";
 import {
   classesIn,
   cleanOwnHtml,
@@ -143,30 +137,16 @@ const PLACE = new RegExp(
   "g",
 );
 
-/** The fields of one of the site's own components, and their defaults (`StoredData`). */
-type OwnFields = {
-  readonly fields: Readonly<Record<string, FieldData>>;
-  readonly defaults: Readonly<Record<string, unknown>>;
-};
-
 /**
- * What gives the value each place in an element's HTML gets, by `placedValue`: undefined for one
- * that's empty. Made once for an element: each field's is worked out once, however many places it
- * has and parts of the HTML are asked about, as a rich text is cleaned for it.
+ * What gives the value each place in an element's HTML gets, by {@link valueByPlace}: undefined for
+ * one that's empty. Made once for an element, whatever parts of the HTML are asked about.
  */
-function placesOf(def: OwnFields, props: Readonly<Record<string, unknown>>) {
-  const values = new Map<string, unknown>();
+function placesOf(def: DrawnFields, props: Readonly<Record<string, unknown>>) {
+  const valueIn = valueByPlace(def, props);
   return (html: string) =>
     [...html.matchAll(PLACE)].map(([, tag, name = ""]) => {
-      const field = kindIn(def.fields, name);
-      if (field === undefined || field.kind !== HOLE_TAGS[tag as keyof typeof HOLE_TAGS]) {
-        return { kind: undefined, value: undefined };
-      }
-      if (!values.has(name)) {
-        const given = Object.hasOwn(props, name) ? props[name] : undefined;
-        values.set(name, placedValue(field, given, def.defaults[name]));
-      }
-      return { kind: field.kind, value: values.get(name) };
+      const kind = HOLE_TAGS[tag as keyof typeof HOLE_TAGS];
+      return { kind, value: valueIn(name, kind) };
     });
 }
 
@@ -179,7 +159,7 @@ function placesOf(def: OwnFields, props: Readonly<Record<string, unknown>>) {
  */
 export function nothingIn(
   html: string,
-  def: OwnFields,
+  def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
 ): "values" | "empty" | undefined {
   const placedIn = placesOf(def, props);
@@ -210,7 +190,7 @@ const MAIN_HEADING = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/gi;
  */
 export function headingsShownIn(
   html: string,
-  def: OwnFields,
+  def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
 ): number {
   const placedIn = placesOf(def, props);
@@ -230,7 +210,7 @@ const hasContent = (html: string, placedIn: ReturnType<typeof placesOf>): boolea
  */
 export function hasUnlinkedButton(
   html: string,
-  def: OwnFields,
+  def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
 ): boolean {
   if (!html.includes(NOT_CHOSEN)) return false;
@@ -245,7 +225,7 @@ export function hasUnlinkedButton(
 
 /** Why `drawing`, of an element of `def` with `props`, shows nothing: {@link nothingIn}, or its own problem. */
 export function nothingShownBy(
-  def: OwnFields,
+  def: DrawnFields,
   drawing: OwnDrawing,
   props: Readonly<Record<string, unknown>>,
 ): OwnDrawingProblem | "empty" | undefined {

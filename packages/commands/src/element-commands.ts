@@ -1,6 +1,17 @@
 import { t } from "@webforge/i18n";
-import { clearsDescription } from "@webforge/model";
-import { itemInSentence, kindIn } from "@webforge/site-components/catalogue-data";
+import {
+  clearsDescription,
+  itemFieldsOfKind,
+  type ListItemValue,
+  listItemValues,
+  PICTURES,
+  type SiteDoc,
+} from "@webforge/model";
+import {
+  type CatalogueComponent,
+  itemInSentence,
+  kindIn,
+} from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { usableComponents } from "./catalogue.js";
 import {
@@ -23,7 +34,7 @@ import { defineCommand } from "./define.js";
 import { EXAMPLES_FIELD, examplesInput, knownFacts, markWritten } from "./examples.js";
 import { fieldInLabel } from "./field-label.js";
 import { holds, locate, locationSchema, nodesAt, targetAt } from "./locations.js";
-import { failed, invalid, notFound, refused } from "./plan.js";
+import { type ClearedAlt, failed, invalid, notFound, refused } from "./plan.js";
 import {
   builtNode,
   confirmationOf,
@@ -31,6 +42,31 @@ import {
   SLOT_ITEMS_MAX,
   SLOT_NODES_MAX,
 } from "./slot-items.js";
+
+/**
+ * Where setting `component`'s field `field` from `before` to `after` replaces a picture and so
+ * clears the alt text that described it (#1371): the field, or each such item of a list, found by
+ * its id wherever it's moved to.
+ */
+function clearedIn(
+  site: SiteDoc,
+  component: CatalogueComponent,
+  field: string,
+  before: unknown,
+  after: unknown,
+): Omit<ClearedAlt, "nodeId">[] {
+  if (clearsDescription(before, after, site.media)) return [{ field }];
+  const def = component.fields[field];
+  const names = def === undefined ? [] : itemFieldsOfKind(def, PICTURES);
+  if (names.length === 0) return [];
+  const key = (each: ListItemValue) => JSON.stringify([each.id, each.field]);
+  const had = new Map([...listItemValues(before, names)].map((each) => [key(each), each.value]));
+  return [...listItemValues(after, names)].flatMap((each) =>
+    each.id !== undefined && clearsDescription(had.get(key(each)), each.value, site.media)
+      ? [{ field, item: { id: each.id, field: each.field } }]
+      : [],
+  );
+}
 
 /** The commands that add, change, move and remove sections and elements (F-AI-1). */
 export const ELEMENT_COMMANDS = {
@@ -123,13 +159,13 @@ export const ELEMENT_COMMANDS = {
       // The facts the site gives as it is, to tell what the text made up (#1228).
       const known = knownFacts(site);
       // A new picture's placement loses the alt text that described the old one (#1371).
-      const cleared = names.filter((name) =>
-        clearsDescription(placed.node.props[name], values[name], site.media),
+      const cleared = names.flatMap((name) =>
+        clearedIn(site, component, name, placed.node.props[name], values[name]),
       );
       return {
         ...(cleared.length === 0
           ? {}
-          : { clearedAlt: cleared.map((field) => ({ nodeId: id, field })) }),
+          : { clearedAlt: cleared.map((each) => ({ nodeId: id, ...each })) }),
         action:
           fields.length === 1 && only !== undefined
             ? t("history.editedField", {

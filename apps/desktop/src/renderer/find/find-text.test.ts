@@ -6,7 +6,8 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import {
@@ -339,6 +340,47 @@ describe("replaceInSite", () => {
 
     expect(after.pages[site.homePageId]?.doc.content.at(-1)?.props.options).toEqual([
       { id: "one", label: "Ask Smyth" },
+    ]);
+  });
+
+  it("replaces a list item's rich text, its tags left alone (#2942)", () => {
+    const own = testComponent("teamcards0000000", {
+      fields: {
+        members: {
+          kind: "list",
+          label: "Members",
+          itemLabel: "Member",
+          fields: { bio: { kind: "richtext", label: "Bio" } },
+          defaults: {},
+        },
+      },
+      defaults: {},
+    });
+    const library = withStoredComponents(siteLibrary, [own]);
+    const members = [
+      { bio: "<p>Smith, with no id</p>" },
+      { id: "a", bio: "<p>Ask for <strong>Smith</strong> &amp; co</p>" },
+    ];
+    const site = produce(starterSite(), (draft) => {
+      const home = draft.pages[draft.homePageId];
+      if (home !== undefined) {
+        home.doc.content = [{ type: own.type, props: { id: "team", members: members as never } }];
+      }
+    });
+    const found = findInSite(site, library, SMITH);
+    expect(found.map(({ spot }) => spot)).toMatchObject([{ item: { id: "a", field: "bio" } }]);
+    const next = produce(site, (draft) => {
+      replaceInSite(
+        draft,
+        library,
+        SMITH,
+        "Jones & Co",
+        found.map(({ spot }) => spot),
+      );
+    });
+    expect(next.pages[next.homePageId]?.doc.content[0]?.props.members).toEqual([
+      members[0],
+      { id: "a", bio: "<p>Ask for <strong>Jones &amp; Co</strong> &amp; co</p>" },
     ]);
   });
 

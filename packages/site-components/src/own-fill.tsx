@@ -1,6 +1,8 @@
 import {
   escapeHtml,
-  type FieldData,
+  itemFieldsOfKind,
+  PICTURES,
+  RICH_TEXT,
   rewriteRichTextLinks,
   TEXT_MARK_CLASSES,
   unescapeHtml,
@@ -8,11 +10,11 @@ import {
 import { renderToStaticMarkup } from "react-dom/server";
 import { linkAttributes } from "./bindings.js";
 import type { ComponentDef } from "./component-def.js";
-import { placedValue } from "./drawn-values.js";
-import { isButton, replaceDeadButtons } from "./own-cleaned.js";
+import { type DrawnFields, drawnFieldValues, valueByPlace } from "./drawn-values.js";
+import { isButton, OWN_FILLED_MAX, replaceDeadButtons } from "./own-cleaned.js";
 import { HOLE_ATTRIBUTE, HOLE_TAGS } from "./own-html.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureToDraw, placedImage } from "./picture.js";
-import { sanitizeRichText } from "./rich-text-html.js";
+import { rememberedByText, sanitizeRichText } from "./rich-text-html.js";
 import type { RenderContext } from "./schema.js";
 
 /** An element of one of the site's own components, as it's drawn on a page. */
@@ -79,26 +81,10 @@ function withOwnIds(own: ReadonlySet<string>, elementId: string) {
 }
 
 /**
- * The value that goes in the place named `hole`, for a tag that holds a field of `kind`: undefined
- * for one that's empty, and for a name that isn't one of the component's fields of that kind, so a
- * component that writes a place by hand gets no more than its own values. A name with a `/` is
- * none yet: a field in a list's item will be `list/item/field` (#2942).
+ * Rich text as a page has it, its links written for the page: cleaned once, by its text. Room for
+ * the longest element drawn, before and after.
  */
-function valueIn(
-  hole: string,
-  kind: FieldData["kind"],
-  def: Pick<ComponentDef, "fields" | "defaults">,
-  values: PlacedElement["values"],
-): unknown {
-  const field = Object.hasOwn(def.fields, hole) ? def.fields[hole] : undefined;
-  if (field?.kind !== kind) return undefined;
-  // A site's own component's field is its descriptor's: the two types differ by `undefined` alone.
-  return placedValue(
-    field as unknown as FieldData,
-    Object.hasOwn(values, hole) ? values[hole] : undefined,
-    def.defaults[hole],
-  );
-}
+const textOnPage = rememberedByText(sanitizeRichText, 2 * OWN_FILLED_MAX);
 
 /**
  * The classes {@link fillHoles} may put in an element of `def` with `values`, which no drawing has:
@@ -108,13 +94,21 @@ export function fillClasses(
   def: Pick<ComponentDef, "fields" | "defaults">,
   values: PlacedElement["values"],
 ): string[] {
-  const placed = Object.entries(def.fields).flatMap(([name, { kind }]) => {
-    if (kind === "media")
-      return `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} size-6 sr-only`.split(" ");
-    const html = kind === "richtext" ? (values[name] ?? def.defaults[name]) : undefined;
-    return typeof html === "string" ? TEXT_MARK_CLASSES.filter((mark) => html.includes(mark)) : [];
+  const hasPicture = Object.values(def.fields).some(
+    (field) => field.kind === "media" || itemFieldsOfKind(field, PICTURES).length > 0,
+  );
+  const texts = [...drawnFieldValues(def, values, RICH_TEXT)].flatMap(({ name, value }) => {
+    const html = value ?? def.defaults[name];
+    return typeof html === "string" ? [html] : [];
   });
-  return [...placed, DISABLED_BUTTON, ...BUTTON_HINT.split(" ")];
+  return [
+    ...(hasPicture
+      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} size-6 sr-only`.split(" ")
+      : []),
+    ...TEXT_MARK_CLASSES.filter((mark) => texts.some((html) => html.includes(mark))),
+    DISABLED_BUTTON,
+    ...BUTTON_HINT.split(" "),
+  ];
 }
 
 /** What the canvas gives a button without its link, and the hint after it (#1256). */
@@ -213,15 +207,19 @@ export function fillHoles(
   // The page's first picture loads first (SEO-4), as its first section's own does.
   let first = def.place === "section" && context.firstSection === elementId;
 
-  /** Each text as it's put in, by its field: cleaned once, however many places it has. */
+  // A site's own component's field is its descriptor's: the two types differ by `undefined` alone.
+  const valueIn = valueByPlace(def as unknown as DrawnFields, values);
+  /** Each text as it's put in, by its place: written once, however many times it's put in. */
   const texts = new Map<string, string>();
-  const textOf = (field: string): string => {
-    const known = texts.get(field);
+  const textOf = (hole: string): string => {
+    const known = texts.get(hole);
     if (known !== undefined) return known;
-    const value = valueIn(field, "richtext", def, values);
+    const value = valueIn(hole, "richtext");
     const shown =
-      typeof value === "string" ? sanitizeRichText(rewriteRichTextLinks(value, context.href)) : "";
-    texts.set(field, shown);
+      typeof value === "string"
+        ? (textOnPage(rewriteRichTextLinks(value, context.href)) ?? "")
+        : "";
+    texts.set(hole, shown);
     return shown;
   };
 
@@ -237,7 +235,7 @@ export function fillHoles(
 
     const kind = HOLE_TAGS[name as keyof typeof HOLE_TAGS];
     if (kind === "richtext") return `${tag(attributes)}${textOf(hole)}`;
-    const value = valueIn(hole, kind, def, values);
+    const value = valueIn(hole, kind);
     if (kind === "link") {
       if (value === undefined) return tag(deadLink(attributes));
       const link = Object.entries(linkAttributes(value, context)).map(
