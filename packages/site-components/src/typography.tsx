@@ -298,6 +298,13 @@ export const BUTTON_CLASSES = {
 } as const;
 
 /**
+ * Whether a {@link ButtonLink} draws anything: with a label, and a link or, on the canvas, the hint
+ * saying to add one.
+ */
+export const drawsButton = (label: string, link: unknown, context: RenderContext): boolean =>
+  label !== "" && (hasLink(link) || (context.elementHint?.("buttonLink") ?? null) !== null);
+
+/**
  * A link drawn as a button of `kind`, if it has a label; `className` places it ("mt-8"). Without a
  * link it is left out of the export, never a link to `#` (#1256): on the canvas it is drawn
  * disabled, with a hint saying to add one. Site Check lists it.
@@ -316,19 +323,17 @@ export function ButtonLink({
   readonly kind?: "primary" | "primarySmall" | "primaryLarge" | "outline" | "outlineSmall";
   readonly className?: string;
 }) {
-  if (label === "") return null;
+  if (!drawsButton(label, link, context)) return null;
   const classes =
     className === undefined ? BUTTON_CLASSES[kind] : `${BUTTON_CLASSES[kind]} ${className}`;
   if (!hasLink(link)) {
-    const hint = context.elementHint?.("buttonLink");
-    if (hint === undefined || hint === null) return null;
     return (
       <>
         {/* Disabled, and said to be (2.15b), so it isn't taken for text to read at full contrast. */}
         <span className={`${classes} btn-disabled`} aria-disabled="true">
           {label}
         </span>
-        <span className="mt-2 block">{hint}</span>
+        <span className="mt-2 block">{context.elementHint?.("buttonLink")}</span>
       </>
     );
   }

@@ -58,7 +58,11 @@ describe("the Call to action's note under the button (#1585)", () => {
       cta({ variant: "split", ...props }).querySelector("h2")?.parentElement;
     const beside = copy({ buttonNote: "Open every day" })?.nextElementSibling;
     expect(beside?.querySelector("a")).not.toBeNull();
-    expect(beside?.textContent).toContain("Open every day");
+    const note = beside?.querySelector("a")?.nextElementSibling;
+    expect(note?.textContent).toBe("Open every day");
+    // Only the note is kept narrow: the button keeps the width of its words.
+    expect(note?.classList.contains("md:max-w-64")).toBe(true);
+    expect(beside?.className).not.toContain("max-w");
     expect(beside?.nextElementSibling).toBeNull();
     expect(copy({})?.nextElementSibling?.tagName).toBe("A");
   });

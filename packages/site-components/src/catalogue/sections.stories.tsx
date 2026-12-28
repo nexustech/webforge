@@ -304,6 +304,14 @@ export const HeroSignUp: Story = {
       hero("left", { id: "hero-signup-split", ...signUp }),
       hero("left", { id: "hero-signup-half", imageFit: "half", askName: true, ...signUp }),
       hero("centre", { id: "hero-signup-minimal", variant: "minimal", ...signUp }),
+      // Its button hasn't room beside the boxes: it's centred under them, as the words are.
+      hero("centre", {
+        id: "hero-signup-wrapped",
+        variant: "minimal",
+        ...signUp,
+        askName: true,
+        signUpLabel: "Join the waiting list for spring",
+      }),
       hero("left", {
         id: "hero-signup-wide",
         variant: "minimal",
@@ -504,7 +512,10 @@ export const CallToActionNote: Story = {
     ).map(([variant, colors]) => {
       const node = callToAction(variant, "wide", colors);
       const buttonNote = "We reply within a day, and on Saturdays by noon.";
-      return { ...node, props: { ...node.props, id: `cta-note-${variant}-${colors}`, buttonNote } };
+      // Beside the text, words wider than the note's column, which stay on one line.
+      const label = variant === "split" ? { buttonLabel: "Book your free consultation" } : {};
+      const id = `cta-note-${variant}-${colors}`;
+      return { ...node, props: { ...node.props, ...label, id, buttonNote } };
     }),
   },
 };

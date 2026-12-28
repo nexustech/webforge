@@ -138,7 +138,7 @@ const callToAction = defineSection({
           kind="primaryLarge"
           className={banner ? "mt-8" : "shrink-0"}
         />
-        <SmallLine text={values.buttonNote} className={banner ? "mt-4" : "mt-3"} />
+        <SmallLine text={values.buttonNote} className={banner ? "mt-4" : "mt-3 md:max-w-64"} />
       </>
     );
     return (
@@ -156,8 +156,9 @@ const callToAction = defineSection({
         {banner || values.buttonNote.trim() === "" ? (
           buttonAndNote
         ) : (
-          // One column for the two, so the note stays under its button and a long one wraps.
-          <div className="md:max-w-64 md:shrink-0">{buttonAndNote}</div>
+          // One column for the two, so the note stays under its button. A long note wraps; the
+          // button keeps the width it has without one.
+          <div className="md:shrink-0">{buttonAndNote}</div>
         )}
       </div>
     );

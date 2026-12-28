@@ -3404,6 +3404,7 @@
         "under": {
           "kind": "select",
           "label": "Under the text",
+          "group": "content",
           "help": "Email sign-up asks for an email address, sent to your newsletter service.",
           "options": [
             {

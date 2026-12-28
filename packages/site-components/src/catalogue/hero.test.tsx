@@ -222,18 +222,20 @@ describe("the small lines round a Hero's text (#1585, #1586)", () => {
     expect(html({ variant: "split", ...lines })).toContain("text-primary");
   });
 
-  it("shows the note with no button, under the text", () => {
-    const note = (buttonLabel: string) =>
+  it("shows the note with no button drawn, under the text", () => {
+    const note = (buttonLabel: string, buttonLink = "https://example.com") =>
       drawn({
         variant: "minimal",
         buttonLabel,
-        buttonLink: "https://example.com",
+        buttonLink,
         buttonNote: lines.buttonNote,
       }).querySelector("h1")?.parentElement?.lastElementChild;
     expect(note("")?.textContent).toBe(lines.buttonNote);
     // The text has its own space below it; a button hasn't.
     expect(note("")?.classList.contains("mt-4")).toBe(false);
     expect(note("Book")?.classList.contains("mt-4")).toBe(true);
+    // One with no link isn't in the export either.
+    expect(note("Book", "")?.classList.contains("mt-4")).toBe(false);
   });
 });
 
@@ -286,6 +288,15 @@ describe("a Hero's email sign-up (#1637)", () => {
     };
     expect(lines({})).toEqual(["Monthly", ""]);
     expect(lines({ action: "" })).toEqual(["Add an address", "Monthly"]);
+  });
+
+  it("centres a button on a line of its own only where the Hero's text is centred", () => {
+    const centred = (alignment: string) =>
+      pageOf(renderComponent("Hero", { variant: "minimal", ...signUp, alignment }))
+        .querySelector("form")
+        ?.classList.contains("justify-center");
+    expect(centred("center")).toBe(true);
+    expect(centred("left")).toBe(false);
   });
 
   it("draws the buttons as before while they are chosen, whatever the sign-up keeps", () => {

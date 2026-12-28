@@ -17,7 +17,7 @@ import {
   TITLE_FIELD,
 } from "../frame.js";
 import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
-import { ButtonLink, SectionLead, SectionTitle, SmallLine } from "../typography.js";
+import { ButtonLink, drawsButton, SectionLead, SectionTitle, SmallLine } from "../typography.js";
 import { imageSizes, widen } from "./column-layouts.js";
 import { NewsletterForm, SIGN_UP_COLLECTS, SIGN_UP_DEFAULTS, SIGN_UP_FIELDS } from "./forms.js";
 import { IMAGE_SHAPE } from "./image-shapes.js";
@@ -272,6 +272,8 @@ const hero = defineSection({
     under: {
       kind: "select",
       label: t("field.heroUnder"),
+      // Beside the fields it brings up, and not a style that Paste Style would give another Hero.
+      group: "content",
       help: t("field.heroUnder.help"),
       options: optionsOf("field.heroUnder.", HERO_UNDER),
     },
@@ -464,16 +466,22 @@ const hero = defineSection({
           values={{ ...values, buttonLabel: values.signUpLabel }}
           context={context}
           row
-          // As wide as a Narrow Hero's text, at Wide too: an email box needs no more.
-          className={aligned === "text-center" ? "mx-auto max-w-xl" : "max-w-xl"}
+          // As wide as a Narrow Hero's text, at Wide too: an email box needs no more. Its boxes fill
+          // their line, so only a button on a line of its own is centred.
+          className={aligned === "text-center" ? "mx-auto max-w-xl justify-center" : "max-w-xl"}
         />
       ) : (
         <>
           {buttons}
-          {/* Without a button, it's under the text, which has its own space below. */}
+          {/* With no button drawn, it's under the text, which has its own space below. */}
           <SmallLine
             text={values.buttonNote}
-            className={firstLabel === "" && secondLabel === "" ? undefined : "mt-4"}
+            className={
+              drawsButton(firstLabel, values.buttonLink, context) ||
+              drawsButton(secondLabel, values.secondButtonLink, context)
+                ? "mt-4"
+                : undefined
+            }
           />
         </>
       );
