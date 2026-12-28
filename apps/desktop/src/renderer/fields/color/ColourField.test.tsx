@@ -425,6 +425,8 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(warns({})).toBe(false);
     expect(warns({ lookBackground: "primary" })).toBe(false);
     expect(warns({}, { lookBackground: "primary" })).toBe(false);
+    // *Text* in one of its two colour fields isn't the colour chosen in the other.
+    expect(warns({ lookBackground: "primary" }, { lookColor: "primary" })).toBe(false);
     // A Text colour chosen for the section is what it's drawn in.
     expect(warns({ lookBackground: "primary", lookColor: "primary" })).toBe(true);
   });

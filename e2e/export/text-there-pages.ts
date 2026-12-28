@@ -29,7 +29,7 @@ export type Answers = {
 export type Said = {
   readonly word: string;
   readonly kind: string;
-  /** What its section is on, by its name in `GROUNDS`, and whether that's Reversed. */
+  /** What its section is on, by its name in `GROUNDS`, whether that's Reversed, and its own. */
   readonly ground: string;
   readonly where: string;
   readonly behind: readonly string[] | null;
@@ -83,6 +83,8 @@ function everything(components: Components): NodeDoc[] {
         // The section's name in Layers, which no page shows, says what it's on.
         const ground = { ...look, layerName };
         if (def.place === "section") {
+          // A Hero's picture is a field of its own: a ground it can't have isn't drawn.
+          if (!Object.keys(look).every((name) => Object.hasOwn(def.fields, name))) return [];
           return ways(type, def).map((way) => made(type, def, { ...ground, ...way, colors }));
         }
         if ((def.place ?? "element") !== "element") return [];
@@ -161,7 +163,13 @@ export function saidOf(
     said.push({
       word,
       kind: node.type,
-      ground: `${top.props.layerName ?? "the page"}${top.props.colors === "inverse" ? ", Reversed" : ""}`,
+      ground: [
+        top.props.layerName ?? "the page",
+        ...(top.props.colors === "inverse" ? ["Reversed"] : []),
+        ...(node !== top && typeof node.props.lookBackground === "string"
+          ? [`in ${node.props.lookBackground}`]
+          : []),
+      ].join(", "),
       where: `${nodes.map(({ type }) => type).join(" > ")} ${JSON.stringify(Object.fromEntries(look))}`,
       behind: seenBehind(theme, rest, palette)?.colours.map(hexOf) ?? null,
       ink: hexOf(ink.color),

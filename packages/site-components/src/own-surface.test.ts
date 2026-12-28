@@ -228,7 +228,7 @@ describe("the children that say they fill a box (#3026)", () => {
 
   it("are the ones drawn in one, in each layout of what holds them, over a dark picture", () => {
     const facts = {
-      componentOf: (type: string) => CATALOGUE[type],
+      componentOf: (type: string) => siteLibrary.components[type],
       valuesOf: (node: NodeDoc) => node.props,
     };
     const dark = { backgroundImage: { mediaId: "shop" }, overlayColor: "neutral" };

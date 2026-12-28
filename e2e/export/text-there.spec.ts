@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { Srgb } from "@webforge/themes";
+import { AA_TEXT, type Srgb, srgbContrast } from "@webforge/themes";
 import { TEXT_THERE_SITES } from "./sites/text-there.js";
 import { expect, openSite, test } from "./test.js";
 import { readTexts } from "./text-reader.js";
@@ -32,6 +32,12 @@ const KINDS = [
   "Text",
 ] as const;
 
+/**
+ * The grounds on which some text can't be read today, in each theme: what #3017 puts right. One that
+ * isn't here fails, and so does one here that reads.
+ */
+const HARD_TO_READ: Readonly<Record<string, readonly string[]>> = {};
+
 /** The most two colours may differ by, a channel, for rounding to a screen's steps. */
 const CLOSE = 2;
 /** A colour the browser drew, a channel from 0 to 255. */
@@ -62,7 +68,8 @@ for (const site of TEXT_THERE_SITES) {
     const wrong: string[] = [];
     const kinds = new Set<string>();
     let onKnown = 0;
-    for (const { word, kind, where, behind, ink } of site.said()) {
+    const hard = new Set<string>();
+    for (const { word, kind, ground: on, where, behind, ink } of site.said()) {
       const found = read.get(word);
       // A field its layout leaves out.
       if (found === undefined) continue;
@@ -73,6 +80,7 @@ for (const site of TEXT_THERE_SITES) {
       }
       if (behind === null) continue;
       onKnown += 1;
+      if (found.some(({ colour, ground }) => srgbContrast(colour, ground) < AA_TEXT)) hard.add(on);
       const missed = [
         ...found.filter(({ ground }) => !behind.some((each) => close(ground, each))),
         ...behind.filter((each) => !found.some(({ ground }) => close(ground, each))),
@@ -84,6 +92,7 @@ for (const site of TEXT_THERE_SITES) {
     }
 
     expect(wrong).toEqual([]);
+    expect([...hard].sort()).toEqual(HARD_TO_READ[basename(site.dir)] ?? []);
     expect([...kinds]).toEqual(expect.arrayContaining([...KINDS]));
     expect(onKnown).toBeGreaterThan(2000);
   });

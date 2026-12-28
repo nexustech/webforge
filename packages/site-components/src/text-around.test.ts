@@ -94,6 +94,10 @@ describe("textDownTo", () => {
     });
     expect(hero(BRAND)).toMatchObject({ on: "neutral/60", behind: { on: "primary" } });
     expect(hero({ ...BRAND, overlay: "0" })).toMatchObject({ on: "primary" });
+    // Hovered, its Background is that one, still under the overlay.
+    const hovered = down([node("Hero", { variant: "background", lookHoverColor: "accent" })]);
+    expect(hovered.hovered.behind).toEqual({ on: "accent" });
+    expect(hovered.rest.behind).toEqual({ on: "neutral" });
     expect(hero({ ...BRAND, image: { mediaId: "shop" } })).toMatchObject({ behind: "picture" });
   });
 

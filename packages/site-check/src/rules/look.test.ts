@@ -1,5 +1,6 @@
 import {
   type NodeDoc,
+  type PageId,
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type ThemeTokens,
@@ -689,21 +690,27 @@ describe("contrast on a stripe, a card and what shows through (#3026)", () => {
     expect(found(dark("plain"), ...page())).toEqual([]);
   });
 
-  it("measures a shared section on the stripe where any page has it on one", () => {
-    const home = (...before: NodeDoc[]) => {
-      const site = testSite(
-        [...before, testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: "hours" })],
-        { theme: dark("alternating") },
-      );
+  it("measures a shared section where it's hardest to read, of all the pages that have it", () => {
+    const copy = (id: string) => testNode(SHARED_COPY_TYPE, id, { sharedSectionId: "hours" });
+    const first = (id: string) => testNode("Section", id);
+    const withShared = (home: NodeDoc[], about: NodeDoc[] = []) => {
+      const site = testSite(home, { theme: dark("alternating") });
+      const page = site.pages[site.homePageId];
+      if (page === undefined) throw new Error("No home page");
+      const id = "about" as PageId;
       return {
         ...site,
+        pages: { ...site.pages, [id]: { ...page, id, doc: { ...page.doc, content: about } } },
         sharedSections: {
           hours: { id: "hours" as SharedSectionId, name: "Hours", section: story("shared") },
         },
       };
     };
-    expect(idsIn(home())).toEqual([]);
-    expect(idsIn(home(testNode("Section", "first")))).toEqual(["shared"]);
+    expect(idsIn(withShared([copy("a")]))).toEqual([]);
+    expect(idsIn(withShared([first("one"), copy("a")]))).toEqual(["shared"]);
+    // On a stripe on one page alone, whichever comes first.
+    expect(idsIn(withShared([first("one"), copy("a")], [copy("b")]))).toEqual(["shared"]);
+    expect(idsIn(withShared([copy("a")], [first("one"), copy("b")]))).toEqual(["shared"]);
   });
 
   it("measures a plain card's text on the card, whatever the section's Background", () => {

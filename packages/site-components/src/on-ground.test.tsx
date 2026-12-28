@@ -105,6 +105,11 @@ describe("a button and a mark straight on a section", () => {
     }
   });
 
+  it("have a label in the overlay's colour over a picture, in a Text colour chosen there (#3026)", () => {
+    const page = section({ ...NEUTRAL_PICTURE, overlay: "60", lookColor: "accent" }, button());
+    expect(ground(page)).toContain("[--wf-paper:var(--color-neutral)]");
+  });
+
   it("do on a see-through one, where Brand fails long before the text does", () => {
     const page = section({ lookBackground: "primary/10" }, button(), list());
     expect(ground(page).slice(1)).toEqual([
