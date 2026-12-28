@@ -101,7 +101,7 @@ export const FAMILIES: readonly {
   { id: "space-mono" },
 ];
 
-/** The tested pairings (F-DS-2: 12–15), a heading font and a body font each. */
+/** The tested pairings (F-DS-2: 12–17), a heading font and a body font each. */
 export const PAIRINGS: readonly {
   readonly id: string;
   readonly heading: string;
@@ -122,6 +122,7 @@ export const PAIRINGS: readonly {
   { id: "handmade", heading: "caveat", body: "rubik" },
   { id: "strong", heading: "oswald", body: "merriweather" },
   { id: "luxury", heading: "dm-serif-display", body: "manrope" },
+  { id: "electric", heading: "unbounded", body: "space-grotesk" },
 ];
 
 /** The pairings' problems: a family the catalogue doesn't have, or an id used twice. */

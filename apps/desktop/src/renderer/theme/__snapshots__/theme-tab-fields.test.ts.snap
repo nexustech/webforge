@@ -52,6 +52,9 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       "Bright and friendly, for nurseries, children's clubs and parties",
       "A theme of your own, which began as “Playground”",
       "Began as “Playground”, with changes since",
+      "Dark and electric, for repair shops, games cafés and DJs",
+      "A theme of your own, which began as “Neon”",
+      "Began as “Neon”, with changes since",
     ],
     "kind": "select",
     "label": "Theme",
@@ -124,6 +127,10 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       {
         "label": "Playground",
         "value": "playground",
+      },
+      {
+        "label": "Neon",
+        "value": "neon",
       },
     ],
     "value": "light",
@@ -1039,6 +1046,7 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       "Handwritten headings, for makers and market stalls",
       "Narrow, sturdy headings, for clubs and local news",
       "Heavy, high-fashion headings, for boutiques and jewellers",
+      "Wide, futuristic headings, for repair shops and games cafés",
       "These fonts aren't one of the listed pairs",
     ],
     "kind": "select",
@@ -1108,6 +1116,10 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       {
         "label": "Luxury",
         "value": "luxury",
+      },
+      {
+        "label": "Electric",
+        "value": "electric",
       },
     ],
     "value": "simple",
@@ -2673,6 +2685,10 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
         "label": "Playground",
         "value": "playground",
       },
+      {
+        "label": "Neon",
+        "value": "neon",
+      },
     ],
     "value": "from-a-newer-version",
   },
@@ -3587,6 +3603,7 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
       "Handwritten headings, for makers and market stalls",
       "Narrow, sturdy headings, for clubs and local news",
       "Heavy, high-fashion headings, for boutiques and jewellers",
+      "Wide, futuristic headings, for repair shops and games cafés",
       "These fonts aren't one of the listed pairs",
     ],
     "kind": "select",
@@ -3656,6 +3673,10 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
       {
         "label": "Luxury",
         "value": "luxury",
+      },
+      {
+        "label": "Electric",
+        "value": "electric",
       },
       {
         "label": "Your own",
@@ -5204,6 +5225,9 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       "Bright and friendly, for nurseries, children's clubs and parties",
       "A theme of your own, which began as “Playground”",
       "Began as “Playground”, with changes since",
+      "Dark and electric, for repair shops, games cafés and DJs",
+      "A theme of your own, which began as “Neon”",
+      "Began as “Neon”, with changes since",
     ],
     "kind": "select",
     "label": "Theme",
@@ -5276,6 +5300,10 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       {
         "label": "Playground",
         "value": "playground",
+      },
+      {
+        "label": "Neon",
+        "value": "neon",
       },
     ],
     "value": "own:th-0000000001",
@@ -6191,6 +6219,7 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       "Handwritten headings, for makers and market stalls",
       "Narrow, sturdy headings, for clubs and local news",
       "Heavy, high-fashion headings, for boutiques and jewellers",
+      "Wide, futuristic headings, for repair shops and games cafés",
       "These fonts aren't one of the listed pairs",
     ],
     "kind": "select",
@@ -6260,6 +6289,10 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       {
         "label": "Luxury",
         "value": "luxury",
+      },
+      {
+        "label": "Electric",
+        "value": "electric",
       },
     ],
     "value": "simple",

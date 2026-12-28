@@ -205,7 +205,7 @@ const clarity: ThemeTokens = {
 /**
  * Curated themes 1–4 (2.13a, redone in 2.13d, PH2-15), S3: the first batch, and the themes 2.15a's
  * templates use (Café/Restaurant: Bistro, Salon/Beauty: Atelier, Trades: Workshop). They differ in
- * style, not layout: no two share a heading font style or a colour character (muted, dark-first,
+ * style, not layout: no two share a heading font style or a colour character (muted, dark and muted,
  * vivid, monochrome with one accent), and each has its own corners, cards, headings and spacing.
  * Each sets its own reversed sections (2.4), light under Atelier's dark pages.
  */
