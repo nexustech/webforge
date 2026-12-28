@@ -5034,7 +5034,31 @@
       "defaults": {
         "question": "When are you open?",
         "answer": "<p>Add your opening hours here.</p>"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": "none",
+          "whenParent": {
+            "questionStyle": "lines"
+          }
+        },
+        {
+          "draws": {
+            "box": "base-100"
+          },
+          "whenParent": {
+            "variant": "accordion"
+          }
+        },
+        {
+          "draws": {
+            "box": "base-100"
+          },
+          "whenParent": {
+            "variant": "columns"
+          }
+        }
+      ]
     },
     "Gallery": {
       "label": "Gallery",
@@ -7748,7 +7772,17 @@
           },
           "of": "parent"
         }
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "box": "card"
+          },
+          "whenParent": {
+            "variant": "cards"
+          }
+        }
+      ]
     },
     "Testimonials": {
       "label": "Testimonials",
@@ -8413,6 +8447,24 @@
         "role": "Regular customer",
         "rating": "none"
       },
+      "ownSurface": [
+        {
+          "draws": {
+            "box": "card"
+          },
+          "whenParent": {
+            "variant": "cards"
+          }
+        },
+        {
+          "draws": {
+            "box": "card"
+          },
+          "whenParent": {
+            "variant": "wall"
+          }
+        }
+      ],
       "ratings": [
         "rating"
       ]
@@ -8805,7 +8857,17 @@
         "name": "Your name",
         "role": "What you do",
         "text": "<p>A sentence or two about them: what they love about the job.</p>"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "box": "card"
+          },
+          "whenParent": {
+            "variant": "cards"
+          }
+        }
+      ]
     },
     "Pricing": {
       "label": "Pricing",
@@ -9294,6 +9356,14 @@
           },
           "whenParent": {
             "highlightStyle": "reversed"
+          }
+        },
+        {
+          "draws": {
+            "box": "base-200"
+          },
+          "when": {
+            "featured": true
           }
         }
       ]
@@ -10235,7 +10305,17 @@
       "defaults": {
         "number": "500+",
         "label": "happy customers"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "box": "card"
+          },
+          "whenParent": {
+            "variant": "cards"
+          }
+        }
+      ]
     },
     "CustomCode": {
       "label": "Custom Code",
@@ -11457,7 +11537,14 @@
       "defaults": {
         "title": "Item 1",
         "text": "<p>What visitors see when they open this item.</p>"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": {
+            "box": "base-100"
+          }
+        }
+      ]
     },
     "Menu": {
       "label": "Food and drink menu",

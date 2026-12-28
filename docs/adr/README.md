@@ -36,6 +36,7 @@ Decisions made **during implementation** are recorded here, one file per decisio
 | [0028](0028-custom-components.md)              | Custom components: compiled in a process of their own, drawn in a hidden view, kept in the site file       | Accepted                          |
 | [0029](0029-the-writer-builds-a-new-site.md)   | The storage writer builds a new site's file, documents included                                            | Accepted; amends 0003, 0013       |
 | [0030](0030-copilot-runtime.md)                | The assistant's Copilot provider: GitHub's runtime as a child process, given only our tools                | Accepted; amends 0026             |
+| [0031](0031-what-text-is-drawn-on.md)          | One answer to what text is drawn on, and in what colour                                                    | Accepted                          |
 
 ## Template
 

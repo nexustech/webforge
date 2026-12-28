@@ -16,6 +16,7 @@ import data from "./catalogue-data.json" with { type: "json" };
 import { BUSINESS_FACTS } from "./component-facts.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind } from "./main-heading.js";
+import { BOXES } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import {
   type DrawingsOf,
@@ -45,6 +46,7 @@ export {
   itemName,
   quotedName,
 } from "./component-label.js";
+export { countedSections } from "./counted-sections.js";
 // A site's own component as its source defines it, checked before it's kept (#2803).
 export {
   DEFINED_COMMON_OPTIONS,
@@ -66,13 +68,12 @@ export {
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
-// What a component draws itself on (#1641).
-export { ownSurfaceOf } from "./own-surface.js";
-export { drawsPictureBehind } from "./picture-behind.js";
 export { ratingOf } from "./ratings.js";
 // Rich text from outside the editor is cleaned as the editor's is (4.8).
 export { sanitizeStoredRichText } from "./rich-text-html.js";
 export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
+// What an element's text is on, and its colour there (#3026).
+export { textDownTo } from "./text-around.js";
 // What each colour field colours, and so the contrast it needs (#2945).
 export { COLOUR_FIELDS, colourUseOf } from "./text-colour-fields.js";
 
@@ -194,8 +195,9 @@ export const catalogueComponentSchema = z.strictObject({
     .array(
       z.strictObject({
         draws: z.union([
-          z.enum(["turns", "flipped"]),
+          z.enum(["none", "turns", "flipped"]),
           z.strictObject({ ground: z.enum(COLOR_ROLES) }),
+          z.strictObject({ box: z.enum(BOXES) }),
         ]),
         when: whenSchema.optional(),
         whenParent: whenSchema.optional(),

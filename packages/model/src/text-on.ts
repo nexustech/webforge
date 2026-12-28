@@ -50,3 +50,36 @@ export function textOnNamesIn(texts: Iterable<string>): string[] {
   }
   return [...names].sort();
 }
+
+/**
+ * What's behind something: a colour, and what shows through it (#2979). Followed to the end, it's
+ * every colour that is seen there, the nearest first.
+ */
+export type Ground = {
+  /** Its colour ref: `primary`, `primary/50`, or the colour a gradient starts with. */
+  readonly on: string;
+  /** The colour a gradient ends with. */
+  readonly to?: string;
+  /**
+   * What shows through it, where it isn't solid: another ground; `otherPalette`, the page in its own
+   * colours, behind a section in the other ones; or a `picture`, whose colours can't be known.
+   */
+  readonly behind?: Ground | "otherPalette" | "picture";
+  /**
+   * Which of the page's surfaces the theme gives it, where only the theme's stylesheet knows: a
+   * `card` in its card style, or the page's colour in an even section, which it may `stripe`; a
+   * card in one is a `stripedCard`. For what measures it: what draws it needs no telling.
+   */
+  readonly surface?: "stripe" | "card" | "stripedCard";
+};
+
+/** The text around an item and what's behind it, at rest or hovered (#2979). */
+export type TextOn = Ground & {
+  /**
+   * The text's colour as it's drawn, a chosen one included: a colour ref (`primary-content`), or the
+   * name of one the theme's CSS works out (`on-primary-300`, `textOnName`).
+   */
+  readonly text: string;
+  /** Whose the ground is: the section's frame's, its picture's overlay's, or a Background's. */
+  readonly by: "frame" | "picture" | "background";
+};

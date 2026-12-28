@@ -10,8 +10,7 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { valuesWithLook } from "@webforge/model";
-import { type ComponentLibrary, colourUseOf, inheritedTextColour } from "@webforge/site-components";
-import { surfaceUnder } from "@webforge/themes";
+import { type ComponentLibrary, colourUseOf } from "@webforge/site-components";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
@@ -21,7 +20,7 @@ import type { EditorSession } from "../../editor/editor-session.js";
 import type { OwnThemes } from "../../editor/own-themes.js";
 import { followThemeChange } from "../../editor/theme-preview.js";
 import { useComponents, useDocument } from "../../editor/use-document.js";
-import { addFontPreviews, ColourField, fontField, surfaceReads } from "../../fields/index.js";
+import { addFontPreviews, ColourField, fontField, textThereIn } from "../../fields/index.js";
 import { SavingFirstNote, SavingFirstShownAbove } from "../../shell/SavingFirstNote.js";
 import { createOwnTheme, renameOwnTheme } from "../own-themes-edits.js";
 import { useOwnThemeList } from "../own-themes-list.js";
@@ -142,13 +141,9 @@ export function ThemeStudio({
           return colourUseOf(component, name, valuesWithLook(node.props, lookIn(drawn, node.type)));
         }}
         // And what the preview beside it draws it on, as Site Check has it (#2935).
-        surface={() => {
+        there={() => {
           const { node, theme: drawn } = previewed(session, studio);
-          return surfaceUnder(drawn, [node], ...surfaceReads(session, drawn));
-        }}
-        textThere={() => {
-          const { node, theme: drawn } = previewed(session, studio);
-          return inheritedTextColour([valuesWithLook(node.props, lookIn(drawn, node.type))]);
+          return [textThereIn(session, drawn, [node])];
         }}
       />
     ),

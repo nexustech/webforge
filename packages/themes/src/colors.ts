@@ -73,19 +73,20 @@ export function srgbContrast(one: Srgb, other: Srgb): number {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
+/** `top` laid over `under` at `opacity` (0–1), as a browser blends it. */
+export const laidOver = (top: Srgb, opacity: number, under: Srgb): Srgb => ({
+  r: top.r * opacity + under.r * (1 - opacity),
+  g: top.g * opacity + under.g * (1 - opacity),
+  b: top.b * opacity + under.b * (1 - opacity),
+});
+
 /**
  * The WCAG 2 contrast ratio of `foreground` on `background`, from 1 (none) to 21 (black on white).
  * A foreground at `opacity` (0–1) is first laid over the background, as a browser draws it.
  */
 export function contrastRatio(foreground: Oklch, background: Oklch, opacity = 1): number {
   const under = oklchToSrgb(background);
-  const over = oklchToSrgb(foreground);
-  const mix = (top: number, bottom: number) => top * opacity + bottom * (1 - opacity);
-  const front = luminance({
-    r: mix(over.r, under.r),
-    g: mix(over.g, under.g),
-    b: mix(over.b, under.b),
-  });
+  const front = luminance(laidOver(oklchToSrgb(foreground), opacity, under));
   const back = luminance(under);
   return (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05);
 }

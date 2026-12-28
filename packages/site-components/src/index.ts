@@ -8,12 +8,7 @@ export {
   TEXT_GROUND_FIELDS,
 } from "./appearance.js";
 export { backToTopHtml } from "./back-to-top.js";
-export {
-  BACKGROUND_DEFAULTS,
-  BACKGROUND_FIELDS,
-  OVERLAYS,
-  sectionOverlay,
-} from "./background.js";
+export { BACKGROUND_FIELDS, sectionOverlay } from "./background.js";
 export { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 export { boundText, linkValue, textValue, withSampleLinks } from "./bindings.js";
 export {
@@ -55,6 +50,7 @@ export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-d
 export { fieldsHiddenBy, libraryFields, undrawnFields } from "./component-def.js";
 export { componentIcon, componentLabel } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
+export { isEvenSection } from "./counted-sections.js";
 export { videoEmbed } from "./embed.js";
 export { acceptsFieldValue, MAX_TEXT_LENGTH } from "./field-values.js";
 export {
@@ -91,6 +87,7 @@ export {
   pageLinksFor,
 } from "./navigation.js";
 export { joinedButtonClasses } from "./on-ground.js";
+export { BACKGROUND_DEFAULTS, OVERLAYS } from "./overlay.js";
 export {
   cleanedDrawing,
   OWN_CLASSES_MAX,
@@ -106,9 +103,7 @@ export {
 } from "./own-drawing.js";
 export { fillClasses } from "./own-fill.js";
 export { withoutClasses } from "./own-html.js";
-export { ownSurfaceOf } from "./own-surface.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
-export { drawsPictureBehind } from "./picture-behind.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
 export { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 export type { RenderedPage } from "./render-static.js";
@@ -147,5 +142,6 @@ export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { withoutUndrawn, withStoredComponents } from "./stored-component.js";
 export { drawnForBuild, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
+export { type TextThere, textDownTo } from "./text-around.js";
 export { type ColourUse, colourUseOf, isGroundField } from "./text-colour-fields.js";
-export { inheritedTextColour, itemClassGroups } from "./text-on-background.js";
+export { itemClassGroups } from "./text-on-background.js";
