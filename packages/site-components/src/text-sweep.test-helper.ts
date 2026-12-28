@@ -61,6 +61,8 @@ type Placed = {
   /** What's combined, for the stored list and a failure's message. */
   readonly name: string;
   readonly palette: "colors" | "inverse";
+  /** A Text colour was chosen on it, so it may not read, but is as it was. */
+  readonly chosen?: boolean;
   /** The text's colour in each state: a role, or a `textOnName`. */
   readonly text: Readonly<Record<State, string>>;
   /** What's behind it in each. */
@@ -112,9 +114,10 @@ function shownText(
     }
     // The strongest first, as the theme's stylesheet has them.
     const before = [...(hovered ? ["hover:"] : []), ...(round ? ["wf-round-hovered:"] : []), ""];
-    const names = onDevice(each.className.split(/\s+/), device);
-    // One chosen is marked to win over a layout's own.
-    if (names.includes("text-primary-600!")) return none;
+    // One that's marked to win does, over a layout's own.
+    const names = onDevice(each.className.split(/\s+/), device).sort(
+      (one, other) => Number(other.endsWith("!")) - Number(one.endsWith("!")),
+    );
     for (const variant of before) {
       const found = names
         .filter((name) => name.startsWith(variant))
@@ -222,7 +225,7 @@ export function sameTexts(): { readonly name: string; readonly text: Placed["tex
 
 /**
  * What gives a text another colour than the one chosen on its section, which nothing may: straight in
- * it, in Columns with no colours, and in a Hero.
+ * it, and in Columns with no colours.
  */
 export function notAsChosen(): string[] {
   const COLOR = { lookColor: "primary-600" };
@@ -246,10 +249,6 @@ export function notAsChosen(): string[] {
           read(`${palette}, ${named(section)} > ${named(look)}`, label, item);
         }
       }
-    }
-    for (const hero of HEROES) {
-      const { root, text } = heroOf({ colors, ...hero, ...COLOR });
-      read(`${palette}, Hero ${named(hero)}`, text, root);
     }
     return [];
   });
@@ -347,14 +346,18 @@ export function sweep(): Placed[] {
         { overlayColor: "neutral" },
         { overlayColor: "base", overlay: "80" },
       ]) {
-        const { root, text } = heroOf({ colors, ...hero, ...overlay });
-        const on = overlay.overlayColor === "neutral" ? "neutral/60" : "base-100/80";
-        found.push({
-          name: `${palette}, Hero ${named(hero)} under ${on}`,
-          palette,
-          text: inEach((state) => shownText(text, root, state)),
-          ground: inEach(() => ({ on, behind: laid(hero, under, false) })),
-        });
+        // A Text colour chosen on it doesn't reach the words on its overlay.
+        for (const color of [{}, { lookColor: "primary-600" }]) {
+          const { root, text } = heroOf({ colors, ...hero, ...overlay, ...color });
+          const on = overlay.overlayColor === "neutral" ? "neutral/60" : "base-100/80";
+          found.push({
+            name: `${palette}, Hero ${named({ ...hero, ...color })} under ${on}`,
+            palette,
+            chosen: "lookColor" in color,
+            text: inEach((state) => shownText(text, root, state)),
+            ground: inEach(() => ({ on, behind: laid(hero, under, false) })),
+          });
+        }
       }
     }
   }

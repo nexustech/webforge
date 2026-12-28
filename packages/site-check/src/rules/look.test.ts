@@ -831,7 +831,6 @@ describe("text on a colour someone chose (#2980)", () => {
     };
     const white = { lookColor: "[#ffffff]", lookHoverColor: "primary/10" };
     const shared = testNode("Section", "shared", {
-      lookBackground: "[#000000]",
       content: [
         testNode("Columns", "columns", {
           columns: [
@@ -841,7 +840,6 @@ describe("text on a colour someone chose (#2980)", () => {
           ],
         }),
       ],
-      lookHoverColor: "accent/10",
     });
     const copy = testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: "hours" });
     const pages = { odd: [copy], even: [testNode("Section", "first"), copy] };

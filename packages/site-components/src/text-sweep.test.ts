@@ -77,12 +77,13 @@ describe("text on each combination of colours, as its classes give it", () => {
     (_, theme) => {
       const read = { colors: reading(theme, "colors"), inverse: reading(theme, "inverse") };
       const worse: string[] = [];
-      for (const { name, palette, text, ground } of all) {
+      for (const { name, palette, chosen, text, ground } of all) {
         const had = (before[name] ?? "base-content").split(" ");
         for (const [at, state] of STATES.entries()) {
           const now = read[palette](text[state], ground[state]);
           const was = read[palette](had[at] ?? had[0] ?? "", ground[state]);
-          const least = now.colours === 1 ? AA_TEXT : Math.min(was.ratio, AA_TEXT);
+          const least =
+            now.colours === 1 && chosen !== true ? AA_TEXT : Math.min(was.ratio, AA_TEXT);
           if (now.ratio < least) {
             worse.push(`${name}, ${state}: ${was.ratio.toFixed(2)} to ${now.ratio.toFixed(2)}`);
           }
