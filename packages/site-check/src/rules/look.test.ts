@@ -841,7 +841,8 @@ describe("text on a colour someone chose (#2980)", () => {
         }),
       ],
     });
-    const copy = testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: "hours" });
+    const hours = "hours" as SharedSectionId;
+    const copy = testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: hours });
     const pages = { odd: [copy], even: [testNode("Section", "first"), copy] };
     const found = (...contents: NodeDoc[][]) => {
       const [home = [], about = []] = contents;
@@ -853,7 +854,7 @@ describe("text on a colour someone chose (#2980)", () => {
         ...site,
         pages: { ...site.pages, [id]: { ...page, id, doc: { ...page.doc, content: about } } },
         sharedSections: {
-          hours: { id: "hours" as SharedSectionId, name: "Hours", section: shared },
+          [hours]: { id: hours, name: "Hours", section: shared },
         },
       }).filter(({ place }) => place.kind !== "theme").length;
     };
