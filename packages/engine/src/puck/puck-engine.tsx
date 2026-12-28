@@ -300,6 +300,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       was?.section === joined?.section &&
       was?.inverse === joined?.inverse &&
       was?.text === joined?.text &&
+      was?.around === joined?.around &&
       parts.belowHeader === below
     ) {
       return;
