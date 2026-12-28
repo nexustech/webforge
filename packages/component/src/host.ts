@@ -19,7 +19,7 @@ type ReadComponent = {
   /**
    * Draws it with `values`. It takes for granted that main took the descriptor, and that they're
    * its fields' own, one for each, that each field allows: main makes them so before they're sent.
-   * Rich text, a picture and a link come as whether there is one, and that's all a component learns
+   * Rich text, a picture and a link, in a list's item too, come as whether there is one, and that's all a component learns
    * of them: they're put in after the draw (ADR 0028 point 7).
    * `render` is called as a React component, so hooks work.
    */
@@ -27,6 +27,44 @@ type ReadComponent = {
 };
 
 const isNamed = (value: unknown): value is Named => typeof value === "object" && value !== null;
+
+/** What a field needs to be drawn: its kind, and a list's items' fields. */
+type DrawnField = {
+  readonly kind: string;
+  readonly fields?: Readonly<Record<string, DrawnField>>;
+};
+
+/**
+ * `values`, of `fields`, as a component gets them: its places in place of whether there's a value.
+ * `placeOf` names a field's place: a field of the component's own by its name, and one in a list's
+ * item `list/item/field`, the item's id encoded, as site-components' `valueByPlace` reads it.
+ */
+function placedIn(
+  fields: Readonly<Record<string, DrawnField>>,
+  values: Named,
+  placeOf: (name: string) => string,
+): Named {
+  return Object.fromEntries(
+    Object.entries(values).map(([name, value]) => {
+      const field = fields[name];
+      if (isPlacedKind(field?.kind)) {
+        return [name, value === true ? placedOf(field.kind, placeOf(name)) : undefined];
+      }
+      const inItems = field?.fields;
+      if (inItems === undefined || !Array.isArray(value)) return [name, value];
+      return [
+        name,
+        value.map((item: Named) =>
+          placedIn(
+            inItems,
+            item,
+            (each) => `${name}/${encodeURIComponent(String(item.id))}/${each}`,
+          ),
+        ),
+      ];
+    }),
+  );
+}
 
 /**
  * The component `exported`, a module's default export, is; or undefined for anything
@@ -38,22 +76,13 @@ export function readComponent(exported: unknown): ReadComponent | undefined {
   const { render, ...descriptor } = definition;
   if (typeof render !== "function") return undefined;
   // Read only as it's drawn, once main has checked it.
-  const fields = descriptor.fields as Readonly<Record<string, { readonly kind: string }>>;
+  const fields = descriptor.fields as Readonly<Record<string, DrawnField>>;
   return {
     descriptor,
     draw: (values) =>
       createElement(
         render as ComponentType<Named>,
-        Object.fromEntries(
-          Object.entries(values).map(([name, value]) => [
-            name,
-            isPlacedKind(fields[name]?.kind)
-              ? value === true
-                ? placedOf(fields[name].kind, name)
-                : undefined
-              : value,
-          ]),
-        ),
+        placedIn(fields, values, (name) => name),
       ),
   };
 }

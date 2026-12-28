@@ -1,4 +1,4 @@
-import { defineCustomComponent, RichText } from "@webforge/component";
+import { defineCustomComponent, Picture, RichText } from "@webforge/component";
 
 export default defineCustomComponent({
   label: "Price card",
@@ -21,6 +21,7 @@ export default defineCustomComponent({
       fields: {
         name: { kind: "text", label: "Name" },
         price: { kind: "text", label: "Price" },
+        photo: { kind: "media", label: "Photo" },
       },
       defaults: { name: "New price", price: "£0" },
     },
@@ -38,6 +39,7 @@ export default defineCustomComponent({
       <ul>
         {prices.map((item) => (
           <li key={item.id}>
+            <Picture value={item.photo} className="h-12 w-12 object-cover" />
             {item.name}: {item.price}
           </li>
         ))}
