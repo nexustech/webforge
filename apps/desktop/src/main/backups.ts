@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -11,6 +12,7 @@ import {
 import { basename, dirname, extname, join } from "node:path";
 import type { ProjectStore, StoredFormats } from "@webforge/storage";
 import { appEvents } from "../shared/ipc/app.js";
+import { copyContents } from "./copy-contents.js";
 import { sendEvent } from "./send-event.js";
 import { siteFileId } from "./site/site-paths.js";
 
@@ -46,6 +48,14 @@ const KEPT_NAME = /^before-update-([0-9a-f]{12})-format-(\d+)-site-(\d+)\.wforge
 /** The short key of a site file's path that a kept copy is named by. */
 function keptKey(sitePath: string): string {
   return siteFileId(sitePath).slice(0, 12);
+}
+
+/**
+ * Lets the kept copy at `path`, if there is one, be replaced or deleted. Webforge 0.7.0 and before
+ * kept a write-protected file's copy protected, which Windows refuses to do either to (#2468).
+ */
+function unprotect(path: string): void {
+  if (existsSync(path)) chmodSync(path, 0o600);
 }
 
 /** A backup of a site, newest first in {@link Backups.list}. */
@@ -155,8 +165,9 @@ export function createBackups(options: BackupOptions) {
      * Keeps the site file at `sourcePath` as it is now, byte for byte, as the copy from before an
      * update (#1525), replacing the site's earlier one. Called before the first write that changes
      * the file's format, with the file whole between transactions. Copied under a temporary name
-     * and renamed, so a failed copy leaves the earlier one. Throws {@link KeepCopyError} on failure:
-     * the write must not happen without it.
+     * and renamed, so a failed copy leaves the earlier one. Never write-protected, though the site's
+     * file may be: a later copy has to be able to replace it (#2468). Throws {@link KeepCopyError}
+     * on failure: the write must not happen without it.
      */
     keepBeforeUpdate(sourcePath: string, projectId: string, formats: StoredFormats): KeptCopy {
       const { fileFormat, siteFormat } = formats;
@@ -167,17 +178,21 @@ export function createBackups(options: BackupOptions) {
       const incoming = `${path}.tmp`;
       try {
         mkdirSync(folder, { recursive: true });
-        // On main, synchronously, as the write waits for it anyway: a 400 MB site file took
-        // 113 ms on CI's Windows runner and 257–345 ms on its macOS one (#1525's follow-up).
-        // Once per site file and format change, so not worth a thread.
-        copyFileSync(sourcePath, incoming);
+        // One cut short may still be there, protected as its site's file was.
+        unprotect(incoming);
+        // On main, synchronously, as the write waits for it anyway: a few hundred milliseconds
+        // for a 400 MB site file (#1525's follow-up), up to half as long again as `copyFileSync`
+        // (#2468). Once per site file and format change, so not worth a thread.
+        copyContents(sourcePath, incoming);
         // Stamped when it was kept: a copy keeps the site file's own time on Windows and macOS.
         const keptAt = now();
         utimesSync(incoming, keptAt, keptAt);
+        unprotect(path);
         renameSync(incoming, path);
         // This file's earlier copy goes; a copy of the same site under another path stays.
         for (const other of readdirSync(folder)) {
           if (other !== name && KEPT_NAME.exec(other)?.[1] === key) {
+            unprotect(join(folder, other));
             rmSync(join(folder, other), { force: true });
           }
         }

@@ -204,6 +204,10 @@ export function createAutosave(options: AutosaveOptions): Autosave {
         status.setState({ status: status.getState().status === "error" ? "error" : "unsaved" });
       }
       schedule();
+    } else if (running === undefined && status.getState().status === "error") {
+      // A drag cancelled after its save failed: the very site the file holds, so nothing is unsaved.
+      refused = undefined;
+      status.setState({ status: "saved", failure: undefined });
     }
   });
   if (initialStatus === "unsaved") {

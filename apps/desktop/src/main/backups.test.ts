@@ -1,10 +1,12 @@
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -12,8 +14,29 @@ import { basename, dirname, join } from "node:path";
 import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createBackups, KeepCopyError } from "./backups.js";
+
+// A write-protected file can't be replaced or deleted, as in the app on Windows (#2468): Linux and
+// macOS allow both, and the Node the tests run in deletes one where Electron's refuses.
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  const refuseProtected = (path: string) => {
+    const mode = fs.statSync(path, { throwIfNoEntry: false })?.mode ?? 0o200;
+    if ((mode & 0o200) === 0) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+  };
+  return {
+    ...fs,
+    renameSync: (from: string, to: string) => {
+      refuseProtected(to);
+      fs.renameSync(from, to);
+    },
+    rmSync: (path: string, options?: Parameters<typeof fs.rmSync>[1]) => {
+      refuseProtected(path);
+      fs.rmSync(path, options);
+    },
+  };
+});
 
 const tempDir = tempDirFactory("webforge-backups-");
 let dir: string;
@@ -227,6 +250,46 @@ describe("the copy kept from before an update (#1525)", () => {
     // A file moved or renamed since: the site's newest copy, by when it was kept.
     expect(backed.keptBeforeUpdate(id, join(dir, "Moved.wforge"))).toEqual(ofCopy);
     expect(ofCopy.keptAt).toEqual(clock);
+  });
+
+  it("keeps a write-protected file's copy writable, so a later one can replace it (#2468)", () => {
+    const backed = backups();
+    const id = store.info.projectId;
+    chmodSync(sitePath, 0o444);
+    try {
+      const kept = backed.keepBeforeUpdate(sitePath, id, OLD);
+      expect(statSync(kept.path).mode & 0o200).toBe(0o200);
+      expect(backed.keepBeforeUpdate(sitePath, id, OLD).path).toBe(kept.path);
+    } finally {
+      chmodSync(sitePath, 0o644);
+    }
+  });
+
+  it("replaces a copy, or one cut short, that an earlier version kept protected (#2468)", () => {
+    const backed = backups();
+    const id = store.info.projectId;
+    const { path } = backed.keepBeforeUpdate(sitePath, id, OLD);
+    writeFileSync(path, "earlier");
+    writeFileSync(`${path}.tmp`, "cut short");
+    chmodSync(path, 0o444);
+    chmodSync(`${path}.tmp`, 0o444);
+
+    backed.keepBeforeUpdate(sitePath, id, OLD);
+
+    expect(readFileSync(path).equals(readFileSync(sitePath))).toBe(true);
+    expect(statSync(path).mode & 0o200).toBe(0o200);
+    expect(existsSync(`${path}.tmp`)).toBe(false);
+  });
+
+  it("removes a protected copy in an earlier format (#2468)", () => {
+    const backed = backups();
+    const id = store.info.projectId;
+    const earlier = backed.keepBeforeUpdate(sitePath, id, OLD);
+    chmodSync(earlier.path, 0o444);
+
+    backed.keepBeforeUpdate(sitePath, id, NEWER);
+
+    expect(existsSync(earlier.path)).toBe(false);
   });
 
   it("says it couldn't keep the copy, and leaves the earlier one, when the copy fails", () => {

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { createSite, type SiteDocumentChange } from "@webforge/model";
 import { ProjectStore, writeSiteZip } from "@webforge/storage";
@@ -708,11 +708,14 @@ describe("the copy from before an update (#1525)", () => {
       { keptCopies: { backups: keptAt(kept), version: "0.4.0" } },
     );
 
+    // As an earlier version kept a write-protected site's (#2468): the person can edit theirs.
+    chmodSync(kept, 0o444);
     await expect(invoke(projectChannels.saveKeptCopy, project.sessionId)).resolves.toEqual({
       status: "saved",
       fileName: "Saved.wforge",
     });
     expect(chooseKeptCopyToSave).toHaveBeenCalledWith("Bakery (for Webforge 0.1.0 to 0.3.1)");
+    expect(statSync(join(dir, "Saved.wforge")).mode & 0o200).toBe(0o200);
     expect(readFileSync(join(dir, "Saved.wforge")).equals(readFileSync(kept))).toBe(true);
   });
 

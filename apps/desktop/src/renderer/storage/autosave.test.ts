@@ -351,6 +351,48 @@ describe("createAutosave", () => {
       expect(commit).toHaveBeenCalledTimes(4);
     });
 
+    it("says Saved at once when a drag is cancelled back to what the file holds", async () => {
+      start();
+      commit.mockResolvedValueOnce({ status: "failed", reason: "invalid" });
+      const drag = session.history.begin("Changed the name");
+      drag.update(setName("One"));
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(autosave.status.getState()).toEqual(invalid);
+
+      drag.update(setName("Two"));
+      drag.cancel();
+
+      expect(autosave.status.getState()).toEqual({ status: "saved" });
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(commit).toHaveBeenCalledOnce();
+      // And the next change has the usual pause.
+      edit("Three");
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(commit).toHaveBeenCalledOnce();
+    });
+
+    it("waits for a save still out when a drag is cancelled, then says Saved", async () => {
+      let release: (result: CommitResult) => void = () => undefined;
+      commit.mockResolvedValueOnce({ status: "failed", reason: "invalid" });
+      commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+      start();
+      const drag = session.history.begin("Changed the name");
+      drag.update(setName("One"));
+      await vi.advanceTimersByTimeAsync(2_000);
+      drag.update(setName("Two"));
+      await vi.advanceTimersByTimeAsync(300);
+      expect(commit).toHaveBeenCalledTimes(2);
+
+      drag.cancel();
+      expect(autosave.status.getState()).toEqual(invalid);
+      // Saved after all: what the file holds now is put back.
+      release({ status: "saved" });
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(contentOf(commits[0]?.[0])).toMatchObject({ general: { name: "My site" } });
+      expect(autosave.status.getState()).toEqual({ status: "saved" });
+    });
+
     it("sends an edit made while the refused save was out", async () => {
       let release: (result: CommitResult) => void = () => undefined;
       commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
