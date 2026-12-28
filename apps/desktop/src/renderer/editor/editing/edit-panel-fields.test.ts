@@ -172,7 +172,11 @@ describe("fieldsFor a site's own component (#2853)", () => {
     const fields = drawn([testNode(CARD.type, "card", {})], "card");
     const names = fields.map((field) => field.name);
     for (const name of Object.keys(CARD.descriptor.fields)) expect(names).toContain(name);
-    expect(fields.find((field) => field.name === "blurb")?.kind).toBe("richtext");
+    // With its words, on the Content tab.
+    expect(fields.find((field) => field.name === "blurb")).toMatchObject({
+      kind: "richtext",
+      group: "content",
+    });
     const kinds = Object.values(CARD.descriptor.fields).map((field) => field.kind);
     expect(new Set(kinds)).toEqual(new Set(Object.keys(DEFINED_FIELD_OPTIONS)));
   });

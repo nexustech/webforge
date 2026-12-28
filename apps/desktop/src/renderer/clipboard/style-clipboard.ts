@@ -32,8 +32,7 @@ export function styleFieldsOf(component: ComponentDef): string[] {
         fieldGroupOf(field) === "style" &&
         !isTextSwitch(name, field) &&
         field.kind !== "list" &&
-        field.kind !== "slot" &&
-        field.kind !== "richtext",
+        field.kind !== "slot",
     )
     .map(([name]) => name);
 }
