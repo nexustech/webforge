@@ -5,12 +5,12 @@ import {
   BACKGROUND_FIELD_NAMES,
   BACKGROUND_FIELDS,
   backgroundClasses,
-  overlayOf,
   SectionBackground,
   sectionOverlay,
 } from "./background.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { fieldsHiddenBy } from "./component-def.js";
+import { overlayOf } from "./overlay.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml, renderPage } from "./render-static.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";

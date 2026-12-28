@@ -90,7 +90,10 @@ describe("a testimonial's rating (#1532)", () => {
   });
 
   it("on a slide goes by its Carousel's own Background (#2979)", () => {
-    const starsOn = (lookBackground: string | undefined) => {
+    const starsOn = (
+      lookBackground: string | undefined,
+      around: Readonly<Record<string, unknown>> = {},
+    ) => {
       const slide = siteNode("CarouselSlide", { id: "slide", text: "Lovely.", rating: "5" });
       const carousel = siteNode("Carousel", {
         id: "strip",
@@ -98,13 +101,21 @@ describe("a testimonial's rating (#1532)", () => {
         slides: [slide],
         ...(lookBackground === undefined ? {} : { lookBackground }),
       });
-      const [said, ...more] = spoken(drawnPage([siteNode("Section", { content: [carousel] })]));
+      const [said, ...more] = spoken(
+        drawnPage([siteNode("Section", { ...around, content: [carousel] })]),
+      );
       expect(more).toEqual([]);
       return said?.parentElement?.className.split(" ").filter((name) => name.includes("primary"));
     };
     expect(starsOn(undefined)).toEqual(["text-primary"]);
     // Brand on Brand couldn't be seen.
     expect(starsOn("primary")).toEqual(["print:text-primary"]);
+    // Its own surface covers a picture; a see-through one shows it, and its Page overlay (#3026).
+    const over = { backgroundImage: { mediaId: "photo" }, overlayColor: "base", overlay: "80" };
+    expect(starsOn("base-200", over)).toEqual(["text-primary"]);
+    for (const own of [undefined, "base-200/80", "primary"]) {
+      expect(starsOn(own, over), own).toEqual(["print:text-primary"]);
+    }
   });
 
   it("is a testimonial slide's too, between its photo and its text, and no other slide's", () => {
@@ -141,6 +152,17 @@ describe("a testimonial's rating (#1532)", () => {
     }
     // The overall rating is on the section, over the cards too.
     expect(rowIn("cards", { ...onBrand, overallRating: "4.7" })).toEqual([text, brand]);
+    // Over a picture with a Page overlay, however strong: the picture shows through it (#3026).
+    for (const overlay of ["0", "20", "60", "80"]) {
+      const over = { backgroundImage: { mediaId: "photo" }, overlayColor: "base", overlay };
+      for (const variant of ["cards", "wall"]) {
+        expect(rowIn(variant, over), `${variant} at ${overlay}`).toEqual([brand]);
+        expect(rowIn(variant, { ...over, overallRating: "4.7" })).toEqual([text, brand]);
+      }
+      for (const variant of ["large", "photos", "single"]) {
+        expect(rowIn(variant, over), `${variant} at ${overlay}`).toEqual([text]);
+      }
+    }
   });
 });
 

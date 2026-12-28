@@ -1,5 +1,5 @@
-import { hasOwnBackground } from "./appearance.js";
 import { hasBackground } from "./background.js";
+import { hasOwnBackground } from "./background-values.js";
 import type { ComponentDef } from "./component-def.js";
 import { picturePastEdges } from "./picture-behind.js";
 

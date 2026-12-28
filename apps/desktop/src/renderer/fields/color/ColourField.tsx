@@ -31,11 +31,18 @@ import {
   type ShadeStep,
   type SiteDoc,
 } from "@webforge/model";
-import { type ColourUse, colourUseOf, isGroundField } from "@webforge/site-components";
+import {
+  type ColourUse,
+  colourUseOf,
+  isGroundField,
+  type TextThere,
+  textDownTo,
+} from "@webforge/site-components";
 import {
   AA_LARGE,
   contrastNeeded,
   contrastOn,
+  hardestBehind,
   hexOf,
   hexToOklch,
   nearestReadable,
@@ -43,7 +50,8 @@ import {
   readableTextColour,
   resolveColorRef,
   resolveTextColour,
-  type Surface,
+  type SeenBehind,
+  seenBehind,
 } from "@webforge/themes";
 import { type FormEvent, useId, useState } from "react";
 import { type StoreApi, useStore } from "zustand";
@@ -95,16 +103,16 @@ export type ColourFieldContext = {
    */
   readonly use?: ((name: string) => ColourUse | undefined) | undefined;
   /**
-   * What the element's text is drawn on (#670): a Reversed section's colours, or an Appearance
-   * background, rather than the page's; the page's while none is known.
+   * The element's text where it is, without a colour of its own (#3026): what's behind it, and the
+   * colour *Text* (`default`) draws it in, which on a Background is the one that goes with that
+   * (#2974). One for each kind of place a shared section has, as it's measured where it's hardest to
+   * read. The page's while none is known.
    */
-  readonly surface?: (() => Surface) | undefined;
-  /**
-   * The colour *Text* (`default`) draws the element in where it is, as `resolveTextColour` reads
-   * it: the one that goes with a Background it's on (#2974). The theme's text colour while none is known.
-   */
-  readonly textThere?: (() => string) | undefined;
+  readonly there?: (() => readonly [TextPlace, ...TextPlace[]]) | undefined;
 };
+
+/** What a colour field reads of a place its text is in. */
+type TextPlace = Pick<TextThere, "rest" | "palette">;
 
 /**
  * The names people see for the theme's colour roles (glossary, 23 Oct 2026): Brand, Accent and the
@@ -225,7 +233,7 @@ const FIELD_WORDS: ShortfallWords = {
  * leave as it is; a shade of it that reads is suggested when it doesn't. Below them, a warning
  * when the colour is a text's or a drawing's (`use`, #2945) and hard to read on the page (below
  * what WCAG AA asks of text of its size, `contrastNeeded`, or 3:1 of an icon or logo), measured on
- * what it is drawn on: a Reversed section's colours or an Appearance background (#670); none over a
+ * the colours seen behind it, as the page draws it (`textDownTo`, #670, #3026); none over a
  * picture behind the content (a section's background image, a Hero's), whose colours can't be
  * known. Each choice is one change.
  */
@@ -242,8 +250,7 @@ export function ColourField({
   toOwn,
   themeOnly = false,
   use: colourUse = byName,
-  surface: surfaceOfField,
-  textThere,
+  there = onPage,
 }: FieldRendererProps<"color"> & ColourFieldContext) {
   const theme = useDocument(session, (site) => site.theme);
   // Simple mode's warning has no ratio (UI rules §8.3, #1738).
@@ -325,35 +332,32 @@ export function ColourField({
         ? { own }
         : undefined;
 
-  // On what the text is drawn on, in that surface's colours (#670).
-  const surface = surfaceOfField?.() ?? { palette: "colors", background: theme.colors["base-100"] };
+  // On what the text is drawn on, in those colours (#670); none over a picture.
+  const places = there();
+  // Its places differ only in what's behind it.
+  const [{ rest: text, palette }] = places;
   const drawnAs = name !== undefined && isGroundField(name) ? "ground" : "mark";
   const shown =
-    ref === undefined
-      ? undefined
-      : resolveColorRef(theme, formatColorRef(ref), drawnAs, surface.palette);
+    ref === undefined ? undefined : resolveColorRef(theme, formatColorRef(ref), drawnAs, palette);
   // Measured as it's drawn there, though the swatch shows the theme's text colour.
-  const drawn =
-    value === "default" && textThere !== undefined
-      ? resolveTextColour(theme, textThere(), surface.palette)
-      : shown;
+  const drawn = value === "default" ? resolveTextColour(theme, text.text, palette) : shown;
+  const seen = places.map((each) => seenBehind(theme, each.rest, each.palette));
+  const behind = drawn === undefined ? undefined : hardestOf(seen, drawn);
   // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
   const use = name === undefined ? undefined : colourUse(name);
   // On a gradient, on the end where it's hardest to read (CT-13).
-  const onGradient = surface.gradient !== undefined;
-  /** `color`'s contrast with what it is drawn on, at the chosen opacity. */
-  const ratioOf = (color: Oklch) => contrastOn(surface, color, shown?.opacity);
+  const onGradient = behind !== undefined && behind.colours.length > 1;
   const ratio =
-    use === undefined || drawn === undefined || surface.overPicture
+    use === undefined || drawn === undefined || behind === undefined
       ? undefined
-      : contrastOn(surface, drawn.color, drawn.opacity);
+      : contrastOn(behind, drawn.color, drawn.opacity);
   const graphic = use?.graphic === true;
   const needed = graphic ? AA_LARGE : contrastNeeded(theme, use?.styles ?? []);
   const warning = (() => {
     if (ratio === undefined || ratio >= needed) return undefined;
     // A theme text colour that reads on both ends of a gradient, if one does.
     const suggested =
-      onGradient && !graphic ? readableTextColour(theme, surface, needed) : undefined;
+      onGradient && !graphic ? readableTextColour(theme, behind, needed) : undefined;
     return shortfallWords(
       {
         ratio: shownRatio(ratio),
@@ -369,9 +373,12 @@ export function ColourField({
   // For a one-off that's hard to read, its nearest shade that reads (TC-2), as the Theme tab
   // suggests for a theme colour (#1174).
   const readable =
-    warning === undefined || hex === undefined
+    warning === undefined || hex === undefined || behind === undefined
       ? undefined
-      : nearestReadable(hexToOklch(hex), (shade) => ratioOf(shade) >= needed);
+      : nearestReadable(hexToOklch(hex), (shade) => {
+          const under = hardestOf(seen, { color: shade, opacity: shown?.opacity });
+          return under !== undefined && contrastOn(under, shade, shown?.opacity) >= needed;
+        });
   const readableHex = readable === undefined ? undefined : hexOf(readable);
   const darker = readable !== undefined && hex !== undefined && readable.l < hexToOklch(hex).l;
 
@@ -535,6 +542,20 @@ export function ColourField({
       )}
     </div>
   );
+}
+
+/** Text straight on the page, for an element that isn't known. */
+const onPage = () =>
+  [textDownTo([], { componentOf: () => undefined, valuesOf: (node) => node.props })] as const;
+
+/** The one of `places` where what's `drawn` is hardest to read; none where one can't be known. */
+function hardestOf(
+  places: readonly (SeenBehind | undefined)[],
+  drawn: { readonly color: Oklch; readonly opacity?: number | undefined },
+): SeenBehind | undefined {
+  const [first, ...others] = places.flatMap((each) => each ?? []);
+  if (first === undefined || others.length + 1 < places.length) return undefined;
+  return hardestBehind([first, ...others], drawn.color, drawn.opacity);
 }
 
 /** What a field colours by its name alone, for a kind that isn't known. */

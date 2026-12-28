@@ -10,6 +10,8 @@ import {
   elementsAt,
   leftOutRoots,
   mapSiteElements,
+  nodesDownTo,
+  pageElements,
   pageWithCopy,
   unpublishedRoots,
 } from "./site-elements.js";
@@ -49,6 +51,38 @@ function site() {
     },
   };
 }
+
+describe("nodesDownTo (#3026)", () => {
+  it("is an element after those that hold it, from the top, wherever it's kept", () => {
+    const doc = site();
+    const ids = (on: Parameters<typeof nodesDownTo>[1], id: string) =>
+      nodesDownTo(doc, on, id).map(({ props }) => props.id);
+    expect(ids(doc.homePageId, "under")).toEqual(["outer", "hidden", "under"]);
+    expect(ids(BLOG, "design-title")).toEqual(["design-top", "design-title"]);
+    expect(ids("footer", "footer")).toEqual(["footer"]);
+    expect(ids(HOURS, "outer")).toEqual([]);
+  });
+});
+
+describe("pageElements (#3026)", () => {
+  it("is what a page draws: its design round its own, and a shared section for each copy shown", () => {
+    const doc = site();
+    const home = doc.pages[doc.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const copy = (id: string, props: Record<string, unknown> = {}) =>
+      testNode(SHARED_COPY_TYPE, id, { sharedSectionId: HOURS, ...props });
+    home.doc.content.push(
+      copy("copy"),
+      copy("off", { hidden: true }),
+      copy("gone", { sharedSectionId: "none" }),
+    );
+    const ids = () => pageElements(doc, doc.homePageId).map(({ props }) => props.id);
+    expect(ids()).toEqual(["outer", "shared"]);
+    home.collection = BLOG;
+    expect(ids()).toEqual(["design-top", "outer", "shared", "design-bottom"]);
+    expect(pageElements(doc, "none" as PageId)).toEqual([]);
+  });
+});
 
 describe("eachElement", () => {
   it("visits the Header, the Footer, each page, each shared section and each design once, slots after their element", () => {

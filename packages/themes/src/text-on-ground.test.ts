@@ -8,8 +8,8 @@ import {
 } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { AA_TEXT, contrastRatio, drawnColor, resolveColorRef, shownColors } from "./colors.js";
+import { readableTextColour } from "./ground-colours.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";
-import { readableTextColour } from "./surface.js";
 import { resolveTextColour, textOnGround } from "./text-on-ground.js";
 import { oklchCss, themeCss, themeValuesCss } from "./theme-css.js";
 
@@ -78,8 +78,8 @@ describe("the text's colour on a colour the theme has none for (#2974)", () => {
       (ref) => resolveColorRef(studio, ref, "ground")?.color,
     );
     if (white === undefined || black === undefined) throw new Error("no colours");
-    const surface = { palette: "colors", background: white, gradient: [white, black] } as const;
-    expect(readableTextColour(studio, surface, AA_TEXT)).toBeUndefined();
+    const behind = { palette: "colors", colours: [white, black] } as const;
+    expect(readableTextColour(studio, behind, AA_TEXT)).toBeUndefined();
     const { "base-content": text, "base-100": page } = studio.colors;
     expect([text, page]).toContainEqual(textOnGround(studio, ["[#ffffff]", "[#000000]"], "colors"));
   });

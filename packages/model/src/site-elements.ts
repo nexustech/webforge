@@ -1,7 +1,7 @@
 import { type Collection, isCollectionIn } from "./collections.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
-import { findNode, isChildList, mapNodes } from "./node-tree.js";
+import { eachNode, findNode, isChildList, mapNodes } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { isSharedCopy, type SharedSection } from "./shared-sections.js";
@@ -34,6 +34,34 @@ export function elementsAt(site: SiteDoc, on: string): readonly NodeDoc[] {
   }
   const design = designAt(site, on)?.design;
   return design === undefined ? [] : [...design.before, ...design.after];
+}
+
+/**
+ * Element `nodeId` kept `on` in `site` ({@link elementsAt}), after those that hold it, from the top;
+ * none if it isn't there.
+ */
+export function nodesDownTo(site: SiteDoc, on: ElementPlace, nodeId: string): readonly NodeDoc[] {
+  for (const { node, ancestors } of eachNode(elementsAt(site, on))) {
+    if (node.props.id === nodeId) return [...ancestors, node];
+  }
+  return [];
+}
+
+/**
+ * The top-level elements page `pageId` draws between its Header and Footer, in order, each as it's
+ * kept: its collection's design's round its own (#936), and a shared section for each copy of it.
+ */
+export function pageElements(site: SiteDoc, pageId: PageId): readonly NodeDoc[] {
+  const page = site.pages[pageId];
+  if (page === undefined) return [];
+  const own = page.doc.content.flatMap((node) => {
+    if (!isSharedCopy(node)) return [node];
+    if (node.props.hidden === true) return [];
+    const shared = site.sharedSections[node.props.sharedSectionId];
+    return shared === undefined ? [] : [shared.section];
+  });
+  const design = page.collection === undefined ? undefined : designAt(site, page.collection);
+  return design === undefined ? own : [...design.design.before, ...own, ...design.design.after];
 }
 
 /** The element `nodeId` kept `on` in `site` ({@link elementsAt}), at any depth, or undefined. */

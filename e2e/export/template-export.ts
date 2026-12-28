@@ -3,7 +3,13 @@ import { dirname, join } from "node:path";
 import { type SiteSnapshot, siteToSnapshot } from "@webforge/model";
 import { buildSite, createDrawingsCheck } from "@webforge/pipeline";
 import { loadNodeResources } from "@webforge/pipeline/node";
-import { drawnForBuild, siteLibrary, withStoredComponents } from "@webforge/site-components";
+import {
+  drawnForBuild,
+  isEvenSection,
+  siteLibrary,
+  textDownTo,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { siteFromTemplate } from "@webforge/templates";
 import type { TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
@@ -30,6 +36,9 @@ export async function exportTemplate(
 
 /** The components a site is made of, for a fixture site made from all of them. */
 export const { components } = siteLibrary;
+
+/** What the Edit panel and Site Check measure a text by, for a fixture site that checks it (#3026). */
+export { isEvenSection, textDownTo };
 
 /**
  * Exports `snapshot` into `dir` through the export pipeline, without the app, with what its own

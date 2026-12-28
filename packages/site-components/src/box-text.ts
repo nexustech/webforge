@@ -1,14 +1,6 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { byDevices } from "./appearance.js";
-import {
-  behindSection,
-  givenText,
-  PAGE_TEXT,
-  type TextAround,
-  type TextOn,
-  type TextsAround,
-  textInside,
-} from "./text-on-background.js";
+import { PAGE_TEXT, type TextAround, type TextsAround, textInside } from "./text-around.js";
 
 // The colour of the text around something (#2965, #2974), for what can't just inherit it. A box (a
 // card, a question, a form's field, a recommended plan) is filled with one of the page's surfaces
@@ -51,49 +43,19 @@ export function TextAroundIs({
   return createElement(TextAroundContext, { value: around }, children);
 }
 
-/** The Appearance fields a picture behind the text covers. */
-const NO_BACKGROUND = {
-  lookBackground: undefined,
-  lookGradientDirection: undefined,
-  lookHoverColor: undefined,
-} as const;
-
 /**
- * The text around what a section draws: `given` is what its frame or its picture gives it. A
- * picture behind its text covers its Background, so only a Text colour counts there.
- */
-const sectionTexts = (given: TextOn, values: Readonly<Record<string, unknown>>): TextsAround =>
-  textInside(
-    given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values,
-    givenText(given),
-    behindSection(values),
-  );
-
-/**
- * {@link sectionTexts} at rest, as {@link TextAroundIs} takes it: what the text of a Header joined
- * to the section is and is on (HH-1). It isn't hovered with the section.
- */
-export const headerTextKey = (given: TextOn, values: Readonly<Record<string, unknown>>): string =>
-  textAroundKey(sectionTexts(given, { ...values, lookHoverColor: undefined }));
-
-/**
- * Round what a section draws ({@link sectionTexts}). Always drawn, with the value alone changing:
- * one that came and went would mount the canvas's texts again, and lose the caret.
+ * Round what a section draws: `texts` is the text straight in it (`textInSection`). Always drawn,
+ * with the value alone changing: one that came and went would mount the canvas's texts again, and
+ * lose the caret.
  */
 export function SectionBoxText({
-  given,
-  values,
+  texts,
   children,
 }: {
-  readonly given: TextOn;
-  readonly values: Readonly<Record<string, unknown>>;
+  readonly texts: TextsAround;
   readonly children: ReactNode;
 }) {
-  return createElement(
-    TextAroundContext,
-    { value: textAroundKey(sectionTexts(given, values)) },
-    children,
-  );
+  return createElement(TextAroundContext, { value: textAroundKey(texts) }, children);
 }
 
 /**

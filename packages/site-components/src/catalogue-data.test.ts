@@ -8,12 +8,12 @@ import {
   CATALOGUE,
   catalogueFileSchema,
   catalogueSchema,
-  drawsPictureBehind,
   fieldValueSchema,
   hiddenFieldsOf,
   hideableFieldsOf,
 } from "./catalogue-data.js";
 import { catalogueFileOf } from "./catalogue-of.js";
+import { drawsPictureBehind } from "./picture-behind.js";
 import { webforgeFieldNames } from "./webforge-field-names.test-helper.js";
 
 describe("the catalogue as data (4.8)", () => {

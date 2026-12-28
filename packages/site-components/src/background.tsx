@@ -6,33 +6,17 @@ import {
   resolveResponsive,
 } from "@webforge/model";
 import { APPEARANCE_GROUP, gradientLayerClasses } from "./appearance.js";
+import {
+  KEPT_OVERLAY,
+  OVERLAY_COLORS,
+  OVERLAYS,
+  type Overlay,
+  type OverlayColor,
+  overlayOf,
+} from "./overlay.js";
 import { Picture, placedImage, placedPicture } from "./picture.js";
 import { drawsPictureBehind } from "./picture-behind.js";
 import type { FieldDef, RenderContext } from "./schema.js";
-import type { TextOn } from "./text-on-background.js";
-
-/** How strongly the overlay covers a section's background image, weakest first (ST-5). */
-export const OVERLAYS = ["0", "20", "40", "60", "80"] as const;
-
-/**
- * The Hero's overlay before it had a choice (HH-3): Neutral at 70%, between Strong and Very strong.
- * Format 21 gives it to every Hero saved before, so it looks as it did; it isn't offered.
- */
-const KEPT_OVERLAY = "70";
-
-type Overlay = (typeof OVERLAYS)[number] | typeof KEPT_OVERLAY;
-const DRAWN_OVERLAYS: readonly Overlay[] = [...OVERLAYS, KEPT_OVERLAY];
-
-/** The overlay's colour: the theme's page colour (`base-100`) or its neutral one. */
-const OVERLAY_COLORS = ["base", "neutral"] as const;
-type OverlayColor = (typeof OVERLAY_COLORS)[number];
-
-/**
- * A new section's overlay, and the one a value it doesn't know falls back to: strong, in the
- * page's colour. For a section given an image without the Edit panel (a document, an AI app's
- * command); the panel starts a first image's overlay at what the site's theme needs (ST-9).
- */
-export const BACKGROUND_DEFAULTS = { overlay: "60", overlayColor: "base" } as const;
 
 /** The overlay's controls: in the Style tab's Appearance group, beside the background colour (2.22). */
 const IN_GROUP = { group: "style", optionGroup: APPEARANCE_GROUP } as const;
@@ -87,19 +71,6 @@ type BackgroundValues = {
   readonly overlayColor?: unknown;
   readonly [field: string]: unknown;
 };
-
-/** The overlay's strength and colour, the defaults for a value it doesn't know. */
-export function overlayOf(values: BackgroundValues): {
-  readonly opacity: Overlay;
-  readonly color: OverlayColor;
-} {
-  return {
-    opacity: DRAWN_OVERLAYS.find((each) => each === values.overlay) ?? BACKGROUND_DEFAULTS.overlay,
-    color:
-      OVERLAY_COLORS.find((each) => each === values.overlayColor) ??
-      BACKGROUND_DEFAULTS.overlayColor,
-  };
-}
 
 /**
  * Each overlay's classes, written out whole so the site's stylesheet finds them in the pages. Over
@@ -178,7 +149,7 @@ function backgroundText(values: BackgroundValues): "neutral-content" | undefined
 
 /**
  * The colour a section draws its text in, as a colour ref: its frame's `own` (`sectionText`), else
- * its picture's; `undefined` for the page's. For the boxes in it (#2965) and a Header joined to it.
+ * its picture's; `undefined` for the page's. For a Header joined to it (HH-1).
  */
 export function sectionTextColour(
   own: string | undefined,
@@ -186,24 +157,6 @@ export function sectionTextColour(
 ): string | undefined {
   return own ?? backgroundText(values);
 }
-
-/**
- * The text a section's frame or its picture gives what's in it, and what that's on (#2979): `text`
- * is {@link sectionTextColour}'s, `ground` the theme colour its frame fills it with, and `covered`
- * whether a picture's overlay is behind its text (`coversBackground`), whose colour it then takes
- * without one of its own: a Hero's picture set in from the edges (#1637).
- */
-export const sectionTextOn = (
-  text: string | undefined,
-  ground: string | undefined,
-  covered: boolean,
-  values: BackgroundValues,
-): TextOn => {
-  if (!covered) return { text: text ?? "base-content", on: ground ?? "base-100", by: "frame" };
-  return overlayOf(values).color === "neutral"
-    ? { text: text ?? "neutral-content", on: "neutral", by: "picture" }
-    : { text: text ?? "base-content", on: "base-100", by: "picture" };
-};
 
 /**
  * The background image and its overlay, behind the section's content (2.26): a responsive

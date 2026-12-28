@@ -1,6 +1,6 @@
 import type { Breakpoint, NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { headerTextKey, textAround, textsOf } from "./box-text.js";
+import { textAround } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { drawnPage as drawn, siteNode as node, pageOf } from "./component-test-kit.test-helper.js";
 import { defineSection } from "./frame.js";
@@ -9,14 +9,13 @@ import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import {
   givenText,
-  inheritedTextColour,
-  itemClassGroups,
   onEveryDevice,
   type TextAround,
   type TextsAround,
+  textInSection,
   textInside,
-  textOnBackgroundClasses,
-} from "./text-on-background.js";
+} from "./text-around.js";
+import { itemClassGroups, textOnBackgroundClasses } from "./text-on-background.js";
 
 // The text's colour on a Background someone chose (#2974). That it can be read, in every theme, is
 // e2e/export/box-text.spec.ts's.
@@ -107,7 +106,9 @@ describe("textOnBackgroundClasses", () => {
   });
 
   it("leaves the text of a see-through one as it is without a colour worked out, wherever it sits", () => {
-    const overlay = { text: "neutral-content", on: "neutral", by: "picture" } as const;
+    const overlay = onEveryDevice(
+      givenText({ text: "neutral-content", on: "neutral/60", behind: "picture", by: "picture" }),
+    );
     const seeThrough = [
       { lookBackground: "secondary-800/70" },
       { lookBackground: "[#1f6feb]/80" },
@@ -117,16 +118,16 @@ describe("textOnBackgroundClasses", () => {
     const shades = [{ lookBackground: "primary-900" }, GRADIENT];
     for (const values of seeThrough) {
       // Over a picture: the overlay's text, which it has without a class.
-      expect(textOnBackgroundClasses(values, givenText(overlay))).toBe("");
+      expect(textOnBackgroundClasses(values, overlay)).toBe("");
       for (const shade of shades) {
         // On a solid shade, whose text was worked out for it alone: back to what's round the shade.
-        const [onPicture, onPage] = [givenText(overlay), PAGE].map((round) =>
+        const [onPicture, onPage] = [overlay, PAGE].map((round) =>
           textInside(values, textInside(shade, round)),
         );
         const state = "lookHoverColor" in values ? "hovered" : "rest";
         expect(onPicture?.desktop[state].text).toBe("neutral-content");
         expect(onPage?.desktop[state].text).toBe("base-content");
-        expect(textOnBackgroundClasses(values, textInside(shade, givenText(overlay)))).toBe(
+        expect(textOnBackgroundClasses(values, textInside(shade, overlay))).toBe(
           `${state === "hovered" ? "hover:" : ""}text-neutral-content!`,
         );
       }
@@ -197,21 +198,6 @@ describe("textInside", () => {
       chosen: true,
     });
     expect(inside({}, around("set", true))).toMatchObject({ colour: "set", chosen: true });
-  });
-});
-
-describe("the colour of text with none of its own (#2974)", () => {
-  it("is what its section's and its own Background, and a Text colour round it, give", () => {
-    const brand = { lookBackground: "primary" };
-    expect(inheritedTextColour([{}, {}])).toBe("base-content");
-    expect(inheritedTextColour([brand, {}])).toBe("primary-content");
-    expect(inheritedTextColour([{}, brand])).toBe("primary-content");
-    expect(inheritedTextColour([brand, { lookBackground: "base-200" }])).toBe("base-content");
-    expect(inheritedTextColour([{ lookBackground: "own-sky" }, {}])).toBe("on-own-sky");
-    expect(inheritedTextColour([{ ...brand, lookColor: "accent" }, {}])).toBe("accent");
-    // Its own is another field's, and a Reversed section inside starts from its own page.
-    expect(inheritedTextColour([brand, { lookColor: "accent" }])).toBe("primary-content");
-    expect(inheritedTextColour([brand, { colors: "inverse" }, {}])).toBe("base-content");
   });
 });
 
@@ -310,17 +296,20 @@ describe("what the text is on, for what draws by it (#2979)", () => {
     const band = { text: "neutral-content", on: "neutral" };
     expect(told("Band", {})).toEqual({ ...band, by: "frame" });
     expect(told("Band", BRAND)).toEqual(PRIMARY);
+    // As see-through as it is, over a picture whose colours can't be known.
     expect(told("Band", { ...BRAND, ...NEUTRAL })).toEqual({
-      ...band,
+      text: "neutral-content",
+      on: "neutral/60",
+      behind: "picture",
       by: "picture",
     });
   });
 
   it("has the page behind a section's own Background, not its band, or a Reversed one's colours", () => {
     const faint = { lookBackground: "base-200/80" };
-    const band = { text: "neutral-content", on: "neutral", by: "frame" } as const;
+    const band = { text: "neutral-content", ground: "neutral" };
     const told = (values: Readonly<Record<string, unknown>>) =>
-      textsOf(headerTextKey(band, values)).desktop.rest.behind;
+      textInSection({}, values, band, "desktop").rest.behind;
     expect(told(faint)).toEqual({ on: "base-100" });
     expect(told({ ...faint, colors: "inverse" })).toBe("otherPalette");
     // Its gradient alone is over the band.

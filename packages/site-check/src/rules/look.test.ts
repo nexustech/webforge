@@ -1,3 +1,10 @@
+import {
+  type NodeDoc,
+  type PageId,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+  type ThemeTokens,
+} from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, type CatalogueComponent } from "@webforge/site-components/catalogue-data";
 import {
@@ -642,5 +649,99 @@ describe("contrast on a ground a section's layout draws (#2935)", () => {
         place.kind === "element" ? [place.nodeId] : [],
       ),
     ).toEqual(["text"]);
+  });
+});
+
+describe("contrast on a stripe, a card and what shows through (#3026)", () => {
+  /** A theme whose second surface is dark, where Text can't be read, in the rhythm and card style. */
+  function dark(
+    rhythm: ThemeTokens["sections"]["rhythm"],
+    style: ThemeTokens["cards"]["style"] = "flat",
+  ): ThemeTokens {
+    const { passing } = themeWithLightAccent();
+    return {
+      ...passing,
+      sections: { rhythm },
+      cards: { ...passing.cards, style },
+      colors: { ...passing.colors, "base-200": passing.colors["base-content"] },
+    };
+  }
+  const TITLE = { lookTitleColor: "base-content" };
+  const story = (id: string, props: Readonly<Record<string, unknown>> = {}) =>
+    testNode("TextSection", id, { ...TITLE, ...props });
+  const idsIn = (site: ReturnType<typeof testSite>) => [
+    ...new Set(
+      findIn(contrastRule, site).flatMap(({ place }) =>
+        place.kind === "element" ? [place.nodeId] : [],
+      ),
+    ),
+  ];
+  const found = (theme: ThemeTokens, ...nodes: NodeDoc[]) => idsIn(testSite(nodes, { theme }));
+
+  it("measures every second section on the theme's stripe, counting those a visitor sees", () => {
+    const page = () => [
+      story("one"),
+      story("off", { hidden: true }),
+      story("two"),
+      story("three"),
+      story("own", { lookBackground: "base-100" }),
+    ];
+    expect(found(dark("alternating"), ...page())).toEqual(["two"]);
+    expect(found(dark("plain"), ...page())).toEqual([]);
+  });
+
+  it("measures a shared section where it's hardest to read, of all the pages that have it", () => {
+    const copy = (id: string) => testNode(SHARED_COPY_TYPE, id, { sharedSectionId: "hours" });
+    const first = (id: string) => testNode("Section", id);
+    const withShared = (home: NodeDoc[], about: NodeDoc[] = []) => {
+      const site = testSite(home, { theme: dark("alternating") });
+      const page = site.pages[site.homePageId];
+      if (page === undefined) throw new Error("No home page");
+      const id = "about" as PageId;
+      return {
+        ...site,
+        pages: { ...site.pages, [id]: { ...page, id, doc: { ...page.doc, content: about } } },
+        sharedSections: {
+          hours: { id: "hours" as SharedSectionId, name: "Hours", section: story("shared") },
+        },
+      };
+    };
+    expect(idsIn(withShared([copy("a")]))).toEqual([]);
+    expect(idsIn(withShared([first("one"), copy("a")]))).toEqual(["shared"]);
+    // Twice on one page, each on another colour.
+    expect(idsIn(withShared([copy("a"), copy("b")]))).toEqual(["shared"]);
+    // On a stripe on one page alone, whichever comes first.
+    expect(idsIn(withShared([first("one"), copy("a")], [copy("b")]))).toEqual(["shared"]);
+    expect(idsIn(withShared([copy("a")], [first("one"), copy("b")]))).toEqual(["shared"]);
+  });
+
+  it("measures a plain card's text on the card, whatever the section's Background", () => {
+    const row = (props: Readonly<Record<string, unknown>> = {}) =>
+      testNode("Features", "row", {
+        ...props,
+        items: [
+          testNode("Feature", "card", { text: '<p><span class="text-primary">Fresh</span></p>' }),
+        ],
+      });
+    expect(found(dark("plain"), row())).toEqual(["card"]);
+    expect(found(dark("plain"), row({ lookBackground: "base-100" }))).toEqual(["card"]);
+    // Outlined, a card shows the page; in the list layout, there is none.
+    expect(found(dark("plain", "outlined"), row())).toEqual([]);
+    expect(found(dark("plain"), row({ variant: "list" }))).toEqual([]);
+  });
+
+  it("measures text on what shows through a see-through Background", () => {
+    const { passing } = themeWithLightAccent();
+    const faint = { lookBackground: "[#000000]/10" };
+    // The page shows through, which its text reads on, not the black it was measured on.
+    expect(found(passing, story("faint", faint))).toEqual([]);
+    expect(found(passing, story("strong", { lookBackground: "[#000000]/90" }))).toEqual(["strong"]);
+    const on = (lookBackground: string) =>
+      testNode("Section", "on", {
+        lookBackground,
+        content: [testNode("Text", "text", { ...faint, lookColor: "base-content" })],
+      });
+    expect(found(passing, on("base-100"))).toEqual([]);
+    expect(found(passing, on("[#000000]"))).toEqual(["text"]);
   });
 });
