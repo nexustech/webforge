@@ -60,7 +60,8 @@ const cutTo = (image: ResolvedImage, [across, down]: Shape): ResolvedImage => ({
  *   taller than it is wide, so a long page's screenshot isn't several windows high;
  * - a phone at most {@link PHONE_WIDTH_CLASS} wide, the image cut to a phone's screen.
  *
- * Its edges are borders and an outline, which print; its bar is hidden from screen readers, who
+ * Its edges are borders and an outline, which print, and it's never split between two printed
+ * pages, its bar on one and its image on the next. Its bar is hidden from screen readers, who
  * hear the image's alt text alone.
  */
 export function FramedPicture({
@@ -78,7 +79,7 @@ export function FramedPicture({
   if (frame === "phone") {
     return (
       <div
-        className={`w-full ${PHONE_WIDTH_CLASS} overflow-hidden border-10 border-neutral bg-neutral outline outline-neutral-content/30 ${corners}`}
+        className={`w-full ${PHONE_WIDTH_CLASS} break-inside-avoid overflow-hidden border-10 border-neutral bg-neutral outline outline-neutral-content/30 ${corners}`}
       >
         <Picture
           {...picture}
@@ -93,7 +94,7 @@ export function FramedPicture({
   }
   return (
     <div
-      className={`w-full overflow-hidden border border-base-content/25 bg-base-300 text-base-content ${corners}`}
+      className={`w-full break-inside-avoid overflow-hidden border border-base-content/25 bg-base-300 text-base-content ${corners}`}
     >
       <div
         aria-hidden="true"

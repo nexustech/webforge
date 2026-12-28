@@ -45,6 +45,14 @@ const hidden = (type: string, values: Record<string, unknown>, parent?: string) 
     },
   );
 
+it.each(["browser", "phone"])(
+  "keeps a %s frame on one printed page, its edge and image",
+  (frame) => {
+    const framed = drawn("Image", { frame }).querySelector("img")?.closest(".break-inside-avoid");
+    expect(framed?.classList.contains("overflow-hidden")).toBe(true);
+  },
+);
+
 describe("a browser window", () => {
   const browser = { frame: "browser" };
 

@@ -222,7 +222,8 @@ function FeatureRow({
 }: Omit<FeatureViewProps, "icon"> & { readonly symbol: ReactNode }) {
   const words = (
     // Across a row at Full, no wider than Wide's: longer lines are hard to read.
-    <div className={`min-w-0 ${contentWidthClass("wide")} wrap-break-word`}>
+    // Breaks anywhere: the canvas has the title in an inline block, as wide as its longest word if not.
+    <div className={`min-w-0 ${contentWidthClass("wide")} wrap-anywhere`}>
       <SectionTitle size="small">{title}</SectionTitle>
       <BodyText className="mt-2">{text}</BodyText>
     </div>
