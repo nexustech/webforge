@@ -658,7 +658,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Repairs and prices",
-                "text": "<p>The same fault can need a different repair in each model, so we price yours when we’ve seen it.</p>",
+                "text": "<p>No two faults are quite alike, so we price a repair once we’ve seen it.</p>",
                 "listStyle": "ticks",
                 "highlightStyle": "reversed",
                 "items": [
@@ -919,7 +919,7 @@
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "Fix it before you replace it",
-                "text": "<p>Circuit Lab Repairs is a small repair shop run by two people who like finding out how things work, and why they’ve stopped.</p><p>We’d rather mend something than see it thrown away. We’ll tell you what’s wrong in plain English, and when a repair isn’t worth it.</p>",
+                "text": "<p>Circuit Lab Repairs is a small repair shop run by two people who like finding out how things work, and why they’ve stopped.</p><p>We’d rather mend than throw away. We’ll tell you what’s wrong in plain English, and when a repair isn’t worth it.</p>",
                 "image": {
                   "mediaId": "repair-workbench"
                 }
