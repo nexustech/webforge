@@ -1,6 +1,6 @@
 import { type Oklch, parseTextOn, type ThemeTokens } from "@webforge/model";
 import { AA_TEXT, drawnColor, resolveColorRef, shownColors } from "./colors.js";
-import { contrastOn, type Surface } from "./surface.js";
+import { contrastOn, type SeenBehind } from "./ground-colours.js";
 
 const BLACK: Oklch = { l: 0, c: 0, h: 0 };
 const WHITE: Oklch = { l: 1, c: 0, h: 0 };
@@ -16,21 +16,15 @@ const WHITE: Oklch = { l: 1, c: 0, h: 0 };
 export function textOnGround(
   theme: ThemeTokens,
   grounds: readonly string[],
-  palette: Surface["palette"],
+  palette: SeenBehind["palette"],
 ): Oklch | undefined {
   // As a screen draws them, so rounding can't take one that reads under the line.
   const behind = grounds.flatMap((ref) => {
     const ground = resolveColorRef(theme, ref, "ground", palette);
     return ground === undefined ? [] : [drawnColor(ground.color)];
   });
-  const [background, end] = behind;
-  if (background === undefined || behind.length !== grounds.length) return undefined;
-  const surface: Surface = {
-    palette,
-    background,
-    ...(end === undefined ? {} : { gradient: [background, end] }),
-  };
-  const ratio = (color: Oklch) => contrastOn(surface, drawnColor(color));
+  if (behind.length === 0 || behind.length !== grounds.length) return undefined;
+  const ratio = (color: Oklch) => contrastOn({ colours: behind }, drawnColor(color));
   const better = (one: Oklch, other: Oklch) => (ratio(other) > ratio(one) ? other : one);
   const colors = shownColors(theme, palette);
   const own = better(colors["base-content"], colors["base-100"]);
@@ -46,7 +40,7 @@ export function textOnGround(
 export function resolveTextColour(
   theme: ThemeTokens,
   text: string,
-  palette: Surface["palette"],
+  palette: SeenBehind["palette"],
 ): ReturnType<typeof resolveColorRef> {
   const grounds = parseTextOn(text);
   if (grounds === undefined) return resolveColorRef(theme, text, "mark", palette);

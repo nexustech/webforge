@@ -66,6 +66,7 @@ describe("SmallLine (#1640)", () => {
       { variant: "plain" },
       { variant: "raised" },
       { variant: "plain", colors: "inverse" },
+      { variant: "picture", overlayColor: "base", overlay: "60" },
       // A picture that's chosen but isn't behind the text in this layout.
       { variant: "plain", image: { mediaId: "loaves" } },
     ]) {
@@ -77,9 +78,15 @@ describe("SmallLine (#1640)", () => {
   });
 
   it("is never in the main colour on a dark band", () => {
-    const html = drawn({ variant: "banner" });
-    expect(html).toContain(FADED_NOTE);
-    expect(html).toContain(PLAIN_EYEBROW);
+    // Or in the layout for a picture without one, under Neutral.
+    for (const values of [
+      { variant: "banner" },
+      { variant: "picture", overlayColor: "neutral", overlay: "60" },
+    ]) {
+      const html = drawn(values);
+      expect(html, JSON.stringify(values)).toContain(FADED_NOTE);
+      expect(html, JSON.stringify(values)).toContain(PLAIN_EYEBROW);
+    }
   });
 
   it("is neither over a picture, nor on a background of the person's own", () => {
@@ -88,6 +95,21 @@ describe("SmallLine (#1640)", () => {
       { variant: "picture", image: { mediaId: "loaves" }, colors: "inverse" },
       { variant: "plain", lookBackground: "primary" },
       { variant: "plain", lookGradientDirection: "toRight" },
+      // In the layout for a picture without one, whatever its overlay leaves to see (#3026).
+      ...["base", "neutral"].flatMap((overlayColor) =>
+        ["0", "60"].flatMap((overlay) =>
+          [
+            { lookBackground: "primary/80" },
+            { lookBackground: overlayColor === "base" ? "base-100" : "neutral" },
+            {
+              lookGradientDirection: "toRight",
+              lookGradientFrom: overlayColor === "base" ? "base-100" : "neutral",
+              lookGradientTo: "primary",
+            },
+            { lookHoverColor: "primary" },
+          ].map((look) => ({ variant: "picture", overlay, overlayColor, ...look })),
+        ),
+      ),
       // Only when it's hovered: the text goes with that colour then (#2974).
       { variant: "plain", lookHoverColor: "primary" },
     ]) {

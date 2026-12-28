@@ -12,8 +12,8 @@ import {
   shadeOf,
 } from "./colors.js";
 import { ownColorIssues } from "./contrast.js";
+import { seenBehind } from "./ground-colours.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";
-import { surfaceOf } from "./surface.js";
 import { darkGroundsOf, oklchCss, themeCss, themeShape, themeValuesCss } from "./theme-css.js";
 
 // The person's own colours in the theme (TC-1a, #1217): their values, their shades, their value in
@@ -218,12 +218,10 @@ describe("the person's own colours in reversed sections (#2946)", () => {
       opacity: 0.5,
     });
     // What text on one is measured on.
-    const band = { colors: "inverse", lookBackground: "own-one" };
-    expect(surfaceOf(theme, [band]).background).toEqual(navy);
-    expect(
-      surfaceOf(theme, [{ ...band, lookGradientDirection: "toRight", lookGradientFrom: "own-one" }])
-        .gradient?.[0],
-    ).toEqual(navy);
+    expect(seenBehind(theme, { on: "own-one", to: "own-one" }, "inverse")?.colours).toEqual([
+      navy,
+      navy,
+    ]);
     // What the Header chooses its logo for: the fitted one is light.
     expect(mark.l).toBeGreaterThanOrEqual(0.5);
     expect(darkGroundsOf(theme).inverse).toContain("own-one");

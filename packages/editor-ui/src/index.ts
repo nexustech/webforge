@@ -146,7 +146,7 @@ export {
   ErrorBoundary,
   ErrorFallback,
 } from "./components/ui/error-boundary.js";
-export { describedBy, fieldControlClass } from "./components/ui/field-control.js";
+export { describedBy, editableBoxClass, fieldControlClass } from "./components/ui/field-control.js";
 export { clipFileName, FileName } from "./components/ui/file-name.js";
 export { HoverCard, HoverCardContent, HoverCardTrigger } from "./components/ui/hover-card.js";
 export { Input } from "./components/ui/input.js";

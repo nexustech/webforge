@@ -1,6 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { hasLink } from "@webforge/model";
-import { hasColourOn, hoverColourOn, whereOwnColour } from "../appearance.js";
+import { hasColourOn, whereOwnColour } from "../appearance.js";
+import { hoverColourOn } from "../background-values.js";
 import { linkAttributes } from "../bindings.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent, LOOK_TARGET } from "../define.js";

@@ -333,3 +333,46 @@ export function withWebpOrientation(
   const header = webpExtended(size.width, size.height, flags | 0x08);
   return webpOf(header, webp.subarray(extended ? 30 : 12), exif);
 }
+
+type Props = Readonly<Record<string, unknown>>;
+
+/** A picture behind a section, gone from Media, under the overlay named. */
+const pictured = (overlayColor: string, overlay = "60"): Props => ({
+  backgroundImage: { mediaId: "gone" },
+  overlay,
+  overlayColor,
+});
+const GRADIENT = { lookGradientDirection: "toRight" } as const;
+
+/**
+ * Everything someone can choose that changes what a section draws its text on at rest, by name
+ * (#3026): each kind is drawn on each, by the tests of what's said of it (`textDownTo`) and by those
+ * of what a browser draws.
+ */
+export const GROUNDS: Readonly<Record<string, Props>> = {
+  "the page": {},
+  "a surface": { lookBackground: "base-200" },
+  Brand: { lookBackground: "primary" },
+  "a shade": { lookBackground: "primary-200" },
+  "a colour off the theme": { lookBackground: "[#1f6feb]" },
+  "a faint Brand": { lookBackground: "primary/20" },
+  "a see-through Accent": { lookBackground: "accent/80" },
+  "a see-through shade": { lookBackground: "accent-800/80" },
+  "a gradient": GRADIENT,
+  "a gradient seen through": { ...GRADIENT, lookGradientFrom: "primary/30" },
+  "a gradient seen through, over a surface": {
+    ...GRADIENT,
+    lookGradientFrom: "primary/30",
+    lookGradientTo: "accent/50",
+    lookBackground: "base-300",
+  },
+  "a picture under Neutral": pictured("neutral"),
+  "a picture under Page": pictured("base", "20"),
+};
+
+/** An element's own Background on each of those: none, a solid one and one that shows them. */
+export const OWN_GROUNDS: readonly Props[] = [
+  {},
+  { lookBackground: "accent" },
+  { lookBackground: "secondary/30" },
+];

@@ -7,7 +7,7 @@ import { drawnPage as drawn, siteNode } from "./component-test-kit.test-helper.j
 import { joinedHeaderOf } from "./joined-header.js";
 import { joinedButtonClasses } from "./on-ground.js";
 import type { RenderContext } from "./schema.js";
-import { onEveryDevice } from "./text-on-background.js";
+import { onEveryDevice } from "./text-around.js";
 
 // Buttons and marks on a Background someone chose (#2979). That each can be read, at rest and
 // hovered, in every kind of theme, is e2e/export/box-text.spec.ts's.
@@ -76,7 +76,6 @@ describe("a button and a mark straight on a section", () => {
         lookGradientTo: "base-300",
       },
       { lookColor: "accent" },
-      { ...NEUTRAL_PICTURE, overlayColor: "base" },
     ]) {
       const page = section(own, button(), list());
       expect(ground(page), JSON.stringify(own)).toEqual([]);
@@ -92,6 +91,23 @@ describe("a button and a mark straight on a section", () => {
       "[--wf-paper:var(--color-neutral)]",
     ]);
     expect(icon(page)).toEqual(["print:text-primary"]);
+  });
+
+  it("do over a picture with a Page overlay too, whatever shows through it (#3026)", () => {
+    for (const overlay of ["0", "20", "80"]) {
+      const page = section({ ...NEUTRAL_PICTURE, overlay, overlayColor: "base" }, button(), list());
+      expect(ground(page), overlay).toEqual([
+        ON_GROUND_CLASS,
+        "[--wf-ink:var(--color-base-content)]",
+        "[--wf-paper:var(--color-base-100)]",
+      ]);
+      expect(icon(page), overlay).toEqual(["print:text-primary"]);
+    }
+  });
+
+  it("have a label in the overlay's colour over a picture, in a Text colour chosen there (#3026)", () => {
+    const page = section({ ...NEUTRAL_PICTURE, overlay: "60", lookColor: "accent" }, button());
+    expect(ground(page)).toContain("[--wf-paper:var(--color-neutral)]");
   });
 
   it("do on a see-through one, where Brand fails long before the text does", () => {
@@ -264,6 +280,31 @@ describe("a button and a mark straight on a section", () => {
     }
   });
 
+  it("leave them alone over a picture with a Page overlay too, at every strength (#3026)", () => {
+    for (const overlay of ["0", "20", "60", "80"]) {
+      const over = { ...NEUTRAL_PICTURE, overlay, overlayColor: "base" };
+      for (const own of [{ lookBackground: "accent" }, { lookColor: "accent" }]) {
+        const page = section(over, button({ style: "outline", ...own }));
+        expect(ground(page), overlay).toEqual(["[outline-color:var(--color-base-content)]!"]);
+      }
+    }
+  });
+
+  it("leave a filled button its look over a picture with a Page overlay (#3026)", () => {
+    // `wf-on-ground` draws outlined buttons alone: a theme's own, or one someone set so. A filled
+    // one has it for its focus ring, and none of the classes that would fill or colour it.
+    const page = section(
+      { ...NEUTRAL_PICTURE, overlayColor: "base" },
+      button({ style: "primary" }),
+    );
+    const classes = page.querySelector(".btn")?.classList;
+    expect(classes?.contains("wf-filled")).toBe(true);
+    expect(classes?.contains("btn-outline")).toBe(false);
+    expect(
+      [...(classes ?? [])].filter((name) => /^(?:hover:)?(?:bg|text|border)-/.test(name)),
+    ).toEqual([]);
+  });
+
   it("leave an Icon in the colour stored on it, as one someone chose (#3009)", () => {
     const page = section(BRAND, node("Icon", {}));
     expect(page.querySelector("svg")?.closest(".text-primary, [class*='text-primary']")).not.toBe(
@@ -290,6 +331,21 @@ describe("a Call to action's banner", () => {
   it("does with a note under its button too (#1585)", () => {
     expect(banner({ buttonNote: "Open every day" })).toEqual([]);
     expect(banner({ buttonNote: "Open every day", ...BRAND })).toEqual(ON_BRAND);
+  });
+
+  it("does under a Page overlay too, where a small note is under the button (#3026)", () => {
+    for (const overlay of ["0", "20", "60", "80"]) {
+      const over = { ...NEUTRAL_PICTURE, overlayColor: "base", overlay };
+      for (const variant of ["banner", "split"]) {
+        const noted = banner({ ...over, variant, buttonNote: "Open every day" });
+        expect(noted, `${variant} at ${overlay}`).toEqual(banner({ ...over, variant }));
+      }
+      expect(banner({ ...over, variant: "split", buttonNote: "Open every day" })).toEqual([
+        ON_GROUND_CLASS,
+        "[--wf-ink:var(--color-base-content)]",
+        "[--wf-paper:var(--color-base-100)]",
+      ]);
+    }
   });
 
   it("has no such band in Reversed colours", () => {
@@ -403,42 +459,63 @@ describe("a button in an element with a Background of its own", () => {
 });
 
 describe("a Hero's buttons over its own picture", () => {
-  it.each(["neutral", "base"])(
-    "keep the %s overlay's colours, whatever its Background",
-    (overlayColor) => {
-      for (const around of [{}, BRAND]) {
-        const page = drawn([
-          node("Hero", {
-            variant: "background",
-            overlayColor,
-            buttonLink: LINK,
-            secondButtonLabel: "More",
-            secondButtonLink: LINK,
-            ...around,
-          }),
-        ]);
-        const buttons = [...page.querySelectorAll(".btn")];
-        expect(buttons).toHaveLength(2);
-        for (const each of buttons) expect([...each.classList]).not.toContain(ON_GROUND_CLASS);
+  const hero = (props: Props) =>
+    drawn([
+      node("Hero", {
+        variant: "background",
+        image: { mediaId: "photo" },
+        buttonLink: LINK,
+        secondButtonLabel: "More",
+        secondButtonLink: LINK,
+        ...props,
+      }),
+    ]);
+  const buttonsOf = (page: ReturnType<typeof hero>) =>
+    [...page.querySelectorAll(".btn")].map(({ className }) => className.split(" "));
+  const IN_TEXT = [
+    ON_GROUND_CLASS,
+    "[--wf-ink:var(--color-base-content)]",
+    "[--wf-paper:var(--color-base-100)]",
+  ];
+  const SIGN_UP = { under: "signup" };
+
+  it("keep a Neutral overlay's colours, whatever its Background, a sign-up's too (#1637)", () => {
+    for (const around of [{}, BRAND]) {
+      const page = buttonsOf(hero({ overlayColor: "neutral", ...around }));
+      expect(page).toHaveLength(2);
+      for (const classes of page) expect(classes).not.toContain(ON_GROUND_CLASS);
+      expect(ground(hero({ overlayColor: "neutral", ...SIGN_UP, ...around }))).toEqual([]);
+    }
+  });
+
+  it.each(["0", "20", "60", "70", "80"])(
+    "take the text's colour under a Page overlay of strength %s, a sign-up's too (#3026)",
+    (overlay) => {
+      // At 70, the Restaurant template's Hero: the page's colours, and two buttons (#1558).
+      for (const colors of ["page", "inverse"]) {
+        const over = { overlayColor: "base", overlay, colors };
+        const both = buttonsOf(hero(over));
+        expect(both).toHaveLength(2);
+        for (const classes of both) expect(classes).toEqual(expect.arrayContaining(IN_TEXT));
+        expect(ground(hero({ ...over, ...SIGN_UP }))).toEqual(IN_TEXT);
       }
     },
   );
 
   it.each(["neutral", "base"])(
-    "keep them in its sign-up's too, over the %s overlay (#1637)",
+    "leave a sign-up's required mark in its label's colour, under the %s overlay (#1637)",
     (overlayColor) => {
-      const signUp = { under: "signup", overlayColor };
-      for (const around of [{}, BRAND]) {
-        expect(
-          ground(drawn([node("Hero", { variant: "background", ...signUp, ...around })])),
-        ).toEqual([]);
+      for (const overlay of ["0", "20", "60", "70", "80"]) {
+        const page = hero({ overlayColor, overlay, ...SIGN_UP });
+        expect(page.querySelector("label")).not.toBe(null);
+        expect(page.querySelector(".text-error"), overlay).toBe(null);
       }
-      // Beside its picture, it's on the Background.
-      expect(ground(drawn([node("Hero", { variant: "split", ...signUp, ...BRAND })]))).toEqual(
-        ON_BRAND,
-      );
     },
   );
+
+  it("are on its Background beside the picture", () => {
+    expect(ground(hero({ variant: "split", ...SIGN_UP, ...BRAND }))).toEqual(ON_BRAND);
+  });
 });
 
 describe("a Button with a colour of its own when hovered", () => {

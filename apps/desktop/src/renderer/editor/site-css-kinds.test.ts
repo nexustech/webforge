@@ -107,6 +107,9 @@ function canvasContexts(): Readonly<Record<string, RenderContext>> {
       joinedHeader: { ...joined, inverse: true, grounds: [] },
     },
     "above a section that fills the window": { ...full, belowHeader: "first" },
+    // Whether a Footer's columns show anything (#2983), which changes what is under them.
+    "with something in the Footer's columns": { ...full, footerColumns: "shown" },
+    "with nothing in the Footer's columns": { ...full, footerColumns: "none" },
     "on a post": { ...full, ...shownPostContext(post) },
     "on a post with nothing filled in": {
       ...full,
@@ -158,6 +161,9 @@ function drawnAs(type: string): NodeDoc[] {
   ];
 }
 
+/** The kinds whose layouts and choices are drawn in every state, not only filled in and empty. */
+const SHARED: ReadonlySet<string> = new Set(["Header", "Footer"]);
+
 describe("every kind in the library, alone on a site (#2955)", () => {
   const contexts = canvasContexts();
 
@@ -182,8 +188,9 @@ describe("every kind in the library, alone on a site (#2955)", () => {
     for (const [index, node] of nodes.entries()) {
       for (const [when, context] of Object.entries(contexts)) {
         // As added, in every state; each choice, with everything filled in and with nothing, but
-        // for the Header's, whose look changes with what is around it: those in every state too.
-        if (index > 0 && type !== "Header" && when !== "empty" && when !== "full") continue;
+        // for the Header's and the Footer's, whose look changes with what is around it or in it:
+        // those in every state too.
+        if (index > 0 && !SHARED.has(type) && when !== "empty" && when !== "full") continue;
         const html = renderNodesToHtml([node], siteLibrary, context, { includeHidden: true });
         for (const id of idsOfHtml(html)) ids.add(id);
         for (const name of new Set(classesOfHtml(html))) {

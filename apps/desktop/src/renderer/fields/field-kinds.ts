@@ -51,7 +51,9 @@ import type { FieldDef } from "@webforge/site-components";
  */
 export const FIELD_KINDS = {
   text: { editPanel: "text", story: "Edit/Fields/Text" },
-  richtext: { editedOn: "canvas", why: "Edited where it is, with its format toolbar (1.23)." },
+  // Webforge's own is edited where it is, on the canvas (1.23); a site's own component's can't be,
+  // so the Edit panel draws it (`fieldsFor`, #2853).
+  richtext: { editPanel: "richtext", story: "Edit/Fields/Rich text" },
   select: { editPanel: "select", story: "Edit/Fields/Select" },
   toggle: { editPanel: "toggle", story: "Edit/Fields/Toggle" },
   slider: { editPanel: "slider", story: "Edit/Fields/Slider" },
@@ -68,12 +70,10 @@ export const FIELD_KINDS = {
   list: { editPanel: "list", story: "Edit/Fields/List" },
 } as const satisfies { readonly [K in FieldDef["kind"]]: FieldKindEditing };
 
-/** How the editor edits one kind of field: in the Edit panel, by a renderer, or elsewhere. */
-type FieldKindEditing =
-  | {
-      /** The Edit panel renderer that draws it. */
-      readonly editPanel: FieldKind;
-      /** The Storybook title of that renderer's story. */
-      readonly story: string;
-    }
-  | { readonly editedOn: "canvas"; readonly why: string };
+/** How the editor edits one kind of field: in the Edit panel, by a renderer. */
+type FieldKindEditing = {
+  /** The Edit panel renderer that draws it. */
+  readonly editPanel: FieldKind;
+  /** The Storybook title of that renderer's story. */
+  readonly story: string;
+};

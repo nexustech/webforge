@@ -5,6 +5,7 @@ import {
   contrastRatio,
   drawnColor,
   inverseColors,
+  laidOver,
   nearestLightness,
   oklchToSrgb,
   ownColorOf,
@@ -190,13 +191,6 @@ export type SectionOverlay = {
 
 const BLACK: Srgb = { r: 0, g: 0, b: 0 };
 const WHITE: Srgb = { r: 1, g: 1, b: 1 };
-
-/** `top` laid over `under` at `opacity` (0–1), as a browser blends it. */
-const laidOver = (top: Srgb, opacity: number, under: Srgb): Srgb => ({
-  r: top.r * opacity + under.r * (1 - opacity),
-  g: top.g * opacity + under.g * (1 - opacity),
-  b: top.b * opacity + under.b * (1 - opacity),
-});
 
 /**
  * The contrast of a section's text over its overlay (2.26, ST-5), whatever the image under it: the

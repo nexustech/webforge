@@ -10,18 +10,12 @@ import {
   appearanceTextClasses,
   DIALOG_FIELDS,
   DIALOG_TITLE_FIELDS,
-  hasHoverColour,
-  hasOwnBackground,
-  hasOwnTextColour,
 } from "./appearance.js";
 import {
-  BACKGROUND_DEFAULTS,
   BACKGROUND_FIELD_NAMES,
   BACKGROUND_FIELDS,
   backgroundClasses,
   SectionBackground,
-  sectionTextColour,
-  sectionTextOn,
 } from "./background.js";
 import { boxClasses } from "./box-classes.js";
 import { SectionBoxText } from "./box-text.js";
@@ -36,7 +30,9 @@ import {
   SECTION_ENTRANCE_FIELDS,
   sectionEntrance,
 } from "./motion.js";
-import { coversBackground, drawsPictureBehind } from "./picture-behind.js";
+import { BACKGROUND_DEFAULTS } from "./overlay.js";
+import { coversBackground } from "./picture-behind.js";
+import { DEVICES } from "./responsive-classes.js";
 import type {
   DefaultsOf,
   FieldDef,
@@ -45,6 +41,13 @@ import type {
   SpareHeight,
   ValuesOf,
 } from "./schema.js";
+import {
+  eachDevice,
+  hasOwnGround,
+  isSurface,
+  type TextsAround,
+  textInSection,
+} from "./text-around.js";
 import { textOnBackgroundClasses } from "./text-on-background.js";
 import {
   PageHeadingHere,
@@ -367,9 +370,23 @@ function frameGround(classes: string): string | undefined {
   )?.[1];
 }
 
-/** Whether a frame's ground is one of the page's surfaces, or none, which shows the page's. */
-const onSurface = (ground: string | undefined) =>
-  ground === undefined || ground.startsWith("base-");
+/**
+ * What the small lines straight in a section sit on (#1640), and so whether they fade, from its
+ * `texts`, its stored `values` and the `ground` its frame fills it with.
+ */
+function textGroundOf(
+  texts: TextsAround,
+  values: Readonly<Record<string, unknown>>,
+  ground = "base-100",
+): TextGround {
+  const each = DEVICES.map((device) => texts[device]);
+  if (each.some(({ chosen }) => chosen)) return "chosen";
+  // A layout for a picture without one has its overlay on the frame's own ground, still a band; but
+  // on a Background of the person's own, whatever shows of it, the lines go with the text. Hovered
+  // too (#2974).
+  if (hasOwnGround(values) || each.some(({ rest }) => rest.behind === "picture")) return "other";
+  return isSurface({ on: ground }) ? "surface" : "band";
+}
 
 /** Where a section is on its page, for its frame (`SectionSpec.frame`). */
 type SectionPlace = {
@@ -532,8 +549,9 @@ export function defineSection<const F extends Fields, const Variant extends stri
           ? { "data-wf-fills": "" }
           : {};
       const ownFrame = frame(values, place);
+      const drawing = { pictureBehind, defaults: rest.defaults };
       // Its Background is under a picture's overlay, which its text goes with (#2974).
-      const covered = coversBackground({ pictureBehind, defaults: rest.defaults }, stored);
+      const covered = coversBackground(drawing, stored);
       const classes = [
         `site-${name}`,
         ownFrame,
@@ -546,24 +564,9 @@ export function defineSection<const F extends Fields, const Variant extends stri
           ? spareHeightClasses(props.context.spareHeight)
           : "",
       ].filter((part) => part !== "");
-      // The text its frame or its picture gives it, and what that's on (#2965, #2974).
-      const given = sectionTextOn(
-        sectionTextColour(frameText(ownFrame), stored),
-        frameGround(ownFrame),
-        covered,
-        stored,
-      );
-      // What its small lines sit on, and so whether they fade (#1640).
-      const textGround: TextGround = hasOwnTextColour(stored)
-        ? "chosen"
-        : drawsPictureBehind({ pictureBehind, defaults: rest.defaults }, stored) ||
-            hasOwnBackground(stored) ||
-            // Hovered, its text goes with that colour, and a small line has to as well (#2974).
-            hasHoverColour(stored)
-          ? "other"
-          : onSurface(frameGround(ownFrame))
-            ? "surface"
-            : "band";
+      // The text straight in it, and what that's on (#2965, #2974, #3026).
+      const filled = { ground: frameGround(ownFrame), text: frameText(ownFrame) };
+      const texts = eachDevice((device) => textInSection(drawing, stored, filled, device));
       const theme = stored.colors === "inverse" ? { "data-theme": INVERSE_THEME } : {};
       const framed = (
         <section
@@ -586,8 +589,10 @@ export function defineSection<const F extends Fields, const Variant extends stri
               <PageHeadingHere value={props.id === props.context.pageHeading}>
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
                   {/* What the boxes in it need: the text colour it has (#2965, #2974). */}
-                  <SectionBoxText given={given} values={stored}>
-                    <TextGroundContext value={textGround}>{render(props)}</TextGroundContext>
+                  <SectionBoxText texts={texts}>
+                    <TextGroundContext value={textGroundOf(texts, stored, filled.ground)}>
+                      {render(props)}
+                    </TextGroundContext>
                   </SectionBoxText>
                 </SectionWidthContext>
               </PageHeadingHere>

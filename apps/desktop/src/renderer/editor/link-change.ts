@@ -25,17 +25,41 @@ export type LinkFieldChange = {
   };
 };
 
+const anchorSchema = z.strictObject({
+  pageId: pageIdSchema,
+  nodeId: z.string().min(1),
+  anchorId: anchorIdSchema,
+});
+
 const linkFieldChangeSchema = z.strictObject({
   link: linkValueSchema.optional(),
-  anchor: z
-    .strictObject({ pageId: pageIdSchema, nodeId: z.string().min(1), anchorId: anchorIdSchema })
-    .optional(),
+  anchor: anchorSchema.optional(),
 });
 
 /** `value` as a {@link LinkFieldChange}, if it is one. */
 export function asLinkFieldChange(value: unknown): LinkFieldChange | undefined {
   const parsed = linkFieldChangeSchema.safeParse(value);
   return parsed.success ? (parsed.data as LinkFieldChange) : undefined;
+}
+
+/**
+ * What a rich text field reports (#2853): its text or, as a link in it first goes to a section that
+ * has no anchor yet, its text with the anchor to give. Whoever records it makes both one step, so
+ * undo takes the anchor away with the link.
+ */
+export type RichTextFieldChange =
+  | string
+  | { readonly text: string; readonly anchor: NonNullable<LinkFieldChange["anchor"]> };
+
+const richTextAnchorSchema = z.strictObject({ text: z.string(), anchor: anchorSchema });
+
+/** `value`, a {@link RichTextFieldChange}, as its text and its anchor; any other as it is. */
+export function richTextChange(value: unknown): {
+  readonly text: unknown;
+  readonly anchor?: NonNullable<LinkFieldChange["anchor"]>;
+} {
+  const parsed = richTextAnchorSchema.safeParse(value);
+  return parsed.success ? parsed.data : { text: value };
 }
 
 /**

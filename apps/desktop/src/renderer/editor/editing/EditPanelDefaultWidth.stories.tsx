@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FieldRenderersProvider } from "@webforge/editor-ui";
+import { createTextEditor } from "@webforge/engine";
 import type { SiteDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { useState } from "react";
@@ -39,6 +40,7 @@ function Panel({ session }: { readonly session: Parameters<typeof fieldRenderers
       preferences: preferencesForTest(),
       // No image picker asked for from the canvas in a story.
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
+      createTextEditor,
     });
   });
   return (

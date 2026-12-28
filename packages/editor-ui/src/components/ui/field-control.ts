@@ -17,6 +17,18 @@ export const fieldControlClass = cn(
 );
 
 /**
+ * The same look for a box of text that isn't a form control: an editor's editable element, such as
+ * rich text's (#2853), which the browser has no `disabled` for. It grows with its text, from three
+ * lines to twelve, past which it scrolls inside itself.
+ */
+export const editableBoxClass = cn(
+  fieldControlClass,
+  "h-auto min-h-[calc(3lh+var(--spacing)*2+2px)] max-h-[calc(12lh+var(--spacing)*2+2px)]",
+  "overflow-y-auto py-1 break-words whitespace-pre-wrap",
+  "aria-disabled:border-border aria-disabled:bg-muted aria-disabled:text-disabled",
+);
+
+/**
  * A control's `aria-describedby`: the ids given (its error, then its help), or none. An empty one
  * is none.
  */

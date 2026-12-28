@@ -42,8 +42,11 @@ export function splitAtSelection(editor: Editor): TextHalves {
 export type TextKeyHandlers = {
   /** The link picker, or null while the app picks none. */
   readonly pickLink: () => PickLink | null;
-  /** Splits the element being edited in two (Alt + Enter). */
-  readonly split: (halves: TextHalves) => void;
+  /**
+   * Splits the element being edited in two (Alt + Enter): left out where the text isn't an element
+   * of its own, as in the Edit panel's field, and the key then does nothing.
+   */
+  readonly split?: ((halves: TextHalves) => void) | undefined;
 };
 
 /**
@@ -67,7 +70,7 @@ export function createTextKeys(handlers: TextKeyHandlers) {
           return true;
         },
         "Alt-Enter": ({ editor }) => {
-          handlers.split(splitAtSelection(editor));
+          handlers.split?.(splitAtSelection(editor));
           return true;
         },
       };

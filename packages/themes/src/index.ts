@@ -20,6 +20,7 @@ export {
   ownColorIssues,
   readableShade,
 } from "./contrast.js";
+export { contrastNeeded, TEXT_PX } from "./contrast-needed.js";
 export {
   CURATED_THEMES,
   CURATED_THEMES_A,
@@ -56,27 +57,23 @@ export {
   PACKAGE_LISTINGS,
   planFamily,
 } from "./fonts/plan.js";
+export type { SeenBehind } from "./ground-colours.js";
+export {
+  contrastOn,
+  hardestBehind,
+  isStriped,
+  readableTextColour,
+  seenBehind,
+} from "./ground-colours.js";
 export type { BrandProposal, ImageColour } from "./image-palette.js";
 export { brandedTheme, brandFromImage, imageColours } from "./image-palette.js";
 export { THEME_PRESETS, themePreset } from "./presets.js";
-export type { Surface } from "./surface.js";
-export {
-  contrastNeeded,
-  contrastOn,
-  nodesDownTo,
-  readableTextColour,
-  surfaceAt,
-  surfaceOf,
-  surfaceUnder,
-  TEXT_PX,
-} from "./surface.js";
 export { looksAsBuiltIn, sameLook, switchedTheme } from "./switched-theme.js";
 export { resolveTextColour } from "./text-on-ground.js";
 export type { ThemeContrast } from "./theme-contrast.js";
 export { MOST_CONTRAST_PAIRS, themeContrast, themeContrastSchema } from "./theme-contrast.js";
 export {
   darkGroundsOf,
-  isStriped,
   oklchCss,
   radiusCss,
   shadowCss,

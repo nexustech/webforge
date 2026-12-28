@@ -6,3 +6,4 @@
 export { LinkDialog } from "./LinkDialog.js";
 export { linkFieldRenderer } from "./LinkField.js";
 export { linkTargets, type PageTarget } from "./link-targets.js";
+export { createTextLinkRequests, TextLinkDialog, type TextLinkRequest } from "./TextLinkDialog.js";

@@ -294,6 +294,12 @@ const faqItem = defineComponent({
   label: t("element.faqItem"),
   icon: "message-circle",
   place: "child",
+  // Its box, as `Disclosure` fills it: what its text is measured on (#3026). None between lines.
+  ownSurface: [
+    { draws: "none", whenParent: { questionStyle: "lines" } },
+    { draws: { box: "base-100" }, whenParent: { variant: "accordion" } },
+    { draws: { box: "base-100" }, whenParent: { variant: "columns" } },
+  ],
   asksIfFirst: true,
   fields: {
     question: { kind: "text", label: t("field.question"), inline: true },

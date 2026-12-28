@@ -16,6 +16,7 @@ import {
   smallLineField,
   TITLE_FIELD,
 } from "../frame.js";
+import { overlayOf } from "../overlay.js";
 import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import { ButtonLink, drawsButton, SectionLead, SectionTitle, SmallLine } from "../typography.js";
 import { imageSizes, widen } from "./column-layouts.js";
@@ -428,9 +429,10 @@ const hero = defineSection({
     // A button's text of spaces only is no text: no empty box drawn for it.
     const firstLabel = values.buttonLabel.trim() === "" ? "" : values.buttonLabel;
     const secondLabel = values.secondButtonLabel.trim() === "" ? "" : values.secondButtonLabel;
-    // Over the picture, the theme's stylesheet and the overlay's own classes colour them, and a
-    // sign-up's.
-    const buttonPlace = layout === "background" ? "box" : "around";
+    // Over a Neutral overlay, the theme's stylesheet and the overlay's own classes colour them, and
+    // a sign-up's. Over the page's, they're coloured as on any see-through colour (#3026).
+    const buttonPlace =
+      layout === "background" && overlayOf(values).color === "neutral" ? "box" : "around";
     const firstButton = (
       <ButtonLink
         label={firstLabel}

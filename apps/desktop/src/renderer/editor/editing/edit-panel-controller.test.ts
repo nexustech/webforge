@@ -1,5 +1,5 @@
 import type { PageDoc } from "@webforge/model";
-import { testNode, testSite } from "@webforge/model/testing";
+import { testComponent, testNode, testSite } from "@webforge/model/testing";
 import {
   ICON_NAMES,
   MAX_TEXT_LENGTH,
@@ -331,5 +331,93 @@ describe("the switch for a section's text under its title (#2966)", () => {
     const written = switched({ showText: false, text: words });
     written.controller.paste({ showText: true }, "Options");
     expect(written.stored()).toMatchObject({ showText: true, text: words });
+  });
+});
+
+describe("rich text in a site's own component (#2853)", () => {
+  const CARD = testComponent("pricecard0000000", {
+    label: "Price card",
+    fields: {
+      title: { kind: "text", label: "Title" },
+      blurb: { kind: "richtext", label: "Description" },
+    },
+    defaults: { blurb: "<p>Baked here.</p>" },
+  });
+
+  /** The card selected on the Home page, over a section with no anchor. */
+  function card() {
+    const site = starterSite();
+    site.components[CARD.id] = CARD;
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content.push(
+      testNode(CARD.type, "card", { blurb: "<p>Bread</p>" }),
+      testNode("Section", "times", { layerName: "Opening times", content: [] }),
+    );
+    const session = sessionWith(site);
+    session.select("card");
+    const props = (id: string) =>
+      currentPage(session)?.doc.content.find((node) => node.props.id === id)?.props;
+    const labels = () => session.history.entries().map((entry) => entry.label);
+    return {
+      site,
+      session,
+      controller: createEditPanelController(session, vi.fn()),
+      props,
+      labels,
+    };
+  }
+
+  it("makes one step of a visit, named as text is, and another of the next", () => {
+    const { controller, props, labels } = card();
+    controller.change("blurb", "<p>Breads</p>");
+    controller.change("blurb", "<p><strong>Breads</strong></p>");
+    expect(props("card")?.blurb).toBe("<p><strong>Breads</strong></p>");
+    expect(labels()).toEqual(["Edited Price card description"]);
+    controller.commit("blurb");
+    controller.change("blurb", "<p></p>");
+    expect(labels()).toHaveLength(2);
+  });
+
+  it("gives a section the link goes to its anchor, in the link's own step", () => {
+    const { site, session, controller, props, labels } = card();
+    const anchor = { pageId: site.homePageId, nodeId: "times", anchorId: "opening-times" };
+    controller.change("blurb", { text: "<p>Bread</p>", anchor });
+    controller.change("blurb", '<p><a href="webforge:page/x">Bread</a></p>');
+    expect(props("times")?.advanced).toEqual({ anchorId: "opening-times" });
+    expect(labels()).toHaveLength(1);
+    session.history.undo();
+    expect(props("times")).not.toHaveProperty("advanced");
+    expect(props("card")?.blurb).toBe("<p>Bread</p>");
+  });
+
+  it("takes one over the limit shortened, but no longer (#3043)", () => {
+    const { session, controller, props, labels } = card();
+    const long = (letters: number) => `<p>${"a".repeat(MAX_TEXT_LENGTH + letters)}</p>`;
+    session.edit("props", "Imported", (draft) => {
+      const node = draft.pages[draft.homePageId]?.doc.content.find(
+        ({ props: { id } }) => id === "card",
+      );
+      if (node !== undefined) Object.assign(node.props, { title: long(50), blurb: long(50) });
+    });
+    controller.change("blurb", long(51));
+    expect(props("card")?.blurb).toBe(long(50));
+    // Plain text, and a group's paste, keep to the limit.
+    controller.change("title", long(49));
+    controller.paste({ title: long(49), blurb: long(49) }, "Text");
+    expect(props("card")).toMatchObject({ title: long(50), blurb: long(50) });
+    expect(labels()).toEqual(["Imported"]);
+
+    controller.change("blurb", long(49));
+    expect(props("card")?.blurb).toBe(long(49));
+    expect(labels()).toHaveLength(2);
+  });
+
+  it("refuses a text longer than a site keeps, and one that isn't text", () => {
+    const { controller, props, labels } = card();
+    controller.change("blurb", `<p>${"a".repeat(MAX_TEXT_LENGTH)}</p>`);
+    controller.change("blurb", { text: 4, anchor: {} });
+    expect(props("card")?.blurb).toBe("<p>Bread</p>");
+    expect(labels()).toEqual([]);
   });
 });
