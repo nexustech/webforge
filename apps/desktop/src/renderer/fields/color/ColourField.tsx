@@ -30,6 +30,7 @@ import {
   SHADED_ROLES,
   type ShadeStep,
   type SiteDoc,
+  sameJson,
 } from "@webforge/model";
 import type { HardToRead } from "@webforge/site-check";
 import {
@@ -369,11 +370,10 @@ export function ColourField({
 
   // Drawn again when either answer is another: Undo changes what's round the selected element, or a
   // text in it, with nothing of this field's own changed (#2980).
-  useDocument(session, () =>
-    JSON.stringify([
-      there(),
-      { ...(name === undefined ? undefined : hardText?.(name)), node: undefined },
-    ]),
+  useDocument(
+    session,
+    () => [there(), { ...(name === undefined ? undefined : hardText?.(name)), node: undefined }],
+    sameJson,
   );
   // On what the text is drawn on, in those colours (#670); none over a picture.
   const places = there();

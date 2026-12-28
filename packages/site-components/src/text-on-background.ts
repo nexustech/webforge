@@ -24,12 +24,13 @@ import {
  * colour whoever chose it, as Brand can't be read for sure on Brand or beside it.
  */
 function groupsOf(on: (device: Breakpoint) => Drawn): readonly ClassGroup[] {
+  const drawn = { mobile: on("mobile"), tablet: on("tablet"), desktop: on("desktop") };
   const links = (has: (drawn: Drawn) => boolean, name: string) =>
-    byDevices((device) => (has(on(device)) ? name : ""));
+    byDevices((device) => (has(drawn[device]) ? name : ""));
   return [
-    { field: "lookBackground", classes: byDevices((device) => on(device).rest) },
+    { field: "lookBackground", classes: byDevices((device) => drawn[device].rest) },
     { field: "lookBackground", classes: links((each) => each.links.rest, LINKS_AS_TEXT_CLASS) },
-    { field: "lookHoverColor", classes: byDevices((device) => on(device).hovered) },
+    { field: "lookHoverColor", classes: byDevices((device) => drawn[device].hovered) },
     {
       field: "lookHoverColor",
       classes: links((each) => each.links.hovered, `hover:${LINKS_AS_TEXT_CLASS}`),

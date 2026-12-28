@@ -1,9 +1,10 @@
 import type { NodeDoc } from "@webforge/model";
 import { type ComponentDef, itemClassGroups } from "@webforge/site-components";
+import { shallow } from "zustand/shallow";
 import type { EditorSession } from "../editor-session.js";
 import type { FieldTarget } from "../field-target.js";
 import { useDocument, useUi } from "../use-document.js";
-import { placed, placeFacts } from "../where-placed.js";
+import { nodesTo, placeFacts } from "../where-placed.js";
 import { type ItemCssServices, ItemCssView } from "./ItemCssView.js";
 
 /**
@@ -29,8 +30,8 @@ export function ItemCss({
   const pageId = useUi(session, (ui) => ui.pageId);
   const nodes = useDocument(
     session,
-    (site) => (target === undefined ? [] : placed(session, site, pageId, target).nodes),
-    (one, other) => one.length === other.length && one.every((each, at) => each === other[at]),
+    (site) => (target === undefined ? [] : nodesTo(site, pageId, target)),
+    shallow,
   );
   const groups = itemClassGroups([...nodes.slice(0, -1), node], placeFacts(session, { looks })).map(
     (group) => ({

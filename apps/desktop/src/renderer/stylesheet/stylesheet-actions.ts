@@ -6,7 +6,12 @@ import {
   type SiteDoc,
   siteToSnapshot,
 } from "@webforge/model";
-import { itemClassGroups, TEXT_GROUND_FIELDS, textDownTo } from "@webforge/site-components";
+import {
+  itemClassGroups,
+  TEXT_GROUND_FIELDS,
+  textDownTo,
+  textNameIn,
+} from "@webforge/site-components";
 import { textItHas } from "@webforge/themes";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../editor/field-target.js";
@@ -203,7 +208,9 @@ function movedClass(
   evens: readonly boolean[],
   isSection: boolean,
 ): string {
-  const [, before = "", text = ""] = /^(.*)text-\(--wf-(on-[\w-]+)\)!$/.exec(name) ?? [];
+  const drawn = textNameIn(name);
+  if (drawn === undefined) return name;
+  const { before, name: text } = drawn;
   // The name says the right colour in each place of a shared section; a role only where it's one.
   const [has, ...others] = new Set(evens.map((even) => textItHas(theme, text, palette, even)));
   if (has === undefined || others.length > 0) return name;

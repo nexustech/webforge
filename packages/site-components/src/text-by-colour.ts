@@ -1,4 +1,4 @@
-import { type NodeDoc, parseColorRef, type TextOn } from "@webforge/model";
+import { type NodeDoc, parseColorRef, sameJson, type TextOn } from "@webforge/model";
 import {
   backgroundColourOn,
   gradientEndsOn,
@@ -6,6 +6,7 @@ import {
   textColourOn,
 } from "./background-values.js";
 import { type Hiding, hiddenFieldsOf } from "./hidden-fields.js";
+import { hasWords } from "./main-heading.js";
 import { ownSurfaceOf } from "./own-surface.js";
 import { isSurface, type PlaceFacts, type TextThere, textDownTo } from "./text-around.js";
 import { type ColourUse, colourUseOf } from "./text-colour-fields.js";
@@ -131,10 +132,6 @@ export type TextByColour = Decider & {
 /** Whether a colour field's `value` is a colour on a computer, not the theme's own. */
 const isColour = (value: unknown) => textColourOn({ lookColor: value }, "desktop") !== undefined;
 
-/** Whether `value`, a text's or rich text's, has a word in it. */
-const hasWords = (value: unknown) =>
-  typeof value === "string" && value.replace(/<[^>]*>/g, "").trim() !== "";
-
 /**
  * The text the last of `nodes` writes in its own text's colour: the size that asks the most contrast
  * of it; none where it writes none, or each has a colour of its own.
@@ -176,6 +173,12 @@ function writtenBy(nodes: readonly NodeDoc[], facts: TextFacts): ColourUse | und
   // Text of the element's own size asks as much as a title or more.
   return uses.find((use) => use === own) ?? uses[0];
 }
+
+/** Whether an element with `values` chose a colour that {@link textsByColour} can answer with. */
+export const choosesColour = (values: Readonly<Record<string, unknown>>): boolean =>
+  [textColourOn, gradientEndsOn, backgroundColourOn, hoverColourOn].some(
+    (chosenOn) => chosenOn(values, "desktop") !== undefined,
+  );
 
 /** The last colour field chosen of `nodes` that a text in them is by; see {@link textsByColour}. */
 type Chosen = { readonly at: number; readonly field: string };
@@ -241,7 +244,7 @@ export function textsByColour(nodes: readonly NodeDoc[], facts: TextFacts): Text
   } else if (behind !== undefined && (text === undefined ? !isThemes(rest) : behind.at > text.at)) {
     add(behind, "behind", rest);
   }
-  const changes = JSON.stringify(hovered) !== JSON.stringify(rest);
+  const changes = !sameJson(hovered, rest);
   if (hover !== undefined && changes && (text !== undefined || !isThemes(hovered))) {
     add(hover, "hovered", hovered);
   }

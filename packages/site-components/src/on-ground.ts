@@ -2,6 +2,7 @@ import {
   type Breakpoint,
   formatColorRef,
   type Ground,
+  groundPairedWith,
   isFaint,
   labelledText,
   labelOnName,
@@ -86,8 +87,8 @@ function colourValue(ref: string, use: "text" | "ground"): string {
 function labelOn({ text, on, behind }: Ground & Pick<TextOn, "text">): string {
   // See-through, only the theme knows the colour that's seen (#3017).
   if (parseTextOn(text)?.behind !== undefined) return labelOnName(text);
-  if (text === "base-content") return "base-100";
-  if (!isWorkedOut(text) && text.endsWith("-content")) return text.slice(0, -"-content".length);
+  const paired = isWorkedOut(text) ? undefined : groundPairedWith(text);
+  if (paired !== undefined) return paired;
   if (behind === "picture") return on.split("/")[0] ?? on;
   const colour = parseColorRef(on);
   if (colour === undefined || !isFaint(colour)) return on;

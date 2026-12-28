@@ -485,6 +485,7 @@ export {
 } from "./text-marks.js";
 export {
   type Ground,
+  groundPairedWith,
   isFaint,
   labelledText,
   labelOnName,

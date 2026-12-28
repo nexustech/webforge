@@ -7,7 +7,13 @@ import {
   type ThemeTokens,
 } from "@webforge/model";
 import { type HardToRead, hardToRead, worstOf } from "@webforge/site-check";
-import { colourUseOf, type TextThere, textDownTo, withLook } from "@webforge/site-components";
+import {
+  choosesColour,
+  colourUseOf,
+  type TextThere,
+  textDownTo,
+  withLook,
+} from "@webforge/site-components";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { fieldTarget } from "../../editor/field-target.js";
 import { placed, placeFacts } from "../../editor/where-placed.js";
@@ -43,11 +49,14 @@ function hardTextsIn(
   session: Pick<EditorSession, "catalogue">,
   theme: ThemeTokens,
   nodes: readonly NodeDoc[],
-  evens: readonly boolean[] = [false],
+  evens: readonly boolean[],
 ): ReadonlyMap<string, HardToRead> {
   const target = nodes.at(-1);
   if (target === undefined) return new Map();
   const facts = placeFacts(session, theme);
+  // Only a colour of its own is answered with, so without one nothing in it is gone through.
+  const own = { ...facts.componentOf(target.type)?.defaults, ...facts.valuesOf(target) };
+  if (!choosesColour(own)) return new Map();
   const above = nodes.slice(0, -1);
   const found = [...eachNode([target])].flatMap(({ node, ancestors }) => {
     if ([...ancestors, node].some(({ props }) => props.hidden === true)) return [];

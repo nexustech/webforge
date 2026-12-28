@@ -31,8 +31,12 @@ function evensIn(site: SiteDoc, catalogue: Catalogue): Evens {
   return evens;
 }
 
+/** The items from the section `target` is in down to it. */
+export const nodesTo = (site: SiteDoc, pageId: PageId, target: FieldTarget): readonly NodeDoc[] =>
+  nodesDownTo(site, placeOf(target, pageId), target.node.props.id);
+
 /**
- * The items from the section `target` is in down to it, and whether the theme stripes that one: in
+ * {@link nodesTo}, and whether the theme stripes that one: in
  * each place a shared section or a design is, as Site Check measures it.
  */
 export function placed(
@@ -41,7 +45,7 @@ export function placed(
   pageId: PageId,
   target: FieldTarget,
 ): { readonly nodes: readonly NodeDoc[]; readonly evens: ReturnType<Evens> } {
-  const nodes = nodesDownTo(site, placeOf(target, pageId), target.node.props.id);
+  const nodes = nodesTo(site, pageId, target);
   return { nodes, evens: evensIn(site, session.catalogue())(nodes[0]) };
 }
 

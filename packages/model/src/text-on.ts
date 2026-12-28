@@ -78,6 +78,12 @@ export function textOnName(ground: Ground): string | undefined {
 /** The custom property the theme's CSS gives the colour called `name` in: `--wf-on-primary-300`. */
 export const textOnVariable = (name: string): string => `--wf-${name}`;
 
+/** The colour the theme pairs with the text `role`: `base-100` for its Text, `primary` for Brand's. */
+export function groundPairedWith(role: string): string | undefined {
+  if (role === "base-content") return "base-100";
+  return role.endsWith("-content") ? role.slice(0, -"-content".length) : undefined;
+}
+
 /** What {@link labelOnName}'s names start with. */
 const LABEL = "label-";
 

@@ -1,5 +1,6 @@
 import {
   type Ground,
+  groundPairedWith,
   isFaint,
   type Oklch,
   parseColorRef,
@@ -56,10 +57,6 @@ export function textOnGround(
   return kept === undefined ? own : better(kept, own);
 }
 
-/** The colour the theme pairs with a text's: `base-100` for its Text, `primary` for Brand's text. */
-const pairOf = (role: string) =>
-  role === "base-content" ? "base-100" : role.replace(/-content$/, "");
-
 /**
  * What reads on a fill in the colour of the text on `ground` (a hovered outlined button's label): the
  * colour the theme pairs with that text where it's the one the text has anyway, else what's seen of
@@ -74,9 +71,10 @@ export function labelOnGround(
   const [seen] = seenBehind(theme, ground, palette)?.colours ?? [];
   if (text === undefined || seen === undefined) return undefined;
   const { from } = ground;
-  const colourOf = (ref: string) => resolveColorRef(theme, ref, "mark", palette)?.color;
+  const colourOf = (ref: string | undefined) =>
+    ref === undefined ? undefined : resolveColorRef(theme, ref, "mark", palette)?.color;
   const kept = from !== undefined && isSameColour(colourOf(from), text);
-  return (kept ? colourOf(pairOf(from)) : undefined) ?? seen;
+  return (kept ? colourOf(groundPairedWith(from)) : undefined) ?? seen;
 }
 
 const isSameColour = (one: Oklch | undefined, other: Oklch) =>

@@ -106,16 +106,16 @@ export function useBox(): (classes: string) => string {
 /**
  * For a lesser line of text in a section's items, such as a price's period: gives the function its
  * classes go through, which fades it, but not on a Background it follows. A theme promises its text
- * there at full strength only (#2974).
+ * there at full strength only (#2974). `opacity` is how faded it is.
  *
  * ```tsx
  * const faded = useFaded();
  * return <span className={faded("text-sm")}>…</span>;
  * ```
  */
-export function useFaded(): (classes?: string) => string {
+export function useFaded(opacity = "opacity-80"): (classes?: string) => string {
   const fade = useByText(({ colour, rest }) =>
-    colour !== "background" || isTint(rest) ? "opacity-80" : "",
+    colour !== "background" || isTint(rest) ? opacity : "",
   );
   return (classes = "") => [classes, fade].filter((each) => each !== "").join(" ");
 }

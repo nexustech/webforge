@@ -525,6 +525,7 @@ describe("what draws in a colour of the page's own (#2974)", () => {
         }),
       ).querySelector("time")?.className;
     expect(date({})).toBe("text-small opacity-75");
+    expect(date({ lookBackground: "primary/20" })).toBe("text-small opacity-75");
     expect(date(BRAND)).toBe("text-small");
   });
 
