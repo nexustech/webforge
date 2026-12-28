@@ -184,7 +184,7 @@ describe("exportReport", () => {
     );
 
     expect(report.issues).toEqual([
-      "On “Home”, a form has nowhere to send its messages. Choose a form service in Site Settings, or give the Newsletter its form address.",
+      "On “Home”, a form has nowhere to send its messages. Choose a form service in Site Settings, or give the email sign-up its form address.",
     ]);
   });
 

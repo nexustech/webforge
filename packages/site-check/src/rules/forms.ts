@@ -11,7 +11,7 @@ import type { CheckRule, Finding } from "../types.js";
  * catalogue (#1643): a message through the form service, or a sign-up to its own address. The
  * export draws it without an `action` and a disabled button, so a visitor's message can't be lost:
  * *Should fix* for an export, *Must fix* for publishing. Each finding says whether Site Settings
- * (`form: "service"`) or the sign-up's own element (`form: "newsletter"`) is where to fix it.
+ * (`form: "service"`) or the sign-up's own element (`form: "signup"`) is where to fix it.
  */
 export const formsRule: CheckRule = {
   id: "forms",
@@ -38,7 +38,7 @@ export const formsRule: CheckRule = {
         found.push({
           key: `${on}/${node.props.id}/form`,
           place: elementPlace({ on, node }),
-          values: { reason: unset, form: usesService ? "service" : "newsletter" },
+          values: { reason: unset, form: usesService ? "service" : "signup" },
         });
       },
       { skipHidden: true },

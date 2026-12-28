@@ -33,8 +33,8 @@ import { isFaint, isSurface, onEveryDevice, PAGE_TEXT, type TextsAround } from "
  * - `band`: on a layout's own dark band, where the theme's stylesheet gives it the band's colours
  *   already (`.bg-neutral .btn-primary`), until a Background covers the band;
  * - `header`: in the Header joined to a section, until the page scrolls and it has its own band;
- * - `box`: in a box its component fills with a surface of the page, or over a picture whose
- *   colours the component gives it itself.
+ * - `box`: in a box its component fills with a surface of the page, or over a Hero's Neutral
+ *   overlay, whose colours the component gives it itself.
  */
 export type ButtonPlace = "around" | "band" | "header" | "box";
 

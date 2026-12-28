@@ -153,6 +153,24 @@ describe("copyStyle and pasteStyle (UX-14)", () => {
     });
   });
 
+  it("leaves out what ends a Hero, its buttons or a sign-up: that's content (#1637)", () => {
+    const { session, select, top } = sessionOn([
+      { type: "Hero", props: { id: "signup", alignment: "left", under: "signup" } },
+      { type: "Hero", props: { id: "buttons", alignment: "center", under: "buttons" } },
+    ]);
+    const paste = (from: string, to: string) => {
+      select(from);
+      const copied = copyStyle(session);
+      select(to);
+      pasteStyle(session, copied ?? { type: "", label: "", values: {} });
+    };
+
+    paste("signup", "buttons");
+    expect(top("buttons")).toMatchObject({ alignment: "left", under: "buttons" });
+    paste("buttons", "signup");
+    expect(top("signup")).toMatchObject({ under: "signup" });
+  });
+
   it("records nothing for a style the same but for its keys' order", () => {
     const { session, select, labels } = sessionOn([
       { type: "Section", props: { id: "from", padding: { top: "l", bottom: "s" }, content: [] } },

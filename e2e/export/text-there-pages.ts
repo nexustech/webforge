@@ -55,11 +55,17 @@ const NOT_READ: ReadonlySet<string> = new Set([
 /** The settings that change what a kind draws its text on, besides its layout. */
 const CHOICES: Readonly<Record<string, readonly Props[]>> = {
   Pricing: [{ highlightStyle: "reversed" }],
-  Hero: ["neutral", "base"].map((overlayColor) => ({
-    variant: "background",
-    overlayColor,
-    overlay: "40",
-  })),
+  CallToAction: [{ buttonNote: "Open every day" }],
+  Hero: [
+    ...["neutral", "base"].map((overlayColor) => ({
+      variant: "background",
+      overlayColor,
+      overlay: "40",
+    })),
+    // The Restaurant template's (#1558), and one that ends in a sign-up (#1637).
+    { variant: "background", overlayColor: "base", overlay: "70" },
+    { variant: "background", under: "signup", eyebrow: "Since 1982", consent: "One a month" },
+  ],
 };
 
 /** Each kind as it's placed, in each of its layouts and {@link CHOICES}, on each ground. */

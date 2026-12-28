@@ -328,6 +328,26 @@ describe("a Call to action's banner", () => {
     ]);
   });
 
+  it("does with a note under its button too (#1585)", () => {
+    expect(banner({ buttonNote: "Open every day" })).toEqual([]);
+    expect(banner({ buttonNote: "Open every day", ...BRAND })).toEqual(ON_BRAND);
+  });
+
+  it("does under a Page overlay too, where a small note is under the button (#3026)", () => {
+    for (const overlay of ["0", "20", "60", "80"]) {
+      const over = { ...NEUTRAL_PICTURE, overlayColor: "base", overlay };
+      for (const variant of ["banner", "split"]) {
+        const noted = banner({ ...over, variant, buttonNote: "Open every day" });
+        expect(noted, `${variant} at ${overlay}`).toEqual(banner({ ...over, variant }));
+      }
+      expect(banner({ ...over, variant: "split", buttonNote: "Open every day" })).toEqual([
+        ON_GROUND_CLASS,
+        "[--wf-ink:var(--color-base-content)]",
+        "[--wf-paper:var(--color-base-100)]",
+      ]);
+    }
+  });
+
   it("has no such band in Reversed colours", () => {
     expect(banner({ colors: "inverse" })).toEqual([]);
     expect(banner({ colors: "inverse", ...NEUTRAL_PICTURE })[0]).toBe(ON_GROUND_CLASS);
@@ -439,26 +459,63 @@ describe("a button in an element with a Background of its own", () => {
 });
 
 describe("a Hero's buttons over its own picture", () => {
-  it.each(["neutral", "base"])(
-    "keep the %s overlay's colours, whatever its Background",
-    (overlayColor) => {
-      for (const around of [{}, BRAND]) {
-        const page = drawn([
-          node("Hero", {
-            variant: "background",
-            overlayColor,
-            buttonLink: LINK,
-            secondButtonLabel: "More",
-            secondButtonLink: LINK,
-            ...around,
-          }),
-        ]);
-        const buttons = [...page.querySelectorAll(".btn")];
-        expect(buttons).toHaveLength(2);
-        for (const each of buttons) expect([...each.classList]).not.toContain(ON_GROUND_CLASS);
+  const hero = (props: Props) =>
+    drawn([
+      node("Hero", {
+        variant: "background",
+        image: { mediaId: "photo" },
+        buttonLink: LINK,
+        secondButtonLabel: "More",
+        secondButtonLink: LINK,
+        ...props,
+      }),
+    ]);
+  const buttonsOf = (page: ReturnType<typeof hero>) =>
+    [...page.querySelectorAll(".btn")].map(({ className }) => className.split(" "));
+  const IN_TEXT = [
+    ON_GROUND_CLASS,
+    "[--wf-ink:var(--color-base-content)]",
+    "[--wf-paper:var(--color-base-100)]",
+  ];
+  const SIGN_UP = { under: "signup" };
+
+  it("keep a Neutral overlay's colours, whatever its Background, a sign-up's too (#1637)", () => {
+    for (const around of [{}, BRAND]) {
+      const page = buttonsOf(hero({ overlayColor: "neutral", ...around }));
+      expect(page).toHaveLength(2);
+      for (const classes of page) expect(classes).not.toContain(ON_GROUND_CLASS);
+      expect(ground(hero({ overlayColor: "neutral", ...SIGN_UP, ...around }))).toEqual([]);
+    }
+  });
+
+  it.each(["0", "20", "60", "70", "80"])(
+    "take the text's colour under a Page overlay of strength %s, a sign-up's too (#3026)",
+    (overlay) => {
+      // At 70, the Restaurant template's Hero: the page's colours, and two buttons (#1558).
+      for (const colors of ["page", "inverse"]) {
+        const over = { overlayColor: "base", overlay, colors };
+        const both = buttonsOf(hero(over));
+        expect(both).toHaveLength(2);
+        for (const classes of both) expect(classes).toEqual(expect.arrayContaining(IN_TEXT));
+        expect(ground(hero({ ...over, ...SIGN_UP }))).toEqual(IN_TEXT);
       }
     },
   );
+
+  it.each(["neutral", "base"])(
+    "leave a sign-up's required mark in its label's colour, under the %s overlay (#1637)",
+    (overlayColor) => {
+      for (const overlay of ["0", "20", "60", "70", "80"]) {
+        const page = hero({ overlayColor, overlay, ...SIGN_UP });
+        expect(page.querySelector("label")).not.toBe(null);
+        expect(page.querySelector(".text-error"), overlay).toBe(null);
+      }
+    },
+  );
+
+  it("are on its Background beside the picture", () => {
+    expect(ground(hero({ variant: "split", ...SIGN_UP, ...BRAND }))).toEqual(ON_BRAND);
+  });
 });
 
 describe("a Button with a colour of its own when hovered", () => {

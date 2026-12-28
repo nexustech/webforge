@@ -6,11 +6,12 @@ import {
   defineSection,
   narrowerWidth,
   PLAIN_TEXT_FIELD,
+  smallLineField,
   TEXT_FIELD,
   TITLE_FIELD,
 } from "../frame.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
-import { ButtonLink, SectionHeader, SectionLead, SectionTitle } from "../typography.js";
+import { ButtonLink, SectionHeader, SectionLead, SectionTitle, SmallLine } from "../typography.js";
 import { BESIDE_FROM_TABLET, imageSizes } from "./column-layouts.js";
 
 const TEXT_IMAGE_LAYOUTS = ["imageRight", "imageLeft"] as const;
@@ -104,12 +105,14 @@ const callToAction = defineSection({
     text: PLAIN_TEXT_FIELD,
     buttonLabel: { kind: "text", label: t("field.buttonLabel") },
     buttonLink: { kind: "link", label: t("field.buttonLink"), button: "buttonLabel" },
+    buttonNote: smallLineField(t("field.buttonNote"), t("field.buttonNote.help")),
   },
   // Its text beside the button was Wide before 3.21; format 10 keeps those saved then.
   defaults: {
     title: t("starter.ctaTitle"),
     text: t("starter.ctaText"),
     buttonLabel: t("starter.ctaButton"),
+    buttonNote: "",
     contentWidth: "narrow",
   },
   // What its frame fills it with, as data, for the contrast of text on it (#2935).
@@ -126,6 +129,20 @@ const callToAction = defineSection({
   render: ({ values, context }) => {
     const banner = values.variant === "banner";
     const width = contentWidthClass(values.contentWidth);
+    const buttonAndNote = (
+      <>
+        <ButtonLink
+          label={values.buttonLabel}
+          link={values.buttonLink}
+          context={context}
+          kind="primaryLarge"
+          className={banner ? "mt-8" : "shrink-0"}
+          // The banner's own dark band, which Reversed colours take the place of.
+          place={banner && values.colors !== "inverse" ? "band" : "around"}
+        />
+        <SmallLine text={values.buttonNote} className={banner ? "mt-4" : "mt-3 md:max-w-64"} />
+      </>
+    );
     return (
       <div
         className={
@@ -138,15 +155,13 @@ const callToAction = defineSection({
           <SectionTitle>{values.title}</SectionTitle>
           <SectionLead className="mt-4">{values.text}</SectionLead>
         </div>
-        <ButtonLink
-          label={values.buttonLabel}
-          link={values.buttonLink}
-          context={context}
-          kind="primaryLarge"
-          className={banner ? "mt-8" : "shrink-0"}
-          // The banner's own dark band, which Reversed colours take the place of.
-          place={banner && values.colors !== "inverse" ? "band" : "around"}
-        />
+        {banner || values.buttonNote.trim() === "" ? (
+          buttonAndNote
+        ) : (
+          // One column for the two, so the note stays under its button. A long note wraps; the
+          // button keeps the width it has without one.
+          <div className="md:shrink-0">{buttonAndNote}</div>
+        )}
       </div>
     );
   },

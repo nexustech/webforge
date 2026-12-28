@@ -32,11 +32,81 @@ const KINDS = [
   "Text",
 ] as const;
 
+/** Those in every theme: see {@link HARD_TO_READ}. */
+const HARD_IN_ALL = [
+  "a Hero on a faint Brand, Reversed",
+  "a Hero on a gradient seen through",
+  "a Hero on a gradient seen through, Reversed",
+  "a Hero on a shade",
+  "a Hero on a shade, Reversed",
+  "a Hero on a surface",
+  "a Hero on a surface, Reversed",
+  "a faint Brand",
+  "a faint Brand, Reversed",
+  "a faint Brand, Reversed, in secondary/30",
+  "a gradient seen through",
+  "a gradient seen through, Reversed",
+  "a gradient seen through, Reversed, in secondary/30",
+  "a gradient seen through, in secondary/30",
+  "a gradient seen through, over a surface",
+  "a gradient seen through, over a surface, Reversed",
+  "a gradient seen through, over a surface, Reversed, in secondary/30",
+  "a gradient seen through, over a surface, in secondary/30",
+  "a see-through shade",
+  "a see-through shade, Reversed",
+  "a see-through shade, Reversed, in secondary/30",
+];
+
 /**
- * The grounds on which some text can't be read today, in each theme: what #3017 puts right. One that
- * isn't here fails, and so does one here that reads.
+ * The grounds on which some text can't be read today, in each theme: what #3017
+ * puts right, or #2980 warns about. One that
+ * isn't here fails, and so does one here that reads. A Hero's are its own, as its overlay is over
+ * them where it has no picture.
  */
-const HARD_TO_READ: Readonly<Record<string, readonly string[]>> = {};
+const HARD_TO_READ: Readonly<Record<string, readonly string[]>> = {
+  "text-there-studio": [
+    "a Hero on Brand, Reversed",
+    "a Hero on a faint Brand",
+    "a Hero on a gradient",
+    "a Hero on a gradient, Reversed",
+    "a Hero on a see-through Accent, Reversed",
+    "a Hero on a see-through shade",
+    "a colour off the theme, Reversed",
+    "a colour off the theme, Reversed, in secondary/30",
+    "a see-through shade, in secondary/30",
+  ],
+  "text-there-workshop": [
+    "a Hero on a faint Brand",
+    "a Hero on a gradient seen through, over a surface",
+    "a Hero on a gradient seen through, over a surface, Reversed",
+    "a Hero on a gradient, Reversed",
+    "a Hero on a see-through Accent",
+    "a Hero on a see-through Accent, Reversed",
+    "a Hero on a see-through shade",
+    "a colour off the theme, Reversed",
+    "a colour off the theme, Reversed, in secondary/30",
+    "a see-through Accent",
+    "a see-through shade, in secondary/30",
+  ],
+  "text-there-darkroom": [
+    "a Hero on Brand",
+    "a Hero on a gradient",
+    "a Hero on a gradient seen through, over a surface, Reversed",
+    "a Hero on a see-through shade, Reversed",
+    "a colour off the theme",
+    "a colour off the theme, in secondary/30",
+  ],
+  "text-there-atelier": [
+    "a Hero on Brand",
+    "a Hero on a faint Brand",
+    "a Hero on a gradient",
+    "a Hero on a gradient seen through, over a surface",
+    "a Hero on a gradient seen through, over a surface, Reversed",
+    "a Hero on a see-through shade, Reversed",
+    "a colour off the theme",
+    "a colour off the theme, in secondary/30",
+  ],
+};
 
 /** The most two colours may differ by, a channel, for rounding to a screen's steps. */
 const CLOSE = 2;
@@ -80,7 +150,9 @@ for (const site of TEXT_THERE_SITES) {
       }
       if (behind === null) continue;
       onKnown += 1;
-      if (found.some(({ colour, ground }) => srgbContrast(colour, ground) < AA_TEXT)) hard.add(on);
+      if (found.some(({ colour, ground }) => srgbContrast(colour, ground) < AA_TEXT)) {
+        hard.add(kind === "Hero" ? `a Hero on ${on}` : on);
+      }
       const missed = [
         ...found.filter(({ ground }) => !behind.some((each) => close(ground, each))),
         ...behind.filter((each) => !found.some(({ ground }) => close(ground, each))),
@@ -92,7 +164,9 @@ for (const site of TEXT_THERE_SITES) {
     }
 
     expect(wrong).toEqual([]);
-    expect([...hard].sort()).toEqual(HARD_TO_READ[basename(site.dir)] ?? []);
+    expect([...hard].sort()).toEqual(
+      [...HARD_IN_ALL, ...(HARD_TO_READ[basename(site.dir)] ?? [])].sort(),
+    );
     expect([...kinds]).toEqual(expect.arrayContaining([...KINDS]));
     expect(onKnown).toBeGreaterThan(2000);
   });
