@@ -19,10 +19,25 @@ describe("the template index (#983)", () => {
   it("is every folder of templates/, in New Site's order: after adding one, run `pnpm template-index`", () => {
     const rank = (category: string | null) =>
       category === null ? BUSINESS_TYPES.length : BUSINESS_TYPES.indexOf(category as never);
+    // A type's own template first, then by id.
+    const after = ({ id, category }: (typeof folders)[number]) => (id === category ? 0 : 1);
     const ordered = folders
-      .toSorted((a, b) => rank(a.category) - rank(b.category) || a.id.localeCompare(b.id))
+      .toSorted(
+        (a, b) =>
+          rank(a.category) - rank(b.category) || after(a) - after(b) || a.id.localeCompare(b.id),
+      )
       .map(({ id }) => id);
     expect([...TEMPLATE_IDS]).toEqual(ordered);
+  });
+
+  it("starts each business type that has several with the one most people want (#1556)", () => {
+    // The quick start and an AI app's brief start from a type's first. A type that gets a second
+    // template is listed here, so its first is chosen and not left to the alphabet.
+    const first: Readonly<Record<string, string>> = { trades: "trades" };
+    const typeOf = new Map(folders.map(({ id, category }) => [id, category]));
+    const types = Map.groupBy(TEMPLATE_IDS, (id) => typeOf.get(id) ?? null);
+    const several = [...types].filter(([type, ids]) => type !== null && ids.length > 1);
+    expect(Object.fromEntries(several.map(([category, [id]]) => [category, id]))).toEqual(first);
   });
 
   it("has each template's images.json as it is", () => {

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { drawPlaceholder, hex, MOTIFS, placeholderPng } from "./template-placeholder.js";
+import {
+  drawPlaceholder,
+  hex,
+  MOTIFS,
+  type PlaceholderSpec,
+  placeholderPng,
+} from "./template-placeholder.js";
 
 const spec = {
   width: 64,
@@ -34,6 +40,16 @@ describe("template placeholders (2.15, Q6 refined)", () => {
       const at = (seed: number) => placeholderPng({ ...spec, motif, seed });
       expect(at(1), motif).not.toEqual(at(2));
     }
+  });
+
+  it("draws a different device for each of six seeds (#1556)", () => {
+    const draw = (own: Partial<PlaceholderSpec>) =>
+      Buffer.from(drawPlaceholder({ ...spec, motif: "device", ...own })).toString("base64");
+    const drawn = [0, 1, 2, 3, 4, 5, 6].map((seed) => draw({ seed }));
+    expect(new Set(drawn).size).toBe(6);
+    // Something is on the ground in each, and the seventh is the first again.
+    expect(drawn).not.toContain(draw({ colours: [spec.colours[0]] }));
+    expect(drawn[6]).toBe(drawn[0]);
   });
 
   it("uses only the colours given, blended at the shapes' edges", () => {

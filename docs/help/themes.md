@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Themes, colours and fonts
@@ -34,6 +34,7 @@ The **Theme** list at the top of the Theme tab shows your own themes first, then
 - **Linen:** Quiet and refined, for florists, weddings, homeware and boutiques.
 - **Studio:** Stark and modern, for CVs, designers and architects.
 - **Playground:** Bright and friendly, for nurseries, children's clubs and parties.
+- **Neon:** Dark and electric, for repair shops, games cafés and DJs.
 
 Switching theme changes the colours, fonts and styles on every page. Anything you've styled yourself with a theme colour picks up the new theme's version of that colour.
 
@@ -179,6 +180,7 @@ Each **Font pairing** sets your headings and your text in two fonts chosen to go
 - **Handmade:** Handwritten headings, for makers and market stalls.
 - **Strong:** Narrow, sturdy headings, for clubs and local news.
 - **Luxury:** Heavy, high-fashion headings, for boutiques and jewellers.
+- **Electric:** Wide, futuristic headings, for repair shops and games cafés.
 
 ### Every font
 

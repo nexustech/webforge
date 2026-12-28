@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BUSINESS_KINDS, siteToSnapshot } from "@webforge/model";
+import { BUSINESS_KINDS, type SiteDoc, siteToSnapshot } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { siteFromTemplate } from "@webforge/templates";
-import { readTemplates } from "@webforge/templates/node";
+import { readTemplate, readTemplates, type TemplateFolder } from "@webforge/templates/node";
 import { headingSkips, imagesWithoutSrc } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { THEME_PRESETS, themePreset } from "@webforge/themes";
@@ -104,9 +104,21 @@ function structuredDataOf(html: string): unknown[] {
   return [...tags].map((match) => JSON.parse(match[1] ?? "null") as unknown);
 }
 
+/** The site as `folder`'s images and the resources above export it. */
+function exportOf(site: SiteDoc, { images, imagesDir }: TemplateFolder) {
+  const blobs = new Map(
+    images.map((image) => [image.hash, new Uint8Array(readFileSync(join(imagesDir, image.file)))]),
+  );
+  return buildSite(siteToSnapshot(site, blobs), siteLibrary, {
+    ...resources,
+    imageCache: plansOnly(blobs),
+  });
+}
+
 describe.each(readTemplates().map((folder) => [folder.template.id, folder] as const))(
   "the %s template's export",
-  (id, { template, images, imagesDir }) => {
+  (id, folder) => {
+    const { template, images } = folder;
     const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
     const site = siteFromTemplate(template, images, {
       name: template.site.settings.general.name,
@@ -115,16 +127,7 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
     /** The site built once for both tests, as a new site from the template exports. */
     let building: ReturnType<typeof buildSite> | undefined;
     const build = () => {
-      const blobs = new Map(
-        images.map((image) => [
-          image.hash,
-          new Uint8Array(readFileSync(join(imagesDir, image.file))),
-        ]),
-      );
-      building ??= buildSite(siteToSnapshot(site, blobs), siteLibrary, {
-        ...resources,
-        imageCache: plansOnly(blobs),
-      });
+      building ??= exportOf(site, folder);
       return building;
     };
     const page = async (path: string) => {
@@ -285,5 +288,49 @@ describe("every theme's stylesheet, minified (3.3)", () => {
       expect(normalised(minifiedCss(css))).toBe(normalised(css));
     },
     30_000,
+  );
+});
+
+describe("a site made from Repair for another business (#1556)", () => {
+  const folder = readTemplate("repair");
+  const { template, images } = folder;
+  const { general, contact } = template.site.settings;
+  const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
+
+  it.each([
+    ["its own address", { address: "14 Mill Lane, Leeds LS1 4AB" }],
+    ["no address given", {}],
+  ])(
+    "exports no trace of the sample's name or town, with %s",
+    async (_, given) => {
+      // "Unit 2, Foundry Yard, Derby DE1 2CK": its yard, its town and its postcode, each by itself.
+      const [, yard, town, postcode] =
+        /, ([^,]+), (\w+) (\w+ \w+)$/.exec(contact.address ?? "") ?? [];
+      const sample = [general.name, yard, town, postcode];
+      expect(sample).toEqual(["Circuit Lab Repairs", "Foundry Yard", "Derby", "DE1 2CK"]);
+
+      const business = { businessType: "trades", ...given } as const;
+      const site = siteFromTemplate(template, images, { name: "Sam's Fixes", theme, business });
+      const { files } = await exportOf(site, folder);
+      const text = [...files]
+        .filter(([path]) => !path.startsWith("images/"))
+        .map(([path, data]) => `${path}\n${new TextDecoder().decode(data)}`)
+        .join("\n");
+      expect(text).toContain("Fixes · ");
+      expect(sample.filter((words) => words !== undefined && text.includes(words))).toEqual([]);
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "doesn't tell search engines it's a building trade, which Trades' first kind says",
+    async () => {
+      const business = { businessType: "trades" } as const;
+      const site = siteFromTemplate(template, images, { name: "Sam's Fixes", theme, business });
+      const home = (await exportOf(site, folder)).files.get("index.html");
+      const [, data] = structuredDataOf(new TextDecoder().decode(home));
+      expect(businessDataSchema.parse(data)["@type"]).toBe("LocalBusiness");
+    },
+    scaledTestTimeout(60_000),
   );
 });

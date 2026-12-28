@@ -4,23 +4,24 @@ id: templates
 title: Templates and example sites
 summary: The ready-made starting sites, their pages and their themes.
 related: [getting-started, themes, pages]
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # Templates and example sites
 
 A **template** is a ready-made starting site: its pages, sections, sample text, images and a theme. You choose one when you make a site, and from then on the site is yours to change. A **theme** is something else: the site's colours, fonts and corners, which you can switch at any time (see [Themes](themes.md)).
 
-| Template                 | Business type  | Theme    | Pages                                       |
-| ------------------------ | -------------- | -------- | ------------------------------------------- |
-| Café / Restaurant        | Food and drink | Bistro   | Home, Menu, About us, Visit us              |
-| Salon / Beauty           | Beauty         | Atelier  | Home, Treatments, About us, Book            |
-| Trades                   | Trades         | Workshop | Home, Services, Our work, About us, Contact |
-| Consultant               | Services       | Meridian | Home, Services, About, Contact              |
-| Photographer / Portfolio | Creative       | Darkroom | Home, Portfolio, About, Sessions, Contact   |
-| Shop                     | Shop           | Market   | Home, Shop, About, Visit us                 |
-| Personal / CV            | Personal       | Studio   | Home, About me, Work, Contact               |
-| Blank site               |                | Light    | Home, About, Contact                        |
+| Template                 | Business type  | Theme    | Pages                                                        |
+| ------------------------ | -------------- | -------- | ------------------------------------------------------------ |
+| Café / Restaurant        | Food and drink | Bistro   | Home, Menu, About us, Visit us                               |
+| Salon / Beauty           | Beauty         | Atelier  | Home, Treatments, About us, Book                             |
+| Trades                   | Trades         | Workshop | Home, Services, Our work, About us, Contact                  |
+| Repair                   | Trades         | Neon     | Home, Repairs & prices, What we fix, About us, Book a repair |
+| Consultant               | Services       | Meridian | Home, Services, About, Contact                               |
+| Photographer / Portfolio | Creative       | Darkroom | Home, Portfolio, About, Sessions, Contact                    |
+| Shop                     | Shop           | Market   | Home, Shop, About, Visit us                                  |
+| Personal / CV            | Personal       | Studio   | Home, About me, Work, Contact                                |
+| Blank site               |                | Light    | Home, About, Contact                                         |
 
 Every site also has a **Page not found** page, which visitors see when they follow a broken link.
 
