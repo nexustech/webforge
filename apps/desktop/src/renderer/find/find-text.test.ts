@@ -406,9 +406,12 @@ describe("the fields a service reads (#1637)", () => {
     for (const type of ["Newsletter", "Hero"]) {
       const node: NodeDoc = {
         type,
-        props: { id: "a", title: "Email us", emailName: "Email", action: "Email" },
+        // The Hero's is found only while it's drawn, so its sign-up is.
+        props: { id: "a", title: "Us", under: "signup", emailName: "Email", consent: "Monthly" },
       };
-      expect([...textFieldsOf(node, siteLibrary)].map(({ field }) => field)).toEqual(["title"]);
+      const found = [...textFieldsOf(node, siteLibrary)].map(({ field }) => field);
+      expect(found).toContain("consent");
+      expect(found).not.toContain("emailName");
     }
   });
 });

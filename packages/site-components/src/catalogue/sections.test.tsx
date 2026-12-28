@@ -57,6 +57,16 @@ describe("the Call to action's note under the button (#1585)", () => {
       expect(frame({ buttonNote: " " })).toBe(frame({}));
     }
   });
+
+  it("shares one column with the button beside the text, so it stays under it", () => {
+    const copy = (props: Record<string, unknown>) =>
+      cta({ variant: "split", ...props }).querySelector("h2")?.parentElement;
+    const beside = copy({ buttonNote: "Open every day" })?.nextElementSibling;
+    expect(beside?.querySelector("a")).not.toBeNull();
+    expect(beside?.textContent).toContain("Open every day");
+    expect(beside?.nextElementSibling).toBeNull();
+    expect(copy({})?.nextElementSibling?.tagName).toBe("A");
+  });
 });
 
 describe("the Call to action's colours (#1257)", () => {
