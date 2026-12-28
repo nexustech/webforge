@@ -354,6 +354,32 @@ describe("moveLookToCss (CT-8)", () => {
       // The one it would have had: the pair as it is, or that of the text around it.
       expect(await ruleIn({}, { lookBackground: "primary/90" })).toEqual(["text-primary-content!"]);
       expect(await ruleIn({}, { lookBackground: "primary/10" })).toEqual(["text-inherit!"]);
+      // In each state, where what's round it is hovered beside it.
+      expect(
+        await ruleIn({ lookHoverColor: "[#111111]" }, { lookBackground: "[#eeeeee]/20" }),
+      ).toEqual(["text-inherit!", "wf-round-hovered:text-inherit!"]);
+    });
+
+    it("keeps the text of the Background under a faint gradient, not the one round it (#3017)", async () => {
+      const faint = {
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "accent/20",
+        lookGradientTo: "primary/50",
+      };
+      const textIn = async (id: string, ...nodes: NodeDoc[]) =>
+        (await move(id, ...nodes)).rule.filter((name) => /(^|:)text-/.test(name ?? ""));
+      const onElement = (lookBackground: string) =>
+        textIn("a", section("s", {}, heading("a", { ...faint, lookBackground })));
+      expect(await onElement("primary")).toEqual(["text-primary-content!"]);
+      // A shade's has no role to say, so it's the name, which the stylesheet has too.
+      const name = "text-(--wf-on-accent-o20--primary-o50--over--primary-300)!";
+      expect(await onElement("primary-300")).toEqual([name]);
+      expect(
+        await textIn(
+          "s",
+          section("s", { ...faint, lookBackground: "primary-300" }, heading("a", {})),
+        ),
+      ).toEqual([name]);
     });
 
     it("goes back to the text round it, when hovered or over a layout's own colour (#3017)", async () => {

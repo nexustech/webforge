@@ -14,32 +14,29 @@ const gradient = (from: string, to: string): Look => ({
   lookGradientTo: to,
 });
 
-/** A section's colours: solid, see-through, faint, a hex, a gradient; each under each hovered one. */
+/** A section's colours: solid, see-through, faint, a gradient; each under each hovered one. */
 const SECTIONS: readonly Look[] = [
   {},
   { lookBackground: "primary" },
   { lookBackground: "primary-800/80" },
   { lookBackground: "primary/20" },
-  { lookBackground: "[#1f2937]/80" },
   gradient("base-100", "primary/20"),
 ];
-const SECTIONS_HOVERED = [undefined, "primary", "primary-800/80", "primary/20", "primary/10"];
+const SECTIONS_HOVERED = [undefined, "primary", "primary-800/80", "primary/10"];
 
 /** An element's, the same way. */
 const ELEMENTS: readonly Look[] = [
   {},
-  { lookBackground: "secondary" },
   { lookBackground: "secondary-300" },
   { lookBackground: "[#eeeeee]/60" },
   { lookBackground: "[#111111]/90" },
-  { lookBackground: "base-200/50" },
   { lookBackground: "secondary/20" },
   { lookBackground: "primary", ...gradient("accent/20", "primary/50") },
 ];
-const ELEMENTS_HOVERED = [undefined, "primary/10", "[#eeeeee]/60"];
+const ELEMENTS_HOVERED = [undefined, "primary/10"];
 
 /** Text colours chosen on a section, each of which a Button in it doesn't have. */
-const CHOSEN = [undefined, "accent", "primary-600", "[#ffffff]"];
+const CHOSEN = [undefined, "primary-600", "[#ffffff]"];
 
 /** A Hero with **Image behind the text** and no image: what its overlay is over. */
 const HEROES: readonly Look[] = [

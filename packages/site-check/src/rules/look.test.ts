@@ -850,12 +850,38 @@ describe("text on a colour someone chose (#2980)", () => {
     expect(row?.values).toHaveProperty("foreground", "[#ffffff]");
   });
 
+  it("names the Background that's nearer the text, where one behind it changes when hovered (#3017)", () => {
+    const hovered = { lookHoverColor: "primary/10" };
+    const seeThrough = {
+      ...FAR_APART,
+      lookGradientFrom: "[#000000]/90",
+      lookGradientTo: "[#ffffff]/90",
+    };
+    // Another colour for the section when it's hovered wouldn't help.
+    expect(rows([section(hovered, text("one", seeThrough))])).toEqual([
+      expect.objectContaining({
+        place: expect.objectContaining({ nodeId: "one" }),
+        values: expect.objectContaining({ how: "behind" }),
+      }),
+    ]);
+    // It would where the text reads until then: a chosen one, on the element's own faint Background.
+    const chosen = text("one", { lookColor: "[#000000]", lookBackground: "[#ffffff]/20" });
+    const [row, ...more] = rows([section({ lookHoverColor: "[#111111]" }, chosen)]);
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({ place: { nodeId: "section" }, values: { how: "hovered" } });
+  });
+
   it("finds nothing on a Background whose text the theme sees to, in any theme (#3017)", () => {
+    const BACKGROUNDS = [
+      ...["primary/50", "accent-300/80", "[#777777]", "neutral/20"],
+      // Whose text just reads as a screen draws it, and just doesn't by the theme's own figures.
+      ...["accent-400/80", "accent-950/60", "error/70", "secondary/70", "primary-950/50"],
+    ];
     for (const { preset } of THEME_PRESETS) {
       const theme = themePreset(preset);
       if (theme === undefined) throw new Error(`no ${preset} preset`);
       const nodes = ["colors", "inverse"].flatMap((colors) =>
-        ["primary/50", "accent-300/80", "[#777777]", "neutral/20"].map((lookBackground, at) =>
+        BACKGROUNDS.map((lookBackground, at) =>
           testNode("Section", `${colors}-${at}`, {
             colors: colors === "colors" ? "page" : "inverse",
             lookBackground,

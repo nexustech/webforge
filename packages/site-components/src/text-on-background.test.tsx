@@ -152,21 +152,38 @@ describe("textOnBackgroundClasses", () => {
     expect(under).toEqual({ rest: "neutral-content", hovered: "base-content" });
     const solid = textInside({ ...shade, lookBackground: "primary-900" }, overlay);
     expect(solid.desktop.under.rest).toBe("neutral-content");
-    expect(textInside({ lookBackground: "secondary-800/70" }, solid).desktop.rest.text).toBe(
-      "neutral-content",
-    );
+    expect(textInside({ lookBackground: "secondary-800/70" }, solid).desktop.rest).toMatchObject({
+      from: "neutral-content",
+    });
     // Hovered, from the text the page's surface has, not from the overlay's (#3017).
     expect(textInside({ lookHoverColor: "secondary-800/70" }, solid).desktop.hovered).toMatchObject(
       { from: "base-content" },
     );
   });
 
-  it("leaves a faint one to the text around it where that changes as something else is hovered", () => {
-    // Its class can't follow a section that's hovered beside it, as the text it inherits does.
+  it("has a text for each state where what's round it is hovered beside it (#3017)", () => {
     const hovered = textInside({ lookHoverColor: "primary" }, PAGE);
-    expect(textOnBackgroundClasses({ lookBackground: "accent/20" }, hovered)).toBe("");
+    const [atRest, whenHovered] = [
+      "on-accent-o20--from--base-content--over--base-100",
+      "on-accent-o20--from--primary-content--over--primary",
+    ];
+    const both = `text-(--wf-${atRest})! wf-round-hovered:text-(--wf-${whenHovered})!`;
+    expect(textOnBackgroundClasses({ lookBackground: "accent/20" }, hovered)).toBe(both);
     const inside = textInside({ lookBackground: "accent/20" }, hovered).desktop;
-    expect([inside.rest.text, inside.hovered.text]).toEqual(["base-content", "primary-content"]);
+    expect([inside.rest.text, inside.hovered.text]).toEqual([atRest, whenHovered]);
+    // A colour of its own when hovered is over the same.
+    expect(
+      textOnBackgroundClasses(
+        { lookBackground: "accent/20", lookHoverColor: "accent/20" },
+        hovered,
+      ),
+    ).toBe(both);
+    // One that hides what's round it has the one text, and one for a chosen Text colour has none.
+    expect(textOnBackgroundClasses({ lookBackground: "secondary" }, hovered)).toBe(
+      `text-secondary-content!${LINKS}`,
+    );
+    const chosen = textInside({ lookHoverColor: "primary", lookColor: "accent" }, PAGE);
+    expect(textOnBackgroundClasses({ lookBackground: "accent/20" }, chosen)).toBe("");
   });
 
   it("goes by both ends of a gradient over the Background under it, unless it shows through", () => {
@@ -425,6 +442,26 @@ describe("text on a chosen Background, as a page draws it", () => {
     expect(has(page, ".site-button a", "wf-links-as-text")).toBe(false);
     const own = section({}, { ...button, props: { ...button.props, lookColor: "accent" } });
     expect(has(own, ".site-button a", "text-primary-content!")).toBe(false);
+  });
+
+  it("works a Button's text out from the page's, whatever Text colour is round it (#3017)", () => {
+    // A name can hold no other: the stylesheet would have no such variable, or be invalid.
+    for (const lookColor of ["primary-600", "[#ffffff]", "accent"]) {
+      const button = node("Button", {
+        label: "Book",
+        link: "about",
+        lookBackground: "[#111111]/60",
+        lookHoverColor: "[#111111]/90",
+      });
+      const page = section({ lookColor }, button);
+      for (const [before, opacity] of [
+        ["", 60],
+        ["hover:", 90],
+      ]) {
+        const name = `on-111111-o${opacity}--from--base-content--over--section`;
+        expect(has(page, ".site-button a", `${before}text-(--wf-${name})!`), lookColor).toBe(true);
+      }
+    }
   });
 
   it("changes nothing for an item without one", () => {

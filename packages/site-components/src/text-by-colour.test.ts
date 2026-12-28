@@ -52,6 +52,10 @@ describe("textsByColour (#2980)", () => {
     expect(decided(section({ lookBackground: "primary" }), text())).toEqual([]);
     expect(decided(section({ lookBackground: "base-200/50" }), text())).toEqual([]);
     expect(decided(section({ lookHoverColor: "primary" }), text())).toEqual([]);
+    // Not one that something shows through: here a picture, so its colours can't be known.
+    const picture = { backgroundImage: { mediaId: "shop" } };
+    const pale = text({ lookBackground: "[#eeeeee]/60" });
+    expect(decided(section(picture), pale)).toMatchObject([{ by: "text lookBackground" }]);
   });
 
   it("is nothing for a text in a colour chosen on what it's on: that colour's field says so", () => {
@@ -68,6 +72,18 @@ describe("textsByColour (#2980)", () => {
     expect(decided(section({ lookHoverColor: "primary", lookColor: "accent" }), text())).toEqual([
       { by: "section lookHoverColor", how: "hovered", text: "accent" },
     ]);
+    // One further in that shows it is asked first, as it may be what decides.
+    const shows = text({ lookBackground: "[#1f2937]/80" });
+    const both = textsByColour([section({ lookHoverColor: "primary/10" }), shows], facts);
+    expect(both.map(({ node, how, under }) => [node.props.id, how, under])).toEqual([
+      ["text", "behind", undefined],
+      ["section", "hovered", true],
+    ]);
+    const own = textsByColour(
+      [section({ lookBackground: "[#1f2937]/80", lookHoverColor: "primary/10" }), text()],
+      facts,
+    );
+    expect(own.map(({ under }) => under)).toEqual([undefined, undefined]);
     // A solid Background further in covers it.
     const covered = text({ lookBackground: "primary-300" });
     expect(decided(section({ lookHoverColor: "accent-300" }), covered)).toEqual([

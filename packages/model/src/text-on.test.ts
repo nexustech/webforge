@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   type Ground,
@@ -60,6 +61,50 @@ describe("the name of the text's colour on a Background with none in the theme (
       undefined,
     );
     expect(textOnName({ on: "primary-300", behind: SECTION })).toBe("on-primary-300");
+  });
+
+  it("is read back as the ground it was given for, whatever that is, or is none", () => {
+    const solid = fc.constantFrom(
+      "primary",
+      "primary-300",
+      "[#1f6feb]",
+      "own-a1",
+      "base-100",
+      "red",
+    );
+    const colour = fc
+      .tuple(solid, fc.constantFrom("", "/20", "/90"))
+      .map(([base, opacity]) => `${base}${opacity}`);
+    const from = fc.constantFrom(
+      "base-content",
+      "primary-600",
+      "[#ffffff]",
+      "accent/50",
+      "own-a1",
+      "",
+    );
+    const layer = fc.record({ on: colour, to: colour, from }, { requiredKeys: ["on"] });
+    const end = fc.constantFrom<NonNullable<Ground["behind"]>>(SECTION, "otherPalette", "picture", {
+      on: "neutral",
+    });
+    fc.assert(
+      fc.property(fc.array(layer, { minLength: 1, maxLength: 14 }), end, (layers, under) => {
+        const ground = layers.reduceRight<Ground["behind"]>(
+          (behind, each) => ({ ...each, behind }),
+          under,
+        );
+        const name = textOnName(ground as Ground);
+        if (name === undefined) return;
+        const read = parseTextOn(name);
+        expect(read).toBeDefined();
+        expect(read && textOnName(read)).toBe(name);
+      }),
+      { numRuns: 2000 },
+    );
+    // What the text has is a role alone; a chosen colour isn't one (#3017).
+    for (const chosen of ["primary-600", "[#ffffff]", "accent/50"]) {
+      expect(textOnName({ on: "primary/20", from: chosen, behind: SECTION })).toBeUndefined();
+    }
   });
 
   it.each([

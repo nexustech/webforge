@@ -98,6 +98,17 @@ describe("textDownTo", () => {
       on: "primary",
     });
     expect(hero({ overlayColor: "base" })).toMatchObject({ text: "base-content" });
+    // Over a gradient that only starts in its colour, it shows.
+    const from = (lookGradientFrom: string, lookGradientTo: string, props: Props = {}) =>
+      hero({ lookGradientDirection: "toRight", lookGradientFrom, lookGradientTo, ...props });
+    expect(from("neutral", "base-100")).toMatchObject({
+      text: "on-neutral-o60--from--neutral-content--over--neutral--base-100",
+      behind: { on: "neutral", to: "base-100" },
+    });
+    expect(from("base-100", "neutral", { overlay: "80", overlayColor: "base" })).toMatchObject({
+      text: "on-base-100-o80--from--base-content--over--base-100--neutral",
+      behind: { on: "base-100", to: "neutral" },
+    });
     // A chosen Text colour wins, and so does the overlay's text once there's a picture.
     expect(hero({ ...BRAND, lookColor: "accent" }).text).toBe("accent");
     expect(hero({ ...BRAND, image: { mediaId: "shop" } }).text).toBe("neutral-content");

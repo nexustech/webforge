@@ -268,7 +268,9 @@ describe("describeDetail", () => {
       inAdvanced(
         at(place, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" }),
       ),
-    ).toBe("3.2:1 at one end of its gradient, needs 4.5:1. Brand, shade 900 reads on both ends");
+    ).toBe(
+      "3.2:1 at one end of its gradient, needs 4.5:1. As the text's colour, Brand, shade 900 reads on both ends",
+    );
     expect(inAdvanced(at(place, { width: 6000, height: 4000 }))).toBe("6000 × 4000 pixels");
     expect(inAdvanced(at(place, { bytes: 12_500_000 }))).toMatch(/12\.5/);
     expect(inAdvanced(at(place))).toBeUndefined();
@@ -344,7 +346,7 @@ describe("describeDetail", () => {
       undefined,
       // A gradient's says where, as the colour field does.
       "Hard to read at one end of its gradient",
-      "Hard to read at one end of its gradient; Brand, shade 900 reads on both ends",
+      "Hard to read at one end of its gradient; as the text's colour, Brand, shade 900 reads on both ends",
       // Text on a Background, as a text's; where else it's hard to read is said (#2980).
       undefined,
       "Hard to read with the pointer on it",
