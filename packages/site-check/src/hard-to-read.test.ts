@@ -1,12 +1,28 @@
 import type { TextOn } from "@webforge/model";
 import type * as Themes from "@webforge/themes";
-import { resolveTextColour, themePreset } from "@webforge/themes";
+import { contrastRatio, drawnColor, resolveTextColour, themePreset } from "@webforge/themes";
 import { expect, it, vi } from "vitest";
 import { measuredOnce } from "./hard-to-read.js";
 
 vi.mock("@webforge/themes", async (original) => {
   const actual = await original<typeof Themes>();
   return { ...actual, resolveTextColour: vi.fn(actual.resolveTextColour) };
+});
+
+it("measures colours as a screen draws them (#3017)", () => {
+  const studio = themePreset("studio");
+  if (studio === undefined) throw new Error("no studio preset");
+  // A green no screen has: drawn, it's another.
+  const green = { l: 0.6, c: 0.37, h: 150 };
+  const theme = { ...studio, colors: { ...studio.colors, primary: green } };
+  const white = { l: 1, c: 0, h: 0 };
+  const shown = contrastRatio(drawnColor(green), white);
+  expect(contrastRatio(green, white)).not.toBeCloseTo(shown, 2);
+  const measured = measuredOnce(theme);
+  const of = (text: string, on: string) =>
+    measured({ text, on, by: "background", palette: "colors" })?.ratio;
+  expect(of("primary", "[#ffffff]")).toBeCloseTo(shown, 2);
+  expect(of("[#ffffff]", "primary")).toBeCloseTo(shown, 2);
 });
 
 it("measures each text on each ground once for a check (#3017)", () => {

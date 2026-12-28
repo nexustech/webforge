@@ -102,6 +102,11 @@ describe("the name of the text's colour on a Background with none in the theme (
       }),
       { numRuns: 2000 },
     );
+    // One more layer than is read back.
+    const nested = (layers: number): Ground =>
+      layers === 1 ? { on: "primary" } : { on: "primary/20", behind: nested(layers - 1) };
+    expect(parseTextOn(textOnName(nested(12)) ?? "")).toBeDefined();
+    expect(textOnName(nested(13))).toBeUndefined();
     // What the text has is a role alone; a chosen colour isn't one (#3017).
     for (const chosen of ["primary-600", "[#ffffff]", "accent/50"]) {
       expect(textOnName({ on: "primary/20", from: chosen, behind: SECTION })).toBeUndefined();

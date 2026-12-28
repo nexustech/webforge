@@ -374,6 +374,9 @@ describe("moveLookToCss (CT-8)", () => {
       // A shade's has no role to say, so it's the name, which the stylesheet has too.
       const name = "text-(--wf-on-accent-o20--primary-o50--over--primary-300)!";
       expect(await onElement("primary-300")).toEqual([name]);
+      for (const shade of ["primary-100", "primary-800", "accent-100", "secondary-900"]) {
+        expect(await onElement(shade)).toEqual([name.replace("primary-300", shade)]);
+      }
       expect(
         await textIn(
           "s",
@@ -400,6 +403,15 @@ describe("moveLookToCss (CT-8)", () => {
       };
       const onBanner = await move("c", banner);
       expect(onBanner.done).toMatchObject({ moved: 1 });
+      // Hovered too, it goes by the page, which its colour covers the band to show.
+      const { lookBackground: _none, ...own } = banner.props;
+      const hoveredBanner = await move("c", {
+        ...banner,
+        props: { ...own, lookHoverColor: "primary/10" },
+      });
+      expect(hoveredBanner.rule.filter((name) => name?.includes("text-"))).toEqual([
+        "hover:text-base-content!",
+      ]);
       expect(onBanner.rule.filter((name) => name?.includes("text-"))).toEqual([
         "text-base-content!",
       ]);

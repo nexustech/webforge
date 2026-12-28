@@ -169,7 +169,13 @@ describe("textDownTo, remembering what's in each node for one check (#3017)", ()
   const SEE_THROUGH = { lookBackground: "[#eeeeee]/60" };
   const faint = section({ lookBackground: "primary/20" });
   const columns = node("Columns", SEE_THROUGH);
+  const plain = section();
+  const perDevice = section({
+    lookBackground: { $responsive: { mobile: "primary", desktop: "primary/20" } },
+  });
   const asked = [
+    [plain, text(SEE_THROUGH)],
+    [perDevice, text(SEE_THROUGH)],
     [faint, text()],
     [faint, text(SEE_THROUGH)],
     [faint, columns, text(SEE_THROUGH)],
