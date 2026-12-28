@@ -18,7 +18,6 @@ import {
   APPEARANCE_FIELDS,
   type ComponentDef,
   type ComponentLibrary,
-  withLook,
 } from "@webforge/site-components";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -28,6 +27,7 @@ import { inDesign, type SharedRegion, shownLayout } from "../editor/shared-layou
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry, untilFirstUpdate } from "../shell/commands.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
+import { usableFields } from "./usable-fields.js";
 
 /** The option group every section and element has (2.22): its fields are the look. */
 export const APPEARANCE_GROUP_ID = APPEARANCE_FIELDS.lookShadow.optionGroup.id;
@@ -264,8 +264,8 @@ const drawnWith = (
 /**
  * What giving every other element of the selected one's kind its look would change, in `scope`
  * (2.27, ST-4): undefined when nothing with a look is selected. An element whose look is the same
- * already is left out, as is a field the element can't use with its own values (as Paste Style
- * leaves it, 1.37).
+ * already is left out, as is a field the element can't use with that look (as Paste Style leaves
+ * it, 1.37).
  */
 export function lookChange(session: LookSession, scope: LookScope): LookChange | undefined {
   const { pageId, nodeId } = session.ui.getState();
@@ -310,7 +310,7 @@ export function lookChangeIn(
 
 /**
  * The fields of `values` that `node` draws otherwise, with the theme's `looks` for its kind (3.12),
- * or sets where the source leaves them unset, and can take with its own values.
+ * or sets where the source leaves them unset, and can use once it has them.
  */
 function changedFields(
   component: ComponentDef,
@@ -319,11 +319,11 @@ function changedFields(
   values: Readonly<Record<string, unknown>>,
 ): string[] {
   const look = looks?.[node.type] as Readonly<Record<string, unknown>> | undefined;
-  const own = { ...component.defaults, ...withLook(node.props, node.type, looks) };
+  const usable = usableFields(component, looks, node, values);
   return Object.entries(values)
     .filter(
       ([name, value]) =>
-        component.fields[name]?.unavailable?.(own) === undefined &&
+        usable(name) &&
         // A field the source leaves to its kind's look or its default is taken off one that sets
         // it, even to what it draws anyway, so it follows later changes to the look too (3.12).
         ((value === undefined && node.props[name] !== undefined) ||

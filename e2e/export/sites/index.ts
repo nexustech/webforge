@@ -11,6 +11,7 @@ import {
 import { CARD_ROWS_SITE } from "./card-rows.js";
 import { CAROUSEL_SITE } from "./carousel.js";
 import { CONTACT_BUTTONS_SITE } from "./contact-buttons.js";
+import { FAQ_SITE } from "./faq.js";
 import { FEATURE_ROWS_SITE } from "./feature-rows.js";
 import { FIXTURE_SITE } from "./fixture.js";
 import { HERO_HEIGHT_SITE } from "./hero-height.js";
@@ -53,6 +54,7 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   FEATURE_ROWS_SITE,
   PICTURE_WIDTHS_SITE,
   PRICING_SITE,
+  FAQ_SITE,
   CAROUSEL_SITE,
   HIDING_HEADER_SITE,
   ANIMATED_SITE,
