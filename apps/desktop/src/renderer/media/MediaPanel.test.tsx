@@ -548,6 +548,35 @@ describe("MediaPanel", () => {
     });
   });
 
+  it("warns before deleting an image used only as the logo for dark backgrounds, and Undo brings it back (#2948)", async () => {
+    addMedia(session, [photo]);
+    session.edit("props", "Changed Logo for dark backgrounds", (draft) => {
+      draft.settings.general.logoOnDark = photo.id;
+    });
+    await render();
+    await act(async () => button("shop.jpg")?.click());
+
+    await act(async () => button("Delete")?.click());
+
+    const dialog = document.querySelector('[role="alertdialog"]');
+    expect(dialog?.textContent).toContain("Delete “shop.jpg”?");
+    const pages = session.history.document.getState().pageOrder.length;
+    expect(dialog?.textContent).toContain(`It's used on ${pages} page`);
+    expect(media()[photo.id]).toEqual(photo);
+
+    await act(async () => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+        .find((element) => element.textContent === "Delete")
+        ?.click();
+    });
+    expect(media()).toEqual({});
+    act(() => {
+      session.history.undo();
+    });
+    expect(media()[photo.id]).toEqual(photo);
+    expect(session.history.document.getState().settings.general.logoOnDark).toBe(photo.id);
+  });
+
   describe("with Ask before changes… (#2543)", () => {
     /** The photo, placed in a Hero on the home page, shown in Media. */
     async function placed(askFirst: AskFirst) {

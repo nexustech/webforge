@@ -3,6 +3,7 @@ import {
   isSharedCopy,
   type NodeDoc,
   type SiteDoc,
+  settingsPictures,
   slotFieldsOf,
 } from "@webforge/model";
 import {
@@ -259,7 +260,7 @@ export const QUERIES = {
    * fields as `{ mediaId }`; requestMedia asks the person for more.
    */
   media: defineQuery({
-    description: `The site's Media: each picture and file by id, with its file name, kind ("image" or "file"), type, a picture's width, height and alt text, and a file's size in bytes. The picture Site Settings use as the logo, the logo for dark backgrounds, or the site's icon, says so (usedAs). Put a picture in an Image field with updateFields, as { "mediaId": id }; pictureColours gives its main colours. runSiteCheck's templateImages tip lists those still the template's; requestMedia asks the person for their own.`,
+    description: `The site's Media: each picture and file by id, with its file name, kind ("image" or "file"), type, a picture's width, height and alt text, and a file's size in bytes. The picture Site Settings use as the logo (logo), the logo for dark backgrounds (logoOnDark), the site's icon (icon) or the picture shown when the site is shared (shareImage), says so (usedAs). updateSettings sets the first three; only the person sets shareImage. Put a picture in an Image field with updateFields, as { "mediaId": id }; pictureColours gives its main colours. runSiteCheck's templateImages tip lists those still the template's; requestMedia asks the person for their own.`,
     input: z.strictObject({}),
     read: (site) => ({
       data: Object.values(site.media).map((item) => {
@@ -272,13 +273,11 @@ export const QUERIES = {
             ...(item.size === undefined ? {} : { size: item.size }),
           };
         }
-        // What Site Settings use it as (#1373); updateSettings sets them, always asking (UA-8).
-        const { logo, logoOnDark, icon } = site.settings.general;
-        const usedAs = [
-          ...(logo === item.id ? ["logo"] : []),
-          ...(logoOnDark === item.id ? ["logoOnDark"] : []),
-          ...(icon === item.id ? ["icon"] : []),
-        ];
+        // What Site Settings use it as (#1373); updateSettings sets them, always asking (UA-8), but
+        // for the share image, which only the person sets (#2948).
+        const usedAs = settingsPictures(site.settings)
+          .filter(({ mediaId }) => mediaId === item.id)
+          .map(({ use }) => use);
         return {
           id: item.id,
           fileName: item.fileName,
