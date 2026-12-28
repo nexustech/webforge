@@ -170,6 +170,9 @@ export const PARTS: {
     filled: { section: "", inverse: false, text: "", around: PAGE_TEXT_KEY, grounds: ["neutral"] },
   },
   belowHeader: { empty: "below" },
+  // A Footer with something in its columns, over its ruled line, and one with nothing in them
+  // (#2983), whatever the document has: the first thing dropped in finds the line's classes there.
+  footerColumns: { filled: "shown", empty: "none" },
   // A phone number and an email address that work, as Contact buttons draw only for those.
   setting: {
     filled: (key) => (key === "contact.email" ? "a@example.com" : "+441632960000"),

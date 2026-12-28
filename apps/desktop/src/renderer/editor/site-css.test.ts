@@ -1316,6 +1316,34 @@ describe("a Footer's links to pages it chooses (#2955)", () => {
   });
 });
 
+describe("a Footer's two forms on the canvas (#2983)", () => {
+  const heading: NodeDoc = { type: "Heading", props: { id: "visit", text: "Visit us" } };
+  const column: NodeDoc = { type: "FooterColumn", props: { id: "column", content: [heading] } };
+
+  // The one it isn't in is there already as the first thing is dropped in, or the last taken out.
+  it.each([
+    ["nothing in its columns", []],
+    ["a Heading in one", [column]],
+  ])("has the classes of both, with %s", (_what, columns) => {
+    const footer = (variant: string): NodeDoc => ({
+      type: "Footer",
+      props: { id: `footer-${variant}`, text: "© Rosa's Bakery", variant, columns },
+    });
+    const classesOf = (variant: string) => {
+      const site = testSite([], { layout: { header: [], footer: [footer(variant)] } });
+      return siteClasses(site, sessionWith(site));
+    };
+    const ruled = ["site-footer-columns", "site-footer-line", "border-t", "pt-6"];
+
+    expect(classesOf("columns")).toEqual(
+      expect.arrayContaining([...ruled, "sm:footer-horizontal"]),
+    );
+    expect(classesOf("centred")).toEqual(
+      expect.arrayContaining([...ruled, "footer-center", "grid-flow-row"]),
+    );
+  });
+});
+
 describe("siteSelectors on a site with a Blog and no Latest posts of its own (#2955)", () => {
   const BLOG = "blog" as CollectionId;
   const css = ".site-post-card {} .site-latest-posts {} .justify-between {} .site-post-row {}";

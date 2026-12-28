@@ -6,6 +6,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CanvasEngine } from "../canvas-engine.js";
 import { createPuckEngine } from "./puck-engine.js";
+import { settle } from "./settle.test-helper.js";
 
 // Text in a box over a picture with a Neutral overlay, on the canvas (#2965): the section tells the
 // boxes in it through React's context, which has to pass through Puck's own slots.
@@ -41,12 +42,6 @@ const page = (section: object, accordion: object): PageDoc => ({
   ],
 });
 
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
-}
-
 describe("a box over a picture on the canvas (#2965)", () => {
   let element: HTMLDivElement;
   let engine: CanvasEngine;
@@ -62,19 +57,19 @@ describe("a box over a picture on the canvas (#2965)", () => {
       });
       engine.loadPage(page({ overlayColor: "base" }, {}), { header: [], footer: [] });
     });
-    await settle();
+    await settle(50);
   });
 
   afterEach(async () => {
     engine.destroy();
-    await settle();
+    await settle(50);
     element.remove();
   });
 
   const box = () => element.querySelector(".site-accordion-item");
   const show = async (next: PageDoc) => {
     await act(async () => engine.applyChange({ page: next }));
-    await settle();
+    await settle(50);
   };
 
   it("gives it the page's text colour, less a colour chosen for the element round it", async () => {
