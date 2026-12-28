@@ -18,7 +18,7 @@ import {
 import { PUBLISH_ERROR_CODES, type PublishErrorCode } from "@webforge/publish/codes";
 import { catalogueFontSchema, fontFileNameSchema } from "@webforge/themes";
 import { z } from "zod";
-import { EXPORT_FAILURES, exportWarningSchema, MAX_REPORTED_WARNINGS } from "./ipc/site.js";
+import { EXPORT_FAILURES, reportedWarningsSchema } from "./ipc/site.js";
 import { NAMED_BUILD_FAILURES, whatToFixSchema } from "./what-to-fix.js";
 
 /**
@@ -368,8 +368,7 @@ const exportOutcomeSchema = z.discriminatedUnion("type", [
     files: z.int().nonnegative(),
     bytes: z.int().nonnegative(),
     /** For the export report: never logged, as they name the site's pages. */
-    warnings: z.array(exportWarningSchema).max(MAX_REPORTED_WARNINGS),
-    warningCount: z.int().nonnegative(),
+    ...reportedWarningsSchema.shape,
     durationMs: z.number().nonnegative(),
   }),
   /** Cancelled: nothing was changed on disk (R15). */
@@ -415,6 +414,8 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
     version: z.string().min(1).max(200).optional(),
     /** An earlier deploy made live again by the host, nothing sent (#70). */
     restored: z.literal(true).optional(),
+    /** The items the build left out, if any (#2937): never for a deploy made live again as it was. */
+    leftOut: reportedWarningsSchema.optional(),
     check: publishCheckSchema,
     durationMs: z.number().nonnegative(),
   }),

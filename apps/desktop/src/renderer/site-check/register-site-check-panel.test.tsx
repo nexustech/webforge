@@ -98,6 +98,7 @@ function setUp(
   const showSettings = vi.spyOn(settings, "show").mockResolvedValue(true);
   const showPanel = vi.spyOn(panels, "show");
   const saveIgnored = vi.fn(async () => true);
+  const ignoredNow = createStore<ReadonlySet<string>>(() => new Set(ignored));
   const commands = { run: vi.fn(() => true) };
   const openGuide = vi.fn();
   const pageSettings = { show: vi.fn() };
@@ -108,7 +109,7 @@ function setUp(
     commands,
     pageSettings,
     openGuide,
-    ignored,
+    ignored: ignoredNow,
     saveIgnored,
     ...(publishedYear === undefined ? {} : { publishedYear }),
   });
@@ -127,6 +128,7 @@ function setUp(
     panels,
     remove,
     saveIgnored,
+    ignoredNow,
     showSettings,
     showPanel,
     commands,
@@ -177,7 +179,7 @@ describe("Site Check's first-time tip (5.4a, OB-4)", () => {
       commands: { run: vi.fn(() => true) },
       pageSettings: { show: vi.fn() },
       openGuide: vi.fn(),
-      ignored: [],
+      ignored: createStore<ReadonlySet<string>>(() => new Set()),
       saveIgnored: vi.fn(async () => true),
       onMustFixSeen,
     });
@@ -460,16 +462,70 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
     expect(session.ui.getState().nodeId).toContain("t");
   });
 
+  describe("shown for one rule, as Publish's count asks (#2937)", () => {
+    /** Each rule scrolled to, in a drawer of `height`. */
+    const scrolled = (height: number) => {
+      const rules: (string | undefined)[] = [];
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(height);
+      vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        rules.push(this.dataset["rule"]);
+      });
+      return rules;
+    };
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+    const newer = testNode("NoSuchComponent", "later");
+
+    it("scrolls to it once, and not when shown for itself", () => {
+      const rules = scrolled(200);
+      const { panels } = setUp(siteWith({ content: [newer] }));
+      act(() => panels.show(SITE_CHECK_PANEL_ID));
+      expect(rules).toEqual([]);
+      act(() => panels.show(SITE_CHECK_PANEL_ID, "leftOut"));
+      act(() => panels.show(SITE_CHECK_PANEL_ID));
+      expect(rules).toEqual(["leftOut"]);
+    });
+
+    it("waits for the check that finds it, and no longer", () => {
+      const { recheck } = driveRecheck();
+      const rules = scrolled(200);
+      const { panels, session } = setUp();
+      const put = (label: string, content: NodeDoc[]) => {
+        session.history.run(label, (site) => {
+          const about = site.pages[ABOUT];
+          if (about !== undefined) about.doc.content = content;
+        });
+        recheck();
+      };
+      act(() => panels.show(SITE_CHECK_PANEL_ID, "leftOut"));
+      expect(rules).toEqual([]);
+      put("Added item", [newer]);
+      expect(rules).toEqual(["leftOut"]);
+
+      put("Deleted item", []);
+      act(() => panels.show(SITE_CHECK_PANEL_ID, "leftOut"));
+      put("Added text", [testNode("Text", "t", { text: "<p>Hi</p>" })]);
+      put("Added item", [newer]);
+      expect(rules).toEqual(["leftOut"]);
+    });
+  });
+
   it("ignores a finding for the site, and brings it back", async () => {
     const underlined = { type: "Text", props: { id: "t", text: "<p><u>Late</u></p>" } };
-    const { rule, saveIgnored } = setUp(siteWith({ content: [underlined] }));
+    const { rule, saveIgnored, ignoredNow } = setUp(siteWith({ content: [underlined] }));
 
     await userEvent.click(within(rule("underlinedText")).getByRole("button", { name: /^Ignore/ }));
 
     expect(saveIgnored).toHaveBeenLastCalledWith([`underlinedText:${ABOUT}/t`]);
+    // Publish counts without it too (#2937).
+    expect([...ignoredNow.getState()]).toEqual([`underlinedText:${ABOUT}/t`]);
     expect(rule("underlinedText").dataset.status).toBe("pass");
     await userEvent.click(screen.getByRole("button", { name: "Show 1 ignored item again" }));
     expect(saveIgnored).toHaveBeenLastCalledWith([]);
+    expect(ignoredNow.getState().size).toBe(0);
     expect(rule("underlinedText").dataset.status).toBe("warn");
   });
 
@@ -601,7 +657,7 @@ describe("Site Check's title-bar button (#1009)", () => {
       titleBar,
       pageSettings: { show: vi.fn() },
       openGuide: vi.fn(),
-      ignored: [],
+      ignored: createStore<ReadonlySet<string>>(() => new Set()),
       saveIgnored: vi.fn(),
     });
 
@@ -637,7 +693,7 @@ describe("Site Check's title-bar button (#1009)", () => {
       titleBar,
       pageSettings: { show: vi.fn() },
       openGuide: vi.fn(),
-      ignored: [],
+      ignored: createStore<ReadonlySet<string>>(() => new Set()),
       saveIgnored: vi.fn(),
       toFix,
     });
