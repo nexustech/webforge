@@ -93,7 +93,18 @@ const TEXT_PAIRS: Readonly<Record<string, readonly string[]>> = {
 
 /** Controls, icons and outlines → what they sit on: at least 3:1 (WCAG 1.4.11). */
 const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
-  ring: ["background", "panel", "panel-group", "tabs", "titlebar", "toolbar", "card", "input"],
+  // On a chosen option's fill too, where the element toolbar draws it inside the button (#3025).
+  ring: [
+    "background",
+    "panel",
+    "panel-group",
+    "tabs",
+    "titlebar",
+    "toolbar",
+    "card",
+    "input",
+    "accent@input",
+  ],
   // The active panel tab's edge, which tells it from the strip and from its lifted top (#524).
   "tab-active-edge": ["tabs", "tab-active-top", "panel"],
   // A control's edge, which tells it from what it sits on (#1453), and the brighter one the

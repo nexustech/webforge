@@ -348,8 +348,17 @@ async function switchTo({ app, page }: Context, level: (typeof LEVELS)[number]):
   else await expect(mark).toHaveCount(0);
 }
 
-/** The narrowest page the bar is drawn on: a 1024 px screen's at 125% text (#1195), in CSS px. */
-const LEAST_PAGE = 1024 / 1.25;
+/**
+ * The least room a bar has here, in CSS px: what the window's own controls leave of a 1024 px
+ * screen's 819.2 px at 125% text (#1195). They keep their size as the text grows, so there they take
+ * a fifth less of the page than at this round's 100%, where each figure was measured, on 28 Dec 2026:
+ * - Windows: controls of 137 px, in the app. 819.2 − 137 / 1.25 − the bar's own 4 px.
+ * - Linux: controls of 113 px, on CI (run 52387754970, ubuntu-latest). 819.2 − 113 / 1.25 − 4.
+ *   That run's bar on such a screen, in small-window.spec.ts, had 20.7 px to spare.
+ * - macOS: Windows' figure, as before.
+ * Named, not read from the app as it runs, or a fault in the bar's layout would move the check too.
+ */
+const LEAST_ROOM = process.platform === "linux" ? 725 : 705;
 
 /** The other widths checked: the smallest window, the one the app opens at, and the widest. */
 const WIDTHS = [960, 1280, 1536];
@@ -370,7 +379,7 @@ const TOOLS_AT = [
 
 /**
  * The title bar with every optional control on, in each mode (#2475): at the round's size, the least
- * room there is ({@link LEAST_PAGE}), where its first row keeps {@link LEAST_SPARE}, and
+ * room there is ({@link LEAST_ROOM}), where its first row keeps {@link LEAST_SPARE}, and
  * {@link WIDTHS}, with a failed save; the other save statuses, which take the same room, at the
  * least only. Then what its second row leaves the canvas toolbar ({@link TOOLS_AT}).
  */
@@ -382,13 +391,11 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
   await connectAiApp(context);
 
-  // What the window's own controls take of the page here, at 100%: 137 px on Windows, 113 on Linux.
-  // At 125% they take a fifth less of it. So this page gives the bar the room that one does.
-  const controls = await page.locator('[data-slot="title-bar"]').evaluate((bar) => {
+  const beside = await page.locator('[data-slot="title-bar"]').evaluate((bar) => {
     const { paddingLeft, paddingRight } = getComputedStyle(bar);
-    return Math.max(Number.parseFloat(paddingLeft), Number.parseFloat(paddingRight));
+    return Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
   });
-  const least = Math.round(LEAST_PAGE + controls * (1 - 1 / 1.25));
+  const least = Math.ceil(LEAST_ROOM + beside);
   const sweep = async (status: string, widths: readonly number[]) => {
     for (const level of LEVELS) {
       await sizeWindow(app, page, round);
