@@ -54,6 +54,13 @@ export const shared = {
   "field.entranceDelay.short": "Short",
   "field.entranceDelay.medium": "Medium",
   "field.entranceDelay.long": "Long",
+  // A frame round a screenshot (#1636): an Image's, a Hero's, and one for all of Features' rows.
+  "field.frame": "Frame",
+  "field.frame.help":
+    "Draws a browser window or a phone round a screenshot. A tall screenshot shows its top, or its focal point if it has one. For Phone, use a screenshot from a phone.",
+  "field.frame.none": "None",
+  "field.frame.browser": "Browser window",
+  "field.frame.phone": "Phone",
   // A section's background image and the overlay that keeps its text readable (2.26, ST-5).
   "field.backgroundImage": "Background image",
   "field.backgroundImage.help":

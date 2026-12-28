@@ -244,6 +244,20 @@ export const TICKS_CLASS = "wf-ticks";
 export const ONE_PLAN_CLASS = "wf-one-plan";
 
 /**
+ * The classes on a list of rows (#1635), each with a picture beside its text, that puts every other
+ * picture on the right: the second and on, or, with the second class, the first and on. The theme's
+ * stylesheet counts them.
+ */
+export const PICTURE_ROWS_CLASS = "wf-picture-rows";
+export const PICTURE_ROWS_RIGHT_CLASS = "wf-picture-rows-right";
+
+/** The class on each row that shows a picture (#1635): a row without one isn't counted. */
+export const PICTURE_ROW_CLASS = "wf-picture-row";
+
+/** The class on a row that shows a place for its picture instead (#1635): the canvas's only. */
+export const PICTURE_PLACE_CLASS = "wf-picture-place";
+
+/**
  * The class of a *Not published* element's badge on the canvas (#1512). Canvas chrome only: the
  * pipeline's tests check no page it builds, an export or a picture, ever has it (#2592).
  */

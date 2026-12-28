@@ -10,6 +10,10 @@ import {
   ONE_PLAN_CLASS,
   OWN_COLOR_PREFIX,
   PAGE_PALETTE_CLASS,
+  PICTURE_PLACE_CLASS,
+  PICTURE_ROW_CLASS,
+  PICTURE_ROWS_CLASS,
+  PICTURE_ROWS_RIGHT_CLASS,
   parseTextOn,
   SHADE_STEPS,
   SHADED_ROLES,
@@ -499,26 +503,40 @@ const LINKS_AS_TEXT_RULE = [
   "}",
 ] as const;
 
+/** The canvas's selector of a row's child holding an element with a class: `ThemeCssOptions`'. */
+type CanvasChild = (className: string) => string;
+
+/** The selectors of a row's children with a class: the site's, then, on the canvas, the canvas's. */
+const childrenWith = (
+  site: readonly string[],
+  canvas: readonly string[],
+  canvasChild: CanvasChild | undefined,
+): string[] => [
+  ...site.map((name) => `.${name}`),
+  ...(canvasChild === undefined ? [] : canvas.map(canvasChild)),
+];
+
 /**
  * Cards that take the theme's colours in turn (#1641), as utilities, so they're in the stylesheet
  * only where a page has such a row: a site without one exports as it did.
  * - The row (`wf-card-turns`) gives each of its cards that takes a turn (`wf-turned-card`) its two
- *   colours, by its place among them, in {@link CARD_TURN_COLORS}' order. `turningCards` are more
- *   selectors of such a child of a row, besides the site's own: the canvas's, where the child is
- *   Puck's wrapper. Each is a rule of its own, so a browser that can't read one keeps the others.
+ *   colours, by its place among them, in {@link CARD_TURN_COLORS}' order, on
+ *   the site and, by `canvasChild`, on the canvas. Each selector is a rule of its own, so a browser
+ *   that can't read one keeps the others.
  * - The card draws in them, whatever card style the theme has (`!important`: `section .wf-card`
  *   outweighs a class), and so do its links, underlined whatever the theme says, as nothing else
  *   tells one from the text around it (WCAG 1.4.1). Where nothing gave it colours (an unpublished card on
  *   the canvas; a browser without `:nth-child(… of …)`), it draws in a plain card's.
  */
-function cardTurnRules(turningCards: readonly string[]): string[] {
-  const turns = [`.${TURNED_CARD_CLASS}`, ...turningCards].flatMap((card) =>
-    CARD_TURN_COLORS.flatMap((role, index) => [
-      `  & > :nth-child(${CARD_TURN_COLORS.length}n + ${index + 1} of ${card}) {`,
-      `    --wf-turn: var(--color-${role});`,
-      `    --wf-turn-text: var(--color-${role}-content);`,
-      "  }",
-    ]),
+function cardTurnRules(canvasChild: CanvasChild | undefined): string[] {
+  const turns = childrenWith([TURNED_CARD_CLASS], [TURNED_CARD_CLASS], canvasChild).flatMap(
+    (card) =>
+      CARD_TURN_COLORS.flatMap((role, index) => [
+        `  & > :nth-child(${CARD_TURN_COLORS.length}n + ${index + 1} of ${card}) {`,
+        `    --wf-turn: var(--color-${role});`,
+        `    --wf-turn-text: var(--color-${role}-content);`,
+        "  }",
+      ]),
   );
   return [
     `@utility ${CARD_TURNS_CLASS} {`,
@@ -531,6 +549,32 @@ function cardTurnRules(turningCards: readonly string[]): string[] {
     "  color: var(--wf-turn-text, var(--color-base-content));",
     "}",
   ];
+}
+
+/**
+ * Rows whose pictures take turns on the left and the right (#1635), as utilities, so they're in the
+ * stylesheet only where a page has such rows. The list says which of its rows with a picture
+ * (`wf-picture-row`) have it on the right, by `--wf-picture-side`, the picture's `order`: a row
+ * without one isn't counted, so no two in turn are on the same side. The canvas
+ * counts the rows that show a place for a picture too, among themselves. In a browser without
+ * `:nth-child(… of …)` every picture is on the left.
+ */
+function pictureRowRules(canvasChild: CanvasChild | undefined): string[] {
+  const rows = childrenWith(
+    [PICTURE_ROW_CLASS],
+    [PICTURE_ROW_CLASS, PICTURE_PLACE_CLASS],
+    canvasChild,
+  );
+  const right = (name: string, which: "even" | "odd") => [
+    `@utility ${name} {`,
+    ...rows.flatMap((row) => [
+      `  & > :nth-child(${which} of ${row}) {`,
+      "    --wf-picture-side: 1;",
+      "  }",
+    ]),
+    "}",
+  ];
+  return [...right(PICTURE_ROWS_CLASS, "even"), ...right(PICTURE_ROWS_RIGHT_CLASS, "odd")];
 }
 
 /** Lucide's tick (ISC), as a mask: only its shape counts, so it's in whatever colour is behind it. */
@@ -782,11 +826,12 @@ export type ThemeCssOptions = {
    */
   readonly evenSections?: readonly string[];
   /**
-   * More selectors of a row's child that is a card taking its turn of the theme's colours (#1641),
-   * besides the site's own (`.wf-turned-card`): the canvas's CSS gives the engine's
-   * (`CANVAS_TURNING_CARD`), as {@link evenSections} does, so no export carries it.
+   * The canvas's selector of a row's child that holds an element with a class, where the site's
+   * child is the element itself: for cards that take turns of the theme's colours (#1641) and rows
+   * with a picture (#1635). The canvas's CSS gives the engine's (`canvasChild`), as {@link
+   * evenSections} does, so no export carries it.
    */
-  readonly turningCards?: readonly string[];
+  readonly canvasChild?: CanvasChild;
   /**
    * More selectors of a row's child that a visitor sees (#1589), besides the site's own, whose
    * every child is one: the canvas's CSS gives the engine's (`CANVAS_SHOWN_CARD`).
@@ -883,7 +928,8 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...shadeValues(tokens, "inverse", textsOn),
     "}",
     ...buttonRules(tokens),
-    ...cardTurnRules(options.turningCards ?? []),
+    ...cardTurnRules(options.canvasChild),
+    ...pictureRowRules(options.canvasChild),
     ...LINKS_AS_TEXT_RULE,
     ...TICK_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),

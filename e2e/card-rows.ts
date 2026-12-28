@@ -1,5 +1,6 @@
 import { expect, type Locator } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
+import { slugOf } from "./slug.js";
 
 // Rows of cards (#1372, #1511) for the app's canvas and the exported site alike: a page of every
 // section that lays cards out in CARD_ROWS, with texts of different lengths, and how each row is
@@ -22,7 +23,7 @@ const FIT_TITLE = "Fit the text";
 const features = (title: string, variant: string, count: number, cardHeight?: string): NodeDoc => ({
   type: "Features",
   props: {
-    id: `features-${title.replace(/\W+/g, "-").toLowerCase()}`,
+    id: `features-${slugOf(title)}`,
     variant,
     ...(cardHeight === undefined ? {} : { cardHeight }),
     title,
@@ -30,7 +31,7 @@ const features = (title: string, variant: string, count: number, cardHeight?: st
     items: Array.from({ length: count }, (_, index) => ({
       type: "Feature",
       props: {
-        id: `feature-${title.replace(/\W+/g, "-").toLowerCase()}-${index}`,
+        id: `feature-${slugOf(title)}-${index}`,
         icon: "sparkles",
         title: `Card ${index + 1}`,
         text: text(index),

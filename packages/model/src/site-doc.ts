@@ -23,13 +23,13 @@ import { containsCopy, copyIssues, sharedSectionsDocSchema } from "./shared-sect
 import { copyTheme, DEFAULT_THEME, type ThemeTokens } from "./theme.js";
 
 /** The format of {@link SiteDoc} this build writes. Bumped with a migration and a fixture. */
-export const SITE_FORMAT_VERSION = 26;
+export const SITE_FORMAT_VERSION = 27;
 
 /**
  * The oldest format of {@link SiteDoc} this build opens (5.53, ADR 0012). Older sites came only
  * from the prereleases, and 0.6.0 opens them and saves them at 25; this build refuses them as
  * `older-format`, saying so. It stays 24 while the format changes before the beta (25 → 26, a
- * site's own components, C1), so the real steps from it keep an older-but-readable site in the
+ * site's own components, C1; 26 → 27, a Features section's Rows, #1635), so the real steps from it keep an older-but-readable site in the
  * tests: a copy kept before a format change, the first save after a migrated read, an older paste
  * or version. It moves up with the first format change after the beta, which brings its own step.
  */

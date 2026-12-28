@@ -59,6 +59,15 @@ describe("mediaUsage", () => {
   });
 
   // Counted as unused, a picture may be removed (#1991).
+  it("counts a feature's image kept in a layout that doesn't draw it, so Delete asks (#1635)", () => {
+    const items = [{ type: "Feature", props: { id: "one", image: { mediaId: "kept" } } }];
+    const site = siteWith({
+      about: [{ type: "Features", props: { id: "features", variant: "cards", items } } as NodeDoc],
+    });
+
+    expect(mediaUsage(site, siteLibrary).get("kept")).toBe(1);
+  });
+
   it("counts an image in an array that holds other things too", () => {
     const site = siteWith({
       about: [{ type: "Section", props: { id: "m", content: [hero("e", "odd"), "x"] } }],
