@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { t } from "@webforge/i18n";
-import { eachNode, type NodeDoc, type SiteDoc } from "@webforge/model";
+import {
+  copiedNodeId,
+  eachNode,
+  type NodeDoc,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+  type SiteDoc,
+} from "@webforge/model";
 import { testImage } from "@webforge/model/testing";
 import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +33,16 @@ const heading = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
 function setUp(
   nodes: NodeDoc[],
   css = "",
-  { looks, media = {} }: { looks?: SiteDoc["theme"]["looks"]; media?: SiteDoc["media"] } = {},
+  {
+    looks,
+    media = {},
+    change,
+  }: {
+    looks?: SiteDoc["theme"]["looks"];
+    media?: SiteDoc["media"];
+    /** What else the site has. */
+    change?: (site: SiteDoc) => void;
+  } = {},
 ) {
   const site: SiteDoc = { ...structuredClone(starterSite()), media };
   const home = site.pages[site.homePageId];
@@ -34,6 +50,7 @@ function setUp(
   home.doc.content = nodes;
   site.code.css = css;
   if (looks !== undefined) site.theme = { ...site.theme, looks };
+  change?.(site);
   const session = sessionWith(site);
   const labels = () => session.history.entries().map((entry) => entry.label);
   const node = (id: string) =>
@@ -337,6 +354,31 @@ describe("moveLookToCss (CT-8)", () => {
       // The one it would have had: the pair as it is, or the text around it, which it inherits.
       expect(await ruleIn({}, { lookBackground: "primary/90" })).toEqual(["text-primary-content!"]);
       expect(await ruleIn({}, { lookBackground: "primary/10" })).toEqual([]);
+    });
+
+    it("moves the name of a colour that differs between a shared section's places (#3017)", async () => {
+      const HOURS = "hours" as SharedSectionId;
+      const copy = (id: string): NodeDoc => ({
+        type: SHARED_COPY_TYPE,
+        props: { id, sharedSectionId: HOURS },
+      });
+      const ruleIn = async (...nodes: NodeDoc[]) => {
+        const { session, css } = setUp(nodes, "", {
+          change: ({ theme, sharedSections }) => {
+            // Dark stripes, where the page's dark text can't be read through a faint Background.
+            theme.sections = { rhythm: "alternating" };
+            theme.colors["base-200"] = theme.colors["base-content"];
+            const held = section("s", {}, heading("a", { lookBackground: "primary/10" }));
+            sharedSections[HOURS] = { id: HOURS, name: "Hours", section: held };
+          },
+        });
+        session.select(copiedNodeId("one", "a"));
+        expect(await moveLookToCss(session, drawing)).toMatchObject({ moved: 1 });
+        return [...css().matchAll(/--was: "(text-[^"]+)"/g)].map((match) => match[1]);
+      };
+      const name = "text-(--wf-on-primary-o10--from--base-content--over--section)!";
+      expect(await ruleIn(copy("one"))).toEqual([]);
+      expect(await ruleIn(copy("one"), copy("two"))).toEqual([name]);
     });
 
     it("leaves a Background that a box, or an element's own surface, goes by", async () => {
