@@ -61,10 +61,8 @@ export type ButtonPlace = "around" | "band" | "header" | "box";
 type OwnLook = (device: Breakpoint) => "colours" | "hoverFill" | undefined;
 
 /** Whether a button in `place` takes the text's colour on `on`. */
-const follows = (text: TextOn, place: Exclude<ButtonPlace, "box">): boolean => {
-  if (place === "band") return text.by === "background";
-  return !isSurface(text) && (text.by !== "frame" || place === "header");
-};
+const follows = (on: TextOn, place: Exclude<ButtonPlace, "box">): boolean =>
+  place === "band" ? on.by === "background" : !isSurface(on);
 
 /**
  * Whether `text` names a colour the site's stylesheet works out for a Background the theme pairs

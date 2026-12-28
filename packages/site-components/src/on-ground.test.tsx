@@ -397,6 +397,29 @@ describe("a button in an element with a Background of its own", () => {
   });
 });
 
+describe("a Hero's buttons over its own picture", () => {
+  it.each(["neutral", "base"])(
+    "keep the %s overlay's colours, whatever its Background",
+    (overlayColor) => {
+      for (const around of [{}, BRAND]) {
+        const page = drawn([
+          node("Hero", {
+            variant: "background",
+            overlayColor,
+            buttonLink: LINK,
+            secondButtonLabel: "More",
+            secondButtonLink: LINK,
+            ...around,
+          }),
+        ]);
+        const buttons = [...page.querySelectorAll(".btn")];
+        expect(buttons).toHaveLength(2);
+        for (const each of buttons) expect([...each.classList]).not.toContain(ON_GROUND_CLASS);
+      }
+    },
+  );
+});
+
 describe("a Button with a colour of its own when hovered", () => {
   const LABEL_AS_INK = "hover:[--wf-paper:var(--wf-ink)]";
   const hovered = (lookHoverColor: unknown, around: Props = BRAND) =>
