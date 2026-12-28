@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { CANVAS_INNER, CANVAS_ROOT, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
 import { cutOffIn } from "@webforge/test-utils/cut-off";
-import { clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
+import { canvasPageWidth, clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { openBothColumns } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
@@ -24,11 +24,7 @@ test.beforeEach(async ({ page: window }) => {
 
 const canvas = () => editor(page).canvas;
 const toolbar = () => page.getByRole("toolbar", { name: "Canvas" });
-/** The page's width inside the canvas, in CSS pixels, whatever the zoom. */
-const pageWidth = () =>
-  canvas()
-    .locator("body")
-    .evaluate((body) => body.ownerDocument.documentElement.clientWidth);
+const pageWidth = () => canvasPageWidth(canvas());
 const steps = () => editor(page).undoSteps;
 
 /** The size readout, a button that lists the devices. */

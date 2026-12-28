@@ -6,8 +6,10 @@ import {
   type FieldRenderers,
   FieldRenderersProvider,
 } from "@webforge/editor-ui";
+import { createTextEditor } from "@webforge/engine";
 import { componentReason } from "@webforge/i18n/components";
 import { copiedNodeId, type MediaId, nodeDocSchema, type PageDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import {
   BACKGROUND_FIELDS,
   type ComponentLibrary,
@@ -19,12 +21,13 @@ import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
 import { starterSite } from "../../../shared/starter-site.js";
-import { classesFieldRenderer, codeField } from "../../fields/index.js";
+import { classesFieldRenderer, codeField, fieldRenderers } from "../../fields/index.js";
 import { linkFieldRenderer } from "../../links/index.js";
 import { addMedia, imageFieldRenderer } from "../../media/index.js";
 import { addMenuItem } from "../../menu/index.js";
 import { chooserForTest } from "../../testing/chooser.test-helper.js";
-import { sessionWith } from "../../testing/fixtures.js";
+import { preferencesForTest, sessionWith } from "../../testing/fixtures.js";
+import { storyPreloadApi } from "../../testing/story-preload.js";
 import {
   createEditorSession,
   currentPage,
@@ -1552,5 +1555,51 @@ describe("Pricing's note under the plans (#3010)", () => {
     await user.clear(field);
     expect(stored()?.props.note).toBe("Check these with Sam");
     expect(nodeDocSchema.safeParse(stored()).success).toBe(true);
+  });
+});
+
+describe("the rich text of a site's own component (#2853)", () => {
+  it("is on the Content tab with its other words, and an Undo there puts it back", () => {
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      fields: {
+        title: { kind: "text", label: "Title" },
+        blurb: { kind: "richtext", label: "Description" },
+      },
+      defaults: {},
+    });
+    const site = starterSite();
+    site.components[card.id] = card;
+    site.pages[site.homePageId]?.doc.content.push(
+      testNode(card.type, "card", { title: "Bread", blurb: "Baked <b>here</b>" }),
+    );
+    const session = sessionWith(site);
+    session.select("card");
+    const renderers = fieldRenderers({
+      api: storyPreloadApi(),
+      session,
+      preferences: preferencesForTest(),
+      imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
+      createTextEditor,
+    });
+    render(
+      <FieldRenderersProvider renderers={renderers}>
+        <EditPanelHost session={session} flush={vi.fn()} />
+      </FieldRenderersProvider>,
+    );
+    const box = screen.getByRole<
+      HTMLElement & { editor: { commands: { insertContentAt(at: number, text: string): boolean } } }
+    >("textbox", { name: "Description" });
+    const kept = () => currentPage(session)?.doc.content.at(-1)?.props.blurb;
+    // Opened, it's as the site has it, though the editor would write it otherwise.
+    expect(session.history.entries()).toEqual([]);
+    expect(kept()).toBe("Baked <b>here</b>");
+
+    act(() => void box.editor.commands.insertContentAt(1, "Not "));
+    expect(kept()).toBe("<p>Not Baked <strong>here</strong></p>");
+    act(() => void session.history.undo());
+    expect(box.textContent).toBe("Baked here");
+    expect(kept()).toBe("Baked <b>here</b>");
+    expect(session.history.state.getState().canRedo).toBe(true);
   });
 });

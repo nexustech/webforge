@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FieldRenderersProvider } from "@webforge/editor-ui";
 import { inAdvancedMode } from "@webforge/editor-ui/simple-mode";
 import { pressKeepsSizes } from "@webforge/editor-ui/stories";
+import { createTextEditor } from "@webforge/engine";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
@@ -71,6 +72,7 @@ function Panel({
         preferences: { editorLevel: "advanced" },
       }),
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
+      createTextEditor,
     });
   });
   return (

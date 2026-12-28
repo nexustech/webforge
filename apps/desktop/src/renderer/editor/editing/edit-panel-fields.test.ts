@@ -1,5 +1,7 @@
 import type { CollectionId, NodeDoc, PageId, SiteDoc } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { testComponent, testNode } from "@webforge/model/testing";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
+import { DEFINED_FIELD_OPTIONS } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { fieldTarget } from "../field-target.js";
@@ -122,5 +124,71 @@ describe("fieldsFor's help lines (#1945)", () => {
 
     expect(help("padding", true, library)).toBe("In px, 0 to 400");
     expect(help("padding", false, library)).toBeUndefined();
+  });
+});
+
+describe("fieldsFor a site's own component (#2853)", () => {
+  const CARD = testComponent("pricecard0000000", {
+    label: "Price card",
+    // Each kind of field one can have.
+    fields: {
+      title: { kind: "text", label: "Title" },
+      sale: { kind: "toggle", label: "On sale" },
+      tone: { kind: "select", label: "Tone", options: [{ label: "Plain", value: "plain" }] },
+      size: { kind: "slider", label: "Size", steps: [{ label: "Small", value: "s" }] },
+      blurb: { kind: "richtext", label: "Description" },
+      photo: { kind: "media", label: "Photo" },
+      more: { kind: "link", label: "More" },
+      prices: {
+        kind: "list",
+        label: "Prices",
+        itemLabel: "Price",
+        fields: { name: { kind: "text", label: "Name" } },
+        defaults: {},
+      },
+    },
+    defaults: {},
+  });
+
+  const drawn = (nodes: readonly NodeDoc[], id: string) => {
+    const site = starterSite();
+    site.components[CARD.id] = CARD;
+    const home = site.pages[site.homePageId];
+    home?.doc.content.push(...nodes);
+    const library = withStoredComponents(siteLibrary, Object.values(site.components));
+    const target = fieldTarget(site, library, site.homePageId, id);
+    if (target === undefined) throw new Error("not on the page");
+    return fieldsFor(target, {
+      library,
+      theme: site.theme,
+      breakpoint: "desktop",
+      advanced: true,
+      anchors: [],
+      appearanceOnly: false,
+    });
+  };
+
+  it("draws a field for every kind it can have, its rich text among them", () => {
+    const fields = drawn([testNode(CARD.type, "card", {})], "card");
+    const names = fields.map((field) => field.name);
+    for (const name of Object.keys(CARD.descriptor.fields)) expect(names).toContain(name);
+    // With its words, on the Content tab.
+    expect(fields.find((field) => field.name === "blurb")).toMatchObject({
+      kind: "richtext",
+      group: "content",
+    });
+    const kinds = Object.values(CARD.descriptor.fields).map((field) => field.kind);
+    expect(new Set(kinds)).toEqual(new Set(Object.keys(DEFINED_FIELD_OPTIONS)));
+  });
+
+  it("draws none for the rich text of Webforge's own, which the canvas edits", () => {
+    const own = Object.entries(siteLibrary.components).filter(([, component]) =>
+      Object.values(component.fields).some((field) => field.kind === "richtext"),
+    );
+    expect(own.length).toBeGreaterThan(0);
+    for (const [type] of own) {
+      const kinds = drawn([testNode(type, "it", {})], "it").map((field) => field.kind);
+      expect(kinds, type).not.toContain("richtext");
+    }
   });
 });

@@ -1,6 +1,7 @@
 import type { StoredComponent } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { drawnValues, placedValue } from "./drawn-values.js";
+import { MAX_TEXT_LENGTH } from "./field-values.js";
 
 const descriptor: Pick<StoredComponent["descriptor"], "fields" | "defaults"> = {
   fields: {
@@ -83,6 +84,14 @@ describe("drawnValues (6.23)", () => {
     expect(placedValue(blurb, unsafe, "")).toBe("<p>Hi</p>");
     expect(placedValue(blurb, undefined, unsafe)).toBe("<p>Hi</p>");
     expect(placedValue({ kind: "text", label: "Title" }, "Hi", "")).toBeUndefined();
+  });
+
+  it("puts the default in place of rich text over the limit, so none may grow past it (#2853)", () => {
+    const blurb = { kind: "richtext", label: "Blurb" } as const;
+    const long = (length: number) => `<p>${"a".repeat(length - "<p></p>".length)}</p>`;
+    const most = long(MAX_TEXT_LENGTH);
+    expect(placedValue(blurb, most, "<p>Hi</p>")).toBe(most);
+    expect(placedValue(blurb, long(MAX_TEXT_LENGTH + 1), "<p>Hi</p>")).toBe("<p>Hi</p>");
   });
 
   it("takes a list item by item: a bad value, or something that's no item, loses no other", () => {

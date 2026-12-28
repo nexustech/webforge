@@ -208,7 +208,7 @@ export function fieldKindPlanFor(root: string, names: Names): Plan {
         (text) =>
           insertBefore(
             text,
-            '    case "list":\n    case "richtext":\n    case "slot":\n      return undefined;',
+            '    case "list":\n    case "slot":\n      return undefined;',
             `    case "${kind}":\n      return { kind: "${kind}", label };\n`,
           ),
       ],

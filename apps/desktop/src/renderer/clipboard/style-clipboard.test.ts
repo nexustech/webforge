@@ -1,5 +1,6 @@
 import type { NodeDoc, SiteDoc } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { testComponent, testNode } from "@webforge/model/testing";
+import { MAX_TEXT_LENGTH, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { currentPage } from "../editor/editor-session.js";
@@ -71,6 +72,35 @@ describe("styleFieldsOf (1.37)", () => {
 });
 
 describe("copyStyle and pasteStyle (UX-14)", () => {
+  it("leaves the rich text a site's own component puts on its Style tab, over the limit too (#2853)", () => {
+    const card = testComponent("pricecard0000000", {
+      label: "Price card",
+      fields: {
+        blurb: { kind: "richtext", label: "Description", group: "style" },
+        sale: { kind: "toggle", label: "On sale", group: "style" },
+      },
+      defaults: {},
+    });
+    const long = `<p>${"a".repeat(MAX_TEXT_LENGTH)}</p>`;
+    const site = starterSite();
+    site.components[card.id] = card;
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.doc.content = [
+      testNode(card.type, "from", { blurb: "<p>Bread</p>", sale: true }),
+      testNode(card.type, "to", { blurb: long, sale: false }),
+    ];
+    const session = sessionWith(site);
+    session.select("from");
+    const copied = copyStyle(session);
+    if (copied === undefined) throw new Error("nothing copied");
+    expect(copied.values).toMatchObject({ sale: true });
+    expect(copied.values).not.toHaveProperty("blurb");
+    session.select("to");
+    expect(pasteStyle(session, copied)).toBe(true);
+    expect(currentPage(session)?.doc.content[1]?.props).toMatchObject({ blurb: long, sale: true });
+  });
+
   it("gives a Heading another Heading's style as one step, its text kept, undone in one go", () => {
     const { session, select, node, labels } = setUp();
     select("big");

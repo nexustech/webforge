@@ -64,6 +64,7 @@ const FORM_KINDS = {
   image: { kind: "image", name: "image", label: "Image" },
   icon: { kind: "icon", name: "icon", label: "Icon" },
   code: { kind: "code", name: "code", label: "Custom Code" },
+  richtext: { kind: "richtext", name: "richtext", label: "Description", maxLength: 20_000 },
   number: { kind: "number", name: "number", label: "Width (px)", min: 240, max: 3840, width: "sm" },
   time: { kind: "time", name: "time", label: "Opens" },
   multiChoice: {
@@ -129,16 +130,16 @@ const VALUES: FormValues = {
  * classes, a block): a stand-in shows where.
  */
 const APP_DRAWN: FieldRenderers = Object.fromEntries(
-  (["link", "image", "icon", "code", "themeColor", "font", "classes", "block"] as const).map(
-    (kind) => [
-      kind,
-      ({ id }: { readonly id: string }) => (
-        <output id={id} className="text-xs text-muted-foreground">
-          Drawn by the app
-        </output>
-      ),
-    ],
-  ),
+  (
+    ["link", "image", "icon", "code", "richtext", "themeColor", "font", "classes", "block"] as const
+  ).map((kind) => [
+    kind,
+    ({ id }: { readonly id: string }) => (
+      <output id={id} className="text-xs text-muted-foreground">
+        Drawn by the app
+      </output>
+    ),
+  ]),
 );
 
 /** A form of `spec` from `initial`, with a Save button that shows what saving gave. */
