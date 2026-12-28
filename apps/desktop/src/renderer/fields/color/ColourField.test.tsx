@@ -553,7 +553,7 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     const apart = siteWith([copy("a")], [spacer, copy("b")], "alternating");
     expect(warned(apart, apart.homePageId, "a")).toBe(true);
     expect(warned(apart, ABOUT, "b")).toBe(true);
-    // Not for a draft page, which Site Check leaves out.
+    // Not on Home for a draft page, which Site Check leaves out.
     const draft = siteWith([copy("a")], [spacer, copy("b")], "alternating");
     const about = draft.pages[ABOUT];
     if (about === undefined) throw new Error("No About page");
@@ -601,6 +601,30 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     );
     rerender(field());
     expect(screen.queryByText(/Hard to read/)).toBeNull();
+  });
+
+  it("suggests no shade that can't be read in another of its places (#3026)", () => {
+    const site = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    // Hardest to read on the page's white. A darker grey would read there, but not on the stripe.
+    site.theme.colors["base-200"] = hexToOklch("#555555");
+    const session = sessionWith(site);
+    session.select(copiedNodeId("a", "heading"));
+    const Field = colourField({ session, toOwn: undefined });
+    render(
+      <Field
+        id="field-color"
+        labelId="label"
+        name="color"
+        field={FIELD}
+        value="[#aaaaaa]"
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        {...fieldOff(undefined)}
+      />,
+      { wrapper: atLevel("advanced") },
+    );
+    expect(screen.getByText(/Hard to read/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Use a (darker|lighter) shade/ })).toBeNull();
   });
 
   it("measures text on a gradient at its harder end, and names a colour that reads on both (CT-13)", () => {
