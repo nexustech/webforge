@@ -5,6 +5,7 @@ import { overlayLayer } from "../background.js";
 import { boxTokenPixels } from "../box-classes.js";
 import { SectionBoxText } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
+import { drawnFrame, FRAME_FIELD, FramedPicture } from "../device-frame.js";
 import {
   CONTENT_WIDTH_PX,
   type ContentWidth,
@@ -58,6 +59,14 @@ export function heroImageFit(values: Readonly<Record<string, unknown>>): HeroIma
   if (fits === undefined || placedImage(values.image) === undefined) return undefined;
   return fits.find((fit) => fit === values.imageFit) ?? fits[0];
 }
+
+/**
+ * Whether a Hero with `values` can draw a frame round its image (#1636): it has one, at its own
+ * shape, beside the text or below it.
+ */
+const framesImage = (values: Readonly<Record<string, unknown>>): boolean =>
+  placedImage(values.image) !== undefined &&
+  (values.variant === "centred" || heroImageFit(values) === "own");
 
 /**
  * Where an image that fills its half (#1587) is, from top to bottom: the whole section, or below
@@ -253,7 +262,7 @@ const hero = defineSection({
     // picture behind the text (`pictureBehind`, HH-3); where its text sits, only in that layout
     // (HH-6).
     // Beside the picture, its text already has half the row: no Text width (#1631).
-    ...(value === "minimal" ? { hides: ["image", "imageFit", "textPlace"] as const } : {}),
+    ...(value === "minimal" ? { hides: ["image", "imageFit", "frame", "textPlace"] as const } : {}),
     ...(value === "centred" ? { hides: ["alignment", "imageFit", "textPlace"] as const } : {}),
     ...(value === "split" ? { hides: ["textPlace", "textWidth"] as const } : {}),
   })),
@@ -300,6 +309,8 @@ const hero = defineSection({
       offered: (values) => imageFitsIn(values.variant),
       shownWhen: (values) => placedImage(values.image) !== undefined,
     },
+    // In either of two layouts, which no match on values says: Site Check has no need of it.
+    frame: { ...FRAME_FIELD, shownWhen: framesImage },
     height: {
       kind: "select",
       label: t("field.heroHeight"),
@@ -346,6 +357,7 @@ const hero = defineSection({
     ...SIGN_UP_DEFAULTS,
     alignment: "centre",
     imageFit: "own",
+    frame: "none",
     height: "fit",
     textPlace: "middle",
     // A reading width, as every Hero's was, so a saved site draws as before (#1631).
@@ -578,30 +590,41 @@ const hero = defineSection({
     }
     const centred = layout === "centred";
     const widthPx = CONTENT_WIDTH_PX[values.contentWidth];
+    const frame = drawnFrame(values.frame);
+    const sizes = !centred
+      ? // Its size in the row too, which this sets: `max-w-xl` caps it, nothing stretches it.
+        imageSizes(() => BESIDE_PX, BESIDE_FROM_DESKTOP, undefined)
+      : widthPx === undefined
+        ? "100vw"
+        : `(min-width: ${widthPx}px) ${widthPx}px, 100vw`;
+    const shown = {
+      alt,
+      sizes,
+      spansWindow: centred && widthPx === undefined,
+      eager: first,
+    };
     return (
       <div
         className={`hero-content ${heroWidth} ${centred ? "flex-col gap-10" : "flex-col gap-10 lg:flex-row-reverse"} ${aligned}`}
       >
         {centred ? copy : null}
-        {image !== null && (
+        {image === null ? null : frame === undefined ? (
           <Picture
+            {...shown}
             image={image}
-            alt={alt}
-            sizes={
-              !centred
-                ? // Its size in the row too, which this sets: `max-w-xl` caps it, nothing stretches it.
-                  imageSizes(() => BESIDE_PX, BESIDE_FROM_DESKTOP, undefined)
-                : widthPx === undefined
-                  ? "100vw"
-                  : `(min-width: ${widthPx}px) ${widthPx}px, 100vw`
-            }
-            spansWindow={centred && widthPx === undefined}
-            eager={first}
             className={
               centred
                 ? "h-auto w-full rounded-box shadow-lg"
                 : "h-auto w-full max-w-xl rounded-box shadow-lg"
             }
+          />
+        ) : (
+          <FramedPicture
+            {...shown}
+            frame={frame}
+            image={image}
+            // A browser window beside the text is as wide as an image without one.
+            className={frame === "browser" && !centred ? "max-w-xl shadow-lg" : "shadow-lg"}
           />
         )}
         {centred ? null : copy}

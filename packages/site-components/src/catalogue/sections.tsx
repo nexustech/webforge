@@ -12,7 +12,7 @@ import {
 } from "../frame.js";
 import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { ButtonLink, SectionHeader, SectionLead, SectionTitle, SmallLine } from "../typography.js";
-import { imageSizes } from "./column-layouts.js";
+import { BESIDE_FROM_TABLET, imageSizes } from "./column-layouts.js";
 
 const TEXT_IMAGE_LAYOUTS = ["imageRight", "imageLeft"] as const;
 const CTA_LAYOUTS = ["banner", "split"] as const;
@@ -38,11 +38,6 @@ const textSection = defineSection({
     </div>
   ),
 });
-
-/** Two equal columns from a tablet up, one above the other on a phone: `md:grid-cols-2`. */
-const BESIDE_FROM_TABLET = {
-  $responsive: { desktop: "equal", tablet: "equal", mobile: "stacked" },
-} as const;
 
 /** Text beside an image, the image on the right or the left (2.6). */
 const textImage = defineSection({
