@@ -37,10 +37,11 @@ name: CI
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
 #   `refs/pr-screenshots/<n>` with `pnpm pr-shots` (#2142). Storybook runs only when the editor
 #   UI or what its stories render changed. Firefox and WebKit (exported-site tests) run only when
-#   the exported site can have changed; on Linux they run in Playwright's container
+#   the exported site can have changed, in Playwright's container on Linux
 #   (`export-browsers`), so their system packages never come from the runners' slow Ubuntu
-#   mirror. On a pull request Firefox runs on Linux only (one engine on every OS); Windows and
-#   macOS run it nightly, and for a release. E2E is skipped when a PR changes only unit tests, stories, screenshots
+#   mirror. On a pull request Windows opens the exported sites in Chromium only, and says which
+#   browsers it left out (#3067; product owner, 28 Dec 2026): Edge, Firefox and WebKit run there
+#   nightly, for a release and from "Run workflow". E2E is skipped when a PR changes only unit tests, stories, screenshots
 #   or tooling.
 # - The benchmarks (`bench/`, 5.1, ADR 0022) run when a PR changes what they measure: the PR's
 #   merge commit and the `main` it merges into, in three interleaved rounds in the same job, so the
@@ -86,6 +87,14 @@ concurrency:
   # groups of their own, so neither cancels a full run, or the nightly one, on its branch.
   group: ci-${{ github.ref }}${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || '' }}
   cancel-in-progress: true
+
+# A download of the code that stands still, under 1,000 bytes a second for a minute, is given up and
+# tried again by actions/checkout, which tries only when git fails (#3063): one stood still for 31
+# minutes. A slow one that moves goes on. Every workflow that checks out has these two lines
+# (tools/src/workflow-downloads.test.ts).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "60"
 
 jobs:
   changes:
@@ -179,6 +188,11 @@ jobs:
           # the only kind with macOS's E2E (#2910); $2: whether macOS's packaged app runs, as in a
           # full run and on a pull request that `macos_paths` lists (below). A light run skips both
           # jobs by their `if`.
+          # A full run opens the exported sites in every browser, in two jobs, as all of them no
+          # longer fit in one job's time (#3067): `export` in Chromium, and Edge on Windows, and
+          # `export-firefox-webkit`. A pull request has the first, in Chromium alone.
+          # `browsers` is what a job installs; Edge comes with Windows. The app's parts ask for
+          # Chromium alone in every run, so a run on `main` saves the cache a pull request restores.
           # Each system's number of app parts is GROUPS in tools/src/e2e-groups.ts (a test checks
           # they agree): macOS's runners are the slowest (#1808).
           legs() {
@@ -186,7 +200,10 @@ jobs:
             matrix=$(jq -nc --argjson win "$win_groups" --argjson mac "$mac_groups" \
               --argjson full "$1" '
                 def legs($os; $n):
-                  [range(1; $n + 1) | "app-\(.)"] + ["export"] | map({os: $os, part: ., "app-groups": $n});
+                  [range(1; $n + 1) | {part: "app-\(.)"}]
+                  + [{part: "export", edge: ($full and $os == "windows-latest")}]
+                  + (if $full then [{part: "export-firefox-webkit", browsers: "firefox webkit"}] else [] end)
+                  | map({os: $os, "app-groups": $n, browsers: "chromium", edge: false} + .);
                 legs("windows-latest"; $win) + (if $full then legs("macos-latest"; $mac) else [] end)
                 | {include: .}')
             if [ "$2" = true ]; then package_os='["windows-latest", "macos-latest"]'; fi
@@ -690,11 +707,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: &e2e-env
-      # Firefox and WebKit only when the exported site can have changed (see `changes`). On Linux
-      # they run in `export-browsers` instead; Windows and macOS need no system packages, so they
-      # run them here. On a pull request Windows and macOS skip Firefox: its engine is the same on
-      # every OS, so Linux's run covers it, and it runs on all three nightly (31 Oct 2026).
-      BROWSERS: ${{ matrix.os != 'ubuntu-latest' && needs.changes.outputs.all-browsers == 'true' && (needs.changes.outputs.full == 'true' && 'chromium firefox webkit' || 'chromium webkit') || 'chromium' }}
+      # What the `changes` job's `legs` gives Windows' and macOS's jobs. Linux's have Chromium:
+      # Firefox and WebKit run in `export-browsers` there.
+      BROWSERS: ${{ matrix.browsers || 'chromium' }}
       # Downloads go inside the workspace, so the cache steps use one path on every OS.
       PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/.ci-cache/ms-playwright
       electron_config_cache: ${{ github.workspace }}/.ci-cache/electron
@@ -771,8 +786,9 @@ jobs:
           if [ ! -f "$bin" ]; then
             mkdir -p "$(dirname "$bin")"
             # Every error retried, a bad response as a timeout is: curl retries only some by
-            # itself, and an HTTP 618 (exit 56) failed the run (#1795).
-            curl -fsSL --retry 3 --retry-all-errors --retry-delay 5 "$DISPLAYPLACER_URL" -o "$bin"
+            # itself, and an HTTP 618 (exit 56) failed the run (#1795). One that stands still for a
+            # minute is an error too (#3063).
+            curl -fsSL --speed-limit 1000 --speed-time 60 --retry 3 --retry-all-errors --retry-delay 5 "$DISPLAYPLACER_URL" -o "$bin"
           fi
           shasum -a 256 "$bin"
           echo "$DISPLAYPLACER_SHA256  $bin" | shasum -a 256 -c -
@@ -938,15 +954,22 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           APP_GROUPS: ${{ matrix.app-groups }}
+          EDGE: ${{ matrix.edge }}
         run: |
-          if [ "$PART" = export ]; then
-            # The export setup, and the export tests in each browser installed (Firefox and WebKit
-            # run in `export-browsers` on Linux, or not at all when the exported site can't have
-            # changed), and on Windows Edge's too, which comes with Windows (3.10).
+          if [[ "$PART" == export* ]]; then
+            # The export setup, and the export tests in each browser installed, and in Edge, which
+            # comes with Windows (3.10), where `legs` says so.
             args="--project=export-setup"
             # shellcheck disable=SC2086 # BROWSERS is a space-separated list
             for browser in $BROWSERS; do args="$args --project=export-$browser"; done
-            if [ "$RUNNER_OS" = Windows ]; then args="$args --project=export-msedge"; fi
+            if [ "$EDGE" = true ]; then
+              args="$args --project=export-msedge"
+            elif [ "$RUNNER_OS" = Windows ] && [ "$PART" = export ]; then
+              # Left out, never taken for passed (#3067).
+              left="This pull request opened the exported sites on Windows in Chromium only. Edge, Firefox and WebKit did not run there: they do at night, for a release and from Run workflow."
+              echo "::notice title=Browsers left out on Windows::$left"
+              echo "**Browsers left out on Windows.** $left" >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
             # One group of the app's specs, balanced by each spec's time on this system (#2133). It
             # fails the job if the groups wouldn't run every spec exactly once.
@@ -965,7 +988,7 @@ jobs:
           # Each browser's launch and close, and its own output, in the export part's log: on Windows
           # for #2043, as the job once went quiet between WebKit's last test and Edge's first; on
           # macOS for #2667, as WebKit's browser died there between two tests and said nothing.
-          DEBUG: ${{ matrix.part == 'export' && 'pw:browser' || '' }}
+          DEBUG: ${{ startsWith(matrix.part, 'export') && 'pw:browser' || '' }}
         run: pnpm e2e ${{ steps.projects.outputs.args }}
 
       - name: Save Electron
@@ -1017,7 +1040,8 @@ jobs:
   e2e:
     # Windows and macOS, while FULL_CI_ENABLED is true (see the notes above), each in parts that run
     # side by side, as Linux's: the app's specs in groups, as they take longest there, and the
-    # exported-site tests. macOS's app specs run in five groups, Windows' in four: on macOS three
+    # exported-site tests, in one part on a pull request and two in a full run (`legs`, #3067).
+    # macOS's app specs run in five groups, Windows' in four: on macOS three
     # shards took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit
     # (#1808, from 40 runs, 30 Nov–1 Dec 2026), and with four, some runners ran a whole group up to
     # 1.9 times slower than the rest, one past the limit (#2224, from 120 parts, 7–9 Dec 2026). So
