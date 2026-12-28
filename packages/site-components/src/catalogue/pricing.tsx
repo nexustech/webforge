@@ -214,11 +214,10 @@ function usePlanMark(
   image: ImageValue | undefined,
   icon: string | undefined,
   context: RenderContext,
-  inBox: boolean,
+  mark: ReturnType<typeof useMark>,
 ) {
   const { layout } = usePricingItems();
   const sectionPx = useContext(SectionWidthContext);
-  const mark = useMark(inBox);
   const picture = pictureToDraw(image, context);
   if (picture !== null) {
     if (layout === "list") {
@@ -295,12 +294,10 @@ function PricingPlanView({
     "data-featured": featured ? "" : undefined,
     ...reversed?.attributes,
   };
-  // An outlined highlighted plan is filled with a surface of the page. A reversed one is too, and
-  // PlanGround says so to all it holds.
-  const inBox = featured && reversed === undefined;
-  const mark = useMark(inBox);
-  const place = inBox ? "box" : "around";
-  const picture = usePlanMark(image, icon, context, inBox);
+  // A highlighted plan is filled with a surface of the page, reversed or not.
+  const mark = useMark(featured);
+  const place = featured ? "box" : "around";
+  const picture = usePlanMark(image, icon, context, mark);
   /** What's included, placed by `place`: its lists marked as the section says. */
   const included = (place: string) => (
     <BodyText

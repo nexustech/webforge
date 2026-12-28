@@ -132,6 +132,10 @@ export async function readTexts(
       };
       const unseen = "script, style, noscript, template, option, [hidden], :disabled";
       for (const section of document.querySelectorAll("main > section")) {
+        // Read once for each button, a page of them takes minutes: only the section that has it.
+        if (within !== undefined && !section.matches(within) && !section.querySelector(within)) {
+          continue;
+        }
         const texts = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
         for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
           const words = node.textContent?.trim() ?? "";

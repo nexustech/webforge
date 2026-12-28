@@ -41,10 +41,10 @@ export type Ground = {
   /** The colour a gradient ends with. */
   readonly to?: string;
   /**
-   * What shows through it, where it isn't solid: another ground; `picture`, whose colours can't be
-   * known; or `otherPalette`, the page in its own colours, behind a section in the other ones.
+   * What shows through it, where it isn't solid: another ground, or `otherPalette`, the page in its
+   * own colours, behind a section in the other ones.
    */
-  readonly behind?: Ground | "picture" | "otherPalette";
+  readonly behind?: Ground | "otherPalette";
 };
 
 /** The text around an item and what's behind it, at rest or hovered (#2979). */
@@ -146,7 +146,7 @@ const PAIRED: Readonly<Partial<Record<ColorRole, ColorRole>>> = {
  * shows through decides more: Brand at 50% on the page is a pale tint, on which the page's text
  * reads and Brand's doesn't. Measured on every curated theme (#2974).
  */
-export const FOLLOWED_FROM = 70;
+const FOLLOWED_FROM = 70;
 
 /**
  * What a colour asks of the text on it: the role the theme pairs with it; the name of the one its
@@ -155,7 +155,8 @@ export const FOLLOWED_FROM = 70;
  */
 type Asks = { readonly role: ColorRole } | { readonly name: string } | "seeThrough" | "faint";
 
-const isFaint = (colour: ColorRef) => (colour.opacity ?? 100) < FOLLOWED_FROM;
+/** Whether `colour` is too see-through to decide its text's colour. */
+export const isFaint = (colour: ColorRef) => (colour.opacity ?? 100) < FOLLOWED_FROM;
 
 /** What colour ref `ref` asks of the text on it, or `undefined` for no colour. */
 function askedBy(ref: string | undefined): Asks | undefined {
@@ -267,12 +268,10 @@ function drawnOn(
   const own = textColourOn(values, device);
   const chosen = around.chosen || own !== undefined;
   /** What's in it finds: its own colours, else what's round it in the same state. */
-  const told = (round: TextOn, ink: Ink | undefined, ground: Ground | undefined): TextOn => ({
-    text: own ?? (around.chosen ? round.text : (ink?.text ?? round.text)),
-    ...(ground === undefined
-      ? { ...groundUnder(round), by: round.by }
-      : { ...ground, by: "background" }),
-  });
+  const told = (round: TextOn, ink: Ink | undefined, ground: Ground | undefined): TextOn => {
+    const text = own ?? (around.chosen ? round.text : (ink?.text ?? round.text));
+    return ground === undefined ? { ...round, text } : { text, ...ground, by: "background" };
+  };
   const atRestOver = (round: Ground) => groundAtRest(values, device, behind ?? round, round);
   const [restRound, hoveredRound] = [groundUnder(around.rest), groundUnder(around.hovered)];
   return {

@@ -1,5 +1,6 @@
 import {
   type Breakpoint,
+  formatColorRef,
   ON_GROUND_CLASS,
   parseColorRef,
   parseTextOn,
@@ -7,13 +8,20 @@ import {
 } from "@webforge/model";
 import { createElement, type ReactNode } from "react";
 import { byDevices } from "./appearance.js";
-import { TextAroundIs, textAround, textAroundKey, textsOf, useTextAroundKey } from "./box-text.js";
+import {
+  PAGE_TEXT_KEY,
+  TextAroundIs,
+  textAround,
+  textAroundKey,
+  textsOf,
+  useByText,
+  useTextAroundKey,
+} from "./box-text.js";
 import type { JoinedHeader } from "./schema.js";
 import {
-  FOLLOWED_FROM,
   type Ground,
+  isFaint,
   onEveryDevice,
-  PAGE_TEXT,
   type TextOn,
   type TextsAround,
 } from "./text-on-background.js";
@@ -74,8 +82,8 @@ function colourValue(ref: string, use: "text" | "ground"): string {
   if (colour === undefined) return "currentColor";
   const { base, shade } = colour;
   if ("hex" in base) return base.hex;
-  const name = "own" in base ? `own-${base.own}` : base.role;
-  if (shade !== undefined) return `var(--wf-color-${name}-${shade})`;
+  const name = formatColorRef({ base, ...(shade === undefined ? {} : { shade }) });
+  if (shade !== undefined) return `var(--wf-color-${name})`;
   if ("role" in base) return `var(--color-${name})`;
   return use === "ground" ? `var(--wf-ground-${name})` : `var(--wf-color-${name})`;
 }
@@ -87,9 +95,9 @@ function colourValue(ref: string, use: "text" | "ground"): string {
  */
 function labelOn({ text, on, behind }: Ground & Pick<TextOn, "text">): string {
   if (text === "base-content") return "base-100";
-  const pair = isWorkedOut(text) ? text : text.replace(/-content$/, "");
-  if (pair !== text) return pair;
-  if ((parseColorRef(on)?.opacity ?? 100) >= FOLLOWED_FROM) return on;
+  if (!isWorkedOut(text) && text.endsWith("-content")) return text.slice(0, -"-content".length);
+  const colour = parseColorRef(on);
+  if (colour === undefined || !isFaint(colour)) return on;
   return typeof behind === "object" ? labelOn({ ...behind, text }) : "base-100";
 }
 
@@ -160,19 +168,14 @@ export function useMarkColour(
   main: string,
   { inBox = false, text = "" }: { readonly inBox?: boolean; readonly text?: string } = {},
 ): string {
-  const around = textAround();
-  if (inBox) return main;
-  const isMain = (device: Breakpoint) =>
-    isSurface(around[device].rest) && isSurface(around[device].hovered);
-  const classes = byDevices((device) => (isMain(device) ? main : text));
+  const classes = useByText(({ rest, hovered }) =>
+    inBox || (isSurface(rest) && isSurface(hovered)) ? main : text,
+  );
   return classes === main ? main : `${classes} print:${main}`.trim();
 }
 
 /** The text on a card in its turn's colour (`cardTurnRules` in `themes`), which its row gives it. */
 const TURNED_TEXT: TextOn = { text: "--wf-turn-text", on: "--wf-turn", by: "background" };
-
-/** The page's own text, as `JoinedHeader.around` and `TextAroundIs` take it. */
-export const PAGE_TEXT_KEY = textAroundKey(PAGE_TEXT);
 
 const OWN_GROUNDS = {
   page: PAGE_TEXT_KEY,

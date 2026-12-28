@@ -18,20 +18,18 @@ import {
 // fault.
 
 /**
- * {@link TextsAround} as a string, so a section drawn again with the same value draws nothing in it
- * again.
+ * `around` as a string, as {@link TextAroundIs} takes it: a section drawn again with the same value
+ * draws nothing in it again.
  */
-type Told = string;
+export const textAroundKey = (around: TextsAround): string => JSON.stringify(around);
 
-const told = (around: TextsAround): Told => JSON.stringify(around);
+/** What {@link textAroundKey} says, which alone writes these words. */
+export const textsOf = (words: string): TextsAround => JSON.parse(words) as TextsAround;
 
-/** `around` as {@link TextAroundIs} takes it, for a card that is a ground of its own (#2979). */
-export const textAroundKey = told;
+/** The page's own text, as `JoinedHeader.around` and {@link TextAroundIs} take it. */
+export const PAGE_TEXT_KEY = textAroundKey(PAGE_TEXT);
 
-/** What {@link textAroundKey} says. Only {@link told} writes these words. */
-export const textsOf = (words: Told): TextsAround => JSON.parse(words) as TextsAround;
-
-const TextAroundContext = createContext<Told>(told(PAGE_TEXT));
+const TextAroundContext = createContext(PAGE_TEXT_KEY);
 
 /** The colour of the text around what's being drawn. With `use`, so it may be read only if needed. */
 export const textAround = (): TextsAround => textsOf(use(TextAroundContext));
@@ -76,7 +74,7 @@ const sectionTexts = (given: TextOn, values: Readonly<Record<string, unknown>>):
  * to the section is and is on (HH-1). It isn't hovered with the section.
  */
 export const headerTextKey = (given: TextOn, values: Readonly<Record<string, unknown>>): string =>
-  told(sectionTexts(given, { ...values, lookHoverColor: undefined }));
+  textAroundKey(sectionTexts(given, { ...values, lookHoverColor: undefined }));
 
 /**
  * Round what a section draws ({@link sectionTexts}). Always drawn, with the value alone changing:
@@ -91,7 +89,11 @@ export function SectionBoxText({
   readonly values: Readonly<Record<string, unknown>>;
   readonly children: ReactNode;
 }) {
-  return createElement(TextAroundContext, { value: told(sectionTexts(given, values)) }, children);
+  return createElement(
+    TextAroundContext,
+    { value: textAroundKey(sectionTexts(given, values)) },
+    children,
+  );
 }
 
 /**
@@ -107,7 +109,7 @@ export function ElementBoxText({
 }) {
   return createElement(
     TextAroundContext,
-    { value: told(textInside(values, textAround())) },
+    { value: textAroundKey(textInside(values, textAround())) },
     children,
   );
 }

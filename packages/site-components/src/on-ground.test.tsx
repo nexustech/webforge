@@ -3,11 +3,9 @@ import { ON_GROUND_CLASS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { textAroundKey } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
-import { pageOf } from "./component-test-kit.test-helper.js";
+import { drawnPage as drawn, siteNode } from "./component-test-kit.test-helper.js";
 import { joinedHeaderOf } from "./joined-header.js";
 import { joinedButtonClasses } from "./on-ground.js";
-import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
-import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
 import { onEveryDevice } from "./text-on-background.js";
 
@@ -19,13 +17,8 @@ let made = 0;
 const LINK = { kind: "url", href: "https://example.com/" };
 const node = (type: string, props: Props = {}): NodeDoc => {
   made += 1;
-  return {
-    type,
-    props: { ...siteLibrary.components[type]?.defaults, ...props, id: `n${made}` },
-  };
+  return siteNode(type, { ...props, id: `n${made}` });
 };
-const drawn = (nodes: readonly NodeDoc[], context: Partial<RenderContext> = {}) =>
-  pageOf(renderNodesToHtml(nodes, siteLibrary, { ...EDITOR_RENDER_CONTEXT, ...context }));
 const section = (props: Props, ...content: NodeDoc[]) =>
   drawn([node("Section", { ...props, content })]);
 

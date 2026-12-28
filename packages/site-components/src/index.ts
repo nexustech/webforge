@@ -22,7 +22,7 @@ export {
   boxTokenPixels,
   underHeaderPxClasses,
 } from "./box-classes.js";
-export { useTextAroundKey } from "./box-text.js";
+export { PAGE_TEXT_KEY, useTextAroundKey } from "./box-text.js";
 export { ABOVE_THE_HEADER } from "./catalogue/announcement-bar.js";
 export type { ColumnLayout } from "./catalogue/column-layouts.js";
 export {
@@ -84,7 +84,7 @@ export {
   navigationFor,
   pageLinksFor,
 } from "./navigation.js";
-export { joinedButtonClasses, PAGE_TEXT_KEY } from "./on-ground.js";
+export { joinedButtonClasses } from "./on-ground.js";
 export {
   cleanedDrawing,
   OWN_CLASSES_MAX,

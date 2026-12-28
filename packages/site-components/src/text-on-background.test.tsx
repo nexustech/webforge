@@ -2,7 +2,7 @@ import type { Breakpoint, NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { headerTextKey, textAround, textsOf } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
-import { pageOf } from "./component-test-kit.test-helper.js";
+import { drawnPage as drawn, siteNode as node, pageOf } from "./component-test-kit.test-helper.js";
 import { defineSection } from "./frame.js";
 import { joinedHeaderOf } from "./joined-header.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
@@ -312,7 +312,6 @@ describe("what the text is on, for what draws by it (#2979)", () => {
     expect(told("Band", BRAND)).toEqual(PRIMARY);
     expect(told("Band", { ...BRAND, ...NEUTRAL })).toEqual({
       ...band,
-      behind: "picture",
       by: "picture",
     });
   });
@@ -329,12 +328,6 @@ describe("what the text is on, for what draws by it (#2979)", () => {
   });
 });
 
-const node = (type: string, props: Readonly<Record<string, unknown>> = {}): NodeDoc => ({
-  type,
-  props: { ...siteLibrary.components[type]?.defaults, id: type, ...props },
-});
-const drawn = (nodes: readonly NodeDoc[]) =>
-  pageOf(renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT));
 const section = (props: Readonly<Record<string, unknown>>, ...content: NodeDoc[]) =>
   drawn([node("Section", { ...props, content })]);
 /** Whether the first element `selector` finds has the class `name`. */

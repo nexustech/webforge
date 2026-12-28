@@ -1,5 +1,4 @@
 import { basename } from "node:path";
-import type { Page } from "@playwright/test";
 import {
   BOX_TEXT_SITE,
   BOX_TEXT_THEMED_SITES,
@@ -11,7 +10,7 @@ import {
   PHONE_ONLY,
   STYLED,
 } from "./sites/box-text.js";
-import { expect, openSite, pageSection, test } from "./test.js";
+import { colourOf, expect, openSite, pageSection, test } from "./test.js";
 import { readTexts } from "./text-reader.js";
 
 // Text in a box over a picture with a Neutral overlay (#2965): every section and element, with each
@@ -148,17 +147,15 @@ test("wins over the site's own stylesheet on a chosen Background, !important or 
   await expect(page.locator(`main > section.${STYLED.free}`)).toHaveCSS("color", STYLED.color);
 });
 
-/** Colours change with a short transition: read here once they have. */
-const withoutTransitions = (page: Page) =>
-  page.addStyleTag({ content: "*, *::before { transition: none !important; }" });
-
-/** `colour`, a CSS value, as each element of `selector` in the page's sections has it. */
+/** What's in the main colour on paper: a mark, or an outlined button and its line. */
 const BRAND_MARKS = [
   { selector: "main > section .site-list-item svg", part: "", property: "color" },
   { selector: "main > section .site-feature svg", part: "", property: "color" },
   { selector: "main > section .site-pricing-plan svg", part: "", property: "color" },
   { selector: "main > section .wf-ticks ul > li", part: "::before", property: "background-color" },
   { selector: "main > section .site-step", part: "::before", property: "background-color" },
+  { selector: ".site-button .btn-outline", part: "", property: "color" },
+  { selector: ".site-button .btn-outline", part: "", property: "border-top-color" },
 ] as const;
 
 for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
@@ -169,7 +166,6 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         "Chromium reads every theme; the others, two",
       );
       await openSite(page, site, "index.html");
-      await withoutTransitions(page);
     });
 
     test("can be read, and so can each button's focus ring", async ({ page }) => {
@@ -179,7 +175,11 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       expect(read.failures).toEqual([]);
     });
 
-    test("can be read with the pointer on each button", async ({ page }) => {
+    test("can be read with the pointer on each button", async ({ page }, testInfo) => {
+      test.skip(
+        testInfo.project.name !== "export-chromium",
+        "a minute or more a site: one browser",
+      );
       test.slow();
       const buttons = page.locator("main > section .btn:visible");
       const count = await buttons.count();
@@ -229,16 +229,6 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
             if (drawn !== brand) found.push(`${selector}: ${drawn}, not ${brand}`);
           }
         }
-        for (const button of document.querySelectorAll(".site-button .btn-outline")) {
-          const { borderTopColor, color } = getComputedStyle(button);
-          const probe = document.createElement("i");
-          probe.style.color = "var(--color-primary)";
-          button.parentElement?.append(probe);
-          const brand = getComputedStyle(probe).color;
-          probe.remove();
-          if (color !== brand) found.push(`an outlined button: ${color}, not ${brand}`);
-          if (borderTopColor !== brand) found.push(`its line: ${borderTopColor}, not ${brand}`);
-        }
         return [...new Set(found)];
       }, BRAND_MARKS);
       expect(wrong).toEqual([]);
@@ -248,31 +238,19 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       page,
     }) => {
       const button = page.locator("header.site-header .btn:visible").first();
-      const contrast = () =>
+      const header = page.locator("header.site-header");
+      const section = await colourOf(header, "var(--color-primary-content)");
+      const brand = await colourOf(header, "var(--color-primary)");
+      /** An outlined one's label and ring; a filled one's ring alone. */
+      const drawn = () =>
         button.evaluate((each) => {
-          const ink = getComputedStyle(each);
-          const value = (name: string) => {
-            const probe = document.createElement("i");
-            probe.style.color = name;
-            each.parentElement?.append(probe);
-            const { color } = getComputedStyle(probe);
-            probe.remove();
-            return color;
-          };
-          const outlined = ink.backgroundColor === "rgba(0, 0, 0, 0)";
-          return {
-            // An outlined one's label and ring; a filled one's ring alone.
-            drawn: outlined ? [ink.color, ink.outlineColor] : [ink.outlineColor],
-            section: value("var(--color-primary-content)"),
-            brand: value("var(--color-primary)"),
-          };
+          const { backgroundColor, color, outlineColor } = getComputedStyle(each);
+          return backgroundColor === "rgba(0, 0, 0, 0)" ? [color, outlineColor] : [outlineColor];
         });
-      const top = await contrast();
-      expect(top.drawn).toEqual(top.drawn.map(() => top.section));
+      for (const colour of await drawn()) expect(colour).toBe(section);
       await page.mouse.wheel(0, 600);
-      await expect(page.locator("header.site-header")).toHaveAttribute("data-scrolled", "");
-      const scrolled = await contrast();
-      expect(scrolled.drawn).toEqual(scrolled.drawn.map(() => scrolled.brand));
+      await expect(header).toHaveAttribute("data-scrolled", "");
+      for (const colour of await drawn()) expect(colour).toBe(brand);
     });
   });
 }
