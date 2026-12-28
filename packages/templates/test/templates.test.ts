@@ -24,7 +24,7 @@ import {
 } from "@webforge/site-components";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { overlayContrastIssue, themePreset } from "@webforge/themes";
+import { overlayContrastIssue, THEME_PRESETS, themePreset } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { businessDetailsSchema } from "../src/business.js";
 import {
@@ -240,6 +240,22 @@ describe("the templates' styling (2.29, ST-8)", () => {
         const result = report.results.find((each) => each.rule === rule);
         expect(result?.findings, `${template.id} ${rule}`).toEqual([]);
       }
+    }
+  });
+
+  it("keep Repair's colours readable in every built-in theme, as New Site offers them all (#1556)", () => {
+    const repair = readTemplate("repair");
+    // Its gradient and its Background are there to be read on: none left out.
+    const chosen = elementsOf(repair.template.site).flatMap(({ props }) =>
+      [props.lookGradientTo, props.lookBackground].filter((value) => value !== undefined),
+    );
+    expect(chosen).toEqual(["primary/20", "primary"]);
+    for (const theme of THEME_PRESETS) {
+      const site = siteFromTemplate(repair.template, repair.images, { name: "Rosa's", theme });
+      const contrast = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
+        ({ rule }) => rule === "contrast",
+      );
+      expect(contrast?.findings, theme.preset).toEqual([]);
     }
   });
 

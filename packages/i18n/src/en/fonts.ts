@@ -22,6 +22,7 @@ export const fonts = {
   "fonts.pairing.handmade": "Handmade",
   "fonts.pairing.strong": "Strong",
   "fonts.pairing.luxury": "Luxury",
+  "fonts.pairing.electric": "Electric",
   // What each is like and who it suits, as the themes' words are (`theme.preset.<name>.about`, #2109).
   "fonts.pairing.simple.about": "Plain and clear, for any business",
   "fonts.pairing.classic.about": "Graceful, traditional headings, for restaurants and bakeries",
@@ -38,6 +39,7 @@ export const fonts = {
   "fonts.pairing.handmade.about": "Handwritten headings, for makers and market stalls",
   "fonts.pairing.strong.about": "Narrow, sturdy headings, for clubs and local news",
   "fonts.pairing.luxury.about": "Heavy, high-fashion headings, for boutiques and jewellers",
+  "fonts.pairing.electric.about": "Wide, futuristic headings, for repair shops and games cafés",
   // A theme font's field and the font picker (2.3a, UX-15).
   "fonts.choose": "Choose a Font…",
   // Why Choose a Font is off while the one chosen downloads (#2187).

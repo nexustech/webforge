@@ -242,6 +242,9 @@ export const templates = {
   "template.trades.name": "Trades",
   "template.trades.description":
     "A tradesperson's site: why choose them, what they do with fixed prices, a gallery of jobs, the team and a form for a free quote.",
+  "template.repair.name": "Repair",
+  "template.repair.description":
+    "Home, About and Contact pages to fill in: say who it's for and what each page holds.",
   "template.blank.name": "Blank site",
   "template.blank.description":
     "Home, About and Contact pages, each a heading and a line of text to replace.",
@@ -261,6 +264,7 @@ export const templates = {
   "theme.preset.linen": "Linen",
   "theme.preset.studio": "Studio",
   "theme.preset.playground": "Playground",
+  "theme.preset.neon": "Neon",
   // What each is like and who it suits (#2109), at most 70 characters: under its name where a person
   // chooses it, on the help page word for word, and what an AI chooses by.
   "theme.preset.light.about": "Plain and bright, a neutral start for any business",
@@ -282,4 +286,5 @@ export const templates = {
   "theme.preset.studio.about": "Stark and modern, for CVs, designers and architects",
   "theme.preset.playground.about":
     "Bright and friendly, for nurseries, children's clubs and parties",
+  "theme.preset.neon.about": "Dark and electric, for repair shops, games cafés and DJs",
 } as const;

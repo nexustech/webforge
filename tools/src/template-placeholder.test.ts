@@ -36,6 +36,19 @@ describe("template placeholders (2.15, Q6 refined)", () => {
     }
   });
 
+  it("draws a different device for each of six seeds (#1556)", () => {
+    const drawn = [0, 1, 2, 3, 4, 5, 6].map((seed) =>
+      Buffer.from(drawPlaceholder({ ...spec, motif: "device", seed })).toString("base64"),
+    );
+    expect(new Set(drawn).size).toBe(6);
+    // Something is on the ground in each, and the seventh is the first again.
+    const ground = Buffer.from(
+      Uint8Array.from({ length: 64 * 48 * 3 }, (_, at) => spec.colours[0][at % 3] ?? 0),
+    ).toString("base64");
+    expect(drawn).not.toContain(ground);
+    expect(drawn[6]).toBe(drawn[0]);
+  });
+
   it("uses only the colours given, blended at the shapes' edges", () => {
     const pixels = drawPlaceholder({ ...spec, motif: "portrait" });
     // The top-left corner is the background.

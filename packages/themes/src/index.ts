@@ -25,6 +25,7 @@ export {
   CURATED_THEMES_A,
   CURATED_THEMES_B,
   CURATED_THEMES_C,
+  CURATED_THEMES_D,
 } from "./curated/index.js";
 export type { CatalogueFont, FontPairing } from "./fonts/catalogue.js";
 export {

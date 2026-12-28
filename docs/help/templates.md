@@ -4,7 +4,7 @@ id: templates
 title: Templates and example sites
 summary: The ready-made starting sites, their pages and their themes.
 related: [getting-started, themes, pages]
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # Templates and example sites
@@ -20,6 +20,7 @@ A **template** is a ready-made starting site: its pages, sections, sample text, 
 | Photographer / Portfolio | Creative       | Darkroom | Home, Portfolio, About, Sessions, Contact   |
 | Shop                     | Shop           | Market   | Home, Shop, About, Visit us                 |
 | Personal / CV            | Personal       | Studio   | Home, About me, Work, Contact               |
+| Repair                   | Trades         | Light    | Home, About, Contact                        |
 | Blank site               |                | Light    | Home, About, Contact                        |
 
 Every site also has a **Page not found** page, which visitors see when they follow a broken link.

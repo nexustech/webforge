@@ -1,0 +1,1105 @@
+{
+  "id": "repair",
+  "category": "trades",
+  "example": false,
+  "site": {
+    "formatVersion": 28,
+    "settings": {
+      "general": {
+        "name": "Circuit Lab Repairs",
+        "language": "en"
+      },
+      "address": {},
+      "social": {
+        "profiles": []
+      },
+      "contact": {
+        "email": "hello@example.com",
+        "phone": "+44 1632 960 456",
+        "address": "Unit 2, Foundry Yard, Derby DE1 2CK",
+        "openingHours": [
+          {
+            "days": ["mon", "tue", "wed", "thu", "fri"],
+            "opens": "09:30",
+            "closes": "17:30"
+          },
+          {
+            "days": ["sat"],
+            "opens": "10:00",
+            "closes": "16:00"
+          }
+        ],
+        "openingHoursNote": "Closed on bank holidays."
+      },
+      "search": {
+        "allowIndexing": true,
+        "includeSitemap": true
+      },
+      "analytics": {
+        "consentBanner": true
+      },
+      "forms": {},
+      "allowedExternalUrls": []
+    },
+    "theme": {
+      "preset": "neon",
+      "scheme": "dark",
+      "colors": {
+        "base-100": {
+          "l": 0.16,
+          "c": 0.03,
+          "h": 285
+        },
+        "base-200": {
+          "l": 0.2,
+          "c": 0.035,
+          "h": 285
+        },
+        "base-300": {
+          "l": 0.25,
+          "c": 0.04,
+          "h": 285
+        },
+        "base-content": {
+          "l": 0.96,
+          "c": 0.01,
+          "h": 285
+        },
+        "primary": {
+          "l": 0.72,
+          "c": 0.24,
+          "h": 345
+        },
+        "primary-content": {
+          "l": 0.16,
+          "c": 0.03,
+          "h": 285
+        },
+        "secondary": {
+          "l": 0.85,
+          "c": 0.14,
+          "h": 200
+        },
+        "secondary-content": {
+          "l": 0.16,
+          "c": 0.03,
+          "h": 285
+        },
+        "accent": {
+          "l": 0.9,
+          "c": 0.21,
+          "h": 125
+        },
+        "accent-content": {
+          "l": 0.16,
+          "c": 0.03,
+          "h": 285
+        },
+        "neutral": {
+          "l": 0.95,
+          "c": 0.01,
+          "h": 285
+        },
+        "neutral-content": {
+          "l": 0.16,
+          "c": 0.03,
+          "h": 285
+        },
+        "info": {
+          "l": 0.78,
+          "c": 0.1,
+          "h": 245
+        },
+        "info-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 245
+        },
+        "success": {
+          "l": 0.78,
+          "c": 0.12,
+          "h": 150
+        },
+        "success-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 150
+        },
+        "warning": {
+          "l": 0.84,
+          "c": 0.15,
+          "h": 85
+        },
+        "warning-content": {
+          "l": 0.2,
+          "c": 0.02,
+          "h": 85
+        },
+        "error": {
+          "l": 0.75,
+          "c": 0.13,
+          "h": 27
+        },
+        "error-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 27
+        }
+      },
+      "inverse": {
+        "base-100": {
+          "l": 0.98,
+          "c": 0.008,
+          "h": 300
+        },
+        "base-200": {
+          "l": 0.95,
+          "c": 0.015,
+          "h": 300
+        },
+        "base-300": {
+          "l": 0.91,
+          "c": 0.022,
+          "h": 300
+        },
+        "base-content": {
+          "l": 0.22,
+          "c": 0.04,
+          "h": 285
+        },
+        "primary": {
+          "l": 0.5,
+          "c": 0.22,
+          "h": 345
+        },
+        "primary-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "secondary": {
+          "l": 0.47,
+          "c": 0.09,
+          "h": 220
+        },
+        "secondary-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "accent": {
+          "l": 0.46,
+          "c": 0.13,
+          "h": 135
+        },
+        "accent-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "neutral": {
+          "l": 0.22,
+          "c": 0.04,
+          "h": 285
+        },
+        "neutral-content": {
+          "l": 0.98,
+          "c": 0.008,
+          "h": 300
+        },
+        "info": {
+          "l": 0.45,
+          "c": 0.14,
+          "h": 245
+        },
+        "info-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "success": {
+          "l": 0.45,
+          "c": 0.12,
+          "h": 150
+        },
+        "success-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "warning": {
+          "l": 0.84,
+          "c": 0.15,
+          "h": 85
+        },
+        "warning-content": {
+          "l": 0.2,
+          "c": 0.02,
+          "h": 85
+        },
+        "error": {
+          "l": 0.48,
+          "c": 0.19,
+          "h": 27
+        },
+        "error-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        }
+      },
+      "fonts": {
+        "heading": {
+          "family": "Unbounded",
+          "fallback": "sans-serif"
+        },
+        "body": {
+          "family": "Space Grotesk",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Space Mono",
+          "fallback": "monospace"
+        }
+      },
+      "radius": {
+        "box": "none",
+        "field": "none",
+        "selector": "none"
+      },
+      "border": "thin",
+      "effects": {
+        "depth": false,
+        "noise": true
+      },
+      "spacing": "compact",
+      "typeScale": {
+        "h1": {
+          "size": "5xl",
+          "weight": 700,
+          "leading": "tight"
+        },
+        "h2": {
+          "size": "3xl",
+          "weight": 700,
+          "leading": "tight"
+        },
+        "h3": {
+          "size": "xl",
+          "weight": 700,
+          "leading": "tight"
+        },
+        "h4": {
+          "size": "lg",
+          "weight": 700,
+          "leading": "normal"
+        },
+        "h5": {
+          "size": "base",
+          "weight": 700,
+          "leading": "normal"
+        },
+        "h6": {
+          "size": "sm",
+          "weight": 700,
+          "leading": "normal"
+        },
+        "body": {
+          "size": "lg",
+          "weight": 400,
+          "leading": "relaxed"
+        },
+        "small": {
+          "size": "sm",
+          "weight": 400,
+          "leading": "normal"
+        }
+      },
+      "links": {
+        "underline": "always"
+      },
+      "buttons": {
+        "shape": "square",
+        "size": "m",
+        "style": "filled"
+      },
+      "shadow": "none",
+      "headings": {
+        "case": "normal",
+        "tracking": "normal"
+      },
+      "cards": {
+        "style": "outlined"
+      },
+      "images": {
+        "corners": "square"
+      },
+      "sections": {
+        "rhythm": "alternating"
+      }
+    },
+    "layout": {
+      "header": [
+        {
+          "type": "Header",
+          "props": {
+            "id": "header",
+            "contentWidth": "wide",
+            "siteName": "Circuit Lab Repairs",
+            "bindings": {
+              "siteName": "general.name"
+            },
+            "button": true,
+            "buttonLabel": "Book a repair",
+            "buttonLink": {
+              "kind": "page",
+              "pageId": "repair-book"
+            }
+          }
+        }
+      ],
+      "footer": [
+        {
+          "type": "Footer",
+          "props": {
+            "id": "footer",
+            "contentWidth": "wide",
+            "text": "Circuit Lab Repairs · Phones, laptops and consoles, repaired in Derby",
+            "variant": "columns",
+            "columns": [
+              {
+                "type": "FooterColumn",
+                "props": {
+                  "id": "footer-links",
+                  "content": [
+                    {
+                      "type": "Heading",
+                      "props": {
+                        "id": "footer-links-title",
+                        "text": "Explore",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "type": "MenuLinks",
+                      "props": {
+                        "id": "footer-menu"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "FooterColumn",
+                "props": {
+                  "id": "footer-contact",
+                  "content": [
+                    {
+                      "type": "ContactDetails",
+                      "props": {
+                        "id": "footer-contact-details",
+                        "title": "Visit us",
+                        "text": "<p>Bring it in, or tell us what's wrong first.</p>",
+                        "showHours": true,
+                        "showContact": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "type": "ContactButtons",
+          "props": {
+            "id": "contact-buttons",
+            "whatsapp": true
+          }
+        }
+      ]
+    },
+    "pages": {
+      "repair-home": {
+        "id": "repair-home",
+        "kind": "page",
+        "slug": "home",
+        "title": "Home",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Hero",
+              "props": {
+                "id": "hero",
+                "variant": "split",
+                "colors": "page",
+                "alignment": "left",
+                "eyebrow": "Phones, laptops and consoles",
+                "title": "Broken tech, working again",
+                "text": "Cracked screens, tired batteries and laptops that won't start. Tell us what's wrong, or bring it in and we'll take a look.",
+                "buttonLabel": "Book a repair",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "repair-book",
+                  "newTab": false
+                },
+                "secondButtonLabel": "Repairs and prices",
+                "secondButtonLink": {
+                  "kind": "page",
+                  "pageId": "repair-prices",
+                  "newTab": false
+                },
+                "image": {
+                  "mediaId": "repair-hero"
+                },
+                "imageFit": "half",
+                "height": "tall",
+                "lookGradientDirection": "toBottomRight",
+                "lookGradientFrom": "base-100",
+                "lookGradientTo": "primary/20",
+                "lookTitleColor": "secondary"
+              }
+            },
+            {
+              "type": "Features",
+              "props": {
+                "id": "features",
+                "variant": "cards",
+                "colors": "page",
+                "title": "What can we fix for you?",
+                "text": "<p>Most things with a screen, a battery or a plug.</p>",
+                "items": [
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-0",
+                      "icon": "smartphone",
+                      "title": "Phones",
+                      "text": "<p>Screens, batteries, cameras and charging ports.</p>"
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-1",
+                      "icon": "tablet",
+                      "title": "Tablets",
+                      "text": "<p>Cracked glass, worn batteries and buttons that stick.</p>"
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-2",
+                      "icon": "laptop",
+                      "title": "Laptops",
+                      "text": "<p>Screens, keyboards, hinges, and laptops that have slowed to a crawl.</p>"
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-3",
+                      "icon": "monitor",
+                      "title": "Computers",
+                      "text": "<p>New drives, more memory, and finding out why it won't start.</p>"
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-4",
+                      "icon": "gamepad-2",
+                      "title": "Consoles",
+                      "text": "<p>Sticks that drift, discs that won't read and fans that roar.</p>"
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-5",
+                      "icon": "message-circle-question-mark",
+                      "title": "Something else?",
+                      "text": "<p>Ask us. If it isn't something we fix, we'll say so.</p>"
+                    }
+                  }
+                ],
+                "hover": "lift"
+              }
+            },
+            {
+              "type": "Steps",
+              "props": {
+                "id": "how-it-works",
+                "variant": "steps",
+                "colors": "inverse",
+                "title": "How a repair works",
+                "text": "<p>From the first message to picking it up.</p>",
+                "items": [
+                  {
+                    "type": "Step",
+                    "props": {
+                      "id": "step-0",
+                      "title": "Tell us what's wrong",
+                      "text": "<p>Send a message, call us or come in. The make and model help.</p>"
+                    }
+                  },
+                  {
+                    "type": "Step",
+                    "props": {
+                      "id": "step-1",
+                      "title": "Bring it in",
+                      "text": "<p>Back it up first if you can, and bring the charger if it's a charging fault.</p>"
+                    }
+                  },
+                  {
+                    "type": "Step",
+                    "props": {
+                      "id": "step-2",
+                      "title": "Hear the price",
+                      "text": "<p>We look at it, then tell you what it needs and what that costs, so you can decide.</p>"
+                    }
+                  },
+                  {
+                    "type": "Step",
+                    "props": {
+                      "id": "step-3",
+                      "title": "Pick it up",
+                      "text": "<p>Try it out in the shop before you take it home.</p>"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Testimonials",
+              "props": {
+                "id": "testimonials",
+                "variant": "cards",
+                "colors": "page",
+                "title": "What customers say",
+                "items": [
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-0",
+                      "quote": "I thought my phone was finished after I dropped it. New screen, and it's like nothing happened.",
+                      "name": "Leila",
+                      "role": "Phone screen"
+                    }
+                  },
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-1",
+                      "quote": "They explained what was wrong with my laptop without any jargon, and what my choices were.",
+                      "name": "Owen",
+                      "role": "Laptop repair"
+                    }
+                  },
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-2",
+                      "quote": "My controller had a mind of its own. It does what I tell it to again.",
+                      "name": "Marcus",
+                      "role": "Console repair"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "CallToAction",
+              "props": {
+                "id": "call-to-action",
+                "variant": "banner",
+                "colors": "page",
+                "title": "Got something that needs fixing?",
+                "text": "Tell us what it is and what it's doing, and we'll tell you what to do next.",
+                "buttonLabel": "Book a repair",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "repair-book",
+                  "newTab": false
+                },
+                "lookBackground": "primary"
+              }
+            }
+          ]
+        }
+      },
+      "repair-prices": {
+        "id": "repair-prices",
+        "kind": "page",
+        "slug": "repairs-and-prices",
+        "title": "Repairs & prices",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Pricing",
+              "props": {
+                "id": "prices",
+                "variant": "cards",
+                "colors": "page",
+                "title": "Repairs and prices",
+                "text": "<p>The same fault can need a different repair in each model, so we price yours when we've seen it.</p>",
+                "listStyle": "ticks",
+                "highlightStyle": "reversed",
+                "items": [
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "price-0",
+                      "icon": "smartphone",
+                      "name": "Screens and batteries",
+                      "price": "Quoted once we've seen it",
+                      "period": "",
+                      "description": "For phones, tablets and laptops",
+                      "details": "<ul><li><p>Cracked or blank screens</p></li><li><p>Batteries that run down fast</p></li><li><p>Charging ports that don't charge</p></li></ul>",
+                      "buttonLabel": "Ask about a repair",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "repair-book",
+                        "newTab": false
+                      },
+                      "featured": false,
+                      "badge": ""
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "price-1",
+                      "icon": "scan-search",
+                      "name": "Not sure what's wrong",
+                      "price": "Quoted once we've seen it",
+                      "period": "",
+                      "description": "When it just won't work",
+                      "details": "<ul><li><p>Devices that won't start</p></li><li><p>Faults that come and go</p></li><li><p>Drops and spills</p></li></ul>",
+                      "buttonLabel": "Describe the fault",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "repair-book",
+                        "newTab": false
+                      },
+                      "featured": true,
+                      "badge": "Start here"
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "price-2",
+                      "icon": "gamepad-2",
+                      "name": "Consoles and computers",
+                      "price": "Quoted once we've seen it",
+                      "period": "",
+                      "description": "For play, work and school",
+                      "details": "<ul><li><p>Sticks, buttons and discs</p></li><li><p>Fans and overheating</p></li><li><p>New drives and more memory</p></li></ul>",
+                      "buttonLabel": "Ask about a repair",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "repair-book",
+                        "newTab": false
+                      },
+                      "featured": false,
+                      "badge": ""
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Faq",
+              "props": {
+                "id": "faq",
+                "variant": "accordion",
+                "colors": "page",
+                "title": "Before you bring it in",
+                "titlePlace": "beside",
+                "questionStyle": "lines",
+                "showText": false,
+                "contentWidth": "wide",
+                "items": [
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-0",
+                      "question": "How will I know what it costs?",
+                      "answer": "<p>We look at your device first, then tell you what it needs and the price, so you can decide what to do.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-1",
+                      "question": "Should I back it up first?",
+                      "answer": "<p>Yes, if it still turns on. Any repair carries a small risk to what's stored on it.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-2",
+                      "question": "Will you need my passcode?",
+                      "answer": "<p>Sometimes, to test that everything works. You can change it to a temporary one before you come in.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-3",
+                      "question": "Which parts do you use?",
+                      "answer": "<p>It depends on the device. Ask us, and we'll tell you what's available for yours.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-4",
+                      "question": "How long will it take?",
+                      "answer": "<p>It depends on the fault and the parts. We'll give you an idea once we've had a look.</p>"
+                    }
+                  }
+                ],
+                "buttonLine": "Can't see your question?",
+                "buttonLabel": "Ask us",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "repair-book",
+                  "newTab": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      "repair-fix": {
+        "id": "repair-fix",
+        "kind": "page",
+        "slug": "what-we-fix",
+        "title": "What we fix",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Gallery",
+              "props": {
+                "id": "gallery",
+                "variant": "grid",
+                "colors": "page",
+                "title": "What we fix",
+                "across": "3",
+                "shape": "landscape",
+                "images": [
+                  {
+                    "type": "GalleryImage",
+                    "props": {
+                      "id": "image-0",
+                      "image": {
+                        "mediaId": "repair-phone"
+                      },
+                      "caption": "Phones"
+                    }
+                  },
+                  {
+                    "type": "GalleryImage",
+                    "props": {
+                      "id": "image-1",
+                      "image": {
+                        "mediaId": "repair-tablet"
+                      },
+                      "caption": "Tablets"
+                    }
+                  },
+                  {
+                    "type": "GalleryImage",
+                    "props": {
+                      "id": "image-2",
+                      "image": {
+                        "mediaId": "repair-laptop"
+                      },
+                      "caption": "Laptops"
+                    }
+                  },
+                  {
+                    "type": "GalleryImage",
+                    "props": {
+                      "id": "image-3",
+                      "image": {
+                        "mediaId": "repair-computer"
+                      },
+                      "caption": "Computers"
+                    }
+                  },
+                  {
+                    "type": "GalleryImage",
+                    "props": {
+                      "id": "image-4",
+                      "image": {
+                        "mediaId": "repair-controller"
+                      },
+                      "caption": "Games controllers"
+                    }
+                  },
+                  {
+                    "type": "GalleryImage",
+                    "props": {
+                      "id": "image-5",
+                      "image": {
+                        "mediaId": "repair-board"
+                      },
+                      "caption": "Circuit boards"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "CallToAction",
+              "props": {
+                "id": "fix-call-to-action",
+                "variant": "split",
+                "colors": "inverse",
+                "title": "Can't see yours?",
+                "text": "Ask us. If it isn't something we fix, we'll say so.",
+                "buttonLabel": "Ask us",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "repair-book",
+                  "newTab": false
+                }
+              }
+            }
+          ]
+        }
+      },
+      "repair-about": {
+        "id": "repair-about",
+        "kind": "page",
+        "slug": "about",
+        "title": "About us",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "TextImage",
+              "props": {
+                "id": "story",
+                "variant": "imageLeft",
+                "colors": "page",
+                "title": "Fix it before you replace it",
+                "text": "<p>Circuit Lab is a small repair shop run by two people who like finding out how things work, and why they've stopped.</p><p>We'd rather mend something than see it thrown away. We'll tell you what's wrong in plain English, and when a repair isn't worth it.</p>",
+                "image": {
+                  "mediaId": "repair-workbench"
+                }
+              }
+            },
+            {
+              "type": "Team",
+              "props": {
+                "id": "team",
+                "variant": "cards",
+                "colors": "page",
+                "title": "Who you'll meet",
+                "text": "<p>The two of us at the workbench.</p>",
+                "items": [
+                  {
+                    "type": "TeamMember",
+                    "props": {
+                      "id": "member-0",
+                      "name": "Sam",
+                      "role": "Phones and tablets",
+                      "text": "<p>Small screws, steady hands and a very bright lamp.</p>"
+                    }
+                  },
+                  {
+                    "type": "TeamMember",
+                    "props": {
+                      "id": "member-1",
+                      "name": "Asha",
+                      "role": "Computers and consoles",
+                      "text": "<p>Fans, drives, and anything that whirrs when it shouldn't.</p>"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "repair-book": {
+        "id": "repair-book",
+        "kind": "page",
+        "slug": "book-a-repair",
+        "title": "Book a repair",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "ContactDetails",
+              "props": {
+                "id": "contact-details",
+                "variant": "split",
+                "colors": "page",
+                "title": "Book a repair",
+                "text": "<p>Call, email or send the form below, or come in while we're open.</p>",
+                "showHours": true,
+                "showContact": true
+              }
+            },
+            {
+              "type": "ContactForm",
+              "props": {
+                "id": "contact-form",
+                "colors": "inverse",
+                "title": "Tell us what's wrong",
+                "text": "<p>Say which device it is, with the make and model if you know them, and what it's doing or not doing.</p>",
+                "askPhone": true,
+                "buttonLabel": "Send"
+              }
+            }
+          ]
+        }
+      },
+      "repair-not-found": {
+        "id": "repair-not-found",
+        "kind": "not-found",
+        "slug": "page-not-found",
+        "title": "Page not found",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": true
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Section",
+              "props": {
+                "id": "section-1",
+                "padding": {
+                  "top": "l",
+                  "bottom": "l"
+                },
+                "content": [
+                  {
+                    "type": "Heading",
+                    "props": {
+                      "id": "heading-1",
+                      "text": "Signal lost",
+                      "size": "large"
+                    }
+                  },
+                  {
+                    "type": "Text",
+                    "props": {
+                      "id": "text-1",
+                      "text": "<p>This page doesn't exist, or it has moved. Use the menu above to find what you're looking for.</p>"
+                    }
+                  }
+                ],
+                "contentWidth": "medium"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pageOrder": [
+      "repair-home",
+      "repair-prices",
+      "repair-fix",
+      "repair-about",
+      "repair-book",
+      "repair-not-found"
+    ],
+    "homePageId": "repair-home",
+    "media": {},
+    "code": {
+      "css": "",
+      "js": "",
+      "head": "",
+      "bodyEnd": ""
+    },
+    "menu": {
+      "follows": "pages",
+      "items": [
+        {
+          "id": "menu-home",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "repair-home"
+        },
+        {
+          "id": "menu-prices",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "repair-prices"
+        },
+        {
+          "id": "menu-fix",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "repair-fix"
+        },
+        {
+          "id": "menu-about",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "repair-about"
+        },
+        {
+          "id": "menu-book",
+          "hidden": true,
+          "kind": "page",
+          "pageId": "repair-book"
+        }
+      ]
+    },
+    "sharedSections": {},
+    "collections": {},
+    "components": {}
+  }
+}
