@@ -26,7 +26,7 @@ import { LONG_PAGE } from "../long-names.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import { askModelServer, assistantAsNew } from "../model-server.js";
 import { answerQuestion } from "../questions.js";
-import { failSaves, letSavesThrough, saveStatus } from "../save-status.js";
+import { failSaves, saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
 import { stubFileDialogs } from "../sites.js";
 import { ROUNDS, type Round } from "./rounds.js";
@@ -1294,14 +1294,16 @@ export const CASES: readonly FitCase[] = [
     },
   },
   // A failed save's "Not saved" and its message (#2447): main refuses the save with the failure whose
-  // message is longest, an older version's copy not kept (#1525). Its one change is an Undo of the
-  // Columns toolbar's Columns, which the cases after don't need. Measured as a menu is: nothing in
+  // message is longest, a read-only file (#2468). Its one change is an Undo of the Columns toolbar's
+  // Columns, which the cases after don't need. The app is started again after it, as nothing saves
+  // a read-only site until it's opened again. Measured as a menu is: nothing in
   // it takes the focus or scrolls.
   {
     name: "a failed save's message (#2447)",
     kind: "menu",
+    changesTheSite: true,
     open: async ({ app, page }) => {
-      await failSaves(app);
+      await failSaves(app, "read-only");
       await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
       await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
       await page
@@ -1310,9 +1312,6 @@ export const CASES: readonly FitCase[] = [
         .click();
       return shown(page.getByRole("dialog", { name: "Not saved", exact: true }));
     },
-    // Saves let through only once it's measured: a save before then (a blur's, say) would
-    // say "Saved" and take the popover with it.
-    after: ({ app }) => letSavesThrough(app),
   },
   // Last of all, as it turns Advanced mode on, which no case before expects: the popover a grip's
   // picker gives way to for a size in px (C4a, #1830), and its field's message. Measured as a menu

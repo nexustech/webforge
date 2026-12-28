@@ -1,7 +1,9 @@
 import { collectionById, collectionOf } from "./collections.js";
 import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { CollectionId, MediaId, PageId } from "./ids.js";
+import { isRecord } from "./is-record.js";
 import { linkValueSchema } from "./link.js";
+import { type ItemPlace, itemIds } from "./list-items.js";
 import { richTextFileLinks, richTextListLinks, richTextPageLinks } from "./rich-text-links.js";
 import { expandSharedCopies, isSharedCopy, nodeIdInShared } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
@@ -19,6 +21,8 @@ export type BrokenLink = {
   readonly on: ElementPlace | "menu";
   /** The element holding the link, or the menu item. */
   readonly nodeId: string;
+  /** The list's item it's in, for one in an item (#2942). */
+  readonly item?: LinkItem;
 } & (
   | {
       /** The page it points at. */
@@ -43,6 +47,12 @@ export type BrokenLink = {
       readonly collectionId: CollectionId;
     }
 );
+
+/** The item of an element's list a link is in (#2942), so twelve cards' links are told apart. */
+export type LinkItem = ItemPlace & {
+  /** Which of the links in the item's field this is, from 0. */
+  readonly nth: number;
+};
 
 /**
  * What a link points at in the site: a page (and section), a document in Media, or a collection's
@@ -86,6 +96,36 @@ function walkLinks(value: unknown, visit: (link: SiteTarget) => void): void {
   for (const item of Object.values(value)) walkLinks(item, visit);
 }
 
+/** Whether `value` is a list's item: a link value has no id, so one with an id needs no more asked. */
+const isItem = (value: unknown): value is Record<string, unknown> =>
+  isRecord(value) &&
+  !isNodeDoc(value) &&
+  (typeof value.id === "string" || !linkValueSchema.safeParse(value).success);
+
+/** {@link walkLinks} in the value of an element's field `list`, saying which item each link is in. */
+function walkFieldLinks(
+  list: string,
+  value: unknown,
+  visit: (link: SiteTarget, item?: LinkItem) => void,
+): void {
+  if (!Array.isArray(value)) {
+    walkLinks(value, visit);
+    return;
+  }
+  const idOf = itemIds();
+  for (const [index, each] of value.entries()) {
+    if (!isItem(each)) {
+      walkLinks(each, visit);
+      continue;
+    }
+    const id = idOf(each);
+    for (const [field, held] of Object.entries(each)) {
+      let nth = 0;
+      walkLinks(held, (link) => visit(link, { list, index, id, field, nth: nth++ }));
+    }
+  }
+}
+
 /** What {@link eachLink} leaves out. */
 type LinkOptions = { readonly skipHidden?: boolean; readonly notDrawn?: NotDrawn };
 
@@ -94,13 +134,19 @@ type LinkOptions = { readonly skipHidden?: boolean; readonly notDrawn?: NotDrawn
  * with where it is: the navigation menu's items (dropdowns included), then each element's links,
  * in {@link eachElement}'s order. An element's links are its own, not those of the elements in its
  * slots, which are visited as themselves. `at` tells an element's links apart: the field, and which
- * of the links in it, from 0 (`text#1`). `skipHidden` leaves out elements hidden in
- * Layers and menu items hidden in the menu, with those in a hidden dropdown, and `notDrawn` the
- * fields it says: none are exported.
+ * of the links in it, from 0 (`text#1`); one in a list's item says which `item` too. `skipHidden`
+ * leaves out elements hidden in Layers and menu items hidden in the menu, with those in a hidden
+ * dropdown, and `notDrawn` the fields it says: none are exported.
  */
 export function eachLink(
   site: SiteDoc,
-  visit: (on: BrokenLink["on"], nodeId: string, link: SiteTarget, at: string) => void,
+  visit: (
+    on: BrokenLink["on"],
+    nodeId: string,
+    link: SiteTarget,
+    at: string,
+    item?: LinkItem,
+  ) => void,
   { skipHidden = false, notDrawn }: LinkOptions = {},
 ): void {
   // The navigation menu's page and section items (F-ED-17), dropdowns included.
@@ -124,9 +170,9 @@ export function eachLink(
         if (name === "advanced") continue;
         let nth = 0;
         let off: boolean | undefined;
-        walkLinks(value, (link) => {
+        walkFieldLinks(name, value, (link, item) => {
           off ??= notDrawn?.(node, ancestors, name) ?? false;
-          if (!off) visit(on, node.props.id, link, `${name}#${nth++}`);
+          if (!off) visit(on, node.props.id, link, `${name}#${nth++}`, item);
         });
       }
     },
@@ -247,24 +293,25 @@ export function findBrokenLinks(
   const broken: BrokenLink[] = [];
   eachLink(
     site,
-    (on, id, link, at) => {
+    (on, nodeId, link, at, item) => {
+      const from = { on, nodeId, ...(item === undefined ? {} : { item }) };
       if (link.kind === "file") {
-        const item = Object.hasOwn(site.media, link.mediaId) ? site.media[link.mediaId] : undefined;
-        if (item?.kind !== "file") broken.push({ on, nodeId: id, mediaId: link.mediaId });
+        const file = Object.hasOwn(site.media, link.mediaId) ? site.media[link.mediaId] : undefined;
+        if (file?.kind !== "file") broken.push({ ...from, mediaId: link.mediaId });
       } else if (link.kind === "list") {
         // A Blog's own page (#940): there while the site has the Blog.
         if (collectionById(site, link.collectionId) === undefined) {
-          broken.push({ on, nodeId: id, collectionId: link.collectionId });
+          broken.push({ ...from, collectionId: link.collectionId });
         }
       } else if (site.pages[link.pageId] === undefined) {
-        broken.push({ on, nodeId: id, pageId: link.pageId });
+        broken.push({ ...from, pageId: link.pageId });
       } else if (link.anchor !== undefined) {
         const { pageId, anchor } = link;
         const target = anchorAt(pageId, anchor);
-        if (target === undefined) broken.push({ on, nodeId: id, pageId, anchor });
+        if (target === undefined) broken.push({ ...from, pageId, anchor });
         else if (target !== "shown" && !target.hidden) {
           const leftOut = { on: target.on, nodeId: target.nodeId };
-          broken.push({ on, nodeId: id, pageId, anchor, leftOut, at });
+          broken.push({ ...from, pageId, anchor, leftOut, at });
         }
       }
     },
@@ -281,6 +328,8 @@ export type UnpublishedLink = {
   readonly nodeId: string;
   /** Which of its links it is, as {@link eachLink} tells them apart: an element may have two alike. */
   readonly at: string;
+  /** The list's item it's in, for one in an item (#2942). */
+  readonly item?: LinkItem;
   readonly pageId: PageId;
   readonly anchor: string;
   /** The element to publish again: the outermost set to Don't publish that holds the anchor. */
@@ -302,14 +351,15 @@ export function findUnpublishedLinks(
   const found: UnpublishedLink[] = [];
   eachLink(
     site,
-    (on, nodeId, link, at) => {
+    (on, nodeId, link, at, item) => {
       if (link.kind !== "page" || link.anchor === undefined) return;
       if (site.pages[link.pageId] === undefined) return;
       const { pageId, anchor } = link;
       const target = anchorAt(pageId, anchor);
       if (target === undefined || target === "shown" || !target.hidden) return;
       const hidden = { on: target.on, nodeId: target.nodeId };
-      found.push({ on, nodeId, at, pageId, anchor, hidden });
+      const within = item === undefined ? {} : { item };
+      found.push({ on, nodeId, at, ...within, pageId, anchor, hidden });
     },
     { skipHidden: true, ...(notDrawn === undefined ? {} : { notDrawn }) },
   );

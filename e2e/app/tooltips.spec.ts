@@ -87,7 +87,7 @@ for (const { name, ...size } of [
     const { left, leftStrip } = editor(page);
 
     // A failed save, its message read and closed with Escape: the button has the keyboard's focus.
-    await failSaves(app);
+    await failSaves(app, "read-only");
     if (await leftStrip.isVisible()) await leftStrip.getByRole("button", { name: "Add" }).click();
     await editor(page).addFromPanel("Sections", "Hero");
     await expect(saveStatus(page)).toHaveAttribute("data-status", "error");
@@ -113,7 +113,7 @@ for (const { name, ...size } of [
     // from it, as a tooltip stays while the pointer goes towards it. What's there may show its own.
     await page.mouse.move(60, inner.height - 60);
     await page.mouse.move(40, inner.height - 40);
-    await expect(tooltip().filter({ hasText: /^Not saved/ })).toHaveCount(0);
+    await expect(tooltip().filter({ hasText: /^Your changes aren't being saved/ })).toHaveCount(0);
 
     // One click where the tooltip was opens the tab under it: by its place, as Playwright's own
     // click waits for whatever covers a control to go.

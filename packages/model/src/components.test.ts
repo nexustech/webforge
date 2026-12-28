@@ -4,11 +4,13 @@ import v26Site from "../test/fixtures/v26/site.json" with { type: "json" };
 import {
   COMPONENT_SOURCE_MAX,
   componentsDocSchema,
+  gonePictures,
   isStoredComponentType,
   isUnkeptDraft,
   storableComponent,
   storedComponentSchema,
   storedComponentType,
+  withoutGonePictures,
 } from "./components.js";
 import { RESERVED_NODE_PROPS } from "./documents.js";
 import type { ComponentId } from "./ids.js";
@@ -357,6 +359,8 @@ const SHAPES: Readonly<Record<number, string>> = {
   27: "452cb9826104d0d8",
   // Two layouts of Testimonials (#1597, #1601): the components part is as it was.
   28: "452cb9826104d0d8",
+  // A list's items may have pictures, links and rich text (#2942).
+  29: "62d0947f25d8a0ad",
 };
 
 /** A short hash of `text` (FNV-1a, 32 bits, twice over): enough to tell two shapes apart. */
@@ -378,6 +382,79 @@ describe("the components part's shape", () => {
       shape,
       `The components part's shape (fieldDataSchema's included) changed: that's a new SITE_FORMAT_VERSION, with its migration, and an entry for it in SHAPES. It was ${SHAPES[SITE_FORMAT_VERSION] ?? "none"}.`,
     ).toBe(SHAPES[SITE_FORMAT_VERSION]);
+  });
+});
+
+const TEAM = {
+  photo: { kind: "media" },
+  members: {
+    kind: "list",
+    fields: { name: { kind: "text" }, photo: { kind: "media" }, badge: { kind: "media" } },
+  },
+} as const;
+
+describe("pictures gone from Media (C5, #2163, #2942)", () => {
+  const hasPicture = (id: string) => id === "here";
+  const here = { mediaId: "here" };
+  const gone = { mediaId: "gone" };
+
+  it("finds those of the element and of its lists' items, one picture for each", () => {
+    const members = [
+      { id: "a", photo: here, badge: gone },
+      { id: "b", photo: gone },
+      { id: "b", photo: { mediaId: "lost" } },
+      { id: "c", name: gone },
+    ];
+    expect(gonePictures(TEAM, { photo: gone, members }, hasPicture)).toEqual([
+      { field: "photo", mediaId: "gone" },
+      { field: "members", mediaId: "gone" },
+      { field: "members", mediaId: "gone" },
+      { field: "members", mediaId: "lost" },
+    ]);
+  });
+
+  it("takes out only the pictures, and keeps the items", () => {
+    const kept = { id: "a", name: "Rosa", photo: here };
+    const members = [kept, { id: "b", name: "Tom", photo: gone, badge: here }];
+    const without = withoutGonePictures(TEAM, { photo: here, members }, hasPicture);
+    expect(without).toEqual({
+      photo: here,
+      members: [kept, { id: "b", name: "Tom", photo: undefined, badge: here }],
+    });
+    expect(without.members[0]).toBe(kept);
+    expect(members[1]?.photo).toBe(gone);
+  });
+
+  it("gives back the same values when none is gone", () => {
+    const props = { photo: here, members: [{ id: "a", photo: here }, null] };
+    expect(withoutGonePictures(TEAM, props, hasPicture)).toBe(props);
+  });
+});
+
+describe("a list's items' kinds of field (#2942)", () => {
+  const listOf = (field: Record<string, unknown>) => ({
+    rows: { kind: "list", label: "Rows", itemLabel: "Row", fields: { one: field }, defaults: {} },
+  });
+
+  it("are a picture, a link and rich text too, with none of the options they have elsewhere", () => {
+    for (const kind of ["media", "link", "richtext"]) {
+      const field = { kind, label: "One" };
+      expect(refusals(withChanges({}, { fields: listOf(field), defaults: {} })), kind).toEqual([]);
+      for (const option of [{ itemBindable: true }, { inline: true }, { button: "title" }]) {
+        const odd = { ...field, ...option };
+        expect(
+          refusals(withChanges({}, { fields: listOf(odd), defaults: {} })),
+          `${kind} ${JSON.stringify(option)}`,
+        ).toHaveLength(1);
+      }
+    }
+  });
+
+  it("are still no list, slot, code or icon", () => {
+    for (const kind of ["list", "slot", "code", "icon", "box", "pages"]) {
+      const fields = listOf({ kind, label: "One" });
+      expect(refusals(withChanges({}, { fields, defaults: {} })), kind).not.toEqual([]);
+    }
   });
 });
 

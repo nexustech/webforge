@@ -37,8 +37,8 @@ import {
   itemKind,
   kindIn,
   quotedName,
-  sanitizeStoredRichText,
   secondOfOne,
+  withCleanText,
 } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
@@ -180,12 +180,10 @@ export function storedValues(
   const wrong = checkedValues(component, values);
   if (wrong !== undefined) return wrong;
   const stored = Object.fromEntries(
-    Object.entries(values).map(([name, value]) => [
-      name,
-      component.fields[name]?.kind === "richtext" && typeof value === "string"
-        ? sanitizeStoredRichText(value)
-        : value,
-    ]),
+    Object.entries(values).map(([name, value]) => {
+      const field = kindIn(component.fields, name);
+      return [name, field === undefined ? value : withCleanText(field, value)];
+    }),
   );
   const missing =
     missingReference(site, stored) ??

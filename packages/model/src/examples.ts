@@ -59,6 +59,10 @@ const itemWithId = (list: unknown, id: string): Record<string, unknown> | undefi
     ? (list.find((item: unknown) => itemId(item) === id) as Record<string, unknown> | undefined)
     : undefined;
 
+/** The mark's name for field `field` of the item with id `id` in the list `list` (`items.k3f.text`). */
+export const itemExampleKey = (list: string, id: string, field: string): string =>
+  [list, id, field].join(".");
+
 /**
  * The mark's name for `field` of the node with `props`, a field named as Site Check names it: a
  * field's own name, or a list item's path by its place (`items.2.text`), which becomes the item's
@@ -69,7 +73,7 @@ export function exampleKey(props: Readonly<Record<string, unknown>>, field: stri
   if (list === undefined || index === undefined || rest.length === 0) return field;
   const items = props[list];
   const id = Array.isArray(items) ? itemId(items[Number(index)]) : undefined;
-  return id === undefined ? field : [list, id, ...rest].join(".");
+  return id === undefined ? field : itemExampleKey(list, id, rest.join("."));
 }
 
 /**

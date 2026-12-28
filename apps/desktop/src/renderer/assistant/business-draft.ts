@@ -5,6 +5,7 @@ import {
   factKeysIn,
   findNode,
   isChildList,
+  itemExampleKey,
   languageTagSchema,
   markExamples,
   markTestimonial,
@@ -155,7 +156,7 @@ export type BusinessDraft = {
 
 /** The mark's name for `text`'s field: its own, or its list item's by the item's id. */
 const markOf = (text: TextFieldRef) =>
-  text.item === undefined ? text.field : `${text.field}.${text.item.id}.${text.item.field}`;
+  text.item === undefined ? text.field : itemExampleKey(text.field, text.item.id, text.item.field);
 
 /**
  * Whether the drafted text `index`, kept as drafted, holds an example (#1228, WN-3): the model

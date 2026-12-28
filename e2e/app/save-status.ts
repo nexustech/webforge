@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { WebforgeApp } from "./launch.js";
-import { answerInMain, mainAnswersAgain } from "./main-answers.js";
+import { answerInMain } from "./main-answers.js";
 
 /**
  * How long autosave waits after the last change before it saves: `IDLE_MS` in
@@ -41,15 +41,23 @@ export async function pressSave(app: WebforgeApp): Promise<void> {
 /** The channel a save goes through (`project.commit` in shared/ipc/project.ts). */
 const COMMIT = "project:commit";
 
-/** Main's answer to a save on a disk that can't keep an older version's copy (#1525). */
-const REFUSED = { answer: { status: "failed", reason: "no-copy" } } as const;
+/**
+ * Main's answer to a save it refuses: on a disk that can't keep an older version's copy (#1525),
+ * which autosave tries again, or as the site is read-only, after which it saves nothing until the
+ * site is opened again (#2468).
+ */
+const refused = (reason: "no-copy" | "read-only") =>
+  ({ answer: { status: "failed", reason } }) as const;
 
 /**
  * Has main refuse every save until the function it returns lets saves through again: for a failed
- * save's "Not saved" (#2447).
+ * save's "Not saved" (#2447). With `read-only`, letting them through saves nothing: open the site again.
  */
-export function failSaves(app: WebforgeApp): Promise<() => Promise<void>> {
-  return answerInMain(app, COMMIT, REFUSED);
+export function failSaves(
+  app: WebforgeApp,
+  reason: "no-copy" | "read-only" = "no-copy",
+): Promise<() => Promise<void>> {
+  return answerInMain(app, COMMIT, refused(reason));
 }
 
 /**
@@ -60,10 +68,5 @@ export function holdSaves(
   app: WebforgeApp,
   { thenRefused = false } = {},
 ): Promise<() => Promise<void>> {
-  return answerInMain(app, COMMIT, { held: true, ...(thenRefused ? REFUSED : {}) });
-}
-
-/** Lets saves through again after {@link failSaves}. */
-export function letSavesThrough(app: WebforgeApp): Promise<void> {
-  return mainAnswersAgain(app, COMMIT);
+  return answerInMain(app, COMMIT, { held: true, ...(thenRefused ? refused("no-copy") : {}) });
 }

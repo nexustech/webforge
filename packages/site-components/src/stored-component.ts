@@ -1,7 +1,8 @@
-import type { NodeDoc, OwnDrawing, SnapshotComponent } from "@webforge/model";
+import { type NodeDoc, type OwnDrawing, PICTURES, type SnapshotComponent } from "@webforge/model";
 import type { ComponentDef, ComponentLibrary } from "./component-def.js";
 import { kindIn } from "./component-facts.js";
 import { withComponents } from "./define.js";
+import { drawnFieldValues } from "./drawn-values.js";
 import { spareHeightClasses } from "./frame.js";
 import { nothingShownBy } from "./own-cleaned.js";
 import { filledDrawing, ownDrawingElement } from "./own-drawing.js";
@@ -37,8 +38,8 @@ function storedComponentDef(component: SnapshotComponent, drawings?: DrawingsOf)
         drawingOf === undefined ? context : { ...context, drawing: () => drawingOf(values) };
       // Each picture is asked for, whether it's drawn or not: a build names one gone from Media,
       // which the component was told isn't chosen.
-      for (const [name, { kind }] of Object.entries(data.fields)) {
-        const placed = kind === "media" ? placedImage(values[name]) : undefined;
+      for (const { value } of drawnFieldValues(data, values, PICTURES)) {
+        const placed = placedImage(value);
         if (placed !== undefined) context.image(placed.mediaId);
       }
       const spare = context.spareHeight?.section === id ? context.spareHeight : undefined;
