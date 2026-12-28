@@ -3,7 +3,7 @@
   "category": "trades",
   "example": false,
   "site": {
-    "formatVersion": 28,
+    "formatVersion": 29,
     "settings": {
       "general": {
         "name": "Circuit Lab Repairs",
