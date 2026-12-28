@@ -15,6 +15,7 @@ import {
   type ComponentLibrary,
   componentLabel,
   EDITOR_RENDER_CONTEXT,
+  footerColumnsOf,
   joinedHeaderOf,
   pageHeadings,
   type RenderContext,
@@ -62,12 +63,14 @@ import {
   RICH_TEXT_FLUSH_TIMEOUT_MS,
   toPuckData,
 } from "./engine-support.js";
+import { heldByTyping } from "./held-by-typing.js";
 import { runHistoryHandlers } from "./history-handlers.js";
 import { hidePuckLayout } from "./layout-styles.js";
 import { showDropMark, showOutlineChip } from "./marks.js";
 import { oncePerTurn } from "./once-per-turn.js";
 import type { SlotsOf } from "./page-actions.js";
 import { pageFootOf } from "./page-foot.js";
+import { COMPONENT, componentSelector } from "./puck-dom.js";
 import { createPuckOverrides } from "./puck-overrides.js";
 import { type CanvasParts, splitRenderContext, withParts } from "./render-context-sources.js";
 import { createRenderContextStore } from "./render-context-store.js";
@@ -240,11 +243,15 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       followPageHeading();
       followJoinedHeader();
       followPageFoot();
+      followFooterColumns();
     },
   });
 
-  /** The canvas document whose text being typed in holds back a new main heading, if any. */
-  let headingHeldBy: Document | null = null;
+  /** Whether any text being typed in holds back a new main heading (see `followPageHeading`). */
+  const headingHeld = heldByTyping(
+    () => canvasDocument(),
+    () => followPageHeading(),
+  );
   /**
    * Finds again the section whose title is the page's main heading (#1173), as `renderPage` does
    * for the export, once the docs have stopped changing for this turn, never while Puck reports an
@@ -267,20 +274,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         ? { promoted: undefined }
         : pageHeadings([page.composed().content], (type) => components[type], parts.drawing);
     if (parts.pageHeading === promoted) return;
-    const doc = canvasDocument();
-    const typing = doc?.activeElement as HTMLElement | null | undefined;
-    if (doc?.hasFocus() === true && typing?.isContentEditable === true) {
-      if (headingHeldBy !== doc) {
-        headingHeldBy = doc;
-        // After the focus has moved, which may be into other text.
-        const release = () => {
-          headingHeldBy = null;
-          setTimeout(followPageHeading, 0);
-        };
-        doc.addEventListener("focusout", release, { once: true });
-      }
-      return;
-    }
+    if (headingHeld()) return;
     changeContext({ parts: withParts(parts, { pageHeading: promoted }) });
   });
 
@@ -307,6 +301,35 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
   const followPageFoot = oncePerTurn(() => {
     if (library === null) return;
     frame.setPageFootCss(pageFootOf(page.composed().content, page.docs().layout, library, parts));
+  });
+
+  /**
+   * Whether the Footer's own text is being typed in, which its other form would mount again. Not
+   * text in one of its columns: those stay as they are, and an Undo may take that text away with
+   * the focus in it.
+   */
+  const footerTextHeld = heldByTyping(
+    () => canvasDocument(),
+    () => followFooterColumns(),
+    (text) => {
+      const footer = page.docs().layout.footer.find(({ type }) => type === "Footer");
+      return (
+        footer !== undefined &&
+        text.closest(COMPONENT)?.matches(componentSelector(footer.props.id)) === true
+      );
+    },
+  );
+  /**
+   * Finds again whether the Footer's columns show anything (#2983), as the Footer does for itself
+   * in the export, once the docs, the library or the menu have changed for this turn (its Menu
+   * links show nothing on a site with no menu). Only when that changes is the Footer drawn again.
+   */
+  const followFooterColumns: () => void = oncePerTurn(() => {
+    if (library === null) return;
+    const { footer } = page.docs().layout;
+    const footerColumns = footerColumnsOf(footer, library, renderContext.get());
+    if (parts.footerColumns === footerColumns || footerTextHeld()) return;
+    changeContext({ parts: withParts(parts, { footerColumns }) });
   });
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */
@@ -444,6 +467,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       followPageHeading();
       followJoinedHeader();
       followPageFoot();
+      followFooterColumns();
       const editorWindow = el.ownerDocument.defaultView;
       stopEditorListeners =
         editorWindow === null
@@ -516,10 +540,12 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
       changeContext({ parts: withParts(parts, { image, emptyImage }) });
     },
 
-    setNavigation: (navigation, pageLinks) =>
+    setNavigation(navigation, pageLinks) {
       changeContext({
         parts: { ...parts, navigation, ...(pageLinks === undefined ? {} : { pageLinks }) },
-      }),
+      });
+      followFooterColumns();
+    },
 
     setLinkPicker: richText.setLinkPicker,
     setTextRewriter: richText.setTextRewriter,
@@ -601,6 +627,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         followPageHeading();
         followJoinedHeader();
         followPageFoot();
+        followFooterColumns();
         const doc = canvasDocument() ?? null;
         const typingIn = focusedRichTextId(doc);
         preserveCaret(doc);

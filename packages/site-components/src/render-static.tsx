@@ -305,6 +305,7 @@ export function pageContexts(
   const {
     joinedHeader: _was,
     belowHeader: _below,
+    footerColumns: _columns,
     spareHeight: _spare,
     ...shown
   } = withPageHeading(regions, library, context);

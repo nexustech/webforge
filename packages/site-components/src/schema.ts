@@ -557,6 +557,13 @@ export type RenderContext = SiteBindings & {
    */
   readonly belowHeader?: string;
   /**
+   * Whether a build shows any of the Footer's columns (#2983), as `footerColumnsOf` finds it. Only
+   * the canvas sets it, where the Footer is given its columns as a place to drop into: with `none`
+   * its text and links are laid out as on the site, under that place. A build leaves it out, and
+   * the Footer looks in its columns itself.
+   */
+  readonly footerColumns?: "shown" | "none";
+  /**
    * The section that takes the height left over where the page is shorter than the window (#2809),
    * set as {@link joinedHeader} is. Left out where the page ends in its own colour, or can't move
    * it.

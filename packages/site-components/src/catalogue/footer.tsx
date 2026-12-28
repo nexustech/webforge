@@ -4,10 +4,11 @@ import { isChildList, type NodeDoc } from "@webforge/model";
 import type { ReactNode } from "react";
 import { boundText } from "../bindings.js";
 import { FooterColumnContext } from "../column-form.js";
-import type { ComponentDef } from "../component-def.js";
+import type { ComponentDef, ComponentLibrary } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { CONTENT_WIDTH_FIELD, type ContentWidth, contentWidthClass } from "../frame.js";
 import { FOOTER_COLUMN } from "../hidden-fields.js";
+import { leftOutBy } from "../left-out.js";
 import type { NavItem, NavLink, RenderContext } from "../schema.js";
 import { NavAnchor } from "./header-navigation.js";
 
@@ -136,6 +137,37 @@ const holdsShown = (slot: unknown, context: RenderContext): boolean =>
         (node.type !== "MenuLinks" || menuLinksOf(node.props, context).length > 0),
     ));
 
+/** Whether one of the Footer's `columns`, as stored, is shown and has something shown in it. */
+const columnsShow = (columns: unknown, context: RenderContext): boolean =>
+  isChildList(columns) &&
+  columns.some(
+    (column) => column.props.hidden !== true && holdsShown(column.props.content, context),
+  );
+
+/**
+ * `RenderContext.footerColumns` for the page's Footer region, `footer`: whether a build shows any
+ * of the Footer's columns, by the rule its own render has, passing over what the build leaves out
+ * ({@link leftOutBy}). Undefined without a Footer. The canvas alone asks (#2983): there the Footer
+ * is given its columns as a place to drop into, not what they hold.
+ */
+export function footerColumnsOf(
+  footer: readonly NodeDoc[],
+  library: ComponentLibrary,
+  context: RenderContext,
+): RenderContext["footerColumns"] {
+  const node = footer.find(({ type }) => type === "Footer");
+  if (node === undefined) return undefined;
+  const built = (list: unknown) =>
+    isChildList(list)
+      ? list.filter((node) => leftOutBy(library.components, node) === undefined)
+      : [];
+  const drawn = built(node.props.columns).map((column) => ({
+    ...column,
+    props: { ...column.props, content: built(column.props.content) },
+  }));
+  return columnsShow(drawn, context) ? "shown" : "none";
+}
+
 /**
  * Whether element `id` among `nodes` is in a Footer column (5.39), where a section draws its
  * column form: Advanced mode's CSS tab draws it so too, as the export writes it.
@@ -168,8 +200,10 @@ const footerColumn = defineComponent({
   defaults: { content: [] },
   render: ({ values, slots, context }) => {
     // The export leaves out a column with nothing shown in it, so it takes no room beside the
-    // others. On the canvas the slot is a component, there to drop into.
-    if (!holdsShown((values as Readonly<Record<string, unknown>>).content, context)) return null;
+    // others. On the canvas the slot is a component, there to drop into; so is it where the canvas's
+    // classes are collected, which has `footerColumns` as the canvas does.
+    const { content } = values as Readonly<Record<string, unknown>>;
+    if (!holdsShown(content, context) && context.footerColumns === undefined) return null;
     const Content = slots.content;
     return (
       <div className="site-footer-column min-w-0">
@@ -185,7 +219,7 @@ const footerColumn = defineComponent({
  * The shared Footer (C5), in one of two layouts (2.6), centred or to the sides. Its columns hold
  * elements (HF-4, 5.39), side by side on wider screens and one under another on phones; its text,
  * its own small links (HF-5) and Cookie settings are its bottom line, under them over a rule.
- * Without columns, it draws as it did before them.
+ * Without columns, it draws as it did before them; on the canvas, under the place to add them.
  */
 const footer = defineComponent({
   label: t("layout.footer"),
@@ -249,71 +283,67 @@ const footer = defineComponent({
           ))}
         </nav>
       );
+    const centred = values.variant === "centred";
+    // Without columns, as it was before them: its text, links and Cookie settings side by side,
+    // centred, or to one side.
+    const plainGrid = centred ? "footer footer-center" : "footer sm:footer-horizontal";
+    const plain = centred ? (
+      <>
+        {text}
+        {links}
+        {cookies}
+      </>
+    ) : (
+      <aside>
+        {text}
+        {links}
+        {cookies}
+      </aside>
+    );
     // The export leaves out the grid of a Footer with nothing shown in its columns, so a Footer of
     // its text alone is drawn as it was before columns. On the canvas the slot is a component,
-    // there to show what it holds.
+    // there to drop into, so the grid stays, and `footerColumns` says whether it shows anything.
     const stored: unknown = (values as Readonly<Record<string, unknown>>).columns;
+    const { footerColumns } = context;
     const shown =
-      typeof stored === "function" ||
-      (isChildList(stored) &&
-        stored.some(
-          (column) => column.props.hidden !== true && holdsShown(column.props.content, context),
-        ));
+      footerColumns === undefined
+        ? typeof stored === "function" || columnsShow(stored, context)
+        : footerColumns === "shown";
+    if (!shown && footerColumns === undefined) return frame(plainGrid, plain);
     const Columns = slots.columns;
     // Centred, its columns' tops line up, as in the Columns layout: daisyUI's footer-center would
     // centre each column down the height of the tallest (#1368).
-    const columns = shown ? (
+    const columns = (
       <Columns
-        className={`site-footer-columns grid w-full gap-8 sm:grid-flow-col sm:auto-cols-fr${values.variant === "centred" ? " items-start" : ""}`}
+        className={`site-footer-columns grid w-full gap-8 sm:grid-flow-col sm:auto-cols-fr${centred ? " items-start" : ""}`}
       />
-    ) : null;
-    if (values.variant === "centred") {
-      // Without columns, as it was before them: its text, links and Cookie settings side by side,
-      // centred.
-      if (columns === null) {
-        return frame(
-          "footer footer-center",
-          <>
-            {text}
-            {links}
-            {cookies}
-          </>,
+    );
+    /** What goes under the columns: nothing, where the Footer has only them. */
+    const under = () => {
+      if (text === null && links === null && cookies === null) return null;
+      // Nothing in them yet, on the canvas: what the site draws, whole, in a box of its own, as
+      // daisyUI lays out a footer's children as grids themselves (#2983).
+      if (!shown) {
+        return (
+          <div className="w-full">
+            <div className={plainGrid}>{plain}</div>
+          </div>
         );
       }
-      // With them, its bottom line under them (#1368, HF-5): its text, links and Cookie settings
-      // side by side over a rule, wrapping on a phone. daisyUI's footer-center lays its children
-      // out in a row, so the Footer flows by rows.
-      const line =
-        text === null && links === null && cookies === null ? null : (
+      // Its bottom line (#1368, HF-5), over a rule: its text, links and Cookie settings side by
+      // side, wrapping on a phone.
+      if (centred) {
+        return (
           <div className="site-footer-line flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1 border-base-content/15 border-t pt-6">
             {text}
             {links}
             {cookies}
           </div>
         );
-      return frame(
-        "footer footer-center grid-flow-row",
-        <>
-          {columns}
-          {line}
-        </>,
-      );
-    }
-    // Without columns, as it was before them: its text, links and Cookie settings to one side.
-    if (columns === null) {
-      return frame(
-        "footer sm:footer-horizontal",
-        <aside>
-          {text}
-          {links}
-          {cookies}
-        </aside>,
-      );
-    }
-    // With them, its bottom line under them (HF-5): the © line where it belongs, not a narrow
-    // first column beside the logo; its links and Cookie settings at the other end, over a rule.
-    const line =
-      text === null && links === null && cookies === null ? null : (
+      }
+      // The © line where it belongs, not a narrow first column beside the logo; its links and
+      // Cookie settings at the other end.
+      return (
         <div className="site-footer-line flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 border-base-content/15 border-t pt-6">
           {text}
           {links === null && cookies === null ? null : (
@@ -324,11 +354,15 @@ const footer = defineComponent({
           )}
         </div>
       );
+    };
+    // The columns first either way, so on the canvas they stay the same element, drops and all, as
+    // the first thing goes into them. daisyUI's footer-center lays its children out in a row, so
+    // a centred Footer flows by rows.
     return frame(
-      "footer",
+      centred ? "footer footer-center grid-flow-row" : "footer",
       <>
         {columns}
-        {line}
+        {under()}
       </>,
     );
   },
