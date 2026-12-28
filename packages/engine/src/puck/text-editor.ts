@@ -78,22 +78,28 @@ export type TextEditor = {
 
 /**
  * Refuses a change that would make the text longer than `max` as `lengthOf` has it, whole: a long
- * paste is never cut short in silence. One already longer can still be made shorter.
+ * paste is never cut short in silence. One already longer can still be made shorter than the site
+ * has it (`keptLength`), which can be less than the editor writes for the same text.
  */
-function lengthLimit(max: number, lengthOf: (doc: Node) => number, onRefused: () => void) {
+function lengthLimit(
+  max: number,
+  lengthOf: (doc: Node) => number,
+  keptLength: () => number,
+  onRefused: () => void,
+) {
   return Extension.create({
     name: "webforgeLengthLimit",
     addProseMirrorPlugins() {
       return [
         new Plugin({
           key: new PluginKey("webforgeLengthLimit"),
-          filterTransaction: (transaction, state) => {
+          filterTransaction: (transaction) => {
             // Text put in by `setText` is the site's, not a change to refuse.
             if (!transaction.docChanged || transaction.getMeta("preventUpdate") === true) {
               return true;
             }
             const length = lengthOf(transaction.doc);
-            if (length <= max || length < lengthOf(state.doc)) return true;
+            if (length <= max || length < keptLength()) return true;
             onRefused();
             return false;
           },
@@ -130,11 +136,16 @@ export function createTextEditor({
       ThemeColor,
       MarkdownPaste,
       createTextKeys({ pickLink: () => pickLink }),
-      lengthLimit(maxLength, lengthOf, () => {
-        refused = true;
-        // After the change it's asked about: a listener reads the editor.
-        queueMicrotask(tell);
-      }),
+      lengthLimit(
+        maxLength,
+        lengthOf,
+        () => known.length,
+        () => {
+          refused = true;
+          // After the change it's asked about: a listener reads the editor.
+          queueMicrotask(tell);
+        },
+      ),
     ],
     content: text,
     // As the canvas's editor reads it.

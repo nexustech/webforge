@@ -51,6 +51,17 @@ const panelTakes = (field: FieldDef, value: unknown) =>
   acceptsFieldValue(field, value, { responsive: false }) &&
   (field.kind !== "icon" || value === undefined || isIconName(value));
 
+/**
+ * Whether `value` is a rich text longer than a site takes, but no longer than `stored`, the one the
+ * site has: that one shortened, which its editor allows (`lengthLimit`, #2853), or as it is, with
+ * the anchor of a section it's about to link to.
+ */
+const shortensRichText = (field: FieldDef, value: unknown, stored: unknown) =>
+  field.kind === "richtext" &&
+  typeof value === "string" &&
+  typeof stored === "string" &&
+  (value === stored || value.length < stored.length);
+
 /** What the Edit panel does to the document, which {@link createEditPanelController} makes. */
 export type EditPanelController = {
   /**
@@ -288,7 +299,8 @@ export function createEditPanelController(
     // Rich text can bring the anchor of a section it's about to link to, for the same step (#2853).
     const { text: value, anchor } =
       field.kind === "richtext" ? richTextChange(reported) : { text: reported };
-    if (!panelTakes(field, value)) {
+    const stored = live.storedOr(name, live.node.props[name]);
+    if (!panelTakes(field, value) && !shortensRichText(field, value, stored)) {
       return;
     }
     const next = (stored: unknown) =>
@@ -341,11 +353,10 @@ export function createEditPanelController(
       component,
     );
     const recipe = withPartners(where, name, value, at, live.recipe(name, next));
-    const codeBefore = live.storedOr(name, live.node.props[name]);
     session.edit(
       text ? "text" : "props",
       // Named by what changed: "Changed Image alt text", not "Changed Image image" (#1370).
-      live.labelOf(name, field, at, false, { from: codeBefore, to: value }),
+      live.labelOf(name, field, at, false, { from: stored, to: value }),
       (draft) => {
         recipe(draft);
         if (overlay !== undefined) live.write(draft, "overlay", () => overlay);
@@ -355,7 +366,7 @@ export function createEditPanelController(
     );
     // Code the owner writes in a Custom Code element is theirs (#649).
     if (field.kind === "code" && typeof value === "string") {
-      session.codeWritten(typeof codeBefore === "string" ? codeBefore : "", value);
+      session.codeWritten(typeof stored === "string" ? stored : "", value);
     }
     if (typed) {
       open = {

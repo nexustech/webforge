@@ -76,7 +76,7 @@ test("is typed, formatted and linked in the Edit panel, one step a visit, and is
   await right.getByRole("button", { name: "Bold" }).click();
   await expect(canvas.locator("strong", { hasText: "Baked here every day" })).toBeVisible();
 
-  await right.getByRole("button", { name: "Link…" }).click();
+  await right.getByRole("button", { name: "Link…", exact: true }).click();
   const dialog = again.getByRole("dialog", { name: "Link" });
   await dialog.getByRole("radio", { name: "Web address" }).click();
   await dialog.getByRole("textbox", { name: "Web address" }).fill("example.com");

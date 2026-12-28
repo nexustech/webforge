@@ -391,6 +391,31 @@ describe("rich text in a site's own component (#2853)", () => {
     expect(props("card")?.blurb).toBe("<p>Bread</p>");
   });
 
+  it("takes one over the limit shortened, or as it is with an anchor, but no longer (#3043)", () => {
+    const { site, session, controller, props, labels } = card();
+    const long = (letters: number) => `<p>${"a".repeat(MAX_TEXT_LENGTH + letters)}</p>`;
+    session.edit("props", "Imported", (draft) => {
+      const node = draft.pages[draft.homePageId]?.doc.content.find(
+        ({ props: { id } }) => id === "card",
+      );
+      if (node !== undefined) Object.assign(node.props, { title: long(50), blurb: long(50) });
+    });
+    controller.change("blurb", long(51));
+    expect(props("card")?.blurb).toBe(long(50));
+    // Plain text, and a group's paste, keep to the limit.
+    controller.change("title", long(49));
+    controller.paste({ title: long(49), blurb: long(49) }, "Text");
+    expect(props("card")).toMatchObject({ title: long(50), blurb: long(50) });
+    expect(labels()).toEqual(["Imported"]);
+
+    const anchor = { pageId: site.homePageId, nodeId: "times", anchorId: "opening-times" };
+    controller.change("blurb", { text: long(50), anchor });
+    expect(props("times")?.advanced).toEqual({ anchorId: "opening-times" });
+    controller.change("blurb", long(49));
+    expect(props("card")?.blurb).toBe(long(49));
+    expect(labels()).toHaveLength(2);
+  });
+
   it("refuses a text longer than a site keeps, and one that isn't text", () => {
     const { controller, props, labels } = card();
     controller.change("blurb", `<p>${"a".repeat(MAX_TEXT_LENGTH)}</p>`);

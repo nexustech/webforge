@@ -71,6 +71,10 @@ describe("createTextEditor (#2853)", () => {
     const kept = sent.at(-1) ?? "";
     expect(kept).toContain("<strong>bread</strong>");
     expect(kept).not.toMatch(/<h2|<table|style=|javascript/);
+
+    tiptap.commands.setContent("<p></p>");
+    paste(tiptap, "Open **daily**\n\n- Bread");
+    expect(sent.at(-1)).toBe("<p>Open <strong>daily</strong></p><ul><li><p>Bread</p></li></ul>");
   });
 
   it("sends nothing as it opens, though it would write the text differently itself", () => {
@@ -93,6 +97,13 @@ describe("createTextEditor (#2853)", () => {
     editor.setText("");
     expect(tiptap.getHTML()).toBe("<p></p>");
     expect(sent).toEqual([]);
+  });
+
+  it("keeps every space of a text, as the canvas does", () => {
+    const { editor, tiptap } = editing("<p>Mon  9–5</p>");
+    expect(tiptap.getHTML()).toBe("<p>Mon  9–5</p>");
+    editor.setText("<p>Tue  9–5</p>");
+    expect(tiptap.getHTML()).toBe("<p>Tue  9–5</p>");
   });
 
   it("leaves the text alone when it's given back what it sent", () => {
@@ -194,6 +205,14 @@ describe("createTextEditor (#2853)", () => {
     expect(tiptap.getHTML()).toBe(long);
     tiptap.commands.deleteRange({ from: 1, to: 2 });
     expect(sent.at(-1)).toBe(`<p>${"a".repeat(39)}</p>`);
+
+    // Written longer here than the site has it: only what the site would find shorter goes.
+    editor.setText(`<b>${"a".repeat(40)}</b>`);
+    const before = sent.length;
+    tiptap.commands.deleteRange({ from: 1, to: 2 });
+    expect(sent).toHaveLength(before);
+    tiptap.commands.deleteRange({ from: 1, to: 25 });
+    expect(sent.at(-1)).toBe(`<p><strong>${"a".repeat(16)}</strong></p>`);
   });
 
   it("leaves Tab to the browser, in a list too, and keeps every other key", () => {
