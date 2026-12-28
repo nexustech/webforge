@@ -31,8 +31,9 @@ type Anchor = Exclude<RichTextFieldChange, string>["anchor"];
 
 /**
  * Text with formatting and links, edited in the Edit panel (#2853): a format bar with the canvas
- * toolbar's controls, over a box that grows with its text. It's for text the canvas can't edit, a
- * site's own component's first, and knows nothing of whose it is: it reports a
+ * toolbar's controls, over a box that grows with its text. It's for text the canvas can't
+ * always edit: a site's own component's, or an FAQ's answer, which the canvas may have an editor of
+ * too while it's open (#3043). It knows nothing of whose it is: it reports a
  * {@link RichTextFieldChange} on every change, at once, and that the person is done as the focus
  * leaves it. Choosing a control or a link isn't leaving.
  */

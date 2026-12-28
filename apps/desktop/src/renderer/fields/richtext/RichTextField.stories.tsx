@@ -8,7 +8,7 @@ import { sessionWith } from "../../testing/fixtures.js";
 import { richTextField } from "./field.js";
 
 // The Edit panel's rich text field (#2853): a format bar over a box that grows with its text, for
-// text the canvas can't edit, a site's own component's first.
+// text the canvas can't always edit, as a site's own component's.
 
 const RichText = richTextField({ session: sessionWith(), createTextEditor });
 

@@ -99,7 +99,7 @@ export function specOf(field: FieldDef): FieldSpec | undefined {
     // Some of the site's pages (HF-8): see PagesField.
     case "pages":
       return { kind: "pages", label, from: field.from };
-    // Text with formatting: see RichTextField. `fieldsFor` draws it where the canvas can't edit it.
+    // Text with formatting: see RichTextField. `fieldsFor` says which are drawn.
     case "richtext":
       return { kind: "richtext", label, maxLength: MAX_TEXT_LENGTH };
     case "list":
