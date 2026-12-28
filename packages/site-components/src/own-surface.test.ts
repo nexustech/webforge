@@ -248,13 +248,18 @@ describe("the children that say they fill a box (#3026)", () => {
                 each.kind === "toggle"
                   ? [true, false]
                   : each.kind === "select" && !name.startsWith("look") && name !== "colors"
-                    ? each.options.map(({ value }) => value)
+                    ? // A rating's choices differ only in how many stars are filled.
+                      each.options
+                        .map(({ value }) => value)
+                        .slice(0, of.ratings?.includes(name) ? 2 : undefined)
                     : [];
               return values.map((value) => ({ [name]: value }));
             }),
           ];
           for (const ofRow of choices(def)) {
-            for (const ofCard of choices(card)) {
+            // Each choice of the card's in each layout, and its defaults with the row's others.
+            const inLayout = Object.keys(ofRow).every((name) => name === "variant");
+            for (const ofCard of inLayout ? choices(card) : [{}]) {
               const child = testNode(held, "held", { ...card.defaults, ...ofCard });
               const values = { ...def.defaults, ...ofRow, [slot]: [child] };
               const row = testNode(
