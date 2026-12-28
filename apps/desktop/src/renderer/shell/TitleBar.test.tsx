@@ -7,6 +7,7 @@ import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
+import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
 import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
@@ -127,6 +128,33 @@ describe("TitleBar", () => {
     await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
     expect(settings).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    [1, "Menu"],
+    [0, "File"],
+  ])(
+    "closes an open menu as bar %i, with its title %s, stops showing (#3011)",
+    async (at, name) => {
+      const observers = fakeResizeObservers();
+      const registry = createCommandRegistry();
+      registry.register({ id: "site.settings", label: "Settings", menu: "file", run: vi.fn() });
+      renderTitleBar(registry);
+      const bar = screen.getAllByRole("menubar", { name: "App menu" })[at];
+      if (bar === undefined) throw new Error("No such bar");
+
+      await userEvent.click(within(bar).getByRole("menuitem", { name }));
+      // Resized while it shows, as when a title changes: it stays.
+      bar.checkVisibility = () => true;
+      observers.resize(bar);
+      expect(screen.queryByRole("menu")).not.toBeNull();
+
+      // As the title bar's room folds it away, or its other form.
+      bar.checkVisibility = () => false;
+      observers.resize(bar);
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(observers.watching(bar)).toBe(false);
+    },
+  );
 
   it("is the window's banner, with the app name as its heading and the save status", () => {
     renderTitleBar();

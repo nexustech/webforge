@@ -46,7 +46,7 @@ export { POSTS_PER_PAGE } from "./catalogue/latest-posts.js";
 export { catalogueOf } from "./catalogue-of.js";
 export { hasElementRoot } from "./column-form.js";
 export type { ComponentDef, ComponentLibrary, ThemeControl } from "./component-def.js";
-export { fieldsHiddenBy, libraryFields } from "./component-def.js";
+export { fieldsHiddenBy, libraryFields, undrawnFields } from "./component-def.js";
 export { componentIcon, componentLabel } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
 export { videoEmbed } from "./embed.js";
@@ -59,6 +59,7 @@ export {
   sectionPadding,
 } from "./frame.js";
 export { secondOfOne } from "./held-once.js";
+export { isTextSwitch } from "./hidden-fields.js";
 export { ICON_NAMES, iconNameOf, isIconName, LucideIcon } from "./icons.js";
 export { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
 export { type LeftOutReason, leftOutBy } from "./left-out.js";

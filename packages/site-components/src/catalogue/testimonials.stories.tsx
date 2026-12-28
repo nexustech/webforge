@@ -30,8 +30,8 @@ const ITEMS = [
   props: { id: `testimonial-${index}`, ...item, photo: { mediaId: "photo" } },
 }));
 
-/** The Testimonials section in `variant`. */
-const testimonials = (variant: string): Story => ({
+/** The Testimonials section in `variant`, with `props` over its own. */
+const testimonials = (variant: string, props: Readonly<Record<string, unknown>> = {}): Story => ({
   args: {
     nodes: [
       {
@@ -41,6 +41,7 @@ const testimonials = (variant: string): Story => ({
           title: "What our customers say",
           items: ITEMS,
           variant,
+          ...props,
         },
       },
     ],
@@ -55,3 +56,9 @@ export const LargeQuotes: Story = testimonials("large");
 
 /** Each photo beside its quote, two to a row. */
 export const PhotoBesideEachQuote: Story = testimonials("photos");
+
+/** The text under the title, switched on (#1598). */
+export const TextUnderTheTitle: Story = testimonials("cards", {
+  showText: true,
+  text: "<p>Families and small businesses we've worked with since 2015, in their own words.</p>",
+});
