@@ -1,5 +1,6 @@
 import { INVERSE_THEME, type NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { PAGE_TEXT_KEY, textsOf } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
 import { type ComponentLibrary, fieldsHiddenBy } from "./component-def.js";
 import { pageOf } from "./component-test-kit.test-helper.js";
@@ -80,6 +81,7 @@ describe("joinedHeaderOf (HH-1)", () => {
       section: "story",
       inverse: true,
       text: "",
+      around: PAGE_TEXT_KEY,
       grounds: ["base-100"],
     });
   });
@@ -142,6 +144,7 @@ describe("joinedHeaderOf (HH-1)", () => {
       section: "hero",
       inverse: true,
       text: "",
+      around: PAGE_TEXT_KEY,
       grounds: ["base-100"],
     });
     // On a Background the person chose, which shows round the card, in the text that goes with it
@@ -150,6 +153,8 @@ describe("joinedHeaderOf (HH-1)", () => {
     const onChosen = joined([header()], [hero({ ...chosen, imageFit: "inset" })]);
     expect(onChosen?.text).toBe("text-primary-content!");
     expect(onChosen?.grounds).toEqual(["primary"]);
+    // Its button too, which is above the card (#2979).
+    expect(textsOf(onChosen?.around ?? "").desktop.rest.on).toBe("primary");
     for (const covered of [{ imageFit: "edge" }, { imageFit: "inset", image: undefined }]) {
       expect(joined([header()], [hero({ ...chosen, ...covered })])?.text).toBe(
         "text-neutral-content",

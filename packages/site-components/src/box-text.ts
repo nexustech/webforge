@@ -1,6 +1,7 @@
 import { createContext, createElement, type ReactNode, use } from "react";
 import { byDevices } from "./appearance.js";
 import {
+  behindSection,
   givenText,
   PAGE_TEXT,
   type TextAround,
@@ -17,20 +18,21 @@ import {
 // fault.
 
 /**
- * {@link TextsAround} as a string, so a section drawn again with the same value draws nothing in it
- * again.
+ * `around` as a string, as {@link TextAroundIs} takes it: a section drawn again with the same value
+ * draws nothing in it again.
  */
-type Told = string;
+export const textAroundKey = (around: TextsAround): string => JSON.stringify(around);
 
-const told = (around: TextsAround): Told => JSON.stringify(around);
+/** What {@link textAroundKey} says, which alone writes these words. */
+export const textsOf = (words: string): TextsAround => JSON.parse(words) as TextsAround;
 
-/** Only {@link told} writes these words. */
-const heard = (words: Told): TextsAround => JSON.parse(words) as TextsAround;
+/** The page's own text, as `JoinedHeader.around` and {@link TextAroundIs} take it. */
+export const PAGE_TEXT_KEY = textAroundKey(PAGE_TEXT);
 
-const TextAroundContext = createContext<Told>(told(PAGE_TEXT));
+const TextAroundContext = createContext(PAGE_TEXT_KEY);
 
 /** The colour of the text around what's being drawn. With `use`, so it may be read only if needed. */
-export const textAround = (): TextsAround => heard(use(TextAroundContext));
+export const textAround = (): TextsAround => textsOf(use(TextAroundContext));
 
 /**
  * {@link textAround} as one string, for the canvas: it keeps what an element's `render` drew, and
@@ -61,7 +63,18 @@ const NO_BACKGROUND = {
  * picture behind its text covers its Background, so only a Text colour counts there.
  */
 const sectionTexts = (given: TextOn, values: Readonly<Record<string, unknown>>): TextsAround =>
-  textInside(given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values, givenText(given));
+  textInside(
+    given.by === "picture" ? { ...values, ...NO_BACKGROUND } : values,
+    givenText(given),
+    behindSection(values),
+  );
+
+/**
+ * {@link sectionTexts} at rest, as {@link TextAroundIs} takes it: what the text of a Header joined
+ * to the section is and is on (HH-1). It isn't hovered with the section.
+ */
+export const headerTextKey = (given: TextOn, values: Readonly<Record<string, unknown>>): string =>
+  textAroundKey(sectionTexts(given, { ...values, lookHoverColor: undefined }));
 
 /**
  * Round what a section draws ({@link sectionTexts}). Always drawn, with the value alone changing:
@@ -76,7 +89,11 @@ export function SectionBoxText({
   readonly values: Readonly<Record<string, unknown>>;
   readonly children: ReactNode;
 }) {
-  return createElement(TextAroundContext, { value: told(sectionTexts(given, values)) }, children);
+  return createElement(
+    TextAroundContext,
+    { value: textAroundKey(sectionTexts(given, values)) },
+    children,
+  );
 }
 
 /**
@@ -92,7 +109,7 @@ export function ElementBoxText({
 }) {
   return createElement(
     TextAroundContext,
-    { value: told(textInside(values, textAround())) },
+    { value: textAroundKey(textInside(values, textAround())) },
     children,
   );
 }

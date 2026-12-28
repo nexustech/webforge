@@ -1,8 +1,8 @@
 import type { Breakpoint, NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { textAround } from "./box-text.js";
+import { headerTextKey, textAround, textsOf } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
-import { pageOf } from "./component-test-kit.test-helper.js";
+import { drawnPage as drawn, siteNode as node, pageOf } from "./component-test-kit.test-helper.js";
 import { defineSection } from "./frame.js";
 import { joinedHeaderOf } from "./joined-header.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
@@ -232,20 +232,44 @@ describe("what the text is on, for what draws by it (#2979)", () => {
     expect(on({ lookBackground: "primary/50" }).rest).toEqual({
       ...FRAME,
       on: "primary/50",
+      behind: { on: "base-100" },
       by: "background",
     });
     const brand = textInside({ lookBackground: "primary" }, PAGE);
     expect(on({ lookBackground: "accent", lookHoverColor: "accent/20" }, brand).hovered).toEqual({
       text: "primary-content",
       on: "accent/20",
+      behind: { on: "primary" },
       by: "background",
     });
   });
 
-  it("is the colour a gradient starts with", () => {
+  it("says all that shows through a see-through one, down to the first solid", () => {
+    const tint = textInside({ lookBackground: "accent/80" }, PAGE);
+    expect(on({ lookBackground: "base-200/50" }, tint).rest).toMatchObject({
+      on: "base-200/50",
+      behind: { on: "accent/80", behind: { on: "base-100" } },
+    });
+    // A gradient is over the item's own Background, else what's round it; a hover replaces both.
+    const fade = { ...GRADIENT, lookGradientFrom: "primary/20" };
+    expect(
+      on({ ...fade, lookBackground: "accent/80", lookHoverColor: "neutral/20" }),
+    ).toMatchObject({
+      rest: {
+        on: "primary/20",
+        to: "secondary",
+        behind: { on: "accent/80", behind: { on: "base-100" } },
+      },
+      hovered: { on: "neutral/20", behind: { on: "base-100" } },
+    });
+    expect(on(fade, tint).rest.behind).toEqual({ on: "accent/80", behind: { on: "base-100" } });
+  });
+
+  it("is both ends of a gradient", () => {
     expect(on({ ...GRADIENT, lookGradientFrom: "accent-200" }).rest).toEqual({
       text: "on-accent-200--secondary",
       on: "accent-200",
+      to: "secondary",
       by: "background",
     });
   });
@@ -286,16 +310,24 @@ describe("what the text is on, for what draws by it (#2979)", () => {
     const band = { text: "neutral-content", on: "neutral" };
     expect(told("Band", {})).toEqual({ ...band, by: "frame" });
     expect(told("Band", BRAND)).toEqual(PRIMARY);
-    expect(told("Band", { ...BRAND, ...NEUTRAL })).toEqual({ ...band, by: "picture" });
+    expect(told("Band", { ...BRAND, ...NEUTRAL })).toEqual({
+      ...band,
+      by: "picture",
+    });
+  });
+
+  it("has the page behind a section's own Background, not its band, or a Reversed one's colours", () => {
+    const faint = { lookBackground: "base-200/80" };
+    const band = { text: "neutral-content", on: "neutral", by: "frame" } as const;
+    const told = (values: Readonly<Record<string, unknown>>) =>
+      textsOf(headerTextKey(band, values)).desktop.rest.behind;
+    expect(told(faint)).toEqual({ on: "base-100" });
+    expect(told({ ...faint, colors: "inverse" })).toBe("otherPalette");
+    // Its gradient alone is over the band.
+    expect(told({ ...GRADIENT, lookGradientTo: "primary/50" })).toEqual({ on: "neutral" });
   });
 });
 
-const node = (type: string, props: Readonly<Record<string, unknown>> = {}): NodeDoc => ({
-  type,
-  props: { ...siteLibrary.components[type]?.defaults, id: type, ...props },
-});
-const drawn = (nodes: readonly NodeDoc[]) =>
-  pageOf(renderNodesToHtml(nodes, siteLibrary, EDITOR_RENDER_CONTEXT));
 const section = (props: Readonly<Record<string, unknown>>, ...content: NodeDoc[]) =>
   drawn([node("Section", { ...props, content })]);
 /** Whether the first element `selector` finds has the class `name`. */

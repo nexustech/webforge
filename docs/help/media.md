@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add images and files to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Media
@@ -42,7 +42,7 @@ Select an image in Media to see:
 - **Focal point:** click the part of the image that must stay in view. When a shape or a small screen cuts the image to fit, that part stays.
 - **Crop:** _Original_, _Square_, _4:3_, _3:2_, _16:9_ or _3:4_, centred on the focal point.
 - **Replace…:** swaps in one new image everywhere the image is used. Its name, alt text and focal point stay. **Cancel** on its notice leaves the image as it was.
-- **Delete:** if a page uses it, or a shared section not yet on a page does, {appName} asks first, saying how many pages use it, or which of those shared sections do; otherwise it goes at once. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it never asks, and a message says where it was used, with **Undo**. Either way, you can undo it.
+- **Delete:** if a page uses it, or a shared section not yet on a page does, {appName} asks first, saying how many pages use it, or which of those shared sections do; otherwise it goes at once. An image chosen in [Site Settings](site-settings.md) (the **Logo**, the **Logo for dark backgrounds**, the **Site icon** or the **Share image**) counts as used on every page. With **Ask before changes that reach beyond this page** in [Settings](settings.md#interface) off, it never asks, and a message says where it was used, with **Undo**. Either way, you can undo it.
 
 ## Placing an image
 

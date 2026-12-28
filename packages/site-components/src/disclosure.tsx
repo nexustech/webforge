@@ -84,7 +84,7 @@ const CLASSES = {
  * its own, as without it. It must be unique on the page.
  *
  * With `openFirst` it starts open while it's the first shown of its list, for a kind that sets
- * `asksIfFirst` (#1542). On the canvas it can still be closed by hand: React sets `open` again only
+ * `asksIfFirst` (#1542). On the canvas it can still be closed with the keyboard: React sets `open` again only
  * when another item becomes the first.
  */
 export function Disclosure({

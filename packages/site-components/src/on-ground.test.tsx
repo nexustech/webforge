@@ -1,0 +1,541 @@
+import type { NodeDoc } from "@webforge/model";
+import { ON_GROUND_CLASS } from "@webforge/model";
+import { describe, expect, it } from "vitest";
+import { textAroundKey } from "./box-text.js";
+import { siteLibrary } from "./catalogue/index.js";
+import { drawnPage as drawn, siteNode } from "./component-test-kit.test-helper.js";
+import { joinedHeaderOf } from "./joined-header.js";
+import { joinedButtonClasses } from "./on-ground.js";
+import type { RenderContext } from "./schema.js";
+import { onEveryDevice } from "./text-on-background.js";
+
+// Buttons and marks on a Background someone chose (#2979). That each can be read, at rest and
+// hovered, in every kind of theme, is e2e/export/box-text.spec.ts's.
+
+type Props = Readonly<Record<string, unknown>>;
+let made = 0;
+const LINK = { kind: "url", href: "https://example.com/" };
+const node = (type: string, props: Props = {}): NodeDoc => {
+  made += 1;
+  return siteNode(type, { ...props, id: `n${made}` });
+};
+const section = (props: Props, ...content: NodeDoc[]) =>
+  drawn([node("Section", { ...props, content })]);
+
+const BRAND = { lookBackground: "primary" } as const;
+const NEUTRAL_PICTURE = {
+  backgroundImage: { mediaId: "photo" },
+  overlay: "60",
+  overlayColor: "neutral",
+} as const;
+const perDevice = (values: Props) => ({ $responsive: values });
+
+const button = (props: Props = {}) => node("Button", { label: "Book", link: LINK, ...props });
+const list = () => node("List", { icon: "check" });
+
+/** A page drawn, or a part of one. */
+type Queried = {
+  readonly querySelector: (selector: string) => { readonly className: string } | null;
+};
+
+/** An SVG's class too, which some DOMs give as an object. */
+const classOf = (found: { readonly className: string } | null) => String(found?.className ?? "");
+
+/** What `useOnGround` gave the first `selector`: its classes about the ground, in order. */
+const ground = (page: Queried, selector = ".btn") => {
+  const found = page.querySelector(selector);
+  if (found === null) throw new Error(`Nothing is ${selector}`);
+  return found.className
+    .split(" ")
+    .filter((name) => /wf-(?:on-ground|ink|paper)|outline-color/.test(name));
+};
+const icon = (page: Queried, selector = "li svg") =>
+  classOf(page.querySelector(selector))
+    .split(" ")
+    .filter((name) => name.includes("primary"));
+
+const ON_BRAND = [
+  ON_GROUND_CLASS,
+  "[--wf-ink:var(--color-primary-content)]",
+  "[--wf-paper:var(--color-primary)]",
+];
+
+describe("a button and a mark straight on a section", () => {
+  it("take the text's colour on a Background, and keep Brand on the page's surfaces", () => {
+    const on = section(BRAND, button(), list());
+    expect(ground(on)).toEqual(ON_BRAND);
+    expect(icon(on)).toEqual(["print:text-primary"]);
+    for (const own of [
+      {},
+      { lookBackground: "base-200" },
+      { lookBackground: "base-300/50" },
+      { lookBackground: "base-200/80" },
+      {
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "base-100",
+        lookGradientTo: "base-300",
+      },
+      { lookColor: "accent" },
+      { ...NEUTRAL_PICTURE, overlayColor: "base" },
+    ]) {
+      const page = section(own, button(), list());
+      expect(ground(page), JSON.stringify(own)).toEqual([]);
+      expect(icon(page), JSON.stringify(own)).toEqual(["text-primary"]);
+    }
+  });
+
+  it("do over a picture with a Neutral overlay, which covers its Background", () => {
+    const page = section({ ...NEUTRAL_PICTURE, ...BRAND }, button(), list());
+    expect(ground(page)).toEqual([
+      ON_GROUND_CLASS,
+      "[--wf-ink:var(--color-neutral-content)]",
+      "[--wf-paper:var(--color-neutral)]",
+    ]);
+    expect(icon(page)).toEqual(["print:text-primary"]);
+  });
+
+  it("do on a see-through one, where Brand fails long before the text does", () => {
+    const page = section({ lookBackground: "primary/10" }, button(), list());
+    expect(ground(page).slice(1)).toEqual([
+      "[--wf-ink:var(--color-base-content)]",
+      "[--wf-paper:var(--color-base-100)]",
+    ]);
+    expect(icon(page)).toEqual(["print:text-primary"]);
+  });
+
+  it("do on each device that has one alone", () => {
+    const lookBackground = perDevice({ mobile: "primary", desktop: "default" });
+    const page = section({ lookBackground }, button(), list());
+    expect(ground(page)).toEqual(ON_BRAND.map((name) => `max-md:${name}`));
+    expect(icon(page)).toEqual(["md:text-primary", "print:text-primary"]);
+  });
+
+  it("allow for a Background when hovered, whose colours a button takes with the pointer on it", () => {
+    const page = section({ lookHoverColor: "primary" }, button(), list());
+    expect(ground(page)).toEqual([
+      ON_GROUND_CLASS,
+      "[--wf-ink:var(--color-base-content)]",
+      "[--wf-paper:var(--color-base-100)]",
+      "hover:[--wf-ink:var(--color-primary-content)]",
+      "hover:[--wf-paper:var(--color-primary)]",
+    ]);
+    expect(icon(page)).toEqual(["print:text-primary"]);
+  });
+
+  it("has a device's prefix on its hovered colours where it has one on those at rest", () => {
+    // So they're only where the Background they go with is, as the ones at rest are.
+    const lookBackground = perDevice({ mobile: "default", desktop: "accent" });
+    const page = section({ lookBackground, lookHoverColor: "primary" }, button());
+    const added = ground(page);
+    expect(added).toContain("md:[--wf-ink:var(--color-accent-content)]");
+    expect(added).toContain("md:hover:[--wf-ink:var(--color-primary-content)]");
+    expect(added.filter((name) => !/^(?:max-)?md:/.test(name))).toEqual([]);
+  });
+
+  it("follow a Text colour chosen there, whatever kind of colour it is", () => {
+    const inks: Readonly<Record<string, string>> = {
+      accent: "var(--color-accent)",
+      "accent-300/80": "var(--wf-color-accent-300)",
+      "own-sky": "var(--wf-color-own-sky)",
+      "[#ffee00]": "#ffee00",
+    };
+    for (const [lookColor, ink] of Object.entries(inks)) {
+      const page = section({ ...BRAND, lookColor }, button());
+      expect(ground(page).slice(1), lookColor).toEqual([
+        `[--wf-ink:${ink}]`,
+        "[--wf-paper:var(--color-primary)]",
+      ]);
+    }
+    // On a colour of the person's own, a label in it is that colour as it's drawn there.
+    const own = section({ lookBackground: "own-sky", lookColor: "[#000000]" }, button());
+    expect(ground(own)[2]).toBe("[--wf-paper:var(--wf-ground-own-sky)]");
+    const faint = section({ lookBackground: "primary/20", lookColor: "[#000000]" }, button());
+    expect(ground(faint)[2]).toBe("[--wf-paper:var(--color-base-100)]");
+  });
+
+  it("have a label in what shows through a faint Background, where the text goes with that", () => {
+    // The page's surface can be the text's own colour there, and the hovered label couldn't be seen.
+    const labelOver = (behind: Props, lookBackground = "base-200/20") =>
+      ground(section(behind, node("Form", { lookBackground })), "button.btn")[2];
+    expect(labelOver({ lookBackground: "primary-300" })).toBe(
+      "[--wf-paper:var(--wf-color-primary-300)]",
+    );
+    expect(
+      labelOver({
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "primary-200",
+        lookGradientTo: "accent-200",
+      }),
+    ).toBe("[--wf-paper:var(--wf-color-primary-200)]");
+    expect(labelOver({ ...BRAND, lookColor: "[#ffffff]" })).toBe(
+      "[--wf-paper:var(--color-primary)]",
+    );
+  });
+
+  it("follow a text colour worked out for a Background the theme has none for (#2974)", () => {
+    const joined = (text: string, on: string) => {
+      const texts = { text, on, by: "background" } as const;
+      const around = onEveryDevice({
+        colour: "background",
+        chosen: false,
+        under: "base-content",
+        rest: texts,
+        hovered: texts,
+      });
+      return joinedButtonClasses({ around: textAroundKey(around) })
+        .replaceAll("not-in-data-scrolled:", "")
+        .split(" ")
+        .slice(1);
+    };
+    expect(joined("on-primary-300", "primary-300")).toEqual([
+      "[--wf-ink:var(--wf-on-primary-300)]",
+      "[--wf-paper:var(--wf-color-primary-300)]",
+    ]);
+    // Its name ends as a theme's pair does, but it isn't one.
+    expect(joined("on-base-content", "base-content")).toEqual([
+      "[--wf-ink:var(--wf-on-base-content)]",
+      "[--wf-paper:var(--color-base-content)]",
+    ]);
+  });
+
+  it("go by the nearest Background, of an element's own or its section's", () => {
+    const inside = (lookBackground: string) =>
+      icon(section(BRAND, node("List", { icon: "check", lookBackground })));
+    expect(inside("base-100")).toEqual(["text-primary"]);
+    // The section's shows through these.
+    expect(inside("base-100/20")).toEqual(["print:text-primary"]);
+    expect(inside("base-100/80")).toEqual(["print:text-primary"]);
+  });
+
+  it("are Brand on a see-through surface only where the page's own is all that's behind it", () => {
+    const own = (props: Props, lookBackground: string) =>
+      icon(section(props, node("List", { icon: "check", lookBackground })));
+    const gradient = { lookGradientDirection: "toRight" };
+    for (const surface of ["base-200/80", "base-200/20"]) {
+      for (const behind of [
+        BRAND,
+        NEUTRAL_PICTURE,
+        gradient,
+        { lookBackground: "accent/80" },
+        { colors: "inverse", lookBackground: "base-300/80" },
+      ]) {
+        expect(own(behind, surface), `${surface} on ${JSON.stringify(behind)}`).toEqual([
+          "print:text-primary",
+        ]);
+      }
+      for (const behind of [{}, { colors: "inverse" }, { lookBackground: "base-300/80" }]) {
+        expect(own(behind, surface), `${surface} on ${JSON.stringify(behind)}`).toEqual([
+          "text-primary",
+        ]);
+      }
+      // A Reversed section's own shows the page, in its own colours, through it.
+      const reversed = section({ colors: "inverse", lookBackground: surface }, button(), list());
+      expect(ground(reversed), surface).toEqual([
+        ON_GROUND_CLASS,
+        "[--wf-ink:var(--color-base-content)]",
+        "[--wf-paper:var(--color-base-100)]",
+      ]);
+      expect(icon(reversed), surface).toEqual(["print:text-primary"]);
+    }
+  });
+
+  it("go by both ends of a gradient, and by one too faint for the text to follow", () => {
+    const ends = (from: string, to: string) => ({
+      lookGradientDirection: "toRight",
+      lookGradientFrom: from,
+      lookGradientTo: to,
+    });
+    const page = section(ends("base-100", "primary-300"), button(), list());
+    expect(ground(page)).toEqual([
+      ON_GROUND_CLASS,
+      "[--wf-ink:var(--wf-on-base-100--primary-300)]",
+      "[--wf-paper:var(--color-base-100)]",
+    ]);
+    expect(icon(page)).toEqual(["print:text-primary"]);
+    expect(icon(section(ends("primary/20", "base-100/20"), list()))).toEqual([
+      "print:text-primary",
+    ]);
+  });
+
+  it("leave a Button's own colours alone, but for its focus ring", () => {
+    for (const own of [{ lookBackground: "accent" }, { lookColor: "accent" }]) {
+      const page = section(BRAND, button({ style: "outline", ...own }));
+      expect(ground(page)).toEqual(["[outline-color:var(--color-primary-content)]!"]);
+    }
+  });
+
+  it("leave an Icon in the colour stored on it, as one someone chose (#3009)", () => {
+    const page = section(BRAND, node("Icon", {}));
+    expect(page.querySelector("svg")?.closest(".text-primary, [class*='text-primary']")).not.toBe(
+      null,
+    );
+  });
+});
+
+describe("a Call to action's banner", () => {
+  const banner = (props: Props) =>
+    ground(drawn([node("CallToAction", { buttonLink: LINK, variant: "banner", ...props })]));
+
+  it("keeps the theme's colours for its dark band, and follows a Background over it", () => {
+    expect(banner({})).toEqual([]);
+    expect(banner(NEUTRAL_PICTURE)).toEqual([]);
+    expect(banner(BRAND)).toEqual(ON_BRAND);
+    // The theme's rule goes by the band, which a surface covers too.
+    expect(banner({ lookBackground: "base-200" }).slice(1)).toEqual([
+      "[--wf-ink:var(--color-base-content)]",
+      "[--wf-paper:var(--color-base-100)]",
+    ]);
+  });
+
+  it("has no such band in Reversed colours", () => {
+    expect(banner({ colors: "inverse" })).toEqual([]);
+    expect(banner({ colors: "inverse", ...NEUTRAL_PICTURE })[0]).toBe(ON_GROUND_CLASS);
+  });
+});
+
+describe("a Pricing plan", () => {
+  const plans = (props: Props) =>
+    drawn([
+      node("Pricing", {
+        ...props,
+        items: [true, false].map((featured) =>
+          node("PricingPlan", { featured, icon: "check", link: LINK }),
+        ),
+      }),
+    ]);
+  const parts = (props: Props) => {
+    const [featured, plain] = plans(props).querySelectorAll(".site-pricing-plan");
+    if (featured === undefined || plain === undefined) throw new Error("No plans");
+    return { featured, plain };
+  };
+
+  it("keeps Brand in a highlighted one, a box, and follows in the others", () => {
+    for (const highlightStyle of ["outlined", "reversed"]) {
+      const { featured, plain } = parts({ ...BRAND, highlightStyle });
+      expect(ground(featured), highlightStyle).toEqual([]);
+      expect(icon(featured, "svg"), highlightStyle).toEqual(["text-primary"]);
+      expect(ground(plain), highlightStyle).toEqual(ON_BRAND);
+      expect(icon(plain, "svg"), highlightStyle).toEqual(["print:text-primary"]);
+    }
+  });
+
+  it("fades a reversed one's lesser line, as it's on a surface of its own", () => {
+    const period = (props: Props) => parts(props).featured.querySelector("p span.text-sm");
+    expect(period({ ...BRAND, highlightStyle: "reversed" })?.className).toContain("opacity-80");
+  });
+});
+
+describe("the Header's button joined to a section (HH-1)", () => {
+  const header = node("Header", { background: "section", button: true, buttonLink: LINK });
+  const joinedTo = (props: Props) => {
+    const joined = joinedHeaderOf(
+      { header: [header], content: [node("Section", { ...props, content: [] })] },
+      siteLibrary,
+    );
+    if (joined === undefined) throw new Error("The Header isn't joined");
+    const page = drawn([header], {
+      joinedHeader: joined,
+      navigation: [
+        { label: "Book", href: "#", current: false, button: true },
+        {
+          label: "More",
+          current: false,
+          children: [{ label: "Call", href: "#", current: false, button: true }],
+        },
+      ],
+    });
+    return { joined, page };
+  };
+
+  it("follows until the page scrolls, and is Brand in the phone menu and a dropdown", () => {
+    const { joined, page } = joinedTo(BRAND);
+    const scrolling = ON_BRAND.map((name) => `not-in-data-scrolled:${name}`);
+    const row = page.querySelector(".menu-horizontal");
+    const menu = page.querySelector(".site-menu");
+    if (row === null || menu === null) throw new Error("No menu");
+    expect(ground(page, "header > .btn, .site-header-bar > .btn")).toEqual(scrolling);
+    expect(ground(row, ":scope > li > .btn")).toEqual(scrolling);
+    expect(ground(row, "details .btn")).toEqual([]);
+    for (const each of menu.querySelectorAll("ul .btn")) {
+      expect(each.className).not.toContain(ON_GROUND_CLASS);
+    }
+    // The canvas compiles these with the section, as it collects the Header alone.
+    expect(joinedButtonClasses(joined).split(" ")).toEqual(scrolling);
+  });
+
+  it("isn't hovered with the section", () => {
+    const { joined } = joinedTo({ colors: "inverse", lookHoverColor: "primary" });
+    expect(joinedButtonClasses(joined)).toBe("");
+  });
+});
+
+const post: Partial<RenderContext> = {
+  item: () => ({ kind: "text", text: "Post" }),
+  pageAddress: "https://example.com/post",
+};
+
+describe("a button in an element with a Background of its own", () => {
+  const PAY = { link: "https://example.com/pay" };
+
+  it.each([
+    ["BuyButton", PAY],
+    ["ShareButtons", {}],
+    ["Newsletter", {}],
+  ])("in %s goes by that one, not the section's", (type, props) => {
+    const own = (values: Props, around: Props) =>
+      ground(
+        drawn(
+          [node("Section", { ...around, content: [node(type, { ...props, ...values })] })],
+          post,
+        ),
+      );
+    expect(own(BRAND, {})).toEqual(ON_BRAND);
+    expect(own({ lookBackground: "base-200" }, BRAND)).toEqual([]);
+    expect(own({ lookBackground: "accent" }, BRAND)).toContain(
+      "[--wf-ink:var(--color-accent-content)]",
+    );
+  });
+});
+
+describe("a Hero's buttons over its own picture", () => {
+  it.each(["neutral", "base"])(
+    "keep the %s overlay's colours, whatever its Background",
+    (overlayColor) => {
+      for (const around of [{}, BRAND]) {
+        const page = drawn([
+          node("Hero", {
+            variant: "background",
+            overlayColor,
+            buttonLink: LINK,
+            secondButtonLabel: "More",
+            secondButtonLink: LINK,
+            ...around,
+          }),
+        ]);
+        const buttons = [...page.querySelectorAll(".btn")];
+        expect(buttons).toHaveLength(2);
+        for (const each of buttons) expect([...each.classList]).not.toContain(ON_GROUND_CLASS);
+      }
+    },
+  );
+});
+
+describe("a Button with a colour of its own when hovered", () => {
+  const LABEL_AS_INK = "hover:[--wf-paper:var(--wf-ink)]";
+  const hovered = (lookHoverColor: unknown, around: Props = BRAND) =>
+    ground(section(around, button({ style: "outline", lookHoverColor })));
+
+  it("keeps its label in the text's colour then, as that isn't the fill", () => {
+    for (const colour of ["accent/20", "accent-300/80", "own-sky/80", "accent"]) {
+      expect(hovered(colour), colour).toEqual([...ON_BRAND, LABEL_AS_INK]);
+    }
+    expect(hovered("accent/20", { lookHoverColor: "secondary" })).toEqual([
+      ON_GROUND_CLASS,
+      "[--wf-ink:var(--color-base-content)]",
+      "[--wf-paper:var(--color-base-100)]",
+      "hover:[--wf-ink:var(--color-secondary-content)]",
+      LABEL_AS_INK,
+    ]);
+  });
+
+  it("does on the devices that have one alone, and not on a page's surface", () => {
+    const lookHoverColor = perDevice({ mobile: "accent/20", desktop: "default" });
+    const phone = hovered(lookHoverColor);
+    expect(phone).toContain(`max-md:${LABEL_AS_INK}`);
+    expect(phone).not.toContain(`md:${LABEL_AS_INK}`);
+    expect(phone).not.toContain(LABEL_AS_INK);
+    expect(hovered("accent/20", {})).toEqual([]);
+  });
+});
+
+describe("every component with a button or a mark", () => {
+  /** What a kind needs before it draws them. */
+  const EXTRAS: Readonly<Record<string, Props>> = {
+    Button: { link: LINK },
+    BuyButton: { link: "https://example.com/pay" },
+    CallToAction: { buttonLink: LINK },
+    // With lines, as its icons and numbers are in boxes otherwise.
+    Faq: {
+      buttonLabel: "Ask us",
+      buttonLink: LINK,
+      numbered: true,
+      questionStyle: "lines",
+      items: [node("FaqItem")],
+    },
+    Hero: { buttonLink: LINK, secondButtonLabel: "More", secondButtonLink: LINK },
+    List: { icon: "check" },
+    Pricing: {
+      listStyle: "ticks",
+      items: [node("PricingPlan", { icon: "check", link: LINK })],
+    },
+  };
+  /** An Icon's colour is one someone chose (#3009); Contact buttons float over the whole page. */
+  const LEFT_ALONE = ["Icon", "ContactButtons"];
+  /** The kinds with one straight on a Background: a new kind that has one joins them here. */
+  const KNOWN = [
+    "Button",
+    "BuyButton",
+    "CallToAction",
+    "ContactForm",
+    "Faq",
+    "Features",
+    "Form",
+    "Hero",
+    "List",
+    "Newsletter",
+    "Pricing",
+    "ShareButtons",
+    "Steps",
+  ];
+
+  const placed = Object.entries(siteLibrary.components).filter(
+    ([type, def]) =>
+      def.stored === undefined &&
+      !LEFT_ALONE.includes(type) &&
+      ["section", "element"].includes(def.place ?? "element"),
+  );
+  const frame = Object.keys(siteLibrary.components.Section?.fields ?? {});
+  const found: string[] = [];
+
+  it.each(placed)("%s draws none in Brand on Brand, but in a box or filled", (type, def) => {
+    const choices = Object.entries(def.fields).flatMap(([name, field]) =>
+      field.kind === "select" && !name.startsWith("look") && !frame.includes(name)
+        ? field.options.map(({ value }) => ({ [name]: value }))
+        : [],
+    );
+    const inSection = def.place === "section";
+    const nodes = [{}, ...choices].flatMap((choice) => {
+      const props = { ...EXTRAS[type], ...choice };
+      if (inSection) return [node(type, { ...props, ...BRAND })];
+      const within = node("Section", { ...BRAND, content: [node(type, props)] });
+      // A Button's own Background is the button's, which has its own colours then.
+      if (type === "Button") return [within];
+      return [within, node("Section", { content: [node(type, { ...props, ...BRAND })] })];
+    });
+    for (const each of drawn(nodes, post).querySelectorAll(
+      ".btn-outline, .btn-primary, svg, .wf-ticks, .site-step, .site-faq-number",
+    )) {
+      // In a box or on a disc of Brand, the section's own frame apart, which its Background covers;
+      // or over the Hero's own picture, which covers that.
+      const box = each.closest("[class*='bg-base-'], .bg-primary, .modal-box, section");
+      if (box === null || box.localName !== "section" || box.matches(".site-hero.bg-neutral")) {
+        continue;
+      }
+      const isButton = each.classList.contains("btn");
+      if (!isButton && each.closest(".btn") !== null) continue;
+      if (!found.includes(type)) found.push(type);
+      const what = each.outerHTML.slice(0, 200);
+      if (isButton) expect([...each.classList], what).toContain(ON_GROUND_CLASS);
+      const brand = [...each.classList].filter(
+        (name) => !name.startsWith("print:") && /text-primary$|bg-primary$|--wf-tick/.test(name),
+      );
+      expect(brand, what).toEqual([]);
+      // Nor does a mark take it from what's round it, as an FAQ's icon would.
+      expect(each.closest(".text-primary"), what).toBeNull();
+    }
+  });
+
+  it("is one of the kinds this looks at", () => {
+    expect(found.sort()).toEqual(KNOWN);
+  });
+});

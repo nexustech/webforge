@@ -111,9 +111,10 @@ it.each(KINDS)("%s says when it flips, and a turned card has no faint text", (_t
         : `[data-theme="${INVERSE_THEME}"]`;
     expect(within?.querySelector(other) != null, what).toBe(says);
     for (const card of html.querySelectorAll(`.${TURNED_CARD_CLASS}`)) {
-      // Neither a fade nor the main colour can be read on all three colours (`cardColours`).
+      // Neither a fade nor the main colour can be read on all three colours (`cardColours`). A mark
+      // is in the main colour on paper, which has no Background (#2979).
       const faint = [...card.querySelectorAll("*")].filter((each) =>
-        /(?:^|[ :])(?:text-primary|opacity-\d+|text-[\w-]+\/\d+)(?: |$)/.test(
+        /(?:^|[ :])(?<!print:)(?:text-primary|opacity-\d+|text-[\w-]+\/\d+)(?: |$)/.test(
           each.getAttribute("class") ?? "",
         ),
       );
