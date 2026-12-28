@@ -317,6 +317,28 @@ describe("moveLookToCss (CT-8)", () => {
       ]);
     });
 
+    it("moves the colour a text has on a see-through one where it is, and no other (#3017)", async () => {
+      const SHADE = { lookBackground: "accent-800/80" };
+      const ruleIn = async (props: object, look: Record<string, unknown> = SHADE) =>
+        (await move("a", section("s", props, heading("a", look)))).rule.filter((name) =>
+          name?.includes("text-"),
+        );
+      // Another colour than it would have had: for what's behind it there, the page or the section's.
+      expect(await ruleIn({})).toEqual([
+        "text-(--wf-on-accent-800-o80--from--base-content--over--section)!",
+      ]);
+      expect(await ruleIn({ lookBackground: "[#ffffff]" })).toEqual([
+        "text-(--wf-on-accent-800-o80--from--base-content--over--ffffff)!",
+      ]);
+      // The section's own, where that reads: a Reversed one's light text.
+      expect(await ruleIn({ colors: "inverse", lookBackground: "[#ffffff]" })).toEqual([
+        "text-base-content!",
+      ]);
+      // The one it would have had: the pair as it is, or the text around it, which it inherits.
+      expect(await ruleIn({}, { lookBackground: "primary/90" })).toEqual(["text-primary-content!"]);
+      expect(await ruleIn({}, { lookBackground: "primary/10" })).toEqual([]);
+    });
+
     it("leaves a Background that a box, or an element's own surface, goes by", async () => {
       expect((await move("questions", accordion(BRAND))).done).toEqual(STAYS);
       // What's on a Background of its own goes by that one alone.
