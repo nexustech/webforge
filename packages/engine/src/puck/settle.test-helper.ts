@@ -1,8 +1,8 @@
 import { act } from "react";
 
-/** Waits for what Puck draws, and what the engine finds after it, to be done. */
-export async function settle(): Promise<void> {
+/** Lets Puck's effects and deferred dispatches run, for `ms`. */
+export async function settle(ms = 20): Promise<void> {
   await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, ms));
   });
 }

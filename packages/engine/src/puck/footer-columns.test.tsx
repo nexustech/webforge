@@ -72,7 +72,7 @@ describe("a Footer's columns on the canvas (#2983)", () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     engine.destroy();
-    await settle();
+    await settle(50);
     element.remove();
   });
 
@@ -81,11 +81,11 @@ describe("a Footer's columns on the canvas (#2983)", () => {
       mount(withLibrary);
       engine.loadPage(page, layout(content));
     });
-    await settle();
+    await settle(50);
   };
   const show = async (content?: readonly NodeDoc[]) => {
     await act(async () => engine.applyChange({ page, layout: layout(content) }));
-    await settle();
+    await settle(50);
   };
   /** Which form the Footer is drawn in: over a ruled line, or as the site draws one without columns. */
   const form = () => {
@@ -121,7 +121,7 @@ describe("a Footer's columns on the canvas (#2983)", () => {
         mount();
         if (when === "after") engine.loadPage(page, layout());
       });
-      await settle();
+      await settle(50);
 
       expect(form()).toBe("plain");
       expect(new Set(told)).toEqual(new Set(["none"]));
@@ -133,11 +133,11 @@ describe("a Footer's columns on the canvas (#2983)", () => {
     expect(form()).toBe("plain");
 
     await act(async () => engine.setNavigation([{ label: "Home", href: "#", current: true }]));
-    await settle();
+    await settle(50);
     expect(form()).toBe("ruled");
 
     await act(async () => engine.setNavigation([]));
-    await settle();
+    await settle(50);
     expect(form()).toBe("plain");
   });
 
@@ -146,7 +146,7 @@ describe("a Footer's columns on the canvas (#2983)", () => {
     expect(form()).toBe("plain");
 
     await act(async () => engine.setLibrary?.(library));
-    await settle();
+    await settle(50);
     expect(form()).toBe("ruled");
   });
 
@@ -172,7 +172,7 @@ describe("a Footer's columns on the canvas (#2983)", () => {
     expect(document.activeElement).toBe(field);
 
     await act(async () => field.blur());
-    await settle();
+    await settle(50);
     expect(form()).toBe("plain");
   });
 

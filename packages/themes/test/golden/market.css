@@ -475,6 +475,20 @@
     }
   }
 }
+@utility site-faq-item {
+  @media (prefers-reduced-motion: reduce) {
+    &[open].collapse-arrow > .collapse-title::after {
+      transform: translateY(-50%) rotate(225deg);
+    }
+  }
+}
+@utility site-accordion-item {
+  @media (prefers-reduced-motion: reduce) {
+    &[open].collapse-arrow > .collapse-title::after {
+      transform: translateY(-50%) rotate(225deg);
+    }
+  }
+}
 @utility wf-one-plan {
   @media (width >= 48rem) {
     & > .site-pricing-plan:only-child {

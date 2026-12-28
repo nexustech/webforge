@@ -475,6 +475,14 @@ describe("every component with a button or a mark", () => {
     Button: { link: LINK },
     BuyButton: { link: "https://example.com/pay" },
     CallToAction: { buttonLink: LINK },
+    // With lines, as its icons and numbers are in boxes otherwise.
+    Faq: {
+      buttonLabel: "Ask us",
+      buttonLink: LINK,
+      numbered: true,
+      questionStyle: "lines",
+      items: [node("FaqItem")],
+    },
     Hero: { buttonLink: LINK, secondButtonLabel: "More", secondButtonLink: LINK },
     List: { icon: "check" },
     Pricing: {
@@ -490,6 +498,7 @@ describe("every component with a button or a mark", () => {
     "BuyButton",
     "CallToAction",
     "ContactForm",
+    "Faq",
     "Features",
     "Form",
     "Hero",
@@ -526,7 +535,7 @@ describe("every component with a button or a mark", () => {
       return [within, node("Section", { content: [node(type, { ...props, ...BRAND })] })];
     });
     for (const each of drawn(nodes, post).querySelectorAll(
-      ".btn-outline, .btn-primary, svg, .wf-ticks, .site-step",
+      ".btn-outline, .btn-primary, svg, .wf-ticks, .site-step, .site-faq-number",
     )) {
       // In a box or on a disc of Brand, the section's own frame apart, which its Background covers;
       // or over the Hero's own picture, which covers that.
@@ -548,6 +557,8 @@ describe("every component with a button or a mark", () => {
         (name) => !name.startsWith("print:") && /text-primary$|bg-primary$|--wf-tick/.test(name),
       );
       expect(brand, what).toEqual([]);
+      // Nor does a mark take it from what's round it, as an FAQ's icon would.
+      expect(each.closest(".text-primary"), what).toBeNull();
     }
   });
 

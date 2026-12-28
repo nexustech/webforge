@@ -56,6 +56,19 @@ describe("buttons without a link (#1256)", () => {
     ]);
   });
 
+  it("finds an FAQ's button with text and no link (#1609)", () => {
+    const site = testSite([
+      testNode("Faq", "faq", { buttonLabel: "Get in touch", buttonLink: "", items: [] }),
+      testNode("Faq", "linked", { buttonLabel: "Call us", buttonLink: PAGE_LINK, items: [] }),
+      testNode("Faq", "none", { buttonLine: "Ring the bell.", items: [] }),
+    ]);
+    const home = site.homePageId;
+
+    expect(findIn(buttonLinksRule, site)).toEqual([
+      { key: `${home}/faq/buttonLink`, place: { kind: "element", on: home, nodeId: "faq" } },
+    ]);
+  });
+
   it("passes a button that isn't drawn: a Header's switched off, a Hero's behind its sign-up", () => {
     const site = testSite([
       testNode("Hero", "signup", { under: "signup", buttonLabel: "Book", buttonLink: "" }),

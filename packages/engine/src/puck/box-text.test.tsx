@@ -57,19 +57,19 @@ describe("a box over a picture on the canvas (#2965)", () => {
       });
       engine.loadPage(page({ overlayColor: "base" }, {}), { header: [], footer: [] });
     });
-    await settle();
+    await settle(50);
   });
 
   afterEach(async () => {
     engine.destroy();
-    await settle();
+    await settle(50);
     element.remove();
   });
 
   const box = () => element.querySelector(".site-accordion-item");
   const show = async (next: PageDoc) => {
     await act(async () => engine.applyChange({ page: next }));
-    await settle();
+    await settle(50);
   };
 
   it("gives it the page's text colour, less a colour chosen for the element round it", async () => {

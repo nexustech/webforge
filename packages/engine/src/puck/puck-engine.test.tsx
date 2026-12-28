@@ -23,6 +23,7 @@ import { pageActions } from "./page-actions.js";
 import { CANVAS_INNER, CANVAS_ROOT } from "./puck-dom.js";
 import { createPuckEngine } from "./puck-engine.js";
 import { RENDER_CONTEXT_SOURCES } from "./render-context-sources.js";
+import { settle } from "./settle.test-helper.js";
 
 /** The site's labels in English, as Site Settings give them for an English site. */
 const english = siteTextFor("en");
@@ -195,13 +196,6 @@ const page: PageDoc = {
   ],
 };
 const NO_LAYOUT = { header: [], footer: [] };
-
-/** Lets Puck's effects and deferred dispatches run. */
-async function settle(): Promise<void> {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  });
-}
 
 describe("createPuckEngine", () => {
   let element: HTMLDivElement;
