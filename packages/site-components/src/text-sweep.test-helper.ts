@@ -30,6 +30,7 @@ const ELEMENTS: readonly Look[] = [
   { lookBackground: "secondary-300" },
   { lookBackground: "[#eeeeee]/60" },
   { lookBackground: "[#111111]/90" },
+  { lookBackground: "base-200/50" },
   { lookBackground: "secondary/20" },
   { lookBackground: "primary", ...gradient("accent/20", "primary/50") },
 ];

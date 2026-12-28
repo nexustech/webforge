@@ -770,7 +770,12 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
           props: {
             id: "s",
             ...section,
-            content: [{ type: "Heading", props: { id: "h", text: "Hours", ...own } }, questions],
+            content: [
+              of === "t"
+                ? { type: "Text", props: { id: "t", text: "<p>Open daily</p>", ...own } }
+                : { type: "Heading", props: { id: "h", text: "Hours", ...own } },
+              questions,
+            ],
           },
         },
       ];
@@ -806,7 +811,17 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       /with the pointer on it: contrast 1\.1:1, less than the 3:1/,
     );
     // In a question's pale box, though it reads on the section.
-    expect(says("lookColor", white)).toMatch(/^Hard to read in the boxes inside it: contrast 1/);
+    expect(says("lookColor", white)).toMatch(
+      /^Hard to read in the boxes inside it: contrast 1.*Choose another colour\.$/,
+    );
+    // A gradient's says which colour to change for the one that reads: not the gradient's (#3017).
+    const near = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };
+    expect(says("lookGradientTo", white, near, { of: "t" })).toMatch(
+      /it needs\. As the text's colour, Text reads on both ends\.$/,
+    );
+    expect(says("lookGradientTo", white, near, { of: "t", level: "simple" })).toBe(
+      "The text is hard to read on one end of the gradient. As the text's colour, Text reads on both ends.",
+    );
     // On an element's own, unless its own Colour field says it: a Heading's does.
     const pale = { lookBackground: "[#eeeeee]" };
     expect(says("lookBackground", white, pale, { of: "h" })).toBeUndefined();

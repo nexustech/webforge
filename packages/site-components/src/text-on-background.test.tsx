@@ -464,6 +464,11 @@ describe("text on a chosen Background, as a page draws it", () => {
     }
   });
 
+  it("leaves what's round an item with no colour of its own just as it is", () => {
+    const hovered = textInside({ lookHoverColor: "primary" }, PAGE);
+    expect(textInside({ lookPadding: "large" }, hovered).desktop).toBe(hovered.desktop);
+  });
+
   it("changes nothing for an item without one", () => {
     const html = (props: Readonly<Record<string, unknown>>) =>
       renderNodesToHtml(

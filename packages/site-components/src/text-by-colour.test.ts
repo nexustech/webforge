@@ -137,6 +137,27 @@ describe("textsByColour (#2980)", () => {
     expect(card("cards")).toEqual([]);
   });
 
+  it("doesn't look for the size of a text its caller has no use for", () => {
+    const read: string[] = [];
+    const watched = {
+      ...facts,
+      componentOf: (type: string) => {
+        const { fields, ...component } = CATALOGUE[type] ?? { fields: {} };
+        return Object.defineProperty({ ...component }, "fields", {
+          get: () => {
+            read.push(type);
+            return fields;
+          },
+        });
+      },
+    };
+    const nodes = [section(GRADIENT), text()];
+    expect(textsByColour(nodes, watched, () => false)).toEqual([]);
+    expect(read).toEqual([]);
+    expect(textsByColour(nodes, watched, ({ how }) => how === "behind")).toHaveLength(1);
+    expect(read).toContain("Text");
+  });
+
   it("asks of a title what its size needs, and of other text beside it what that does", () => {
     const styles = (props: Props) =>
       textsByColour([section({ ...GRADIENT, ...props }, "TextSection")], facts)[0]?.use.styles;
