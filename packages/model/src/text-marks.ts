@@ -69,7 +69,7 @@ function underlinedIn(value: unknown): boolean {
 /**
  * Underlined text that isn't a link (2.25, ST-3), which a visitor can take for one. Site Check (3.6)
  * lists each as a tip; it never blocks publishing. `skipHidden` leaves out hidden elements, and
- * `notDrawn` the fields it names.
+ * `notDrawn` the fields it says.
  */
 export function findUnderlinedText(
   site: SiteDoc,
@@ -79,9 +79,10 @@ export function findUnderlinedText(
   eachElement(
     site,
     (node, on, ancestors) => {
-      const off = notDrawn?.(node, ancestors);
-      const shown = Object.entries(node.props).filter(([name]) => off?.has(name) !== true);
-      if (shown.some(([, value]) => underlinedIn(value))) found.push({ on, nodeId: node.props.id });
+      const underlined = Object.entries(node.props).some(
+        ([name, value]) => underlinedIn(value) && notDrawn?.(node, ancestors, name) !== true,
+      );
+      if (underlined) found.push({ on, nodeId: node.props.id });
     },
     options,
   );

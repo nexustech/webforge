@@ -96,7 +96,7 @@ type LinkOptions = { readonly skipHidden?: boolean; readonly notDrawn?: NotDrawn
  * slots, which are visited as themselves. `at` tells an element's links apart: the field, and which
  * of the links in it, from 0 (`text#1`). `skipHidden` leaves out elements hidden in
  * Layers and menu items hidden in the menu, with those in a hidden dropdown, and `notDrawn` the
- * fields it names: none are exported.
+ * fields it says: none are exported.
  */
 export function eachLink(
   site: SiteDoc,
@@ -120,11 +120,14 @@ export function eachLink(
   eachElement(
     site,
     (node, on, ancestors) => {
-      const off = notDrawn?.(node, ancestors);
       for (const [name, value] of Object.entries(node.props)) {
-        if (name === "advanced" || off?.has(name) === true) continue;
+        if (name === "advanced") continue;
         let nth = 0;
-        walkLinks(value, (link) => visit(on, node.props.id, link, `${name}#${nth++}`));
+        let off: boolean | undefined;
+        walkLinks(value, (link) => {
+          off ??= notDrawn?.(node, ancestors, name) ?? false;
+          if (!off) visit(on, node.props.id, link, `${name}#${nth++}`);
+        });
       }
     },
     { skipHidden },

@@ -88,6 +88,8 @@ What your customers say: a quote, their name, who they are, an optional image an
 - Give only a rating you really have. The ratings are for your visitors to read: search engines don't show stars in their results for a rating a business gives itself.
 - **Text under the title:** turn it on in the **Style** tab to add a line or two, such as "Families I've worked with since 2015". Click the text on the page to change it.
 
+- **Text under the title:** turn it on in the **Style** tab to add a line or two, such as "Families I've worked with since 2015". Click the text on the page to change it.
+
 ## Team
 
 The people behind the business: an image, a name, what they do and a short text. **Layouts:** _Cards_, _Round images_ or _List_.
