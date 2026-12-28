@@ -114,7 +114,10 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
     const nodeId = site.pages[pageId]?.doc.content[0]?.props.id ?? "";
     session.edit("props", "Marked an example", (draft) => {
       const target = draft.pages[pageId]?.doc.content[0];
-      if (target !== undefined) target.props.examples = { "members.a.bio": true };
+      if (target === undefined) return;
+      // An id that's a number is an id still, not an item's place.
+      target.props.members = [{ id: "1" }, { id: "b" }];
+      target.props.examples = { "members.1.bio": true };
     });
     const finding = (id: string): Finding => ({
       key: `${pageId}/${nodeId}/members/${id}/bio`,
@@ -126,7 +129,7 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
       },
     });
     expect(confirmFor("sampleDetails", finding("b"), actions)).toBeUndefined();
-    confirmFor("sampleDetails", finding("a"), actions)?.();
+    confirmFor("sampleDetails", finding("1"), actions)?.();
     const props = session.history.document.getState().pages[pageId]?.doc.content[0]?.props;
     expect(props).not.toHaveProperty("examples");
   });
