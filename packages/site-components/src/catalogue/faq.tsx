@@ -98,6 +98,11 @@ const faqItem = defineComponent({
   label: t("element.faqItem"),
   icon: "message-circle",
   place: "child",
+  // Its box, as `Disclosure` fills it: what its text is measured on (#3026).
+  ownSurface: [
+    { draws: { box: "base-100" }, whenParent: { variant: "accordion" } },
+    { draws: { box: "base-100" }, whenParent: { variant: "columns" } },
+  ],
   fields: {
     question: { kind: "text", label: t("field.question"), inline: true },
     answer: { kind: "richtext", label: t("field.answer"), inline: true },

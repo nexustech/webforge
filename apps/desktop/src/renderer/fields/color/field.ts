@@ -1,39 +1,44 @@
 import type { FieldRenderer } from "@webforge/editor-ui";
-import type { ElementPlace, NodeDoc, PageId, ThemeTokens } from "@webforge/model";
+import {
+  type ElementPlace,
+  type NodeDoc,
+  nodesDownTo,
+  type PageId,
+  pageElements,
+  type ThemeTokens,
+} from "@webforge/model";
 import {
   colourUseOf,
-  drawsPictureBehind,
-  inheritedTextColour,
-  ownSurfaceOf,
+  isEvenSection,
+  type TextThere,
+  textDownTo,
   withLook,
 } from "@webforge/site-components";
-import { nodesDownTo, surfaceAt, surfaceOf } from "@webforge/themes";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../../editor/field-target.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { colourFieldRenderer } from "./ColourField.js";
 
 /**
- * What the session's components say of what an element draws on, for `surfaceAt` and `surfaceUnder`
- * in `theme` (#670, #1641): a picture behind its content, which nothing is measured on, and a
- * surface of its own. Theme Studio's colour fields ask it of the kind they preview.
+ * The text of the last of `nodes`, which run from a section down to an element, and what it's on in
+ * `theme` (#3026): for a colour field of it, so without the text colours of its own. `even` says
+ * whether the first is an even section of its page. Theme Studio's colour fields ask it of the
+ * kind they preview.
  */
-export const surfaceReads = (
-  session: Pick<EditorSession, "library" | "catalogue">,
+export const textThereIn = (
+  session: Pick<EditorSession, "catalogue">,
   theme: ThemeTokens,
-) => {
-  const facts = {
-    componentOf: (type: string) => session.catalogue()[type],
-    valuesOf: (node: NodeDoc) => withLook(node.props, node.type, theme.looks),
-  };
-  return [
-    (node: NodeDoc, values: Readonly<Record<string, unknown>>) => {
-      const def = session.library.components[node.type];
-      return def !== undefined && drawsPictureBehind(def, values);
+  nodes: readonly NodeDoc[],
+  even = false,
+): TextThere =>
+  textDownTo(nodes, {
+    componentOf: (type) => session.catalogue()[type],
+    valuesOf: (node) => {
+      const values = withLook(node.props, node.type, theme.looks);
+      return node === nodes.at(-1) ? { ...values, lookColor: undefined, color: undefined } : values;
     },
-    (node: NodeDoc, parent: NodeDoc | undefined) => ownSurfaceOf(facts, node, parent),
-  ] as const;
-};
+    even,
+  });
 
 /**
  * Where `target` is kept: the Header or Footer, a shared section, a Blog's design, or the page shown
@@ -64,27 +69,13 @@ export const colourField = ({
       const { type, props } = target.node;
       return colourUseOf(session.catalogue()[type], name, withLook(props, type, site.theme.looks));
     },
-    surface: () => {
+    there: () => {
       const { pageId, nodeId } = session.ui.getState();
       const site = session.history.document.getState();
       const target = fieldTarget(site, session.library, pageId, nodeId);
-      if (target === undefined) return surfaceOf(site.theme, []);
-      return surfaceAt(
-        site,
-        placeOf(target, pageId),
-        target.node.props.id,
-        ...surfaceReads(session, site.theme),
-      );
-    },
-    // What *Text* draws in there: on a Background, the colour that goes with it (#2974).
-    textThere: () => {
-      const { pageId, nodeId } = session.ui.getState();
-      const site = session.history.document.getState();
-      const target = fieldTarget(site, session.library, pageId, nodeId);
-      if (target === undefined) return "base-content";
+      if (target === undefined) return textThereIn(session, site.theme, []);
       const nodes = nodesDownTo(site, placeOf(target, pageId), target.node.props.id);
-      return inheritedTextColour(
-        nodes.map((node) => withLook(node.props, node.type, site.theme.looks)),
-      );
+      const even = isEvenSection(nodes[0], pageElements(site, pageId), session.catalogue());
+      return textThereIn(session, site.theme, nodes, even);
     },
   });

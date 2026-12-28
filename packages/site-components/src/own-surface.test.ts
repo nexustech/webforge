@@ -33,7 +33,7 @@ const drawn = (cards: readonly NodeDoc[], row: Readonly<Record<string, unknown>>
   };
   return cards.map((each) => {
     const own = ownSurfaceOf(facts, each, parent);
-    return typeof own === "object" ? own.ground : own;
+    return typeof own === "object" && "ground" in own ? own.ground : own;
   });
 };
 
@@ -99,7 +99,7 @@ describe("the grounds Webforge's own components declare (#2935)", () => {
       { type, props: { id: "it", ...values } },
       undefined,
     );
-    return typeof own === "object" ? own.ground : "base-100";
+    return typeof own === "object" && "ground" in own ? own.ground : "base-100";
   };
 
   it("are what each section's frame draws, in every layout, colour setting and overlay colour", () => {
@@ -198,7 +198,8 @@ describe("the cards that say they take turns (#1641)", () => {
             const child = testNode(held, "held", { ...card.defaults, ...ofCard });
             const row = testNode(type, "row", { ...def.defaults, ...ofRow, [slot]: [child] });
             const own = ownSurfaceOf(facts, child, row);
-            const says = typeof own === "object" && own.ground === CARD_TURN_COLORS[0];
+            const says =
+              typeof own === "object" && "ground" in own && own.ground === CARD_TURN_COLORS[0];
             const html = renderNodesToHtml([row], library, EDITOR_RENDER_CONTEXT);
             const what = `${held} ${JSON.stringify(ofCard)} in ${type} ${JSON.stringify(ofRow)}`;
             expect(html.includes(TURNED_CARD_CLASS), what).toBe(says);
@@ -215,5 +216,90 @@ describe("the cards that say they take turns (#1641)", () => {
       }
     }
     expect(turned).toBeGreaterThan(0);
+  });
+});
+
+describe("the children that say they fill a box (#3026)", () => {
+  /** The classes of the boxes in `html` that give their text the page's colour, but for controls. */
+  const boxesIn = (html: string) =>
+    [...html.matchAll(/<(?!input|select|textarea)[a-z]+[^>]* ?class="([^"]*)"/g)]
+      .map(([, classes = ""]) => classes.split(" "))
+      .filter((names) => names.includes("text-base-content") && !names.includes("modal-box"));
+
+  it("are the ones drawn in one, in each layout of what holds them, over a dark picture", () => {
+    const facts = {
+      componentOf: (type: string) => CATALOGUE[type],
+      valuesOf: (node: NodeDoc) => node.props,
+    };
+    const dark = { backgroundImage: { mediaId: "shop" }, overlayColor: "neutral" };
+    const boxed = new Set<string>();
+    for (const [type, def] of Object.entries(siteLibrary.components)) {
+      // The Footer is drawn on a surface itself, under its columns.
+      if (def.place === "layout") continue;
+      for (const [slot, field] of Object.entries(def.fields)) {
+        if (field.kind !== "slot") continue;
+        for (const held of field.allow ?? []) {
+          const card = siteLibrary.components[held];
+          if (card?.place !== "child") continue;
+          const choices = (of: typeof def): Readonly<Record<string, unknown>>[] => [
+            {},
+            ...Object.entries(of.fields).flatMap(([name, each]) => {
+              const values: readonly unknown[] =
+                each.kind === "toggle"
+                  ? [true, false]
+                  : each.kind === "select" && !name.startsWith("look") && name !== "colors"
+                    ? each.options.map(({ value }) => value)
+                    : [];
+              return values.map((value) => ({ [name]: value }));
+            }),
+          ];
+          for (const ofRow of choices(def)) {
+            for (const ofCard of choices(card)) {
+              const child = testNode(held, "held", { ...card.defaults, ...ofCard });
+              const values = { ...def.defaults, ...ofRow, [slot]: [child] };
+              const row = testNode(
+                type,
+                "row",
+                def.place === "section" ? { ...values, ...dark } : values,
+              );
+              const page =
+                def.place === "section"
+                  ? row
+                  : testNode("Section", "s", { ...dark, content: [row] });
+              const own = ownSurfaceOf(facts, child, row);
+              // A plan in the other palette is filled with that one's page.
+              const box =
+                own === "flipped"
+                  ? "base-100"
+                  : typeof own === "object" && "box" in own
+                    ? own.box
+                    : undefined;
+              const [drawn] = boxesIn(
+                renderNodesToHtml([page], siteLibrary, EDITOR_RENDER_CONTEXT),
+              );
+              const what = `${held} ${JSON.stringify(ofCard)} in ${type} ${JSON.stringify(ofRow)}`;
+              expect(
+                drawn === undefined
+                  ? undefined
+                  : drawn.includes("wf-card")
+                    ? "card"
+                    : drawn.find((name) => name.startsWith("bg-"))?.slice("bg-".length),
+                what,
+              ).toBe(box);
+              if (typeof own === "object" && "box" in own) boxed.add(held);
+            }
+          }
+        }
+      }
+    }
+    expect([...boxed].sort()).toEqual([
+      "AccordionItem",
+      "FaqItem",
+      "Feature",
+      "PricingPlan",
+      "Stat",
+      "TeamMember",
+      "Testimonial",
+    ]);
   });
 });

@@ -7,7 +7,7 @@ import { drawnPage as drawn, siteNode } from "./component-test-kit.test-helper.j
 import { joinedHeaderOf } from "./joined-header.js";
 import { joinedButtonClasses } from "./on-ground.js";
 import type { RenderContext } from "./schema.js";
-import { onEveryDevice } from "./text-on-background.js";
+import { onEveryDevice } from "./text-around.js";
 
 // Buttons and marks on a Background someone chose (#2979). That each can be read, at rest and
 // hovered, in every kind of theme, is e2e/export/box-text.spec.ts's.
@@ -76,7 +76,6 @@ describe("a button and a mark straight on a section", () => {
         lookGradientTo: "base-300",
       },
       { lookColor: "accent" },
-      { ...NEUTRAL_PICTURE, overlayColor: "base" },
     ]) {
       const page = section(own, button(), list());
       expect(ground(page), JSON.stringify(own)).toEqual([]);
@@ -92,6 +91,18 @@ describe("a button and a mark straight on a section", () => {
       "[--wf-paper:var(--color-neutral)]",
     ]);
     expect(icon(page)).toEqual(["print:text-primary"]);
+  });
+
+  it("do over a picture with a Page overlay too, whatever shows through it (#3026)", () => {
+    for (const overlay of ["0", "20", "80"]) {
+      const page = section({ ...NEUTRAL_PICTURE, overlay, overlayColor: "base" }, button(), list());
+      expect(ground(page), overlay).toEqual([
+        ON_GROUND_CLASS,
+        "[--wf-ink:var(--color-base-content)]",
+        "[--wf-paper:var(--color-base-100)]",
+      ]);
+      expect(icon(page), overlay).toEqual(["print:text-primary"]);
+    }
   });
 
   it("do on a see-through one, where Brand fails long before the text does", () => {

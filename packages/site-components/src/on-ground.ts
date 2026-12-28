@@ -1,9 +1,11 @@
 import {
   type Breakpoint,
   formatColorRef,
+  type Ground,
   ON_GROUND_CLASS,
   parseColorRef,
   parseTextOn,
+  type TextOn,
   textOnVariable,
 } from "@webforge/model";
 import { createElement, type ReactNode } from "react";
@@ -17,34 +19,13 @@ import {
   useTextAroundKey,
 } from "./box-text.js";
 import type { JoinedHeader } from "./schema.js";
-import {
-  type Ground,
-  isFaint,
-  onEveryDevice,
-  PAGE_TEXT,
-  type TextOn,
-  type TextsAround,
-} from "./text-on-background.js";
+import { isFaint, isSurface, onEveryDevice, PAGE_TEXT, type TextsAround } from "./text-around.js";
 
 // Buttons and small marks on a Background someone chose (#2979): the theme draws an outlined button
 // and a mark (a List's icon, a plan's ticks) in its main colour, which reads on the page's surfaces
 // alone. Anywhere else they take the colour of the text around them, which is chosen for what it's
 // on. This is the one place that says where; `wf-on-ground` in the theme's stylesheet says how a
 // button is drawn there, as only the theme knows whether its main buttons are outlined.
-
-/**
- * Whether all that's seen of a ground is the page's own surfaces. A see-through one shows what's
- * behind it, so that has to be one too; behind a Reversed section's own, the page isn't.
- */
-function isSurface({ on, to = on, behind }: Ground): boolean {
-  const colours = [parseColorRef(on), parseColorRef(to)];
-  const areSurfaces = colours.every(
-    (colour) => colour !== undefined && "role" in colour.base && /^base-\d/.test(colour.base.role),
-  );
-  if (!areSurfaces) return false;
-  if (colours.every((colour) => colour?.opacity === undefined)) return true;
-  return typeof behind === "object" && isSurface(behind);
-}
 
 /**
  * Where a button is, as its component knows it:
@@ -92,11 +73,12 @@ function colourValue(ref: string, use: "text" | "ground"): string {
 /**
  * What reads on a fill in the text's colour: the colour the theme pairs with that text, else what
  * the text is on. Where that is too see-through to say, it's what shows through it, or the page's
- * surface where that isn't a colour known here.
+ * surface where that isn't a colour known here. Over a picture, it's the overlay's colour.
  */
 function labelOn({ text, on, behind }: Ground & Pick<TextOn, "text">): string {
   if (text === "base-content") return "base-100";
   if (!isWorkedOut(text) && text.endsWith("-content")) return text.slice(0, -"-content".length);
+  if (behind === "picture") return on.split("/")[0] ?? on;
   const colour = parseColorRef(on);
   if (colour === undefined || !isFaint(colour)) return on;
   return typeof behind === "object" ? labelOn({ ...behind, text }) : "base-100";

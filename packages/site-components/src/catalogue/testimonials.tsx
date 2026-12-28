@@ -174,6 +174,8 @@ const testimonial = defineComponent({
   label: t("element.testimonial"),
   icon: "message-square-text",
   place: "child",
+  // Its card, as `useBox` fills it: what its text is measured on (#3026).
+  ownSurface: [{ draws: { box: "card" }, whenParent: { variant: "cards" } }],
   fields: {
     quote: { kind: "text", label: t("field.quote"), inline: true },
     name: { kind: "text", label: t("field.testimonialName"), inline: true },

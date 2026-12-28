@@ -3,18 +3,12 @@ import {
   findUnderlinedText,
   hasLink,
   isResponsiveValue,
-  type NodeDoc,
   type Responsive,
   resolveResponsive,
   TEXT_COLOR_CLASSES,
   valuesWithLook,
 } from "@webforge/model";
-import {
-  COLOUR_FIELDS,
-  colourUseOf,
-  drawsPictureBehind,
-  ownSurfaceOf,
-} from "@webforge/site-components/catalogue-data";
+import { COLOUR_FIELDS, colourUseOf } from "@webforge/site-components/catalogue-data";
 import {
   AA_LARGE,
   AA_TEXT,
@@ -24,8 +18,7 @@ import {
   contrastOn,
   readableTextColour,
   resolveColorRef,
-  type Surface,
-  surfaceUnder,
+  type SeenBehind,
   THEME_SETTINGS,
 } from "@webforge/themes";
 import {
@@ -36,6 +29,7 @@ import {
   notDrawnIn,
   type PlacedValue,
 } from "../fields.js";
+import { behindIn } from "../text-there.js";
 import type { CheckInput, CheckRule, Finding } from "../types.js";
 
 /** The settings that show as the Theme tab opens, by id. */
@@ -67,37 +61,12 @@ const MARK_COLORS = new Map(
  */
 function onGradient(
   input: CheckInput,
-  surface: Surface,
+  behind: SeenBehind,
   required: number,
 ): Readonly<Record<string, string>> {
-  if (surface.gradient === undefined) return {};
-  const suggested = readableTextColour(input.site.theme, surface, required);
+  if (behind.colours.length === 1) return {};
+  const suggested = readableTextColour(input.site.theme, behind, required);
   return { on: "gradient", ...(suggested === undefined ? {} : { suggested }) };
-}
-
-/**
- * What `placed`'s text is drawn on: its section's colours and the nearest background, or a picture
- * one of them draws behind its content, or what one draws itself on, as the catalogue says (#670,
- * #1641).
- */
-function surfaceOfPlaced(
-  { site, catalogue }: CheckInput,
-  { ancestors, node }: Pick<PlacedValue, "ancestors" | "node">,
-): Surface {
-  const { theme } = site;
-  const facts = {
-    componentOf: (type: string) => catalogue[type],
-    valuesOf: (each: NodeDoc) => valuesWithLook(each.props, theme.looks?.[each.type]),
-  };
-  return surfaceUnder(
-    theme,
-    [...ancestors, node],
-    (each, values) => {
-      const component = catalogue[each.type];
-      return component !== undefined && drawsPictureBehind(component, values);
-    },
-    (each, parent) => ownSurfaceOf(facts, each, parent),
-  );
 }
 
 /**
@@ -107,8 +76,8 @@ function surfaceOfPlaced(
  * text of its size needs, as the colour field measures it (`colourUseOf`): 3:1 for a large heading,
  * 4.5:1 for other text.
  * A graphic component's colour (an Icon's, Social links' logos) needs 3:1, as graphics do (WCAG
- * 1.4.11), whatever its field is called. Each is measured on what the text is drawn on, a Reversed
- * section's colours or an Appearance background (#670); on a gradient, on its end where it's
+ * 1.4.11), whatever its field is called. Each is measured on the colours seen behind the text, as the
+ * page draws it (`textDownTo`, #670, #3026); on a gradient, on its end where it's
  * hardest to read, with a theme text colour that reads on both (CT-13). Nothing is measured over a
  * picture drawn
  * behind the content (a section's background image, a Hero's in its background layout), whose
@@ -135,17 +104,19 @@ export const contrastRule: CheckRule = {
     // The person's own colours (TC-1a, #1217) are measured where an element uses one, below, and
     // never on their own: a pale colour kept for backgrounds isn't hard to read until it's text.
     // One walk for both: rich text's colour marks, and the fields that colour text.
+    const behindOf = behindIn(input);
     const marks = (placed: PlacedValue) => {
       if (typeof placed.value !== "string") return;
-      let surface: Surface | undefined;
+      let there: ReturnType<typeof behindOf>;
       for (const [, name = ""] of placed.value.matchAll(/<span class="(text-[a-z-]+)"/g)) {
         const role = MARK_COLORS.get(name);
         if (role === undefined) continue;
-        surface ??= surfaceOfPlaced(input, placed);
-        if (surface.overPicture) return;
-        const shown = resolveColorRef(theme, role, "mark", surface.palette);
+        there ??= behindOf(placed);
+        if (there === undefined) return;
+        const shown = resolveColorRef(theme, role, "mark", there.palette);
         if (shown === undefined) continue;
-        const ratio = contrastOn(surface, shown.color);
+        const behind = there.under(shown.color);
+        const ratio = contrastOn(behind, shown.color);
         if (ratio < AA_TEXT) {
           found.push({
             key: `${fieldKey(placed)}/${role}`,
@@ -154,7 +125,7 @@ export const contrastRule: CheckRule = {
               foreground: role,
               ratio: Math.floor(ratio * 100) / 100,
               required: AA_TEXT,
-              ...onGradient(input, surface, AA_TEXT),
+              ...onGradient(input, behind, AA_TEXT),
             },
           });
           break;
@@ -177,18 +148,19 @@ export const contrastRule: CheckRule = {
       // As the desktop shows it, where most pages are read.
       const ref = resolveResponsive(placed.value as Responsive<unknown>, "desktop");
       if (typeof ref !== "string") return;
-      const surface = surfaceOfPlaced(input, placed);
-      if (surface.overPicture) return;
-      const shown = resolveColorRef(theme, ref, "mark", surface.palette);
-      if (shown === undefined) return;
-      const ratio = contrastOn(surface, shown.color, shown.opacity);
+      const there = behindOf(placed);
+      const shown =
+        there === undefined ? undefined : resolveColorRef(theme, ref, "mark", there.palette);
+      if (there === undefined || shown === undefined) return;
+      const behind = there.under(shown.color, shown.opacity);
+      const ratio = contrastOn(behind, shown.color, shown.opacity);
       const required = use.graphic ? AA_LARGE : contrastNeeded(theme, use.styles);
       if (ratio < required) {
         const values = {
           foreground: ref,
           ratio: Math.floor(ratio * 100) / 100,
           required,
-          ...onGradient(input, surface, required),
+          ...onGradient(input, behind, required),
         };
         found.push({
           key: fieldKey(placed),

@@ -1,0 +1,165 @@
+import type { NodeDoc } from "@webforge/model";
+import { describe, expect, it } from "vitest";
+import { CATALOGUE } from "./catalogue-data.js";
+import { siteNode as node } from "./component-test-kit.test-helper.js";
+import { countedSections, isEvenSection } from "./counted-sections.js";
+import { showsPicture, textDownTo } from "./text-around.js";
+
+// The one answer to what is behind a text and what colour it is there (#3026), as the Edit panel and
+// Site Check ask it. That it's what a page draws, for every kind, is e2e/export/text-there.spec.ts's.
+
+type Props = Readonly<Record<string, unknown>>;
+
+/** The text in the last of `nodes`, by the catalogue; the first is an even section if `even`. */
+const down = (nodes: readonly NodeDoc[], even = false) =>
+  textDownTo(nodes, {
+    componentOf: (type) => CATALOGUE[type],
+    valuesOf: ({ props }) => props,
+    even,
+  });
+const section = (props: Props = {}) => node("Section", props);
+const text = (props: Props = {}) => node("Text", props);
+const PAGE = { text: "base-content", on: "base-100", by: "frame" };
+const BRAND = { lookBackground: "primary" };
+const picture = (props: Props = {}) => ({ backgroundImage: { mediaId: "shop" }, ...props });
+
+describe("textDownTo", () => {
+  it("is the page's text on the page, in the page's colours or a Reversed section's", () => {
+    expect(down([])).toMatchObject({ palette: "colors", rest: PAGE });
+    expect(down([section(), text()])).toMatchObject({ palette: "colors", rest: PAGE });
+    expect(down([section({ colors: "inverse" }), text()])).toMatchObject({
+      palette: "inverse",
+      rest: PAGE,
+    });
+  });
+
+  it("is what the nearest Background and Text colour give, from the section down", () => {
+    const onBrand = { text: "primary-content", on: "primary", by: "background" };
+    expect(down([section(BRAND), text()]).rest).toEqual(onBrand);
+    expect(down([section(), text(BRAND)]).rest).toEqual(onBrand);
+    expect(down([section(BRAND), text({ lookBackground: "base-200" })]).rest).toEqual({
+      text: "base-content",
+      on: "base-200",
+      by: "background",
+    });
+    expect(down([section({ ...BRAND, lookColor: "accent" }), text()]).rest.text).toBe("accent");
+    expect(down([section({ lookBackground: "own-sky" }), text()]).rest.text).toBe("on-own-sky");
+    // All that shows through a faint one.
+    expect(down([section(BRAND), text({ lookBackground: "accent/20" })]).rest).toEqual({
+      text: "primary-content",
+      on: "accent/20",
+      behind: { on: "primary" },
+      by: "background",
+    });
+  });
+
+  it("is a layout's own band, with its text, until a Background covers it", () => {
+    const banner = (props: Props = {}) =>
+      down([node("CallToAction", { variant: "banner", colors: "page", ...props })]).rest;
+    expect(banner()).toEqual({ text: "neutral-content", on: "neutral", by: "frame" });
+    expect(banner(BRAND)).toMatchObject({ text: "primary-content", on: "primary" });
+    expect(banner({ colors: "inverse" })).toEqual(PAGE);
+    // Over a picture its text stays the band's, whatever the overlay's colour.
+    expect(banner(picture({ overlayColor: "base" })).text).toBe("neutral-content");
+  });
+
+  it("is a picture under its overlay, as see-through as that is, and covers the Background", () => {
+    const over = (props: Props) => down([section({ ...BRAND, ...picture(props) }), text()]).rest;
+    expect(over({ overlay: "20", overlayColor: "base" })).toEqual({
+      text: "base-content",
+      on: "base-100/20",
+      behind: "picture",
+      by: "picture",
+    });
+    expect(over({ overlayColor: "neutral" })).toMatchObject({
+      text: "neutral-content",
+      on: "neutral/60",
+    });
+    const onIt = (props: Props) => down([section(picture()), text(props)]).rest;
+    expect(showsPicture(onIt({}))).toBe(true);
+    expect(showsPicture(onIt({ lookBackground: "accent/20" }))).toBe(true);
+    expect(showsPicture(onIt({ lookBackground: "accent" }))).toBe(false);
+  });
+
+  it("is a Hero's overlay over its own colours where the layout for a picture has none", () => {
+    const hero = (props: Props) =>
+      down([
+        node("Hero", { variant: "background", overlay: "60", overlayColor: "neutral", ...props }),
+      ]).rest;
+    expect(hero({})).toEqual({
+      text: "neutral-content",
+      on: "neutral/60",
+      behind: { on: "neutral" },
+      by: "picture",
+    });
+    expect(hero(BRAND)).toMatchObject({ on: "neutral/60", behind: { on: "primary" } });
+    expect(hero({ ...BRAND, overlay: "0" })).toMatchObject({ on: "primary" });
+    expect(hero({ ...BRAND, image: { mediaId: "shop" } })).toMatchObject({ behind: "picture" });
+  });
+
+  it("is a card or a question's box, in the page's text, but for a Text colour round it", () => {
+    const card = (variant: string, props: Props = {}, even = false) =>
+      down([node("Features", { variant, ...props }), node("Feature")], even).rest;
+    const plain = { ...PAGE, surface: "card" };
+    expect(card("cards")).toEqual(plain);
+    expect(card("cards", BRAND)).toEqual(plain);
+    expect(card("cards", { ...BRAND, lookColor: "accent" })).toEqual({ ...plain, text: "accent" });
+    expect(card("list", BRAND)).toMatchObject({ text: "primary-content", on: "primary" });
+    const question = down([section(BRAND), node("Accordion"), node("AccordionItem")]);
+    expect(question.rest).toEqual(PAGE);
+  });
+
+  it("is an even section's stripe, unless it's Reversed or has a surface of its own", () => {
+    const even = (props: Props) => down([section(props), text()], true).rest;
+    expect(even({})).toEqual({ ...PAGE, surface: "stripe" });
+    expect(even({ colors: "inverse" })).toEqual(PAGE);
+    expect(even({ lookBackground: "base-200" })).not.toHaveProperty("surface");
+    expect(down([node("Newsletter")], true).rest).not.toHaveProperty("surface");
+    // An element's faint Background shows it.
+    expect(down([section(), text({ lookBackground: "accent/20" })], true).rest.behind).toEqual({
+      on: "base-100",
+      surface: "stripe",
+    });
+    // A card in one, whatever the section's Background.
+    const card = (props: Props) =>
+      down([node("Features", { variant: "cards", ...props }), node("Feature")], true).rest;
+    expect(card(BRAND)).toMatchObject({ surface: "stripedCard" });
+    expect(card({ colors: "inverse" })).toMatchObject({ surface: "card" });
+  });
+
+  it("is the other palette's page on a plan drawn in it", () => {
+    const plan = (props: Props) =>
+      down([
+        node("Pricing", { highlightStyle: "reversed", ...props }),
+        node("PricingPlan", { featured: true }),
+      ]);
+    expect(plan(BRAND)).toMatchObject({ palette: "inverse", rest: PAGE });
+    expect(plan({ colors: "inverse" })).toMatchObject({ palette: "colors", rest: PAGE });
+  });
+
+  it("leaves out the frame and Appearance of a section in a Footer column, which draws neither", () => {
+    const inColumn = down([node("Footer"), node("FooterColumn"), node("Newsletter", BRAND)]);
+    expect(inColumn.rest).toEqual({ ...PAGE, on: "base-200" });
+  });
+});
+
+describe("the sections that count for the theme's stripes", () => {
+  it("are those a page has: not one set to Don't publish, nor one this version can't draw", () => {
+    const nodes = [
+      section({ id: "one" }),
+      section({ id: "hidden", hidden: true }),
+      { type: "FromANewerVersion", props: { id: "unknown" } },
+      section({ id: "two" }),
+      section({ id: "three" }),
+    ];
+    const counted = countedSections(nodes, CATALOGUE);
+    expect(counted.map(({ props }) => props.id)).toEqual(["one", "two", "three"]);
+    expect(nodes.map((each) => isEvenSection(each, nodes, CATALOGUE))).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+});

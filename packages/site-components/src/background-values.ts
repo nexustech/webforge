@@ -64,10 +64,6 @@ const TEXT_COLOUR_FIELDS = Object.entries(COLOUR_FIELDS)
 export const textColourOn = (values: AppearanceValues, device: Breakpoint): string | undefined =>
   TEXT_COLOUR_FIELDS.flatMap((field) => refOn(values[field], device) ?? []).at(-1);
 
-/** Whether the Appearance group's Text colour gives an item one of its own on any device. */
-export const hasOwnTextColour = (values: AppearanceValues): boolean =>
-  DEVICES.some((device) => textColourOn(values, device) !== undefined);
-
 /**
  * Whether the Appearance group gives an item a background of its own on any device: a colour, or a
  * gradient (CT-4). A Header joined to a section with one sits on it (HH-1).

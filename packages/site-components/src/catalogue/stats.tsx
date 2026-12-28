@@ -103,6 +103,8 @@ const stat = defineComponent({
   label: t("element.stat"),
   icon: "percent",
   place: "child",
+  // Its card, as `useBox` fills it: what its text is measured on (#3026).
+  ownSurface: [{ draws: { box: "card" }, whenParent: { variant: "cards" } }],
   fields: {
     number: { kind: "text", label: t("field.statNumber"), inline: true },
     label: { kind: "text", label: t("field.statLabel"), inline: true },

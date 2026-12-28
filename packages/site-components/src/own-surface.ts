@@ -1,6 +1,10 @@
 import { CARD_TURN_COLORS, type ColorRole, childListsOf, type NodeDoc } from "@webforge/model";
 import { matchesWhen, type When } from "./component-facts.js";
 
+/** What a child fills a box of its own with: a surface of the page, or what the theme gives a card. */
+export const BOXES = ["base-100", "base-200", "card"] as const;
+export type Box = (typeof BOXES)[number];
+
 /**
  * A surface a component draws itself on, besides its Appearance's (#1641), by its own fields and
  * its parent's; the first that matches is what it draws:
@@ -10,13 +14,16 @@ import { matchesWhen, type When } from "./component-facts.js";
  *   Reversed section;
  * - `ground`: a theme colour its layout fills it with, in its own palette (#2935): a Call to
  *   action's dark banner, the second surface. A test compares each section's with what its frame
- *   draws (`sectionGround`), which only the components know.
+ *   draws (`sectionGround`), which only the components know;
+ * - `box`: a surface of the page a child fills itself with through `useBox` (#3026), which gives the
+ *   text in it the page's colour: one of the theme's surfaces, as a question has, or a `card`'s,
+ *   which the theme's card style gives it (`wf-card`).
  *
  * With `when`, only while its own fields have those values; with `whenParent`, while its parent's
  * do. A field not set counts as its default.
  */
 export type OwnSurface = {
-  readonly draws: "turns" | "flipped" | { readonly ground: ColorRole };
+  readonly draws: "turns" | "flipped" | { readonly ground: ColorRole } | { readonly box: Box };
   readonly when?: When | undefined;
   readonly whenParent?: When | undefined;
 };
@@ -58,15 +65,10 @@ function declared(
 
 /**
  * What element `node`, held by `parent`, draws its content on by its component's `ownSurface`
- * (#1641), for `surfaceOf`: the Edit panel's colour field and Site Check both ask this. A card that
- * takes its turn is on the colour of its place in its parent's list, among those that take one and
- * a visitor sees: a card that isn't published, or is drawn on its own (a featured plan), isn't
- * counted, as the site's stylesheet counts (`cardTurnRules`).
- *
- * Not said, as neither is the component's own to say: a card on the second surface (its theme's card
- * style), and a section a theme stripes (its place on the page). Text there is measured on the
- * section's own colour, which seldom differs. Nor is the overlay a Hero with no picture draws over a
- * background or gradient of the person's own, which tints it: text there is measured without it.
+ * (#1641), for `textDownTo`. A card that takes its turn is on the colour of its place in its
+ * parent's list, among those that take one and a visitor sees: a card that isn't published, or is
+ * drawn on its own (a featured plan), isn't counted, as the site's stylesheet counts
+ * (`cardTurnRules`).
  */
 export function ownSurfaceOf(
   facts: SurfaceFacts,

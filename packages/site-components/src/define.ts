@@ -29,7 +29,8 @@ import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
-import { PAGE_TEXT, textOnBackgroundClasses } from "./text-on-background.js";
+import { PAGE_TEXT } from "./text-around.js";
+import { textOnBackgroundClasses } from "./text-on-background.js";
 import { PageHeadingHere, SectionTitleAppearance } from "./typography.js";
 
 /** The longest name an option group may have (UX-13), in characters. */

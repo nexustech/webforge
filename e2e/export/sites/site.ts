@@ -47,6 +47,12 @@ export async function siteComponents() {
   return (await pipeline()).components;
 }
 
+/** Those components, and what's said of a text among them (#3026): from the same module. */
+export async function answers() {
+  const { components, isEvenSection, textDownTo } = await pipeline();
+  return { components, isEvenSection, textDownTo };
+}
+
 /** Exports `snapshot` into `dir` through the export pipeline, without the app; returns its pages. */
 export async function exportThroughPipeline(
   snapshot: SiteSnapshot,

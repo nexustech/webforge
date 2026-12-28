@@ -1,3 +1,9 @@
+import {
+  type NodeDoc,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+  type ThemeTokens,
+} from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
 import { CATALOGUE, type CatalogueComponent } from "@webforge/site-components/catalogue-data";
 import {
@@ -642,5 +648,91 @@ describe("contrast on a ground a section's layout draws (#2935)", () => {
         place.kind === "element" ? [place.nodeId] : [],
       ),
     ).toEqual(["text"]);
+  });
+});
+
+describe("contrast on a stripe, a card and what shows through (#3026)", () => {
+  /** A theme whose second surface is dark, where Text can't be read, in the rhythm and card style. */
+  function dark(
+    rhythm: ThemeTokens["sections"]["rhythm"],
+    style: ThemeTokens["cards"]["style"] = "flat",
+  ): ThemeTokens {
+    const { passing } = themeWithLightAccent();
+    return {
+      ...passing,
+      sections: { rhythm },
+      cards: { ...passing.cards, style },
+      colors: { ...passing.colors, "base-200": passing.colors["base-content"] },
+    };
+  }
+  const TITLE = { lookTitleColor: "base-content" };
+  const story = (id: string, props: Readonly<Record<string, unknown>> = {}) =>
+    testNode("TextSection", id, { ...TITLE, ...props });
+  const idsIn = (site: ReturnType<typeof testSite>) => [
+    ...new Set(
+      findIn(contrastRule, site).flatMap(({ place }) =>
+        place.kind === "element" ? [place.nodeId] : [],
+      ),
+    ),
+  ];
+  const found = (theme: ThemeTokens, ...nodes: NodeDoc[]) => idsIn(testSite(nodes, { theme }));
+
+  it("measures every second section on the theme's stripe, counting those a visitor sees", () => {
+    const page = () => [
+      story("one"),
+      story("off", { hidden: true }),
+      story("two"),
+      story("three"),
+      story("own", { lookBackground: "base-100" }),
+    ];
+    expect(found(dark("alternating"), ...page())).toEqual(["two"]);
+    expect(found(dark("plain"), ...page())).toEqual([]);
+  });
+
+  it("measures a shared section on the stripe where any page has it on one", () => {
+    const home = (...before: NodeDoc[]) => {
+      const site = testSite(
+        [...before, testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: "hours" })],
+        { theme: dark("alternating") },
+      );
+      return {
+        ...site,
+        sharedSections: {
+          hours: { id: "hours" as SharedSectionId, name: "Hours", section: story("shared") },
+        },
+      };
+    };
+    expect(idsIn(home())).toEqual([]);
+    expect(idsIn(home(testNode("Section", "first")))).toEqual(["shared"]);
+  });
+
+  it("measures a plain card's text on the card, whatever the section's Background", () => {
+    const row = (props: Readonly<Record<string, unknown>> = {}) =>
+      testNode("Features", "row", {
+        ...props,
+        items: [
+          testNode("Feature", "card", { text: '<p><span class="text-primary">Fresh</span></p>' }),
+        ],
+      });
+    expect(found(dark("plain"), row())).toEqual(["card"]);
+    expect(found(dark("plain"), row({ lookBackground: "base-100" }))).toEqual(["card"]);
+    // Outlined, a card shows the page; in the list layout, there is none.
+    expect(found(dark("plain", "outlined"), row())).toEqual([]);
+    expect(found(dark("plain"), row({ variant: "list" }))).toEqual([]);
+  });
+
+  it("measures text on what shows through a see-through Background", () => {
+    const { passing } = themeWithLightAccent();
+    const faint = { lookBackground: "[#000000]/10" };
+    // The page shows through, which its text reads on, not the black it was measured on.
+    expect(found(passing, story("faint", faint))).toEqual([]);
+    expect(found(passing, story("strong", { lookBackground: "[#000000]/90" }))).toEqual(["strong"]);
+    const on = (lookBackground: string) =>
+      testNode("Section", "on", {
+        lookBackground,
+        content: [testNode("Text", "text", { ...faint, lookColor: "base-content" })],
+      });
+    expect(found(passing, on("base-100"))).toEqual([]);
+    expect(found(passing, on("[#000000]"))).toEqual(["text"]);
   });
 });

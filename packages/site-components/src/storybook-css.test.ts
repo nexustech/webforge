@@ -18,12 +18,13 @@ import { describe, expect, it } from "vitest";
 import sourcesCss from "../.storybook/sources.css?raw";
 import { APPEARANCE_FIELDS, appearanceBoxClasses } from "./appearance.js";
 import { boxClasses } from "./box-classes.js";
-import { headerTextKey } from "./box-text.js";
+import { textAroundKey } from "./box-text.js";
 import { COLUMN_LAYOUT_CLASS, COLUMN_LAYOUTS } from "./catalogue/column-layouts.js";
 import { SECTION_PADDING } from "./frame.js";
 import { joinedButtonClasses } from "./on-ground.js";
 import { DEVICE_RANGE } from "./responsive-classes.js";
 import { responsiveClasses } from "./responsive-value-classes.js";
+import { PAGE_TEXT, textInside } from "./text-around.js";
 import { textOnBackgroundClasses } from "./text-on-background.js";
 
 /** Every class an `@source inline("…")` pattern stands for, its `{a,b}` groups expanded. */
@@ -112,10 +113,7 @@ describe("the site Storybook's CSS", () => {
     expect(paired.length).toBeGreaterThan(3);
     for (const { value } of paired) {
       const classes = joinedButtonClasses({
-        around: headerTextKey(
-          { text: "base-content", on: "base-100", by: "frame" },
-          { lookBackground: value },
-        ),
+        around: textAroundKey(textInside({ lookBackground: value }, PAGE_TEXT)),
       });
       expect(classes).toContain(ON_GROUND_CLASS);
       for (const each of classes.replaceAll("not-in-data-scrolled:", "").split(" ")) {

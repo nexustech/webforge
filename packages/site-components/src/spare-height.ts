@@ -9,6 +9,7 @@ import {
 } from "@webforge/model";
 import { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
 import type { ComponentLibrary } from "./component-def.js";
+import { countedSections } from "./counted-sections.js";
 import { marginClasses } from "./frame.js";
 import { onAnyDevice } from "./hidden-fields.js";
 import { leftOutBy } from "./left-out.js";
@@ -131,18 +132,16 @@ function sectionsOf(
   library: ComponentLibrary,
   looks: RenderContext["looks"],
 ) {
-  return content
-    .filter((node) => isShown(node) && leftOutBy(library.components, node) === undefined)
-    .flatMap((node, at) => {
-      const def = library.components[node.type];
-      if (def === undefined || BELOW_THE_FOOTER.has(node.type)) return [];
-      const values: Readonly<Record<string, unknown>> = {
-        ...def.defaults,
-        ...withLook(node.props, node.type, looks),
-      };
-      const className = storedAdvancedSchema.safeParse(node.props.advanced).data?.className ?? "";
-      return [{ id: node.props.id, def, values, className, at }];
-    });
+  return countedSections(content, library.components).flatMap((node, at) => {
+    const def = library.components[node.type];
+    if (def === undefined || BELOW_THE_FOOTER.has(node.type)) return [];
+    const values: Readonly<Record<string, unknown>> = {
+      ...def.defaults,
+      ...withLook(node.props, node.type, looks),
+    };
+    const className = storedAdvancedSchema.safeParse(node.props.advanced).data?.className ?? "";
+    return [{ id: node.props.id, def, values, className, at }];
+  });
 }
 
 /**

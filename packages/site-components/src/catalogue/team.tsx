@@ -150,6 +150,8 @@ const teamMember = defineComponent({
   label: t("element.teamMember"),
   icon: "user-round",
   place: "child",
+  // Its card, as `useBox` fills it: what its text is measured on (#3026).
+  ownSurface: [{ draws: { box: "card" }, whenParent: { variant: "cards" } }],
   fields: {
     photo: pictureField(t("field.photo")),
     name: { kind: "text", label: t("field.teamMemberName"), inline: true },

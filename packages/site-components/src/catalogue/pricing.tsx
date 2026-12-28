@@ -404,6 +404,7 @@ const pricingPlan = defineComponent({
   // Its section's *Highlighted plan: Reversed* draws a highlighted one in the other palette (#1592).
   ownSurface: [
     { draws: "flipped", when: { featured: true }, whenParent: { highlightStyle: "reversed" } },
+    { draws: { box: "base-200" }, when: { featured: true } },
   ],
   fields: {
     image: pictureField(t("field.image")),

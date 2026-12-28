@@ -70,6 +70,8 @@ const accordionItem = defineComponent({
   label: t("element.accordionItem"),
   icon: "square-chevron-down",
   place: "child",
+  // Its box, as `Disclosure` fills it: what its text is measured on (#3026).
+  ownSurface: [{ draws: { box: "base-100" } }],
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,

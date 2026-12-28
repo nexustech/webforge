@@ -26,6 +26,7 @@ import {
   textOnVariable,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
+import { isStriped } from "./ground-colours.js";
 import { textOnGround } from "./text-on-ground.js";
 
 /** Each corner token in CSS, as daisyUI's own themes use them. */
@@ -865,10 +866,6 @@ function styleRules(tokens: ThemeTokens, evenSections: readonly string[]): strin
     ...(utilities.length === 0 ? [] : ["@layer utilities {", ...utilities, "}"]),
   ];
 }
-
-/** Whether the theme stripes the page: every second section on another colour (2.13d). */
-export const isStriped = (tokens: Pick<ThemeTokens, "sections">): boolean =>
-  tokens.sections.rhythm === "alternating";
 
 /** What {@link themeCss} writes besides the theme. */
 export type ThemeCssOptions = {
