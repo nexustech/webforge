@@ -1,7 +1,6 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import type { NodeDoc, PageId } from "@webforge/model";
 import { clickOnCanvas, showDevice } from "./canvas-click.js";
-import { drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { openPreview, previewAddress } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
@@ -74,8 +73,10 @@ for (const variant of ["columns", "centred"]) {
             await showDevice(page, device);
             await expect
               .poll(async () => {
-                // At the width the canvas has the page at, which follows the view chosen.
-                const width = await canvas.locator("body").evaluate(() => window.innerWidth);
+                // The room the canvas has for the page, without its scrollbar: it follows the view.
+                const width = await canvas
+                  .locator("body")
+                  .evaluate((body) => body.ownerDocument.documentElement.clientWidth);
                 if (device === "Mobile" && width > 600) return `${width} px wide still`;
                 await site.setViewportSize({ width, height: 800 });
                 const [here, there] = [await places(canvas), await places(site)];
@@ -106,7 +107,7 @@ for (const variant of ["columns", "centred"]) {
 test.describe("a Footer with no columns", () => {
   test.use({ siteFile: siteWith("columns") });
 
-  test("takes a column, and a Heading dropped into it, over its ruled line", async ({ page }) => {
+  test("takes a column, and a Heading added to it, over its ruled line", async ({ page }) => {
     const { canvas, left } = editor(page);
     const footer = canvas.locator(".site-footer");
     const line = footer.locator(".site-footer-line");
@@ -126,14 +127,12 @@ test.describe("a Footer with no columns", () => {
 
     await left.getByRole("tab", { name: "Add" }).click();
     await left.getByRole("tab", { name: "Elements" }).click();
-    await column.scrollIntoViewIfNeeded();
-    const middle = async () => {
-      const box = await column.boundingBox();
-      if (box === null) throw new Error("the column has no box");
-      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    };
-    const heading = left.getByRole("button", { name: "Heading", exact: true });
-    await drag(page, heading, middle, 0.5, 0.5, column);
+    // Into the column just added, which is selected.
+    await left
+      .getByRole("list", { name: "Text", exact: true })
+      .getByRole("button", { name: "Heading", exact: true })
+      .focus();
+    await page.keyboard.press("Enter");
 
     await expect(column.locator(".site-heading")).toHaveCount(1);
     // Ruled off and styled, its classes compiled with the page's.
@@ -142,10 +141,10 @@ test.describe("a Footer with no columns", () => {
     await expect(line).toHaveCSS("padding-top", "24px");
 
     // Back, a step at a time, to the form without columns.
-    await page.getByRole("banner").getByRole("button", { name: /^Undo/ }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
     await expect(column.locator(".site-heading")).toHaveCount(0);
     await expect(line).toHaveCount(0);
-    await page.getByRole("banner").getByRole("button", { name: /^Undo/ }).click();
+    await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
     await expect(column).toHaveCount(0);
     await expect(footer.locator(".site-footer-links a")).toHaveCount(2);
   });

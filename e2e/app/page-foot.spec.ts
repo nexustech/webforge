@@ -24,8 +24,9 @@ const shortPage = (content: Readonly<Record<string, unknown>>[]): SiteFile => ({
   },
 });
 
-// Little room inside, so the page is shorter than the window on Tablet and Mobile too.
-const padding = { top: "s", bottom: "s" };
+// Little room inside, so the page is shorter than the window on Tablet and Mobile too, with the place
+// to add columns over the Footer's text on the canvas (#2983).
+const padding = { top: 8, bottom: 8 };
 const story = {
   type: "TextSection",
   id: "story",
