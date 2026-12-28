@@ -264,7 +264,7 @@ export function fixFor(
   if (rule === "webAddress") {
     return () => showSiteSettings(actions.settings, "address");
   }
-  // A Contact form or Form posts to Site Settings' service; a Newsletter's address is its own,
+  // A Contact form or Form posts to Site Settings' service; a sign-up's address is its own,
   // which selecting it shows.
   if (rule === "forms" && finding.values?.form === "service") {
     return () => showSiteSettings(actions.settings, "forms");

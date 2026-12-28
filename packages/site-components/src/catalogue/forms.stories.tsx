@@ -74,6 +74,22 @@ export const NewsletterBesideText: Story = {
   },
 };
 
+/** A newsletter signup with its consent line (#1638), under its text and beside it. */
+export const NewsletterConsent: Story = {
+  args: {
+    nodes: ["stacked", "split"].map((variant) => ({
+      type: "Newsletter",
+      props: {
+        ...siteLibrary.components.Newsletter?.defaults,
+        id: `newsletter-${variant}`,
+        action: "https://example.com/signup",
+        consent: "One email a month, with news and offers. Unsubscribe at any time.",
+        variant,
+      },
+    })),
+  },
+};
+
 /** A Form element in a Section, as it starts: a name, an email address and a message (2.11). */
 export const FormElement: Story = {
   args: {

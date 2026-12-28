@@ -18,6 +18,7 @@ import {
   replaceInValue,
   setTextField,
   type TextSpot,
+  textFieldsOf,
 } from "./find-text.js";
 
 /** `site` changed by `recipe`, as an edit would: on a copy. */
@@ -397,5 +398,20 @@ describe("a text marked as an example, replaced (#1228)", () => {
     // The same text again: nothing replaced, so the mark stays.
     setTextField(node, { field: "items", item: { id: "b", field: "answer" } }, "Mon");
     expect(node.props.examples).toEqual({ "items.b.answer": true });
+  });
+});
+
+describe("the fields a service reads (#1637)", () => {
+  it("leaves alone the name a sign-up's service gives the email address, in every sign-up", () => {
+    for (const type of ["Newsletter", "Hero"]) {
+      const node: NodeDoc = {
+        type,
+        // The Hero's is found only while it's drawn, so its sign-up is.
+        props: { id: "a", title: "Us", under: "signup", emailName: "Email", consent: "Monthly" },
+      };
+      const found = [...textFieldsOf(node, siteLibrary)].map(({ field }) => field);
+      expect(found).toContain("consent");
+      expect(found).not.toContain("emailName");
+    }
   });
 });

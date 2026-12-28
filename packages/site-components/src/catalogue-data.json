@@ -1347,6 +1347,18 @@
         "sticky": false,
         "scrollStyle": "shadow",
         "sectionHighlight": true
+      },
+      "hidesWhen": {
+        "buttonLabel": {
+          "unless": {
+            "button": true
+          }
+        },
+        "buttonLink": {
+          "unless": {
+            "button": true
+          }
+        }
       }
     },
     "Footer": {
@@ -3379,10 +3391,31 @@
           "label": "Title",
           "inline": true
         },
+        "eyebrow": {
+          "kind": "text",
+          "label": "Line above the title",
+          "help": "A few words on who you are or why to trust you, such as Family bakery since 1982."
+        },
         "text": {
           "kind": "text",
           "label": "Text",
           "inline": true
+        },
+        "under": {
+          "kind": "select",
+          "label": "Under the text",
+          "group": "content",
+          "help": "Email sign-up asks for an email address, sent to your newsletter service.",
+          "options": [
+            {
+              "label": "Buttons",
+              "value": "buttons"
+            },
+            {
+              "label": "Email sign-up",
+              "value": "signup"
+            }
+          ]
         },
         "buttonLabel": {
           "kind": "text",
@@ -3402,6 +3435,35 @@
           "kind": "link",
           "label": "Second button link",
           "button": "secondButtonLabel"
+        },
+        "buttonNote": {
+          "kind": "text",
+          "label": "Note under the buttons",
+          "help": "One short line on what happens next, such as We reply within a day."
+        },
+        "signUpLabel": {
+          "kind": "text",
+          "label": "Button text"
+        },
+        "askName": {
+          "kind": "toggle",
+          "label": "Ask for a name"
+        },
+        "action": {
+          "kind": "text",
+          "label": "Form address",
+          "help": "The address your newsletter service gives its signup form, starting with https://.",
+          "sensitive": true
+        },
+        "emailName": {
+          "kind": "text",
+          "label": "Email field's name",
+          "help": "What your newsletter service calls the email address, such as EMAIL. Leave it as email if unsure."
+        },
+        "consent": {
+          "kind": "text",
+          "label": "Consent line",
+          "help": "Shown under the button. Say what you'll send, how often, and how to stop it, such as One email a month. Unsubscribe at any time."
         },
         "alignment": {
           "kind": "select",
@@ -3713,9 +3775,17 @@
         "overlay": "60",
         "overlayColor": "neutral",
         "title": "Fresh ideas, made by hand",
+        "eyebrow": "",
         "text": "Say in one sentence what makes your business special.",
+        "under": "buttons",
         "buttonLabel": "Get in touch",
         "secondButtonLabel": "",
+        "buttonNote": "",
+        "signUpLabel": "Sign up",
+        "askName": false,
+        "action": "",
+        "emailName": "email",
+        "consent": "",
         "alignment": "centre",
         "imageFit": "own",
         "frame": "none",
@@ -3741,6 +3811,58 @@
           "textPlace"
         ]
       },
+      "hidesWhen": {
+        "buttonLabel": {
+          "when": {
+            "under": "signup"
+          }
+        },
+        "buttonLink": {
+          "when": {
+            "under": "signup"
+          }
+        },
+        "secondButtonLabel": {
+          "when": {
+            "under": "signup"
+          }
+        },
+        "secondButtonLink": {
+          "when": {
+            "under": "signup"
+          }
+        },
+        "buttonNote": {
+          "when": {
+            "under": "signup"
+          }
+        },
+        "signUpLabel": {
+          "unless": {
+            "under": "signup"
+          }
+        },
+        "askName": {
+          "unless": {
+            "under": "signup"
+          }
+        },
+        "action": {
+          "unless": {
+            "under": "signup"
+          }
+        },
+        "emailName": {
+          "unless": {
+            "under": "signup"
+          }
+        },
+        "consent": {
+          "unless": {
+            "under": "signup"
+          }
+        }
+      },
       "pictureBehind": [
         {
           "field": "image",
@@ -3756,6 +3878,14 @@
         "field": "title"
       },
       "subtitleField": "text",
+      "collects": {
+        "what": "signup",
+        "addressField": "action",
+        "emailNameField": "emailName",
+        "when": {
+          "under": "signup"
+        }
+      },
       "ownSurface": [
         {
           "draws": {
@@ -4258,6 +4388,11 @@
           "label": "Button link",
           "button": "buttonLabel"
         },
+        "buttonNote": {
+          "kind": "text",
+          "label": "Note under the buttons",
+          "help": "One short line on what happens next, such as We reply within a day."
+        },
         "contentWidth": {
           "kind": "select",
           "label": "Content width",
@@ -4451,6 +4586,7 @@
         "title": "Ready to visit?",
         "text": "Tell visitors the one thing you would like them to do next.",
         "buttonLabel": "Contact us",
+        "buttonNote": "",
         "contentWidth": "narrow"
       },
       "pictureBehind": [
@@ -6497,6 +6633,11 @@
           "label": "Email field's name",
           "help": "What your newsletter service calls the email address, such as EMAIL. Leave it as email if unsure."
         },
+        "consent": {
+          "kind": "text",
+          "label": "Consent line",
+          "help": "Shown under the button. Say what you'll send, how often, and how to stop it, such as One email a month. Unsubscribe at any time."
+        },
         "contentWidth": {
           "kind": "select",
           "label": "Content width",
@@ -6690,9 +6831,10 @@
         "title": "Stay in the loop",
         "text": "<p>News and offers, once a month. Unsubscribe at any time.</p>",
         "askName": false,
-        "buttonLabel": "Sign up",
         "action": "",
         "emailName": "email",
+        "consent": "",
+        "buttonLabel": "Sign up",
         "contentWidth": "wide"
       },
       "variantHides": {
@@ -6756,7 +6898,8 @@
       "subtitleField": "text",
       "collects": {
         "what": "signup",
-        "addressField": "action"
+        "addressField": "action",
+        "emailNameField": "emailName"
       },
       "ownSurface": [
         {
@@ -10357,6 +10500,23 @@
         "padding": {
           "top": "none",
           "bottom": "none"
+        }
+      },
+      "hidesWhen": {
+        "phone": {
+          "unless": {
+            "call": true
+          }
+        },
+        "whatsappNumber": {
+          "unless": {
+            "whatsapp": true
+          }
+        },
+        "emailAddress": {
+          "unless": {
+            "email": true
+          }
         }
       },
       "showsBusiness": [

@@ -57,6 +57,21 @@ describe("Newsletter signup (F-CM-6)", () => {
     expect(form?.querySelector('input[name="name"]')).toBeNull();
   });
 
+  it("shows a consent line under its button, which it describes, once it has text (#1638)", () => {
+    const form = drawn(newsletter({ consent: " One email a month. " })).querySelector("form");
+    const button = form?.querySelector("button");
+    const line = button?.nextElementSibling;
+
+    expect(line?.textContent).toBe("One email a month.");
+    expect(line?.id).toBe("news-consent");
+    expect(button?.getAttribute("aria-describedby")).toBe("news-consent");
+
+    // Empty, or stored before there was one, the form is as it was.
+    const without = drawn(newsletter({ consent: undefined })).innerHTML;
+    expect(without).not.toContain("aria-describedby");
+    expect(drawn(newsletter({ consent: "  " })).innerHTML).toBe(without);
+  });
+
   it("asks for a name too when set to, and uses its own button text", () => {
     const form = drawn(newsletter({ askName: true, buttonLabel: "Join" })).querySelector("form");
 
