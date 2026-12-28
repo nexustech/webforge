@@ -143,8 +143,6 @@ export const shell = {
   // The site's settings, theme and stylesheet (#1016).
   "shell.menu.site": "Site",
   "shell.menu.help": "Help",
-  // The panel buttons as one menu, while the title bar is narrow (#1195).
-  // The menus' titles folded into one button, while the title bar is narrow (#1166).
 
   // Title-bar buttons: short labels; the command's full label is in its tooltip.
   "shell.preview": "Preview",

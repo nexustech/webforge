@@ -37,7 +37,7 @@ const NO_DRAG = "[-webkit-app-region:no-drag]";
  *
  * It has one form, at every width: its menus' titles and its buttons' words always show, and only
  * the command box gives way. So a control added to it must leave `LEAST_SPARE` over at the least
- * room there is (`e2e/app/dialog-fit/round.ts`), or go in a menu instead (UI rules §1).
+ * room there is (`e2e/app/fits.ts`), or go in a menu instead (UI rules §1).
  *
  * Site Check shows what most needs doing, Publish is the one filled button (#1009). A button shows
  * once its command is registered: the start screen has none of them.
