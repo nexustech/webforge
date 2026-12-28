@@ -149,7 +149,7 @@ function backgroundText(values: BackgroundValues): "neutral-content" | undefined
 
 /**
  * The colour a section draws its text in, as a colour ref: its frame's `own` (`sectionText`), else
- * its picture's; `undefined` for the page's. For the boxes in it (#2965) and a Header joined to it.
+ * its picture's; `undefined` for the page's. For a Header joined to it (HH-1).
  */
 export function sectionTextColour(
   own: string | undefined,

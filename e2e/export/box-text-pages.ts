@@ -46,7 +46,7 @@ type Components = Readonly<Record<string, ComponentDef>>;
 const BOTH_COLOURS = ["page", "inverse"] as const;
 
 /** `nodes` with ids of their own, each starting with `prefix`. */
-function withIds(nodes: readonly NodeDoc[], prefix: string): NodeDoc[] {
+export function withIds(nodes: readonly NodeDoc[], prefix: string): NodeDoc[] {
   let made = 0;
   return pastedCopies(nodes, new Set(), () => {
     made += 1;

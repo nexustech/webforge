@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import { AA_TEXT, type Srgb, srgbContrast } from "@webforge/themes";
+import { type Colour, colourDistance } from "../screen-colour.js";
 import { TEXT_THERE_SITES } from "./sites/text-there.js";
 import { expect, openSite, test } from "./test.js";
 import { readTexts } from "./text-reader.js";
@@ -111,11 +112,17 @@ const HARD_TO_READ: Readonly<Record<string, readonly string[]>> = {
 /** The most two colours may differ by, a channel, for rounding to a screen's steps. */
 const CLOSE = 2;
 /** A colour the browser drew, a channel from 0 to 255. */
-const channels = ({ r, g, b }: Srgb) => [r, g, b].map((each) => Math.round(each * 255));
-const close = (drawn: Srgb, said: string) =>
-  channels(drawn).every(
-    (each, at) => Math.abs(each - Number.parseInt(said.slice(1 + at * 2, 3 + at * 2), 16)) <= CLOSE,
-  );
+const channels = ({ r, g, b }: Srgb): Colour => [
+  Math.round(r * 255),
+  Math.round(g * 255),
+  Math.round(b * 255),
+];
+/** A `#rrggbb` colour, as {@link channels} gives one. */
+const parts = (hex: string): Colour => {
+  const at = (start: number) => Number.parseInt(hex.slice(start, start + 2), 16);
+  return [at(1), at(3), at(5)];
+};
+const close = (drawn: Srgb, said: string) => colourDistance(channels(drawn), parts(said)) <= CLOSE;
 const shown = (drawn: Srgb) =>
   `#${channels(drawn)
     .map((each) => each.toString(16).padStart(2, "0"))

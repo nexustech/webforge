@@ -6,7 +6,14 @@ import {
   type Responsive,
   resolveResponsive,
 } from "@webforge/model";
-import { GRADIENT_DIRECTIONS, hasGradient, ownColour, valueOn } from "./background-values.js";
+import {
+  type AppearanceValues,
+  GRADIENT_DIRECTIONS,
+  hasGradient,
+  isDirection,
+  ownColour,
+  valueOn,
+} from "./background-values.js";
 import { colorClass } from "./color-class.js";
 import { onAnyDevice } from "./hidden-fields.js";
 import { DEVICES, rangeClasses } from "./responsive-classes.js";
@@ -244,7 +251,7 @@ const isEndColour = (value: unknown) => colorClass("bg", value) !== "";
  * device its default, Brand or Accent, in the same step; *None* leaves the colours for next time.
  */
 const gradientPartners = (value: unknown, values: Readonly<Record<string, unknown>>) =>
-  value === "default" || !(GRADIENT_DIRECTIONS as readonly unknown[]).includes(value)
+  !isDirection(value)
     ? {}
     : Object.fromEntries(
         Object.entries(GRADIENT_END_DEFAULTS).filter(([name]) => !isEndColour(values[name])),
@@ -546,9 +553,6 @@ export function byDevices(classesOn: (device: Breakpoint) => string): string {
     }),
   ).join(" ");
 }
-
-/** The Appearance values among a component's, as its render or the document has them. */
-type AppearanceValues = { readonly [field: string]: unknown };
 
 /** A field's classes from its stored value, set once or per device, and the item's other values. */
 type FieldClasses = (value: unknown, values: AppearanceValues) => string;

@@ -1,5 +1,12 @@
 import { type Ground, type Oklch, SHADE_STEPS, type ThemeTokens } from "@webforge/model";
-import { contrastRatio, oklchToSrgb, resolveColorRef, rgbToOklch, shownColors } from "./colors.js";
+import {
+  contrastRatio,
+  laidOver,
+  oklchToSrgb,
+  resolveColorRef,
+  rgbToOklch,
+  shownColors,
+} from "./colors.js";
 
 // What the names in a `Ground` look like in a theme (#3026, ADR 0031). The components say what is
 // behind a text, by name (`textDownTo` in `@webforge/site-components`); only the theme knows the
@@ -29,11 +36,9 @@ function surfaceOf(theme: ThemeTokens, { on, surface }: Ground): string {
 }
 
 /** `over` at `opacity` (0–1) on `under`, as a browser draws it. */
-function laidOver(over: Oklch, under: Oklch, opacity: number): Oklch {
-  const [top, bottom] = [oklchToSrgb(over), oklchToSrgb(under)];
-  const mix = (channel: "r" | "g" | "b") =>
-    (top[channel] * opacity + bottom[channel] * (1 - opacity)) * 255;
-  return rgbToOklch(mix("r"), mix("g"), mix("b"));
+function seenThrough(over: Oklch, under: Oklch, opacity: number): Oklch {
+  const { r, g, b } = laidOver(oklchToSrgb(over), opacity, oklchToSrgb(under));
+  return rgbToOklch(r * 255, g * 255, b * 255);
 }
 
 /**
@@ -62,7 +67,7 @@ function groundColours(
         ? groundColours(theme, behind, palette)
         : [shownColors(theme, behind === "otherPalette" ? OTHER[palette] : palette)["base-100"]];
     if (under === undefined) return undefined;
-    seen.push(...under.map((each) => laidOver(own.color, each, own.opacity)));
+    seen.push(...under.map((each) => seenThrough(own.color, each, own.opacity)));
   }
   return seen;
 }

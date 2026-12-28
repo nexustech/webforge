@@ -32,7 +32,7 @@ import { coversBackground, drawsPictureBehind, picturePastEdges } from "./pictur
  * - `set`: another, which a section's frame or its picture's overlay gives it;
  * - `background`: another, which goes with a Background someone chose.
  */
-export type TextColour = "page" | "set" | "background";
+type TextColour = "page" | "set" | "background";
 
 /** What the text around an item is on one device: its colour, and whether someone chose it. */
 export type TextAround = {
@@ -293,7 +293,7 @@ export const eachDevice = (on: (device: Breakpoint) => TextAround): TextsAround 
 });
 
 /** What a section's frame fills it with, and the text colour it sets, for a layout: roles. */
-export type SectionFrame = {
+type SectionFrame = {
   readonly ground?: string | undefined;
   readonly text?: string | undefined;
 };
@@ -392,7 +392,7 @@ export const showsPicture = ({ behind }: Ground): boolean =>
   behind === "picture" || (typeof behind === "object" && showsPicture(behind));
 
 /** What {@link textDownTo} reads of the site's components, as data, and of its page. */
-export type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {
+type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {
   readonly componentOf: (type: string) => PlacedKind | undefined;
   /** Whether the first of the nodes is an even section of its page, which the theme may stripe. */
   readonly even?: boolean | undefined;

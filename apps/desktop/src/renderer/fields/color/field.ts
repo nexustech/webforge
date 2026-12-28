@@ -14,6 +14,7 @@ import {
   textDownTo,
   withLook,
 } from "@webforge/site-components";
+import { isStriped } from "@webforge/themes";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../../editor/field-target.js";
 import type { FieldRendererContext } from "../field-context.js";
@@ -75,7 +76,9 @@ export const colourField = ({
       const target = fieldTarget(site, session.library, pageId, nodeId);
       if (target === undefined) return textThereIn(session, site.theme, []);
       const nodes = nodesDownTo(site, placeOf(target, pageId), target.node.props.id);
-      const even = isEvenSection(nodes[0], pageElements(site, pageId), session.catalogue());
+      const even =
+        isStriped(site.theme) &&
+        isEvenSection(nodes[0], pageElements(site, pageId), session.catalogue());
       return textThereIn(session, site.theme, nodes, even);
     },
   });

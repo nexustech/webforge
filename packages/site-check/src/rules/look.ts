@@ -149,9 +149,9 @@ export const contrastRule: CheckRule = {
       const ref = resolveResponsive(placed.value as Responsive<unknown>, "desktop");
       if (typeof ref !== "string") return;
       const there = behindOf(placed);
-      const shown =
-        there === undefined ? undefined : resolveColorRef(theme, ref, "mark", there.palette);
-      if (there === undefined || shown === undefined) return;
+      if (there === undefined) return;
+      const shown = resolveColorRef(theme, ref, "mark", there.palette);
+      if (shown === undefined) return;
       const behind = there.under(shown.color, shown.opacity);
       const ratio = contrastOn(behind, shown.color, shown.opacity);
       const required = use.graphic ? AA_LARGE : contrastNeeded(theme, use.styles);

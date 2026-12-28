@@ -1,13 +1,8 @@
-import {
-  eachNode,
-  type NodeDoc,
-  pastedCopies,
-  type SiteSnapshot,
-  valuesWithLook,
-} from "@webforge/model";
+import { eachNode, type NodeDoc, type SiteSnapshot, valuesWithLook } from "@webforge/model";
 import { GROUNDS, OWN_GROUNDS } from "@webforge/model/testing";
 import type { ComponentDef, isEvenSection, textDownTo } from "@webforge/site-components";
 import { hexOf, resolveTextColour, seenBehind } from "@webforge/themes";
+import { withIds } from "./box-text-pages.js";
 
 // The page of `sites/text-there.ts` (#3026): each kind that writes a text, on each kind of ground,
 // its text a word of its own, and what `textDownTo` says that word is on and drawn in.
@@ -137,11 +132,7 @@ export function wordsOnEveryGround(
     }
     return { ...node, props: { ...props, id: node.props.id } };
   };
-  let ids = 0;
-  const content = pastedCopies(everything(components), new Set(), () => {
-    ids += 1;
-    return `there-${ids}`;
-  }).map(worded);
+  const content = withIds(everything(components), "there").map(worded);
   return {
     content,
     layout: { header: layout.header.map(worded), footer: layout.footer.map(worded) },

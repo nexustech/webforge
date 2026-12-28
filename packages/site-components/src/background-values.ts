@@ -15,7 +15,7 @@ import { COLOUR_FIELDS } from "./text-colour-fields.js";
 // Check, in main, has no use for.
 
 /** The Appearance values among a component's, as its render or the document has them. */
-type AppearanceValues = { readonly [field: string]: unknown };
+export type AppearanceValues = { readonly [field: string]: unknown };
 
 /** A gradient's directions (CT-4): down, across, and the two diagonals. */
 export const GRADIENT_DIRECTIONS = [
@@ -27,7 +27,7 @@ export const GRADIENT_DIRECTIONS = [
 ] as const;
 
 /** Whether `direction` draws a gradient. */
-const isDirection = (direction: unknown): boolean =>
+export const isDirection = (direction: unknown): boolean =>
   direction !== "default" && (GRADIENT_DIRECTIONS as readonly unknown[]).includes(direction);
 
 /**
