@@ -1,6 +1,6 @@
 import { ReadOnlyProjectError } from "@webforge/storage";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { storeFailure } from "./site-store.js";
+import { saveFailure, storeFailure } from "./site-store.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -29,4 +29,32 @@ describe("storeFailure (A13)", () => {
     });
     expect(error).toHaveBeenCalledWith("Webforge could not save the site (code=Error SQLITE_FULL)");
   });
+});
+
+describe("saveFailure (#2468)", () => {
+  const failing = (code: string) =>
+    Object.assign(new Error(`${code}: C:\\Sites\\Bakery.wforge`), { code });
+
+  it("says a write-protected file is read-only, logging its code only", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(saveFailure(failing("SQLITE_READONLY"), "Webforge could not save the site")).toEqual({
+      status: "failed",
+      reason: "read-only",
+    });
+    expect(error).toHaveBeenCalledWith(
+      "Webforge could not save the site (code=Error SQLITE_READONLY)",
+    );
+  });
+
+  it.each(["SQLITE_FULL", "SQLITE_CANTOPEN"])(
+    "leaves %s unknown, as a later save can work",
+    (code) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      expect(saveFailure(failing(code), "Webforge could not save the site")).toEqual({
+        status: "failed",
+        reason: "unknown",
+      });
+    },
+  );
 });

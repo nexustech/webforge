@@ -1,4 +1,3 @@
-import { copyFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { errnoOf } from "@webforge/errors";
@@ -10,12 +9,14 @@ import {
   SITE_ZIP_MAX_BYTES,
   type SiteZip,
   SiteZipError,
+  writeInPlace,
 } from "@webforge/storage";
 import type { NewSiteRequest, ProjectResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
 import type { ProjectFailureReason } from "../shared/ipc-contract.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
+import { copyContents } from "./copy-contents.js";
 import { releasesThatOpen } from "./format-releases.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
@@ -320,7 +321,8 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             if (open !== undefined && samePath(open, path))
               return { status: "failed", reason: "open-site" };
             try {
-              copyFileSync(kept.path, path);
+              // Whole or not at all, and safe over the kept copy itself, or a link to it (#2468).
+              await writeInPlace(path, async (temp) => copyContents(kept.path, temp));
               return { status: "saved", fileName: basename(path) };
             } catch (error) {
               logFailure("Webforge could not save the copy from before the update", error);

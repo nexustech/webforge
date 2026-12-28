@@ -34,7 +34,8 @@ const tempPathFor = (path: string) => join(dirname(path), `.${basename(path)}.${
 
 /**
  * Writes `path` with `write`, under a temporary name beside it renamed into place once written, so
- * `path` never holds half a file: a backup (`ProjectStore.backupTo`).
+ * `path` never holds half a file: a backup (`ProjectStore.backupTo`), and the copy from before an
+ * update, saved where the person chooses (#2468).
  */
 export async function writeInPlace(
   path: string,
