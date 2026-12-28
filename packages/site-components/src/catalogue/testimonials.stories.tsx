@@ -89,8 +89,8 @@ export const RatingsOnABackground: Story = testimonials("photos", {
 
 const LONG_QUOTE =
   "They came out on a Sunday when nobody else would, had the boiler going again within the hour, and rang on the Monday to see that it was still warm. I've told the whole street about them.";
-/** `count` customers, a long quote first and every third. */
-const many = (count: number) =>
+/** `count` customers, a long quote first and every `every`th. */
+const many = (count: number, every = 3) =>
   Array.from({ length: count }, (_, index) => {
     const item = RATED[index % RATED.length];
     return {
@@ -98,7 +98,7 @@ const many = (count: number) =>
       props: {
         ...item?.props,
         id: `testimonial-${index}`,
-        ...(index % 3 === 0 ? { quote: LONG_QUOTE } : {}),
+        ...(index % every === 0 ? { quote: LONG_QUOTE } : {}),
       },
     };
   });
@@ -113,8 +113,8 @@ export const OneAtATimeDotsUnder: Story = strip(
   testimonials("single", { items: many(12), dots: "under", colors: "inverse" }),
 );
 
-/** A wall: each card at its own height, in columns. */
-export const Wall: Story = testimonials("wall", { items: many(9), ...OVERALL });
+/** A wall: each card at its own height, in columns that don't line up across. */
+export const Wall: Story = testimonials("wall", { items: many(9, 4), ...OVERALL });
 
 /** Four in a wall: two columns, in the middle. */
 export const WallOfFour: Story = testimonials("wall", { items: many(4) });
