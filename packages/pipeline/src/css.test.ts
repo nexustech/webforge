@@ -1,4 +1,5 @@
 import { cssVariablesUsed, DEFAULT_THEME, TEXT_MARK_CLASSES } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import {
   appearanceBoxClasses,
   EDITOR_RENDER_CONTEXT,
@@ -7,6 +8,7 @@ import {
   renderNodesToHtml,
   siteLibrary,
 } from "@webforge/site-components";
+import { oklchCss } from "@webforge/themes";
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadClassCatalogue } from "./class-catalogue.js";
 import {
@@ -577,6 +579,34 @@ describe("the text's colour on a Background the theme has none for (#2974)", () 
     expect(css).toMatch(/\n\s*color: var\(--wf-on-primary-300\) !important;/);
     expect(css.match(/--wf-on-primary-300: oklch\(/g)).toHaveLength(2);
     expect(await build({})).not.toContain("--wf-on-");
+  });
+
+  it("is one that reads on a Hero's Background with no picture placed, and the overlay's with one (#3017)", async () => {
+    const hero = (props: Readonly<Record<string, unknown>>) =>
+      renderNodesToHtml(
+        [
+          testNode("Hero", "hero", {
+            ...siteLibrary.components.Hero?.defaults,
+            variant: "background",
+            overlay: "20",
+            overlayColor: "neutral",
+            lookBackground: "primary-200",
+            ...props,
+          }),
+        ],
+        siteLibrary,
+        EDITOR_RENDER_CONTEXT,
+      );
+    const name = "on-neutral-o20--from--neutral-content--over--primary-200";
+    const html = hero({});
+    expect(html).toContain(`text-(--wf-${name})!`);
+    const css = await build({ candidates: classCandidates(html) });
+    // Neutral's own text is light, which couldn't be read there: the theme's dark Text can.
+    const text = DEFAULT_THEME.colors["base-content"];
+    expect(css).toContain(`--wf-${name}: ${oklchCss(text)};`);
+    // Over a picture nothing is worked out, and a chosen Text colour wins.
+    expect(hero({ image: { mediaId: "shop" } })).not.toContain("--wf-on-");
+    expect(hero({ lookColor: "accent" })).not.toContain("text-(--wf-on-");
   });
 
   it("is there for a look moved to the site's own stylesheet, and what its components drew", async () => {
