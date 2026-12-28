@@ -30,7 +30,7 @@
   --size-field: 0.25rem;
   --border: 1px;
   --depth: 0;
-  --noise: 1;
+  --noise: 0;
 }
 @plugin "daisyui/theme" {
   name: "wf_inverse";
@@ -63,7 +63,7 @@
   --size-field: 0.25rem;
   --border: 1px;
   --depth: 0;
-  --noise: 1;
+  --noise: 0;
 }
 @theme {
   --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
