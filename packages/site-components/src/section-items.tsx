@@ -71,6 +71,26 @@ export function createFactsContext<Facts extends Readonly<Record<string, string 
   return [FactsProvider, useFacts] as const;
 }
 
+const FirstShown = createContext(false);
+
+/**
+ * Tells an item whether it's the first of its list that a visitor sees (#1542): its list's first
+ * that is published. Only a kind that sets `asksIfFirst` is told, by what draws the list:
+ * `render-static.tsx` for every page but the canvas, which goes by Puck's own order.
+ */
+export function FirstShownItem({
+  first,
+  children,
+}: {
+  readonly first: boolean;
+  readonly children: ReactNode;
+}) {
+  return <FirstShown value={first}>{children}</FirstShown>;
+}
+
+/** Whether this item is the first shown of its list; not, for one drawn outside a list. */
+export const useIsFirstShown = (): boolean => useContext(FirstShown);
+
 /**
  * The items a section, or an element with items, is placed with, or shown with in a preview's
  * sample (#1997): one `type` for each of `props`, with the id `<idPrefix>-<n>`, counted from

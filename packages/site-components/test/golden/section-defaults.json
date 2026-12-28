@@ -57,6 +57,8 @@
     "overlay": "60",
     "overlayColor": "base",
     "title": "Frequently asked questions",
+    "showText": false,
+    "text": "<p>Can't find your answer? Get in touch and we'll help.</p>",
     "contentWidth": "narrow",
     "items": [
       {

@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Elements
@@ -115,6 +115,8 @@ In the editor, and for visitors whose browser has scripts turned off, every pane
 Items that open and close: each **Accordion item** has a **Title**, which visitors click or tap to show its **Text** under it, and click again to hide it. Use it for details most visitors can skip, such as delivery times or what to bring to a first visit. For questions and answers, the FAQ section does the same.
 
 - **One open at a time:** opening an item closes the one that was open. Leave it off to let visitors open several.
+- **Item open at first:** _The first item_ starts open, so visitors see that the others open too.
+- **Icon** and **Icon side:** an arrow, or a plus that becomes a minus, after or before each title.
 
 It needs no scripts, so it works for every visitor, and with the keyboard: Tab to an item's title, then Enter or Space opens it.
 

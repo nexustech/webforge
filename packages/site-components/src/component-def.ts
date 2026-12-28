@@ -61,6 +61,11 @@ export type ComponentDef = {
     /** What it sets over the component's defaults. */
     readonly values: Readonly<Record<string, unknown>>;
   }[];
+  /**
+   * Its drawing depends on whether it's the first shown of its list (#1542): a question that starts
+   * open. What draws the list then tells it, for `useIsFirstShown`.
+   */
+  readonly asksIfFirst?: true;
   /** Set on a section {@link defineSection} framed: every section is (2.19). */
   readonly framed?: true;
   readonly fields: Readonly<Record<string, FieldDef>>;

@@ -25,11 +25,11 @@ const linkTo = (href: string) => `<p>See <a href="webforge:${href}">this</a>.</p
 /** Stands for the home page's id in a link: each test's site has its own. */
 const HOME = "home-page";
 
-/** A site whose Testimonials have `text` under their title, its switch set to `showText`. */
-function siteWith(text: string, showText: boolean): SiteDoc {
+/** A site whose section of `type` has `text` under its title, its switch set to `showText`. */
+function siteWith(type: string, text: string, showText: boolean): SiteDoc {
   const site = testSite(
     [
-      testNode("Testimonials", "said", { title: "Kind words", showText, text, items: [] }),
+      testNode(type, "said", { title: "Kind words", showText, text, items: [] }),
       testNode("Section", "off", { hidden: true, advanced: { anchorId: "soups" }, content: [] }),
       testNode(own.type, "own", { advanced: { anchorId: "price" } }),
     ],
@@ -49,9 +49,10 @@ const CASES: readonly (readonly [string, CheckRule, string])[] = [
   ["underlined text", underlinedTextRule, "<p><u>Open late</u></p>"],
 ];
 
-describe("a section's text under its title (#1598)", () => {
+describe.each(["Testimonials", "Faq"])("the text under the title of %s (#1598, #1608)", (type) => {
   it.each(CASES)("is checked for %s only while its switch is on", (_what, rule, text) => {
-    const found = (showText: boolean) => findIn(rule, siteWith(text, showText), { catalogue });
+    const found = (showText: boolean) =>
+      findIn(rule, siteWith(type, text, showText), { catalogue });
     expect(found(true)).toHaveLength(1);
     expect(found(false)).toEqual([]);
   });

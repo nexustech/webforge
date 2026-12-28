@@ -13,6 +13,7 @@ import {
   type ComponentLibrary,
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
+  FirstShownItem,
   filledDrawing,
   hasElementRoot,
   ownDrawingElement,
@@ -190,9 +191,17 @@ function toPuckComponent(
     label: def.label,
     fields,
     defaultProps: withoutChildIds(def.defaults),
-    render: (props: Record<string, unknown>) => (
-      <Drawn props={props} draw={draw} context={context} />
-    ),
+    render: (props: Record<string, unknown>) => {
+      const drawn = <Drawn props={props} draw={draw} context={context} />;
+      // Drawn without Puck's editor, as in a test, there is no list to be first in.
+      return def.asksIfFirst === true &&
+        typeof props.id === "string" &&
+        (props.puck as PuckContext | undefined)?.isEditing === true ? (
+        <TellFirst id={props.id}>{drawn}</TellFirst>
+      ) : (
+        drawn
+      );
+    },
   };
 }
 
@@ -313,6 +322,22 @@ function withoutChildIds(defaults: Readonly<Record<string, unknown>>): Record<st
  * its *Add Your First Section…* button does.
  */
 export type EmptyPage = { readonly shown: () => boolean; readonly add: () => void };
+
+/**
+ * Tells item `id` whether it's the first of its list that a visitor sees (#1542), as the export
+ * does: one set to *Don't Publish* before it doesn't count, and is never the first itself.
+ */
+function TellFirst({ id, children }: { readonly id: string; readonly children: ReactNode }) {
+  const first = usePuckState((state) => {
+    const at = state.getSelectorForId(id);
+    if (at === undefined) return false;
+    const isShownAt = (index: number) =>
+      state.getItemBySelector({ zone: at.zone, index })?.props.hidden !== true;
+    for (let index = 0; index < at.index; index += 1) if (isShownAt(index)) return false;
+    return isShownAt(at.index);
+  });
+  return <FirstShownItem first={first}>{children}</FirstShownItem>;
+}
 
 /** No empty page's button: for a canvas that offers none. */
 const NO_EMPTY_PAGE: EmptyPage = { shown: () => false, add: () => undefined };

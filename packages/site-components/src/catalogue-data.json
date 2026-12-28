@@ -4500,11 +4500,140 @@
           "label": "Title",
           "inline": true
         },
+        "showText": {
+          "kind": "toggle",
+          "label": "Text under the title",
+          "help": "A line or two under the title. Click it on the page to change its words."
+        },
+        "text": {
+          "kind": "richtext",
+          "label": "Text",
+          "inline": true,
+          "help": "Drawn only while Text under the title is on: to show a text, set both."
+        },
         "items": {
           "kind": "slot",
           "label": "Questions",
           "allow": [
             "FaqItem"
+          ]
+        },
+        "buttonLine": {
+          "kind": "text",
+          "label": "Line over the button",
+          "help": "A few words under the questions, such as Still have a question?"
+        },
+        "buttonLabel": {
+          "kind": "text",
+          "label": "Button text",
+          "help": "Shown under the questions once it has text."
+        },
+        "buttonLink": {
+          "kind": "link",
+          "label": "Button link",
+          "button": "buttonLabel"
+        },
+        "titlePlace": {
+          "kind": "select",
+          "label": "Title place",
+          "help": "Beside the questions is for wide screens. On a narrower one, the title is above them.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Above the questions",
+              "value": "above"
+            },
+            {
+              "label": "Beside the questions",
+              "value": "beside"
+            }
+          ]
+        },
+        "questionStyle": {
+          "kind": "select",
+          "label": "Question style",
+          "help": "Each question in a box, or lines between them. With All answers shown, Boxes draws none.",
+          "group": "style",
+          "optionGroup": {
+            "id": "questions",
+            "label": "Questions"
+          },
+          "options": [
+            {
+              "label": "Boxes",
+              "value": "boxes"
+            },
+            {
+              "label": "Lines",
+              "value": "lines"
+            }
+          ]
+        },
+        "numbered": {
+          "kind": "toggle",
+          "label": "Numbered questions",
+          "help": "01, 02 and so on before each question. They change by themselves when you move one.",
+          "group": "style",
+          "optionGroup": {
+            "id": "questions",
+            "label": "Questions"
+          }
+        },
+        "openFirst": {
+          "kind": "select",
+          "label": "Question open at first",
+          "group": "style",
+          "optionGroup": {
+            "id": "questions",
+            "label": "Questions"
+          },
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "The first question",
+              "value": "first"
+            }
+          ]
+        },
+        "icon": {
+          "kind": "select",
+          "label": "Icon",
+          "group": "style",
+          "options": [
+            {
+              "label": "Arrow",
+              "value": "arrow"
+            },
+            {
+              "label": "Plus",
+              "value": "plus"
+            }
+          ],
+          "optionGroup": {
+            "id": "questions",
+            "label": "Questions"
+          }
+        },
+        "iconSide": {
+          "kind": "select",
+          "label": "Icon side",
+          "group": "style",
+          "optionGroup": {
+            "id": "questions",
+            "label": "Questions"
+          },
+          "options": [
+            {
+              "label": "After the question",
+              "value": "after"
+            },
+            {
+              "label": "Before the question",
+              "value": "before"
+            }
           ]
         },
         "contentWidth": {
@@ -4702,6 +4831,8 @@
         "overlay": "60",
         "overlayColor": "base",
         "title": "Frequently asked questions",
+        "showText": false,
+        "text": "<p>Can't find your answer? Get in touch and we'll help.</p>",
         "contentWidth": "narrow",
         "items": [
           {
@@ -4730,12 +4861,23 @@
           }
         ]
       },
+      "variantHides": {
+        "columns": [
+          "titlePlace"
+        ],
+        "open": [
+          "openFirst",
+          "icon",
+          "iconSide"
+        ]
+      },
       "pictureBehind": [
         {
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "FaqItem": {
       "label": "Question",
@@ -10678,6 +10820,51 @@
           "kind": "toggle",
           "label": "One open at a time",
           "help": "Opening an item closes the one that was open."
+        },
+        "openFirst": {
+          "kind": "select",
+          "label": "Item open at first",
+          "group": "style",
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "The first item",
+              "value": "first"
+            }
+          ]
+        },
+        "icon": {
+          "kind": "select",
+          "label": "Icon",
+          "group": "style",
+          "options": [
+            {
+              "label": "Arrow",
+              "value": "arrow"
+            },
+            {
+              "label": "Plus",
+              "value": "plus"
+            }
+          ]
+        },
+        "iconSide": {
+          "kind": "select",
+          "label": "Icon side",
+          "group": "style",
+          "options": [
+            {
+              "label": "After the title",
+              "value": "after"
+            },
+            {
+              "label": "Before the title",
+              "value": "before"
+            }
+          ]
         },
         "margin": {
           "kind": "box",

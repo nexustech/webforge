@@ -56,6 +56,19 @@ describe("buttons without a link (#1256)", () => {
     ]);
   });
 
+  it("finds an FAQ's button with text and no link (#1609)", () => {
+    const site = testSite([
+      testNode("Faq", "faq", { buttonLabel: "Get in touch", buttonLink: "", items: [] }),
+      testNode("Faq", "linked", { buttonLabel: "Call us", buttonLink: PAGE_LINK, items: [] }),
+      testNode("Faq", "none", { buttonLine: "Ring the bell.", items: [] }),
+    ]);
+    const home = site.homePageId;
+
+    expect(findIn(buttonLinksRule, site)).toEqual([
+      { key: `${home}/faq/buttonLink`, place: { kind: "element", on: home, nodeId: "faq" } },
+    ]);
+  });
+
   it("finds one of the site's own components with a button whose link isn't chosen (#2937)", () => {
     const own = testComponent("pricecard0000000", {
       fields: { link: { kind: "link", label: "Link" } },

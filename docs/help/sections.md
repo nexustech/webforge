@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-27
+updated: 2026-12-28
 ---
 
 # Sections
@@ -118,6 +118,18 @@ Questions and answers. A new FAQ comes with three sample questions to change, su
 - _Questions that open:_ visitors click a question to see its answer. This works even when the visitor's browser has scripts turned off.
 - _Two columns._
 - _All answers shown._
+
+What you can change:
+
+- **Text under the title:** a line or two under the title. It's off until you turn it on.
+- **Button:** shown under the questions once it has a **Button text** and a **Button link**, for whatever they didn't answer. **Line over the button** adds a few words above it, such as _Still have a question?_
+- **Title place:** _Above the questions_, or _Beside the questions_ on a wide screen, with the text and the button under the title. It needs **Content width** set to _Wide_ or _Full_, and isn't there in _Two columns_.
+- **Question style:** _Boxes_, or _Lines_ between the questions.
+- **Numbered questions:** 01, 02 and so on before each question. They stay in order when you move a question.
+- **Question open at first:** _The first question_ starts open, so visitors see that the others open too.
+- **Icon** and **Icon side:** an arrow, or a plus that becomes a minus, after or before each question.
+
+With _All answers shown_ there's nothing to open, so the last two aren't there.
 
 ## Stats
 

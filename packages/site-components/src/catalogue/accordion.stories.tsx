@@ -9,7 +9,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** An Accordion of a bakery's order details in a Section, under a Heading, one open at a time. */
-export const Accordion: Story = {
+const accordion = (props: Readonly<Record<string, unknown>> = {}): Story => ({
   args: {
     nodes: [
       {
@@ -24,6 +24,7 @@ export const Accordion: Story = {
               props: {
                 id: "order",
                 oneOpen: true,
+                ...props,
                 items: [
                   ["allergies", "Allergies", "Our cakes are made with nuts, eggs and milk."],
                   ["delivery", "Delivery", "We deliver within five miles of the shop."],
@@ -39,4 +40,13 @@ export const Accordion: Story = {
       },
     ],
   },
-};
+});
+
+export const Accordion: Story = accordion();
+
+/** Its first item open, with a plus and a minus before each title (#1542). */
+export const AccordionPlus: Story = accordion({
+  openFirst: "first",
+  icon: "plus",
+  iconSide: "before",
+});
