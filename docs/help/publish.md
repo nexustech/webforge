@@ -68,13 +68,15 @@ Netlify can show visitors its sign-in page instead of your site. {appName} warns
 
 If anything on your site is set to **Don't publish**, the dialog says how many items won't be on your website. Click **Show** to select the first on its page; **Show** on its [Not published](editing-on-the-page.md#not-published) badge puts it back. When you republish an earlier version, the line counts that version's, without **Show**.
 
+If something on your site can't be shown, such as a [section made for your site](elements.md#a-section-or-element-made-for-your-site) with a mistake in its code, the dialog says how many items will be left out of your website. It looks at every page, so the line can take a moment to appear. Click **Show in Site Check** to see each one and why. You can publish without them.
+
 Click **Publish** beside a destination. With more than one, the destination you last published to has the coloured **Publish**, and Enter as the dialog opens publishes there; before your first publish, the first one ready to publish to has it. {appName}:
 
 1. Runs [Site Check](site-check.md). If anything is _Must fix_, nothing is sent: Site Check opens to show what to fix first.
 2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working.
 3. Removes files your site no longer has. It only ever removes files it published itself, so anything else on your host is left alone.
 
-An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md), without a message: see [An item that can't be shown](elements.md#an-item-that-cant-be-shown). So is a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) that can't be shown.
+An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md): see [An item that can't be shown](elements.md#an-item-that-cant-be-shown). So is a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) that can't be shown. Once your site is live, {appName} lists what was left out, with its page and why. When you republish an earlier version that Netlify still has, Netlify puts it back as it was, so there's no list.
 
 If the folder already has another site that {appName} published, it asks before replacing it.
 

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import { useState } from "react";
+import { expect, screen, within } from "storybook/test";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { ExportDialogs } from "./ExportDialogs.js";
 import { createExportDialogs, type ExportReport } from "./export-dialogs.js";
@@ -75,6 +76,27 @@ export const HeaderAndFooter: Story = {
         }),
         t("export.report.itemFaulty", { page: "About us", name: "Price list" }),
       ],
+    },
+  },
+};
+
+/** Many, in the smallest window: the list scrolls, not the dialog (#2937). */
+export const ManyToLookAt: Story = {
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+    const list = within(dialog).getByRole("list").parentElement;
+    await expect(list?.scrollHeight).toBeGreaterThan(list?.clientHeight ?? Infinity);
+  },
+  args: {
+    report: {
+      ...REPORT,
+      issues: Array.from({ length: 12 }, () =>
+        t("export.report.itemFaulty", { page: "About us", name: LONGEST_COMPONENT_NAME }),
+      ),
+      more: 3,
+      toFix: 15,
     },
   },
 };

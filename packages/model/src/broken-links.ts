@@ -5,7 +5,7 @@ import { linkValueSchema } from "./link.js";
 import { richTextFileLinks, richTextListLinks, richTextPageLinks } from "./rich-text-links.js";
 import { expandSharedCopies, isSharedCopy, nodeIdInShared } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
-import { type ElementPlace, eachElement, walk } from "./site-elements.js";
+import { type ElementPlace, eachElement, type NotDrawn, walk } from "./site-elements.js";
 
 /**
  * Where a broken link is: the page it is on (or the Header, Footer or menu), and its element; and
@@ -86,18 +86,22 @@ function walkLinks(value: unknown, visit: (link: SiteTarget) => void): void {
   for (const item of Object.values(value)) walkLinks(item, visit);
 }
 
+/** What {@link eachLink} leaves out. */
+type LinkOptions = { readonly skipHidden?: boolean; readonly notDrawn?: NotDrawn };
+
 /**
  * Calls `visit` for every link in `site` to one of its pages (or a section of one) or documents,
  * with where it is: the navigation menu's items (dropdowns included), then each element's links,
  * in {@link eachElement}'s order. An element's links are its own, not those of the elements in its
  * slots, which are visited as themselves. `at` tells an element's links apart: the field, and which
  * of the links in it, from 0 (`text#1`). `skipHidden` leaves out elements hidden in
- * Layers and menu items hidden in the menu, with those in a hidden dropdown: none are exported.
+ * Layers and menu items hidden in the menu, with those in a hidden dropdown, and `notDrawn` the
+ * fields it says: none are exported.
  */
 export function eachLink(
   site: SiteDoc,
   visit: (on: BrokenLink["on"], nodeId: string, link: SiteTarget, at: string) => void,
-  { skipHidden = false }: { readonly skipHidden?: boolean } = {},
+  { skipHidden = false, notDrawn }: LinkOptions = {},
 ): void {
   // The navigation menu's page and section items (F-ED-17), dropdowns included.
   const kept = (item: { readonly hidden: boolean }) => !(skipHidden && item.hidden);
@@ -115,11 +119,15 @@ export function eachLink(
   }
   eachElement(
     site,
-    (node, on) => {
+    (node, on, ancestors) => {
       for (const [name, value] of Object.entries(node.props)) {
         if (name === "advanced") continue;
         let nth = 0;
-        walkLinks(value, (link) => visit(on, node.props.id, link, `${name}#${nth++}`));
+        let off: boolean | undefined;
+        walkLinks(value, (link) => {
+          off ??= notDrawn?.(node, ancestors, name) ?? false;
+          if (!off) visit(on, node.props.id, link, `${name}#${nth++}`);
+        });
       }
     },
     { skipHidden },
@@ -227,13 +235,13 @@ export function anchorFinder(site: SiteDoc, isLeftOut: IsLeftOut = () => false):
  * The links to pages, sections of pages or documents that don't exist any more (F-ED-18, 1.28):
  * the page was deleted, or the section with that anchor was, or the document was deleted from
  * Media. Site Check lists them (3.6), leaving out those in hidden elements and menu items
- * (`skipHidden`), which aren't exported. A section set to Don't publish is still there: links to it are
+ * (`skipHidden`) and in fields not drawn (`notDrawn`), which aren't exported. A section set to Don't publish is still there: links to it are
  * {@link findUnpublishedLinks}'. One to an element a build leaves out, which `anchorAt` knows, is
  * listed with that element (`leftOut`).
  */
 export function findBrokenLinks(
   site: SiteDoc,
-  options: { readonly skipHidden?: boolean } = {},
+  options: LinkOptions = {},
   anchorAt: AnchorFinder = anchorFinder(site),
 ): BrokenLink[] {
   const broken: BrokenLink[] = [];
@@ -289,6 +297,7 @@ export type UnpublishedLink = {
 export function findUnpublishedLinks(
   site: SiteDoc,
   anchorAt: AnchorFinder = anchorFinder(site),
+  { notDrawn }: Pick<LinkOptions, "notDrawn"> = {},
 ): UnpublishedLink[] {
   const found: UnpublishedLink[] = [];
   eachLink(
@@ -302,7 +311,7 @@ export function findUnpublishedLinks(
       const hidden = { on: target.on, nodeId: target.nodeId };
       found.push({ on, nodeId, at, pageId, anchor, hidden });
     },
-    { skipHidden: true },
+    { skipHidden: true, ...(notDrawn === undefined ? {} : { notDrawn }) },
   );
   return found;
 }

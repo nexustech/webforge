@@ -34,6 +34,7 @@ import {
   elementPlace,
   exportedPlaces,
   fieldKey,
+  notDrawnIn,
   type PlacedValue,
   plainText,
 } from "../fields.js";
@@ -65,15 +66,14 @@ const anchorsIn = ({ site, catalogue }: CheckInput) =>
 
 /**
  * The published links of the person's own site that go nowhere on the website, each to an element a
- * build leaves out with that (`leftOut`). Links in hidden elements aren't exported, so they don't
- * count, nor do those on a draft page.
+ * build leaves out with that (`leftOut`). Links in hidden elements, and in fields not drawn, aren't
+ * exported, so they don't count, nor do those on a draft page.
  */
 function deadLinks(input: CheckInput): DeadLink[] {
   const kept = withoutLeftOut(input.site, input.catalogue);
   const exported = exportedPlaces(publishedSite(kept));
-  return findBrokenLinks(kept, { skipHidden: true }, anchorsIn(input)).filter((link) =>
-    exported(link.on),
-  );
+  const options = { skipHidden: true, notDrawn: notDrawnIn(input) };
+  return findBrokenLinks(kept, options, anchorsIn(input)).filter((link) => exported(link.on));
 }
 
 /**
@@ -125,7 +125,8 @@ export const leftOutLinksRule: CheckRule = {
  * each a link field naming the text field that labels it (`button`). The export leaves such a
  * button out, as a Buy button with no payment link. *Should fix* on export and publish alike, so it
  * never blocks publishing (product owner, 21 Nov 2026). Jumping to it selects the element, with its
- * link in the Edit panel.
+ * link in the Edit panel. An element of the site's own components is listed once, by what it drew
+ * (#2937): which of its fields the button's link is, a drawing doesn't say.
  */
 export const buttonLinksRule: CheckRule = {
   id: "buttonLinks",
@@ -142,6 +143,21 @@ export const buttonLinksRule: CheckRule = {
       if (plainText(placed.value).trim() === "" || hasLink(placed.node.props[link])) return;
       found.push({ key: fieldKey({ ...placed, field: link }), place: elementPlace(placed) });
     });
+    const { site, catalogue } = input;
+    if (Object.keys(site.components).length === 0) return found;
+    const exported = exportedPlaces(site);
+    eachElement(
+      site,
+      (node, on) => {
+        if (
+          !exported(on) ||
+          kindIn(catalogue, node.type)?.drewUnlinkedButton?.(node.props) !== true
+        )
+          return;
+        found.push({ key: `${on}/${node.props.id}`, place: elementPlace({ on, node }) });
+      },
+      { skipHidden: true },
+    );
     return found;
   },
 };
@@ -156,7 +172,8 @@ export const draftLinksRule: CheckRule = {
   level: "should",
   strictOnPublish: true,
   drafts: true,
-  check: ({ site }) => {
+  check: (input) => {
+    const { site } = input;
     const published = publishedSite(site);
     // A site without drafts, as most are, has no link to one: no walk of its links for it.
     if (published === site) return [];
@@ -174,7 +191,7 @@ export const draftLinksRule: CheckRule = {
           values: { pageId: link.pageId, draftPage: page.title },
         });
       },
-      { skipHidden: true },
+      { skipHidden: true, notDrawn: notDrawnIn(input) },
     );
     return found;
   },
@@ -194,7 +211,7 @@ export const unpublishedLinksRule: CheckRule = {
   check: (input) => {
     const published = publishedSite(withoutLeftOut(input.site, input.catalogue));
     const exported = exportedPlaces(published);
-    return findUnpublishedLinks(published, anchorsIn(input))
+    return findUnpublishedLinks(published, anchorsIn(input), { notDrawn: notDrawnIn(input) })
       .filter((link) => exported(link.on))
       .map(({ on, nodeId, at, pageId, anchor, hidden }) => ({
         key: `${on}/${nodeId}/${at}/${pageId}#${anchor}`,
@@ -292,6 +309,7 @@ const STARTER_PROMPTS = [
   "starter.teamMemberName",
   "starter.teamMemberRole",
   "starter.teamMemberText",
+  "starter.testimonialsText",
   "starter.testimonialQuote",
   "starter.testimonialName",
   "starter.testimonialRole",

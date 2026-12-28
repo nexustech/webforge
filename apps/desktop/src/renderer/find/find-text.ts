@@ -22,7 +22,7 @@ import {
   SITE_NAME_MAX,
   type SiteDoc,
 } from "@webforge/model";
-import { type ComponentLibrary, MAX_TEXT_LENGTH } from "@webforge/site-components";
+import { type ComponentLibrary, MAX_TEXT_LENGTH, undrawnFields } from "@webforge/site-components";
 
 // Find and replace across the site (6.2): the text the owner writes, wherever it is kept, searched
 // and replaced without React, so the panel and its tests share one set of rules.
@@ -273,14 +273,19 @@ export type TextFieldRef = {
 
 /**
  * Each text field of `node` the owner writes, list items' included, with its value and whether
- * it's rich: Find & Replace's, and what the assistant drafts a business's words for (QS-7).
+ * it's rich: Find & Replace's, and what the assistant drafts a business's words for (QS-7). Not
+ * one that isn't drawn where the node is, in `parent`, such as a text whose switch is off (#1598):
+ * it's nowhere on the page.
  */
 export function* textFieldsOf(
   node: NodeDoc,
   library: ComponentLibrary,
+  parent?: NodeDoc,
 ): Generator<TextFieldRef & { readonly value: string; readonly rich: boolean }> {
   const fields = library.components[node.type]?.fields ?? {};
+  const undrawn = undrawnFields(library, node, parent);
   for (const [name, def] of Object.entries(fields)) {
+    if (undrawn.has(name)) continue;
     const value = node.props[name];
     if (def.kind === "text" || def.kind === "richtext") {
       if (typeof value !== "string" || def.sensitive === true || isAddress(value)) continue;
@@ -380,8 +385,8 @@ export function findInSite(
       add(spot, fieldOf(site, spot).value, false);
     }
   }
-  eachElement(site, (node, on) => {
-    for (const { field, item, value, rich } of textFieldsOf(node, library)) {
+  eachElement(site, (node, on, ancestors) => {
+    for (const { field, item, value, rich } of textFieldsOf(node, library, ancestors.at(-1))) {
       const spot: TextSpot = {
         kind: "element",
         on,

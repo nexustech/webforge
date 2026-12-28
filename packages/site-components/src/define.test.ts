@@ -44,6 +44,12 @@ const HIDDEN_UNTIL_USED = new Set([
   "lookGradientFrom",
   "lookGradientTo",
   "lookGradientOpacity",
+  // A section's subtitle settings, until it draws a subtitle (#2947).
+  "lookSubtitleSize",
+  "lookSubtitleWeight",
+  "lookSubtitleCase",
+  "lookSubtitleColor",
+  "lookSubtitleAlign",
   // The Hero's, until it has an image to fit (#1587).
   "imageFit",
   // And to put in a frame (#1636).

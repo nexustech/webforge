@@ -205,7 +205,8 @@ export function ResetLook({
 /**
  * Each kind's node as its larger preview and the sample page draw it: the Add panel's sample node
  * (its defaults and sample, #1450), with a link on each button, so the theme's buttons show as on a
- * site, not greyed as one without a link (#1256). Made once, so kept.
+ * site, not greyed as one without a link (#1256), and its text under the title on, where that has a
+ * switch, so the subtitle's settings show what they change (#2947). Made once, so kept.
  */
 const previewNodes = new WeakMap<ComponentLibrary, Map<string, NodeDoc>>();
 
@@ -222,6 +223,9 @@ export function previewNode(library: ComponentLibrary, type: string): NodeDoc {
       library,
       sampleNode(library, type) ?? { type, props: { id: "preview" } },
     );
+    if (library.components[type]?.fields.showText?.kind === "toggle") {
+      node = { ...node, props: { ...node.props, showText: true } };
+    }
     nodes.set(type, node);
   }
   return node;
@@ -280,8 +284,12 @@ export function StudioComponents({
     def === undefined
       ? []
       : lookFieldsOf(def).filter((name) => (LOOK_FIELDS as readonly string[]).includes(name));
+  // A look is every section's of the kind, so it has the subtitle's settings if any can draw one: as
+  // with *Text under the title* on, which is off in the defaults (#2947).
   const hidden =
-    def === undefined ? new Set<string>() : fieldsHiddenBy(def, { ...def.defaults, ...look });
+    def === undefined
+      ? new Set<string>()
+      : fieldsHiddenBy(def, { ...def.defaults, showText: true, ...look });
   const fields = names.flatMap((name): EditPanelField[] => {
     const field = def?.fields[name];
     const spec = field === undefined ? undefined : specOf(field);

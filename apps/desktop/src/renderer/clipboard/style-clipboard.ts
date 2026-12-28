@@ -1,6 +1,6 @@
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
-import type { ComponentDef } from "@webforge/site-components";
+import { type ComponentDef, isTextSwitch } from "@webforge/site-components";
 import { disposers } from "../editor/disposers.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { fieldGroupOf } from "../editor/field-group.js";
@@ -22,13 +22,15 @@ export type StyleSession = Pick<EditorSession, "history" | "ui" | "library" | "e
 
 /**
  * The fields Copy Style copies: those on the Edit panel's Style tab (sizes, colours, spacing,
- * widths), never content, lists or slots.
+ * widths), never content, lists or slots, nor the switch for a section's text (#2966), which says
+ * whether its words show: pasted, it would hide one section's, or show another's starter sentence.
  */
 export function styleFieldsOf(component: ComponentDef): string[] {
   return Object.entries(component.fields)
     .filter(
-      ([, field]) =>
+      ([name, field]) =>
         fieldGroupOf(field) === "style" &&
+        !isTextSwitch(name, field) &&
         field.kind !== "list" &&
         field.kind !== "slot" &&
         field.kind !== "richtext",

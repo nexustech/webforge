@@ -1,6 +1,6 @@
 import { isNodeDoc } from "./documents.js";
 import type { SiteDoc } from "./site-doc.js";
-import { type ElementPlace, eachElement } from "./site-elements.js";
+import { type ElementPlace, eachElement, type NotDrawn } from "./site-elements.js";
 
 // Text marks in rich text (2.25, ST-3): underline, and a highlight or a text colour from the
 // theme's roles, never a colour of its own, so a theme switch and dark sections keep them readable.
@@ -68,17 +68,21 @@ function underlinedIn(value: unknown): boolean {
 
 /**
  * Underlined text that isn't a link (2.25, ST-3), which a visitor can take for one. Site Check (3.6)
- * lists each as a tip; it never blocks publishing. `skipHidden` leaves out hidden elements.
+ * lists each as a tip; it never blocks publishing. `skipHidden` leaves out hidden elements, and
+ * `notDrawn` the fields it says.
  */
 export function findUnderlinedText(
   site: SiteDoc,
-  options: { readonly skipHidden?: boolean } = {},
+  { notDrawn, ...options }: { readonly skipHidden?: boolean; readonly notDrawn?: NotDrawn } = {},
 ): UnderlinedText[] {
   const found: UnderlinedText[] = [];
   eachElement(
     site,
-    (node, on) => {
-      if (Object.values(node.props).some(underlinedIn)) found.push({ on, nodeId: node.props.id });
+    (node, on, ancestors) => {
+      const underlined = Object.entries(node.props).some(
+        ([name, value]) => underlinedIn(value) && notDrawn?.(node, ancestors, name) !== true,
+      );
+      if (underlined) found.push({ on, nodeId: node.props.id });
     },
     options,
   );

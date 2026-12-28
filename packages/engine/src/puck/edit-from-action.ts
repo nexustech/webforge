@@ -1,5 +1,5 @@
 import type { Data, PuckAction } from "@puckeditor/core";
-import type { NodeDoc, PageDoc } from "@webforge/model";
+import { isChildList, type NodeDoc, type PageDoc, sameJson } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import type { EngineEdit, EngineEditKind, EnginePatch } from "../canvas-engine.js";
 import { isTextField } from "./config.js";
@@ -37,19 +37,22 @@ export function selectedNodeId(state: PuckState): string | null {
 }
 
 /**
- * Whether two values of a prop are the same: the same value, or two lists of the same items. Puck
- * gives a replaced element's slots new lists of the same elements (an empty one too, as a Footer
- * with no columns has, 5.39), which change nothing.
+ * Whether two values of a prop are the same. Puck gives a replaced element's slots new lists (an
+ * empty one too, as a Footer with no columns has, 5.39) of new copies of the same elements, which
+ * change nothing: so lists of elements are compared by what they hold.
  */
 function sameValue(before: unknown, after: unknown): boolean {
   if (Object.is(before, after)) return true;
+  if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) {
+    return false;
+  }
   return (
-    Array.isArray(before) &&
-    Array.isArray(after) &&
-    before.length === after.length &&
-    before.every((item, index) => Object.is(item, after[index]))
+    before.every((item, index) => Object.is(item, after[index])) || sameElements(before, after)
   );
 }
+
+const sameElements = (before: readonly unknown[], after: readonly unknown[]): boolean =>
+  isChildList(before) && isChildList(after) && sameJson(before, after);
 
 /** The props whose values differ between two versions of a node. */
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {

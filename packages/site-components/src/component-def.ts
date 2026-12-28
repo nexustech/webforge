@@ -1,7 +1,7 @@
-import type { OwnDrawing, TextStyle } from "@webforge/model";
+import type { NodeDoc, OwnDrawing, TextStyle } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { Collects } from "./collects.js";
-import type { ShowsBusiness } from "./component-facts.js";
+import { kindIn, type ShowsBusiness } from "./component-facts.js";
 import { type HidesWhen, hiddenFieldsOf, type ShownAtLeast } from "./hidden-fields.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind, MainHeading } from "./main-heading.js";
@@ -192,7 +192,8 @@ export type ComponentDef = {
   /**
    * The field its subtitle is in, the line under its title that *Style this ‹component›…*'s
    * subtitle settings style: a titled section's `text`, set by `defineSection`. The colour field
-   * and Site Check measure the subtitle's colour only on a component with one (#2945).
+   * and Site Check measure the subtitle's colour only on a component with one (#2945), and those
+   * settings are hidden while it's hidden, or there is none (#2947).
    */
   readonly subtitleField?: string;
   /**
@@ -248,7 +249,10 @@ export type ThemeControl = "buttons" | "cardStyle";
  * section; without its `parent`, a field shown by its parent's values shows.
  */
 export function fieldsHiddenBy(
-  def: Pick<ComponentDef, "variantHides" | "shownAtLeast" | "hidesWhen" | "columnHides"> & {
+  def: Pick<
+    ComponentDef,
+    "variantHides" | "shownAtLeast" | "hidesWhen" | "columnHides" | "subtitleField"
+  > & {
     readonly fields?: ComponentDef["fields"];
     readonly defaults?: ComponentDef["defaults"];
   },
@@ -284,3 +288,30 @@ export const libraryFields =
   (library: ComponentLibrary) =>
   (type: string): ComponentDef["fields"] | undefined =>
     Object.hasOwn(library.components, type) ? library.components[type]?.fields : undefined;
+
+/**
+ * The fields of `node` the export doesn't draw where it is, in `parent` (#670): its layout's
+ * unused ones, those its values or its parent's leave unused, a text whose switch is off (#2966),
+ * and a section's frame in a Footer column (#1334). Their pictures, files and behaviours aren't
+ * exported, and their text is no visitor's: whatever reads a site's text leaves it out by this
+ * (#1598). Without `parent`, a field shown by its parent's values shows.
+ */
+export function undrawnFields(
+  library: ComponentLibrary,
+  node: NodeDoc,
+  parent?: NodeDoc,
+): ReadonlySet<string> {
+  const def = kindIn(library.components, node.type);
+  if (def === undefined) return new Set();
+  const held = parent === undefined ? undefined : kindIn(library.components, parent.type);
+  return fieldsHiddenBy(
+    def,
+    { ...def.defaults, ...node.props },
+    {
+      menuLinksToSections: false,
+      ...(parent === undefined
+        ? {}
+        : { parent: { type: parent.type, values: { ...held?.defaults, ...parent.props } } }),
+    },
+  );
+}

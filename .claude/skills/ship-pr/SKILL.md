@@ -41,12 +41,13 @@ For a PR that changes how the editor or an exported site looks or behaves:
 
 - Before and after, at 960 × 600 and in dark (and light where colours change).
 - Changed story screenshots are listed in the description. What no story shows gets a story, or `pnpm pr-shots <n> <files…>` and the Markdown it prints.
+- A script that takes pictures of the running app sizes its window with `sizeWindow` from `e2e/app/fits.ts`, not by hand: the window has opened maximised, and the pictures were then of the wrong size.
 - Caption each shot by what was captured: read the window's size and zoom back before calling it "125%" (PR 2260's was 110%).
 - A _UI rules_ section: each rule of `docs/ui-rules.md` that applies, and how it is shown.
 
 ## 4. Mark it ready, without auto-merge
 
-`gh pr ready <n>`, then turn on the PR's Auto-fix: not before, as a draft's "CI passed" fails by design and would wake you for nothing (PR 2640). Never turn auto-merge on for a PR you wrote.
+After a push, wait a few seconds until its CI run shows (`gh run list --branch <branch> --limit 1`), then `gh pr ready <n>`: a branch's runs share one concurrency group, and one that saw a draft can cancel the real one (PR 2889). Then turn on the PR's Auto-fix: not before, as a draft's "CI passed" fails by design and would wake you for nothing (PR 2640). Never turn auto-merge on for a PR you wrote.
 
 If "CI passed" is red straight after, look at which run it is: a push that reached GitHub a second before `gh pr ready` leaves a run that saw a draft, and re-running that one fails again (PR 2176). See `ci-failure`, step 1.
 
@@ -56,6 +57,7 @@ If "CI passed" is red straight after, look at which run it is: a push that reach
 - Apply the fixes, `pnpm format`, and push them in **one batch**, with any CI fix that has shown by then.
 - Run `pnpm check:quick` first only when `pnpm machine-busy` says the machine is free. When it's busy, push and let CI check.
 - Summarise in the description what the review found and fixed.
+- Take out each behaviour the PR adds or puts right, one at a time, see a test fail, and put it back (product owner, 2026-12-28). A part no test notices gets a test first. Unit tests are enough where they cover it; run a browser test again only for a part nothing else covers. Say in the description what was taken out and which test failed. A docs-only PR skips this.
 - Read the title again: if the review changed what the PR claims, fix the title too.
 - A docs-only PR is reviewed for consistency: totals, dependencies and cross-references.
 

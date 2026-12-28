@@ -1,4 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { t } from "@webforge/i18n";
+import { expect, screen, within } from "storybook/test";
+import type { ReportLines } from "../editor/build-report.js";
+import { LONG_NAMES, LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { createPublishOutcomes, PublishOutcomeDialogs } from "./PublishOutcomeDialogs.js";
 import type { LivePublish } from "./publish-flow.js";
 
@@ -12,10 +16,26 @@ const LIVE: LivePublish = {
   versionSaved: true,
 };
 
+/** The line for the component `name` left out of the page `page`. */
+const leftOutOf = (name: string, page: string) => t("export.report.itemFaulty", { name, page });
+
+const MANY_LEFT_OUT = {
+  issues: Array.from({ length: 12 }, () => leftOutOf(LONGEST_COMPONENT_NAME, LONG_NAMES.page)),
+  more: 3,
+};
+
 /** The publish's dialogs with *Your site is live* open for `live`, Site Check listing `toFix`. */
 const liveState = (live: LivePublish, toFix = 0) => {
   const outcomes = createPublishOutcomes();
   outcomes.showLive(live, toFix);
+  return outcomes.state;
+};
+
+/** *Your site is live* with every note it can have, and `leftOut`. */
+const withEveryNote = (leftOut: ReportLines) => {
+  const outcomes = createPublishOutcomes();
+  outcomes.showLive({ ...LIVE, check: "different", versionSaved: false, leftOut }, 15);
+  outcomes.markProtected(LIVE.operationId);
   return outcomes.state;
 };
 
@@ -47,6 +67,59 @@ export const LiveWithThingsToFix: Story = {
  */
 export const LiveWithNotes: Story = {
   args: { state: liveState({ ...LIVE, check: "different", versionSaved: false }) },
+};
+
+/** What the build left out (#2937), as Export's report says it: one of the site's own sections. */
+export const LiveWithOneLeftOut: Story = {
+  args: {
+    state: liveState(
+      { ...LIVE, leftOut: { issues: [leftOutOf("Price card", "Home")], more: 0 } },
+      1,
+    ),
+  },
+};
+
+/** Many left out, under the longest names, and more than are listed. */
+export const LiveWithManyLeftOut: Story = {
+  args: {
+    state: liveState({
+      ...LIVE,
+      leftOut: MANY_LEFT_OUT,
+    }),
+  },
+};
+
+/** The same in the smallest window, with every note there is: the list scrolls, not the dialog. */
+export const LiveWithManyLeftOutAndNotes: Story = {
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+    const list = within(dialog).getByRole("list").parentElement;
+    await expect(list?.scrollHeight).toBeGreaterThan(list?.clientHeight ?? Infinity);
+  },
+  args: { state: withEveryNote(MANY_LEFT_OUT) },
+};
+
+/**
+ * Three under the longest names, too few to scroll by themselves, with every note there is and large
+ * text on a small screen: what's above the buttons scrolls, and never lies over them.
+ */
+export const LiveWithLargeText: Story = {
+  tags: ["large-text-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    const list = within(dialog).getByRole("list");
+    list.scrollIntoView({ block: "end" });
+    const buttons = within(dialog).getByRole("button", { name: t("publish.live.done") });
+    await expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      buttons.getBoundingClientRect().top,
+    );
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+  },
+  args: {
+    state: withEveryNote({ issues: MANY_LEFT_OUT.issues.slice(0, 3), more: 0 }),
+  },
 };
 
 /** A version republished to Netlify, which put its earlier publish back: nothing sent (#70). */

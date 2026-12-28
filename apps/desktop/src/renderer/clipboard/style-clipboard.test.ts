@@ -104,6 +104,28 @@ describe("copyStyle and pasteStyle (UX-14)", () => {
     expect(labels()).toEqual(["Pasted style on Section"]);
   });
 
+  it("leaves the switch for a section's text out: whether its words show is content (#1598)", () => {
+    const words = "<p>Families we've worked with.</p>";
+    const { session, select, top } = sessionOn([
+      { type: "Testimonials", props: { id: "on", variant: "large", showText: true, text: words } },
+      { type: "Testimonials", props: { id: "off", variant: "cards" } },
+    ]);
+    const paste = (from: string, to: string) => {
+      select(from);
+      const copied = copyStyle(session);
+      select(to);
+      pasteStyle(session, copied ?? { type: "", label: "", values: {} });
+    };
+
+    // Turned on by it, a section saved before it had the text would show an empty one.
+    paste("on", "off");
+    expect(top("off")).toMatchObject({ variant: "large" });
+    expect(top("off")).not.toHaveProperty("showText");
+    // Turned off by it, the other's words would go from the page.
+    paste("off", "on");
+    expect(top("on")).toMatchObject({ showText: true, text: words });
+  });
+
   it("keeps a Hero's own image, link and text, giving it only the other's style", () => {
     const { session, select, top } = sessionOn([
       { type: "Hero", props: { id: "from", title: "Fresh bread", alignment: "left" } },

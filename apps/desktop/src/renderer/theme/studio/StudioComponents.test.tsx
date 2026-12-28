@@ -23,6 +23,12 @@ describe("Theme Studio's sample nodes (#1256)", () => {
     }
   });
 
+  it("draws the subtitle of a kind whose text has a switch, so its look shows (#2947)", () => {
+    const html = renderNodesToHtml([previewNode(siteLibrary, "Testimonials")], siteLibrary, canvas);
+
+    expect(html).toContain("Say in a sentence who your customers are.");
+  });
+
   it("gives the same node each time, so its drawing is kept", () => {
     expect(previewNode(siteLibrary, "Hero")).toBe(previewNode(siteLibrary, "Hero"));
   });
