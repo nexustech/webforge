@@ -401,7 +401,7 @@ export const canvas = {
   "editPanel.list.first": "Already first.",
   "editPanel.list.last": "Already last.",
   // Add, in a list that holds as many items as it can (#2942).
-  "editPanel.list.full": "This list has {max}, the most it can hold: delete one first.",
+  "editPanel.list.full": "A list can hold {max} at most: you can add again when it has fewer.",
   "editPanel.list.moveDown": "Move “{name}” down",
   "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",

@@ -181,11 +181,15 @@ test.describe("a made-up detail in an item", () => {
     relaunch,
   }) => {
     const { page: again } = await kept(page, relaunch);
-    const { drawer, right } = editor(again);
+    const { canvas, drawer, right } = editor(again);
     await again.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
     const examples = drawer.locator('[data-rule="sampleDetails"]');
     await expect(examples).toContainText("£45 looks like an example");
-    // From another tab of the same column, the Edit panel comes to the front.
+    // With its list's group folded, and from another tab of the same column: the Edit panel comes
+    // to the front, unfolds the group and opens the row.
+    await clickOnCanvas(canvas.getByRole("heading", { name: "Rosa", exact: true }));
+    await right.getByRole("button", { name: "Items", exact: true }).click();
+    await expect(right.getByRole("button", { name: "Tom", exact: true })).toHaveCount(0);
     await again.getByRole("tab", { name: "Media" }).click();
     await examples.getByRole("button", { name: /^Show Member “Tom” in Team cards on / }).click();
     await expect(right.getByRole("textbox", { name: "Bio" })).toHaveText("Makes cakes from £45");

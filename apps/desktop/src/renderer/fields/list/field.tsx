@@ -5,8 +5,8 @@ import type { FieldRendererContext } from "../field-context.js";
 
 /**
  * The Edit panel's lists (F-ED-6): the package's own, which opens the row of the item asked for
- * (#2942), now if the list is shown, or once it is (the panel was on another tab). Asked for after
- * its element is selected, so it's taken only as this draws that element's list.
+ * (#2942), now if the list is shown, or once the panel has brought it into view (`reveal`). Asked for
+ * after its element is selected, so it's taken only as this draws that element's list.
  */
 export const listField = ({
   session,

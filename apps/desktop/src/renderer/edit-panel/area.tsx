@@ -125,12 +125,13 @@ export const editPanelArea: Area<EditorContext> = {
     // Images, links, icons, and colours with the theme's own colours and a contrast warning (1.37,
     // UX-25); a one-off colour offered as one of the person's colours, through the theme's edits,
     // asking as the Theme tab does (TC-3).
+    const itemToShow = use(ItemToShow);
     const renderers = fieldRenderers({
       api,
       session,
       preferences,
       imagePicks,
-      itemToShow: use(ItemToShow),
+      itemToShow,
       createTextEditor,
       toOwn: oneOffToOwn(session, {
         siteWide: use(SiteWide),
@@ -152,6 +153,7 @@ export const editPanelArea: Area<EditorContext> = {
             session={session}
             preferences={preferences}
             itemCss={itemCss}
+            itemToShow={itemToShow}
             flush={() => engine.flush()}
             // An Appearance field's source shows in the Theme tab, or a kind's look in Theme
             // Studio, which the Theme tab's registration opens (3.12, CT-3).

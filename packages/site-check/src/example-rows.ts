@@ -3,8 +3,9 @@ import { elementPlace, type PlacedValue } from "./fields.js";
 import type { ConfirmedExamples, Finding } from "./types.js";
 
 // The rows Site Check has for the texts in a list's items that are marked as holding an example
-// (#2942). A row names every made-up detail it's about, and *This Is Correct* clears those marks and
-// no others, so nobody confirms what they weren't shown.
+// (#2942). A row names each made-up detail in its texts, and a text with none by its start; *This Is
+// Correct* clears those texts' marks and no others. A text with a detail isn't shown whole, so its
+// other words are confirmed with it.
 
 /** The most characters of an example's text a Site Check row shows (#1449). */
 export const EXAMPLE_TEXT_SHOWN = 40;
@@ -26,6 +27,8 @@ export type MarkedInList = {
   readonly texts: MarkedInItem[];
   /** Whether each item has rows of its own, else one is about up to {@link CHOICES_MAX}. */
   readonly byItem: boolean;
+  /** What the element is known by, for a row not of one card: a form field's label. */
+  readonly known?: string | undefined;
 };
 
 /** The name of the mark on the text `placed` holds: a list's item's by its id, if it has one. */
@@ -60,7 +63,7 @@ type Row = {
  * no room starts the next row, so it's never cleared unseen. Only one text with more details than a
  * row holds has some counted, as it has one mark for them all.
  */
-export function exampleRows({ texts, byItem }: MarkedInList): Finding[] {
+export function exampleRows({ texts, byItem, known }: MarkedInList): Finding[] {
   const rows: Row[] = [];
   const itemsMax = byItem ? 1 : CHOICES_MAX;
   for (const text of texts) {
@@ -88,9 +91,11 @@ export function exampleRows({ texts, byItem }: MarkedInList): Finding[] {
     return [
       {
         // By every text it's about: ignored, it stays so until one of them is dealt with, and then
-        // what's left is a row not ignored, so none joins an ignored one unseen.
-        key: `${on}/${node.props.id}/${item.list}#${shortHash(marks.join("\n"))}`,
+        // what's left is a row not ignored, so none joins an ignored one unseen. In any order, so
+        // moving items within the row leaves it ignored.
+        key: `${on}/${node.props.id}/${item.list}#${shortHash([...marks].sort().join("\n"))}`,
         place: elementPlace(items.size === 1 ? first.placed : { on, node }),
+        ...(known === undefined ? {} : { values: { exampleText: known } }),
         examples: {
           marks,
           named: named.slice(0, NAMED_MAX),

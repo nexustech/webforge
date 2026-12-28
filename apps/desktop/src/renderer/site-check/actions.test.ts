@@ -10,7 +10,9 @@ import { testNode } from "@webforge/model/testing";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
+import type { ItemRequests } from "../editor/window-services.js";
 import { insertBlog, insertPost } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { confirmFor, fixFor, jumpTo, type SiteCheckActions } from "./actions.js";
@@ -39,46 +41,61 @@ function setUp() {
 }
 
 describe("a finding in a list's item (#2942)", () => {
-  it("asks for the item's row once its element is selected, and for none when it's in no item", () => {
+  /** A site shown, its first element, and what the Edit panel is asked for. */
+  function withRequests() {
     const { session, panels, actions } = setUp();
     const on = session.history.document.getState().homePageId;
     const nodeId = session.history.document.getState().pages[on]?.doc.content[0]?.props.id ?? "";
-    const { setState } = actions.itemToShow;
-    vi.mocked(setState).mockImplementation(() => {
-      expect(session.ui.getState().nodeId).toBe(nodeId);
-    });
+    const itemToShow: ItemRequests = createStore(() => ({}));
+    const jump = (place: { on?: PageId; id?: string }) =>
+      jumpTo(
+        {
+          kind: "element",
+          on: place.on ?? on,
+          nodeId,
+          item: {
+            list: "members",
+            index: 0,
+            field: "bio",
+            ...(place.id === undefined ? {} : { id: place.id }),
+          },
+        },
+        { ...actions, itemToShow },
+      );
+    return { session, panels, actions: { ...actions, itemToShow }, itemToShow, on, nodeId, jump };
+  }
 
-    jumpTo({ kind: "element", on, nodeId }, actions);
-    jumpTo(
-      { kind: "element", on, nodeId, item: { list: "members", index: 0, field: "bio" } },
-      actions,
-    );
-    // Its page has gone, and another element is still selected.
-    jumpTo(
-      {
-        kind: "element",
-        on: "gone" as PageId,
-        nodeId,
-        item: { list: "members", index: 0, id: "rosa", field: "bio" },
-      },
-      actions,
-    );
-    expect(setState).not.toHaveBeenCalled();
-    expect(panels.show).not.toHaveBeenCalled();
-    jumpTo(
-      {
-        kind: "element",
-        on,
-        nodeId,
-        item: { list: "members", index: 0, id: "rosa", field: "bio" },
-      },
-      actions,
-    );
-    expect(setState).toHaveBeenCalledExactlyOnceWith({
-      item: { nodeId, list: "members", id: "rosa" },
+  it("asks for the item's row once its element is selected, with the Edit panel in front", () => {
+    const { session, panels, itemToShow, nodeId, jump } = withRequests();
+    const selected: (string | null)[] = [];
+    itemToShow.subscribe(({ item }) => {
+      if (item !== undefined) selected.push(session.ui.getState().nodeId);
     });
+    jump({ id: "rosa" });
+    expect(itemToShow.getState().item).toEqual({ nodeId, list: "members", id: "rosa" });
+    expect(selected).toEqual([nodeId]);
     // In front of Media, say, where the row would open unseen.
     expect(panels.show).toHaveBeenCalledExactlyOnceWith("edit");
+  });
+
+  it("asks for none when the item has no id, or its page has gone", () => {
+    const { session, panels, itemToShow, nodeId, jump } = withRequests();
+    jump({});
+    // Its page has gone, and another element is still selected.
+    session.select(nodeId);
+    jump({ on: "gone" as PageId, id: "rosa" });
+    expect(itemToShow.getState().item).toBeUndefined();
+    expect(panels.show).not.toHaveBeenCalled();
+  });
+
+  it("drops one asked for before and never shown, whatever is clicked next", () => {
+    const { actions, itemToShow, on, nodeId, jump } = withRequests();
+    jump({ id: "rosa" });
+    jumpTo({ kind: "element", on, nodeId }, actions);
+    expect(itemToShow.getState().item).toBeUndefined();
+    jump({ id: "rosa" });
+    jumpTo({ kind: "pages" }, actions);
+    expect(itemToShow.getState().item).toBeUndefined();
   });
 });
 

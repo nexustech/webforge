@@ -97,6 +97,8 @@ export function jumpTo(
 ): void {
   const { session, panels, settings } = actions;
   const site = session.history.document.getState();
+  // An item asked for before and never shown isn't to open later, out of the blue.
+  actions.itemToShow?.setState({ item: undefined });
   switch (place.kind) {
     case "element": {
       const { on, nodeId, item } = place;

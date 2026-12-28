@@ -8,6 +8,7 @@ import {
   factDetailsIn,
   findBrokenLinks,
   findUnpublishedLinks,
+  firstTextOf,
   hasLink,
   imageValueSchema,
   isDraftPage,
@@ -634,8 +635,21 @@ export const sampleDetailsRule: CheckRule = {
           let list = lists.get(key);
           if (list === undefined) {
             // An item of a list in the site's own component is a card with a row to open; one of
-            // Webforge's own lists is a form field's choices, a word or two each.
-            list = { texts: [], byItem: isStoredComponentType(node.type) };
+            // Webforge's own lists is a form field's choices, a word or two each, told apart from
+            // another field's by its label.
+            const byItem = isStoredComponentType(node.type);
+            const fields = Object.entries(component?.fields ?? {});
+            const known = byItem
+              ? undefined
+              : firstTextOf(
+                  node.props,
+                  fields.map(([name, { kind }]) => ({ name, kind })),
+                );
+            list = {
+              texts: [],
+              byItem,
+              known: known === undefined ? undefined : shortened(known, EXAMPLE_TEXT_SHOWN),
+            };
             lists.set(key, list);
             found.push(list);
           }

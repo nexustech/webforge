@@ -45,11 +45,12 @@ const team = (members: readonly Record<string, string>[], more: object = {}): No
   });
 
 /** A form field with a choice of each of `labels`, all marked. */
-const choices = (labels: readonly string[]): NodeDoc =>
+const choices = (labels: readonly string[], more: object = {}): NodeDoc =>
   testNode("FormField", "size", {
     kind: "select",
     options: labels.map((label, index) => ({ id: `c${index}`, label })),
     examples: Object.fromEntries(labels.map((_, index) => [`options.c${index}.label`, true])),
+    ...more,
   });
 
 const PRICES = Array.from({ length: 10 }, (_, index) => `£${index + 10}`);
@@ -162,6 +163,25 @@ describe("a form field's choices", () => {
     const after = rows(edited);
     expect(after.map(named)).toEqual([["£10", "£11", "£13", "£14", "£15"]]);
     expect(after.map(({ key }) => key)).not.toContain(ignored?.key);
+  });
+
+  it("say which form field they're in, by its label", () => {
+    const known = (more: object) =>
+      rows(choices(["9am", "1pm"], more)).map(({ values }) => values?.exampleText);
+    expect(known({ label: "From" })).toEqual(["From"]);
+    expect(known({ label: "To" })).toEqual(["To"]);
+    expect(known({ label: " " })).toEqual([undefined]);
+    expect(String(known({ label: "a".repeat(50) })[0])).toMatch(/^a{1,39}…$/);
+  });
+
+  it("stay ignored when they're moved about in their row", () => {
+    const node = choices(["9am", "10am", "1pm"]);
+    const options = node.props.options as object[];
+    const moved: NodeDoc = { ...node, props: { ...node.props, options: [...options].reverse() } };
+    const [before] = rows(node);
+    const [after] = rows(moved);
+    expect(named(after as Finding)).toEqual(["1pm", "10am", "9am"]);
+    expect(after?.key).toBe(before?.key);
   });
 
   it("have keys short enough for a site to remember as ignored, whatever their ids", () => {

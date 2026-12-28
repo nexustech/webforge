@@ -72,9 +72,15 @@ export function markWritten(
 ): void {
   const flags = new Set(flagged);
   const marked: string[] = [];
-  /** Whether `text` holds an example: the app says so, or it has a detail nobody gave. */
-  const madeUp = (field: string, text: string) =>
-    flags.has(field) || factDetailsIn(plainText(text)).some(({ key }) => !known().has(key));
+  /**
+   * Whether `text` holds an example: the app says so, or it has a detail nobody gave. An empty one
+   * holds none: Site Check has no row for it, so its mark could never be cleared.
+   */
+  const madeUp = (field: string, text: string) => {
+    const plain = plainText(text);
+    if (plain.trim() === "") return false;
+    return flags.has(field) || factDetailsIn(plain).some(({ key }) => !known().has(key));
+  };
   for (const [name, value] of Object.entries(values)) {
     if (component.ratings?.includes(name) === true) {
       const given =

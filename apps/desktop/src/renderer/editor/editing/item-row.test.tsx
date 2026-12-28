@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { FieldRenderersProvider } from "@webforge/editor-ui";
+import { EditorLevelProvider, FieldRenderersProvider } from "@webforge/editor-ui";
 import { createTextEditor } from "@webforge/engine";
 import type { PageId } from "@webforge/model";
 import { teamComponent, testImage, testNode } from "@webforge/model/testing";
@@ -58,7 +58,9 @@ function setUp(members: readonly object[]) {
   };
   render(
     <FieldRenderersProvider renderers={renderers}>
-      <EditPanelHost session={session} flush={vi.fn()} />
+      <EditorLevelProvider level="advanced">
+        <EditPanelHost session={session} flush={vi.fn()} itemToShow={itemToShow} />
+      </EditorLevelProvider>
     </FieldRenderersProvider>,
   );
   const node = (id: string) =>
@@ -173,9 +175,29 @@ describe("a full list (#2942)", () => {
     await user.click(add);
     expect(members()).toHaveLength(100);
     expect(add.getAttribute("aria-disabled")).toBe("true");
-    expect(describedText(add)).toBe("This list has 100, the most it can hold: delete one first.");
+    expect(describedText(add)).toBe(
+      "A list can hold 100 at most: you can add again when it has fewer.",
+    );
     await user.click(add);
     expect(members()).toHaveLength(100);
+  });
+});
+
+describe("a form field's choices, as full (#2942)", () => {
+  it.each([100, 120])("says why Add is off with %i", (count) => {
+    const site = starterSite();
+    const options = Array.from({ length: count }, (_, id) => ({ id: `c${id}`, label: `${id}` }));
+    site.pages[site.homePageId]?.doc.content.push(
+      testNode("FormField", "size", { kind: "select", label: "Size", options }),
+    );
+    const session = sessionWith(site);
+    session.select("size");
+    render(<EditPanelHost session={session} flush={vi.fn()} />);
+    const add = screen.getByRole("button", { name: /^Add / });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(add)).toBe(
+      "A list can hold 100 at most: you can add again when it has fewer.",
+    );
   });
 });
 
@@ -199,6 +221,27 @@ describe("the item asked for (#2942)", () => {
     expect(isOpen("Tom")).toBe(true);
     ask(itemToShow, "gone");
     expect([isOpen("Rosa"), isOpen("Tom")]).toEqual([false, false]);
+  });
+
+  it("is shown from another tab, in a closed group and past a search", async () => {
+    const { user, itemToShow } = setUp([
+      { id: "a", name: "Rosa" },
+      { id: "b", name: "Tom" },
+    ]);
+    await user.click(screen.getByRole("tab", { name: "Advanced" }));
+    expect(screen.queryByRole("button", { name: "Tom" })).toBeNull();
+    ask(itemToShow, "b");
+    expect(isOpen("Tom")).toBe(true);
+
+    await user.click(row("Items"));
+    expect(screen.queryByRole("button", { name: "Rosa" })).toBeNull();
+    ask(itemToShow, "a");
+    expect(isOpen("Rosa")).toBe(true);
+
+    await user.type(screen.getByRole("searchbox"), "padding");
+    expect(screen.queryByRole("button", { name: "Tom" })).toBeNull();
+    ask(itemToShow, "b");
+    expect(isOpen("Tom")).toBe(true);
   });
 
   it("waits for its own element and its own list", () => {

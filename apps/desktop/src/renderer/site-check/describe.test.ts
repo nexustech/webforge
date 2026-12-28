@@ -1,8 +1,9 @@
 import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
 import type { MediaId, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
 import { teamComponent, testComponent, testNode } from "@webforge/model/testing";
-import type { Finding } from "@webforge/site-check";
+import { checkSite, type Finding } from "@webforge/site-check";
 import { siteLibrary, withStoredComponents } from "@webforge/site-components";
+import { catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { describeDetail, describePlace } from "./describe.js";
@@ -389,6 +390,22 @@ describe("a finding in a list's item (#2942)", () => {
     );
     expect(place(0, "gone")).toBe("Team cards on “Rosa's”");
     expect(place(0, "a", "prices")).toBe("Team cards on “Rosa's”");
+  });
+
+  it("tells two form fields with the same choices apart, by their labels", () => {
+    const form = starterSite({ name: "Rosa's" });
+    const times = { kind: "select", options: ["a", "b"].map((id) => ({ id, label: `${id} 9am` })) };
+    const examples = { "options.a.label": true, "options.b.label": true };
+    form.pages[form.homePageId]?.doc.content.push(
+      testNode("FormField", "from", { ...times, label: "From", examples }),
+      testNode("FormField", "to", { ...times, label: "To", examples }),
+    );
+    const { results } = checkSite({ site: form, catalogue: catalogueWith([team]) }, "publish");
+    const found = results.find(({ rule }) => rule === "sampleDetails")?.findings ?? [];
+    expect(found.map((each) => describePlace(each, form, library))).toEqual([
+      "Form field “From” on “Rosa's”",
+      "Form field “To” on “Rosa's”",
+    ]);
   });
 
   it("says every detail This Is Correct confirms, and how many more there are", () => {

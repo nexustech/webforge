@@ -40,7 +40,7 @@ const fallbackGroup = (id: FallbackGroup): OptionGroup => ({
 });
 
 /** The option group a field is in: its own, or one by its kind (UX-13). */
-function optionGroupOf(field: EditPanelField): OptionGroup {
+export function optionGroupOf(field: EditPanelField): OptionGroup {
   if (field.optionGroup !== undefined) return field.optionGroup;
   if (field.group === "advanced") return fallbackGroup("advanced");
   switch (field.kind) {

@@ -278,6 +278,13 @@ describe("the texts in a list's items (#2942)", () => {
     );
   });
 
+  it("marks no empty text, as nothing could clear its mark", async () => {
+    const { write } = withTeam([rosa]);
+    const ana = { id: "b", name: "Ana", bio: "" };
+    const ben = { id: "c", name: " ", bio: "<p></p>" };
+    expect(await write([rosa, ana, ben], ["members"])).toEqual({ "members.b.name": true });
+  });
+
   it("marks a form field's choices alike, one added with them too", async () => {
     const { history, host } = setup();
     const api = createCommandApi(host);
