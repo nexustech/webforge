@@ -1,6 +1,13 @@
 import type { CanvasEngine } from "@webforge/engine";
 import { t } from "@webforge/i18n";
-import { croppedArea, type ImageMeta, isImageMeta, mediaItem, type SiteDoc } from "@webforge/model";
+import {
+  croppedArea,
+  focalPosition,
+  type ImageMeta,
+  isImageMeta,
+  mediaItem,
+  type SiteDoc,
+} from "@webforge/model";
 import type { ResolvedImage } from "@webforge/site-components";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 
@@ -37,7 +44,15 @@ export function canvasImage(
   const along = (start: number, size: number, fallback: number) =>
     size >= 1 ? fallback : start / (1 - size);
   // As the export cuts it.
-  const { width, height } = croppedArea(item, crop);
+  const { x, y, width, height } = croppedArea(item, crop);
+  // The crop alone, for a frame that cuts it again (#1636): the original's edges outside it, and
+  // the focal point inside it, as the export's file has them.
+  const viewBox = [
+    y / item.height,
+    1 - (x + width) / item.width,
+    1 - (y + height) / item.height,
+    x / item.width,
+  ].map((edge) => `${edge * 100}%`);
   return {
     ...base,
     width,
@@ -46,6 +61,10 @@ export function canvasImage(
     objectPosition: `${percent(along(crop.x, crop.width, focal?.x ?? 0.5))} ${percent(
       along(crop.y, crop.height, focal?.y ?? 0.5),
     )}`,
+    cropped: {
+      objectViewBox: `inset(${viewBox.join(" ")})`,
+      objectPosition: focalPosition(item),
+    },
   };
 }
 

@@ -165,6 +165,19 @@ A row's cards can take the theme's three colours in turn: Brand, Accent, Second 
 - **A card in the other palette** (#1592), as Pricing's reversed plan is, draws with `flippedCard(values.colors)`, its section's _Colours_: the reversed colours on the page, and the page's in a _Reversed_ section. It gives the root's classes and an attribute for it. Wrap what the card holds in `<TextGroundContext value="surface">`, and declare `ownSurface` with `draws: "flipped"`. Never name the theme on a card yourself: that also sets a hover's speed back.
 - **A card with colours of its own sets its background and its text together:** the theme promises that text can be read on a colour only with the text colour it pairs with it.
 
+### Images that take turns on either side
+
+Rows of an image beside its text can put every other image on the right, as Features' _Rows_ do (#1635).
+
+- **The list** has the class `PICTURE_ROWS_CLASS` (from `@webforge/model`) on its slot, or `PICTURE_ROWS_RIGHT_CLASS` to start on the right.
+- **Each row with an image** has `PICTURE_ROW_CLASS` on its root, which must be the list's own child. Only those are counted, so a row without an image doesn't put two in turn on the same side.
+- **The image's part of the row** takes its side with `order-first md:order-[var(--wf-picture-side,-1)]`: the site's stylesheet (`pictureRowRules` in `@webforge/themes`) sets the variable, as a row doesn't know its place. Write the text first, so a screen reader hears each title before its image.
+- **On the canvas**, a row that shows a place for a missing image has `PICTURE_PLACE_CLASS` instead, counted among the other places.
+
+### A frame round a screenshot
+
+`<FramedPicture frame image alt sizes className>` in `src/device-frame.tsx` draws a browser window or a phone round an image (#1636), with `FRAME_FIELD` as its field and `drawnFrame(value)` to read it. Pass the `sizes` the image would have without a frame: a phone works out its own. The frame decides how the image is cut, so hide or explain any setting of the image's shape while there is one.
+
 ### What the editor and Site Check read from it
 
 Code outside the catalogue never names a component type (#982), so a new component is counted and shown as its definition says:

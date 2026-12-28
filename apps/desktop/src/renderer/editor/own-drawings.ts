@@ -10,6 +10,7 @@ import {
   ownDrawingKey,
   type SiteDoc,
   type StoredComponent,
+  sameJson,
   withoutGonePictures,
 } from "@webforge/model";
 import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
@@ -559,15 +560,23 @@ export function createOwnDrawings({
 
   const told: OwnDrawings["told"] = (drawings) => {
     const site = session.history.document.getState();
-    toldByMain = new Map(
-      site.pageOrder
-        .flatMap((id) => wantedOn(site, id, nameOf))
-        .flatMap(({ component, props, key }) => {
-          const drawing = drawings[ownDrawingKey(component, props)];
-          return drawing === undefined ? [] : [[key, drawing] as const];
-        }),
-    );
-    changed();
+    const next = new Map<string, OwnDrawing>();
+    for (const id of site.pageOrder) {
+      for (const { component, props, key } of wantedOn(site, id, nameOf)) {
+        // The Header's and Footer's are on every page.
+        if (next.has(key)) continue;
+        const drawing = drawings[ownDrawingKey(component, props)];
+        if (drawing === undefined) continue;
+        // The one held already, if it's the same: it's cleaned once, however often main says so.
+        const held = [toldByMain.get(key), byValues.get(key)?.drawing];
+        next.set(key, held.find((each) => sameJson(each, drawing)) ?? drawing);
+      }
+    }
+    const before = toldByMain;
+    toldByMain = next;
+    // Publish asks each time it opens: with nothing new, Site Check has nothing to check again.
+    const isNew = [...next].some(([key, drawing]) => before.get(key) !== drawing);
+    if (isNew || next.size !== before.size) changed();
   };
 
   return {

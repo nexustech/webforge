@@ -228,6 +228,24 @@ describe("describeDetail", () => {
     expect(inWords(doc)).toBeUndefined();
   });
 
+  it("says why an item won't be on the website, naming one this version can't show (#2937)", () => {
+    const doc = site();
+    doc.layout.header.push(testNode("FromANewerVersion", "later"));
+    const place = { kind: "element", on: "header", nodeId: "later" } as const;
+    const why = (leftOut: string) =>
+      describeDetail(at(place, { leftOut }), doc, siteLibrary, false);
+    expect(describePlace(at(place), doc, siteLibrary)).toBe(
+      "Item that can’t be shown in the Header",
+    );
+    expect(why("unknown")).toBe(
+      "This version of Webforge can't show it. Update Webforge, or remove it",
+    );
+    expect(why("values")).toBe("It shows nothing with what's in its fields");
+    expect(why("empty")).toBe("It shows nothing with what's in its fields");
+    expect(why("loose-in-table")).toBe("Its code has something in a table that isn't in a cell");
+    expect(why("something else")).toBeUndefined();
+  });
+
   it("says a linked picture without alt text is a link with no name (#1541)", () => {
     const place = { kind: "element", on: "home" as PageId, nodeId: "logo" } as const;
     expect(inAdvanced(at(place, { image: "logo.png", mediaId: "logo", linked: 1 }))).toBe(

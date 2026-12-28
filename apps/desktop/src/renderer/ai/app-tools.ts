@@ -4,6 +4,7 @@ import {
   type FormUnset,
   type ImageMeta,
   mediaItem,
+  OWN_DRAWING_PROBLEMS,
   parseColorRef,
   type SiteDoc,
 } from "@webforge/model";
@@ -74,6 +75,8 @@ const STRING_FACTS: Readonly<Record<string, (value: string) => boolean>> = {
   kind: oneOf("script", "style", "font", "image", "media", "frame", "other"),
   form: oneOf("service", "newsletter"),
   reason: oneOf(...FORM_UNSET),
+  // Why an item is left out of the website (#2937), as `LeftOutReason` has it.
+  leftOut: oneOf("unknown", "empty", ...OWN_DRAWING_PROBLEMS),
   // The page or Media item a finding points to, by id.
   pageId: (value) => /^[A-Za-z0-9_-]{1,64}$/.test(value),
   mediaId: (value) => /^[A-Za-z0-9_-]{1,64}$/.test(value),

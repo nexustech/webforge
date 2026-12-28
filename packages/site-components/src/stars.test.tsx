@@ -2,6 +2,7 @@ import { siteTextFor } from "@webforge/i18n/site-text";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { pageOf, renderComponent } from "./component-test-kit.test-helper.js";
+import { hiddenFieldsOf } from "./hidden-fields.js";
 import { ratingOf, ratingText } from "./ratings.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext } from "./schema.js";
@@ -178,6 +179,19 @@ describe("a section's overall rating (#1599)", () => {
 });
 
 describe("the rating fields", () => {
+  it("shows a slide's only in a Carousel of testimonials, the one that draws it", () => {
+    const slide = siteLibrary.components.CarouselSlide;
+    const { variant: layout } = siteLibrary.components.Carousel?.fields ?? {};
+    if (slide === undefined || layout?.kind !== "select") throw new Error("No Carousel");
+    const shown = layout.options.filter(
+      ({ value: variant }) =>
+        !hiddenFieldsOf(slide, slide.defaults, { type: "Carousel", values: { variant } }).has(
+          "rating",
+        ),
+    );
+    expect(shown.map(({ value }) => value)).toEqual(["testimonials"]);
+  });
+
   it("are declared by what has them, each value a rating or None", () => {
     const declared = Object.entries(siteLibrary.components).flatMap(([type, def]) =>
       (def.ratings ?? []).map((name) => [type, name, def.fields[name]] as const),

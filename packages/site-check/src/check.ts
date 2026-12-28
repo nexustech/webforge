@@ -28,6 +28,7 @@ import {
   searchConsoleRule,
   searchHiddenRule,
 } from "./rules/found.js";
+import { leftOutRule } from "./rules/left-out.js";
 import { contrastRule, underlinedTextRule } from "./rules/look.js";
 import { largeFilesRule, largeImagesRule, templateImagesRule } from "./rules/media.js";
 import { notesRule } from "./rules/notes.js";
@@ -73,6 +74,7 @@ export const SITE_CHECK_RULES: readonly CheckRule[] = [
   buyButtonLinksRule,
   buyButtonHttpsRule,
   missingImagesRule,
+  leftOutRule,
   altTextRule,
   contrastRule,
   largeImagesRule,
@@ -171,6 +173,15 @@ export function reportOf(
     };
   });
   return { mode, results };
+}
+
+/**
+ * How many items of `input`'s site are known to be left out of its website, less those `ignored`
+ * (#2937): what Publish says before it starts, by the rule Site Check lists them with.
+ */
+export function leftOutCount(input: CheckInput, ignored: ReadonlySet<string> = new Set()): number {
+  const [result] = checkSite(input, "publish", ignored, [leftOutRule]).results;
+  return result?.findings.length ?? 0;
 }
 
 /** How many findings in `report` are *Must fix*: what stops an export or publish (X5). */

@@ -621,6 +621,9 @@ export const CASES: readonly FitCase[] = [
       await page.getByRole("banner").getByRole("button", { name: "Publish", exact: true }).click();
       const publish = await shown(page.getByRole("dialog", { name: "Publish", exact: true }));
       await expect(publish.getByText("Rosa's web host")).toBeVisible();
+      // With both its lines: an element not published (#1512) and an item left out (#2937).
+      await expect(publish.getByRole("button", { name: "Show", exact: true })).toBeVisible();
+      await expect(publish.getByRole("button", { name: "Show in Site Check" })).toBeVisible();
       return publish;
     },
   },

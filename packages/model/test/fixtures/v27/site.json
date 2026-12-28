@@ -488,67 +488,44 @@
             }
           },
           {
+            "type": "Features",
+            "props": {
+              "id": "features-1635",
+              "title": "What we offer",
+              "variant": "rows",
+              "frame": "browser",
+              "firstImageRight": true,
+              "items": [
+                {
+                  "type": "Feature",
+                  "props": {
+                    "id": "feature-1635-a",
+                    "title": "Order online",
+                    "text": "<p>Pick a time, pay in the shop.</p>",
+                    "image": {
+                      "mediaId": "hero000000000000"
+                    }
+                  }
+                },
+                {
+                  "type": "Feature",
+                  "props": {
+                    "id": "feature-1635-b",
+                    "icon": "clock",
+                    "title": "Open early",
+                    "text": "<p>From seven.</p>"
+                  }
+                }
+              ]
+            }
+          },
+          {
             "type": "custom:pricecard0000000",
             "props": {
               "id": "pricecard",
               "title": "Celebration cake",
               "price": "From £35",
               "highlighted": true
-            }
-          },
-          {
-            "type": "Testimonials",
-            "props": {
-              "id": "kindwords",
-              "variant": "single",
-              "title": "Kind words",
-              "showText": true,
-              "text": "<p>From our regulars.</p>",
-              "overallRating": "4.9",
-              "ratingLine": "from 120 reviews",
-              "dots": "under",
-              "items": [
-                {
-                  "type": "Testimonial",
-                  "props": {
-                    "id": "saidpriya",
-                    "quote": "Lovely bread.",
-                    "name": "Priya",
-                    "role": "Regular customer",
-                    "rating": "5"
-                  }
-                },
-                {
-                  "type": "Testimonial",
-                  "props": {
-                    "id": "saidtom",
-                    "quote": "Friendly and quick.",
-                    "name": "Tom",
-                    "role": "Regular customer",
-                    "rating": "4"
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "type": "Testimonials",
-            "props": {
-              "id": "wallofwords",
-              "variant": "wall",
-              "title": "More kind words",
-              "items": [
-                {
-                  "type": "Testimonial",
-                  "props": {
-                    "id": "saidana",
-                    "quote": "Cakes to order, on time.",
-                    "name": "Ana",
-                    "role": "Regular customer",
-                    "rating": "none"
-                  }
-                }
-              ]
             }
           }
         ]

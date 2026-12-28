@@ -5,6 +5,7 @@ import v24Site from "../test/fixtures/v24/site.json" with { type: "json" };
 import v25Site from "../test/fixtures/v25/site.json" with { type: "json" };
 import v26Site from "../test/fixtures/v26/site.json" with { type: "json" };
 import v27Site from "../test/fixtures/v27/site.json" with { type: "json" };
+import v28Site from "../test/fixtures/v28/site.json" with { type: "json" };
 import {
   MIGRATIONS,
   migrateSite,
@@ -42,10 +43,17 @@ const siteComponents =
   });
 
 /** Format 26 → 27 (`MIGRATIONS[26]`). */
-const testimonialLayouts =
+const featureRows =
   MIGRATIONS[26] ??
   ((): never => {
     throw new Error("No migration from format 26");
+  });
+
+/** Format 27 → 28 (`MIGRATIONS[27]`). */
+const testimonialLayouts =
+  MIGRATIONS[27] ??
+  ((): never => {
+    throw new Error("No migration from format 27");
   });
 
 /**
@@ -55,10 +63,10 @@ const testimonialLayouts =
 const RELEASE_0_6_0_FORMAT = 25;
 
 describe("migrateSite", () => {
-  it("opens the format 27 fixture unchanged, its testimonials one at a time and in a wall (#1597, #1601)", () => {
-    const site = migrateSite(v27Site);
+  it("opens the format 28 fixture unchanged, its testimonials one at a time and in a wall (#1597, #1601)", () => {
+    const site = migrateSite(v28Site);
 
-    expect(site).toEqual(v27Site);
+    expect(site).toEqual(v28Site);
     expect(site.formatVersion).toBe(SITE_FORMAT_VERSION);
     const testimonials = site.pages[site.homePageId]?.doc.content.filter(
       (node) => node.type === "Testimonials",
@@ -67,29 +75,37 @@ describe("migrateSite", () => {
     expect(testimonials?.[0]?.props).toMatchObject({ overallRating: "4.9", dots: "under" });
   });
 
-  it("is refused as a newer format by a build that reads format 26, never opened to draw a wall as cards", () => {
+  it("is refused as a newer format by a build that reads format 27, never opened to draw a wall as cards", () => {
     const error = formatError(() =>
-      migrateSiteWith(v27Site, { migrations: MIGRATIONS, currentVersion: 26 }),
+      migrateSiteWith(v28Site, { migrations: MIGRATIONS, currentVersion: 27 }),
     );
 
     expect(error.code).toBe("newer-format");
-    expect(error.formatVersion).toBe(27);
+    expect(error.formatVersion).toBe(28);
   });
 
-  it("opens the format 26 fixture as format 27, as it was, with its own component (C1)", () => {
+  it("opens the format 27 fixture as format 28, as it was, its features in rows (#1635)", () => {
+    const site = migrateSite(v27Site);
+
+    expect(site).toEqual({ ...v27Site, formatVersion: 28 });
+    expect(testimonialLayouts({ formatVersion: 27 })).toEqual({ formatVersion: 28 });
+    expect(JSON.stringify(site)).toContain('"variant":"rows"');
+  });
+
+  it("opens the format 26 fixture as format 28, as it was, with its own component (C1, #1635)", () => {
     const site = migrateSite(v26Site);
 
-    expect(site).toEqual({ ...v26Site, formatVersion: 27 });
-    expect(testimonialLayouts({ formatVersion: 26 })).toEqual({ formatVersion: 27 });
+    expect(site).toEqual({ ...v26Site, formatVersion: 28 });
+    expect(featureRows({ formatVersion: 26 })).toEqual({ formatVersion: 27 });
     expect(Object.values(site.components).map((component) => component.type)).toEqual([
       "custom:pricecard0000000",
     ]);
   });
 
-  it("opens the format 25 fixture as format 27, as it was, with no components of its own (C1)", () => {
+  it("opens the format 25 fixture as format 28, as it was, with no components of its own (C1)", () => {
     const site = migrateSite(v25Site);
 
-    expect(site).toEqual({ ...v25Site, formatVersion: 27, components: {} });
+    expect(site).toEqual({ ...v25Site, formatVersion: 28, components: {} });
     expect(site.theme.animations).toBe("subtle");
     expect(siteComponents({ formatVersion: 25 })).toEqual({ formatVersion: 26, components: {} });
   });
@@ -104,10 +120,10 @@ describe("migrateSite", () => {
     expect(formatError(() => migrateSite({ ...v25Site, components })).code).toBe("invalid");
   });
 
-  it("opens the format 24 fixture as format 27, as it was, its Animations Off (MO-1)", () => {
+  it("opens the format 24 fixture as format 28, as it was, its Animations Off (MO-1)", () => {
     const site = migrateSite(v24Site);
 
-    expect(site).toEqual({ ...v24Site, formatVersion: 27, components: {} });
+    expect(site).toEqual({ ...v24Site, formatVersion: 28, components: {} });
     expect(site.theme.animations).toBeUndefined();
     expect(themeAnimations({ formatVersion: 24 })).toEqual({ formatVersion: 25 });
   });
@@ -128,6 +144,15 @@ describe("migrateSite", () => {
 
     expect(error.code).toBe("newer-format");
     expect(error.formatVersion).toBe(26);
+  });
+
+  it("is refused as a newer format by a build that reads format 26, never opened to draw its rows as cards (#1635)", () => {
+    const error = formatError(() =>
+      migrateSiteWith(v27Site, { migrations: MIGRATIONS, currentVersion: 26 }),
+    );
+
+    expect(error.code).toBe("newer-format");
+    expect(error.formatVersion).toBe(27);
   });
 
   it("keeps the format 24 fixture's Gallery settings and a picture's link (#1531)", () => {
@@ -175,7 +200,7 @@ describe("migrateSite", () => {
   });
 
   it("reports a newer format, so the site can open read-only", () => {
-    const error = formatError(() => migrateSite({ ...v26Site, formatVersion: 99 }));
+    const error = formatError(() => migrateSite({ ...v27Site, formatVersion: 99 }));
 
     expect(error.code).toBe("newer-format");
     expect(error.formatVersion).toBe(99);
@@ -310,7 +335,7 @@ describe("migrateSite with a malformed file (R14)", () => {
     }
     return top;
   }
-  const withContent = (site: typeof v26Site, content: unknown[], formatVersion: number) => ({
+  const withContent = (site: typeof v27Site, content: unknown[], formatVersion: number) => ({
     ...site,
     formatVersion,
     pages: {
@@ -326,7 +351,7 @@ describe("migrateSite with a malformed file (R14)", () => {
     const deep = [nested(100_000)];
 
     for (const formatVersion of [SITE_FORMAT_VERSION, OLDEST_SITE_FORMAT]) {
-      const error = formatError(() => migrateSite(withContent(v26Site, deep, formatVersion)));
+      const error = formatError(() => migrateSite(withContent(v27Site, deep, formatVersion)));
       expect(error.code).toBe("invalid");
     }
   });
@@ -350,7 +375,7 @@ describe("migrateSite with a malformed file (R14)", () => {
   });
 
   it("opens a site nested as deeply as a page plausibly is", () => {
-    const site = migrateSite(withContent(v26Site, [nested(40)], SITE_FORMAT_VERSION));
+    const site = migrateSite(withContent(v27Site, [nested(40)], SITE_FORMAT_VERSION));
 
     expect(site.pages[site.homePageId]?.doc.content).toHaveLength(1);
   });
@@ -362,7 +387,7 @@ describe("migrateSite with a malformed file (R14)", () => {
 
     for (const content of [[inSection], [deeper]]) {
       const error = formatError(() =>
-        migrateSite(withContent(v26Site, content, SITE_FORMAT_VERSION)),
+        migrateSite(withContent(v27Site, content, SITE_FORMAT_VERSION)),
       );
       expect(error.code).toBe("invalid");
     }
@@ -381,7 +406,7 @@ describe("migrateSite with a malformed file (R14)", () => {
         },
       },
     ];
-    expect(() => migrateSite(withContent(v26Site, lists, SITE_FORMAT_VERSION))).not.toThrow();
+    expect(() => migrateSite(withContent(v27Site, lists, SITE_FORMAT_VERSION))).not.toThrow();
   });
 });
 
@@ -396,8 +421,10 @@ const DOWN: Readonly<Record<number, (site: Raw) => Raw>> = {
   24: (site) => ({ ...site, formatVersion: 24 }),
   // 26 → 25: a site had no components of its own; the sites below have none.
   25: ({ components: _, ...site }) => ({ ...site, formatVersion: 25 }),
-  // 27 → 26: Testimonials had two layouts fewer; the sites below have neither.
+  // 27 → 26: a Features section had no Rows; the sites below have none.
   26: (site) => ({ ...site, formatVersion: 26 }),
+  // 28 → 27: Testimonials had two layouts fewer; the sites below have neither.
+  27: (site) => ({ ...site, formatVersion: 27 }),
 };
 
 /** `site` taken down to format `version`. */

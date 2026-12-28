@@ -16,6 +16,7 @@ function pictureStyle(image: ResolvedImage, shaped: boolean): CSSProperties | un
         : { aspectRatio: image.aspectRatio, objectFit: "cover" };
   const style: CSSProperties = {
     ...(image.objectPosition === undefined ? {} : { objectPosition: image.objectPosition }),
+    ...(image.objectViewBox === undefined ? {} : { objectViewBox: image.objectViewBox }),
     ...crop,
   };
   return Object.keys(style).length === 0 ? undefined : style;

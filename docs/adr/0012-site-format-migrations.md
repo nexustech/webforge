@@ -41,7 +41,7 @@ The architecture review of 23 Oct 2026 asked for one mechanism.
 ## Amendment, 7 Dec 2026 (ADR 0028): a site's components
 
 - **A `components` part is added to the site file,** with each component's source, descriptor, contract version and whether it is kept ([ADR 0028](0028-custom-components.md), point 6). It is a new part, so it takes a format step, a fixture and an inverse, as point 1 requires.
-- **It is not the optional value the 7 Dec 2026 ruling covers.** That ruling exempts an optional setting with a safe default from the beta's freeze, and still gives it a version step. A new part of the file is a format change, so it can't merge during the beta: it lands after v1.0, unless the product owner rules otherwise.
+- **It is not the optional value the 7 Dec 2026 ruling covers.** That ruling exempts an optional setting with a safe default from the beta's freeze. By point 1 it needs no version step, but MO-1's Animations took one (`MIGRATIONS[24]`), so that an older build says the site is from a newer version; whether a setting added during the beta should do the same isn't decided. A new part of the file is a format change, so it can't merge during the beta: it lands after v1.0, unless the product owner rules otherwise.
 - **A component's contract version is not the site's format.** A component records the version of the contract it was written for. A later Webforge migrates a component from its contract version, separately from the chain.
 
 - _23 Dec 2026 (C1, [#2159](https://github.com/nexustech/webforge/issues/2159)):_ the part is format 26 (`MIGRATIONS[25]`, `siteComponents`), with the fixture `test/fixtures/v26`. It lands before the beta (PH6-22), so the beta ships with format 26, and the floor stays at 24 (the amendment below).
@@ -55,6 +55,7 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
   - The beta ships with format 25, so the owner's rule would put the floor there. 24 is one step more permissive, for testability (the coordinator's ruling of 9 Dec 2026, recorded on #2091). One real step keeps an older but readable site in the tests: the copy kept before a format change (#1525), the first save after a migrated read, an older paste or version, and the down-and-up property. No one's site is affected.
   - The floor moves up with the first format change after the beta, which brings its own step.
   - _23 Dec 2026 (C1, #2159):_ the `components` part (format 26) lands before the beta, so the beta ships with format 26, not 25, and `test/fixtures/` gains `v26`. The floor stays at 24: it moves only with a change after the beta. 0.6.0 and 0.7.0 open a format 26 site read-only, as from a newer version.
+  - _27 Dec 2026 ([#1635](https://github.com/nexustech/webforge/issues/1635)):_ Features' new layout, _Rows_, is a new value of a field an older build would refuse, so it's format 27 (`MIGRATIONS[26]`, `featureRows`), with the fixture `test/fixtures/v27`. It too lands before the beta, which ships with format 27. The floor stays at 24.
 - **Older sites are refused in words, on every path**, as `older-format` (`SiteFormatError`, `ProjectFileError` and `SiteZipError`):
   - **opening a site:** `ProjectStore` reads the stored site's format as it opens (`info.olderSiteFormat`), and the session refuses it before anything can write to it;
   - **a site ZIP:** refused as one; a version in a ZIP from before the floor is left out, as it is when a ZIP is written;
@@ -67,8 +68,8 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
 - **The product owner's answers (9 Dec 2026, on #2091):** no site saved by 0.5.x or earlier needed opening and saving first ("No, nothing to keep"), and versions saved before the floor becoming unrestorable, with a message, is "acceptable". The storage format (1–3) keeps its own steps; it was out of this item's scope.
 - **The repository's own old sites** were brought to format 24 first, in a commit of their own, while the steps still existed: the `.wforge` storage fixtures' sites (their storage format unchanged). Their versions keep the formats they were saved in, which hold the refusals' tests.
 
-## Amendment, 28 Dec 2026 (#1597, #1601): format 27, two layouts for Testimonials
+## Amendment, 28 Dec 2026 (#1597, #1601): format 28, two layouts for Testimonials
 
-- **A new choice of a stored setting is a format step** (point 1): _One at a time_ (`single`) and _Wall_ (`wall`) are values of the Testimonials `variant` that an older build has no drawing for. `MIGRATIONS[26]` only raises the number, as no stored site has either, and `test/fixtures/` gains `v27`.
+- **A new choice of a stored setting is a format step** (point 1): _One at a time_ (`single`) and _Wall_ (`wall`) are values of the Testimonials `variant` that an older build has no drawing for. `MIGRATIONS[27]` (`testimonialLayouts`) only raises the number, as no stored site has either, and `test/fixtures/` gains `v28`.
 - **The ratings added with them need none:** a site without `rating`, `overallRating`, `ratingLine` or `dots` means what it meant before (decision 1).
-- It lands before the beta, so the beta ships with format 27. The floor stays at 24.
+- It lands before the beta, so the beta ships with format 28. The floor stays at 24.

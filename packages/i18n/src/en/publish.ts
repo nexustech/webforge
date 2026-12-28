@@ -62,6 +62,10 @@ export const publish = {
   "publish.unpublished.version.other":
     "{count} sections and elements in this version aren't published, so they won't be on your website.",
   "publish.unpublished.show": "Show",
+  // Items a build leaves out (#2937), counted once the site's own components are drawn.
+  "publish.leftOut.one": "1 item will be left out of your website.",
+  "publish.leftOut.other": "{count} items will be left out of your website.",
+  "publish.leftOut.checking": "Checking what can be shown…",
   "publish.destinations.unreadable":
     "The destinations couldn't be read. Close Publish and open it again.",
   // A site with no destinations yet: where it's hosted, as cards (#1014, product owner).
@@ -272,6 +276,8 @@ export const publish = {
   // A republish Netlify answered by putting the version's earlier publish back (#70).
   "publish.live.restored":
     "Netlify put back this version as it was published before, so nothing needed sending.",
+  // Over the lines Export's report has for the items it left out (#2937).
+  "publish.live.leftOut": "Left out of your website",
   "publish.live.versionNotSaved":
     "This publish couldn't be kept in Version History. Your site is published: save a version yourself if you want one.",
   "publish.live.open": "Open in Browser",

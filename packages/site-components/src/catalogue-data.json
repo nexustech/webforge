@@ -2031,6 +2031,26 @@
             }
           ]
         },
+        "frame": {
+          "kind": "select",
+          "label": "Frame",
+          "help": "Draws a browser window or a phone round a screenshot. A tall screenshot shows its top, or its focal point if it has one. For Phone, use a screenshot from a phone.",
+          "group": "style",
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Browser window",
+              "value": "browser"
+            },
+            {
+              "label": "Phone",
+              "value": "phone"
+            }
+          ]
+        },
         "shape": {
           "kind": "select",
           "label": "Shape",
@@ -2280,6 +2300,7 @@
       "defaults": {
         "width": "full",
         "size": "medium",
+        "frame": "none",
         "shape": "original",
         "height": "medium",
         "alignment": "centre",
@@ -2288,8 +2309,21 @@
         "enlarge": false,
         "hover": "none"
       },
+      "hidesWhen": {
+        "width": {
+          "when": {
+            "frame": "phone"
+          }
+        },
+        "height": {
+          "unless": {
+            "frame": "none"
+          }
+        }
+      },
       "columnHides": [
         "width",
+        "frame",
         "shape",
         "height"
       ]
@@ -3410,6 +3444,26 @@
             }
           ]
         },
+        "frame": {
+          "kind": "select",
+          "label": "Frame",
+          "help": "Draws a browser window or a phone round a screenshot. A tall screenshot shows its top, or its focal point if it has one. For Phone, use a screenshot from a phone.",
+          "group": "style",
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Browser window",
+              "value": "browser"
+            },
+            {
+              "label": "Phone",
+              "value": "phone"
+            }
+          ]
+        },
         "height": {
           "kind": "select",
           "label": "Height",
@@ -3664,6 +3718,7 @@
         "secondButtonLabel": "",
         "alignment": "centre",
         "imageFit": "own",
+        "frame": "none",
         "height": "fit",
         "textPlace": "middle",
         "textWidth": "narrow",
@@ -3682,6 +3737,7 @@
         "minimal": [
           "image",
           "imageFit",
+          "frame",
           "textPlace"
         ]
       },
@@ -6998,6 +7054,32 @@
             }
           ]
         },
+        "frame": {
+          "kind": "select",
+          "label": "Frame",
+          "help": "Draws a browser window or a phone round a screenshot. A tall screenshot shows its top, or its focal point if it has one. For Phone, use a screenshot from a phone.",
+          "group": "style",
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Browser window",
+              "value": "browser"
+            },
+            {
+              "label": "Phone",
+              "value": "phone"
+            }
+          ]
+        },
+        "firstImageRight": {
+          "kind": "toggle",
+          "label": "First image on the right",
+          "help": "The images take turns on the left and the right. On a phone each one is above its text.",
+          "group": "style"
+        },
         "hover": {
           "kind": "select",
           "label": "Cards when hovered",
@@ -7275,6 +7357,10 @@
             {
               "label": "List",
               "value": "list"
+            },
+            {
+              "label": "Rows",
+              "value": "rows"
             }
           ]
         }
@@ -7285,6 +7371,8 @@
         "overlay": "60",
         "overlayColor": "base",
         "contentWidth": "wide",
+        "frame": "none",
+        "firstImageRight": false,
         "title": "What we offer",
         "text": "<p>A few good reasons to choose us.</p>",
         "items": [
@@ -7317,6 +7405,20 @@
           }
         ]
       },
+      "variantHides": {
+        "cards": [
+          "frame",
+          "firstImageRight"
+        ],
+        "centred": [
+          "frame",
+          "firstImageRight"
+        ],
+        "list": [
+          "frame",
+          "firstImageRight"
+        ]
+      },
       "pictureBehind": [
         {
           "field": "backgroundImage"
@@ -7343,11 +7445,24 @@
           "kind": "richtext",
           "label": "Text",
           "inline": true
+        },
+        "image": {
+          "kind": "media",
+          "label": "Image",
+          "help": "Shown in the Rows layout only, beside the text, in place of the icon."
         }
       },
       "defaults": {
         "title": "A good reason",
         "text": "<p>Say in a sentence or two what it means for your customers.</p>"
+      },
+      "hidesWhen": {
+        "image": {
+          "unless": {
+            "variant": "rows"
+          },
+          "of": "parent"
+        }
       }
     },
     "Testimonials": {

@@ -39,6 +39,7 @@ The large opening section of a page: a title, a short text, a button and an imag
 - **Image fit**, once the Hero has an image: how the image sits in its layout. When it's cropped to fit, its [focal point](media.md) stays in view.
   - In _Image beside the text_: _Its own shape_, set beside the text, or _Fills its half_, from the middle of the section to the edge of the window and from top to bottom. On a phone it's above the text, as wide as the screen.
   - In _Image behind the text_: _Edge to edge_, filling the section, or _Inset_, a card with rounded corners and a margin round it. The margin is the page's colour, or the section's own background if you give it one.
+- **Frame**, in _Image beside the text_ with the image at _Its own shape_, and in _Centred, image below_: _None_, _Browser window_ or _Phone_, drawn round a screenshot of your website or app. See [Image](elements.md#image) for what each does with the image's shape.
 - **Text on the image**, in _Image behind the text_: _Middle_ or _Bottom_, with the **Alignment** you chose. At the bottom, the image's subject stays in view above the title, text and button. It shows most with a **Height** of _Tall_ or _Whole screen_.
 - **Text width** (in the **Style** tab, beside **Content width**), in every layout but _Image beside the text_: _Narrow_ or _Wide_. _Narrow_, a new Hero's, keeps the title and text at a width that's easy to read. _Wide_: as wide as the section's **Content width**, so in _Centred, image below_ they're as wide as the image. They're never wider than about **Content width**'s _Wide_, since much longer lines are hard to read: at _Full_, the image is wider. It's one setting for every device: on a phone, both fill the screen.
 - **Overlay** and **Overlay colour**, in _Image behind the text_ once it has an image: how strongly a layer of colour covers the image (_None_ to _Very strong_), in the theme's _Neutral_ colour or the _Page background_, so the title and text stay readable. The text takes the colour that suits the overlay's. A new Hero starts at _Strong_, in _Neutral_. A Hero made before you could choose keeps the overlay it had, shown as _As before_; once you choose another, _As before_ isn't offered again. {appName} warns you when the text would be hard to read.
@@ -58,11 +59,15 @@ Asks visitors to do one thing, with a title, a short text and a button. **Layout
 
 ## Features
 
-What you offer, or the reasons to choose you. Each **Feature** has an icon, a title and a text.
+What you offer, or the reasons to choose you. Each **Feature** has an icon, a title and a text, and in _Rows_ an image.
 
-- **Layouts:** _Cards_, _Centred icons_ or _List_. A last row that isn't full is centred, as in Testimonials, Team, Pricing, Stats and Latest posts: four features in rows of three put the fourth in the middle under them.
+- **Layouts:** _Cards_, _Centred icons_, _List_ or _Rows_. In the first three, a last row that isn't full is centred, as in Testimonials, Team, Pricing, Stats and Latest posts: four features in rows of three put the fourth in the middle under them.
 - **Card height**, for the _Cards_ layout: _Same height_ makes every card as tall as the tallest, on every row, from a tablet's width up. _Fit the text_ makes each card as tall as its own text. On a phone each card fits its text either way.
-- **Cards when hovered** sets what the cards do under the pointer (see [Styling](styling.md#hover-effects)).
+- **Rows** puts an image beside each feature's text, taking turns on the left and the right, so a page can walk through what you do. On a phone each image is above its text.
+  - Choose each feature's **Image** in the feature itself. It takes the icon's place; a feature without one shows its icon and text across the row. In the other layouts the images aren't shown, but they're kept.
+  - **First image on the right** starts the turns on the right.
+  - **Frame** draws every image in a _Browser window_ or a _Phone_, for screenshots. See [Image](elements.md#image).
+- **Cards when hovered** sets what the cards do under the pointer (see [Styling](styling.md#hover-effects)). In _Rows_ it's the images that move.
 
 ## Gallery
 

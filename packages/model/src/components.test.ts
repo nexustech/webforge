@@ -354,8 +354,9 @@ describe("a site's own component, as its file keeps it (C1, ADR 0028 point 6)", 
  */
 const SHAPES: Readonly<Record<number, string>> = {
   26: "452cb9826104d0d8",
-  // Two layouts of Testimonials (#1597, #1601): the components part is as it was.
   27: "452cb9826104d0d8",
+  // Two layouts of Testimonials (#1597, #1601): the components part is as it was.
+  28: "452cb9826104d0d8",
 };
 
 /** A short hash of `text` (FNV-1a, 32 bits, twice over): enough to tell two shapes apart. */
