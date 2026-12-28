@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { BindableSetting } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { definitionOf } from "../component-test-kit.test-helper.js";
 import { hiddenFieldsOf } from "../hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
@@ -127,8 +128,7 @@ describe("the Contact buttons (#1136)", () => {
   });
 
   it("hides a button's own detail while the button is off, as data Site Check reads too", () => {
-    const def = siteLibrary.components.ContactButtons;
-    if (def === undefined) throw new Error("no Contact buttons");
+    const def = definitionOf("ContactButtons");
     const details = { call: "phone", whatsapp: "whatsappNumber", email: "emailAddress" };
     for (const [button, detail] of Object.entries(details)) {
       for (const on of [true, false]) {

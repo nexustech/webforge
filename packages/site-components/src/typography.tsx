@@ -200,7 +200,7 @@ export function SmallLine({
   /** The field's value: none for a section stored before it had the field. */
   readonly text: string | undefined;
   readonly look?: keyof typeof SMALL_LINE_CLASSES;
-  readonly className?: string;
+  readonly className?: string | undefined;
   /** For what the line describes to name it by (`aria-describedby`): unique on the page. */
   readonly id?: string | undefined;
 }) {

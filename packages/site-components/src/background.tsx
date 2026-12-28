@@ -132,7 +132,7 @@ const OVERLAY_CLASSES: Readonly<Record<OverlayColor, Readonly<Record<Overlay, st
 export function overlayLayer(values: BackgroundValues): {
   readonly layer: string;
   readonly text: string;
-  /** The same, and what it's on, for the boxes on it (`SectionBoxText`). */
+  /** The same as a colour ref, and what it's on, for the boxes on it (`SectionBoxText`). */
   readonly given: TextOn;
   /** The overlay's colour as a background, for the section where it has no picture. */
   readonly ground: string;

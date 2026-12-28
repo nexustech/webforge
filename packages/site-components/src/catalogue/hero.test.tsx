@@ -4,6 +4,7 @@ import { fieldsHiddenBy } from "../component-def.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { hiddenFieldsOf } from "../hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
+import { behavioursUsedBy } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { heroImageFit } from "./hero.js";
 import { siteLibrary } from "./index.js";
@@ -279,19 +280,12 @@ describe("a Hero's email sign-up (#1637)", () => {
     const lines = (values: Record<string, unknown>) => {
       const props = { variant: "minimal", ...signUp, consent: "Monthly", ...values };
       const page = pageOf(renderComponent("Hero", props, context));
-      return [...page.querySelectorAll("form > p")].map((line) => [
-        line.textContent,
-        line.classList.contains("sm:basis-full"),
-      ]);
+      // One rule on the form gives each of its own paragraphs a whole line.
+      expect(page.querySelector("form")?.classList.contains("sm:[&>p]:basis-full")).toBe(true);
+      return [...page.querySelectorAll("form > p")].map((line) => line.textContent);
     };
-    expect(lines({})).toEqual([
-      ["Monthly", true],
-      ["", true],
-    ]);
-    expect(lines({ action: "" })).toEqual([
-      ["Add an address", true],
-      ["Monthly", true],
-    ]);
+    expect(lines({})).toEqual(["Monthly", ""]);
+    expect(lines({ action: "" })).toEqual(["Add an address", "Monthly"]);
   });
 
   it("draws the buttons as before while they are chosen, whatever the sign-up keeps", () => {
@@ -318,9 +312,7 @@ describe("a Hero's email sign-up (#1637)", () => {
 
   it("ships the forms' script only with a sign-up", () => {
     const behaviours = (values: Record<string, unknown>) =>
-      typeof hero.behaviours === "function"
-        ? hero.behaviours({ ...hero.defaults, ...values })
-        : hero.behaviours;
+      behavioursUsedBy([{ type: "Hero", props: { id: "hero", ...values } }], siteLibrary);
     expect(behaviours({ under: "signup" })).toContain("form");
     expect(behaviours({})).not.toContain("form");
   });

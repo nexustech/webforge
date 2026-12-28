@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageOf } from "../component-test-kit.test-helper.js";
+import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary } from "./index.js";
@@ -34,16 +34,11 @@ const ctaFrame = (props: Record<string, unknown>) => {
 describe("the Call to action's note under the button (#1585)", () => {
   const cta = (props: Record<string, unknown>) =>
     pageOf(
-      renderNodesToHtml(
-        [
-          {
-            type: "CallToAction",
-            props: { id: "cta", buttonLabel: "Call", buttonLink: "tel:+441234567890", ...props },
-          },
-        ],
-        siteLibrary,
-        EDITOR_RENDER_CONTEXT,
-      ),
+      renderComponent("CallToAction", {
+        buttonLabel: "Call",
+        buttonLink: "tel:+441234567890",
+        ...props,
+      }),
     );
 
   it("is straight after the button in both layouts, and nothing changes without one", () => {

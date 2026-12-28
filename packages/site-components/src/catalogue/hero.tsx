@@ -3,7 +3,6 @@ import { PADDED_COLUMN_CLASS, resolveResponsive, responsiveBoxOf } from "@webfor
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
 import { boxTokenPixels } from "../box-classes.js";
-import { SectionBoxText } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import { drawnFrame, FRAME_FIELD, FramedPicture } from "../device-frame.js";
 import {
@@ -474,7 +473,7 @@ const hero = defineSection({
           {/* Without a button, it's under the text, which has its own space below. */}
           <SmallLine
             text={values.buttonNote}
-            {...(firstLabel === "" && secondLabel === "" ? {} : { className: "mt-4" })}
+            className={firstLabel === "" && secondLabel === "" ? undefined : "mt-4"}
           />
         </>
       );
@@ -576,10 +575,7 @@ const hero = defineSection({
         <div
           className={`${PADDED_COLUMN_CLASS} relative m-4 flex min-w-0 grow ${textPlaceClass(values.textPlace)} justify-center overflow-hidden rounded-box lg:m-6 ${overlay.ground} ${sectionPadding(values.padding)}`}
         >
-          {/* The section's own ground is the page round the card: a box in it is on the overlay. */}
-          <SectionBoxText given={overlay.given} values={values}>
-            {drawn}
-          </SectionBoxText>
+          {drawn}
         </div>
       );
     }

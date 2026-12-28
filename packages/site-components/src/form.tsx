@@ -298,10 +298,10 @@ export const netlifyFormName = (
 
 /**
  * A form whose fields are beside its button (`row`): one under another on a phone, their labels at
- * the start whatever the alignment of the text around.
+ * the start whatever the alignment of the text around, and each paragraph on a line of its own.
  */
 const ROW_CLASSES =
-  "flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end [&>.site-form-field]:text-left sm:[&>.site-form-field]:grow sm:[&>.site-form-field]:basis-48";
+  "flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end [&>.site-form-field]:text-left sm:[&>.site-form-field]:grow sm:[&>.site-form-field]:basis-48 sm:[&>p]:basis-full";
 
 /**
  * A form that posts its fields to `target`, a form service (F-CM-1, F-CM-6): plain HTML, no
@@ -340,7 +340,6 @@ export function SiteForm({
   readonly row?: boolean;
 }) {
   const consentId = (consent?.text ?? "").trim() === "" ? undefined : consent?.id;
-  const line = row ? "sm:basis-full" : undefined;
   const unset = typeof target === "string" ? target : undefined;
   const hidden = typeof target === "string" ? {} : target.hidden;
   const shownHint = unset === undefined ? undefined : hint?.(unset);
@@ -367,9 +366,7 @@ export function SiteForm({
           }
         : {})}
     >
-      {shownHint !== undefined && shownHint !== null && (
-        <p className={line === undefined ? "text-sm" : `${line} text-sm`}>{shownHint}</p>
-      )}
+      {shownHint !== undefined && shownHint !== null && <p className="text-sm">{shownHint}</p>}
       {Object.entries(hidden).map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
@@ -387,19 +384,9 @@ export function SiteForm({
       >
         {submitLabel}
       </button>
-      <SmallLine
-        text={consent?.text}
-        id={consentId}
-        {...(line === undefined ? {} : { className: line })}
-      />
+      <SmallLine text={consent?.text} id={consentId} />
       {/* Empty until the form is held for a moment before it's sent (3.7), then read out. */}
-      {unset === undefined && (
-        <p
-          role="status"
-          className={line === undefined ? "text-sm" : `${line} text-sm`}
-          data-wf-form-status=""
-        />
-      )}
+      {unset === undefined && <p role="status" className="text-sm" data-wf-form-status="" />}
     </form>
   );
 }

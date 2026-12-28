@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { boxOf } from "./exported-site.js";
 import { CONSENT, HERO_SIGN_UP_SITE, SIGN_UPS } from "./sites/hero-sign-up.js";
 import { expect, openSite, pageSection, test } from "./test.js";
 
@@ -26,10 +27,9 @@ for (const [width, height] of [
     ).toBe(0);
     for (const title of Object.keys(SIGN_UPS)) {
       const section = pageSection(page, title);
-      const form = await section.getByRole("form").boundingBox();
-      const email = await section.getByLabel("Email address").boundingBox();
-      const button = await section.getByRole("button").boundingBox();
-      if (form === null || email === null || button === null) throw new Error(`No form: ${title}`);
+      const form = await boxOf(section.getByRole("form"));
+      const email = await boxOf(section.getByLabel("Email address"));
+      const button = await boxOf(section.getByRole("button"));
       expect(email.width, title).toBeGreaterThanOrEqual(180);
       for (const part of [email, button]) {
         expect(part.x, title).toBeGreaterThanOrEqual(form.x - 1);

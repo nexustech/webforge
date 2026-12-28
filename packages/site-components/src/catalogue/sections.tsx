@@ -129,16 +129,18 @@ const callToAction = defineSection({
   render: ({ values, context }) => {
     const banner = values.variant === "banner";
     const width = contentWidthClass(values.contentWidth);
-    const button = (
-      <ButtonLink
-        label={values.buttonLabel}
-        link={values.buttonLink}
-        context={context}
-        kind="primaryLarge"
-        className={banner ? "mt-8" : "shrink-0"}
-      />
+    const buttonAndNote = (
+      <>
+        <ButtonLink
+          label={values.buttonLabel}
+          link={values.buttonLink}
+          context={context}
+          kind="primaryLarge"
+          className={banner ? "mt-8" : "shrink-0"}
+        />
+        <SmallLine text={values.buttonNote} className={banner ? "mt-4" : "mt-3"} />
+      </>
     );
-    const note = <SmallLine text={values.buttonNote} className={banner ? "mt-4" : "mt-3"} />;
     return (
       <div
         className={
@@ -152,16 +154,10 @@ const callToAction = defineSection({
           <SectionLead className="mt-4">{values.text}</SectionLead>
         </div>
         {banner || values.buttonNote.trim() === "" ? (
-          <>
-            {button}
-            {note}
-          </>
+          buttonAndNote
         ) : (
           // One column for the two, so the note stays under its button and a long one wraps.
-          <div className="md:max-w-64 md:shrink-0">
-            {button}
-            {note}
-          </div>
+          <div className="md:max-w-64 md:shrink-0">{buttonAndNote}</div>
         )}
       </div>
     );
