@@ -280,6 +280,31 @@ describe("a button and a mark straight on a section", () => {
     }
   });
 
+  it("leave them alone over a picture with a Page overlay too, at every strength (#3026)", () => {
+    for (const overlay of ["0", "20", "60", "80"]) {
+      const over = { ...NEUTRAL_PICTURE, overlay, overlayColor: "base" };
+      for (const own of [{ lookBackground: "accent" }, { lookColor: "accent" }]) {
+        const page = section(over, button({ style: "outline", ...own }));
+        expect(ground(page), overlay).toEqual(["[outline-color:var(--color-base-content)]!"]);
+      }
+    }
+  });
+
+  it("leave a filled button its look over a picture with a Page overlay (#3026)", () => {
+    // `wf-on-ground` draws outlined buttons alone: a theme's own, or one someone set so. A filled
+    // one has it for its focus ring, and none of the classes that would fill or colour it.
+    const page = section(
+      { ...NEUTRAL_PICTURE, overlayColor: "base" },
+      button({ style: "primary" }),
+    );
+    const classes = page.querySelector(".btn")?.classList;
+    expect(classes?.contains("wf-filled")).toBe(true);
+    expect(classes?.contains("btn-outline")).toBe(false);
+    expect(
+      [...(classes ?? [])].filter((name) => /^(?:hover:)?(?:bg|text|border)-/.test(name)),
+    ).toEqual([]);
+  });
+
   it("leave an Icon in the colour stored on it, as one someone chose (#3009)", () => {
     const page = section(BRAND, node("Icon", {}));
     expect(page.querySelector("svg")?.closest(".text-primary, [class*='text-primary']")).not.toBe(
