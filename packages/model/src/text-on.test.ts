@@ -75,7 +75,7 @@ describe("the name of the text's colour on a Background with none in the theme (
     const colour = fc
       .tuple(solid, fc.constantFrom("", "/20", "/90"))
       .map(([base, opacity]) => `${base}${opacity}`);
-    const from = fc.constantFrom(
+    const from = fc.constantFrom<string>(
       "base-content",
       "primary-600",
       "[#ffffff]",
@@ -89,11 +89,12 @@ describe("the name of the text's colour on a Background with none in the theme (
     });
     fc.assert(
       fc.property(fc.array(layer, { minLength: 1, maxLength: 14 }), end, (layers, under) => {
-        const ground = layers.reduceRight<Ground["behind"]>(
+        const ground = layers.reduceRight<NonNullable<Ground["behind"]>>(
           (behind, each) => ({ ...each, behind }),
           under,
         );
-        const name = textOnName(ground as Ground);
+        if (typeof ground === "string") return;
+        const name = textOnName(ground);
         if (name === undefined) return;
         const read = parseTextOn(name);
         expect(read).toBeDefined();

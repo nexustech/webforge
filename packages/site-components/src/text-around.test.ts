@@ -165,6 +165,52 @@ describe("textDownTo", () => {
   });
 });
 
+describe("textDownTo, remembering what's in each node for one check (#3017)", () => {
+  const SEE_THROUGH = { lookBackground: "[#eeeeee]/60" };
+  const faint = section({ lookBackground: "primary/20" });
+  const columns = node("Columns", SEE_THROUGH);
+  const asked = [
+    [faint, text()],
+    [faint, text(SEE_THROUGH)],
+    [faint, columns, text(SEE_THROUGH)],
+    [faint, columns, text()],
+    [faint, columns],
+    [faint],
+  ];
+  const facts = {
+    componentOf: (type: string) => CATALOGUE[type],
+    valuesOf: ({ props }: NodeDoc) => props,
+  };
+
+  it("answers as it does without, in a striped place and one that isn't, on each device", () => {
+    const known = { even: new WeakMap(), odd: new WeakMap() };
+    for (const even of [false, true, false]) {
+      for (const nodes of asked) {
+        for (const device of ["desktop", "mobile"] as const) {
+          expect(textDownTo(nodes, { ...facts, even, known }, device)).toEqual(
+            textDownTo(nodes, { ...facts, even }, device),
+          );
+        }
+      }
+    }
+  });
+
+  it("asks each node that holds others for its values once", () => {
+    const known = { even: new WeakMap(), odd: new WeakMap() };
+    const read: string[] = [];
+    const valuesOf = (each: NodeDoc) => {
+      read.push(each.type);
+      return each.props;
+    };
+    for (let at = 0; at < 5; at++) {
+      textDownTo([faint, columns, text()], { ...facts, valuesOf, known });
+    }
+    const count = (type: string) => read.filter((each) => each === type).length;
+    expect(count("Text")).toBeGreaterThanOrEqual(5);
+    expect([count("Section"), count("Columns")].every((times) => times < 5)).toBe(true);
+  });
+});
+
 describe("the sections that count for the theme's stripes", () => {
   it("are those a page has: not one set to Don't publish, nor one this version can't draw", () => {
     const nodes = [

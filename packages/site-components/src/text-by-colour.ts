@@ -211,8 +211,15 @@ type Chosen = { readonly at: number; readonly field: string };
  *
  * - it writes no text, or draws in the theme's own colours, whose pairs the Theme tab checks;
  * - the text's own colour was chosen on what it's on, which that colour's field measures itself.
+ *
+ * `matters` leaves out one the caller has no use for, before its size is looked for in the element's
+ * fields, which takes the longest.
  */
-export function textsByColour(nodes: readonly NodeDoc[], facts: TextFacts): TextByColour[] {
+export function textsByColour(
+  nodes: readonly NodeDoc[],
+  facts: TextFacts,
+  matters: (text: Omit<TextByColour, "use">) => boolean = () => true,
+): TextByColour[] {
   const values = nodes.map((node) => ({
     ...facts.componentOf(node.type)?.defaults,
     ...facts.valuesOf(node),
@@ -243,11 +250,9 @@ export function textsByColour(nodes: readonly NodeDoc[], facts: TextFacts): Text
   }
   const inBox = text !== undefined && box > text.at;
   if (behind === undefined && hover === undefined && !inBox) return [];
-  const use = writtenBy(nodes, facts);
-  if (use === undefined) return [];
 
   const { rest, hovered, palette } = textDownTo(nodes, facts);
-  const found: TextByColour[] = [];
+  const found: Omit<TextByColour, "use">[] = [];
   const add = (
     { at, field }: Chosen,
     how: Decider["how"],
@@ -261,7 +266,6 @@ export function textsByColour(nodes: readonly NodeDoc[], facts: TextFacts): Text
       field,
       how,
       there: { ...there, palette },
-      use,
       ...(under === true ? { under } : {}),
       ...(chosenOn === undefined ? {} : { chosenOn: { ...chosenOn, palette } }),
     });
@@ -277,7 +281,9 @@ export function textsByColour(nodes: readonly NodeDoc[], facts: TextFacts): Text
   if (hover !== undefined && changes && (text !== undefined || !isThemes(hovered))) {
     add(hover, "hovered", hovered, { under: behind !== undefined && behind.at > hover.at });
   }
-  return found;
+  const asked = found.filter(matters);
+  const use = asked.length === 0 ? undefined : writtenBy(nodes, facts);
+  return use === undefined ? [] : asked.map((each) => ({ ...each, use }));
 }
 
 /**

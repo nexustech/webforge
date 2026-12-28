@@ -278,6 +278,8 @@ const further = (one: TextColour, other: TextColour): TextColour =>
       ? "set"
       : "page";
 
+const NO_LINKS = { rest: false, hovered: false } as const;
+
 /** Whether two grounds are the same, to the last colour that shows through. */
 const isSame = (one: Ground, other: Ground) => sameJson(one, other);
 
@@ -292,6 +294,18 @@ export function drawnOn(
   device: Breakpoint,
   behind?: Ground["behind"],
 ): Drawn {
+  const own = textColourOn(values, device);
+  const hoverOn = hoverColourOn(values, device);
+  const covers = backgroundColourOn(values, device) !== undefined;
+  // Most items have no colour of their own.
+  if (
+    own === undefined &&
+    hoverOn === undefined &&
+    !covers &&
+    gradientEndsOn(values, device) === undefined
+  ) {
+    return { rest: "", hovered: "", links: NO_LINKS, inside: around };
+  }
   const section = behind !== undefined;
   const [restRound, hoveredRound] = [groundUnder(around.rest), groundUnder(around.hovered)];
   const backdrop = (covered: boolean, text: string, under: string): Backdrop =>
@@ -302,7 +316,6 @@ export function drawnOn(
 
   const asked = askedAtRest(values, device);
   // A gradient alone is over the frame's colour, whose text it keeps.
-  const covers = backgroundColourOn(values, device) !== undefined;
   const restOver = backdrop(section && covers, around.rest.text, around.under.rest);
   const rest = inked(asked, atRestOver(restRound), restOver);
   // What's round it may be hovered where the item isn't, which changes what shows through it.
@@ -315,7 +328,6 @@ export function drawnOn(
         backdrop(false, around.hovered.text, around.under.hovered),
       );
 
-  const hoverOn = hoverColourOn(values, device);
   const hoverAsks = askedBy(hoverOn);
   // Hovered, its colour takes the place of the Background and the gradient.
   const hoverGround =
@@ -326,7 +338,6 @@ export function drawnOn(
     backdrop(section, around.hovered.text, around.under.hovered),
   );
 
-  const own = textColourOn(values, device);
   const chosen = around.chosen || own !== undefined;
   // It has the text around it anyway, where that's the one for it in both states.
   const isAround =
@@ -555,6 +566,17 @@ export type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {
   readonly componentOf: (type: string) => PlacedKind | undefined;
   /** Whether the first of the nodes is an even section of its page, which the theme may stripe. */
   readonly even?: boolean | undefined;
+  /**
+   * Where to keep what's in each node that holds others, for one check of a site: it's asked again for
+   * each text in it, on a computer. By `even` too, as a shared section can be in more than one place.
+   */
+  readonly known?: Record<"even" | "odd", WeakMap<NodeDoc, Known>> | undefined;
+};
+
+/** What {@link drawnDownTo} has come to at a node. */
+type Known = Pick<TextThere, "palette"> & {
+  readonly drawn: Drawn;
+  readonly around: TextAround;
 };
 
 type PlacedKind = NonNullable<ReturnType<SurfaceFacts["componentOf"]>> &
@@ -585,13 +607,24 @@ export function drawnDownTo(
   facts: PlaceFacts,
   device: Breakpoint,
 ): Drawn & Pick<TextThere, "palette"> {
-  let drawn = drawnOn({}, ON_PAGE, device);
-  let around: TextAround = ON_PAGE;
-  let palette: TextThere["palette"] = "colors";
+  const known =
+    device === "desktop" ? facts.known?.[facts.even === true ? "even" : "odd"] : undefined;
+  const from =
+    known === undefined
+      ? -1
+      : nodes.findLastIndex((node, at) => at < nodes.length - 1 && known.has(node));
+  const start = nodes[from] && known?.get(nodes[from]);
+  let drawn = start?.drawn ?? drawnOn({}, ON_PAGE, device);
+  let around: TextAround = start?.around ?? ON_PAGE;
+  let palette: TextThere["palette"] = start?.palette ?? "colors";
   const [section] = nodes;
   const even = facts.even === true && section !== undefined;
   const striped = even && facts.valuesOf(section).colors !== "inverse";
   for (const [at, node] of nodes.entries()) {
+    if (at <= from) continue;
+    // What the one before it, which holds it, has come to.
+    const holder = nodes[at - 1];
+    if (holder !== undefined && at - 1 > from) known?.set(holder, { drawn, around, palette });
     const component = facts.componentOf(node.type);
     const values = { ...component?.defaults, ...facts.valuesOf(node) };
     const parent = nodes[at - 1];

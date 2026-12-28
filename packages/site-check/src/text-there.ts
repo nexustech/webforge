@@ -14,7 +14,7 @@ import {
 } from "@webforge/site-components/catalogue-data";
 import { hardestBehind, isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
 import type { PlacedElement, PlacedValue } from "./fields.js";
-import { type HardToRead, hardToRead, worstOf } from "./hard-to-read.js";
+import { type HardToRead, hardToRead, measuredOnce, worstOf } from "./hard-to-read.js";
 import type { CheckInput } from "./types.js";
 
 /**
@@ -54,6 +54,7 @@ function factsOf(input: CheckInput) {
   const { site, catalogue } = input;
   const read = new Map<NodeDoc, NodeDoc["props"]>();
   return {
+    known: { even: new WeakMap(), odd: new WeakMap() },
     evens: evenPlaces(input),
     componentOf: (type: string) => catalogue[type],
     // Asked again of an element for each one in it, so copied from the site once.
@@ -89,6 +90,7 @@ function hardToReadIn(
   readonly found: () => Hard[];
 } {
   const found = new Map<ElementPlace, HardToRead[]>();
+  const measured = measuredOnce(theme);
   /** The kinds whose look, or whose values as added, choose a colour a text can go by. */
   const types = new Set(
     Object.entries(catalogue).flatMap(([type, { defaults }]) =>
@@ -104,7 +106,7 @@ function hardToReadIn(
       if (chosen.size === 0) return;
       if (!chosen.has(node) && !ancestors.some((each) => chosen.has(each))) return;
       for (const even of evens(ancestors[0] ?? node)) {
-        const hard = hardToRead(theme, [...ancestors, node], { ...facts, even });
+        const hard = hardToRead(theme, [...ancestors, node], { ...facts, even }, measured);
         if (hard.length > 0) found.set(on, [...(found.get(on) ?? []), ...hard]);
       }
     },
