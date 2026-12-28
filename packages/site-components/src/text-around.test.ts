@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CATALOGUE } from "./catalogue-data.js";
 import { siteNode as node } from "./component-test-kit.test-helper.js";
 import { countedSections, isEvenSection } from "./counted-sections.js";
-import { showsPicture, textDownTo } from "./text-around.js";
+import { textDownTo } from "./text-around.js";
 
 // The one answer to what is behind a text and what colour it is there (#3026), as the Edit panel and
 // Site Check ask it. That it's what a page draws, for every kind, is e2e/export/text-there.spec.ts's.
@@ -75,10 +75,6 @@ describe("textDownTo", () => {
       text: "neutral-content",
       on: "neutral/60",
     });
-    const onIt = (props: Props) => down([section(picture()), text(props)]).rest;
-    expect(showsPicture(onIt({}))).toBe(true);
-    expect(showsPicture(onIt({ lookBackground: "accent/20" }))).toBe(true);
-    expect(showsPicture(onIt({ lookBackground: "accent" }))).toBe(false);
   });
 
   it("is a Hero's overlay over its own colours where the layout for a picture has none", () => {

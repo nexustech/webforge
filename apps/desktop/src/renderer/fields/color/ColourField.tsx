@@ -20,6 +20,7 @@ import {
   type ColorRole,
   colorFieldsIn,
   formatColorRef,
+  type Oklch,
   OPACITY_STEPS,
   OWN_COLOR_NAME_MAX,
   OWN_COLOR_PREFIX,
@@ -41,6 +42,7 @@ import {
   AA_LARGE,
   contrastNeeded,
   contrastOn,
+  hardestBehind,
   hexOf,
   hexToOklch,
   nearestReadable,
@@ -48,6 +50,7 @@ import {
   readableTextColour,
   resolveColorRef,
   resolveTextColour,
+  type SeenBehind,
   seenBehind,
 } from "@webforge/themes";
 import { type FormEvent, useId, useState } from "react";
@@ -102,10 +105,14 @@ export type ColourFieldContext = {
   /**
    * The element's text where it is, without a colour of its own (#3026): what's behind it, and the
    * colour *Text* (`default`) draws it in, which on a Background is the one that goes with that
-   * (#2974). The page's while none is known.
+   * (#2974). One for each kind of place a shared section has, as it's measured where it's hardest to
+   * read. The page's while none is known.
    */
-  readonly there?: (() => Pick<TextThere, "rest" | "palette">) | undefined;
+  readonly there?: (() => readonly [TextPlace, ...TextPlace[]]) | undefined;
 };
+
+/** What a colour field reads of a place its text is in. */
+type TextPlace = Pick<TextThere, "rest" | "palette">;
 
 /**
  * The names people see for the theme's colour roles (glossary, 23 Oct 2026): Brand, Accent and the
@@ -326,13 +333,16 @@ export function ColourField({
         : undefined;
 
   // On what the text is drawn on, in those colours (#670); none over a picture.
-  const { rest: text, palette } = there();
-  const behind = seenBehind(theme, text, palette);
+  const places = there();
+  // Its places differ only in what's behind it.
+  const [{ rest: text, palette }] = places;
   const drawnAs = name !== undefined && isGroundField(name) ? "ground" : "mark";
   const shown =
     ref === undefined ? undefined : resolveColorRef(theme, formatColorRef(ref), drawnAs, palette);
   // Measured as it's drawn there, though the swatch shows the theme's text colour.
   const drawn = value === "default" ? resolveTextColour(theme, text.text, palette) : shown;
+  const seen = places.map((each) => seenBehind(theme, each.rest, each.palette));
+  const behind = drawn === undefined ? undefined : hardestOf(seen, drawn);
   // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
   const use = name === undefined ? undefined : colourUse(name);
   // On a gradient, on the end where it's hardest to read (CT-13).
@@ -365,10 +375,10 @@ export function ColourField({
   const readable =
     warning === undefined || hex === undefined || behind === undefined
       ? undefined
-      : nearestReadable(
-          hexToOklch(hex),
-          (shade) => contrastOn(behind, shade, shown?.opacity) >= needed,
-        );
+      : nearestReadable(hexToOklch(hex), (shade) => {
+          const under = hardestOf(seen, { color: shade, opacity: shown?.opacity });
+          return under !== undefined && contrastOn(under, shade, shown?.opacity) >= needed;
+        });
   const readableHex = readable === undefined ? undefined : hexOf(readable);
   const darker = readable !== undefined && hex !== undefined && readable.l < hexToOklch(hex).l;
 
@@ -536,7 +546,17 @@ export function ColourField({
 
 /** Text straight on the page, for an element that isn't known. */
 const onPage = () =>
-  textDownTo([], { componentOf: () => undefined, valuesOf: (node) => node.props });
+  [textDownTo([], { componentOf: () => undefined, valuesOf: (node) => node.props })] as const;
+
+/** The one of `places` where what's `drawn` is hardest to read; none where one can't be known. */
+function hardestOf(
+  places: readonly (SeenBehind | undefined)[],
+  drawn: { readonly color: Oklch; readonly opacity?: number | undefined },
+): SeenBehind | undefined {
+  const [first, ...others] = places.flatMap((each) => each ?? []);
+  if (first === undefined || others.length + 1 < places.length) return undefined;
+  return hardestBehind([first, ...others], drawn.color, drawn.opacity);
+}
 
 /** What a field colours by its name alone, for a kind that isn't known. */
 const byName = (name: string) => colourUseOf(undefined, name, {});

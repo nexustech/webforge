@@ -1,5 +1,5 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { INVERSE_THEME, PADDED_COLUMN_CLASS, type TextOn } from "@webforge/model";
+import { INVERSE_THEME, PADDED_COLUMN_CLASS } from "@webforge/model";
 import { createContext, type ReactNode } from "react";
 import {
   APPEARANCE_FIELD_NAMES,
@@ -41,7 +41,13 @@ import type {
   SpareHeight,
   ValuesOf,
 } from "./schema.js";
-import { eachDevice, isSurface, type TextsAround, textInSection } from "./text-around.js";
+import {
+  eachDevice,
+  hasOwnGround,
+  isSurface,
+  type TextsAround,
+  textInSection,
+} from "./text-around.js";
 import { textOnBackgroundClasses } from "./text-on-background.js";
 import {
   PageHeadingHere,
@@ -366,17 +372,19 @@ function frameGround(classes: string): string | undefined {
 
 /**
  * What the small lines straight in a section sit on (#1640), and so whether they fade, from its
- * `texts` and the `ground` its frame fills it with.
+ * `texts`, its stored `values` and the `ground` its frame fills it with.
  */
-function textGroundOf(texts: TextsAround, ground = "base-100"): TextGround {
+function textGroundOf(
+  texts: TextsAround,
+  values: Readonly<Record<string, unknown>>,
+  ground = "base-100",
+): TextGround {
   const each = DEVICES.map((device) => texts[device]);
   if (each.some(({ chosen }) => chosen)) return "chosen";
-  // A layout for a picture without one has its overlay on the frame's own ground, still a band.
-  const isFrames = ({ on, behind, by }: TextOn) =>
-    by === "frame" ||
-    (by === "picture" && (typeof behind === "object" ? behind.on : on) === ground);
-  // Hovered, the text goes with that colour, and a small line has to as well (#2974).
-  if (!each.every(({ rest, hovered }) => isFrames(rest) && isFrames(hovered))) return "other";
+  // A layout for a picture without one has its overlay on the frame's own ground, still a band; but
+  // on a Background of the person's own, whatever shows of it, the lines go with the text. Hovered
+  // too (#2974).
+  if (hasOwnGround(values) || each.some(({ rest }) => rest.behind === "picture")) return "other";
   return isSurface({ on: ground }) ? "surface" : "band";
 }
 
@@ -582,7 +590,7 @@ export function defineSection<const F extends Fields, const Variant extends stri
                 <SectionWidthContext value={contentWidthPx(stored.contentWidth)}>
                   {/* What the boxes in it need: the text colour it has (#2965, #2974). */}
                   <SectionBoxText texts={texts}>
-                    <TextGroundContext value={textGroundOf(texts, filled.ground)}>
+                    <TextGroundContext value={textGroundOf(texts, stored, filled.ground)}>
                       {render(props)}
                     </TextGroundContext>
                   </SectionBoxText>

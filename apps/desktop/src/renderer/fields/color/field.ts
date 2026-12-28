@@ -4,17 +4,12 @@ import {
   type NodeDoc,
   nodesDownTo,
   type PageId,
-  pageElements,
+  type SiteDoc,
   type ThemeTokens,
 } from "@webforge/model";
-import {
-  colourUseOf,
-  isEvenSection,
-  type TextThere,
-  textDownTo,
-  withLook,
-} from "@webforge/site-components";
-import { isStriped } from "@webforge/themes";
+import { evenPlaces } from "@webforge/site-check";
+import { colourUseOf, type TextThere, textDownTo, withLook } from "@webforge/site-components";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { EditorSession } from "../../editor/editor-session.js";
 import { type FieldTarget, fieldTarget } from "../../editor/field-target.js";
 import type { FieldRendererContext } from "../field-context.js";
@@ -56,8 +51,23 @@ const placeOf = (target: FieldTarget, pageId: PageId): ElementPlace =>
 export const colourField = ({
   session,
   toOwn,
-}: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> =>
-  colourFieldRenderer({
+}: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> => {
+  /** Where the document as it is has its sections, which each colour field asks as it's drawn. */
+  let known:
+    | {
+        readonly site: SiteDoc;
+        readonly catalogue: Catalogue;
+        readonly evens: ReturnType<typeof evenPlaces>;
+      }
+    | undefined;
+  const evensIn = (site: SiteDoc) => {
+    const catalogue = session.catalogue();
+    if (known?.site !== site || known.catalogue !== catalogue) {
+      known = { site, catalogue, evens: evenPlaces({ site, catalogue }) };
+    }
+    return known.evens;
+  };
+  return colourFieldRenderer({
     session,
     toOwn,
     // What this field colours on the selected element, as Site Check asks it (#2945), with its
@@ -74,11 +84,12 @@ export const colourField = ({
       const { pageId, nodeId } = session.ui.getState();
       const site = session.history.document.getState();
       const target = fieldTarget(site, session.library, pageId, nodeId);
-      if (target === undefined) return textThereIn(session, site.theme, []);
+      if (target === undefined) return [textThereIn(session, site.theme, [])];
       const nodes = nodesDownTo(site, placeOf(target, pageId), target.node.props.id);
-      const even =
-        isStriped(site.theme) &&
-        isEvenSection(nodes[0], pageElements(site, pageId), session.catalogue());
-      return textThereIn(session, site.theme, nodes, even);
+      // In each place a shared section or a design is, as Site Check measures it.
+      const [first, ...others] = evensIn(site)(nodes[0]);
+      const thereIf = (even: boolean) => textThereIn(session, site.theme, nodes, even);
+      return [thereIf(first), ...others.map(thereIf)];
     },
   });
+};

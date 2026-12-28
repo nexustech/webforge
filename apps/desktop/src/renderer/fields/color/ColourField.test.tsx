@@ -5,7 +5,18 @@ import userEvent from "@testing-library/user-event";
 import { type EditorLevel, type FieldSpec, fieldOff } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { reason } from "@webforge/i18n";
-import { DEFAULT_THEME, type Ground, type SiteDoc, type TextStyle } from "@webforge/model";
+import {
+  copiedNodeId,
+  DEFAULT_THEME,
+  type Ground,
+  type NodeDoc,
+  type PageId,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+  type SiteDoc,
+  type TextStyle,
+} from "@webforge/model";
+import { runRule, SITE_CHECK_RULES } from "@webforge/site-check";
 import { describedText } from "@webforge/test-utils";
 import { contrastNeeded, contrastRatio, hexToOklch } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -82,7 +93,7 @@ function setUp(
             : () => ({ graphic: options.graphic === true, styles: options.textStyles ?? [] })
         }
         there={
-          options.on === undefined ? undefined : () => thereOn(options.on ?? { on: "base-100" })
+          options.on === undefined ? undefined : () => [thereOn(options.on ?? { on: "base-100" })]
         }
       />
     </>,
@@ -475,6 +486,85 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       return found;
     };
     expect(["odd", "even", "faint"].map(warns)).toEqual([false, true, true]);
+  });
+
+  it("measures a shared section where it's hardest to read, from each page that has it, as Site Check does (#3026)", () => {
+    const HOURS = "hours" as SharedSectionId;
+    const ABOUT = "about" as PageId;
+    const copy = (id: string) => ({
+      type: SHARED_COPY_TYPE,
+      props: { id, sharedSectionId: HOURS },
+    });
+    const spacer = { type: "Section", props: { id: "spacer", content: [] } };
+    const siteWith = (home: NodeDoc[], about: NodeDoc[], rhythm: "alternating" | "plain") => {
+      const site = starterSite();
+      const page = site.pages[site.homePageId];
+      if (page === undefined) throw new Error("No home page");
+      site.theme.sections = { rhythm };
+      site.theme.colors["base-100"] = hexToOklch("#ffffff");
+      site.theme.colors["base-200"] = hexToOklch("#999999");
+      // Reads on the page, not on the stripe.
+      const heading = { id: "heading", text: "Hours", color: "[#666666]" };
+      const section = {
+        type: "Section",
+        props: { id: "shared", content: [{ type: "Heading", props: heading }] },
+      };
+      site.sharedSections[HOURS] = { id: HOURS, name: "Hours", section };
+      site.pages[ABOUT] = {
+        ...page,
+        id: ABOUT,
+        slug: "about",
+        doc: { ...page.doc, content: about },
+      };
+      page.doc.content = home;
+      return site;
+    };
+    const warned = (site: SiteDoc, pageId: PageId, copyId: string) => {
+      const session = sessionWith(site);
+      session.showPage(pageId);
+      session.select(copiedNodeId(copyId, "heading"));
+      const Field = colourField({ session, toOwn: undefined });
+      render(
+        <Field
+          id="field-color"
+          labelId="label"
+          name="color"
+          field={FIELD}
+          value="[#666666]"
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+      const panel = screen.queryByText(/Hard to read/) !== null;
+      cleanup();
+      const rule = SITE_CHECK_RULES.find(({ id }) => id === "contrast");
+      if (rule === undefined) throw new Error("No contrast rule");
+      const listed = runRule(rule, { site, catalogue: session.catalogue() }).some(
+        ({ place }) => place.kind === "element" && place.nodeId === "heading",
+      );
+      expect(panel).toBe(listed);
+      return panel;
+    };
+    // First on Home, second on About.
+    const apart = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    expect(warned(apart, apart.homePageId, "a")).toBe(true);
+    expect(warned(apart, ABOUT, "b")).toBe(true);
+    // Not for a draft page, which Site Check leaves out.
+    const draft = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    const about = draft.pages[ABOUT];
+    if (about === undefined) throw new Error("No About page");
+    about.settings = { ...about.settings, draft: true };
+    expect(warned(draft, draft.homePageId, "a")).toBe(false);
+    // Twice on one page.
+    const twice = siteWith([copy("a"), copy("b")], [], "alternating");
+    expect(warned(twice, twice.homePageId, "a")).toBe(true);
+    // First wherever it is, or on a theme with no stripes.
+    const first = siteWith([copy("a")], [copy("b")], "alternating");
+    expect(warned(first, first.homePageId, "a")).toBe(false);
+    const plain = siteWith([copy("a")], [spacer, copy("b")], "plain");
+    expect(warned(plain, plain.homePageId, "a")).toBe(false);
   });
 
   it("measures text on a gradient at its harder end, and names a colour that reads on both (CT-13)", () => {

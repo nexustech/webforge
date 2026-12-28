@@ -89,6 +89,16 @@ export function seenBehind(
 export const contrastOn = ({ colours }: Pick<SeenBehind, "colours">, color: Oklch, opacity = 1) =>
   Math.min(...colours.map((each) => contrastRatio(color, each, opacity)));
 
+/** Of the places something is drawn in, what's behind it where `color` is hardest to read. */
+export const hardestBehind = (
+  places: readonly [SeenBehind, ...SeenBehind[]],
+  color: Oklch,
+  opacity?: number,
+): SeenBehind =>
+  places.reduce((worst, each) =>
+    contrastOn(each, color, opacity) < contrastOn(worst, color, opacity) ? each : worst,
+  );
+
 /**
  * The theme's text colours, in the order {@link readableTextColour} prefers them: Text, then
  * Brand, Accent and Second accent, each plain and then by shade, as the colour field offers them.

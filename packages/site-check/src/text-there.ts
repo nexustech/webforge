@@ -1,23 +1,46 @@
-import { keysOf, type NodeDoc, type Oklch, pageElements, valuesWithLook } from "@webforge/model";
+import {
+  isDraftPage,
+  type NodeDoc,
+  type Oklch,
+  type PageEntry,
+  pageElements,
+  valuesWithLook,
+} from "@webforge/model";
 import { countedSections, textDownTo } from "@webforge/site-components/catalogue-data";
-import { contrastOn, isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
+import { hardestBehind, isStriped, type SeenBehind, seenBehind } from "@webforge/themes";
 import type { PlacedValue } from "./fields.js";
 import type { CheckInput } from "./types.js";
 
 /**
- * For each section on a page, whether it's an even one there, which the theme stripes (#3026): both
- * for a shared section or a Blog's design that's an even one on some pages only.
+ * For a section, or what's in it, whether it's an even one that the theme stripes (#3026), in each of
+ * its places: both for a shared section or a Blog's design that's an even one in some only. The Edit
+ * panel asks it too, so the two measure a colour in the same places: a change to it lands on them all.
+ * A draft page counts only for what no published page has, as Site Check leaves drafts out (#864).
  */
-function placesOf({ site, catalogue }: CheckInput): ReadonlyMap<NodeDoc, ReadonlySet<boolean>> {
-  const places = new Map<NodeDoc, Set<boolean>>();
-  for (const pageId of keysOf(site.pages)) {
-    const elements = pageElements(site, pageId);
-    for (const [at, section] of countedSections(elements, catalogue).entries()) {
-      const even = places.get(section) ?? new Set();
-      places.set(section, even.add(at % 2 === 1));
+export function evenPlaces({
+  site,
+  catalogue,
+}: Pick<CheckInput, "site" | "catalogue">): (
+  section: NodeDoc | undefined,
+) => readonly [boolean, ...boolean[]] {
+  const placesOn = (pages: readonly PageEntry[]) => {
+    const places = new Map<NodeDoc, Set<boolean>>();
+    for (const { id } of pages) {
+      for (const [at, section] of countedSections(pageElements(site, id), catalogue).entries()) {
+        const even = places.get(section) ?? new Set();
+        places.set(section, even.add(at % 2 === 1));
+      }
     }
-  }
-  return places;
+    return places;
+  };
+  const pages = isStriped(site.theme) ? Object.values(site.pages) : [];
+  const published = placesOn(pages.filter((page) => !isDraftPage(site, page)));
+  const drafts = placesOn(pages.filter((page) => isDraftPage(site, page)));
+  return (section) => {
+    const [first = false, ...others] =
+      (section && (published.get(section) ?? drafts.get(section))) ?? [];
+    return [first, ...others];
+  };
 }
 
 /** What a placed value's text is on; see {@link behindIn}. */
@@ -40,12 +63,11 @@ export function behindIn(
     componentOf: (type: string) => catalogue[type],
     valuesOf: (each: NodeDoc) => valuesWithLook(each.props, theme.looks?.[each.type]),
   };
-  const places = isStriped(theme) ? placesOf(input) : undefined;
+  const evens = evenPlaces(input);
   return ({ ancestors, node }) => {
     const nodes = [...ancestors, node];
-    const evens = places?.get(ancestors[0] ?? node) ?? [false];
     const seen: SeenBehind[] = [];
-    for (const even of evens) {
+    for (const even of evens(nodes[0])) {
       const { rest, palette } = textDownTo(nodes, { ...facts, even });
       const behind = seenBehind(theme, rest, palette);
       if (behind === undefined) return undefined;
@@ -55,12 +77,7 @@ export function behindIn(
     if (first === undefined) return undefined;
     return {
       palette: first.palette,
-      under: (color, opacity) =>
-        others.reduce(
-          (worst, each) =>
-            contrastOn(each, color, opacity) < contrastOn(worst, color, opacity) ? each : worst,
-          first,
-        ),
+      under: (color, opacity) => hardestBehind([first, ...others], color, opacity),
     };
   };
 }

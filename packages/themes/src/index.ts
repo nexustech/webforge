@@ -57,7 +57,13 @@ export {
   planFamily,
 } from "./fonts/plan.js";
 export type { SeenBehind } from "./ground-colours.js";
-export { contrastOn, isStriped, readableTextColour, seenBehind } from "./ground-colours.js";
+export {
+  contrastOn,
+  hardestBehind,
+  isStriped,
+  readableTextColour,
+  seenBehind,
+} from "./ground-colours.js";
 export type { BrandProposal, ImageColour } from "./image-palette.js";
 export { brandedTheme, brandFromImage, imageColours } from "./image-palette.js";
 export { THEME_PRESETS, themePreset } from "./presets.js";

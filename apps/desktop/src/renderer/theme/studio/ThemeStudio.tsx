@@ -143,7 +143,7 @@ export function ThemeStudio({
         // And what the preview beside it draws it on, as Site Check has it (#2935).
         there={() => {
           const { node, theme: drawn } = previewed(session, studio);
-          return textThereIn(session, drawn, [node]);
+          return [textThereIn(session, drawn, [node])];
         }}
       />
     ),

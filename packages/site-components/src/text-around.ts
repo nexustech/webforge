@@ -19,6 +19,7 @@ import { FOOTER_COLUMN } from "./hidden-fields.js";
 import { overlayOf } from "./overlay.js";
 import { type Box, ownSurfaceOf, type SurfaceFacts } from "./own-surface.js";
 import { coversBackground, drawsPictureBehind, picturePastEdges } from "./picture-behind.js";
+import { DEVICES } from "./responsive-classes.js";
 
 // The one answer to what is behind a text, a button or an icon, and what colour the text is there
 // (#3026, ADR 0031), by name: only the theme knows what the names look like (`groundColours` in
@@ -355,6 +356,14 @@ export function textInSection(
   return drawnOn({ ...values, ...NO_BACKGROUND }, given, device).inside;
 }
 
+/** Whether a section with `values` has a Background, a gradient or a hovered colour on any device. */
+export const hasOwnGround = (values: Values): boolean =>
+  DEVICES.some(
+    (device) =>
+      groundAtRest(values, device, undefined, PAGE_GROUND) !== undefined ||
+      hoverColourOn(values, device) !== undefined,
+  );
+
 /** The Appearance fields an overlay covers. */
 const NO_BACKGROUND = {
   lookBackground: undefined,
@@ -383,13 +392,6 @@ export function isSurface({ on, to = on, behind }: Ground): boolean {
   if (colours.every((colour) => colour?.opacity === undefined)) return true;
   return typeof behind === "object" && isSurface(behind);
 }
-
-/**
- * Whether anything seen of `ground` is a picture, whose colours can't be known: nothing is measured
- * on it.
- */
-export const showsPicture = ({ behind }: Ground): boolean =>
-  behind === "picture" || (typeof behind === "object" && showsPicture(behind));
 
 /** What {@link textDownTo} reads of the site's components, as data, and of its page. */
 type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {

@@ -708,6 +708,8 @@ describe("contrast on a stripe, a card and what shows through (#3026)", () => {
     };
     expect(idsIn(withShared([copy("a")]))).toEqual([]);
     expect(idsIn(withShared([first("one"), copy("a")]))).toEqual(["shared"]);
+    // Twice on one page, each on another colour.
+    expect(idsIn(withShared([copy("a"), copy("b")]))).toEqual(["shared"]);
     // On a stripe on one page alone, whichever comes first.
     expect(idsIn(withShared([first("one"), copy("a")], [copy("b")]))).toEqual(["shared"]);
     expect(idsIn(withShared([copy("a")], [first("one"), copy("b")]))).toEqual(["shared"]);
