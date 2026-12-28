@@ -1,6 +1,8 @@
 import {
   escapeHtml,
   itemFieldsOfKind,
+  PICTURES,
+  RICH_TEXT,
   rewriteRichTextLinks,
   TEXT_MARK_CLASSES,
   unescapeHtml,
@@ -9,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { linkAttributes } from "./bindings.js";
 import type { ComponentDef } from "./component-def.js";
 import { type DrawnFields, drawnFieldValues, valueByPlace } from "./drawn-values.js";
-import { isButton, replaceDeadButtons } from "./own-cleaned.js";
+import { isButton, OWN_FILLED_MAX, replaceDeadButtons } from "./own-cleaned.js";
 import { HOLE_ATTRIBUTE, HOLE_TAGS } from "./own-html.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureToDraw, placedImage } from "./picture.js";
 import { rememberedByText, sanitizeRichText } from "./rich-text-html.js";
@@ -78,11 +80,11 @@ function withOwnIds(own: ReadonlySet<string>, elementId: string) {
   };
 }
 
-/** Rich text as a page has it, its links written for the page: cleaned once, by its text. */
-const textOnPage = rememberedByText(sanitizeRichText);
-
-const RICH_TEXT: ReadonlySet<string> = new Set(["richtext"]);
-const PICTURES: ReadonlySet<string> = new Set(["media"]);
+/**
+ * Rich text as a page has it, its links written for the page: cleaned once, by its text. Room for
+ * the longest element drawn, before and after.
+ */
+const textOnPage = rememberedByText(sanitizeRichText, 2 * OWN_FILLED_MAX);
 
 /**
  * The classes {@link fillHoles} may put in an element of `def` with `values`, which no drawing has:

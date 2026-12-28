@@ -2,6 +2,7 @@ import {
   type CollectionId,
   type ElementPlace,
   eachElement,
+  type ItemPlace,
   isCollectionIn,
   isDraftPage,
   isPageIn,
@@ -25,14 +26,8 @@ import {
 import type { CheckInput, FindingPlace } from "./types.js";
 
 /** A list's item, for a finding in it to be told from its neighbours', and its row to be opened. */
-type PlacedItem = {
-  /** The element's field that holds the list. */
-  readonly list: string;
-  /** The item's place in it, and its id, if it has one no item before it has. */
-  readonly index: number;
-  readonly id: string | undefined;
-  /** The item's field, and its kind. */
-  readonly field: string;
+type PlacedItem = ItemPlace & {
+  /** The kind of the item's field. */
   readonly kind: string | undefined;
 };
 
@@ -267,12 +262,7 @@ const KEYED_BY_ID: ReadonlySet<string | undefined> = new Set(["media", "link", "
  * What tells a field of a list's item from every other of its element's, in a finding's key: by the
  * item's id, so what's ignored stays so as the items are moved.
  */
-export const itemKey = ({
-  list,
-  index,
-  id,
-  field,
-}: Pick<PlacedItem, "list" | "index" | "id" | "field">): string =>
+export const itemKey = ({ list, index, id, field }: ItemPlace): string =>
   `${list}/${id ?? `#${index}`}/${field}`;
 
 /**
@@ -296,7 +286,7 @@ export const elementPlace = ({
 
 /** The item of a place in the list's item `item`: none for one without an id to find it by. */
 export const placeInItem = (
-  item: Pick<PlacedItem, "list" | "id" | "field"> | undefined,
+  item: ItemPlace | undefined,
 ): Pick<Extract<FindingPlace, { kind: "element" }>, "item"> =>
   item?.id === undefined ? {} : { item: { list: item.list, id: item.id, field: item.field } };
 

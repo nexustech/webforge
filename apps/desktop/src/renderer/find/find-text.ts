@@ -9,6 +9,7 @@ import {
   escapeHtmlText,
   escapeRegExp,
   itemBindingOf,
+  itemExampleKey,
   itemFieldsOfKind,
   listItemValues,
   MENU_LABEL_MAX,
@@ -337,7 +338,7 @@ export function setTextField(node: NodeDoc, ref: TextFieldRef, value: string): b
   if (typeof entry !== "object" || entry === null) return false;
   const before = (entry as Record<string, unknown>)[item.field];
   (entry as Record<string, unknown>)[item.field] = value;
-  if (before !== value) clearExample(node.props, `${ref.field}.${item.id}.${item.field}`);
+  if (before !== value) clearExample(node.props, itemExampleKey(ref.field, item.id, item.field));
   return true;
 }
 

@@ -4,9 +4,26 @@ import { isRecord } from "./is-record.js";
 // whatever looks for a picture, a link or a text in an element's fields looks here too.
 
 /** A field as these read it: its kind, and a list's own fields. */
-type ItemFieldsShape = {
+export type ItemFieldsShape = {
   readonly kind: string;
   readonly fields?: Readonly<Record<string, { readonly kind: string }>>;
+};
+
+/** The kinds of field that hold a picture, for {@link itemFieldsOfKind}. */
+export const PICTURES: ReadonlySet<string> = new Set(["media"]);
+
+/** The kinds of field that hold rich text, for {@link itemFieldsOfKind}. */
+export const RICH_TEXT: ReadonlySet<string> = new Set(["richtext"]);
+
+/** A field of a list's item, and where the item is, so what's found in one can be told from another's. */
+export type ItemPlace = {
+  /** The element's field that holds the list. */
+  readonly list: string;
+  /** The item's place in it, and its id, if it has one no item before it has. */
+  readonly index: number;
+  readonly id: string | undefined;
+  /** The item's field. */
+  readonly field: string;
 };
 
 /** One value in a list's item: which item's, and which of its fields'. */

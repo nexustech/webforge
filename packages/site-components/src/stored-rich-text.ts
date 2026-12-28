@@ -1,37 +1,7 @@
-import {
-  isChildList,
-  isResponsiveValue,
-  itemFieldsOfKind,
-  mapListItemValues,
-  type NodeDoc,
-  type SiteDoc,
-  withElementLists,
-} from "@webforge/model";
+import { isChildList, type NodeDoc, type SiteDoc, withElementLists } from "@webforge/model";
 import type { ComponentLibrary } from "./component-def.js";
 import { kindIn } from "./component-facts.js";
-import { sanitizeStoredRichText } from "./rich-text-html.js";
-
-/**
- * A rich text field's `value` cleaned: its markup, or each device's where a file sets it per device,
- * which no component's rich text is but a file can still say (C4); `value` itself when nothing
- * changed.
- */
-function cleanRichText(value: unknown): unknown {
-  if (typeof value === "string") return sanitizeStoredRichText(value);
-  if (typeof value !== "object" || value === null || !isResponsiveValue(value)) return value;
-  const devices: Record<string, unknown> = value.$responsive;
-  const cleaned = Object.fromEntries(
-    Object.entries(devices).map(([device, each]) => [
-      device,
-      typeof each === "string" ? sanitizeStoredRichText(each) : each,
-    ]),
-  );
-  return Object.entries(cleaned).every(([device, each]) => each === devices[device])
-    ? value
-    : { $responsive: cleaned };
-}
-
-const RICH_TEXT: ReadonlySet<string> = new Set(["richtext"]);
+import { withCleanText } from "./rich-text-html.js";
 
 /** `node` with its rich text cleaned, its slots' and its lists' items' too; itself when nothing changed. */
 function cleanNode(node: NodeDoc, library: ComponentLibrary): NodeDoc {
@@ -46,11 +16,7 @@ function cleanNode(node: NodeDoc, library: ComponentLibrary): NodeDoc {
         ? withCleanRichText(value, library)
         : field === undefined
           ? value
-          : field.kind === "richtext"
-            ? cleanRichText(value)
-            : mapListItemValues(value, itemFieldsOfKind(field, RICH_TEXT), (each) =>
-                cleanRichText(each.value),
-              );
+          : withCleanText(field, value);
       if (cleaned !== value) changed = true;
       return [name, cleaned];
     }),
@@ -59,7 +25,7 @@ function cleanNode(node: NodeDoc, library: ComponentLibrary): NodeDoc {
 }
 
 /**
- * `nodes` with their rich text cleaned as {@link sanitizeStoredRichText} does, in their slots too
+ * `nodes` with their rich text cleaned as `sanitizeStoredRichText` does, in their slots too
  * (S23): rich text from a site file or the clipboard isn't trusted to be what the editor wrote,
  * as Puck draws some of it as it is. `nodes` itself, and each node, where nothing changed.
  */

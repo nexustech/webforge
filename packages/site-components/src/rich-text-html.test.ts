@@ -35,6 +35,19 @@ describe("rememberedByText (#2942)", () => {
     expect(make).toHaveBeenCalledTimes(101);
   });
 
+  it("keeps as much as it's told, counting a text that's left as it was once", () => {
+    const same = vi.fn((text: string) => text);
+    const changed = vi.fn((text: string) => text.toUpperCase());
+    for (const make of [same, changed]) {
+      const remembered = rememberedByText(make, 10);
+      remembered("sixsix");
+      remembered("sixsix");
+    }
+    expect(same).toHaveBeenCalledTimes(1);
+    // Before and after are 12 characters.
+    expect(changed).toHaveBeenCalledTimes(2);
+  });
+
   it("keeps no more than that, so a long session's texts don't fill the memory", () => {
     const make = vi.fn((text: string) => text);
     const remembered = rememberedByText(make);

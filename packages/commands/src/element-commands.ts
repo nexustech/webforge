@@ -4,6 +4,7 @@ import {
   itemFieldsOfKind,
   type ListItemValue,
   listItemValues,
+  PICTURES,
   type SiteDoc,
 } from "@webforge/model";
 import {
@@ -41,8 +42,6 @@ import {
   SLOT_ITEMS_MAX,
   SLOT_NODES_MAX,
 } from "./slot-items.js";
-
-const PICTURES: ReadonlySet<string> = new Set(["media"]);
 
 /**
  * Where setting `component`'s field `field` from `before` to `after` replaces a picture and so

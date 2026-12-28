@@ -4,8 +4,6 @@
 
 import {
   type FieldData,
-  itemFieldsOfKind,
-  mapListItemValues,
   type OwnDrawing,
   type OwnDrawingsByKey,
   ownDrawingKey,
@@ -22,7 +20,7 @@ import {
   headingsShownIn,
   nothingShownBy,
 } from "./own-cleaned.js";
-import { sanitizeStoredRichText } from "./rich-text-html.js";
+import { withCleanText } from "./rich-text-html.js";
 
 /**
  * The options of a field only Webforge's own components set: the Style dialog's, an option group,
@@ -45,19 +43,6 @@ const ITEM_LEFT_OUT: ReadonlySet<string> = new Set([...WEBFORGE_ONLY, "responsiv
 const without = (data: object, left: ReadonlySet<string>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(data).filter(([key]) => !left.has(key)));
 
-const RICH_TEXT: ReadonlySet<string> = new Set(["richtext"]);
-
-/**
- * `value`, a default `field` may hold, with its rich text cleaned as a page's is when the site opens
- * (S23), a list's items' too: what's in a component's file isn't trusted to be what an editor wrote.
- */
-function withCleanText(field: FieldData, value: unknown): unknown {
-  if (field.kind === "richtext") return sanitizeStoredRichText(String(value));
-  return mapListItemValues(value, itemFieldsOfKind(field, RICH_TEXT), (each) =>
-    sanitizeStoredRichText(String(each.value)),
-  );
-}
-
 /**
  * A field as a site's own component has it: without {@link WEBFORGE_ONLY}'s options, set per
  * device only where `defineComponent` lets a field be (a design token, C4), and a list's defaults
@@ -76,6 +61,7 @@ function storedField(data: FieldData): FieldData {
         // An item's value is the same on every device.
         const item = kindIn(data.fields, name);
         if (item === undefined || !acceptsFieldValue(item, value, { responsive: false })) return [];
+        // What's in a component's file isn't trusted to be what an editor wrote (S23).
         return [[name, withCleanText(item, value)]];
       }),
     );

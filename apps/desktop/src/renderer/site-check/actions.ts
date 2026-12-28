@@ -11,6 +11,7 @@ import {
   isDeviceName,
   isExample,
   isPageIn,
+  itemExampleKey,
   type NodeDoc,
   type PageEntry,
   type PageId,
@@ -346,19 +347,20 @@ export function confirmFor(
 ): (() => void) | undefined {
   const { place, key } = finding;
   if (rule !== "sampleDetails" || place.kind !== "element") return undefined;
-  // The mark is by the id of the item the place names (`items.k3f.text`), as it is: an id may be a
-  // number, which `exampleKey` reads as an item's place. Without an item, it's the field that ends
-  // the finding's key: `<place>/<node id>/<field>`.
-  const { item: placedItem } = place;
-  const markIn = ({ props }: NodeDoc) =>
-    placedItem === undefined
-      ? exampleKey(props, key.slice(key.lastIndexOf("/") + 1))
-      : `${placedItem.list}.${placedItem.id}.${placedItem.field}`;
   const site = session.history.document.getState();
   const marked = (nodes: readonly NodeDoc[]) =>
     findNode(nodes, (node) => node.props.id === place.nodeId);
   const node = marked(elementsAt(site, place.on));
-  if (node === undefined || !isExample(node.props, markIn(node))) return undefined;
+  if (node === undefined) return undefined;
+  // The mark is by the id of the item the place names (`items.k3f.text`), as it is: an id may be a
+  // number, which `exampleKey` reads as an item's place. Without an item, it's the field that ends
+  // the finding's key: `<place>/<node id>/<field>`.
+  const { item: placedItem } = place;
+  const mark =
+    placedItem === undefined
+      ? exampleKey(node.props, key.slice(key.lastIndexOf("/") + 1))
+      : itemExampleKey(placedItem.list, placedItem.id, placedItem.field);
+  if (!isExample(node.props, mark)) return undefined;
   const item = quotedElementName(node, session.library, site.sharedSections);
   return () =>
     session.edit("props", t("siteCheck.history.confirmedExample", { item }), (draft) => {

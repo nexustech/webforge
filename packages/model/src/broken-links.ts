@@ -3,7 +3,7 @@ import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { CollectionId, MediaId, PageId } from "./ids.js";
 import { isRecord } from "./is-record.js";
 import { linkValueSchema } from "./link.js";
-import { itemIds } from "./list-items.js";
+import { type ItemPlace, itemIds } from "./list-items.js";
 import { richTextFileLinks, richTextListLinks, richTextPageLinks } from "./rich-text-links.js";
 import { expandSharedCopies, isSharedCopy, nodeIdInShared } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
@@ -49,14 +49,8 @@ export type BrokenLink = {
 );
 
 /** The item of an element's list a link is in (#2942), so twelve cards' links are told apart. */
-export type LinkItem = {
-  /** The element's field that holds the list. */
-  readonly list: string;
-  /** The item's place in it, and its id, if it has one no item before it has. */
-  readonly index: number;
-  readonly id: string | undefined;
-  /** The item's field, and which of the links in it this is, from 0. */
-  readonly field: string;
+export type LinkItem = ItemPlace & {
+  /** Which of the links in the item's field this is, from 0. */
   readonly nth: number;
 };
 
@@ -140,9 +134,9 @@ type LinkOptions = { readonly skipHidden?: boolean; readonly notDrawn?: NotDrawn
  * with where it is: the navigation menu's items (dropdowns included), then each element's links,
  * in {@link eachElement}'s order. An element's links are its own, not those of the elements in its
  * slots, which are visited as themselves. `at` tells an element's links apart: the field, and which
- * of the links in it, from 0 (`text#1`); one in a list's item says which `item` too. `skipHidden` leaves out elements hidden in
- * Layers and menu items hidden in the menu, with those in a hidden dropdown, and `notDrawn` the
- * fields it says: none are exported.
+ * of the links in it, from 0 (`text#1`); one in a list's item says which `item` too. `skipHidden`
+ * leaves out elements hidden in Layers and menu items hidden in the menu, with those in a hidden
+ * dropdown, and `notDrawn` the fields it says: none are exported.
  */
 export function eachLink(
   site: SiteDoc,

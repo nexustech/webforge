@@ -5,6 +5,7 @@ import {
   linkValueSchema,
   type NodeDoc,
   nodesIn,
+  PICTURES,
   rewriteRichTextLinks,
   richTextFileLinks,
   type SiteCollection,
@@ -83,7 +84,6 @@ export function walkNodes(
   }
 }
 
-const PICTURES: ReadonlySet<string> = new Set(["media"]);
 const LINK_KINDS: ReadonlySet<string> = new Set(["link", "richtext"]);
 
 /** The media ids that `nodes` use in `media` fields (image values), in a list's drawn items too. */

@@ -9,7 +9,13 @@ import {
 } from "./field-data.js";
 import { type ComponentId, componentIdSchema } from "./ids.js";
 import { isRecord } from "./is-record.js";
-import { itemFieldsOfKind, listItemValues, mapListItemValues } from "./list-items.js";
+import {
+  type ItemFieldsShape,
+  itemFieldsOfKind,
+  listItemValues,
+  mapListItemValues,
+  PICTURES,
+} from "./list-items.js";
 import { responsiveSchema } from "./responsive.js";
 
 /**
@@ -333,20 +339,7 @@ export type OwnDrawingsByKey = Readonly<Record<string, OwnDrawing>>;
 export const ownDrawingsByKeySchema = z.record(z.string(), ownDrawingSchema);
 
 /** A component's fields, as {@link gonePictures} reads them. */
-type FieldKinds = Readonly<Record<string, Parameters<typeof itemFieldsOfKind>[0]>>;
-
-/** A picture chosen for an element and gone from Media since, and the field it's in. */
-type GonePicture = {
-  readonly field: string;
-  readonly mediaId: string;
-  /**
-   * For one in a list's item (#2942): the item's place, as two in a file the editor didn't write
-   * may have one id, and its field.
-   */
-  readonly item?: { readonly index: number; readonly field: string };
-};
-
-const PICTURES: ReadonlySet<string> = new Set(["media"]);
+type FieldKinds = Readonly<Record<string, ItemFieldsShape>>;
 
 /** The picture `value` names, if `hasPicture` doesn't know it. */
 const goneFrom = (value: unknown, hasPicture: (mediaId: string) => boolean): string | undefined =>
@@ -356,30 +349,26 @@ const goneFrom = (value: unknown, hasPicture: (mediaId: string) => boolean): str
 
 /**
  * The pictures in `props`, of an element of a component with `fields`, that `hasPicture` doesn't
- * know: deleted from Media since they were chosen. Those in its lists' items too.
+ * know: deleted from Media since they were chosen. Each with its field's name, a list's for one in
+ * its items.
  */
 export function gonePictures(
   fields: FieldKinds,
   props: Readonly<Record<string, unknown>>,
   hasPicture: (mediaId: string) => boolean,
-): readonly GonePicture[] {
-  return Object.entries(fields).flatMap(([field, def]): GonePicture[] => {
+): readonly { readonly field: string; readonly mediaId: string }[] {
+  return Object.entries(fields).flatMap(([field, def]) => {
     const value = Object.hasOwn(props, field) ? props[field] : undefined;
-    if (def.kind === "media") {
-      const mediaId = goneFrom(value, hasPicture);
+    const held =
+      def.kind === "media"
+        ? [value]
+        : [...listItemValues(value, itemFieldsOfKind(def, PICTURES))].map((each) => each.value);
+    return held.flatMap((each) => {
+      const mediaId = goneFrom(each, hasPicture);
       return mediaId === undefined ? [] : [{ field, mediaId }];
-    }
-    return [...listItemValues(value, itemFieldsOfKind(def, PICTURES))].flatMap((each) => {
-      const mediaId = goneFrom(each.value, hasPicture);
-      return mediaId === undefined
-        ? []
-        : [{ field, mediaId, item: { index: each.index, field: each.field } }];
     });
   });
 }
-
-/** A field that isn't there: of a kind with no items. */
-const NO_FIELD = { kind: "none" } as const;
 
 /**
  * `props`, of an element of a component with `fields`, without the pictures `hasPicture` doesn't
@@ -391,19 +380,16 @@ export function withoutGonePictures<Props extends Readonly<Record<string, unknow
   props: Props,
   hasPicture: (mediaId: string) => boolean,
 ): Props {
-  const gone = gonePictures(fields, props, hasPicture);
-  if (gone.length === 0) return props;
-  const without = gone.map(({ field, item }) => [
-    field,
-    item === undefined
-      ? undefined
-      : mapListItemValues(
-          props[field],
-          itemFieldsOfKind(fields[field] ?? NO_FIELD, PICTURES),
-          (each) => (goneFrom(each.value, hasPicture) === undefined ? each.value : undefined),
-        ),
-  ]);
-  return { ...props, ...Object.fromEntries(without) };
+  const kept = (value: unknown) => (goneFrom(value, hasPicture) === undefined ? value : undefined);
+  const without = Object.entries(fields).flatMap(([field, def]) => {
+    const value = Object.hasOwn(props, field) ? props[field] : undefined;
+    const left =
+      def.kind === "media"
+        ? kept(value)
+        : mapListItemValues(value, itemFieldsOfKind(def, PICTURES), (each) => kept(each.value));
+    return left === value ? [] : [[field, left]];
+  });
+  return without.length === 0 ? props : { ...props, ...Object.fromEntries(without) };
 }
 
 /**

@@ -398,7 +398,7 @@ describe("pictures gone from Media (C5, #2163, #2942)", () => {
   const here = { mediaId: "here" };
   const gone = { mediaId: "gone" };
 
-  it("finds those of the element and of its lists' items, two with one id told apart", () => {
+  it("finds those of the element and of its lists' items, one picture for each", () => {
     const members = [
       { id: "a", photo: here, badge: gone },
       { id: "b", photo: gone },
@@ -407,9 +407,9 @@ describe("pictures gone from Media (C5, #2163, #2942)", () => {
     ];
     expect(gonePictures(TEAM, { photo: gone, members }, hasPicture)).toEqual([
       { field: "photo", mediaId: "gone" },
-      { field: "members", mediaId: "gone", item: { index: 0, field: "badge" } },
-      { field: "members", mediaId: "gone", item: { index: 1, field: "photo" } },
-      { field: "members", mediaId: "lost", item: { index: 2, field: "photo" } },
+      { field: "members", mediaId: "gone" },
+      { field: "members", mediaId: "gone" },
+      { field: "members", mediaId: "lost" },
     ]);
   });
 

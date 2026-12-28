@@ -1,4 +1,4 @@
-import type { NodeDoc, OwnDrawing, SnapshotComponent } from "@webforge/model";
+import { type NodeDoc, type OwnDrawing, PICTURES, type SnapshotComponent } from "@webforge/model";
 import type { ComponentDef, ComponentLibrary } from "./component-def.js";
 import { kindIn } from "./component-facts.js";
 import { withComponents } from "./define.js";
@@ -15,8 +15,6 @@ import {
   type StoredData,
   storedDataOf,
 } from "./stored-data.js";
-
-const PICTURES: ReadonlySet<string> = new Set(["media"]);
 
 /**
  * One of the site's own components (C1, ADR 0028) as the list holds it: its name, place, group,

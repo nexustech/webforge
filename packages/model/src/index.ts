@@ -128,6 +128,7 @@ export {
   exampleFields,
   exampleKey,
   isExample,
+  itemExampleKey,
   markExamples,
   markTestimonial,
   TESTIMONIAL_EXAMPLE,
@@ -229,10 +230,14 @@ export {
   webUrlSchema,
 } from "./link.js";
 export {
+  type ItemFieldsShape,
+  type ItemPlace,
   itemFieldsOfKind,
   type ListItemValue,
   listItemValues,
   mapListItemValues,
+  PICTURES,
+  RICH_TEXT,
 } from "./list-items.js";
 export type { Looks } from "./look.js";
 export {
