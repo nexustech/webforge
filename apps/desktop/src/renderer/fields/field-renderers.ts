@@ -8,6 +8,7 @@ import { fontField } from "./font/field.js";
 import { iconField } from "./icon/field.js";
 import { imageField } from "./image/field.js";
 import { linkField } from "./link/field.js";
+import { listField } from "./list/field.js";
 import { pagesField } from "./pages/field.js";
 import { richTextField } from "./richtext/field.js";
 import { themeColorField } from "./theme-color/field.js";
@@ -15,7 +16,7 @@ import type { ThemeColorPreview } from "./theme-color/ThemeColorField.js";
 
 /**
  * The Edit panel's renderers the app draws itself (R11, 2.20 B5), one per kind, each from its
- * folder (`fields/<kind>/`): images, links, icons, and colours its way. The Edit panel has its own
+ * folder (`fields/<kind>/`): images, links, icons, and colours and lists its way. The Edit panel has its own
  * for the other kinds; `FIELD_KINDS` (field-kinds.ts) says which kind each field is drawn by.
  */
 export function fieldRenderers(context: FieldRendererContext): FieldRenderers {
@@ -28,6 +29,7 @@ export function fieldRenderers(context: FieldRendererContext): FieldRenderers {
     classes: classesField(context),
     pages: pagesField(context),
     richtext: richTextField(context),
+    list: listField(context),
   };
 }
 

@@ -32,10 +32,33 @@ function setUp() {
     settings: { show: vi.fn() },
     commands: { run: vi.fn() },
     pageSettings: { show: vi.fn() },
+    itemToShow: { setState: vi.fn() },
     openGuide: vi.fn(),
   };
   return { session, title, panels, actions };
 }
+
+describe("a finding in a list's item (#2942)", () => {
+  it("asks for the item's row once its element is selected, and for none when it's in no item", () => {
+    const { session, actions } = setUp();
+    const on = session.history.document.getState().homePageId;
+    const nodeId = session.history.document.getState().pages[on]?.doc.content[0]?.props.id ?? "";
+    const { setState } = actions.itemToShow;
+    vi.mocked(setState).mockImplementation(() => {
+      expect(session.ui.getState().nodeId).toBe(nodeId);
+    });
+
+    jumpTo({ kind: "element", on, nodeId }, actions);
+    expect(setState).not.toHaveBeenCalled();
+    jumpTo(
+      { kind: "element", on, nodeId, item: { list: "members", id: "rosa", field: "bio" } },
+      actions,
+    );
+    expect(setState).toHaveBeenCalledExactlyOnceWith({
+      item: { nodeId, list: "members", id: "rosa" },
+    });
+  });
+});
 
 describe("a finding in a Blog's design (#936)", () => {
   it("is named by the Blog", () => {

@@ -26,7 +26,7 @@ import { quotedElementName } from "../editor/labels.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { showElement } from "../editor/show-element.js";
 import { themeFieldOf } from "../editor/theme-field-name.js";
-import type { PageSettingsOpener } from "../editor/window-services.js";
+import type { ItemRequests, PageSettingsOpener } from "../editor/window-services.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
@@ -47,6 +47,8 @@ export type SiteCheckActions = {
   readonly commands: Pick<CommandRegistry, "run">;
   /** Page Settings for the page shown, on the tab a fix needs (3.17, #1443). */
   readonly pageSettings: PageSettingsOpener;
+  /** Asks the Edit panel for the list's item a finding is in (#2942). */
+  readonly itemToShow: Pick<ItemRequests, "setState">;
   /** Opens a guide's page on another website in the browser (3.17). */
   readonly openGuide: (guide: SearchGuide) => void;
   /** Download and bundle (3.9), where the window offers it. */
@@ -86,23 +88,31 @@ function showCode(settings: SiteCheckActions["settings"]): void {
 /**
  * Shows where `place` is (F-CHK-1, click to jump): an element selected on its page (the Header's
  * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post),
+ * and in the Edit panel the row of the list's item it's in,
  * a page in the Pages panel,
  * Media, a setting in the Theme panel, Site Settings at the web address, Contact or Search engines, or Settings'
  * Custom Code. A guide opens its page in the browser.
  */
 export function jumpTo(
   place: FindingPlace,
-  // A jump never opens Page Settings: only a fix does.
-  actions: Omit<SiteCheckActions, "pageSettings">,
+  // A jump never opens Page Settings: only a fix does. Only a finding is in a list's item.
+  actions: Omit<SiteCheckActions, "pageSettings" | "itemToShow"> &
+    Partial<Pick<SiteCheckActions, "itemToShow">>,
 ): void {
   const { session, panels, settings } = actions;
   const site = session.history.document.getState();
   switch (place.kind) {
     case "element": {
-      const { on, nodeId } = place;
+      const { on, nodeId, item } = place;
       // A design with no posts to show it on: the Site panel, where its collection is.
       if (!showElement(session, on, nodeId) && designAt(site, on) !== undefined) {
         panels.show(SITE_PANEL_ID);
+        return;
+      }
+      // The element shown may be a copy of a shared section's, with an id of its own.
+      const shown = session.ui.getState().nodeId;
+      if (item !== undefined && shown !== null) {
+        actions.itemToShow?.setState({ item: { nodeId: shown, list: item.list, id: item.id } });
       }
       return;
     }

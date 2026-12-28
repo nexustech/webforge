@@ -1,5 +1,11 @@
 import type { FieldData, MediaId, NodeDoc, PageId, SiteDoc } from "@webforge/model";
-import { testComponent, testImage, testNode, testSite } from "@webforge/model/testing";
+import {
+  teamComponent,
+  testComponent,
+  testImage,
+  testNode,
+  testSite,
+} from "@webforge/model/testing";
 import { catalogueWith, drawnForBuild } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import {
@@ -17,24 +23,7 @@ import type { CheckRule } from "./types.js";
 
 // What Site Check finds in the items of a list of the site's own component (#2942).
 
-const TEAM = testComponent("teamcards0000000", {
-  place: "section",
-  fields: {
-    members: {
-      kind: "list",
-      label: "Members",
-      itemLabel: "Member",
-      fields: {
-        name: { kind: "text", label: "Name" },
-        photo: { kind: "media", label: "Photo" },
-        more: { kind: "link", label: "More" },
-        bio: { kind: "richtext", label: "Bio" },
-      } satisfies Record<string, FieldData>,
-      defaults: {},
-    },
-  },
-  defaults: {},
-});
+const TEAM = teamComponent();
 
 const team = (members: readonly unknown[], more: object = {}): NodeDoc =>
   testNode(TEAM.type, "team", { members, ...more });

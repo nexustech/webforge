@@ -2,13 +2,15 @@ import { FieldRenderersProvider, toast, useEditorLevel } from "@webforge/editor-
 import { createTextEditor } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import { SlidersHorizontalIcon } from "lucide-react";
+import { createStore } from "zustand/vanilla";
 import type { EditPanelPreferences } from "../../shared/ipc/prefs.js";
 import { APPEARANCE_GROUP_ID, LOOK_COMMANDS } from "../clipboard/index.js";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { EditPanelHost, type EditPanelHostProps } from "../editor/editing/EditPanelHost.js";
 import { type ItemCssServices, itemCssThrough } from "../editor/editing/ItemCssView.js";
 import { itemCssApi } from "../editor/item-css.js";
-import { OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
+import { provide } from "../editor/services.js";
+import { ItemToShow, OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
 import { fieldRenderers } from "../fields/index.js";
 import { HelpButton } from "../help/index.js";
 import { reasonOf } from "../shell/CommandLabel.js";
@@ -117,6 +119,7 @@ function PreferredEditPanel({
  */
 export const editPanelArea: Area<EditorContext> = {
   id: "editPanel",
+  provides: [provide(ItemToShow, () => createStore(() => ({})))],
   uses: [SiteWide, OwnThemes, OwnDrawings],
   register: ({ api, session, panels, preferences, engine, imagePicks, use }) => {
     // Images, links, icons, and colours with the theme's own colours and a contrast warning (1.37,
@@ -127,6 +130,7 @@ export const editPanelArea: Area<EditorContext> = {
       session,
       preferences,
       imagePicks,
+      itemToShow: use(ItemToShow),
       createTextEditor,
       toOwn: oneOffToOwn(session, {
         siteWide: use(SiteWide),

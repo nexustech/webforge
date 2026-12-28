@@ -230,6 +230,7 @@ export {
   webUrlSchema,
 } from "./link.js";
 export {
+  firstTextOf,
   type ItemFieldsShape,
   type ItemPlace,
   itemFieldsOfKind,

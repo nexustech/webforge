@@ -1,4 +1,5 @@
 import { isRecord } from "./is-record.js";
+import { plainText } from "./plain-text.js";
 
 // A list field's items, read one way (#2942): what's in them is a field's value as any other is, so
 // whatever looks for a picture, a link or a text in an element's fields looks here too.
@@ -55,6 +56,23 @@ export function itemIds(): (item: Readonly<Record<string, unknown>>) => string |
     seen.add(id);
     return id;
   };
+}
+
+/**
+ * What a list's `item` is known by, in its row and where a message names it: the first text it has
+ * with something in it, of its `fields` in their order, without its formatting. Undefined for none.
+ */
+export function firstTextOf(
+  item: Readonly<Record<string, unknown>>,
+  fields: readonly { readonly name: string; readonly kind: string }[],
+): string | undefined {
+  for (const { name, kind } of fields) {
+    const value = Object.hasOwn(item, name) ? item[name] : undefined;
+    if (typeof value !== "string" || (kind !== "text" && kind !== "richtext")) continue;
+    const text = (kind === "richtext" ? plainText(value) : value).trim();
+    if (text !== "") return text;
+  }
+  return undefined;
 }
 
 /**

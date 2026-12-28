@@ -108,6 +108,7 @@ export const DISABLED_REASON_KEYS = [
   "ai.away.undoing",
   "editPanel.list.first",
   "editPanel.list.last",
+  "editPanel.list.full",
   "columnsToolbar.removeColumn.fewest",
   "columnsToolbar.addColumn.most",
   "footerToolbar.removeColumn.none",

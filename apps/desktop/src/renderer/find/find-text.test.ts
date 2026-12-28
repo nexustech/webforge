@@ -6,7 +6,7 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
-import { testComponent } from "@webforge/model/testing";
+import { teamComponent } from "@webforge/model/testing";
 import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -344,18 +344,7 @@ describe("replaceInSite", () => {
   });
 
   it("replaces a list item's rich text, its tags left alone (#2942)", () => {
-    const own = testComponent("teamcards0000000", {
-      fields: {
-        members: {
-          kind: "list",
-          label: "Members",
-          itemLabel: "Member",
-          fields: { bio: { kind: "richtext", label: "Bio" } },
-          defaults: {},
-        },
-      },
-      defaults: {},
-    });
+    const own = teamComponent();
     const library = withStoredComponents(siteLibrary, [own]);
     const members = [
       { bio: "<p>Smith, with no id</p>" },
