@@ -553,7 +553,7 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     const apart = siteWith([copy("a")], [spacer, copy("b")], "alternating");
     expect(warned(apart, apart.homePageId, "a")).toBe(true);
     expect(warned(apart, ABOUT, "b")).toBe(true);
-    // Not on Home for a draft page, which Site Check leaves out.
+    // Not for a draft page, which Site Check leaves out.
     const draft = siteWith([copy("a")], [spacer, copy("b")], "alternating");
     const about = draft.pages[ABOUT];
     if (about === undefined) throw new Error("No About page");
