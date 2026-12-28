@@ -5,7 +5,7 @@ import { colors, ok, typeScale, WHITE } from "./palette.js";
  * Neon: dark and electric, for a repair shop, a games café or a DJ. Blue-black pages, pale text, a
  * hot magenta brand colour with cyan and lime, and Unbounded's wide headings over Space Grotesk
  * (the "electric" pairing), with Space Mono for small labels. Square corners, outlined cards,
- * square filled buttons, compact spacing, a little grain and every second section a shade lighter.
+ * square filled buttons, compact spacing and every second section a shade lighter.
  * Its reversed sections are pale, where lime becomes a dark green that can be read.
  */
 const neon: ThemeTokens = {
@@ -40,7 +40,7 @@ const neon: ThemeTokens = {
   },
   radius: { box: "none", field: "none", selector: "none" },
   border: "thin",
-  effects: { depth: false, noise: true },
+  effects: { depth: false, noise: false },
   spacing: "compact",
   typeScale: typeScale(700, "5xl"),
   links: { underline: "always" },

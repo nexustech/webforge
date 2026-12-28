@@ -270,7 +270,7 @@
       "border": "thin",
       "effects": {
         "depth": false,
-        "noise": true
+        "noise": false
       },
       "spacing": "compact",
       "typeScale": {
@@ -399,7 +399,7 @@
                       "props": {
                         "id": "footer-contact-details",
                         "title": "Visit us",
-                        "text": "<p>Bring it in, or tell us what's wrong first.</p>",
+                        "text": "<p>Bring it in, or tell us what’s wrong first.</p>",
                         "showHours": true,
                         "showContact": true
                       }
@@ -444,7 +444,7 @@
                 "alignment": "left",
                 "eyebrow": "Phones, laptops and consoles",
                 "title": "Broken tech, working again",
-                "text": "Cracked screens, tired batteries and laptops that won't start. Tell us what's wrong, or bring it in and we'll take a look.",
+                "text": "Cracked screens, tired batteries and laptops that won’t start. Tell us what’s wrong, or bring it in and we’ll take a look.",
                 "buttonLabel": "Book a repair",
                 "buttonLink": {
                   "kind": "page",
@@ -510,7 +510,7 @@
                       "id": "feature-3",
                       "icon": "monitor",
                       "title": "Computers",
-                      "text": "<p>New drives, more memory, and finding out why it won't start.</p>"
+                      "text": "<p>New drives, more memory, and finding out why it won’t start.</p>"
                     }
                   },
                   {
@@ -519,7 +519,7 @@
                       "id": "feature-4",
                       "icon": "gamepad-2",
                       "title": "Consoles",
-                      "text": "<p>Sticks that drift, discs that won't read and fans that roar.</p>"
+                      "text": "<p>Sticks that drift, discs that won’t read and fans that roar.</p>"
                     }
                   },
                   {
@@ -528,7 +528,7 @@
                       "id": "feature-5",
                       "icon": "message-circle-question-mark",
                       "title": "Something else?",
-                      "text": "<p>Ask us. If it isn't something we fix, we'll say so.</p>"
+                      "text": "<p>Ask us. If it isn’t something we fix, we’ll say so.</p>"
                     }
                   }
                 ],
@@ -548,7 +548,7 @@
                     "type": "Step",
                     "props": {
                       "id": "step-0",
-                      "title": "Tell us what's wrong",
+                      "title": "Tell us what’s wrong",
                       "text": "<p>Send a message, call us or come in. The make and model help.</p>"
                     }
                   },
@@ -557,7 +557,7 @@
                     "props": {
                       "id": "step-1",
                       "title": "Bring it in",
-                      "text": "<p>Back it up first if you can, and bring the charger if it's a charging fault.</p>"
+                      "text": "<p>Back it up first if you can, and bring the charger if it’s a charging fault.</p>"
                     }
                   },
                   {
@@ -591,7 +591,7 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "I thought my phone was finished after I dropped it. New screen, and it's like nothing happened.",
+                      "quote": "I thought my phone was finished after I dropped it. New screen, and it’s like nothing happened.",
                       "name": "Leila",
                       "role": "Phone screen"
                     }
@@ -624,7 +624,7 @@
                 "variant": "banner",
                 "colors": "inverse",
                 "title": "Got something that needs fixing?",
-                "text": "Tell us what it is and what it's doing, and we'll tell you what to do next.",
+                "text": "Tell us what it is and what it’s doing, and we’ll tell you what to do next.",
                 "buttonLabel": "Book a repair",
                 "buttonLink": {
                   "kind": "page",
@@ -658,7 +658,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Repairs and prices",
-                "text": "<p>The same fault can need a different repair in each model, so we price yours when we've seen it.</p>",
+                "text": "<p>The same fault can need a different repair in each model, so we price yours when we’ve seen it.</p>",
                 "listStyle": "ticks",
                 "highlightStyle": "reversed",
                 "items": [
@@ -668,11 +668,11 @@
                       "id": "price-0",
                       "icon": "smartphone",
                       "name": "Screens and batteries",
-                      "price": "Quoted once we've seen it",
+                      "price": "Ask for a quote",
                       "period": "",
                       "description": "For phones, tablets and laptops",
-                      "details": "<ul><li><p>Cracked or blank screens</p></li><li><p>Batteries that run down fast</p></li><li><p>Charging ports that don't charge</p></li></ul>",
-                      "buttonLabel": "Ask about a repair",
+                      "details": "<ul><li><p>Cracked or blank screens</p></li><li><p>Batteries that run down fast</p></li><li><p>Charging ports that don’t charge</p></li></ul>",
+                      "buttonLabel": "Tell us the model",
                       "link": {
                         "kind": "page",
                         "pageId": "repair-book",
@@ -688,10 +688,10 @@
                       "id": "price-1",
                       "icon": "scan-search",
                       "name": "Not sure?",
-                      "price": "Quoted once we've seen it",
+                      "price": "Ask for a quote",
                       "period": "",
-                      "description": "When you can't tell what's wrong",
-                      "details": "<ul><li><p>Devices that won't start</p></li><li><p>Faults that come and go</p></li><li><p>Drops and spills</p></li></ul>",
+                      "description": "When you can’t tell what’s wrong",
+                      "details": "<ul><li><p>Devices that won’t start</p></li><li><p>Faults that come and go</p></li><li><p>Drops and spills</p></li></ul>",
                       "buttonLabel": "Describe the fault",
                       "link": {
                         "kind": "page",
@@ -708,11 +708,11 @@
                       "id": "price-2",
                       "icon": "gamepad-2",
                       "name": "Consoles and computers",
-                      "price": "Quoted once we've seen it",
+                      "price": "Ask for a quote",
                       "period": "",
                       "description": "For play, work and school",
                       "details": "<ul><li><p>Sticks, buttons and discs</p></li><li><p>Fans and overheating</p></li><li><p>New drives and more memory</p></li></ul>",
-                      "buttonLabel": "Ask about a repair",
+                      "buttonLabel": "Tell us the model",
                       "link": {
                         "kind": "page",
                         "pageId": "repair-book",
@@ -750,7 +750,7 @@
                     "props": {
                       "id": "faq-1",
                       "question": "Should I back it up first?",
-                      "answer": "<p>Yes, if it still turns on. Any repair carries a small risk to what's stored on it.</p>"
+                      "answer": "<p>Yes, if it still turns on. Any repair carries a small risk to what’s stored on it.</p>"
                     }
                   },
                   {
@@ -766,7 +766,7 @@
                     "props": {
                       "id": "faq-3",
                       "question": "Which parts do you use?",
-                      "answer": "<p>It depends on the device. Ask us, and we'll tell you what's available for yours.</p>"
+                      "answer": "<p>It depends on the device. Ask us, and we’ll tell you what’s available for yours.</p>"
                     }
                   },
                   {
@@ -774,11 +774,11 @@
                     "props": {
                       "id": "faq-4",
                       "question": "How long will it take?",
-                      "answer": "<p>It depends on the fault and the parts. We'll give you an idea once we've had a look.</p>"
+                      "answer": "<p>It depends on the fault and the parts. We’ll give you an idea once we’ve had a look.</p>"
                     }
                   }
                 ],
-                "buttonLine": "Can't see your question?",
+                "buttonLine": "Can’t see your question?",
                 "buttonLabel": "Ask us",
                 "buttonLink": {
                   "kind": "page",
@@ -884,8 +884,8 @@
                 "id": "fix-call-to-action",
                 "variant": "split",
                 "colors": "inverse",
-                "title": "Can't see yours?",
-                "text": "Ask us. If it isn't something we fix, we'll say so.",
+                "title": "Can’t see yours?",
+                "text": "Ask us. If it isn’t something we fix, we’ll say so.",
                 "buttonLabel": "Ask us",
                 "buttonLink": {
                   "kind": "page",
@@ -919,7 +919,7 @@
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "Fix it before you replace it",
-                "text": "<p>Circuit Lab is a small repair shop run by two people who like finding out how things work, and why they've stopped.</p><p>We'd rather mend something than see it thrown away. We'll tell you what's wrong in plain English, and when a repair isn't worth it.</p>",
+                "text": "<p>Circuit Lab Repairs is a small repair shop run by two people who like finding out how things work, and why they’ve stopped.</p><p>We’d rather mend something than see it thrown away. We’ll tell you what’s wrong in plain English, and when a repair isn’t worth it.</p>",
                 "image": {
                   "mediaId": "repair-workbench"
                 }
@@ -931,7 +931,7 @@
                 "id": "team",
                 "variant": "cards",
                 "colors": "page",
-                "title": "Who you'll meet",
+                "title": "Who you’ll meet",
                 "text": "<p>The two of us at the workbench.</p>",
                 "items": [
                   {
@@ -949,7 +949,7 @@
                       "id": "member-1",
                       "name": "Asha",
                       "role": "Computers and consoles",
-                      "text": "<p>Fans, drives, and anything that whirrs when it shouldn't.</p>"
+                      "text": "<p>Fans, drives, and anything that whirrs when it shouldn’t.</p>"
                     }
                   }
                 ]
@@ -980,7 +980,7 @@
                 "variant": "split",
                 "colors": "page",
                 "title": "Book a repair",
-                "text": "<p>Call, email or send the form below, or come in while we're open.</p>",
+                "text": "<p>Call, email or send the form below, or come in while we’re open.</p>",
                 "showHours": true,
                 "showContact": true
               }
@@ -990,8 +990,8 @@
               "props": {
                 "id": "contact-form",
                 "colors": "inverse",
-                "title": "Tell us what's wrong",
-                "text": "<p>Say which device it is, with the make and model if you know them, and what it's doing or not doing.</p>",
+                "title": "Tell us what’s wrong",
+                "text": "<p>Say which device it is, with the make and model if you know them, and what it’s doing or not doing.</p>",
                 "askPhone": true,
                 "buttonLabel": "Send"
               }
@@ -1035,7 +1035,7 @@
                     "type": "Text",
                     "props": {
                       "id": "text-1",
-                      "text": "<p>This page doesn't exist, or it has moved. Use the menu above to find what you're looking for.</p>"
+                      "text": "<p>This page doesn’t exist, or it has moved. Use the menu above to find what you’re looking for.</p>"
                     }
                   }
                 ],
