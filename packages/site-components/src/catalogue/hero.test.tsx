@@ -222,10 +222,17 @@ describe("the small lines round a Hero's text (#1585, #1586)", () => {
   });
 
   it("shows the note with no button, under the text", () => {
-    const page = drawn({ variant: "minimal", buttonLabel: "", buttonNote: lines.buttonNote });
-    expect(page.querySelector("h1")?.parentElement?.lastElementChild?.textContent).toBe(
-      lines.buttonNote,
-    );
+    const note = (buttonLabel: string) =>
+      drawn({
+        variant: "minimal",
+        buttonLabel,
+        buttonLink: "https://example.com",
+        buttonNote: lines.buttonNote,
+      }).querySelector("h1")?.parentElement?.lastElementChild;
+    expect(note("")?.textContent).toBe(lines.buttonNote);
+    // The text has its own space below it; a button hasn't.
+    expect(note("")?.classList.contains("mt-4")).toBe(false);
+    expect(note("Book")?.classList.contains("mt-4")).toBe(true);
   });
 });
 
@@ -252,6 +259,39 @@ describe("a Hero's email sign-up (#1637)", () => {
       expect(page.querySelector("a")).toBeNull();
       expect(words).not.toContain("We reply within a day");
     }
+  });
+
+  it("has its box beside its button, no wider than it needs, in a centred Hero's middle", () => {
+    const form = (values: Record<string, unknown>) =>
+      drawn({ variant: "minimal", textWidth: "wide", ...signUp, ...values }).querySelector("form");
+    for (const alignment of ["left", "centre"]) {
+      const classes = form({ alignment })?.classList;
+      expect(classes?.contains("sm:flex-row"), alignment).toBe(true);
+      expect(classes?.contains("max-w-xl"), alignment).toBe(true);
+      expect(classes?.contains("mx-auto"), alignment).toBe(alignment === "centre");
+      // Its label is at the start of its box, whatever the alignment of the text.
+      expect(classes?.contains("[&>.site-form-field]:text-left"), alignment).toBe(true);
+    }
+  });
+
+  it("has a line of its own for its consent, its status and what the canvas says to do", () => {
+    const context = { ...drawing(photo), formHint: () => "Add an address" };
+    const lines = (values: Record<string, unknown>) => {
+      const props = { variant: "minimal", ...signUp, consent: "Monthly", ...values };
+      const page = pageOf(renderComponent("Hero", props, context));
+      return [...page.querySelectorAll("form > p")].map((line) => [
+        line.textContent,
+        line.classList.contains("sm:basis-full"),
+      ]);
+    };
+    expect(lines({})).toEqual([
+      ["Monthly", true],
+      ["", true],
+    ]);
+    expect(lines({ action: "" })).toEqual([
+      ["Add an address", true],
+      ["Monthly", true],
+    ]);
   });
 
   it("draws the buttons as before while they are chosen, whatever the sign-up keeps", () => {
