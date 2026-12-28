@@ -198,6 +198,7 @@ export const main = {
   "template.consultant.name": "Consultant",
   "template.personal.name": "Personal / CV",
   "template.photographer.name": "Photographer / Portfolio",
+  "template.repair.name": "Repair",
   "template.salon.name": "Salon / Beauty",
   "template.shop.name": "Shop",
   "template.trades.name": "Trades",
@@ -228,6 +229,8 @@ export const main = {
   "theme.preset.meridian": "Meridian",
   "theme.preset.meridian.about":
     "Calm and trustworthy, for consultants, coaches and small practices",
+  "theme.preset.neon": "Neon",
+  "theme.preset.neon.about": "Dark and electric, for repair shops, games cafés and DJs",
   "theme.preset.playground": "Playground",
   "theme.preset.playground.about":
     "Bright and friendly, for nurseries, children's clubs and parties",

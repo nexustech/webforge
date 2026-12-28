@@ -73,3 +73,8 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
 - **A new choice of a stored setting is a format step** (point 1): _One at a time_ (`single`) and _Wall_ (`wall`) are values of the Testimonials `variant` that an older build has no drawing for. `MIGRATIONS[27]` (`testimonialLayouts`) only raises the number, as no stored site has either, and `test/fixtures/` gains `v28`.
 - **The ratings added with them need none:** a site without `rating`, `overallRating`, `ratingLine` or `dots` means what it meant before (decision 1).
 - It lands before the beta, so the beta ships with format 28. The floor stays at 24.
+
+## Amendment, 28 Dec 2026 (#2942): format 29, more in a list's items
+
+- **A new kind of field in a component's descriptor is a format step** (point 1): the items of a list in a site's own component may have a picture, a link and rich text (`media`, `link`, `richtext`), which an older build's `listItemFieldDataSchema` refuses. Without the step it would refuse such a site as damaged, not as one from a newer version. `MIGRATIONS[28]` (`richListItems`) only raises the number, as no stored site has any, and `test/fixtures/` gains `v29`.
+- It lands before the beta, so the beta ships with format 29. The floor stays at 24.

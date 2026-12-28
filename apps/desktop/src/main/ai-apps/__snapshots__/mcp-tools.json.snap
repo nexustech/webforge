@@ -1000,11 +1000,11 @@
                     "Locksmith",
                     "RoofingContractor",
                     "AutoRepair",
+                    "LocalBusiness",
                     "ProfessionalService",
                     "AccountingService",
                     "LegalService",
                     "FinancialService",
-                    "LocalBusiness",
                     "Store",
                     "ClothingStore",
                     "BookStore",
@@ -1334,7 +1334,8 @@
             "harbour",
             "linen",
             "studio",
-            "playground"
+            "playground",
+            "neon"
           ]
         },
         "pairing": {
@@ -1354,7 +1355,8 @@
             "playful",
             "handmade",
             "strong",
-            "luxury"
+            "luxury",
+            "electric"
           ]
         }
       },
@@ -1536,11 +1538,11 @@
             "Locksmith",
             "RoofingContractor",
             "AutoRepair",
+            "LocalBusiness",
             "ProfessionalService",
             "AccountingService",
             "LegalService",
             "FinancialService",
-            "LocalBusiness",
             "Store",
             "ClothingStore",
             "BookStore",

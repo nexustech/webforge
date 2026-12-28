@@ -796,3 +796,32 @@ export const SaveFailedNotOpenOpenAt960: Story = {
   ),
   play: openNotSaved,
 };
+
+/**
+ * A save refused as the site's file is write-protected, clicked, at 960 px: the longest message, and
+ * that the changes will be lost (#2468).
+ */
+export const SaveFailedReadOnlyOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "read-only" })}
+    />
+  ),
+  play: openNotSaved,
+};
+
+/** A save refused as one of the changes breaks the site, clicked, at 960 px: to undo it (#2468). */
+export const SaveFailedInvalidOpenAt960: Story = {
+  tags: ["wide-window"],
+  render: () => (
+    <WithCommands
+      commands={COMMANDS}
+      width={960}
+      saveStatus={savedAs({ status: "error", failure: "invalid" })}
+    />
+  ),
+  play: openNotSaved,
+};

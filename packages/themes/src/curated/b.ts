@@ -203,7 +203,7 @@ const gazette: ThemeTokens = {
 
 /**
  * Curated themes 5–8 (2.13b, S3), on the range the product owner approved for themes 1–4
- * (PH2-15): one muted, one dark-first, one vivid and one monochrome with one accent, each with a
+ * (PH2-15): one muted, one dark and muted, one vivid and one monochrome with one accent, each with a
  * heading font of a kind no other batch uses, and none like 1–4 or 9–12. 2.15b's templates use them
  * (Consultant: Meridian, Photographer/Portfolio: Darkroom, Shop: Market).
  */

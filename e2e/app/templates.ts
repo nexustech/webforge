@@ -10,6 +10,8 @@ export const TEMPLATES = [
   { title: "Consultant", theme: "Meridian", heading: "Clear advice for growing businesses" },
   { title: "Photographer / Portfolio", theme: "Darkroom", heading: "Light, land and people" },
   { title: "Shop", theme: "Market", heading: "Handmade pots for happy plants" },
+  // Last: the start screen's tests pick some of the others by their place.
+  { title: "Repair", theme: "Neon", heading: "Broken tech, working again" },
 ] as const;
 
 /** One of {@link TEMPLATES}. */

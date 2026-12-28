@@ -30,7 +30,13 @@ import {
   shadeOf,
 } from "./colors.js";
 import { contrastIssues, nearestReadable, readableShade } from "./contrast.js";
-import { CURATED_BATCHES, CURATED_THEMES } from "./curated/index.js";
+import {
+  CURATED_BATCHES,
+  CURATED_THEMES,
+  CURATED_THEMES_A,
+  CURATED_THEMES_B,
+  CURATED_THEMES_C,
+} from "./curated/index.js";
 import { FONT_CATALOGUE, FONT_PAIRINGS } from "./fonts/catalogue.js";
 import { THEME_PRESETS, themePreset } from "./presets.js";
 import {
@@ -481,20 +487,22 @@ describe("curated themes (2.13)", () => {
     "Space Grotesk": "technical sans",
     Caveat: "handwritten",
     "DM Serif Display": "display serif",
+    Unbounded: "wide display",
   };
 
   /** The hue band of a colour, a twelfth of the wheel each; grey for a colour with little chroma. */
   const hueBand = ({ c, h }: Oklch) => (c < 0.03 ? "grey" : String(Math.round(h / 30) % 12));
 
-  /** A theme's colour character: dark-first, monochrome with one accent, vivid or muted. */
+  /** A theme's colour character: monochrome with one accent, vivid or muted, and dark where the page is. */
   const character = (theme: ThemeTokens) => {
     const { colors } = theme;
-    if (theme.scheme === "dark") return "dark-first";
+    const strength = colors.primary.c >= 0.17 ? "vivid" : "muted";
+    if (theme.scheme === "dark") return `dark and ${strength}`;
     const grey = (role: keyof typeof colors) => colors[role].c < 0.01;
     if (grey("base-100") && grey("base-content") && grey("secondary") && grey("accent")) {
       return "monochrome";
     }
-    return colors.primary.c >= 0.17 ? "vivid" : "muted";
+    return strength;
   };
 
   /** What tells two themes apart at a glance, by name. */
@@ -510,7 +518,7 @@ describe("curated themes (2.13)", () => {
     "button style": `${theme.buttons.shape} ${theme.buttons.style}`,
   });
 
-  /** The curated themes in their batches, as 2.13a–c make them. */
+  /** The curated themes in their batches: 2.13a–c's, then the ones added since (#1556). */
   const batches = CURATED_BATCHES;
 
   it("differ in at least 4 of their fonts, colours, corners, cards, headings, spacing and buttons", () => {
@@ -525,6 +533,20 @@ describe("curated themes (2.13)", () => {
     });
   });
 
+  it("count a dark theme with a vivid main colour apart from a dark and muted one (#1556)", () => {
+    // The product owner's, 27 Dec 2026, so one batch may have a theme of each.
+    const characters = CURATED_THEMES.filter(({ scheme }) => scheme === "dark").map((theme) => [
+      theme.preset,
+      character(theme),
+    ]);
+    expect(Object.fromEntries(characters)).toEqual({
+      atelier: "dark and muted",
+      darkroom: "dark and muted",
+      harbour: "dark and muted",
+      neon: "dark and vivid",
+    });
+  });
+
   it("share no heading font style or colour character within a batch", () => {
     for (const theme of CURATED_THEMES) {
       expect(HEADING_STYLES[theme.fonts.heading.family], theme.preset).toBeDefined();
@@ -535,13 +557,13 @@ describe("curated themes (2.13)", () => {
       expect(new Set(styles).size, names).toBe(batch.length);
       expect(new Set(batch.map(character)).size, names).toBe(batch.length);
     }
-    // Each batch has one of each colour character, the range the product owner approved for
-    // themes 1–4 (2.13d) and asked of the rest (2.13c).
-    for (const batch of batches) {
+    // The first three batches have one of each colour character, the range the product owner
+    // approved for themes 1–4 (2.13d) and asked of the rest (2.13c).
+    for (const batch of [CURATED_THEMES_A, CURATED_THEMES_B, CURATED_THEMES_C]) {
       expect(
         batch.map(character).toSorted(),
         batch.map((theme) => theme.preset).join(", "),
-      ).toEqual(["dark-first", "monochrome", "muted", "vivid"]);
+      ).toEqual(["dark and muted", "monochrome", "muted", "vivid"]);
     }
   });
 });

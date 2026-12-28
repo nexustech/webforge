@@ -31,8 +31,12 @@ export type Plan = {
   readonly target?: CommandTarget;
 };
 
-/** An element's image field whose alt text a new picture cleared (#1371). */
-export type ClearedAlt = { readonly nodeId: string; readonly field: string };
+/** An element's image field whose alt text a new picture cleared (#1371), or a list's item's. */
+export type ClearedAlt = {
+  readonly nodeId: string;
+  readonly field: string;
+  readonly item?: { readonly id: string; readonly field: string };
+};
 
 /**
  * What an app is told when new pictures cleared alt text that described the old ones (#1371): each
@@ -41,8 +45,9 @@ export type ClearedAlt = { readonly nodeId: string; readonly field: string };
 export function clearedAltNote(cleared: readonly ClearedAlt[]): string {
   const seen = new Set<string>();
   const places: string[] = [];
-  for (const { nodeId, field } of cleared) {
-    const place = `element "${nodeId}" ("${field}")`;
+  for (const { nodeId, field, item } of cleared) {
+    const inItem = item === undefined ? "" : `, item "${item.id}", "${item.field}"`;
+    const place = `element "${nodeId}" ("${field}"${inItem})`;
     if (seen.has(place)) continue;
     seen.add(place);
     places.push(place);

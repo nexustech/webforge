@@ -14,7 +14,13 @@ export type CheckMode = "export" | "publish";
 /** Where a finding is, for Site Check to jump there. */
 export type FindingPlace =
   /** An element: on a page, in the Header or Footer, or in a shared section. */
-  | { readonly kind: "element"; readonly on: ElementPlace; readonly nodeId: string }
+  | {
+      readonly kind: "element";
+      readonly on: ElementPlace;
+      readonly nodeId: string;
+      /** The list's item it's in, by its id, and the item's field (#2942). */
+      readonly item?: { readonly list: string; readonly id: string; readonly field: string };
+    }
   /** An item of the navigation menu. */
   | { readonly kind: "menu"; readonly itemId: string }
   /** A page itself: its name, title or folder (Page Settings). */

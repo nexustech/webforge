@@ -2,10 +2,13 @@ import {
   type CollectionId,
   type ElementPlace,
   eachElement,
+  type ItemPlace,
   isCollectionIn,
   isDraftPage,
   isPageIn,
   isSharedSectionIn,
+  itemFieldsOfKind,
+  listItemValues,
   type NodeDoc,
   type NotDrawn,
   type SharedSectionId,
@@ -20,7 +23,13 @@ import {
   hiddenFieldsOf,
   hideableFieldsOf,
 } from "@webforge/site-components/catalogue-data";
-import type { CheckInput } from "./types.js";
+import type { CheckInput, FindingPlace } from "./types.js";
+
+/** A list's item, for a finding in it to be told from its neighbours', and its row to be opened. */
+type PlacedItem = ItemPlace & {
+  /** The kind of the item's field. */
+  readonly kind: string | undefined;
+};
 
 /** An element the export writes, and where it is. */
 export type PlacedElement = {
@@ -34,6 +43,8 @@ export type PlacedElement = {
 export type PlacedValue = PlacedElement & {
   /** The field's name; `items.2.text` for a list item's field. */
   readonly field: string;
+  /** For a value in a list's item: the item. */
+  readonly item?: PlacedItem;
   readonly value: unknown;
   /** The value is its kind's look's (3.12), not the element's own: fix it in the theme (#670). */
   readonly fromLook?: true;
@@ -116,12 +127,7 @@ function planFor(
       const visit =
         wanted.has(field.kind) ||
         (wanted.has("rating") && component?.ratings?.includes(name) === true);
-      const items =
-        field.kind === "list"
-          ? Object.entries(field.fields)
-              .filter(([, item]) => wanted.has(item.kind))
-              .map(([item]) => item)
-          : [];
+      const items = itemFieldsOfKind(field, wanted);
       return visit || items.length > 0 ? [{ name, visit, items, mayHide: mayHide.has(name) }] : [];
     });
     byType.set(type, plan);
@@ -237,35 +243,59 @@ export function eachFieldValue(
               : { on, node, ancestors, field: name, value },
           );
         }
-        if (items.length === 0 || !Array.isArray(value)) continue;
-        value.forEach((item: unknown, index) => {
-          if (typeof item !== "object" || item === null) return;
-          for (const itemName of items) {
-            const itemValue = (item as Record<string, unknown>)[itemName];
-            if (itemValue !== undefined) {
-              visit({
-                on,
-                node,
-                ancestors,
-                field: `${name}.${index}.${itemName}`,
-                value: itemValue,
-              });
-            }
-          }
-        });
+        if (items.length === 0) continue;
+        const list = component?.fields[name];
+        const itemKinds = list?.kind === "list" ? list.fields : {};
+        for (const { index, id, field, value: held } of listItemValues(value, items)) {
+          visit({
+            on,
+            node,
+            ancestors,
+            field: `${name}.${index}.${field}`,
+            item: { list: name, index, id, field, kind: itemKinds[field]?.kind },
+            value: held,
+          });
+        }
       }
     },
     { skipHidden: true },
   );
 }
 
-/** A finding's key for a field of an element: unique in the site, as long as the element lasts. */
-export const fieldKey = ({ on, node, field }: PlacedValue): string =>
-  `${on}/${node.props.id}/${field}`;
+/** The kinds of field an item has had only since #2942, whose findings are keyed by its id. */
+const KEYED_BY_ID: ReadonlySet<string | undefined> = new Set(["media", "link", "richtext"]);
 
-/** Where a placed value is, for the panel to jump to its element. */
-export const elementPlace = ({ on, node }: Pick<PlacedValue, "on" | "node">) =>
-  ({ kind: "element", on, nodeId: node.props.id }) as const;
+/**
+ * What tells a field of a list's item from every other of its element's, in a finding's key: by the
+ * item's id, so what's ignored stays so as the items are moved.
+ */
+export const itemKey = ({ list, index, id, field }: ItemPlace): string =>
+  `${list}/${id ?? `#${index}`}/${field}`;
+
+/**
+ * A finding's key for a field of an element: unique in the site, as long as the element lasts. A
+ * text in a list's item keeps the key it has had, by the item's place: a site stores those ignored.
+ */
+export const fieldKey = ({ on, node, field, item }: PlacedValue): string =>
+  `${on}/${node.props.id}/${item !== undefined && KEYED_BY_ID.has(item.kind) ? itemKey(item) : field}`;
+
+/** Where a placed value is, for the panel to jump to its element, and to the list's item it's in. */
+export const elementPlace = ({
+  on,
+  node,
+  item,
+}: Pick<PlacedValue, "on" | "node" | "item">): FindingPlace => ({
+  kind: "element",
+  on,
+  nodeId: node.props.id,
+  ...placeInItem(item),
+});
+
+/** The item of a place in the list's item `item`: none for one without an id to find it by. */
+export const placeInItem = (
+  item: ItemPlace | undefined,
+): Pick<Extract<FindingPlace, { kind: "element" }>, "item"> =>
+  item?.id === undefined ? {} : { item: { list: item.list, id: item.id, field: item.field } };
 
 /** The text of rich text's `html`, as a visitor reads it: the model's, which commands share. */
 export { plainText } from "@webforge/model";

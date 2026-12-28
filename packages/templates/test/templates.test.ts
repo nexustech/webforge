@@ -13,6 +13,7 @@ import {
   type SiteDoc,
   sampleDetailsIn,
   siteDocSchema,
+  type ThemeTokens,
 } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
 import {
@@ -24,7 +25,7 @@ import {
 } from "@webforge/site-components";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { overlayContrastIssue, themePreset } from "@webforge/themes";
+import { overlayContrastIssue, THEME_PRESETS, themePreset } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
 import { businessDetailsSchema } from "../src/business.js";
 import {
@@ -243,17 +244,66 @@ describe("the templates' styling (2.29, ST-8)", () => {
     }
   });
 
+  /** What Site Check's contrast rule finds in a site made from `source` in `theme`. */
+  const contrastFindings = (
+    { template, images }: (typeof templates)[number],
+    theme: ThemeTokens,
+  ) => {
+    const site = siteFromTemplate(template, images, { name: "Rosa's", theme });
+    const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
+    return results.find(({ rule }) => rule === "contrast")?.findings;
+  };
+
+  it("keep backgrounds of a template's own readable in every built-in theme, as New Site offers them all (#1556)", () => {
+    const own = templates.filter(({ template }) =>
+      elementsOf(template.site).some(
+        ({ props }) => props.lookGradientTo !== undefined || props.lookBackground !== undefined,
+      ),
+    );
+    // Repair's gradient is there to be read on, not left out.
+    expect(own.map(({ template }) => template.id)).toContain("repair");
+    for (const source of own) {
+      for (const theme of THEME_PRESETS) {
+        const name = `${source.template.id} in ${theme.preset}`;
+        expect(contrastFindings(source, theme), name).toEqual([]);
+      }
+    }
+  });
+
   it("start a Blank site with no colours to warn about, in Light and in Dark (#2879)", () => {
     const blank = readTemplate(BLANK_TEMPLATE_ID);
     for (const name of ["light", "dark"]) {
       const theme = themePreset(name);
       if (theme === undefined) throw new Error(`no ${name} theme`);
-      const site = siteFromTemplate(blank.template, blank.images, { name: "Rosa's", theme });
-      const contrast = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
-        ({ rule }) => rule === "contrast",
-      );
-      expect(contrast?.findings, name).toEqual([]);
+      expect(contrastFindings(blank, theme), name).toEqual([]);
     }
+  });
+});
+
+describe("the Repair template's words (#1556)", () => {
+  const { pages } = readTemplate("repair").template.site;
+  const page = (slug: string) => Object.values(pages).find((each) => each.slug === slug);
+  const texts = (slug: string, type: string, prop: string) =>
+    (page(slug)?.doc.content ?? []).flatMap((section) =>
+      [section, ...((section.props.items ?? section.props.images ?? []) as NodeDoc[])]
+        .filter((node) => node.type === type)
+        .map(({ props }) => String(props[prop])),
+    );
+
+  it("show everything Home says it fixes on What we fix", () => {
+    const fixes = texts("home", "Feature", "title").filter((title) => title !== "Something else?");
+    expect(fixes).toEqual(["Phones", "Tablets", "Laptops", "Computers", "Consoles"]);
+    const shown = texts("what-we-fix", "GalleryImage", "caption").join(", ");
+    expect(fixes.filter((thing) => !shown.includes(thing))).toEqual([]);
+  });
+
+  it("call the prices page one thing in the menu, its heading and Home's button", () => {
+    const prices = page("repairs-and-prices");
+    expect(prices?.title).toBe("Repairs & prices");
+    // The menu shows a page's title unless the page has a menu label of its own.
+    expect(prices?.navLabel).toBeUndefined();
+    expect(texts("repairs-and-prices", "Pricing", "title")).toEqual([prices?.title]);
+    expect(texts("home", "Hero", "secondButtonLabel")).toEqual([prices?.title]);
   });
 });
 

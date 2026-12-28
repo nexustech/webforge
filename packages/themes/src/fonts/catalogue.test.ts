@@ -41,9 +41,9 @@ describe("the font catalogue (2.2)", () => {
     }
   });
 
-  it("has 12–15 pairings of its own families, each with a name", () => {
+  it("has 12–17 pairings of its own families, each with a name", () => {
     expect(FONT_PAIRINGS.length).toBeGreaterThanOrEqual(12);
-    expect(FONT_PAIRINGS.length).toBeLessThanOrEqual(15);
+    expect(FONT_PAIRINGS.length).toBeLessThanOrEqual(17);
     for (const pairing of FONT_PAIRINGS) {
       expect(catalogueFont(pairing.heading)).toBeDefined();
       expect(catalogueFont(pairing.body)).toBeDefined();

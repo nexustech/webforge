@@ -1,3 +1,4 @@
+import { errnoOf } from "@webforge/errors";
 import { type ProjectStore, ReadOnlyProjectError } from "@webforge/storage";
 import type { StaleReason } from "../../shared/ipc/project.js";
 import { logFailure } from "../log.js";
@@ -55,4 +56,17 @@ export function storeFailure(error: unknown, event: string): StoreFailure {
   if (error instanceof ReadOnlyProjectError) return { status: "failed", reason: "read-only" };
   logFailure(event, error);
   return { status: "failed", reason: "unknown" };
+}
+
+/**
+ * {@link storeFailure} for a save of the site itself, which also says a file SQLite could open
+ * only to read is `read-only` (#2468): it refuses each write until the file is opened again. Most
+ * are write-protected; on Windows, another program holding the file as it was opened does it too.
+ * Not for the store's other writes, whose read-only messages say to update the app. A folder that
+ * can't be written to is `SQLITE_CANTOPEN`, which isn't told apart: a save works again once the
+ * folder allows it.
+ */
+export function saveFailure(error: unknown, event: string): StoreFailure {
+  const failed = storeFailure(error, event);
+  return errnoOf(error) === "SQLITE_READONLY" ? { status: "failed", reason: "read-only" } : failed;
 }
