@@ -6,7 +6,9 @@ import type { ResolvedImage } from "./schema.js";
 // Testimonials and a Carousel of testimonials with none of the options they gained in #1532, #1597,
 // #1599 and #1601 set: in each layout they had, in both colours, and with each thing behind them
 // that changes what a mark can be read on. Written on main's code before the first of them: every
-// line must stay as it was, as a site saved before those options must draw the same page.
+// line must stay as it was, as a site saved before those options must draw the same page. The one
+// thing changed since, for every site: beside a photo, the photo keeps its shape and a long word
+// breaks (#3034).
 
 const PHOTO: ResolvedImage = {
   src: "media/ana.jpg",
