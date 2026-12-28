@@ -43,17 +43,26 @@ describe("canvasImage", () => {
     ).toMatchObject({ aspectRatio: "1600 / 900", objectPosition: "50% 50%" });
   });
 
-  it("finds a crop's own top for a frame, unless it has a focal point (#1636)", () => {
+  it("cuts a crop again to a frame's shape, where the export cuts its file (#1636)", () => {
     // A whole page, 1000 × 4000, cropped to its second quarter and a half: from 1000 px down.
     const page = { ...photo, width: 1000, height: 4000 };
     const crop = { x: 0, y: 0.25, width: 1, height: 0.375 };
     // Cut square, 1000 of its 4000 px show, so 1000 px down is a third of the 3000 left over.
-    expect(canvasImage({ ...page, crop }).fromTop?.(1)).toBe("50% 33.3%");
+    expect(canvasImage({ ...page, crop }).cutPosition?.(1)).toBe("50% 33.3%");
+    // With a focal point in the crop's middle, 1250 px down of the 3000.
+    expect(canvasImage({ ...page, crop, focal: { x: 0.5, y: 0.4375 } }).cutPosition?.(1)).toBe(
+      "50% 41.7%",
+    );
     // The original wider than a phone: its whole height shows, around the crop's middle.
     const square = { x: 0, y: 0, width: 0.625, height: 1 };
-    expect(canvasImage({ ...photo, crop: square }).fromTop?.(9 / 19.5)).toBe("23.6% 0%");
-    expect(canvasImage({ ...page, crop, focal: { x: 0.5, y: 0.5 } }).fromTop).toBeUndefined();
-    expect(canvasImage(page).fromTop).toBeUndefined();
+    expect(canvasImage({ ...photo, crop: square }).cutPosition?.(9 / 19.5)).toBe("23.6% 50%");
+    // Its left half, the focal point 80% across it: the export shows 431 to 892 px of the file's
+    // 1000, so 431 of the 1538 px the canvas leaves over.
+    const half = { ...photo, width: 2000, height: 1000, focal: { x: 0.4, y: 0.5 } };
+    expect(
+      canvasImage({ ...half, crop: { x: 0, y: 0, width: 0.5, height: 1 } }).cutPosition?.(9 / 19.5),
+    ).toBe("28% 50%");
+    expect(canvasImage(page).cutPosition).toBeUndefined();
   });
 });
 

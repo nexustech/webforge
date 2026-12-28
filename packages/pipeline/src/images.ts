@@ -10,6 +10,7 @@ import {
   croppedArea,
   decodableImage,
   exportedFit,
+  focalInCrop,
   heightAtWidth,
   isRecord,
   MAX_EXPORTED_IMAGE_HEIGHT,
@@ -222,10 +223,8 @@ function objectPositionOf(item: MediaItem): string | undefined {
   if (item.focal === undefined) {
     return undefined;
   }
-  const crop = item.crop ?? { x: 0, y: 0, width: 1, height: 1 };
-  const percent = (point: number, start: number, size: number) =>
-    Math.round(Math.min(Math.max((point - start) / size, 0), 1) * 100);
-  return `${percent(item.focal.x, crop.x, crop.width)}% ${percent(item.focal.y, crop.y, crop.height)}%`;
+  const { x, y } = focalInCrop(item.focal, item.crop ?? { x: 0, y: 0, width: 1, height: 1 });
+  return `${Math.round(x * 100)}% ${Math.round(y * 100)}%`;
 }
 
 /** One exported image file. */

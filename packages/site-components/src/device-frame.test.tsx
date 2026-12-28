@@ -1,9 +1,13 @@
 import { t } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
 import { heroImageFit } from "./catalogue/hero.js";
-import { siteLibrary } from "./catalogue/index.js";
 import { fieldsHiddenBy } from "./component-def.js";
-import { pageOf, renderComponent } from "./component-test-kit.test-helper.js";
+import {
+  definitionOf,
+  pageOf,
+  renderComponent,
+  testPicture,
+} from "./component-test-kit.test-helper.js";
 import { FOOTER_COLUMN } from "./hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
@@ -11,23 +15,14 @@ import type { RenderContext, ResolvedImage } from "./schema.js";
 // A frame round a screenshot (#1636): a browser window or a phone, on an Image and a Hero.
 // Features' rows are in `catalogue/features-rows.test.tsx`.
 
-const picture = (width: number, height: number, more: Partial<ResolvedImage> = {}) => ({
-  sources: [],
-  src: "shot.jpg",
-  fallback: { type: "image/jpeg" as const, srcset: `shot.jpg ${width}w` },
-  width,
-  height,
-  alt: "Our app",
-  ...more,
-});
 const showing = (image: ResolvedImage | null): RenderContext => ({
   ...EDITOR_RENDER_CONTEXT,
   image: () => image,
 });
 const image = { mediaId: "shot" };
-const wide = picture(1440, 900);
-const tall = picture(1280, 5000);
-const phone = picture(1170, 2532);
+const wide = testPicture(1440, 900);
+const tall = testPicture(1280, 5000);
+const phone = testPicture(1170, 2532);
 
 const html = (type: string, props: Record<string, unknown>, shown: ResolvedImage | null = wide) =>
   renderComponent(type, { image, ...props }, showing(shown));
@@ -39,15 +34,10 @@ const img = (type: string, props: Record<string, unknown>, shown?: ResolvedImage
   return found;
 };
 
-const definition = (type: string) => {
-  const def = siteLibrary.components[type];
-  if (def === undefined) throw new Error(`No ${type}`);
-  return def;
-};
 const hidden = (type: string, values: Record<string, unknown>, parent?: string) =>
   fieldsHiddenBy(
-    definition(type),
-    { ...definition(type).defaults, ...values },
+    definitionOf(type),
+    { ...definitionOf(type).defaults, ...values },
     {
       menuLinksToSections: false,
       ...(parent === undefined ? {} : { parent: { type: parent, values: {} } }),
@@ -63,7 +53,7 @@ describe("a browser window", () => {
 
     expect(bar?.querySelectorAll("span")).toHaveLength(3);
     expect(bar?.textContent).toBe("");
-    expect(figure?.querySelector("img")?.getAttribute("alt")).toBe("Our app");
+    expect(figure?.querySelector("img")?.getAttribute("alt")).toBe("Our shop");
     expect(img("Image", browser).getAttribute("style")).toBeNull();
   });
 
@@ -118,7 +108,7 @@ describe("where a framed image is cut", () => {
       ...tall,
       aspectRatio: "3 / 4",
       objectPosition: "50% 80%",
-      fromTop: (ratio: number) => {
+      cutPosition: (ratio: number) => {
         asked.push(ratio);
         return "50% 40%";
       },
@@ -143,13 +133,13 @@ describe("the Image element", () => {
       html("Image", { frame: "browser" }),
     );
 
-    const { shape } = definition("Image").fields;
+    const { shape } = definitionOf("Image").fields;
     expect(shape?.unavailable?.({ frame: "browser", ...shaped })).toBe(
       t("field.imageShape.unavailable"),
     );
     expect(shape?.unavailable?.({ frame: "none", ...shaped })).toBeUndefined();
     expect(shape?.unavailable?.({ ...shaped })).toBeUndefined();
-    expect(definition("Image").fields.frame?.unavailable).toBeUndefined();
+    expect(definitionOf("Image").fields.frame?.unavailable).toBeUndefined();
   });
 
   it("shows only the settings that do something with its frame", () => {

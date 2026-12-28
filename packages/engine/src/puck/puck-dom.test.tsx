@@ -30,13 +30,12 @@ import {
   ACTIONS_OVERLAY,
   CANVAS,
   CANVAS_EVEN_SECTIONS,
-  CANVAS_PICTURE_ROWS,
   CANVAS_ROOT,
   CANVAS_SHOWN_CARD,
-  CANVAS_TURNING_CARD,
   COMPONENT,
   COMPONENT_ATTRIBUTE,
   COMPONENT_DROP_ZONE,
+  canvasChild,
   componentSelector,
   DISABLED_ATTRIBUTE,
   DRAGGING,
@@ -497,9 +496,11 @@ describe("the canvas's cards that take turns (#1641)", () => {
     await settle(50);
 
     const turn = (n: number) =>
-      [...element.querySelectorAll(`.row > :nth-child(3n + ${n} of ${CANVAS_TURNING_CARD})`)].map(
-        (wrapper) => wrapper.querySelector(".card")?.textContent,
-      );
+      [
+        ...element.querySelectorAll(
+          `.row > :nth-child(3n + ${n} of ${canvasChild(TURNED_CARD_CLASS)})`,
+        ),
+      ].map((wrapper) => wrapper.querySelector(".card")?.textContent);
     // The unpublished card is told by its badge, in its wrapper beside the card: without that hook
     // (renamed, moved, or not drawn) the colours after it would shift, with nothing else to say so.
     const badges = [...element.querySelectorAll(`.row > * > .${UNPUBLISHED_BADGE_CLASS}`)];
@@ -510,15 +511,17 @@ describe("the canvas's cards that take turns (#1641)", () => {
     const turns = () => [turn(1), turn(2), turn(3)];
     expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
     // While "b" is dragged, dnd-kit keeps a copy of it beside it, which moves no other's colour.
-    const [held] = element.querySelectorAll(`.row > :nth-child(3n + 2 of ${CANVAS_TURNING_CARD})`);
+    const [held] = element.querySelectorAll(
+      `.row > :nth-child(3n + 2 of ${canvasChild(TURNED_CARD_CLASS)})`,
+    );
     const place = held?.cloneNode(true) as Element;
     place.setAttribute("data-dnd-placeholder", "");
     held?.after(place);
     expect(turns()).toEqual([["a", "d"], ["b"], ["c"]]);
     // Rows with a picture, and with a place for one, each counted by themselves (#1635).
     expect(
-      CANVAS_PICTURE_ROWS.map((row) =>
-        [...element.querySelectorAll(`.row > ${row}`)].map(
+      [PICTURE_ROW_CLASS, PICTURE_PLACE_CLASS].map((name) =>
+        [...element.querySelectorAll(`.row > ${canvasChild(name)}`)].map(
           (wrapper) => wrapper.querySelector(".card")?.textContent,
         ),
       ),

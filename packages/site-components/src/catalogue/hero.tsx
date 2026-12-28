@@ -521,7 +521,7 @@ const hero = defineSection({
     }
     const centred = layout === "centred";
     const widthPx = CONTENT_WIDTH_PX[values.contentWidth];
-    const frame = framesImage(values) ? drawnFrame(values.frame) : undefined;
+    const frame = drawnFrame(values.frame);
     const sizes = !centred
       ? // Its size in the row too, which this sets: `max-w-xl` caps it, nothing stretches it.
         imageSizes(() => BESIDE_PX, BESIDE_FROM_DESKTOP, undefined)
@@ -554,15 +554,8 @@ const hero = defineSection({
             {...shown}
             frame={frame}
             image={image}
-            // As wide as an image without one, and as narrow: a width that isn't a share of the
-            // row's would hold the row open on a phone.
-            className={
-              frame === "phone"
-                ? "shadow-lg"
-                : centred
-                  ? "w-full shadow-lg"
-                  : "w-full max-w-xl shadow-lg"
-            }
+            // A browser window beside the text is as wide as an image without one.
+            className={frame === "browser" && !centred ? "max-w-xl shadow-lg" : "shadow-lg"}
           />
         )}
         {centred ? null : copy}

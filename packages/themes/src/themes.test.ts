@@ -5,6 +5,7 @@ import {
   INVERSE_THEME,
   type Oklch,
   PAGE_PALETTE_CLASS,
+  PICTURE_PLACE_CLASS,
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
@@ -725,7 +726,7 @@ describe("themeCss (2.1)", () => {
   });
 
   it("gives each card taking a turn its row's colours, the canvas's cards only when asked (#1641)", () => {
-    const canvasCard = ":has(> .turning)";
+    const canvasCard = `:has(> .${TURNED_CARD_CLASS})`;
     const lines = (...each: string[]) => each.join("\n");
     const turn = (card: string, n: number, role: string) =>
       lines(
@@ -735,7 +736,7 @@ describe("themeCss (2.1)", () => {
         "  }",
       );
     const site = themeCss(DEFAULT_THEME);
-    const canvas = themeCss(DEFAULT_THEME, { turningCards: [canvasCard] });
+    const canvas = themeCss(DEFAULT_THEME, { canvasChild: (name) => `:has(> .${name})` });
     for (const [index, role] of CARD_TURN_COLORS.entries()) {
       expect(site).toContain(turn(`.${TURNED_CARD_CLASS}`, index + 1, role));
       // A rule of its own: a browser that can't read `:has()` keeps the site's.
@@ -756,12 +757,12 @@ describe("themeCss (2.1)", () => {
   });
 
   it("puts every other row's picture on the right, the canvas's rows only when asked (#1635)", () => {
-    const wrapper = ":has(> .a-row)";
+    const wrapper = (name: string) => `:has(> .${name})`;
     const right = (which: string, row: string) =>
       `  & > :nth-child(${which} of ${row}) {\n    --wf-picture-side: 1;\n  }`;
     const list = (css: string, name: string) => css.split(`@utility ${name} {`)[1]?.split("\n}")[0];
     const site = themeCss(DEFAULT_THEME);
-    const canvas = themeCss(DEFAULT_THEME, { pictureRows: [wrapper] });
+    const canvas = themeCss(DEFAULT_THEME, { canvasChild: wrapper });
     for (const [name, which] of [
       [PICTURE_ROWS_CLASS, "even"],
       [PICTURE_ROWS_RIGHT_CLASS, "odd"],
@@ -769,7 +770,7 @@ describe("themeCss (2.1)", () => {
       expect(list(site, name)).toBe(`\n${right(which, `.${PICTURE_ROW_CLASS}`)}`);
       // A rule of its own: a browser that can't read `:has()` keeps the site's.
       expect(list(canvas, name)).toBe(
-        `\n${right(which, `.${PICTURE_ROW_CLASS}`)}\n${right(which, wrapper)}`,
+        `\n${right(which, `.${PICTURE_ROW_CLASS}`)}\n${right(which, wrapper(PICTURE_ROW_CLASS))}\n${right(which, wrapper(PICTURE_PLACE_CLASS))}`,
       );
     }
   });

@@ -7,28 +7,26 @@ import {
 import { testNode } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { fieldsHiddenBy } from "../component-def.js";
-import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
+import {
+  definitionOf,
+  pageOf,
+  renderComponent,
+  testPicture,
+} from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { mediaUsedBy } from "../render-static.js";
-import type { RenderContext, ResolvedImage } from "../schema.js";
+import type { RenderContext } from "../schema.js";
 import { siteLibrary } from "./index.js";
 
 // The Features section's Rows layout (#1635): an image beside each feature's text. Which side each
 // is on is the stylesheet's to say (`pictureRowRules` in themes): `export/feature-rows.spec.ts` and
 // `app/feature-rows.spec.ts` measure it.
 
-const shot = (width: number, height: number): ResolvedImage => ({
-  sources: [],
-  src: "shot.jpg",
-  fallback: { type: "image/jpeg", srcset: `shot.jpg ${width}w` },
-  width,
-  height,
-  alt: "Our shop",
-});
 /** Draws every image but `gone`, which has been deleted from Media. */
 const site: RenderContext = {
   ...EDITOR_RENDER_CONTEXT,
-  image: (id) => (id === "gone" ? null : id === "tall" ? shot(1280, 5000) : shot(1440, 900)),
+  image: (id) =>
+    id === "gone" ? null : id === "tall" ? testPicture(1280, 5000) : testPicture(1440, 900),
 };
 const canvas: RenderContext = { ...site, emptyImage: () => "No image yet" };
 
@@ -45,12 +43,6 @@ const drawn = (props: Record<string, unknown> = {}, context = site) =>
   pageOf(renderComponent("Features", { variant: "rows", items: three, ...props }, context));
 const sizesOf = (props: Record<string, unknown> = {}) =>
   [...drawn(props).querySelectorAll("img")].map((each) => each.getAttribute("sizes"));
-
-const definition = (type: string) => {
-  const def = siteLibrary.components[type];
-  if (def === undefined) throw new Error(`No ${type}`);
-  return def;
-};
 
 describe("Features in rows (#1635)", () => {
   it("has each title, then its text, then its image, in the page's order", () => {
@@ -74,6 +66,8 @@ describe("Features in rows (#1635)", () => {
       expect(item?.className).toBe("site-feature");
       expect(item?.querySelector("svg")).not.toBeNull();
       expect(item?.querySelector("img")).toBeNull();
+      // At Full, its lines stop at Wide's width.
+      expect(item?.querySelector("h3")?.parentElement?.className.split(" ")).toContain("max-w-6xl");
     }
   });
 
@@ -125,7 +119,7 @@ describe("Features in rows (#1635)", () => {
       expect(lifted, frame).toHaveLength(1);
       expect(lifted[0]?.textContent).toBe("");
     }
-    const { hover } = definition("Features").fields;
+    const { hover } = definitionOf("Features").fields;
     const offered = (variant: string) =>
       hover?.kind === "select" ? hover.offered?.({ variant }) : [];
     expect(offered("rows")).not.toContain("underline");
@@ -137,7 +131,7 @@ describe("Features in rows (#1635)", () => {
 describe("the settings Rows has", () => {
   it("shows Frame and First image on the right in Rows only, and Card height in Cards", () => {
     const shown = (variant: string) => {
-      const off = fieldsHiddenBy(definition("Features"), { variant });
+      const off = fieldsHiddenBy(definitionOf("Features"), { variant });
       return ["frame", "firstImageRight", "cardHeight"].filter((name) => !off.has(name));
     };
     expect(shown("rows")).toEqual(["frame", "firstImageRight"]);
@@ -149,7 +143,7 @@ describe("the settings Rows has", () => {
   it("shows a feature's Image in Rows only, and leaves a kept one out of the other layouts", () => {
     const hides = (variant: string) =>
       fieldsHiddenBy(
-        definition("Feature"),
+        definitionOf("Feature"),
         {},
         { menuLinksToSections: false, parent: { type: "Features", values: { variant } } },
       ).has("image");

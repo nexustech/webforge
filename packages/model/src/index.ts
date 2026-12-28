@@ -199,6 +199,7 @@ export {
   croppedArea,
   decodableImage,
   exportedFit,
+  focalInCrop,
   heightAtWidth,
   MAX_EXPORTED_IMAGE_HEIGHT,
   pngOrientation,

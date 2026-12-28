@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test";
-import type { NodeDoc } from "@webforge/model";
+import { type NodeDoc, PICTURE_PLACE_CLASS } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
+import { slugOf } from "./slug.js";
 
 // Features in rows (#1635), for the app's canvas and the exported site alike: sections whose images
 // take turns on either side of the text, and where each row's image is drawn.
@@ -8,23 +9,23 @@ import { testNode } from "@webforge/model/testing";
 /** Each feature of a section: whether it has an image. */
 type Images = readonly boolean[];
 
-/** A Features section in rows, titled to find it by. */
+/** A Features section in rows, titled to find it by, its images the Media picture `shop`. */
 export const rowsSection = (
   title: string,
   images: Images,
   props: Readonly<Record<string, unknown>> = {},
 ): NodeDoc =>
-  testNode("Features", `rows-${title.replace(/\W+/g, "-").toLowerCase()}`, {
+  testNode("Features", `rows-${slugOf(title)}`, {
     variant: "rows",
     contentWidth: "wide",
     title,
     text: "<p>What we do.</p>",
     items: images.map((has, index) =>
-      testNode("Feature", `${title.replace(/\W+/g, "-").toLowerCase()}-${index}`, {
+      testNode("Feature", `${slugOf(title)}-${index}`, {
         icon: "clock",
         title: `Geschwindigkeitsbegrenzung ${index + 1}`,
         text: "<p>Baked before dawn from flour milled down the road, and sold by noon.</p>",
-        ...(has ? { image: { mediaId: "photo", alt: `Photo ${index + 1}` } } : {}),
+        ...(has ? { image: { mediaId: "shop", alt: `Photo ${index + 1}` } } : {}),
       }),
     ),
     ...props,
@@ -38,7 +39,7 @@ type Rows = { readonly sides: Side[]; readonly faults: string[] };
 
 /** Each section's rows in `root` (a page, or the canvas's frame), by its title. */
 export function featureRows(root: { locator(selector: string): Locator }) {
-  return root.locator("body").evaluate((body) => {
+  return root.locator("body").evaluate((body, placeClass) => {
     const sections: Record<string, Rows> = {};
     for (const row of body.querySelectorAll<HTMLElement>(".site-feature")) {
       const section = row.closest("section");
@@ -48,7 +49,7 @@ export function featureRows(root: { locator(selector: string): Locator }) {
       const title = row.querySelector("h2, h3");
       const words = title?.parentElement?.getBoundingClientRect();
       // The image, or the place the canvas shows for one.
-      const place = row.classList.contains("wf-picture-place") ? row.lastElementChild : null;
+      const place = row.classList.contains(placeClass) ? row.lastElementChild : null;
       const picture = (row.querySelector("img") ?? place)?.getBoundingClientRect();
       if (words === undefined || title === null) throw new Error(`${named}: a row without a title`);
       const across = row.getBoundingClientRect();
@@ -73,5 +74,5 @@ export function featureRows(root: { locator(selector: string): Locator }) {
       rows.sides.push(side ?? "none");
     }
     return sections;
-  });
+  }, PICTURE_PLACE_CLASS);
 }

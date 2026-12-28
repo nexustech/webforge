@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { blackPng, sampleSite } from "@webforge/test-utils";
+import { slugOf } from "../../slug.js";
 import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
 
 /** What a plan of the page includes: a list with a list in it, and a numbered one with one too. */
@@ -42,7 +43,7 @@ const pricing = (
   props: Readonly<Record<string, unknown>>,
   items: readonly NodeDoc[],
 ): NodeDoc =>
-  testNode("Pricing", `pricing-${title.replace(/\W+/g, "-").toLowerCase()}`, {
+  testNode("Pricing", `pricing-${slugOf(title)}`, {
     variant: "cards",
     contentWidth: "wide",
     text: "<p>What it costs.</p>",

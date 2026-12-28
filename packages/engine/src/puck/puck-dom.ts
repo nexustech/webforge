@@ -9,13 +9,7 @@
  * `@webforge/engine/puck-dom` (A20).
  */
 
-import {
-  HIDDEN_ATTRIBUTE,
-  PICTURE_PLACE_CLASS,
-  PICTURE_ROW_CLASS,
-  TURNED_CARD_CLASS,
-  UNPUBLISHED_BADGE_CLASS,
-} from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
 export { drawnHintBox } from "./canvas-hint.js";
@@ -67,24 +61,15 @@ const DND_PLACEHOLDER = "[data-dnd-placeholder]";
 const SEEN = `:not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
 
 /**
- * A child of a row on the canvas that holds a card taking its turn of the theme's colours (#1641),
- * for the canvas's CSS (`themeCss`'s `turningCards`): Puck's wrapper of one that a visitor would
- * see, so a card set to *Don't Publish* leaves the colours after it as the export has them. It's
+ * A child of a row on the canvas that holds an element with `className`, for the canvas's CSS
+ * (`themeCss`'s `canvasChild`), which counts such children to have them take turns: cards in the
+ * theme's colours (#1641), rows with a picture (#1635). It's Puck's wrapper of one that a visitor
+ * would see, so one set to *Don't Publish* leaves those after it as the export has them. That's
  * told by its badge, which is in the wrapper of any card, as {@link HIDDEN_ATTRIBUTE} is only on one
  * whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
- * being dragged: so while it's held, that card and the rest have the colours they'd drop in.
+ * being dragged: so while it's held, that card and the rest are as they'd drop.
  */
-export const CANVAS_TURNING_CARD = `:has(> .${TURNED_CARD_CLASS})${SEEN}`;
-
-/**
- * A child of a list on the canvas that holds a row with a picture (#1635), for the canvas's CSS
- * (`themeCss`'s `pictureRows`): Puck's wrapper of one that a visitor would see, told as {@link
- * CANVAS_TURNING_CARD} tells it. The rows with a place for a picture, shown while none has one, are
- * counted among themselves.
- */
-export const CANVAS_PICTURE_ROWS = [PICTURE_ROW_CLASS, PICTURE_PLACE_CLASS].map(
-  (row) => `:has(> .${row})${SEEN}`,
-);
+export const canvasChild = (className: string) => `:has(> .${className})${SEEN}`;
 
 /** Any component's wrapper on the canvas. */
 export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;
@@ -92,7 +77,7 @@ export const COMPONENT = `[${COMPONENT_ATTRIBUTE}]`;
 /**
  * A child of a row on the canvas that a visitor would see (#1589), for the canvas's CSS
  * (`themeCss`'s `shownCards`): Puck's wrapper of a card, unless it's unpublished or dnd-kit's
- * placeholder, each told as {@link CANVAS_TURNING_CARD} tells it. So a single published plan is as
+ * placeholder, each told as {@link canvasChild} tells it. So a single published plan is as
  * wide as its section on the canvas, as on the site, with an unpublished one beside it.
  */
 export const CANVAS_SHOWN_CARD = `${COMPONENT}${SEEN}`;

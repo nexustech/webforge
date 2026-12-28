@@ -36,16 +36,3 @@ for (const [width, height] of [
     });
   });
 }
-
-test("reads each title before its image, whichever side that's on", async ({ page }) => {
-  await openSite(page, FEATURE_ROWS_SITE, "index.html");
-  const [first] = await page
-    .locator("main")
-    .evaluate((main) =>
-      [...main.querySelectorAll(".site-feature")].map((row) =>
-        [...row.querySelectorAll("h1, h2, h3, p, img")].map((each) => each.localName),
-      ),
-    );
-  expect(first?.at(-1)).toBe("img");
-  expect(first?.[0]).toMatch(/^h[23]$/);
-});

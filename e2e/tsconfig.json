@@ -17,6 +17,7 @@
     "cdp-app.ts",
     "no-motion.ts",
     "processes.ts",
+    "slug.ts",
     "stall-watch.reporter.ts",
     "windows-shell.ts",
     "workflow-commands.ts",

@@ -25,8 +25,11 @@ export const FRAME_FIELD = {
 export const drawnFrame = (value: unknown): DrawnFrame | undefined =>
   value === "browser" || value === "phone" ? value : undefined;
 
-/** A phone's screen, its width ÷ its height, as recent phones' are. */
-const PHONE_RATIO = 9 / 19.5;
+/** A shape, its width to its height. */
+type Shape = readonly [across: number, down: number];
+/** A phone's screen, as recent phones' are. */
+const PHONE_SHAPE: Shape = [9, 19.5];
+const PHONE_RATIO = PHONE_SHAPE[0] / PHONE_SHAPE[1];
 /** How wide the phone's screen is at most, in pixels: `max-w-70` less its edge on each side. */
 const PHONE_SCREEN_PX = 260;
 
@@ -39,14 +42,14 @@ export const FRAME_CORNERS: Readonly<Record<DrawnFrame, string>> = {
 };
 
 /**
- * `image` cut to `ratio`: at its focal point, or from its top without one, where a screenshot
+ * `image` cut to a shape: at its focal point, or from its top without one, where a screenshot
  * says what it is. The shape is on the picture itself, as a crop's is, so its classes are the same
  * whatever the image, and the canvas has them before one is chosen.
  */
-const cutTo = (image: ResolvedImage, ratio: number, shape: string): ResolvedImage => ({
+const cutTo = (image: ResolvedImage, [across, down]: Shape): ResolvedImage => ({
   ...image,
-  aspectRatio: shape,
-  objectPosition: image.fromTop?.(ratio) ?? image.objectPosition ?? "50% 0%",
+  aspectRatio: `${across} / ${down}`,
+  objectPosition: image.cutPosition?.(across / down) ?? image.objectPosition ?? "50% 0%",
 });
 
 /**
@@ -77,7 +80,7 @@ export function FramedPicture({
       >
         <Picture
           {...picture}
-          image={cutTo(image, PHONE_RATIO, "9 / 19.5")}
+          image={cutTo(image, PHONE_SHAPE)}
           // Cut to a tall screen, an image shows wider than it, to cover its height.
           sizes={`${widen(PHONE_SCREEN_PX, Math.max(1, ratio / PHONE_RATIO))}px`}
           spansWindow={false}
@@ -88,7 +91,7 @@ export function FramedPicture({
   }
   return (
     <div
-      className={`overflow-hidden border border-base-content/25 bg-base-300 text-base-content ${corners}`}
+      className={`w-full overflow-hidden border border-base-content/25 bg-base-300 text-base-content ${corners}`}
     >
       <div
         aria-hidden="true"
@@ -100,7 +103,7 @@ export function FramedPicture({
       </div>
       <Picture
         {...picture}
-        image={ratio < 1 ? cutTo(image, 1, "1 / 1") : image}
+        image={ratio < 1 ? cutTo(image, [1, 1]) : image}
         sizes={sizes}
         className="h-auto w-full"
       />

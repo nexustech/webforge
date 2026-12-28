@@ -1,9 +1,8 @@
 import type { Page } from "@playwright/test";
-import type { MediaId } from "@webforge/model";
-import { blackPng } from "@webforge/test-utils";
 import { featureRows, rowsSection } from "../feature-rows.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
+import { addShopPicture } from "./shop-front.js";
 import { expect, type SiteFile, test } from "./test.js";
 
 // Features in rows on the canvas (#1635), where each row is inside Puck's wrapper: the images take
@@ -14,27 +13,7 @@ import { expect, type SiteFile, test } from "./test.js";
 const rows = (images: readonly boolean[]): SiteFile => ({
   name: "Rows",
   build: (site, store) => {
-    const id = "photo" as MediaId;
-    const size = { width: 1440, height: 900 };
-    const { hash } = store.putAsset({
-      mediaId: id,
-      data: blackPng(size.width, size.height),
-      mime: "image/png",
-      originalName: "Shop front.png",
-      ...size,
-    });
-    site.media = {
-      [id]: {
-        id,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.png",
-        kind: "image",
-        mimeType: "image/png",
-        alt: "Our shop front",
-        ...size,
-      },
-    };
+    addShopPicture(site, store);
     const home = site.pages[site.homePageId];
     if (home === undefined) throw new Error("no home page");
     home.doc.content = [rowsSection("What we do", images)];

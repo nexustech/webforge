@@ -54,6 +54,19 @@ export function croppedArea(
   };
 }
 
+/** Where `focal` is inside `crop`, as fractions of the crop; its nearest edge when it's outside. */
+export function focalInCrop(
+  focal: { readonly x: number; readonly y: number },
+  crop: ImageCrop,
+): { x: number; y: number } {
+  const inside = (point: number, start: number, size: number) =>
+    Math.min(Math.max((point - start) / size, 0), 1);
+  return {
+    x: inside(focal.x, crop.x, crop.width),
+    y: inside(focal.y, crop.y, crop.height),
+  };
+}
+
 /** How high an image of `size` is made `width` pixels wide: at least 1, however thin a line it is. */
 export const heightAtWidth = (size: Size, width: number): number =>
   Math.max(1, Math.round((size.height * width) / size.width));

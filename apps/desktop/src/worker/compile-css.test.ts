@@ -1,15 +1,15 @@
 import {
   CANVAS_EMPTY_TEXT,
   CANVAS_EVEN_SECTIONS,
-  CANVAS_PICTURE_ROWS,
   CANVAS_SHOWN_CARD,
-  CANVAS_TURNING_CARD,
+  canvasChild,
 } from "@webforge/engine/puck-dom";
 import {
   CARD_TURNS_CLASS,
   DEFAULT_THEME,
   escapeRegExp,
   ONE_PLAN_CLASS,
+  PICTURE_PLACE_CLASS,
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
@@ -139,12 +139,17 @@ describe("compileCss", () => {
         PICTURE_ROWS_RIGHT_CLASS,
       ]);
       // Without its spaces, which Tailwind writes its own way.
-      expect(css).toContain(`:nth-child(3n+1of${CANVAS_TURNING_CARD.replace(/\s/g, "")})`);
+      expect(css).toContain(
+        `:nth-child(3n+1of${canvasChild(TURNED_CARD_CLASS).replace(/\s/g, "")})`,
+      );
       expect(css).toContain(`:nth-child(3n+1of.${TURNED_CARD_CLASS})`);
       expect(css).toContain(`:nth-last-child(1of${CANVAS_SHOWN_CARD.replace(/\s/g, "")})`);
       expect(css).toContain(CANVAS_EMPTY_TEXT.replace(/\s/g, ""));
-      expect(CANVAS_PICTURE_ROWS).toHaveLength(2);
-      for (const row of [`.${PICTURE_ROW_CLASS}`, ...CANVAS_PICTURE_ROWS]) {
+      for (const row of [
+        `.${PICTURE_ROW_CLASS}`,
+        canvasChild(PICTURE_ROW_CLASS),
+        canvasChild(PICTURE_PLACE_CLASS),
+      ]) {
         const selector = row.replace(/\s/g, "");
         // Tailwind writes `even` as `2n`.
         expect(css).toMatch(new RegExp(`nth-child\\((2n|even)of${escapeRegExp(selector)}\\)`));

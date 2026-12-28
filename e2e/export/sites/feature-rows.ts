@@ -16,7 +16,7 @@ export const FEATURE_ROWS_SITE: FixtureSite = {
     const pages = await exportThroughPipeline(
       {
         ...sample,
-        media: [{ id: "photo", name: "photo", mimeType: "image/png", data: blackPng(1440, 900) }],
+        media: [{ id: "shop", name: "shop", mimeType: "image/png", data: blackPng(1440, 900) }],
         documents: [],
         pages: [
           {

@@ -11,7 +11,7 @@ import { useBox } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { type DrawnFrame, drawnFrame, FRAME_FIELD, FramedPicture } from "../device-frame.js";
+import { type DrawnFrame, FRAME_FIELD, FramedPicture } from "../device-frame.js";
 import {
   contentWidthClass,
   defineSection,
@@ -31,7 +31,7 @@ import {
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { createFactsContext, createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
-import { imageSizes } from "./column-layouts.js";
+import { BESIDE_FROM_TABLET, imageSizes } from "./column-layouts.js";
 
 const FEATURES_LAYOUTS = ["cards", "centred", "list", "rows"] as const;
 type FeaturesLayout = (typeof FEATURES_LAYOUTS)[number];
@@ -68,8 +68,6 @@ const [RowsFrame, useRowsFrame] = createFactsContext<{ readonly frame: DrawnFram
 const ROW_CLASSES = "grid items-center gap-8 md:grid-cols-2 md:gap-12";
 /** The image's side: the left, unless the list's own rule says this row's is on the right. */
 const ROW_IMAGE_CLASSES = "order-first md:order-[var(--wf-picture-side,-1)]";
-/** Half the row from a tablet's width, all of it on a phone. */
-const HALF_FROM_TABLET = { $responsive: { desktop: "equal", mobile: "stacked" } } as const;
 /** The highest an image is without a frame, so a tall one isn't a whole window. */
 const ROW_IMAGE_PX = 512;
 
@@ -146,7 +144,7 @@ const features = defineSection({
     const layout = gridClass(values.variant, values.cardHeight);
     const items =
       values.variant === "rows" ? (
-        <RowsFrame facts={{ frame: drawnFrame(values.frame) ?? "none" }}>
+        <RowsFrame facts={{ frame: values.frame }}>
           <Items
             className={`${layout} ${values.firstImageRight ? PICTURE_ROWS_RIGHT_CLASS : PICTURE_ROWS_CLASS}${
               // For the places the canvas shows, until a row has an image: see `FeatureRow`.
@@ -188,7 +186,7 @@ function RowImage({ image, alt }: { readonly image: ResolvedImage; readonly alt:
         frame={frame}
         image={image}
         alt={alt}
-        sizes={imageSizes(() => undefined, HALF_FROM_TABLET, sectionPx)}
+        sizes={imageSizes(() => undefined, BESIDE_FROM_TABLET, sectionPx)}
         className={`mx-auto${hover}`}
       />
     );
@@ -201,7 +199,7 @@ function RowImage({ image, alt }: { readonly image: ResolvedImage; readonly alt:
       <Picture
         image={image}
         alt={alt}
-        sizes={imageSizes(() => widest, HALF_FROM_TABLET, sectionPx)}
+        sizes={imageSizes(() => widest, BESIDE_FROM_TABLET, sectionPx)}
         className={`h-auto w-full rounded-box${hover}`}
       />
     </div>
@@ -223,7 +221,8 @@ function FeatureRow({
   context,
 }: Omit<FeatureViewProps, "icon"> & { readonly symbol: ReactNode }) {
   const words = (
-    <div className="min-w-0 wrap-break-word">
+    // Across a row at Full, no wider than Wide's: longer lines are hard to read.
+    <div className={`min-w-0 ${contentWidthClass("wide")} wrap-break-word`}>
       <SectionTitle size="small">{title}</SectionTitle>
       <BodyText className="mt-2">{text}</BodyText>
     </div>
