@@ -326,7 +326,7 @@ export const canvas = {
   // Under it, once most of the longest text there may be is used; its formatting counts.
   "editPanel.richText.used":
     "{percent}% of the room for this text is used, counting its formatting.",
-  "editPanel.richText.full": "Too long: nothing was added. Shorten this text first, or add less.",
+  "editPanel.richText.full": "Too long: that change wasn't made. Take out more text, or add less.",
   // The Advanced tab (Advanced mode, F-ED-11): technical words are fine here, clearly labelled.
   "editPanel.advanced": "Advanced",
   // Advanced mode's CSS tab (3.14): the selected item as the export writes it, read only.
