@@ -59,6 +59,26 @@ describe("Select's choice cut short (#1781, #2000)", () => {
     expect(drawn().getAttribute("data-tooltip-text")).toBeNull();
   });
 
+  it("says what it's for in its tooltip, and a cut choice under that", async () => {
+    laidOut(120);
+    const user = userEvent.setup();
+    for (const [value, tip, marked] of [
+      ["inverse", "Colours", "Colours"],
+      ["page", "Colours Page colours", "Page colours"],
+    ] as const) {
+      render(
+        <TooltipProvider delayDuration={0}>
+          <Select tooltip="Colours" options={COLOURS} value={value} onChange={() => undefined} />
+        </TooltipProvider>,
+      );
+      await user.hover(screen.getByRole("combobox"));
+      expect((await screen.findByRole("tooltip")).textContent).toBe(tip);
+      // What the checks for cut text read.
+      expect(screen.getByRole("combobox").getAttribute("data-tooltip-text")).toBe(marked);
+      cleanup();
+    }
+  });
+
   it("measures the first choice, which the select shows, when the value matches none", () => {
     // An unset Size shows "Same as theme", its first option, not an empty choice.
     laidOut(120);

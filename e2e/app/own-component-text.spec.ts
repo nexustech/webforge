@@ -12,10 +12,12 @@ import { expect, test } from "./test.js";
 // A rich text field of a site's own component, edited in the Edit panel (#2853): the canvas has
 // its finished HTML, with no text to click into.
 
+// Padded, as a section is: with none, a card is so short that the + on the selected one's bottom edge
+// covers the middle of the next one's heading, where `choose` clicks, in all but a large window.
 const CARD = storedOwn(
   "pricecard0000000",
   "Price card",
-  "return <div><h2>{title}</h2><RichText value={blurb} /></div>;",
+  'return <div className="p-24"><h2>{title}</h2><RichText value={blurb} /></div>;',
 );
 
 test.use({

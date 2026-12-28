@@ -49,7 +49,8 @@ import { type EditableList, editableList, listItems } from "./list-edit.js";
 
 /**
  * The Edit panel's spec for a field (R11): its kind with everything its renderer needs, or undefined
- * for fields edited elsewhere, as slots are, by dragging elements in. Lists, and slots of one type, are drawn as lists by {@link listField} (see editableList).
+ * for fields edited elsewhere, as slots are, by dragging elements in. Lists, and slots of one type,
+ * are drawn as lists by {@link listField} (see editableList).
  */
 export function specOf(field: FieldDef): FieldSpec | undefined {
   const { label } = field;

@@ -16,7 +16,8 @@ const BREAD =
   "<p>Baked here every morning, with flour from <strong>the mill</strong> down the road.</p>" +
   "<ul><li><p>Sourdough</p></li><li><p>Rye, with <em>caraway</em></p></li></ul>" +
   '<p>Ask for <span class="bg-primary/20">today’s loaf</span>, or ' +
-  '<a href="mailto:rosa@example.com">order <span class="text-secondary">ahead</span></a>.</p>';
+  '<a href="mailto:rosa@example.com">order <span class="bg-primary/20"><span class="text-primary">ahead</span></span></a>.</p>' +
+  '<ol><li><p>Choose a loaf</p></li></ol><p style="text-align: center;"><u>Closed on Mondays</u></p>';
 
 /** One field as the Edit panel draws it, its label above it, `width` wide, that can be typed in. */
 function Shown({
@@ -69,7 +70,7 @@ export const Filled: Story = {};
 /** No text yet: a box three lines tall. */
 export const Empty: Story = { args: { text: undefined } };
 
-/** The caret in the coloured link: its colour and link shown in the bar. */
+/** The caret in the coloured link: both menus say Brand, each with its icon; its link is shown. */
 export const InALink: Story = {
   play: async ({ canvasElement }) => {
     const target = await within(canvasElement).findByText("ahead");

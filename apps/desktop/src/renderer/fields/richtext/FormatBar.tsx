@@ -12,7 +12,9 @@ import {
   AlignCenterIcon,
   AlignLeftIcon,
   AlignRightIcon,
+  BaselineIcon,
   BoldIcon,
+  HighlighterIcon,
   ItalicIcon,
   LinkIcon,
   ListIcon,
@@ -95,24 +97,34 @@ function Toggles({
   );
 }
 
-/** A theme role's colour for the selected text, as `name`'s mark, or none (ST-3). */
+/**
+ * A theme role's colour for the selected text, as `name`'s mark, or none (ST-3). Its icon tells it
+ * from the other one once both are set, as both can say "Brand".
+ */
 function RoleSelect({ name, editor, state, off }: BarProps & { readonly name: TextMarkName }) {
-  const words = name === "themeHighlight" ? "highlight" : "color";
+  const [words, Icon] =
+    name === "themeHighlight"
+      ? (["highlight", HighlighterIcon] as const)
+      : (["color", BaselineIcon] as const);
   return (
-    <Select
-      aria-label={t(`canvas.richText.${words}`)}
-      disabled={off !== undefined}
-      className="w-auto min-w-32 flex-1"
-      options={[
-        { value: "", label: t(`canvas.richText.${words}.none`) },
-        ...(editor?.offeredRoles[name] ?? []).map((role) => ({
-          value: role,
-          label: t(`canvas.richText.role.${role}`),
-        })),
-      ]}
-      value={state?.roles[name] ?? ""}
-      onChange={(event) => editor?.setRole(name, event.target.value as TextMarkRole | "")}
-    />
+    <span className="flex min-w-36 flex-1 items-center gap-1">
+      <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+      <Select
+        aria-label={t(`canvas.richText.${words}`)}
+        tooltip={t(`canvas.richText.${words}`)}
+        disabled={off !== undefined}
+        className="w-auto min-w-0 flex-1"
+        options={[
+          { value: "", label: t(`canvas.richText.${words}.none`) },
+          ...(editor?.offeredRoles[name] ?? []).map((role) => ({
+            value: role,
+            label: t(`canvas.richText.role.${role}`),
+          })),
+        ]}
+        value={state?.roles[name] ?? ""}
+        onChange={(event) => editor?.setRole(name, event.target.value as TextMarkRole | "")}
+      />
+    </span>
   );
 }
 

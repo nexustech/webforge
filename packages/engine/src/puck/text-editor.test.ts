@@ -110,6 +110,46 @@ describe("createTextEditor (#2853)", () => {
     expect(tiptap.getHTML()).toBe("<p>Tue  9–5</p>");
   });
 
+  it.each([
+    ["Fish &amp; chips", "<p>Fish &amp; chips</p>"],
+    ["Was <s>£4</s> <code>now</code> £3", "<p>Was £4 now £3</p>"],
+    ["2 &lt; 3", "<p>2 &lt; 3</p>"],
+  ])("puts %s back as it opened it, never as its codes or tags", (stored, written) => {
+    const { editor, sent, tiptap } = editing(stored);
+    expect(tiptap.getHTML()).toBe(written);
+    tiptap.commands.insertContentAt(1, "a");
+    // An Undo of it.
+    editor.setText(stored);
+    expect(tiptap.getHTML()).toBe(written);
+    tiptap.commands.insertContentAt(1, "b");
+    expect(sent.at(-1)).toBe(written.replace("<p>", "<p>b"));
+  });
+
+  it.each([
+    [
+      "a list",
+      "<ul>\n    <li>Rye</li>\n    <li>\n        <p>Oat</p>\n    </li>\n</ul>\n",
+      "<ul><li><p>Rye</p></li><li><p>Oat</p></li></ul>",
+    ],
+    ["two paragraphs", "\n<p>Rye</p>\n\n<p>Oat</p>\n", "<p>Rye</p><p>Oat</p>"],
+  ])("adds nothing blank to %s laid out on indented lines", (_what, stored, written) => {
+    const { editor, tiptap } = editing(stored);
+    expect(tiptap.getHTML()).toBe(written);
+    editor.setText("<p>Other</p>");
+    editor.setText(stored);
+    expect(tiptap.getHTML()).toBe(written);
+  });
+
+  it("keeps the spaces between words, and makes no line break of a line's end in the HTML", () => {
+    const { tiptap } = editing(
+      "<p><b>Our</b>  <i>rye</i>\n<u>bread</u></p><p> </p><p>Baked\ndaily</p>",
+    );
+    expect(tiptap.state.doc.textBetween(0, tiptap.state.doc.content.size, "|")).toBe(
+      "Our  rye\nbread| |Baked\ndaily",
+    );
+    expect(tiptap.getHTML()).not.toContain("<br");
+  });
+
   it("leaves the text alone when it's given back what it sent", () => {
     const { editor, sent, tiptap } = editing("<p>Bread</p>");
     tiptap.commands.insertContentAt(6, "s");

@@ -3,7 +3,14 @@ import type { TextEditor } from "@webforge/engine";
 import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
-import { type FocusEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type FocusEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { RichTextFieldChange } from "../../editor/link-change.js";
 import { createTextLinkRequests, TextLinkDialog, type TextLinkRequest } from "../../links/index.js";
 import type { FieldRendererContext } from "../field-context.js";
@@ -119,6 +126,15 @@ export function RichTextField({
     [editor, id, labelId, description, invalid, disabled],
   );
 
+  // The label is for the box, but a click on one reaches a form's own controls only.
+  useEffect(() => {
+    if (disabled) return undefined;
+    const label = document.getElementById(labelId);
+    const focus = () => document.getElementById(id)?.focus();
+    label?.addEventListener("click", focus);
+    return () => label?.removeEventListener("click", focus);
+  }, [id, labelId, disabled]);
+
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     if (request !== null || event.currentTarget.contains(event.relatedTarget)) return;
     onCommit();
@@ -157,8 +173,9 @@ export function RichTextField({
 const noChanges = () => () => undefined;
 
 /**
- * The editable box: a text box's look, with what its formatting needs. A highlight and a text colour show that they're there in the editor's own colours, as a theme's may
- * not be readable on the panel; the canvas shows the real ones.
+ * The editable box: a text box's look, with what its formatting needs. A highlight and a text
+ * colour show that they're there in the editor's own colours, as a theme's may not be readable on
+ * the panel; the canvas shows the real ones.
  */
 const BOX = cn(
   editableBoxClass,

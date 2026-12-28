@@ -178,6 +178,32 @@ describe("RichTextField (#2853)", () => {
     }
   });
 
+  it("tells its two colour menus apart by their tooltips, both on one colour", async () => {
+    const { select, user } = shown("<p>Our bread</p>");
+    select(5, 10);
+    for (const name of ["Highlight", "Text colour"]) {
+      const menu = screen.getByRole<HTMLSelectElement>("combobox", { name });
+      await user.selectOptions(menu, "Brand");
+      expect(menu.selectedOptions[0]?.textContent).toBe("Brand");
+      // Off it and back: choosing left the pointer there.
+      await user.unhover(menu);
+      await user.hover(menu);
+      expect((await screen.findByRole("tooltip")).textContent).toBe(name);
+      await user.unhover(menu);
+      await user.keyboard("{Escape}");
+    }
+  });
+
+  it("puts the caret in the box as its label is clicked, but not while it's off", async () => {
+    const { box, user } = shown("<p>Bread</p>");
+    await user.click(screen.getByText("Description"));
+    expect(document.activeElement).toBe(box);
+    cleanup();
+    const off = shown("<p>Bread</p>", true);
+    await off.user.click(screen.getByText("Description"));
+    expect(document.activeElement).not.toBe(off.box);
+  });
+
   it("says how much of its room is used once most is, and that a longer text was refused", async () => {
     const { box, changes } = shown("<p>Bread</p>");
     const note = () => screen.getByRole("status").textContent;
