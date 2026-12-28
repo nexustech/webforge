@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { mediaIdSchema, pageIdSchema } from "./ids.js";
+import { type MediaId, mediaIdSchema, pageIdSchema } from "./ids.js";
 import { phoneNumberSchema, webUrlSchema } from "./link.js";
 import { sameJson } from "./same-json.js";
 import { isDeviceName } from "./site-path.js";
@@ -359,6 +359,29 @@ export const siteSettingsSchema = z.strictObject({
 
 /** See {@link siteSettingsSchema}. */
 export type SiteSettings = z.infer<typeof siteSettingsSchema>;
+
+/** A picture Site Settings hold: what the site uses it as, and which one in Media it is. */
+type SettingsPicture = {
+  readonly use: "logo" | "logoOnDark" | "icon" | "shareImage";
+  readonly mediaId: MediaId;
+};
+
+/**
+ * The pictures `settings` hold, each with its use (#2948): the one list of them, for whatever asks
+ * whether a file is used. Site Settings' only: a page's own share image, a post's picture and the
+ * files the menu links to (`menuFileLinks`) are used outside the elements too, and are
+ * counted apart. A new field that holds a picture is added here; the tests find it in
+ * {@link siteSettingsSchema} and fail until it is.
+ */
+export function settingsPictures({ general, social }: SiteSettings): readonly SettingsPicture[] {
+  const pictures = [
+    { use: "logo", mediaId: general.logo },
+    { use: "logoOnDark", mediaId: general.logoOnDark },
+    { use: "icon", mediaId: general.icon },
+    { use: "shareImage", mediaId: social.shareImage },
+  ] as const;
+  return pictures.flatMap(({ use, mediaId }) => (mediaId === undefined ? [] : [{ use, mediaId }]));
+}
 
 /**
  * Settings of a new site: everything optional left empty, search engines allowed, and AI tools
