@@ -30,17 +30,19 @@ export async function sizeWindow(
 ): Promise<{ width: number; height: number }> {
   await zoomInterface(page, zoom);
   const css = { width: Math.floor(width / zoom), height: Math.floor(height / zoom) };
+  // The page's own window: a site with its own components has a hidden one too, which can be the
+  // app's first (#2853).
+  const main = await app.browserWindow(page);
   // Why the window is short, when its screen holds it so: as last read.
   let held: string | undefined;
   try {
     await expect(async () => {
       held = undefined;
-      await app.evaluate(
-        ({ BrowserWindow }, size) => {
-          const main = BrowserWindow.getAllWindows()[0];
-          main?.unmaximize();
-          main?.setMinimumSize(600, 400);
-          main?.setContentSize(size.width, size.height);
+      await main.evaluate(
+        (window, size) => {
+          window.unmaximize();
+          window.setMinimumSize(600, 400);
+          window.setContentSize(size.width, size.height);
         },
         { width, height },
       );
@@ -49,23 +51,18 @@ export async function sizeWindow(
         height: window.innerHeight,
       }));
       // Read once the page has its size: a window manager resizes the window after the call.
-      const placed = await app.evaluate(({ BrowserWindow, screen }) => {
-        const main = BrowserWindow.getAllWindows()[0];
-        if (main === undefined) return undefined;
-        const [contentWidth = 0, contentHeight = 0] = main.getContentSize();
+      const placed = await app.evaluate(({ screen }, window) => {
+        const [contentWidth = 0, contentHeight = 0] = window.getContentSize();
         // On Windows the outer bounds can include the window's invisible resize borders, which
         // makes the frame `heldShort` works out a few px larger than it shows.
-        const bounds = main.getBounds();
+        const bounds = window.getBounds();
         return {
           content: { width: contentWidth, height: contentHeight },
           bounds,
           workArea: screen.getDisplayMatching(bounds).workArea,
         };
-      });
-      held =
-        placed === undefined
-          ? undefined
-          : heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
+      }, main);
+      held = heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
       expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
     }).toPass({ timeout: timeForRun(20_000) });

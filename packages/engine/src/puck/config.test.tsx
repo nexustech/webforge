@@ -18,7 +18,8 @@ import { describe, expect, it, vi } from "vitest";
 import { isTextField, toPuckConfig } from "./config.js";
 import { NOT_READY_CLASS, NOTE_ATTRIBUTE } from "./puck-dom.js";
 import { fixedRenderContext } from "./render-context-store.js";
-import { FormatToolbar, RICH_TEXT_OPTIONS } from "./rich-text.js";
+import { FormatToolbar } from "./rich-text.js";
+import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { ROOT_ZONE } from "./tree.js";
 
 const library: ComponentLibrary = {

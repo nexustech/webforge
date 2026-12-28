@@ -107,6 +107,8 @@ const EMPTIABLE: Readonly<Record<FieldKind, boolean>> = {
   number: true,
   time: true,
   code: true,
+  // Emptied, its value is an empty paragraph, which no form's check takes for nothing.
+  richtext: false,
   list: false,
   box: false,
   classes: false,

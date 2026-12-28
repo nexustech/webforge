@@ -2,6 +2,8 @@
 
 import { useDragDropManager } from "@dnd-kit/react";
 import { type Config, createUsePuck, Puck, type PuckContext, useGetPuck } from "@puckeditor/core";
+import { PuckRichText } from "@puckeditor/core/rich-text";
+import { getSchema } from "@tiptap/core";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
@@ -29,6 +31,8 @@ import { puckPrivateApi } from "./puck-dom.js";
 //  13. The canvas's loader timer cleared as the canvas unmounts: below (#2781).
 //  14. A rich-text editor sends nothing as it mounts: rich-text-library.test.tsx; a version
 //      restored while typing in apps/desktop's held-text-list.test.tsx (#2159).
+//  15. Puck's rich-text schema by itself, as `@puckeditor/core/rich-text`: below; the editor made of
+//      it in text-editor.test.ts (#2853).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;
@@ -385,5 +389,12 @@ describe("our Puck patch (ADR 0007, A9)", () => {
       started.mockRestore();
       cleared.mockRestore();
     }
+  });
+
+  it("15. gives its rich-text schema by itself, on the Tiptap the engine has (#2853)", () => {
+    const schema = getSchema([PuckRichText.configure({ heading: false })]);
+    expect(schema.nodes).toHaveProperty("bulletList");
+    expect(schema.nodes).not.toHaveProperty("heading");
+    expect(schema.marks).toHaveProperty("bold");
   });
 });

@@ -438,6 +438,7 @@ const TYPED: Readonly<Record<FieldKind, boolean>> = {
   // Its sides' px inputs.
   box: true,
   code: true,
+  richtext: true,
   classes: true,
   // Its alt text, and its hex code.
   image: true,
