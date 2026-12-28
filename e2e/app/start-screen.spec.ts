@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
+import { coloursOf, type Point } from "../screen-colour.js";
 import { expectWorkWithin, measureWork, OPEN_WAIT, openBudget } from "./budget.js";
 import { canvasAxe } from "./canvas-axe.js";
 import { placeCaret } from "./caret.js";
@@ -10,7 +11,6 @@ import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.
 import { chooseFromMenu, chooseFromSubmenu, submenuItems } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { saveStatus } from "./save-status.js";
-import { coloursOf, type Point } from "./screen-colour.js";
 import { closeSite, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";

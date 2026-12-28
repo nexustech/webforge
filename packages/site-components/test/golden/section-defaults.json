@@ -211,6 +211,9 @@
     "title": "What our customers say",
     "showText": false,
     "text": "<p>Say in a sentence who your customers are.</p>",
+    "overallRating": "none",
+    "ratingLine": "",
+    "dots": "above",
     "items": [
       {
         "type": "Testimonial",

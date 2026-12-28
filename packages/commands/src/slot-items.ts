@@ -136,7 +136,7 @@ export function builtNode(
   }
   const node: NodeDoc = { type, props };
   // What it wrote that holds an example is marked as one (#1228, WN-3).
-  markWritten(node, component.fields, stored.values, examples, knownFacts(site));
+  markWritten(node, component, stored.values, examples, knownFacts(site));
   return { node, changes };
 }
 

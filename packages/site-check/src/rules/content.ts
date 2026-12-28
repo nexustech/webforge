@@ -28,6 +28,7 @@ import {
   kindIn,
   lastDayOf,
   leftOutBy,
+  ratingOf,
 } from "@webforge/site-components/catalogue-data";
 import {
   eachFieldValue,
@@ -546,7 +547,7 @@ function isSamplePhoneLink(value: unknown): boolean {
  * And every text marked as holding an example (#1228, WN-3): a detail a generated text made up,
  * or a template's sample testimonial, until the person edits it or says it's correct. Each element
  * is found once, however many of its texts are marked, naming the first detail in them that looks
- * like a fact, and never as a placeholder too.
+ * like a fact, and never as a placeholder too. So is a rating a generated change gave (#1532).
  */
 export const sampleDetailsRule: CheckRule = {
   id: "sampleDetails",
@@ -564,10 +565,36 @@ export const sampleDetailsRule: CheckRule = {
     // The finding of each element with a text marked as an example, by its place and id, and
     // whether its text is named by a name or title field yet.
     const markedAt = new Map<string, { readonly index: number; named: boolean }>();
-    eachFieldValue(input, ["text", "richtext", "link"], (placed) => {
+    const elementOf = ({ on, node }: PlacedValue) => `${on}/${node.props.id}`;
+    const addMarked = (
+      placed: PlacedValue,
+      named: boolean,
+      values: NonNullable<Finding["values"]>,
+    ) => {
+      markedAt.set(elementOf(placed), { index: found.length, named });
+      found.push({ key: fieldKey(placed), place: elementPlace(placed), values });
+    };
+    eachFieldValue(input, ["text", "richtext", "link", "rating"], (placed) => {
       const { node, field, value } = placed;
       const bindings = node.props.bindings;
       if (typeof bindings === "object" && bindings !== null && field in bindings) return;
+      const component = input.catalogue[node.type];
+      // The text beside a rating is a text as any other here.
+      if (
+        component?.ratings?.includes(field) === true &&
+        component.fields[field]?.kind !== "text"
+      ) {
+        // One finding an element here too (#1532): its rating's own only while no text of it is
+        // marked, as a text says better which it is.
+        if (
+          ratingOf(value) !== undefined &&
+          isMarked(node, field) &&
+          !markedAt.has(elementOf(placed))
+        ) {
+          addMarked(placed, false, { exampleRating: String(value) });
+        }
+        return;
+      }
       if (typeof value === "string" && isMarked(node, field)) {
         // One finding an element, however many of its texts are marked (a testimonial's quote,
         // name and role), with the first detail of any of them that looks like a fact, and the
@@ -578,17 +605,11 @@ export const sampleDetailsRule: CheckRule = {
         const [detail] = factDetailsIn(plain);
         const naming = NAMING_FIELD.test(field);
         const text = shortened(plain, EXAMPLE_TEXT_SHOWN);
-        const at = `${placed.on}/${node.props.id}`;
-        const marked = markedAt.get(at);
+        const marked = markedAt.get(elementOf(placed));
         if (marked === undefined) {
-          markedAt.set(at, { index: found.length, named: naming });
-          found.push({
-            key: fieldKey(placed),
-            place: elementPlace(placed),
-            values: {
-              exampleText: text,
-              ...(detail === undefined ? {} : { example: detail.text }),
-            },
+          addMarked(placed, naming, {
+            exampleText: text,
+            ...(detail === undefined ? {} : { example: detail.text }),
           });
           return;
         }

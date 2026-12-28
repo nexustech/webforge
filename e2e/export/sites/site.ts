@@ -1,6 +1,8 @@
 import { join } from "node:path";
-import type { SiteSnapshot } from "@webforge/model";
+import { expect } from "@playwright/test";
+import type { NodeDoc, SiteSnapshot } from "@webforge/model";
 import type { TemplateFolder } from "@webforge/templates/node";
+import { sampleSite } from "@webforge/test-utils";
 import { EXPORTED_SITE_DIR } from "../exported-site.js";
 
 /** A folder of exported pages that a spec opens (`openSite`, `siteUrl` in `export/test.ts`). */
@@ -53,6 +55,34 @@ export async function exportThroughPipeline(
   dir: string,
 ): Promise<string[]> {
   return (await pipeline()).exportSnapshot(snapshot, dir);
+}
+
+/**
+ * Exports a site of `pages` into `dir`, with `media`: what's on each, by its file without `.html`,
+ * the first the home page.
+ */
+export async function exportPages(
+  pages: Readonly<Record<string, NodeDoc[]>>,
+  media: SiteSnapshot["media"],
+  dir: string,
+): Promise<void> {
+  const sample = sampleSite();
+  const [home] = sample.pages;
+  if (home === undefined) throw new Error("The fixture site has no home");
+  const exported = await exportThroughPipeline(
+    {
+      ...sample,
+      media,
+      documents: [],
+      pages: Object.entries(pages).map(([name, content], index) => ({
+        ...home,
+        ...(index === 0 ? {} : { id: name, path: name, title: name }),
+        doc: { root: { props: {} }, content },
+      })),
+    },
+    dir,
+  );
+  expect(exported).toHaveLength(Object.keys(pages).length);
 }
 
 /** Exports a template into `dir`, as a site made from it starts, through the export pipeline. */

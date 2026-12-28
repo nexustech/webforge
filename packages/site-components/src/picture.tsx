@@ -76,7 +76,11 @@ export type PictureProps = {
    */
   readonly inView?: boolean;
   readonly className?: string;
-  /** Classes for the `<picture>` itself: to hide it whole, so a flex gap doesn't keep its place. */
+  /**
+   * Classes for the `<picture>` itself, the item of a row it's in: to hide it whole, so a flex gap
+   * doesn't keep its place, or `shrink-0`, so a long text beside it can't squash it (#3034). On
+   * `className`, the picture's own, neither would.
+   */
   readonly pictureClassName?: string;
   /**
    * Its classes cut it to a shape of their own (3.19), the crop's being `--picture-ratio`, where

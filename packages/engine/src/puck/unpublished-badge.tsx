@@ -2,8 +2,9 @@ import { createUsePuck, registerOverlayPortal, useGetPuck } from "@puckeditor/co
 import { t } from "@webforge/i18n";
 import { UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
 import { EyeOffIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { TIP_ATTRIBUTE } from "./frame-tooltips.js";
+import { UNPUBLISHED_WRAPPER_ATTRIBUTE } from "./puck-dom.js";
 
 const usePuck = createUsePuck();
 
@@ -47,6 +48,12 @@ export function UnpublishedBadge({
   const layoutOpen = usePuck((state) => state.getPermissions().insert === true);
   const showable = selected && layoutOpen && actions.canShow(id);
   const badge = useRef<HTMLSpanElement>(null);
+  // Before the canvas paints, so no row counts the card for a moment.
+  useLayoutEffect(() => {
+    const wrapper = badge.current?.parentElement;
+    wrapper?.setAttribute(UNPUBLISHED_WRAPPER_ATTRIBUTE, "");
+    return () => wrapper?.removeAttribute(UNPUBLISHED_WRAPPER_ATTRIBUTE);
+  }, []);
   useEffect(() => {
     const element = badge.current;
     if (element === null) return undefined;

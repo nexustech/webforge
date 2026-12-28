@@ -27,6 +27,7 @@ import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
 import { PRICING_SITE } from "./pricing.js";
 import type { FixtureSite } from "./site.js";
 import { TEMPLATES_SITE } from "./templates.js";
+import { TESTIMONIALS_SITE } from "./testimonials.js";
 
 /**
  * Every fixture site, in the order `export.setup.ts` exports them (#1983). A new one is a module of
@@ -58,5 +59,6 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   CONTACT_BUTTONS_SITE,
   BLOG_SITE,
   OWN_COMPONENT_SITE,
+  TESTIMONIALS_SITE,
   TEMPLATES_SITE,
 ];

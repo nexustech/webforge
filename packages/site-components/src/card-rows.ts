@@ -48,6 +48,9 @@ export const CARD_ROWS = {
   /** Two across from `sm`, four from `md`, a `gap-10`. */
   twoFourGap10:
     "flex flex-wrap justify-center gap-10 *:w-full sm:*:w-[calc((100%-var(--spacing)*10)/2)] md:*:w-[calc((100%-var(--spacing)*30)/4)]",
+  /** Two across from `sm`, three from `lg`, a `gap-6`. */
+  twoThreeLgGap6:
+    "flex flex-wrap justify-center gap-6 *:w-full sm:*:w-[calc((100%-var(--spacing)*6)/2)] lg:*:w-[calc((100%-var(--spacing)*12)/3)]",
   /** Two across from `sm`, three from `lg`, a `gap-8`. */
   twoThreeLgGap8:
     "flex flex-wrap justify-center gap-8 *:w-full sm:*:w-[calc((100%-var(--spacing)*8)/2)] lg:*:w-[calc((100%-var(--spacing)*16)/3)]",
