@@ -186,6 +186,8 @@ export const BUSINESS_KINDS = {
     "RoofingContractor",
     // A garage (4.11, AIB-4): the Trades template and the Workshop theme already suit one.
     "AutoRepair",
+    // One that isn't a building trade, such as the Repair template's phone and laptop shop (#1556).
+    "LocalBusiness",
   ],
   services: ["ProfessionalService", "AccountingService", "LegalService", "FinancialService"],
   creative: ["LocalBusiness"],

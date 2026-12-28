@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "./component-def.js";
-import { OWN_FILLED_MAX } from "./own-cleaned.js";
+import { nothingIn, OWN_FILLED_MAX } from "./own-cleaned.js";
 import { filledDrawing } from "./own-drawing.js";
 import { fillClasses } from "./own-fill.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
@@ -251,7 +251,7 @@ describe("a place a component wrote by hand (S22, #2163)", () => {
     ["one that isn't its tag's", "more"],
     ["what every object has", "constructor"],
     ["a script", "javascript:x()"],
-    ["an item of a list, which is for later", "photos/1/photo"],
+    ["an item of a list it doesn't have", "photos/1/photo"],
   ])("gets nothing for %s", (_what, name) => {
     const values = { photo, title: "Secret", more: { kind: "url", href: "https://x.example" } };
     expect(filled(`<p>Hi</p><img data-wf-field="${name}">`, values)).toBe("<p>Hi</p>");
@@ -262,6 +262,130 @@ describe("a place a component wrote by hand (S22, #2163)", () => {
 
   it("never leaves the attribute in the page", () => {
     expect(filled('<a data-wf-field="nothing">Go</a>')).toBe("<a>Go</a>");
+  });
+});
+
+describe("the places in a list's items (#2942)", () => {
+  const TEAM: typeof DEF = {
+    place: "section",
+    fields: {
+      ...DEF.fields,
+      members: {
+        kind: "list",
+        label: "Members",
+        itemLabel: "Member",
+        fields: {
+          name: { kind: "text", label: "Name" },
+          photo: { kind: "media", label: "Photo" },
+          more: { kind: "link", label: "More" },
+          bio: { kind: "richtext", label: "Bio" },
+          // Called what a link's or a picture's own parts are.
+          kind: { kind: "text", label: "Kind" },
+          mediaId: { kind: "media", label: "Badge" },
+        },
+        defaults: { bio: "<p>Baker</p>" },
+      },
+    },
+    defaults: DEF.defaults,
+  };
+  const team = (html: string, members: readonly unknown[], values: Record<string, unknown> = {}) =>
+    filled(html, { ...values, members }, {}, "one", TEAM);
+  /** The places of the item `id`, as the component writes them. */
+  const card = (id: string) => {
+    const place = `members/${encodeURIComponent(id)}`;
+    return `<img data-wf-field="${place}/photo"><a data-wf-field="${place}/more">Go</a><div data-wf-field="${place}/bio"></div>`;
+  };
+  const rosa = {
+    photo: { mediaId: "cake", alt: "Rosa" },
+    more: { kind: "page", pageId: "about" },
+    bio: "<p>Up at four<script>x()</script></p>",
+  };
+
+  it("get each item's own picture, link and text, the text its default where it has none", () => {
+    const html = team(card("a") + card("b"), [
+      { id: "a", ...rosa },
+      { id: "b", more: { kind: "url", href: "https://tom.example" } },
+    ]);
+    expect(html).toContain('alt="Rosa"');
+    expect(html?.match(/<picture/g)).toHaveLength(1);
+    expect(html).toContain('<a href="../about.html">Go</a><div><p>Up at four</p></div>');
+    expect(html).toContain('<a href="https://tom.example">Go</a><div><p>Baker</p></div>');
+  });
+
+  it.each(["Tom's", "a/b", 'say "hi"', "salt & pepper", "\u{1F370}", "50%", "a b", "#1"])(
+    "find the item whose id is %s",
+    (id) => {
+      const html = team(card(id), [
+        { id: "other", bio: "<p>Not me</p>" },
+        { id, ...rosa },
+      ]);
+      expect(html).toContain('alt="Rosa"');
+      expect(html).toContain("<p>Up at four</p>");
+    },
+  );
+
+  it("find an item by the id it's drawn with, not one it hasn't", () => {
+    const items = [
+      { id: "a", ...rosa },
+      { id: "a", bio: "<p>Second</p>" },
+    ];
+    expect(team(card("a") + card("item-1"), items)).toMatch(/Up at four.*Second/s);
+  });
+
+  it.each([
+    ["an item there isn't", "members/b/photo"],
+    ["a field the items don't have", "members/a/title"],
+    ["a field of another kind", "members/a/name"],
+    ["a text called what a picture's part is", "members/a/kind"],
+    ["what every object has", "members/a/constructor"],
+    ["a list there isn't", "constructor/a/photo"],
+    ["the element's own field as a list", "photo/a/photo"],
+    ["the item itself", "members/a"],
+    ["the list itself", "members"],
+    ["a longer name", "members/a/photo/mediaId"],
+    ["one that isn't an address", "members/%E0%A4%A/photo"],
+  ])("get nothing for %s", (_what, name) => {
+    const items = [{ id: "a", ...rosa, name: "Rosa", kind: "url" }];
+    for (const tag of ['<img data-wf-field="?">', '<div data-wf-field="?"></div>']) {
+      const html = team(`<p>Hi</p>${tag.replace("?", name)}`, items, { photo });
+      expect(html, tag).toBe(tag.startsWith("<img") ? "<p>Hi</p>" : "<p>Hi</p><div></div>");
+    }
+  });
+
+  it("are empty with a value of another tag's in them, so an element of them alone is", () => {
+    for (const [tag, field] of [
+      ["div", "more"],
+      ["div", "photo"],
+      ["img", "bio"],
+    ]) {
+      const html = `<${tag} data-wf-field="members/a/${field}">${tag === "div" ? "</div>" : ""}`;
+      const members = [{ id: "a", ...rosa }];
+      expect(team(html, members), `${tag} ${field}`).toBe("empty");
+      // What a build and Site Check go by, without putting anything in.
+      expect(nothingIn(html, TEAM as never, { members }), `${tag} ${field}`).toBe("empty");
+    }
+  });
+
+  it("get nothing from an item past the most a page draws", () => {
+    const items = Array.from({ length: 101 }, (_, id) => ({ id: `n${id}`, ...rosa }));
+    expect(team(card("n99"), items)).toContain("<picture");
+    expect(team(`<p>Hi</p>${card("n100")}`, items)).toBe("<p>Hi</p><a>Go</a><div></div>");
+  });
+
+  it("give the canvas the classes of what may go in them", () => {
+    const colour = '<p><span class="text-primary">Hi</span></p>';
+    const past = Array.from({ length: 100 }, (_, id) => ({ id: `n${id}` }));
+    const classes = (members: readonly unknown[]) => fillClasses(TEAM, { members });
+    expect(classes([{ id: "a", bio: colour }])).toContain("text-primary");
+    expect(classes([...past, { id: "last", bio: colour }])).not.toContain("text-primary");
+    // An item's empty picture is drawn as the element's own is.
+    const { members } = TEAM.fields;
+    if (members === undefined) throw new Error("No members");
+    const own = fillClasses(
+      { fields: { photo: { kind: "media", label: "Photo" } }, defaults: {} },
+      {},
+    );
+    expect(fillClasses({ fields: { members }, defaults: {} }, {})).toEqual(own);
   });
 });
 

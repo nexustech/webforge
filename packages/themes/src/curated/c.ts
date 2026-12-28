@@ -203,7 +203,7 @@ const playground: ThemeTokens = {
 
 /**
  * Curated themes 9–12 (2.13c, S3), the last batch, on the range the product owner approved for
- * themes 1–4 (PH2-15): one dark-first, one muted, one monochrome with one accent and one vivid,
+ * themes 1–4 (PH2-15): one dark and muted, one muted, one monochrome with one accent and one vivid,
  * each with a heading font of its own kind, and none like 1–4. 2.15c's templates use them
  * (Personal/CV: Studio).
  */

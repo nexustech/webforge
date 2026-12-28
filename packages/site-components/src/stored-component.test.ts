@@ -5,7 +5,7 @@ import { siteLibrary } from "./catalogue/index.js";
 import { CATALOGUE, catalogueWith } from "./catalogue-data.js";
 import { catalogueOf } from "./catalogue-of.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
-import { renderNodesToHtml } from "./render-static.js";
+import { documentsLinkedBy, mediaUsedBy, renderNodesToHtml } from "./render-static.js";
 import { withStoredComponents } from "./stored-component.js";
 
 /** A site's own section, a price card, `descriptor` over its own (C1). */
@@ -134,6 +134,80 @@ describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
     // Add item copies a list's defaults into each item: a number in a text field never gets there.
     const field = def?.fields.rows;
     expect(field?.kind === "list" ? field.defaults : undefined).toEqual({ size: "sm" });
+  });
+
+  it("cleans the rich text of a list's defaults, and of its default items' (#2942)", () => {
+    const unsafe = '<p onclick="steal()">Hi</p><script>steal()</script>';
+    const def = withStoredComponents(siteLibrary, [
+      component("pricecard0000000", {
+        fields: {
+          rows: {
+            kind: "list",
+            label: "Rows",
+            itemLabel: "Row",
+            fields: {
+              name: { kind: "text", label: "Name" },
+              bio: { kind: "richtext", label: "Bio" },
+            },
+            defaults: { name: unsafe, bio: unsafe },
+          },
+        },
+        defaults: { rows: [{ id: "a", name: unsafe, bio: unsafe }] },
+      }),
+    ]).components["custom:pricecard0000000"];
+
+    const field = def?.fields.rows;
+    const cleaned = { name: unsafe, bio: "<p>Hi</p>" };
+    expect(field?.kind === "list" ? field.defaults : undefined).toEqual(cleaned);
+    expect(def?.defaults.rows).toEqual([{ id: "a", ...cleaned }]);
+  });
+
+  it("asks a page for the pictures and documents of the items it draws, and no others (#2942)", () => {
+    const rows = {
+      kind: "list",
+      label: "Rows",
+      itemLabel: "Row",
+      fields: {
+        photo: { kind: "media", label: "Photo" },
+        more: { kind: "link", label: "More" },
+        bio: { kind: "richtext", label: "Bio" },
+      },
+      defaults: {},
+    } as const;
+    const list = withStoredComponents(siteLibrary, [
+      component("pricecard0000000", { fields: { rows }, defaults: {} }),
+    ]);
+    const item = (id: string) => ({
+      id,
+      photo: { mediaId: `${id}-photo` },
+      more: { kind: "file", mediaId: `${id}-menu` },
+      bio: `<p><a href="webforge:file/${id}-prices">Prices</a></p>`,
+    });
+    const blank = Array.from({ length: 98 }, (_, id) => ({ id: `n${id}` }));
+    const nodes = [
+      {
+        type: "custom:pricecard0000000",
+        props: { id: "p", rows: [item("a"), ...blank, item("b"), item("past")] },
+      },
+    ] as never;
+
+    expect([...mediaUsedBy(nodes, list)]).toEqual(["a-photo", "b-photo"]);
+    expect([...documentsLinkedBy(nodes, list)]).toEqual([
+      "a-menu",
+      "a-prices",
+      "b-menu",
+      "b-prices",
+    ]);
+
+    const asked: string[] = [];
+    renderNodesToHtml(nodes, list, {
+      ...EDITOR_RENDER_CONTEXT,
+      image: (id) => {
+        asked.push(id);
+        return null;
+      },
+    });
+    expect(new Set(asked)).toEqual(new Set(["a-photo", "b-photo"]));
   });
 
   it("sets a field per device only where Webforge's own components may, so rich text never is", () => {

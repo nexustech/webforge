@@ -1,7 +1,12 @@
 import stylesheets from "virtual:webforge-theme-css";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type NodeDoc, pastedCopies, type ThemeTokens } from "@webforge/model";
-import { CURATED_THEMES_A, CURATED_THEMES_B, CURATED_THEMES_C } from "@webforge/themes";
+import {
+  CURATED_THEMES_A,
+  CURATED_THEMES_B,
+  CURATED_THEMES_C,
+  CURATED_THEMES_D,
+} from "@webforge/themes";
 import { withSampleLinks } from "./bindings.js";
 import { ABOVE_THE_HEADER } from "./catalogue/announcement-bar.js";
 import { BELOW_THE_FOOTER } from "./catalogue/contact-buttons.js";
@@ -258,6 +263,7 @@ export const Harbour: Story = pageOf("harbour");
 export const Linen: Story = pageOf("linen");
 export const Studio: Story = pageOf("studio");
 export const Playground: Story = pageOf("playground");
+export const Neon: Story = pageOf("neon");
 
 /** The person's own colours in a reversed section of a theme that has some (#2946). */
 export const OwnColoursReversed: Story = {
@@ -305,3 +311,6 @@ export const SideBySide5to8: Story = sideBySide("5–8", CURATED_THEMES_B);
 
 /** Themes 9–12 (2.13c). */
 export const SideBySide9to12: Story = sideBySide("9–12", CURATED_THEMES_C);
+
+/** The themes added since (#1556). */
+export const SideBySide13: Story = sideBySide("13", CURATED_THEMES_D);

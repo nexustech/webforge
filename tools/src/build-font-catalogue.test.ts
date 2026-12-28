@@ -141,9 +141,9 @@ describe("the selection", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("has 12–15 pairings of families it bundles", () => {
+  it("has 12–17 pairings of families it bundles", () => {
     expect(PAIRINGS.length).toBeGreaterThanOrEqual(12);
-    expect(PAIRINGS.length).toBeLessThanOrEqual(15);
+    expect(PAIRINGS.length).toBeLessThanOrEqual(17);
     expect(pairingProblems(PAIRINGS, FAMILIES)).toEqual([]);
   });
 

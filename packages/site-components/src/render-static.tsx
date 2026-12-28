@@ -5,6 +5,7 @@ import {
   linkValueSchema,
   type NodeDoc,
   nodesIn,
+  PICTURES,
   rewriteRichTextLinks,
   richTextFileLinks,
   type SiteCollection,
@@ -18,6 +19,7 @@ import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
 import { FooterColumnContext } from "./column-form.js";
 import { type ComponentDef, type ComponentLibrary, undrawnFields } from "./component-def.js";
 import { kindIn } from "./component-facts.js";
+import { drawnFieldValues } from "./drawn-values.js";
 import { belowHeaderOf, joinedHeaderOf } from "./joined-header.js";
 import { leftOutBy } from "./left-out.js";
 import { withLook } from "./looks.js";
@@ -82,18 +84,18 @@ export function walkNodes(
   }
 }
 
-/** The media ids that `nodes` use in `media` fields (image values). */
+const LINK_KINDS: ReadonlySet<string> = new Set(["link", "richtext"]);
+
+/** The media ids that `nodes` use in `media` fields (image values), in a list's drawn items too. */
 export function mediaUsedBy(nodes: readonly NodeDoc[], library: ComponentLibrary): Set<string> {
   const ids = new Set<string>();
   walkNodes(nodes, library, (node, def, parent) => {
     // A field the layout doesn't use isn't drawn: its picture isn't exported (#670).
     const hidden = undrawnFields(library, node, parent);
-    for (const [name, field] of Object.entries(def.fields)) {
+    for (const { name, value } of drawnFieldValues(def, node.props, PICTURES)) {
       if (hidden.has(name)) continue;
-      const placed = field.kind === "media" ? imageValueSchema.safeParse(node.props[name]) : null;
-      if (placed?.success === true) {
-        ids.add(placed.data.mediaId);
-      }
+      const placed = imageValueSchema.safeParse(value);
+      if (placed.success) ids.add(placed.data.mediaId);
     }
   });
   return ids;
@@ -133,13 +135,12 @@ export function documentsLinkedBy(
   const ids = new Set<string>();
   walkNodes(nodes, library, (node, def, parent) => {
     const hidden = undrawnFields(library, node, parent);
-    for (const [name, field] of Object.entries(def.fields)) {
+    for (const { name, kind, value } of drawnFieldValues(def, node.props, LINK_KINDS)) {
       if (hidden.has(name)) continue;
-      const value = node.props[name];
-      if (field.kind === "richtext" && typeof value === "string") {
+      if (kind === "richtext" && typeof value === "string") {
         for (const link of richTextFileLinks(value)) ids.add(link.mediaId);
       }
-      const link = field.kind === "link" ? linkValueSchema.safeParse(value) : null;
+      const link = kind === "link" ? linkValueSchema.safeParse(value) : null;
       if (link?.success === true && link.data.kind === "file") {
         ids.add(link.data.mediaId);
       }

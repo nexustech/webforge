@@ -69,8 +69,7 @@ export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 export { ratingOf } from "./ratings.js";
-// Rich text from outside the editor is cleaned as the editor's is (4.8).
-export { sanitizeStoredRichText } from "./rich-text-html.js";
+export { withCleanText } from "./rich-text-html.js";
 export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
 // What an element's text is on, and its colour there (#3026).
 export { textDownTo } from "./text-around.js";

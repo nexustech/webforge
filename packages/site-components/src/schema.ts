@@ -293,7 +293,19 @@ export type FieldDef = {
  */
 export type ListItemFieldDef = Extract<
   FieldDef,
-  { readonly kind: "text" | "select" | "toggle" | "slider" | "color" | "spacing" }
+  {
+    readonly kind:
+      | "text"
+      | "select"
+      | "toggle"
+      | "slider"
+      | "color"
+      | "spacing"
+      // In a site's own component's list only (#2942).
+      | "media"
+      | "link"
+      | "richtext";
+  }
 > & { readonly responsive?: false };
 
 /**

@@ -98,9 +98,9 @@ describe("what a brief chooses from (4.12a, AIB-5)", () => {
     expect(briefProblem({ ...brief, recipes: ["menu"] }, [TRADES])).toMatch(
       /"menu" isn't a trades page recipe/,
     );
-    expect(briefProblem({ ...brief, theme: "neon" }, [TRADES])).toMatch(/no theme "neon"/);
-    expect(briefProblem({ ...brief, colours: { palette: "neon" } }, [TRADES])).toMatch(
-      /no palette "neon"/,
+    expect(briefProblem({ ...brief, theme: "tartan" }, [TRADES])).toMatch(/no theme "tartan"/);
+    expect(briefProblem({ ...brief, colours: { palette: "tartan" } }, [TRADES])).toMatch(
+      /no palette "tartan"/,
     );
   });
 });

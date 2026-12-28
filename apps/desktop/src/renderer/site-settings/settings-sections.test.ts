@@ -216,10 +216,10 @@ describe("Site Settings' Ask AI companies not to train on this site (6.15, CC-9)
 });
 
 describe("Site Settings' lists, each value labelled by its key (#2586)", () => {
-  const fields = () => {
+  const fields = (own: Partial<SettingsForm> = {}) => {
     const settings = defaultSiteSettings("Rosa's Bakery", "en");
     const spec = siteSettingsSpec(settings, { images: [], imageUrl: () => "" });
-    const values = toSettingsForm(settings);
+    const values = { ...toSettingsForm(settings), ...own };
     return typeof spec.fields === "function" ? spec.fields(values) : spec.fields;
   };
 
@@ -236,6 +236,15 @@ describe("Site Settings' lists, each value labelled by its key (#2586)", () => {
       ["creative", "Creative"],
       ["shop", "Shop"],
       ["personal", "Personal"],
+    ]);
+  });
+
+  it("offers Trades a kind that isn't a building trade, last, its default unchanged (#1556)", () => {
+    const kind = fields({ businessType: "trades" }).find((each) => each.name === "businessKind");
+    const options = kind?.kind === "select" ? kind.options : [];
+    expect([options.at(0), options.at(-1)]).toEqual([
+      { value: "", label: "Home and building trades" },
+      { value: "LocalBusiness", label: "Local business" },
     ]);
   });
 

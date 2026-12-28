@@ -20,7 +20,7 @@ import {
   headingsShownIn,
   nothingShownBy,
 } from "./own-cleaned.js";
-import { sanitizeStoredRichText } from "./rich-text-html.js";
+import { withCleanText } from "./rich-text-html.js";
 
 /**
  * The options of a field only Webforge's own components set: the Style dialog's, an option group,
@@ -57,10 +57,12 @@ function storedField(data: FieldData): FieldData {
     );
     field.fields = fields;
     field.defaults = Object.fromEntries(
-      Object.entries(data.defaults).filter(([name, value]) => {
+      Object.entries(data.defaults).flatMap(([name, value]) => {
         // An item's value is the same on every device.
-        const item = Object.hasOwn(data.fields, name) ? data.fields[name] : undefined;
-        return item !== undefined && acceptsFieldValue(item, value, { responsive: false });
+        const item = kindIn(data.fields, name);
+        if (item === undefined || !acceptsFieldValue(item, value, { responsive: false })) return [];
+        // What's in a component's file isn't trusted to be what an editor wrote (S23).
+        return [[name, withCleanText(item, value)]];
       }),
     );
   }
@@ -98,11 +100,7 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
     const field = kindIn(fields, name);
     if (field === undefined) continue;
     if (!acceptsFieldValue(field, value, { responsive: field.responsive === true })) continue;
-    // Rich text from the file is cleaned as a page's is when the site opens (S23).
-    held[name] =
-      field.kind === "richtext" && typeof value === "string"
-        ? sanitizeStoredRichText(value)
-        : value;
+    held[name] = withCleanText(field, value);
   }
   return {
     label,

@@ -1,5 +1,5 @@
 // What every curated theme's palette is made with (2.13): its colours by OKLCH, the status colours
-// they all share, and the type scale they start from. Each batch's file (a.ts, b.ts, c.ts) uses
+// they all share, and the type scale they start from. Each batch's file (a.ts, b.ts, c.ts, d.ts) uses
 // them, so no two streams edit the same file.
 
 import type { ColorRole, Oklch, ThemeTokens } from "@webforge/model";

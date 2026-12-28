@@ -1,4 +1,5 @@
 import { createSite } from "@webforge/model";
+import { testNode, testSite } from "@webforge/model/testing";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import type { ReadSiteResult } from "../../shared/ipc-contract.js";
@@ -87,6 +88,24 @@ describe("loadSite", () => {
     ]);
     // Opening writes nothing: autosave's baseline is what the editor now holds.
     expect(loaded.saved).toBe(loaded.site);
+  });
+
+  it("cleans the rich text above and below a Blog's posts (#2826)", async () => {
+    const design = (text: string) => ({
+      before: [testNode("Text", "above", { text })],
+      after: [testNode("Text", "below", { text })],
+    });
+    const siteWithDesign = (text: string) =>
+      testSite([], { collections: { blog: { id: "blog", design: design(text) } } as never });
+    const hostile = siteWithDesign('<p>Hi<img src=x onerror="y()"></p>');
+
+    const loaded = await loadSite(
+      project(summary, { status: "ok", site: hostile }),
+      () => starter,
+      () => siteLibrary,
+    );
+
+    expect(loaded.site.collections).toEqual(siteWithDesign("<p>Hi</p>").collections);
   });
 
   it("keeps an element of a component the list lacks as the file has it (#2158)", async () => {

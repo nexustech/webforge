@@ -28,7 +28,8 @@ const identifierOf = (id: string) =>
 
 /**
  * `templates` in New Site's order: by business type, as `types` lists them, then those without one
- * (Blank); by id within each.
+ * (Blank). Within each, the one named after its type comes first (Trades, before Repair), then by id:
+ * the quick start and an AI app's brief start from a type's first.
  */
 export function inNewSiteOrder(
   templates: readonly IndexedTemplate[],
@@ -36,7 +37,10 @@ export function inNewSiteOrder(
 ): IndexedTemplate[] {
   const rank = (template: IndexedTemplate) =>
     template.category === null ? types.length : types.indexOf(template.category);
-  return templates.toSorted((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id));
+  const after = ({ id, category }: IndexedTemplate) => (id === category ? 0 : 1);
+  return templates.toSorted(
+    (a, b) => rank(a) - rank(b) || after(a) - after(b) || a.id.localeCompare(b.id),
+  );
 }
 
 /** The module for `templates`, already in the order New Site lists them. */

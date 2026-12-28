@@ -132,6 +132,18 @@ describe("template-index (#983)", () => {
     expect(ordered.map(({ id }) => id)).toEqual(["cafe", "zoo", "salon", "blank"]);
   });
 
+  it("orders a type's own template before the rest of it (#1556)", () => {
+    const ordered = inNewSiteOrder(
+      [
+        { id: "repair", category: "trades" },
+        { id: "arborist", category: "trades" },
+        { id: "trades", category: "trades" },
+      ],
+      businessTypesIn(ROOT),
+    );
+    expect(ordered.map(({ id }) => id)).toEqual(["trades", "arborist", "repair"]);
+  });
+
   it("imports each manifest by a name it can have: a hyphenated id, a reserved word", () => {
     const module = templateIndexModule([
       { id: "photo-studio", category: "creative" },

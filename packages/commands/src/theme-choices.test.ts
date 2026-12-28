@@ -101,7 +101,7 @@ describe("switchTheme (#2109)", () => {
     });
     const design = createCommandApi(s.host);
     for (const input of [
-      { theme: "neon" },
+      { theme: "tartan" },
       { theme: "own:theme0000000001" },
       { theme: "bistro", pairing: "comic" },
       { pairing: "classic" },
