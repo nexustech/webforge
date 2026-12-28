@@ -68,6 +68,7 @@ const SITE_CHANNELS = [
   "publish:removeDestination",
   "publish:testSavedDestination",
   "publish:publish",
+  "publish:drawings",
   "netlify:save-destination",
   "netlify:sites",
   "netlify:create-site",

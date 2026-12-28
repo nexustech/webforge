@@ -1,6 +1,7 @@
 import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { catalogueOf } from "@webforge/site-components";
-import { CATALOGUE, type Catalogue } from "@webforge/site-components/catalogue-data";
+import { CATALOGUE, type Catalogue, catalogueWith } from "@webforge/site-components/catalogue-data";
 import { EXTRA_ENQUIRY_TYPE, extraLibrary } from "@webforge/site-components/testing";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -206,6 +207,25 @@ describe("the window's own AI tools (4.9)", () => {
     // It takes messages: a privacy page is asked for only by the list that knows it.
     expect(rules(CATALOGUE)).not.toContain("privacyPage");
     expect(rules(catalogueOf(extraLibrary))).toContain("privacyPage");
+  });
+
+  it("says why an item is left out of the website, and never its name (#2937)", () => {
+    const own = testComponent("pricecard0000000", { label: "Secret plans" });
+    const site = starterSite();
+    site.pages[site.homePageId]?.doc.content.push(testNode(own.type, "prices"));
+    const answer = createAppTools({
+      site: () => site,
+      catalogue: () => catalogueWith([own], () => () => ({ problem: "loose-in-table" })),
+      allowListConfirmed: () => false,
+      ignored: () => [],
+      openPreview: async () => null,
+      readPixels: NO_PIXELS,
+    }).runSiteCheck();
+    const said = JSON.stringify(answer);
+
+    expect(said).toContain('"rule":"leftOut"');
+    expect(said).toContain('"leftOut":"loose-in-table"');
+    expect(said).not.toContain("Secret plans");
   });
 
   it("leaves out what the person ignored, as their Site Check does", () => {

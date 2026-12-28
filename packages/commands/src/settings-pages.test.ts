@@ -78,6 +78,18 @@ describe("the catalogue, offered (4.11, AIB-1)", () => {
     expect(slot.takes).not.toContain("CustomCode");
   });
 
+  it("says a feature's image is for the Rows layout, which the section offers (#1635)", () => {
+    const api = createCommandApi(setup().host);
+    const fields = (type: string) =>
+      (api.query("components", { type }) as { data: ComponentDetail }).data.fields;
+
+    expect(fields("Feature").image).toMatchObject({
+      kind: "media",
+      help: expect.stringContaining("Rows layout only"),
+    });
+    expect(JSON.stringify(fields("Features").variant)).toContain('"rows"');
+  });
+
   it("names the types there are when asked for one there isn't, or one AI apps can't add", () => {
     const api = createCommandApi(setup().host);
 

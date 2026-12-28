@@ -36,10 +36,10 @@ export type SiteCssOptions = {
    */
   readonly evenSections?: readonly string[];
   /**
-   * More selectors of a card taking its turn of the theme's colours, besides the exported page's:
-   * the canvas's, for the canvas's CSS only (`themeCss`'s `turningCards`, #1641).
+   * The canvas's selector of a row's child holding an element with a class, for the canvas's CSS
+   * only (`themeCss`'s `canvasChild`, #1641, #1635).
    */
-  readonly turningCards?: readonly string[];
+  readonly canvasChild?: (className: string) => string;
   /**
    * More selectors of a row's child that a visitor sees, besides the exported page's: the canvas's,
    * for the canvas's CSS only (`themeCss`'s `shownCards`, #1589).
@@ -145,7 +145,7 @@ export function siteStylesheetSource(
     "@custom-variant wf-entering (&[data-wf-shown]:not([data-wf-done]));",
     themeCss(options.theme, {
       ...(options.evenSections === undefined ? {} : { evenSections: options.evenSections }),
-      ...(options.turningCards === undefined ? {} : { turningCards: options.turningCards }),
+      ...(options.canvasChild === undefined ? {} : { canvasChild: options.canvasChild }),
       ...(options.shownCards === undefined ? {} : { shownCards: options.shownCards }),
       ...(options.emptyTexts === undefined ? {} : { emptyTexts: options.emptyTexts }),
       textsOn,

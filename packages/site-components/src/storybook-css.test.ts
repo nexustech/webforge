@@ -4,6 +4,10 @@ import {
   ON_GROUND_CLASS,
   ONE_PLAN_CLASS,
   PAGE_PALETTE_CLASS,
+  PICTURE_PLACE_CLASS,
+  PICTURE_ROW_CLASS,
+  PICTURE_ROWS_CLASS,
+  PICTURE_ROWS_RIGHT_CLASS,
   SHADE_STEPS,
   SPACING_TOKENS,
   TICKS_CLASS,
@@ -163,6 +167,10 @@ describe("the site Storybook's CSS", () => {
       PAGE_PALETTE_CLASS,
       TICKS_CLASS,
       ONE_PLAN_CLASS,
+      PICTURE_ROWS_CLASS,
+      PICTURE_ROWS_RIGHT_CLASS,
+      PICTURE_ROW_CLASS,
+      PICTURE_PLACE_CLASS,
     ];
     for (const name of names) expect(inline).toContain(name);
   });

@@ -42,6 +42,65 @@ describe("canvasImage", () => {
       }),
     ).toMatchObject({ aspectRatio: "1600 / 900", objectPosition: "50% 50%" });
   });
+
+  /**
+   * The part of an original `width` × `height` that shows, in its pixels, once its `cropped` is cut
+   * to `ratio`: what `object-view-box`, `object-fit: cover` and `object-position` draw.
+   */
+  const shownIn = (item: ImageMeta, ratio: number) => {
+    const { cropped } = canvasImage(item);
+    const edges = [...(cropped?.objectViewBox.matchAll(/[\d.]+(?=%)/g) ?? [])].map(Number);
+    const [top = 0, right = 0, bottom = 0, left = 0] = edges.map((edge) => edge / 100);
+    const crop = {
+      width: item.width * (1 - left - right),
+      height: item.height * (1 - top - bottom),
+    };
+    const width = Math.min(crop.width, crop.height * ratio);
+    const height = Math.min(crop.height, crop.width / ratio);
+    const [across = 0, down = 0] = (cropped?.objectPosition ?? "50% 0%")
+      .split(" ")
+      .map((part) => Number.parseFloat(part) / 100);
+    return [
+      item.width * left + across * (crop.width - width),
+      item.height * top + down * (crop.height - height),
+      width,
+      height,
+    ].map(Math.round);
+  };
+
+  // The parts the site shows of a file cut to the crop (PR 3029's merge review). The first four
+  // trim the side that limits the frame's cut: moving the uncut original can't draw those.
+  const PHONE = 9 / 19.5;
+  it.each([
+    [1170, 2532, 1, PHONE, [315, 681, 540, 1170]],
+    [1170, 2532, 3 / 4, PHONE, [225, 486, 720, 1560]],
+    [1200, 1600, 1, PHONE, [323, 200, 554, 1200]],
+    [2000, 1000, 3 / 4, 1, [625, 0, 750, 750]],
+    [1600, 900, 1, PHONE, [592, 0, 415, 900]],
+    [1000, 4000, 3 / 4, 1, [0, 1333, 1000, 1000]],
+  ])(
+    "shows what the site does of %d × %d cropped to %d in a frame of %d (#1636)",
+    (width, height, shape, ratio, part) => {
+      const across = Math.min(1, (height * shape) / width);
+      const down = Math.min(1, width / shape / height);
+      const crop = { x: (1 - across) / 2, y: (1 - down) / 2, width: across, height: down };
+      expect(shownIn({ ...photo, width, height, crop }, ratio)).toEqual(part);
+    },
+  );
+
+  it("cuts a crop again at the focal point inside it, and only a crop (#1636)", () => {
+    // Its left half, the focal point 80% across it.
+    const half = {
+      ...photo,
+      width: 2000,
+      height: 1000,
+      crop: { x: 0, y: 0, width: 0.5, height: 1 },
+      focal: { x: 0.4, y: 0.5 },
+    };
+    expect(canvasImage(half).cropped?.objectPosition).toBe("80% 50%");
+    expect(shownIn(half, PHONE)).toEqual([431, 0, 462, 1000]);
+    expect(canvasImage(photo).cropped).toBeUndefined();
+  });
 });
 
 describe("connectCanvasImages", () => {

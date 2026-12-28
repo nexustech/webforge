@@ -36,6 +36,10 @@ An image from [Media](media.md).
 
 - **Width:** _Small_, _Medium_, _Large_ or _Full width_. In a [Footer column](header-and-footer.md), **Size** takes its place, and Shape's: _Small_, _Medium_ or _Large_, as high as the Header's logo.
 - **Shape:** _Original_, _Square_, _Landscape (4:3)_, _Wide (16:9)_, _Portrait (3:4)_ or _Set height_. Every shape but Original cuts the image to fit, keeping its focal point in view. It never stretches the image.
+- **Frame:** _None_, _Browser window_ or _Phone_, drawn round a screenshot of a website or an app. A frame sets the image's shape, so **Shape** can't be changed while there's one, and Height and Rounded corners are hidden.
+  - _Browser window_ shows the image at its own shape. One that's taller than it is wide, such as a whole page's screenshot, is cut to a square.
+  - _Phone_ is always as wide as a phone, so Width is hidden, and cuts the image to a phone's screen. Use a screenshot taken on a phone: a wide one shows only its middle.
+  - A cut image shows its top, or its [focal point](media.md) if you've set one. **Open larger when clicked** shows the whole image, without its frame.
 - **Height** (with _Set height_), **Caption**, **Alignment** and **Rounded corners**.
 - **Image link:** where a click on the image goes, as a button's [link](links.md): a page, an email address, a phone number, a web address or a file. The image is the link, named by its alt text, so describe it: [Site Check](site-check.md) says when a linked image has none. An image in a Blog's design can't have one, as it would be every post's.
 - **Open larger when clicked:** on your site, a click shows the whole image larger. An image with a link goes there instead, so this is hidden while it has one, and comes back as it was if you remove the link. In the editor a click still selects it.
@@ -165,13 +169,13 @@ Your own HTML, for things like a booking widget a service gave you. It's only in
 
 A site made or changed in a newer version of {appName} can hold a section or an element this version doesn't have. On the page it's a box saying this version can't show it, in its place, and in [Layers](layers.md) it's an **Item that can't be shown**. You can select it, move it or delete it, and undo that, but the Edit panel has nothing in it to edit. What it holds is kept in your site, as it was, so opening the site in the newer version shows it again.
 
-It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one, or says it's in the Header or Footer; publishing leaves it out without a message.
+It's left out of your website when you [preview](preview.md), [export](export.md) or [publish](publish.md). An export's list of things **worth a look** names each page with one, or says it's in the Header or Footer. [Site Check](site-check.md) lists it too, and so does the message that your site is live after you publish.
 
 ## A section or element made for your site
 
 A site can hold sections and elements made for it alone, kept in its file with a name of their own. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other. Your website has it too when you [preview](preview.md), [export](export.md) or [publish](publish.md), as plain HTML.
 
-If it has a button with no link yet, the page shows the button greyed, and your website leaves it out until you choose a link. An image you've deleted from Media counts as one you haven't chosen.
+If it has a button with no link yet, the page shows the button greyed, and your website leaves it out until you choose a link. [Site Check](site-check.md) lists it under **Buttons without a link**. An image you've deleted from Media counts as one you haven't chosen.
 
 When {appName} can't show one, a box in its place gives its name and says why:
 
@@ -182,6 +186,6 @@ When {appName} can't show one, a box in its place gives its name and says why:
 - **It was made for a newer version of {appName}.** It shows again in that version.
 - **It has nothing to show.** Fill in its fields in the Edit panel. An image it takes from another website doesn't show either: ask whoever made it to put the image in it.
 
-One that can't be shown is left out of your website. An export's list of things **worth a look** names it, says why, and gives its page, or says it's in the Header or Footer; publishing leaves it out without a message. One whose code takes too long or stops working gets one more try in an export or a publish before it's left out: on a very busy computer that can happen to one with nothing wrong, so look at your website after you publish.
+One that can't be shown is left out of your website. An export's list of things **worth a look** names it, says why, and gives its page, or says it's in the Header or Footer. [Site Check](site-check.md) lists it too, once you've chosen to keep its code and {appName} has tried to show it, and so does the message that your site is live after you publish. One whose code takes too long or stops working gets one more try in an export or a publish before it's left out: on a very busy computer that can happen to one with nothing wrong, so check that list after you publish.
 
 If {appName} itself has trouble drawing one, the export, the publish or the page you're [saving as an image or a PDF](preview.md) stops and names it. Try again in a minute, or set it to **Don't publish** to go on without it.

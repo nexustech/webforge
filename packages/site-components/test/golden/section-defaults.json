@@ -18,6 +18,7 @@
     "secondButtonLabel": "",
     "alignment": "centre",
     "imageFit": "own",
+    "frame": "none",
     "height": "fit",
     "textPlace": "middle",
     "textWidth": "narrow",
@@ -157,6 +158,8 @@
     "overlay": "60",
     "overlayColor": "base",
     "contentWidth": "wide",
+    "frame": "none",
+    "firstImageRight": false,
     "title": "What we offer",
     "text": "<p>A few good reasons to choose us.</p>",
     "items": [

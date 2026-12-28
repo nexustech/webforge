@@ -1,11 +1,13 @@
 import type { Page } from "@playwright/test";
 import { insertPage, newId } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
+import { timeForRun } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { needsKeychain } from "./launch.js";
 import { type MockNetlify, netlifyTest, publishable } from "./netlify-mock.js";
 import { storedOwn, trustSources } from "./own-components.js";
+import { answerQuestion } from "./questions.js";
 import { addShopPicture, SHOP } from "./shop-front.js";
 import { expect, type SiteFile } from "./test.js";
 
@@ -51,6 +53,7 @@ type Webforge = {
       uploaded?: number;
       unchanged?: number;
       removed?: number;
+      leftOut?: { warnings: { code: string; detail: string }[]; warningCount: number };
     }>;
   };
 };
@@ -319,5 +322,112 @@ test.describe(() => {
     expect(Object.values(refused.drawings ?? {})).toContainEqual({ problem: "loose-in-table" });
     expect(netlify.uploads()).toHaveLength(sent);
     expect(netlify.file(siteId, "index.html")).toContain("Cakes from £10");
+  });
+});
+
+test.describe(() => {
+  /** A section of the site's own that can't be drawn with its values, on a page nobody has opened. */
+  const FAULTY = storedOwn("pricecard0000000", "Price card", `throw new Error("no prices");`);
+  test.use({
+    siteFile: rosasWithAddress((site) => {
+      site.components[FAULTY.id] = FAULTY;
+      const about = newId("page");
+      insertPage(site, about, "About us");
+      site.pages[site.homePageId]?.doc.content.push(
+        testNode("Heading", "welcome", { text: "Fresh bread" }),
+      );
+      site.pages[about]?.doc.content.push(testNode(FAULTY.type, "prices"));
+    }),
+  });
+
+  test("names what a publish leaves out, before the upload and once it's live (#2937)", async ({
+    page,
+    netlify,
+  }) => {
+    const siteId = await netlify.addSite("rosas-bakery");
+    await publishable(page);
+    const { sessionId, destinationId } = await addNetlify(page, netlify, siteId);
+    await trustSources(page, [FAULTY.source]);
+    const publishButton = page.getByRole("banner").getByRole("button", { name: "Publish" });
+
+    // Counted before anything is sent, though its page has never been opened.
+    await publishButton.click();
+    const dialog = page.getByRole("dialog", { name: "Publish", exact: true });
+    await expect(dialog.getByText("1 item will be left out of your website.")).toBeVisible({
+      // The first drawing starts the compiler and the hidden view, and a fault is tried twice.
+      timeout: timeForRun(30_000),
+    });
+    expect(netlify.uploads()).toEqual([]);
+
+    // Site Check lists it, with why, and shows it on its page.
+    await dialog.getByRole("button", { name: "Show in Site Check" }).click();
+    await expect(dialog).toHaveCount(0);
+    const found = page.getByRole("button", { name: "Show Price card on “About us”" });
+    // Scrolled to, whatever else is listed first.
+    await expect(found).toBeInViewport();
+    await expect(page.getByText("It shows nothing with what's in its fields")).toBeVisible();
+    await found.click();
+    await expect(
+      editor(page).right.getByRole("heading", { name: "Price card", exact: true }),
+    ).toBeVisible();
+
+    // It doesn't stop the publish, which says what it was published without.
+    await publishButton.click();
+    await dialog.getByRole("button", { name: /^Publish/ }).click();
+    const live = page.getByRole("dialog", { name: "Your Site Is Live" });
+    const line =
+      "On “About us”, “Price card” was left out: it shows nothing with what’s in its fields.";
+    await expect(live.getByRole("listitem")).toHaveText([line], { timeout: timeForRun(30_000) });
+    expect(netlify.uploads()).toContain("about-us.html");
+
+    // So does a version saved earlier, republished once Netlify no longer keeps its deploy.
+    const versionId = await page.evaluate(async (id) => {
+      const { versions } = (window as unknown as { webforge: Webforge }).webforge;
+      return (await versions.list(id)).versions?.find(({ reason }) => reason === "on-publish")?.id;
+    }, sessionId);
+    netlify.dropDeploy((await netlify.live(siteId)) ?? "");
+    expect(await publish(page, sessionId, destinationId, versionId)).toMatchObject({
+      status: "published",
+      leftOut: {
+        warningCount: 1,
+        warnings: [{ code: "item-nothing-shown", detail: "Price card" }],
+      },
+    });
+  });
+});
+
+test.describe(() => {
+  /** A section of the site's own with nothing wrong, whose code its owner hasn't been asked about. */
+  const CARD = storedOwn("pricecard0000000", "Price card", `return <h2>Fresh rolls</h2>;`);
+  test.use({
+    siteFile: rosasWithAddress((site) => {
+      site.components[CARD.id] = CARD;
+      site.pages[site.homePageId]?.doc.content.push(testNode(CARD.type, "prices"));
+    }),
+  });
+
+  test("says nothing is left out for code that's kept as the publish asks (#2937)", async ({
+    page,
+    netlify,
+  }) => {
+    const siteId = await netlify.addSite("rosas-bakery");
+    await publishable(page);
+    await addNetlify(page, netlify, siteId);
+
+    // Whether it'll be left out isn't known until its owner answers, so nothing is said of it.
+    await page.getByRole("banner").getByRole("button", { name: "Publish" }).click();
+    const dialog = page.getByRole("dialog", { name: "Publish", exact: true });
+    await dialog.getByRole("button", { name: /^Publish/ }).click();
+    const asked = page.getByRole("alertdialog", {
+      name: "This site contains code that will run for your visitors",
+    });
+    await expect(asked).toBeVisible();
+    await expect(page.getByText(/will be left out of your website/)).toHaveCount(0);
+    await answerQuestion(asked, "Keep the code", "The question about the site's code");
+
+    const live = page.getByRole("dialog", { name: "Your Site Is Live" });
+    await expect(live).toBeVisible({ timeout: timeForRun(30_000) });
+    await expect(live.getByText("Left out of your website")).toHaveCount(0);
+    expect(netlify.file(siteId, "index.html")).toMatch(/<h2>\s*Fresh rolls\s*<\/h2>/);
   });
 });

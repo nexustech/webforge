@@ -1,7 +1,7 @@
 export { type ClassCatalogue, loadClassCatalogue } from "./class-catalogue.js";
 export type { StyleCompiler, StyleResources } from "./css.js";
 export { buildSiteCss, createStyleCompiler } from "./css.js";
-export { type PageRenderFiles, renderSiteOf } from "./export-context.js";
+export { type BuildWarning, type PageRenderFiles, renderSiteOf } from "./export-context.js";
 export { BODY_CLASS } from "./html.js";
 export { makeThumbnail } from "./images.js";
 export { itemHtml } from "./item-html.js";
