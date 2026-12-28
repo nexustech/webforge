@@ -7,15 +7,13 @@ import {
   textOnName,
   textOnVariable,
 } from "@webforge/model";
+import { appearanceClassGroups, byDevices, type ClassGroup } from "./appearance.js";
 import {
-  appearanceClassGroups,
   backgroundColourOn,
-  byDevices,
-  type ClassGroup,
   gradientEndsOn,
   hoverColourOn,
   textColourOn,
-} from "./appearance.js";
+} from "./background-values.js";
 
 // The text's colour on a Background someone chose (#2974): the one the theme pairs with it, unless a
 // Text colour was chosen too. A shade, a colour of the person's own and a gradient have no pair: the

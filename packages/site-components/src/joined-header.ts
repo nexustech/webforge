@@ -1,6 +1,7 @@
 import type { NodeDoc } from "@webforge/model";
-import { appearanceColourClasses, backgroundColoursOf } from "./appearance.js";
+import { appearanceColourClasses } from "./appearance.js";
 import { overlayOf, sectionTextColour, sectionTextOn } from "./background.js";
+import { backgroundColoursOf } from "./background-values.js";
 import { headerTextKey } from "./box-text.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";

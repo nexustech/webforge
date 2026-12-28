@@ -16,9 +16,8 @@ import {
   appearanceTextClasses,
   DIALOG_ELEMENT_FIELDS,
   DIALOG_FIELDS,
-  hasHoverColour,
-  hasOwnBackground,
 } from "./appearance.js";
+import { hasHoverColour, hasOwnBackground } from "./background-values.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { textValue } from "./bindings.js";
 import { ElementBoxText, textAround } from "./box-text.js";

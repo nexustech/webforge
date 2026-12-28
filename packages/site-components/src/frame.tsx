@@ -10,9 +10,6 @@ import {
   appearanceTextClasses,
   DIALOG_FIELDS,
   DIALOG_TITLE_FIELDS,
-  hasHoverColour,
-  hasOwnBackground,
-  hasOwnTextColour,
 } from "./appearance.js";
 import {
   BACKGROUND_DEFAULTS,
@@ -23,6 +20,7 @@ import {
   sectionTextColour,
   sectionTextOn,
 } from "./background.js";
+import { hasHoverColour, hasOwnBackground, hasOwnTextColour } from "./background-values.js";
 import { boxClasses } from "./box-classes.js";
 import { SectionBoxText } from "./box-text.js";
 import { FramedOrColumn } from "./column-form.js";
