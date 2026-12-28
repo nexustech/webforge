@@ -34,23 +34,50 @@ const siteWith = (variant: string, columns: readonly NodeDoc[] = []): SiteFile =
 
 const EMPTY_COLUMN: NodeDoc = { type: "FooterColumn", props: { id: "column", content: [] } };
 
-/** Where the Footer's text and its links are: from its left edge, and the links from the text. */
-const places = (root: Page | FrameLocator) =>
-  root.locator(".site-footer").evaluate((footer) => {
-    const box = (selector: string) => {
+/**
+ * Where the Footer's text and its links are, from its left edge, and the links from the text: their
+ * left edges in the Columns layout, their middles in the Centred one, never how wide their letters
+ * are. On Linux, Preview's browser rounds each letter to a whole pixel and the canvas doesn't, so
+ * the same text is a pixel or two apart. What sets those widths is read as styles instead.
+ */
+const layoutOf = (root: Page | FrameLocator, variant: string) =>
+  root.locator(".site-footer").evaluate((footer, layout) => {
+    const find = (selector: string) => {
       const found = footer.querySelector(selector);
       if (found === null) throw new Error(`no ${selector} in the Footer`);
-      return found.getBoundingClientRect();
+      return found;
     };
-    const [text, links] = [box("p"), box(".site-footer-links")];
     const { left } = footer.getBoundingClientRect();
-    return {
-      words: footer.querySelector("p")?.textContent,
-      links: footer.querySelectorAll(".site-footer-links a").length,
-      text: { left: text.left - left, width: text.width },
-      nav: { left: links.left - left, width: links.width, below: links.top - text.top },
+    const across = (element: Element) => {
+      const box = element.getBoundingClientRect();
+      return box.left - left + (layout === "centred" ? box.width / 2 : 0);
     };
-  });
+    const styles = (element: Element) => {
+      const style = getComputedStyle(element);
+      return [
+        style.fontFamily,
+        style.fontSize,
+        style.fontWeight,
+        style.lineHeight,
+        style.letterSpacing,
+        style.wordSpacing,
+        style.columnGap,
+        style.rowGap,
+        style.padding,
+      ].join(" | ");
+    };
+    const [text, links] = [find("p"), find(".site-footer-links")];
+    const each = [...links.querySelectorAll("a")];
+    return {
+      words: [text, ...each].map((element) => element.textContent?.trim()).join(", "),
+      at: {
+        text: across(text),
+        links: across(links),
+        below: links.getBoundingClientRect().top - text.getBoundingClientRect().top,
+      },
+      styles: [text, links, ...each].map(styles),
+    };
+  }, variant);
 
 for (const variant of ["columns", "centred"]) {
   for (const [what, columns] of [
@@ -77,20 +104,16 @@ for (const variant of ["columns", "centred"]) {
                 const width = await canvasPageWidth(canvas);
                 if (device === "Mobile" && width > 600) return `${width} px wide still`;
                 await site.setViewportSize({ width, height: 800 });
-                const [here, there] = [await places(canvas), await places(site)];
-                if (here.words !== "© Rosa's Bakery" || here.links !== 2) return "no Footer drawn";
-                if (there.words !== here.words || there.links !== 2) return "no Footer in Preview";
-                const apart = [
-                  here.text.left - there.text.left,
-                  here.text.width - there.text.width,
-                  here.nav.left - there.nav.left,
-                  here.nav.width - there.nav.width,
-                  here.nav.below - there.nav.below,
-                ];
-                // Two builds of Chromium, whose text can be a fraction apart.
-                return apart.every((each) => Math.abs(each) <= 1)
-                  ? "the same"
-                  : JSON.stringify({ width, here, there });
+                const here = await layoutOf(canvas, variant);
+                const there = await layoutOf(site, variant);
+                const same =
+                  here.words === "© Rosa's Bakery, Home, Terms" &&
+                  there.words === here.words &&
+                  here.styles.join() === there.styles.join() &&
+                  Math.abs(here.at.text - there.at.text) <= 1 &&
+                  Math.abs(here.at.links - there.at.links) <= 1 &&
+                  Math.abs(here.at.below - there.at.below) <= 1;
+                return same ? "the same" : JSON.stringify({ width, here, there });
               }, device)
               .toBe("the same");
           }
