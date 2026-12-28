@@ -12,12 +12,8 @@ import type { TextGround } from "./typography.js";
 export type CardColours = {
   /** On the card's root: its background and, in turn, its text's and its links' colour. */
   readonly card: string;
-  /** On a mark in the main colour: a feature's icon, a testimonial's quote mark, a star, a tick. */
-  readonly mark: string;
   /** On text that is fainter than the rest: a stat's label, a plan's period, a person's role. */
   readonly muted: string;
-  /** On an outlined button (`outline`, `outlineSmall`): after its own classes. */
-  readonly button: string;
   /** What its small lines sit on, for `TextGroundContext` around what it holds (#1640). */
   readonly ground: TextGround;
 };
@@ -25,9 +21,7 @@ export type CardColours = {
 /** A card as cards draw when they don't take turns: on the second surface. */
 const PLAIN: CardColours = {
   card: "bg-base-200",
-  mark: "text-primary",
   muted: "opacity-80",
-  button: "",
   ground: "surface",
 };
 
@@ -39,10 +33,7 @@ const PLAIN: CardColours = {
  */
 const TURNED: CardColours = {
   card: TURNED_CARD_CLASS,
-  mark: "",
   muted: "",
-  button:
-    "[--btn-color:var(--wf-turn-text,var(--color-base-content))] [--btn-fg:var(--wf-turn,var(--color-base-200))]",
   ground: "other",
 };
 

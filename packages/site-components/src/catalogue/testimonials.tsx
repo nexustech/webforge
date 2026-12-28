@@ -20,7 +20,7 @@ import { ratingOf } from "../ratings.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { OverallRating, overallRatingField, ratingField, Stars } from "../stars.js";
-import { BODY_TEXT_CLASSES, SectionHeader, TextGroundContext, useMark } from "../typography.js";
+import { BODY_TEXT_CLASSES, SectionHeader, useMark } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos", "single", "wall"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
@@ -166,7 +166,10 @@ function Photo({
   );
 }
 
-/** The quote mark a card starts with, and its rating at the far end of the same line. */
+/**
+ * The quote mark a card starts with, and its rating at the far end of the same line. Both are in the
+ * card, a surface of the page whatever its section has behind it.
+ */
 function CardMarks({
   rating,
   context,
@@ -174,12 +177,12 @@ function CardMarks({
   readonly rating: unknown;
   readonly context: RenderContext;
 }) {
-  const mark = <LucideIcon name="quote" className={`size-8 ${useMark().icon}`.trim()} />;
+  const mark = <LucideIcon name="quote" className={`size-8 ${useMark(true).icon}`} />;
   // On a line of its own without a rating, so a card has the element it had before there were any.
   return ratingOf(rating) !== undefined ? (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       {mark}
-      <Stars value={rating} context={context} />
+      <Stars value={rating} context={context} inBox />
     </div>
   ) : (
     mark
@@ -249,10 +252,7 @@ function TestimonialView({
         `site-testimonial wf-card flex flex-col gap-4 rounded-box bg-base-200 p-6${hover}`,
       )}
     >
-      {/* On the card, whatever its section has behind it or for its text: a surface of the page. */}
-      <TextGroundContext value="surface">
-        <CardMarks rating={rating} context={context} />
-      </TextGroundContext>
+      <CardMarks rating={rating} context={context} />
       <blockquote className={`flex-1 ${BODY_TEXT_CLASSES}`}>
         <p>{quote}</p>
       </blockquote>

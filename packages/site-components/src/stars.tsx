@@ -67,24 +67,24 @@ const PLACES = Array.from({ length: MOST_STARS }, (_, index) => index + 1);
 /**
  * A rating as five stars, filled to the nearest half (#1532, #1599), in the colour of a mark where
  * they're drawn (`useMark`). Screen readers hear it once, as "Rated 4.9 out of 5" in the site's
- * language. Nothing for a `value` that isn't a rating. `className` places it.
+ * language. Nothing for a `value` that isn't a rating. `inBox` is `useMark`'s.
  */
 export function Stars({
   value,
   context,
-  className = "",
+  inBox,
 }: {
   readonly value: unknown;
   readonly context: RenderContext;
-  readonly className?: string;
+  readonly inBox?: boolean;
 }) {
-  const mark = useMark();
+  const mark = useMark(inBox);
   const rating = ratingOf(value);
   if (rating === undefined) return null;
   const shown = Math.round(rating * 2) / 2;
   return (
     // Positioned, so the hidden words can't widen the page (#2973).
-    <div className={["relative flex gap-0.5", mark.icon, className].filter(Boolean).join(" ")}>
+    <div className={`relative flex gap-0.5 ${mark.icon}`}>
       <span className="sr-only">
         {context.siteText("siteText.rated", { rating: ratingText(rating, context.language) })}
       </span>

@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n/components";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
+import { useOnGround } from "../on-ground.js";
 import type { RenderContext } from "../schema.js";
 
 /**
@@ -20,6 +21,16 @@ const NETWORKS = [
   { name: () => "X", share: "https://x.com/intent/post?url=" },
   { name: () => "LinkedIn", share: "https://www.linkedin.com/sharing/share-offsite/?url=" },
 ] as const;
+
+/** One network's button, drawn inside the element's own Background, which it goes by. */
+function ShareLink({ href, children }: { readonly href: string; readonly children: string }) {
+  const onGround = useOnGround();
+  return (
+    <a href={href} className={onGround("btn btn-outline btn-sm")}>
+      {children}
+    </a>
+  );
+}
 
 /**
  * Share buttons (6.17b, CC-11): links that share the post the page is by email, WhatsApp,
@@ -55,9 +66,7 @@ const shareButtons = defineComponent({
         <ul className="flex flex-wrap gap-2">
           {NETWORKS.map((network) => (
             <li key={network.share}>
-              <a href={`${network.share}${encoded}`} className="btn btn-outline btn-sm">
-                {network.name(context)}
-              </a>
+              <ShareLink href={`${network.share}${encoded}`}>{network.name(context)}</ShareLink>
             </li>
           ))}
         </ul>

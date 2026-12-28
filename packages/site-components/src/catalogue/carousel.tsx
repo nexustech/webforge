@@ -152,7 +152,7 @@ function SlidePicture({ placed, context, ...props }: Omit<PlacedPictureProps, "s
 }
 
 /** A slide's rating, in a Carousel of testimonials alone (#1532). */
-function SlideStars({ value, context }: Omit<ComponentProps<typeof Stars>, "className">) {
+function SlideStars({ value, context }: ComponentProps<typeof Stars>) {
   return useContext(CarouselLayoutContext) === "testimonials" ? (
     <Stars value={value} context={context} />
   ) : null;

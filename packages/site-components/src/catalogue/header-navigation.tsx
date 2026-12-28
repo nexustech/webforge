@@ -1,6 +1,7 @@
 import type { SiteText } from "@webforge/i18n/site-text";
 import type { ReactNode } from "react";
 import { isDocumentPath } from "../document-path.js";
+import { type ButtonPlace, useOnGround } from "../on-ground.js";
 import { PREVIEW_ATTRIBUTE } from "../previews.js";
 import type { NavItem, NavLink } from "../schema.js";
 import { StrokeIcon } from "../stroke-icon.js";
@@ -33,12 +34,15 @@ export function NavAnchor({
 }
 
 /** One link of the navigation: a button ("Book now") or a plain link. */
-function NavLinkItem({ link }: { readonly link: NavLink }) {
+function NavLinkItem({ link, place }: { readonly link: NavLink; readonly place: ButtonPlace }) {
+  const onGround = useOnGround(place);
   return (
     <li>
       <NavAnchor
         link={link}
-        {...(link.button === true ? { className: `${BUTTON_CLASSES.primarySmall} md:ml-2` } : {})}
+        {...(link.button === true
+          ? { className: onGround(`${BUTTON_CLASSES.primarySmall} md:ml-2`) }
+          : {})}
       />
     </li>
   );
@@ -59,8 +63,11 @@ const CURRENT_DROPDOWN_CLASSES =
 function NavItems({
   items,
   joined = false,
+  place,
 }: {
   readonly items: readonly NavItem[];
+  /** Where the links of the list itself are; a dropdown's are in its own panel, a box. */
+  readonly place: ButtonPlace;
   /** In a Header joined to a section (HH-1): a dropdown's panel sets its own text colour. */
   readonly joined?: boolean;
 }) {
@@ -68,7 +75,7 @@ function NavItems({
     <>
       {items.map((item, index) => {
         if (!("children" in item)) {
-          return <NavLinkItem key={item.id ?? `${index}:${item.href}`} link={item} />;
+          return <NavLinkItem key={item.id ?? `${index}:${item.href}`} link={item} place={place} />;
         }
         return (
           <li key={item.id ?? `${index}:${item.label}`}>
@@ -76,7 +83,11 @@ function NavItems({
               <summary className={CURRENT_DROPDOWN_CLASSES}>{item.label}</summary>
               <ul className={`md:z-20 md:w-48${joined ? " text-base-content" : ""}`}>
                 {item.children.map((link, childIndex) => (
-                  <NavLinkItem key={link.id ?? `${childIndex}:${link.href}`} link={link} />
+                  <NavLinkItem
+                    key={link.id ?? `${childIndex}:${link.href}`}
+                    link={link}
+                    place="box"
+                  />
                 ))}
               </ul>
             </details>
@@ -123,7 +134,7 @@ export function HeaderNavigation({
   return (
     <nav aria-label={siteText("siteText.navigation")} className={className}>
       <ul className="menu menu-horizontal hidden p-0 md:flex">
-        <NavItems items={items} joined={joined} />
+        <NavItems items={items} joined={joined} place="header" />
       </ul>
       <details
         className="site-menu md:hidden"
@@ -140,7 +151,7 @@ export function HeaderNavigation({
         <ul
           className={`menu absolute inset-x-0 top-full z-10 w-full bg-base-100 p-2 shadow${joined ? " text-base-content" : ""}`}
         >
-          <NavItems items={items} joined={joined} />
+          <NavItems items={items} joined={joined} place="box" />
           {menuButton}
         </ul>
       </details>
