@@ -196,9 +196,9 @@ for (const name of ["single", "single-under"]) {
       await button("Next slide").click();
       await expect(status).toHaveText("2 of 4");
       await expect.poll(() => inView(track, slides)).toBe(1);
-      // Focused first: WebKit, as Safari, gives a button that's clicked no focus.
+      // By the keyboard, as in WebKit, and Safari, a click takes the focus off a button.
       await dots.getByRole("button").nth(3).focus();
-      await dots.getByRole("button").nth(3).click();
+      await page.keyboard.press("Enter");
       await expect.poll(() => inView(track, slides)).toBe(3);
       await page.keyboard.press("ArrowLeft");
       await expect.poll(() => inView(track, slides)).toBe(2);
