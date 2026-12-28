@@ -19,7 +19,7 @@ const items = (id: string, count: number) =>
       quote: quote(index),
       name: `Customer ${index + 1}`,
       role: "Hightown",
-      ...(index % 2 === 0 ? { photo: { mediaId: "photo" } } : {}),
+      ...(index % 4 !== 3 ? { photo: { mediaId: "photo" } } : {}),
       rating: String(5 - (index % 6)).replace("0", "none"),
     }),
   );
@@ -49,6 +49,21 @@ const single = (props: Readonly<Record<string, unknown>> = {}, count = 4) => [
   }),
 ];
 
+/** People with a photo beside a long text (#3034). */
+const TEAM = testNode("Team", "team", {
+  title: "Our people",
+  variant: "list",
+  contentWidth: "wide",
+  items: Array.from({ length: 2 }, (_, index) =>
+    testNode("TeamMember", `person-${index + 1}`, {
+      name: `Person ${index + 1}`,
+      role: "Baker",
+      text: `<p>${LONG}</p>`,
+      photo: { mediaId: "photo" },
+    }),
+  ),
+});
+
 /** Each page's file, without `.html`, and what's on it. The first is the site's home page. */
 const PAGES: Readonly<Record<string, NodeDoc[]>> = {
   index: Array.from({ length: MOST_IN_WALL }, (_, index) =>
@@ -57,6 +72,7 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
   single: single(),
   "single-under": single({ dots: "under" }),
   "single-one": single({}, 1),
+  team: [TEAM],
   // Every kind of thing a rating can be on.
   ratings: ["cards", "large", "photos", "single", "wall"].flatMap((variant) => [
     section(`${variant} on the page`, 3, {

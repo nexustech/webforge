@@ -159,7 +159,9 @@ function Photo({
       placed={photo}
       context={context}
       sizes="96px"
-      className={`${className} shrink-0 rounded-full object-cover`}
+      // On the `<picture>`, the row's own item: a long text beside it would squash it (#3034).
+      pictureClassName="shrink-0"
+      className={`${className} rounded-full object-cover`}
     />
   );
 }

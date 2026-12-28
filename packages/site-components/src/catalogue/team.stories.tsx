@@ -19,7 +19,7 @@ const PEOPLE = [
 }));
 
 /** The Team section in `variant`. */
-const team = (variant: string): Story => ({
+const team = (variant: string, items: readonly unknown[] = PEOPLE): Story => ({
   args: {
     nodes: [
       {
@@ -28,7 +28,7 @@ const team = (variant: string): Story => ({
           id: `team-${variant}`,
           title: "Meet the team",
           text: "<p>The people you'll see when you visit.</p>",
-          items: PEOPLE,
+          items,
           variant,
         },
       },
@@ -42,5 +42,13 @@ export const Cards: Story = team("cards");
 /** Round photos, the words centred below. */
 export const RoundPhotos: Story = team("round");
 
-/** A list in two columns, each photo beside its words. */
-export const List: Story = team("list");
+const [ROSA, BEN, MIA] = PEOPLE;
+const LONG_TEXT =
+  "<p>Croissants, tarts and birthday cakes, and the one to ask about a wedding cake: give him three weeks, a number of guests and a flavour you like.</p>";
+
+/** A list in two columns, each photo beside its words, and keeping its shape beside long ones (#3034). */
+export const List: Story = team("list", [
+  ROSA,
+  { ...BEN, props: { ...BEN?.props, text: LONG_TEXT } },
+  MIA,
+]);

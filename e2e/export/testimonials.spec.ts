@@ -233,6 +233,21 @@ test.describe("with no script", () => {
   });
 });
 
+for (const width of [1366, 768, 375]) {
+  test(`keeps a photo's shape beside a long text, at ${width} px (#3034)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const [file, count] of [
+      ["ratings.html", 30],
+      ["team.html", 2],
+    ] as const) {
+      await openSite(page, TESTIMONIALS_SITE, file);
+      const photos = page.locator(".site-testimonial img, .site-team-member img");
+      await expect(photos).toHaveCount(count);
+      for (const box of await boxesOf(photos)) expect(box.width, file).toBeCloseTo(box.height, 0);
+    }
+  });
+}
+
 test("ratings are read out once, claim nothing to search engines, and pass axe (#1532, #1599)", async ({
   page,
 }) => {
