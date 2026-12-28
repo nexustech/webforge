@@ -3,6 +3,7 @@ import { testSite } from "@webforge/model/testing";
 import {
   EDITOR_RENDER_CONTEXT,
   type FieldDef,
+  PAGE_TEXT_KEY,
   type RenderContext,
   type ResolvedImage,
   renderNodesToHtml,
@@ -82,7 +83,13 @@ function canvasContexts(): Readonly<Record<string, RenderContext>> {
     pageLinks: [page],
     posts: () => JOURNAL,
   };
-  const joined = { section: "first", inverse: false, text: "", grounds: ["neutral"] } as const;
+  const joined = {
+    section: "first",
+    inverse: false,
+    text: "",
+    around: PAGE_TEXT_KEY,
+    grounds: ["neutral"],
+  } as const;
   const post = { values: POST, labels: { tags: "Tags" }, address: "https://example.com/spring" };
   return {
     empty,

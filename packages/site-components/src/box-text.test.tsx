@@ -3,12 +3,11 @@ import { describe, expect, it } from "vitest";
 import { useBox } from "./box-text.js";
 import { turningCardsComponents } from "./card-colours.example.js";
 import { siteLibrary } from "./catalogue/index.js";
-import { pageOf } from "./component-test-kit.test-helper.js";
+import { drawnPage as drawn, siteNode as node, pageOf } from "./component-test-kit.test-helper.js";
 import { createLibrary, defineComponent } from "./define.js";
 import { defineSection } from "./frame.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
-import type { RenderContext } from "./schema.js";
 
 // The text in a box over a section's own colour (#2965). What it looks like, in every theme, is
 // e2e/export/box-text.spec.ts's.
@@ -16,17 +15,7 @@ import type { RenderContext } from "./schema.js";
 /** A background image under a Neutral overlay, which gives the section Neutral's text colour. */
 const NEUTRAL = { backgroundImage: { mediaId: "shop" }, overlayColor: "neutral" };
 
-/** `type` with its defaults and `props`. */
-const node = (type: string, props: Readonly<Record<string, unknown>> = {}): NodeDoc => ({
-  type,
-  props: { ...siteLibrary.components[type]?.defaults, id: type, ...props },
-});
-
 const phoneOnly = (colour: string) => ({ $responsive: { mobile: colour, desktop: "default" } });
-
-/** `nodes` as the export draws them, to query. */
-const drawn = (nodes: readonly NodeDoc[], context: Partial<RenderContext> = {}) =>
-  pageOf(renderNodesToHtml(nodes, siteLibrary, { ...EDITOR_RENDER_CONTEXT, ...context }));
 
 /** The page's text colour's classes on what `selector` finds, one list for each. */
 const textOf = (page: ReturnType<typeof drawn>, selector: string) =>

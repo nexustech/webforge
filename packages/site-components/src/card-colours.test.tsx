@@ -42,9 +42,7 @@ describe("cardColours (#1641)", () => {
   it("leaves a card that takes no turn as cards draw today", () => {
     expect(cardColours(false, "surface")).toEqual({
       card: "bg-base-200",
-      mark: "text-primary",
       muted: "opacity-80",
-      button: "",
       ground: "surface",
     });
     const html = drawn({}, "list");
@@ -72,9 +70,9 @@ describe("cardColours (#1641)", () => {
     const card = html.slice(html.lastIndexOf("site-turning-card "));
     expect(card).toContain("wf-turned-card");
     // Neither Brand, which its mark is in today, nor a fade can be read on all three colours.
-    expect(card).not.toMatch(/\btext-primary\b|\bopacity-|\bbg-base-/);
+    expect(card).not.toMatch(/(?<!print:)\btext-primary\b|\bopacity-|\bbg-base-/);
     expect(card).toContain('<p class="text-small">From £2.50</p>');
-    expect(card).toContain("btn-outline btn-primary [--btn-color:var(--wf-turn-text,");
+    expect(card).toContain("btn-outline btn-primary wf-on-ground [--wf-ink:var(--wf-turn-text,");
   });
 
   it("tells the catalogue which cards take a turn, for Site Check and the colour field", () => {

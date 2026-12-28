@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { addNoMotionSheet, NO_MOTION_SITE_SHEET } from "../no-motion.js";
 import {
   browserProcesses,
@@ -329,6 +329,17 @@ export async function untilStill(read: () => Promise<number>): Promise<void> {
 /** The page's own section (not one inside another) holding the heading `name`. */
 export const pageSection = (page: Page, name: string) =>
   page.locator("main > section", { has: page.getByRole("heading", { name }) });
+
+/** The CSS colour `colour` as it comes out on `locator`'s element (`var(--color-primary)`). */
+export const colourOf = (locator: Locator, colour: string) =>
+  locator.evaluate((element, value) => {
+    const probe = document.createElement("i");
+    probe.style.color = value;
+    element.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  }, colour);
 
 /**
  * Opens `file` of `site` from disk, at `hash` (`#questions`) if one is given, as a visitor opens an

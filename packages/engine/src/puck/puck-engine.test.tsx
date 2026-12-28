@@ -167,7 +167,9 @@ const library: ComponentLibrary = {
       fields: {},
       defaults: { background: "own" },
       render: ({ context }) => (
-        <p className="t-joined">{context.joinedHeader?.section ?? "none"}</p>
+        <p className="t-joined" data-around={context.joinedHeader?.around}>
+          {context.joinedHeader?.section ?? "none"}
+        </p>
       ),
     },
     Hours: {
@@ -1046,6 +1048,27 @@ describe("createPuckEngine", () => {
     );
     await settle();
     expect(levels()).toEqual(["Our story: h2"]);
+  });
+
+  it("draws a joined Header again when only what its buttons are on has changed (#2979)", async () => {
+    const show = (props: Readonly<Record<string, unknown>>) =>
+      act(async () =>
+        engine.applyChange({
+          page: { ...page, content: [{ type: "Band", props: { id: "first", ...props } }] },
+          layout: {
+            header: [{ type: "Header", props: { id: "h", background: "section" } }],
+            footer: [],
+          },
+        }),
+      );
+    const around = () => element.querySelector(".t-joined")?.getAttribute("data-around");
+    await show({});
+    await settle();
+    expect(around()).toContain('"on":"base-200"');
+    // Too faint for the text to follow, so that stays as it was.
+    await show({ lookBackground: "primary/20" });
+    await settle();
+    expect(around()).toContain('"on":"primary/20"');
   });
 
   it("joins the Header to the page's first section as the export does, following it (HH-1)", async () => {

@@ -11,7 +11,7 @@ import {
   entranceClasses,
 } from "../motion.js";
 import { starterItems } from "../section-items.js";
-import { BODY_TEXT_CLASSES } from "../typography.js";
+import { BODY_TEXT_CLASSES, useMark } from "../typography.js";
 
 const LIST_STYLES = ["bullets", "numbers", "plain"] as const;
 /** A List's markers, and the space between its items. */
@@ -27,10 +27,11 @@ const ListIconContext = createContext<string | undefined>(undefined);
 /** A List item's row: its List's icon, if it has one, then its text. */
 function ListItemRow({ text }: { readonly text: ReactNode }) {
   const icon = useContext(ListIconContext);
+  const mark = useMark();
   if (icon === undefined) return <li className="site-list-item">{text}</li>;
   return (
     <li className="site-list-item flex items-start gap-2">
-      <LucideIcon name={icon} className="mt-[0.3em] size-[1em] shrink-0 text-primary" />
+      <LucideIcon name={icon} className={`mt-[0.3em] size-[1em] shrink-0 ${mark.icon}`} />
       <span>{text}</span>
     </li>
   );
