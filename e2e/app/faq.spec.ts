@@ -464,6 +464,12 @@ test.describe(() => {
     app,
   }) => {
     test.slow();
+    // As it first opens in the smallest window, the whole field shows with nothing scrolled.
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    for (const { item, field: name } of FOLDED) {
+      await clickTitle(canvas().locator(item).nth(1), "beside");
+      await expect(field(name), name).toBeInViewport({ ratio: 1 });
+    }
     for (const [width, height] of [
       [960, 600],
       [1366, 768],
