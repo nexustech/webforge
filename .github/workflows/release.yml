@@ -32,6 +32,14 @@ on:
 permissions:
   contents: read
 
+# A download of the code that stands still, under 1,000 bytes a second for a minute, is given up and
+# tried again by actions/checkout, which tries only when git fails (#3063): one stood still for 31
+# minutes. A slow one that moves goes on. Every workflow that checks out has these two lines
+# (tools/src/workflow-downloads.test.ts).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "60"
+
 jobs:
   release-please:
     name: Release pull request
