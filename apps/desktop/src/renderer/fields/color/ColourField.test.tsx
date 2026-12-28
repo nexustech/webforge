@@ -111,6 +111,38 @@ function setUp(
   return { session, onChange, onCommit, swatch, names };
 }
 
+// A shared section with a grey heading that reads on the page, not on the stripe (#3026).
+const HOURS = "hours" as SharedSectionId;
+const ABOUT = "about" as PageId;
+const copy = (id: string) => ({
+  type: SHARED_COPY_TYPE,
+  props: { id, sharedSectionId: HOURS },
+});
+const spacer = { type: "Section", props: { id: "spacer", content: [] } };
+const siteWith = (home: NodeDoc[], about: NodeDoc[], rhythm: "alternating" | "plain") => {
+  const site = starterSite();
+  const page = site.pages[site.homePageId];
+  if (page === undefined) throw new Error("No home page");
+  site.theme.sections = { rhythm };
+  site.theme.colors["base-100"] = hexToOklch("#ffffff");
+  site.theme.colors["base-200"] = hexToOklch("#999999");
+  // Reads on the page, not on the stripe.
+  const heading = { id: "heading", text: "Hours", color: "[#666666]" };
+  const section = {
+    type: "Section",
+    props: { id: "shared", content: [{ type: "Heading", props: heading }] },
+  };
+  site.sharedSections[HOURS] = { id: HOURS, name: "Hours", section };
+  site.pages[ABOUT] = {
+    ...page,
+    id: ABOUT,
+    slug: "about",
+    doc: { ...page.doc, content: about },
+  };
+  page.doc.content = home;
+  return site;
+};
+
 describe("ColourField (1.37, UX-25, ADR 0009)", () => {
   it("shows each theme colour in the site's own colour, by its glossary name", () => {
     const { session, swatch, names } = setUp("default");
@@ -489,36 +521,6 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
   });
 
   it("measures a shared section where it's hardest to read, from each page that has it, as Site Check does (#3026)", () => {
-    const HOURS = "hours" as SharedSectionId;
-    const ABOUT = "about" as PageId;
-    const copy = (id: string) => ({
-      type: SHARED_COPY_TYPE,
-      props: { id, sharedSectionId: HOURS },
-    });
-    const spacer = { type: "Section", props: { id: "spacer", content: [] } };
-    const siteWith = (home: NodeDoc[], about: NodeDoc[], rhythm: "alternating" | "plain") => {
-      const site = starterSite();
-      const page = site.pages[site.homePageId];
-      if (page === undefined) throw new Error("No home page");
-      site.theme.sections = { rhythm };
-      site.theme.colors["base-100"] = hexToOklch("#ffffff");
-      site.theme.colors["base-200"] = hexToOklch("#999999");
-      // Reads on the page, not on the stripe.
-      const heading = { id: "heading", text: "Hours", color: "[#666666]" };
-      const section = {
-        type: "Section",
-        props: { id: "shared", content: [{ type: "Heading", props: heading }] },
-      };
-      site.sharedSections[HOURS] = { id: HOURS, name: "Hours", section };
-      site.pages[ABOUT] = {
-        ...page,
-        id: ABOUT,
-        slug: "about",
-        doc: { ...page.doc, content: about },
-      };
-      page.doc.content = home;
-      return site;
-    };
     const warned = (site: SiteDoc, pageId: PageId, copyId: string) => {
       const session = sessionWith(site);
       session.showPage(pageId);
@@ -565,6 +567,40 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(warned(first, first.homePageId, "a")).toBe(false);
     const plain = siteWith([copy("a")], [spacer, copy("b")], "plain");
     expect(warned(plain, plain.homePageId, "a")).toBe(false);
+  });
+
+  it("suggests a shade that reads in every place a shared section has, and follows the site (#3026)", async () => {
+    const site = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    const session = sessionWith(site);
+    session.select(copiedNodeId("a", "heading"));
+    const Field = colourField({ session, toOwn: undefined });
+    const onChange = vi.fn();
+    const field = () => (
+      <Field
+        id="field-color"
+        labelId="label"
+        name="color"
+        field={FIELD}
+        value="[#666666]"
+        onChange={onChange}
+        onCommit={vi.fn()}
+        {...fieldOff(undefined)}
+      />
+    );
+    const { rerender } = render(field(), { wrapper: atLevel("advanced") });
+    await userEvent.click(screen.getByRole("button", { name: /^Use a darker shade/ }));
+    const shade = /#[0-9a-f]{6}/.exec(String(onChange.mock.lastCall?.[0]))?.[0] ?? "";
+    // The panel's page is Home, where it's on the page's own white. A heading needs 3:1.
+    expect(contrastRatio(hexToOklch(shade), hexToOklch("#999999"))).toBeGreaterThanOrEqual(3);
+
+    // No longer second on About, it's on no stripe.
+    act(() =>
+      session.edit("root", "Deleted Section", (draft) => {
+        draft.pages[ABOUT]?.doc.content.shift();
+      }),
+    );
+    rerender(field());
+    expect(screen.queryByText(/Hard to read/)).toBeNull();
   });
 
   it("measures text on a gradient at its harder end, and names a colour that reads on both (CT-13)", () => {
