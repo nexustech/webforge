@@ -7,17 +7,40 @@ import { reportFailure } from "../log.js";
 
 /**
  * What the title bar shows (P2): `saved` once every change is in the file, `unsaved` while a save
- * is due, `saving` during one, `error` when the last save failed (the next change or Ctrl/Cmd+S
- * tries again, unless main refused the window's site as no longer open: `stale-session`, after
- * which nothing does).
+ * is due, `saving` during one, `error` while the latest changes aren't saved as a save failed: what
+ * happens next depends on why ({@link AFTER_FAILURE}).
  */
 export type SaveStatus = "saved" | "unsaved" | "saving" | "error";
 
-/** The save status, and why the last save failed while it's `error` (#1525: a copy not kept). */
+/**
+ * The save status, and why the last save failed while it's `error` (#1525: a copy not kept). It
+ * stays `error` for as long as the changes are unsaved, after a flush that sends nothing too: a
+ * flush that settles doesn't mean "saved" (#2468).
+ */
 export type AutosaveState = {
   readonly status: SaveStatus;
   readonly failure?: CommitFailure | undefined;
 };
+
+/**
+ * What autosave does after each refusal (#2468):
+ * - `retry`: sends the same changes again with the next change, blur or Ctrl/Cmd+S, as it may work.
+ * - `stop`: sends nothing more, as no save can work until the site is opened again.
+ * - `change`: main would refuse the same site again, so only a changed one is sent.
+ */
+const AFTER_FAILURE = {
+  unknown: "retry",
+  "no-copy": "retry",
+  // Closed so a new site could replace its file: the same opening comes back if that one can't be
+  // made (`ProjectSession.create`), and saves work again.
+  "no-site": "retry",
+  // Another site has replaced this one in the window (a hand-off, R6).
+  "stale-session": "stop",
+  // SQLite goes on refusing a file that was protected as it was opened, whatever is done to it.
+  "read-only": "stop",
+  // An Undo makes the site valid again.
+  invalid: "change",
+} as const satisfies Record<CommitFailure, "retry" | "stop" | "change">;
 
 /** Timers, injectable so tests can use fake ones. */
 type Timers = {
@@ -46,7 +69,10 @@ export type AutosaveOptions = {
 /** A running autosave for one open site. */
 export type Autosave = {
   readonly status: StoreApi<AutosaveState>;
-  /** Saves now (blur, page switch, close, Ctrl/Cmd+S); resolves once the file has every change. */
+  /**
+   * Saves now (blur, page switch, close, Ctrl/Cmd+S); resolves once the file has every change, or
+   * the save has failed, or none was sent as it would be refused: `status` says which.
+   */
   flush(): Promise<void>;
   /** Stops listening and cancels pending saves; does not save. */
   dispose(): void;
@@ -57,6 +83,11 @@ export type Autosave = {
 // from this fallback (#2414).
 const IDLE_MS = 2_000;
 const MAX_WAIT_MS = 30_000;
+/**
+ * The pause instead of {@link IDLE_MS} while main refuses the site as invalid (#2468): its message
+ * says to undo until it's saved, so the answer to each Undo has to come before the next.
+ */
+const RECHECK_MS = 300;
 
 /**
  * Saves the site periodically (P2, F-SITE-3): about 2 s after editing pauses, and at least every
@@ -79,6 +110,8 @@ export function createAutosave(options: AutosaveOptions): Autosave {
   /** The save in progress; saves run one after another so they never race in the file. */
   let running: Promise<void> | undefined;
   let disposed = false;
+  /** The site main refused as invalid, until one is saved: it isn't sent again as it is. */
+  let refused: SiteDoc | undefined;
 
   const clearTimers = () => {
     if (idleTimer !== undefined) timers.clearTimeout(idleTimer);
@@ -89,7 +122,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
 
   const schedule = () => {
     if (idleTimer !== undefined) timers.clearTimeout(idleTimer);
-    idleTimer = timers.setTimeout(() => void flush(), idleMs);
+    idleTimer = timers.setTimeout(() => void flush(), refused === undefined ? idleMs : RECHECK_MS);
     maxTimer ??= timers.setTimeout(() => void flush(), maxWaitMs);
   };
 
@@ -99,10 +132,13 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     const changes = changedDocuments(saved, next);
     if (changes.length === 0) {
       saved = next;
-      status.setState({ status: "saved" });
+      refused = undefined;
+      status.setState({ status: "saved", failure: undefined });
       return;
     }
-    status.setState({ status: "saving" });
+    // While an invalid site is checked again, it's still "Not saved": "Saving…" and back at every
+    // edit would close its message and be read out each time.
+    if (refused === undefined) status.setState({ status: "saving", failure: undefined });
     let result: CommitResult;
     try {
       result = await options.commit(changes);
@@ -113,33 +149,27 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     if (disposed) {
       return;
     }
-    if (result.status === "failed" && result.reason === "stale-session") {
-      // Another site has replaced this one in the window (a hand-off, R6): what was still to save
-      // belongs to a site no longer open, so it is dropped, and the window reloads with the new one.
-      // Until it does, the title bar says these changes weren't saved, not "Saving…" for good
-      // (#2447). Nothing tries again: autosave stops here.
-      status.setState({ status: "error", failure: "stale-session" });
+    const failure = result.status === "failed" ? result.reason : undefined;
+    const after = failure === undefined ? undefined : AFTER_FAILURE[failure];
+    if (after === "stop") {
+      // The title bar goes on saying these changes weren't saved, not "Saving…" for good (#2447).
+      status.setState({ status: "error", failure });
       disposed = true;
       clearTimers();
       unsubscribe();
       return;
     }
-    if (result.status === "saved") {
+    refused = after === "change" ? next : undefined;
+    if (failure === undefined) {
       saved = next;
     }
-    if (options.document.getState() !== next) {
-      // Edited while saving: those changes get their own save.
-      status.setState({
-        status: result.status === "saved" ? "unsaved" : "error",
-        failure: result.status === "saved" ? undefined : result.reason,
-      });
-      schedule();
-    } else {
-      status.setState({
-        status: result.status === "saved" ? "saved" : "error",
-        failure: result.status === "saved" ? undefined : result.reason,
-      });
-    }
+    // Edited while saving: those changes get their own save.
+    const edited = options.document.getState() !== next;
+    status.setState({
+      status: failure !== undefined ? "error" : edited ? "unsaved" : "saved",
+      failure,
+    });
+    if (edited) schedule();
   }
 
   async function flush(): Promise<void> {
@@ -157,6 +187,9 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     }
     if (saved === options.document.getState() && status.getState().status === "saved") {
       clearTimers();
+      return;
+    }
+    if (refused !== undefined && refused === options.document.getState()) {
       return;
     }
     running = saveOnce().finally(() => {

@@ -1,4 +1,4 @@
-import type { SiteDoc, SiteDocumentChange } from "@webforge/model";
+import { newId, type SiteDoc, type SiteDocumentChange, validateSiteChanges } from "@webforge/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommitResult } from "../../shared/ipc-contract.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -224,6 +224,170 @@ describe("createAutosave", () => {
 
     expect(commit).toHaveBeenCalledOnce();
     expect(autosave.status.getState()).toEqual({ status: "error", failure: "stale-session" });
+  });
+
+  it("saves nothing more to a read-only site, and goes on saying why (#2468)", async () => {
+    start();
+    commit.mockResolvedValueOnce({ status: "failed", reason: "read-only" });
+    edit("One");
+    await autosave.flush();
+    expect(commit).toHaveBeenCalledOnce();
+
+    edit("Two");
+    await autosave.flush();
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(commit).toHaveBeenCalledOnce();
+    expect(autosave.status.getState()).toEqual({ status: "error", failure: "read-only" });
+  });
+
+  it.each(["no-site", "no-copy", "unknown"] as const)(
+    "sends the same changes again after %s, as the next try may work (#2468)",
+    async (reason) => {
+      start();
+      commit.mockResolvedValueOnce({ status: "failed", reason });
+      edit("One");
+      await autosave.flush();
+      expect(autosave.status.getState()).toEqual({ status: "error", failure: reason });
+
+      await autosave.flush();
+
+      expect(commit).toHaveBeenCalledTimes(2);
+      expect(autosave.status.getState()).toEqual({ status: "saved" });
+    },
+  );
+
+  describe("a site main refuses as invalid (#2468)", () => {
+    /** The statuses shown from now on, each once as it changes. */
+    function watch(): string[] {
+      const seen: string[] = [];
+      autosave.status.subscribe((next, previous) => {
+        if (next.status !== previous.status) seen.push(next.status);
+      });
+      return seen;
+    }
+
+    const invalid = { status: "error", failure: "invalid" } as const;
+
+    /** Starts autosave with a main that checks each save as the real one does, and refuses. */
+    function startChecked(): void {
+      let stored = session.history.document.getState();
+      commit.mockImplementation(async (changes) => {
+        const next = validateSiteChanges(stored, changes);
+        if (!next.success) return { status: "failed", reason: "invalid" };
+        stored = next.data;
+        return { status: "saved" };
+      });
+      start();
+    }
+
+    /** Empties the first section's private note, which the site's schema refuses (#3010). */
+    const emptyNote = () =>
+      session.edit("props", "Edited the note", (draft) => {
+        const section = draft.pages[draft.homePageId]?.doc.content[0];
+        if (section === undefined) throw new Error("The home page has no section");
+        section.props.note = "";
+      });
+
+    it("doesn't send the refused site again, and still says it isn't saved", async () => {
+      startChecked();
+      emptyNote();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(commit).toHaveBeenCalledOnce();
+      expect(autosave.status.getState()).toEqual(invalid);
+
+      // A blur, a page change or Ctrl/Cmd+S: each settles, as a close waits for it.
+      await autosave.flush();
+      await autosave.flush();
+      await vi.advanceTimersByTimeAsync(30_000);
+
+      expect(commit).toHaveBeenCalledOnce();
+      expect(autosave.status.getState()).toEqual(invalid);
+    });
+
+    it("saves an Undo of the change at once, not after the usual pause", async () => {
+      startChecked();
+      emptyNote();
+      await autosave.flush();
+      expect(autosave.status.getState()).toEqual(invalid);
+      const seen = watch();
+
+      session.history.undo();
+      await vi.advanceTimersByTimeAsync(299);
+      expect(commit).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(commit).toHaveBeenCalledTimes(2);
+      expect(autosave.status.getState()).toEqual({ status: "saved" });
+      // Never "Saving…" in between.
+      expect(seen).toEqual(["saved"]);
+    });
+
+    it("says Not saved throughout while later edits leave the fault, then saves them all", async () => {
+      startChecked();
+      emptyNote();
+      await autosave.flush();
+      const seen = watch();
+
+      edit("One");
+      await vi.advanceTimersByTimeAsync(300);
+      expect(commit).toHaveBeenCalledTimes(2);
+      expect(autosave.status.getState()).toEqual(invalid);
+      expect(seen).toEqual([]);
+
+      session.edit("props", "Edited the note", (draft) => {
+        const section = draft.pages[draft.homePageId]?.doc.content[0];
+        if (section !== undefined) section.props.note = "Ask Rosa";
+      });
+      await vi.advanceTimersByTimeAsync(300);
+      expect(autosave.status.getState()).toEqual({ status: "saved" });
+      // The usual pause again, once a save has worked.
+      edit("Two");
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(commit).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(commit).toHaveBeenCalledTimes(4);
+    });
+
+    it("sends an edit made while the refused save was out", async () => {
+      let release: (result: CommitResult) => void = () => undefined;
+      commit.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+      start();
+      edit("One");
+      const saving = autosave.flush();
+      edit("Two");
+      release({ status: "failed", reason: "invalid" });
+      await saving;
+      expect(autosave.status.getState()).toEqual(invalid);
+
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(contentOf(commits[0]?.[0])).toMatchObject({ general: { name: "Two" } });
+      expect(autosave.status.getState()).toEqual({ status: "saved" });
+    });
+
+    it("says Saved by itself when undone back to what the file holds, sending nothing", async () => {
+      startChecked();
+      // A page the site's order doesn't have: undone, every document is the object it was.
+      session.edit("insert", "Added a page", (draft) => {
+        const home = draft.pages[draft.homePageId];
+        if (home === undefined) throw new Error("The site has no home page");
+        const id = newId("page");
+        draft.pages[id] = { ...home, id, slug: "prices" };
+      });
+      await autosave.flush();
+      expect(autosave.status.getState()).toEqual(invalid);
+
+      session.history.undo();
+      await vi.advanceTimersByTimeAsync(300);
+
+      expect(commit).toHaveBeenCalledOnce();
+      expect(autosave.status.getState()).toEqual({ status: "saved" });
+      // And the next change has the usual pause.
+      edit("One");
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(commit).toHaveBeenCalledOnce();
+    });
   });
 
   it("stops saving once disposed", async () => {

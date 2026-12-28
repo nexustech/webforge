@@ -116,6 +116,25 @@ describe("SaveStatus (P2, #1195)", () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it.each([
+    [
+      "no-site",
+      "Your last changes weren't saved: this site is no longer open. Open it again to carry on.",
+    ],
+    [
+      "read-only",
+      "Your changes aren't being saved: this site's file is read-only. Make a note of what you've changed, as it will be lost. Then close the site, allow changes to its file and open it again.",
+    ],
+    [
+      "invalid",
+      "One of your latest changes can't be saved, so nothing since it is either. Undo until this says Saved. If it happens again, report it from Help › Report a Problem.",
+    ],
+  ] as const)("says why a save was refused, and what to do: %s (#2468)", (failure, says) => {
+    const { store } = renderStatus("saving");
+    act(() => store.setState({ status: "error", failure }));
+    expect(described(screen.getByRole("button", { name: "Not saved" }))).toBe(says);
+  });
+
   it("says why, by what stopped the save: an older version's copy, or another site (#1525, #2447)", () => {
     const { store } = renderStatus("saving");
 

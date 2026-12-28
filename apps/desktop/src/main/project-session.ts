@@ -47,7 +47,7 @@ import { type SessionStoreOptions, type SessionStores, sessionStores } from "./s
 import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
 import { samePath, withProjectExtension } from "./site/site-paths.js";
-import { type SiteStore, storeFailure } from "./site/site-store.js";
+import { type SiteStore, saveFailure } from "./site/site-store.js";
 import { listVersions, readVersionSite } from "./site/site-versions.js";
 import { timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
@@ -393,7 +393,7 @@ export class ProjectSession {
             logFailure("Webforge could not keep the site as it was before the update", error);
             return { status: "failed", reason: "no-copy" };
           }
-          return storeFailure(error, "Webforge could not save the site");
+          return saveFailure(error, "Webforge could not save the site");
         }
         this.#site = next.data;
         // Only a commit of the site's documents sets it: it's what leaves pages behind as garbage
