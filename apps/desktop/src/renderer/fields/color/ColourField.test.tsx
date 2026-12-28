@@ -5,16 +5,20 @@ import userEvent from "@testing-library/user-event";
 import { type EditorLevel, type FieldSpec, fieldOff } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { reason } from "@webforge/i18n";
-import { DEFAULT_THEME, type SiteDoc, type TextStyle } from "@webforge/model";
-import { describedText } from "@webforge/test-utils";
 import {
-  contrastNeeded,
-  contrastRatio,
-  hexToOklch,
-  inverseColors,
-  type Surface,
-  shadeOf,
-} from "@webforge/themes";
+  copiedNodeId,
+  DEFAULT_THEME,
+  type Ground,
+  type NodeDoc,
+  type PageId,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+  type SiteDoc,
+  type TextStyle,
+} from "@webforge/model";
+import { runRule, SITE_CHECK_RULES } from "@webforge/site-check";
+import { describedText } from "@webforge/test-utils";
+import { contrastNeeded, contrastRatio, hexToOklch } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -41,12 +45,19 @@ const FIELD: FieldSpec<"color"> = {
   ],
 };
 
+const thereOn = ({
+  palette = "colors",
+  text = "base-content",
+  ...ground
+}: NonNullable<Parameters<typeof setUp>[1]>["on"] & {}) =>
+  ({ palette, rest: { text, ...ground, by: "background" } }) as const;
+
 function setUp(
   value: string,
   options: {
     readonly textStyles?: readonly TextStyle[];
-    readonly surface?: Surface;
-    readonly textThere?: string;
+    /** What it's drawn on, with the text's colour there and its palette: the page's unless said. */
+    readonly on?: Ground & { readonly text?: string; readonly palette?: "colors" | "inverse" };
     readonly graphic?: boolean;
     readonly name?: string;
     readonly site?: SiteDoc;
@@ -81,8 +92,9 @@ function setUp(
             ? undefined
             : () => ({ graphic: options.graphic === true, styles: options.textStyles ?? [] })
         }
-        surface={options.surface === undefined ? undefined : () => options.surface as Surface}
-        textThere={options.textThere === undefined ? undefined : () => options.textThere as string}
+        there={
+          options.on === undefined ? undefined : () => [thereOn(options.on ?? { on: "base-100" })]
+        }
       />
     </>,
     { wrapper: atLevel(options.level ?? "advanced") },
@@ -98,6 +110,38 @@ function setUp(
     );
   return { session, onChange, onCommit, swatch, names };
 }
+
+// A shared section with a grey heading that reads on the page, not on the stripe (#3026).
+const HOURS = "hours" as SharedSectionId;
+const ABOUT = "about" as PageId;
+const copy = (id: string) => ({
+  type: SHARED_COPY_TYPE,
+  props: { id, sharedSectionId: HOURS },
+});
+const spacer = { type: "Section", props: { id: "spacer", content: [] } };
+const siteWith = (home: NodeDoc[], about: NodeDoc[], rhythm: "alternating" | "plain") => {
+  const site = starterSite();
+  const page = site.pages[site.homePageId];
+  if (page === undefined) throw new Error("No home page");
+  site.theme.sections = { rhythm };
+  site.theme.colors["base-100"] = hexToOklch("#ffffff");
+  site.theme.colors["base-200"] = hexToOklch("#999999");
+  // Reads on the page, not on the stripe.
+  const heading = { id: "heading", text: "Hours", color: "[#666666]" };
+  const section = {
+    type: "Section",
+    props: { id: "shared", content: [{ type: "Heading", props: heading }] },
+  };
+  site.sharedSections[HOURS] = { id: HOURS, name: "Hours", section };
+  site.pages[ABOUT] = {
+    ...page,
+    id: ABOUT,
+    slug: "about",
+    doc: { ...page.doc, content: about },
+  };
+  page.doc.content = home;
+  return site;
+};
 
 describe("ColourField (1.37, UX-25, ADR 0009)", () => {
   it("shows each theme colour in the site's own colour, by its glossary name", () => {
@@ -198,12 +242,12 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     const site = starterSite();
     // Dark on a dark surface there: as text it's drawn lighter, as a background as it was chosen.
     site.theme.ownColors = [{ id: "cnavy", name: "Navy", color: hexToOklch("#1b2a5c") }];
-    const surface: Surface = {
-      palette: "inverse",
-      background: inverseColors(site.theme)["base-100"],
-    };
     const started = async (name: string) => {
-      const { onChange } = setUp("own-cnavy", { site, surface, name });
+      const { onChange } = setUp("own-cnavy", {
+        site,
+        on: { on: "base-100", palette: "inverse" },
+        name,
+      });
       await userEvent.click(screen.getByRole("radio", { name: "Another colour…" }));
       cleanup();
       return onChange.mock.lastCall?.[0];
@@ -352,45 +396,37 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
   });
 
   it("measures on what the text is drawn on: the brand colour on a brand background (#670)", () => {
-    setUp("primary", {
-      surface: { palette: "colors", background: DEFAULT_THEME.colors.primary },
-    });
+    setUp("primary", { on: { on: "primary" } });
     expect(screen.getByText(/Hard to read/)).toBeTruthy();
     cleanup();
     // Over a section's background picture: its colours can't be known, so nothing is said.
-    setUp("primary", {
-      surface: { palette: "colors", background: DEFAULT_THEME.colors.primary, overPicture: true },
-    });
+    setUp("primary", { on: { on: "primary/60", behind: "picture" } });
     expect(screen.queryByText(/Hard to read/)).toBeNull();
   });
 
   it("measures *Text* as the colour it's drawn in on a Background (#2974)", () => {
     const { colors } = DEFAULT_THEME;
     // A Brand on which the page's text can't be read, and Brand's own can.
-    const surface = { palette: "colors", background: colors.primary } as const;
     expect(contrastRatio(colors["base-content"], colors.primary)).toBeLessThan(4.5);
-    setUp("default", { surface });
+    setUp("default", { on: { on: "primary" } });
     expect(screen.getByText(/Hard to read/)).toBeTruthy();
     cleanup();
-    setUp("default", { surface, textThere: "primary-content" });
+    setUp("default", { on: { on: "primary", text: "primary-content" } });
     expect(screen.queryByText(/Hard to read/)).toBeNull();
     cleanup();
     // One the theme's CSS works out (#2974): the shade's, not the page's.
-    const dark = { palette: "colors", background: shadeOf(colors.primary, 900) } as const;
-    setUp("default", { surface: dark, textThere: "base-content" });
+    setUp("default", { on: { on: "primary-900" } });
     expect(screen.getByText(/Hard to read/)).toBeTruthy();
     cleanup();
-    setUp("default", { surface: dark, textThere: "on-primary-900" });
+    setUp("default", { on: { on: "primary-900", text: "on-primary-900" } });
     expect(screen.queryByText(/Hard to read/)).toBeNull();
     cleanup();
     // Measured, not skipped: nothing reads on both ends of this gradient.
-    const [from, to] = [hexToOklch("#ffffff"), hexToOklch("#000000")];
-    const split = { palette: "colors", background: from, gradient: [from, to] } as const;
-    setUp("default", { surface: split, textThere: "on-ffffff--000000" });
+    setUp("default", { on: { on: "[#ffffff]", to: "[#000000]", text: "on-ffffff--000000" } });
     expect(screen.getByText(/Hard to read/)).toBeTruthy();
     cleanup();
     // One chosen is measured as itself.
-    setUp("primary", { surface, textThere: "primary-content" });
+    setUp("primary", { on: { on: "primary", text: "primary-content" } });
     expect(screen.getByText(/Hard to read/)).toBeTruthy();
   });
 
@@ -432,38 +468,182 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(warns({})).toBe(false);
     expect(warns({ lookBackground: "primary" })).toBe(false);
     expect(warns({}, { lookBackground: "primary" })).toBe(false);
+    // *Text* in one of its two colour fields isn't the colour chosen in the other.
+    expect(warns({ lookBackground: "primary" }, { lookColor: "primary" })).toBe(false);
     // A Text colour chosen for the section is what it's drawn in.
     expect(warns({ lookBackground: "primary", lookColor: "primary" })).toBe(true);
   });
 
-  it("measures text on a gradient at its harder end, and names a colour that reads on both (CT-13)", () => {
-    const { colors } = DEFAULT_THEME;
-    // From the page colour to Brand: Brand text reads at one end only.
-    const gradient: Surface = {
-      palette: "colors",
-      background: colors["base-100"],
-      gradient: [colors["base-100"], colors.primary],
+  it("measures it on the stripe the page has there, and on what shows through (#3026)", () => {
+    const site = starterSite();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    // A second surface no grey text reads on, which every second section has.
+    site.theme.sections = { rhythm: "alternating" };
+    site.theme.colors["base-100"] = hexToOklch("#ffffff");
+    site.theme.colors["base-200"] = hexToOklch("#999999");
+    const sectionOf = (id: string, props: object = {}) => ({
+      type: "Section",
+      props: {
+        id,
+        ...props,
+        content: [{ type: "Heading", props: { id: `${id}-heading`, text: "Hours" } }],
+      },
+    });
+    home.doc.content = [
+      sectionOf("odd"),
+      sectionOf("off", { hidden: true }),
+      sectionOf("even"),
+      sectionOf("faint", { lookBackground: "[#000000]/50" }),
+    ];
+    const session = sessionWith(site);
+    const Field = colourField({ session, toOwn: undefined });
+    const warns = (section: string) => {
+      session.select(`${section}-heading`);
+      render(
+        <Field
+          id="field-color"
+          labelId="label"
+          name="color"
+          field={FIELD}
+          value="[#666666]"
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+      const found = screen.queryByText(/Hard to read/) !== null;
+      cleanup();
+      return found;
     };
-    setUp("primary", { surface: gradient, name: "lookColor" });
+    expect(["odd", "even", "faint"].map(warns)).toEqual([false, true, true]);
+  });
+
+  it("measures a shared section where it's hardest to read, from each page that has it, as Site Check does (#3026)", () => {
+    const warned = (site: SiteDoc, pageId: PageId, copyId: string) => {
+      const session = sessionWith(site);
+      session.showPage(pageId);
+      session.select(copiedNodeId(copyId, "heading"));
+      const Field = colourField({ session, toOwn: undefined });
+      render(
+        <Field
+          id="field-color"
+          labelId="label"
+          name="color"
+          field={FIELD}
+          value="[#666666]"
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+      const panel = screen.queryByText(/Hard to read/) !== null;
+      cleanup();
+      const rule = SITE_CHECK_RULES.find(({ id }) => id === "contrast");
+      if (rule === undefined) throw new Error("No contrast rule");
+      const listed = runRule(rule, { site, catalogue: session.catalogue() }).some(
+        ({ place }) => place.kind === "element" && place.nodeId === "heading",
+      );
+      expect(panel).toBe(listed);
+      return panel;
+    };
+    // First on Home, second on About.
+    const apart = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    expect(warned(apart, apart.homePageId, "a")).toBe(true);
+    expect(warned(apart, ABOUT, "b")).toBe(true);
+    // Not for a draft page, which Site Check leaves out.
+    const draft = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    const about = draft.pages[ABOUT];
+    if (about === undefined) throw new Error("No About page");
+    about.settings = { ...about.settings, draft: true };
+    expect(warned(draft, draft.homePageId, "a")).toBe(false);
+    // Twice on one page.
+    const twice = siteWith([copy("a"), copy("b")], [], "alternating");
+    expect(warned(twice, twice.homePageId, "a")).toBe(true);
+    // First wherever it is, or on a theme with no stripes.
+    const first = siteWith([copy("a")], [copy("b")], "alternating");
+    expect(warned(first, first.homePageId, "a")).toBe(false);
+    const plain = siteWith([copy("a")], [spacer, copy("b")], "plain");
+    expect(warned(plain, plain.homePageId, "a")).toBe(false);
+  });
+
+  it("suggests a shade that reads in every place a shared section has, and follows the site (#3026)", async () => {
+    const site = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    const session = sessionWith(site);
+    session.select(copiedNodeId("a", "heading"));
+    const Field = colourField({ session, toOwn: undefined });
+    const onChange = vi.fn();
+    const field = () => (
+      <Field
+        id="field-color"
+        labelId="label"
+        name="color"
+        field={FIELD}
+        value="[#666666]"
+        onChange={onChange}
+        onCommit={vi.fn()}
+        {...fieldOff(undefined)}
+      />
+    );
+    const { rerender } = render(field(), { wrapper: atLevel("advanced") });
+    await userEvent.click(screen.getByRole("button", { name: /^Use a darker shade/ }));
+    const shade = /#[0-9a-f]{6}/.exec(String(onChange.mock.lastCall?.[0]))?.[0] ?? "";
+    // The panel's page is Home, where it's on the page's own white. A heading needs 3:1.
+    expect(contrastRatio(hexToOklch(shade), hexToOklch("#999999"))).toBeGreaterThanOrEqual(3);
+
+    // No longer second on About, it's on no stripe.
+    act(() =>
+      session.edit("root", "Deleted Section", (draft) => {
+        draft.pages[ABOUT]?.doc.content.shift();
+      }),
+    );
+    rerender(field());
+    expect(screen.queryByText(/Hard to read/)).toBeNull();
+  });
+
+  it("suggests no shade that can't be read in another of its places (#3026)", () => {
+    const site = siteWith([copy("a")], [spacer, copy("b")], "alternating");
+    // Hardest to read on the page's white. A darker grey would read there, but not on the stripe.
+    site.theme.colors["base-200"] = hexToOklch("#555555");
+    const session = sessionWith(site);
+    session.select(copiedNodeId("a", "heading"));
+    const Field = colourField({ session, toOwn: undefined });
+    render(
+      <Field
+        id="field-color"
+        labelId="label"
+        name="color"
+        field={FIELD}
+        value="[#aaaaaa]"
+        onChange={vi.fn()}
+        onCommit={vi.fn()}
+        {...fieldOff(undefined)}
+      />,
+      { wrapper: atLevel("advanced") },
+    );
+    expect(screen.getByText(/Hard to read/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Use a (darker|lighter) shade/ })).toBeNull();
+  });
+
+  it("measures text on a gradient at its harder end, and names a colour that reads on both (CT-13)", () => {
+    // From the page colour to Brand: Brand text reads at one end only.
+    setUp("primary", { on: { on: "base-100", to: "primary" }, name: "lookColor" });
     expect(
       screen.getByText(/^Hard to read on the gradient: contrast 1\.0:1 at one end/),
     ).toBeTruthy();
     cleanup();
 
     // Between two light surfaces, Second accent's light shade fails; Text reads on both.
-    const light: Surface = {
-      palette: "colors",
-      background: colors["base-100"],
-      gradient: [colors["base-100"], colors["base-200"]],
-    };
-    setUp("accent-100", { surface: light, name: "lookTitleColor" });
+    setUp("accent-100", { on: { on: "base-100", to: "base-200" }, name: "lookTitleColor" });
     expect(screen.getByText(/Text reads on both ends\.$/)).toBeTruthy();
     cleanup();
   });
 
   it("neither warns of nor offers a shade for a colour that's no text's or drawing's (#2945)", () => {
     // On the page a background in the same colour is as low as contrast goes.
-    const pale: Surface = { palette: "colors", background: hexToOklch("#f5d0c5") };
+    const pale = { on: "[#f5d0c5]" };
     for (const level of ["simple", "advanced"] as const) {
       for (const name of [
         "lookBackground",
@@ -472,13 +652,13 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
         "lookBorderColor",
         "lookHoverColor",
       ]) {
-        setUp("[#f5d0c5]", { name, level, surface: pale });
+        setUp("[#f5d0c5]", { name, level, on: pale });
         expect(screen.queryByText(/Hard to/), `${name} in ${level}`).toBeNull();
         expect(screen.queryByRole("button", { name: /shade/ }), `${name} in ${level}`).toBeNull();
         cleanup();
       }
       // The same colour as text says so, and offers the shade.
-      setUp("[#f5d0c5]", { name: "lookTitleColor", level, surface: pale });
+      setUp("[#f5d0c5]", { name: "lookTitleColor", level, on: pale });
       expect(screen.getByText(/Hard to read/)).toBeTruthy();
       expect(screen.getByRole("button", { name: /shade/ })).toBeTruthy();
       cleanup();

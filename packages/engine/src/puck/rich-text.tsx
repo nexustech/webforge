@@ -1,78 +1,29 @@
 import { type Field, RichTextMenu } from "@puckeditor/core";
-import { type Editor, Extension, type Extensions, getAttributes, isActive } from "@tiptap/core";
-import { type DisabledReasonText, reason, t } from "@webforge/i18n";
-import {
-  RICH_TEXT_FILE_LINK,
-  RICH_TEXT_LIST_LINK,
-  RICH_TEXT_PAGE_LINK,
-  type TextMarkRole,
-} from "@webforge/model";
+import { Extension, type Extensions } from "@tiptap/core";
+import { t } from "@webforge/i18n";
+import type { TextMarkRole } from "@webforge/model";
 import { LinkIcon, UnlinkIcon } from "lucide-react";
 import type { RewriteHow } from "../canvas-engine.js";
 import { useEditorState } from "./editor-state.js";
 import { MarkdownPaste } from "./markdown-paste.js";
+import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { type PickLink, pickLinkInto } from "./text-keys.js";
 import { markRoles, type TextMarkName, ThemeColor, ThemeHighlight } from "./text-marks.js";
 import { type Rewrite, rewriteSelection } from "./text-rewrite.js";
+import {
+  inLink,
+  markRole,
+  noTextSelected,
+  removeLink,
+  setMarkRole,
+  type ToolbarState,
+} from "./text-tools.js";
 
 /** Puck's rich-text field, with the options and menus it takes. */
 type RichtextField = Extract<Field, { type: "richtext" }>;
 
 /** What Puck gives the format toolbar: the editor and its state. */
 type ToolbarProps = Parameters<NonNullable<RichtextField["renderInlineMenu"]>>[0];
-
-/**
- * Link addresses rich text may hold: the site's own pages and documents (1.28), web pages, email
- * and phone. Others are dropped, pasted ones too.
- */
-const ALLOWED_LINK = new RegExp(
-  `^(https?:|mailto:|tel:|${RICH_TEXT_PAGE_LINK}|${RICH_TEXT_FILE_LINK}|${RICH_TEXT_LIST_LINK})`,
-  "i",
-);
-
-/**
- * The formatting rich text allows (F-ED-3, C1, ST-3): bold, italic, underline, links, bullet and
- * numbered lists and alignment, in paragraphs, and a highlight or text colour from the theme's roles
- * (`text-marks.ts`). The editor's schema has nothing else, so text pasted from Word or a web page
- * keeps only that: headings become paragraphs, and fonts, colours of their own, tables, images,
- * strikethrough and the like are dropped. Puck always adds alignment itself.
- */
-export const RICH_TEXT_OPTIONS: NonNullable<RichtextField["options"]> = {
-  blockquote: false,
-  code: false,
-  codeBlock: false,
-  heading: false,
-  horizontalRule: false,
-  strike: false,
-  // Mod+U (ST-3). Site Check's tip says underlined text can be taken for a link.
-  underline: {},
-  link: {
-    // A click in the editor places the caret; it doesn't follow the link.
-    openOnClick: false,
-    autolink: false,
-    // The address, and `target="_blank"` where the link dialog asks for a new tab; no `rel` (the
-    // export adds `noopener`).
-    HTMLAttributes: { target: null, rel: null },
-    isAllowedUri: (url) => ALLOWED_LINK.test(url),
-  },
-};
-
-/**
- * What a control of the toolbar shows itself from: the editor's state, which is a new object on
- * every change, and null before there's an editor. Never the editor, which stays the same object
- * while what it holds changes: the React Compiler keeps what was read from it the first time.
- */
-type ToolbarState = Editor["state"] | null;
-
-/** Why a control that works on the selected text is off, while nothing is selected (#2801). */
-function noTextSelected(state: ToolbarState): DisabledReasonText | undefined {
-  return state?.selection.empty === true ? reason("canvas.richText.noText") : undefined;
-}
-
-/** Whether the selection, or the caret, is in a link. */
-function inLink(state: ToolbarState): boolean {
-  return state !== null && isActive(state, "link");
-}
 
 /**
  * The link button: asks the app for a link (through `pick`) and sets it on the selected text, or
@@ -121,9 +72,7 @@ function RoleSelect({
   state: ToolbarState;
   name: TextMarkName;
 }) {
-  const role = ((state === null ? undefined : getAttributes(state, name).role) ?? "") as
-    | TextMarkRole
-    | "";
+  const role = markRole(state, name);
   const label = t(
     name === "themeHighlight" ? "canvas.richText.highlight" : "canvas.richText.color",
   );
@@ -137,9 +86,7 @@ function RoleSelect({
       onMouseDown={(event) => event.stopPropagation()}
       onChange={(event) => {
         const next = event.currentTarget.value as TextMarkRole | "";
-        if (editor === null) return;
-        const chain = editor.chain().focus();
-        (next === "" ? chain.unsetMark(name) : chain.setMark(name, { role: next })).run();
+        if (editor !== null) setMarkRole(editor, name, next);
       }}
     >
       <option value="">
@@ -234,7 +181,7 @@ export function createFormatToolbar(
                 title={t("canvas.richText.removeLink")}
                 onClick={(event) => {
                   event.stopPropagation();
-                  editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                  removeLink(editor);
                 }}
               />
             ) : null}

@@ -197,6 +197,8 @@ describe("the Pricing section", () => {
         // Hovered, the section's text goes with that colour (#2974), and a tick with the text.
         { lookHoverColor: "primary" },
         { backgroundImage: { mediaId: "photo" }, overlayColor: "neutral" },
+        // The picture shows through the page's colour too (#3026).
+        { backgroundImage: { mediaId: "photo" }, overlayColor: "base" },
       ]) {
         for (const highlightStyle of ["outlined", "reversed"]) {
           const drawn = ticks({ variant, highlightStyle, ...own });
@@ -206,12 +208,8 @@ describe("the Pricing section", () => {
           ]);
         }
       }
-      // It keeps Brand where the text's colour is the person's, or the overlay is the page's.
-      for (const own of [
-        { lookColor: "accent" },
-        { lookBackground: "base-200" },
-        { backgroundImage: { mediaId: "photo" }, overlayColor: "base" },
-      ]) {
+      // It keeps Brand where the text's colour is the person's.
+      for (const own of [{ lookColor: "accent" }, { lookBackground: "base-200" }]) {
         expect(ticks({ variant, ...own }), JSON.stringify(own)).toEqual([
           [true, true],
           [true, true],

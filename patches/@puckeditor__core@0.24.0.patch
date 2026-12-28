@@ -456,3 +456,39 @@ index 75c893e048443afa33a53143ab8eadfaa82df20d..284a462e60fa75bc349718a5ab2157a9
      }
    };
    return resetAutoZoom;
+diff --git a/dist/rich-text.d.mts b/dist/rich-text.d.mts
+new file mode 100644
+index 0000000000000000000000000000000000000000..2381a58b5a472dc217649fc6baecf60e383b8d59
+--- /dev/null
++++ b/dist/rich-text.d.mts
+@@ -0,0 +1,6 @@
++import { Extension } from '@tiptap/core';
++import { ae as RichtextField } from './actions-Dgllwd-W.mjs';
++
++declare const PuckRichText: Extension<NonNullable<RichtextField['options']>>;
++
++export { PuckRichText };
+diff --git a/dist/rich-text.mjs b/dist/rich-text.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..14876624a916b0262ba7f58e67e19c8cc75882e6
+--- /dev/null
++++ b/dist/rich-text.mjs
+@@ -0,0 +1,3 @@
++// Webforge: Puck's rich-text extension on its own, without the rest of Puck, so the Edit panel's
++// text editor has the canvas's schema (#2853).
++export { PuckRichText } from "./chunk-ZOLLDKZQ.mjs";
+diff --git a/package.json b/package.json
+index 212af43fdf86d1cd9817ccfe7c69f71f4128a836..2b4407176e5699482e5b2cba2971ab0d001f1e66 100644
+--- a/package.json
++++ b/package.json
+@@ -53,6 +53,10 @@
+       "import": "./dist/internal.mjs",
+       "require": "./dist/internal.js"
+     },
++    "./rich-text": {
++      "types": "./dist/rich-text.d.mts",
++      "import": "./dist/rich-text.mjs"
++    },
+     "./puck.css": "./dist/index.css",
+     "./no-external.css": "./dist/no-external.css",
+     "./dist/index.css": "./dist/index.css",

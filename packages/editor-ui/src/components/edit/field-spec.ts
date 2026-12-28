@@ -120,6 +120,11 @@ type FieldSpecs = {
    * apps…*). Its label names what it's about; `button` says what it does, already translated.
    */
   readonly action: { readonly button: string; readonly run: () => void };
+  /**
+   * Drawn by the app: text with formatting and links, in the panel itself (fields/richtext/, #2853).
+   * Its value is HTML, `maxLength` the longest the site keeps, formatting and all.
+   */
+  readonly richtext: { readonly maxLength: number };
   /** Drawn by the app: code (fields/code/). */
   readonly code: Nothing;
   /**

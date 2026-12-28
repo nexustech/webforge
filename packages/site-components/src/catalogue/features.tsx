@@ -308,6 +308,8 @@ const feature = defineComponent({
   label: t("element.feature"),
   icon: "badge-check",
   place: "child",
+  // Its card, as `useBox` fills it: what its text is measured on (#3026).
+  ownSurface: [{ draws: { box: "card" }, whenParent: { variant: "cards" } }],
   fields: {
     icon: { kind: "icon", label: t("field.icon") },
     title: TITLE_FIELD,

@@ -9,6 +9,9 @@ const AA_MARK = 3;
 
 /** What the page draws in a colour, as `readTexts` finds it. */
 type Drawn = {
+  readonly words: string;
+  /** Its own colour, before any fade. */
+  readonly colour: Srgb;
   readonly ink: Srgb;
   readonly ground: Srgb;
   readonly mark: boolean;
@@ -22,15 +25,20 @@ type Drawn = {
  * is read at full strength: the least a picture under it can do to a text. What a visitor types is
  * read on its field, and what the script writes (a lightbox's caption) where it will be. Returns
  * those under AA's contrast, how many were read, and which of the `boxes` hold none. With `within`,
- * only what's in an element it matches; with `rings`, each button's focus ring too.
+ * only what's in an element it matches; with `rings`, each button's focus ring too; with
+ * `everywhere`, the Header and Footer too. And all that was `drawn`, for a test of its own.
  */
 export async function readTexts(
   page: Page,
   boxes: readonly string[] = [],
-  { within, rings = false }: { readonly within?: string; readonly rings?: boolean } = {},
+  {
+    within,
+    rings = false,
+    everywhere = false,
+  }: { readonly within?: string; readonly rings?: boolean; readonly everywhere?: boolean } = {},
 ) {
   const { drawn, missing } = await page.evaluate(
-    ({ known, within, rings }) => {
+    ({ known, within, rings, everywhere }) => {
       const canvas = document.createElement("canvas");
       canvas.width = 1;
       canvas.height = 1;
@@ -82,6 +90,8 @@ export async function readTexts(
         const add = (ground: readonly number[], fade: number, box: Element) => {
           const reversed = section.hasAttribute("data-theme") ? ", Reversed" : "";
           drawn.push({
+            words,
+            colour: over(colour, colour),
             ink: over(colour, ground, ((colour[3] ?? 0) / 255) * fade),
             ground: over(ground, ground),
             mark,
@@ -92,46 +102,62 @@ export async function readTexts(
         const picture = section.matches(".isolate");
         let fade = 1;
         // A see-through Background, nearest first: it tints whatever solid one is behind it.
-        const tints: (readonly number[])[] = [];
-        const tinted = (ground: readonly number[]) =>
-          tints.reduceRight<readonly number[]>((under, tint) => {
-            const { r, g, b } = over(tint, under, (tint[3] ?? 0) / 255);
-            return [r * 255, g * 255, b * 255, 255];
-          }, ground);
+        // A gradient with a see-through end is two at once.
+        const tints: (readonly (readonly number[])[])[] = [];
+        const addTinted = (ground: readonly number[], box: Element) => {
+          const grounds = tints.reduceRight<readonly (readonly number[])[]>(
+            (unders, ends) =>
+              ends.flatMap((tint) =>
+                // A solid end hides what's under it.
+                (tint[3] === 255 ? unders.slice(0, 1) : unders).map((under) => {
+                  const { r, g, b } = over(tint, under, (tint[3] ?? 0) / 255);
+                  return [r * 255, g * 255, b * 255, 255];
+                }),
+              ),
+            [ground],
+          );
+          for (const each of grounds) add(each, fade, box);
+        };
         for (let box: Element | null = element; box !== null; box = box.parentElement) {
           const style = getComputedStyle(box);
           const ground = pixel(style.backgroundColor);
+          // A Hero's overlay is a layer of its own over the section's colours, under the text (HH-3).
+          const layer = box === section && section.querySelector(":scope > div.absolute.inset-0");
+          if (layer) tints.push([pixel(getComputedStyle(layer).backgroundColor)]);
           const ends = style.backgroundImage.startsWith("linear-gradient")
             ? (style.backgroundImage.match(/\b(?:oklch|oklab|rgba?|color)\([^()]*\)/g) ?? []).map(
                 pixel,
               )
             : [];
           if (ends.length === 2 && ends.every((end) => end[3] === 255)) {
-            for (const end of ends) add(tinted(end), fade, box);
+            for (const end of ends) addTinted(end, box);
             return;
           }
           // A Carousel's current dot is filled with its own colour: what's behind it is what counts.
           const itself =
             box === element && element.matches("[data-wf-carousel-dots] .border-current");
+          if (ends.length === 2 && !(picture && box === section)) tints.push(ends);
           if (ground[3] === 255 && !itself && !(picture && box === section)) {
             for (const selector of known) if (box.matches(selector)) found.add(selector);
-            add(tinted(ground), fade, box);
+            addTinted(ground, box);
             return;
           }
           const covered = picture && box === section;
-          if (!itself && !covered && ground[3] !== 0 && ground[3] !== 255) tints.push(ground);
+          if (!itself && !covered && ground[3] !== 0 && ground[3] !== 255) tints.push([ground]);
           // A fading Carousel's slides wait at no strength: each is read as it is on its turn.
           if (!box.matches(".site-carousel-slide")) fade *= Number(style.opacity);
           if (box === section && picture) {
-            add(tinted(neutralIn(section)), fade, section);
+            addTinted(neutralIn(section), section);
             return;
           }
         }
         // A page with no colour of its own is white.
-        add(tinted([255, 255, 255, 255]), fade, section);
+        addTinted([255, 255, 255, 255], section);
       };
       const unseen = "script, style, noscript, template, option, [hidden], :disabled";
-      for (const section of document.querySelectorAll("main > section")) {
+      for (const section of document.querySelectorAll(
+        `main > section${everywhere ? ", .site-header, .site-footer" : ""}`,
+      )) {
         // Read once for each button, a page of them takes minutes: only the section that has it.
         if (within !== undefined && !section.matches(within) && !section.querySelector(within)) {
           continue;
@@ -178,11 +204,11 @@ export async function readTexts(
       }
       return { drawn, missing: known.filter((selector) => !found.has(selector)) };
     },
-    { known: [...boxes], within, rings },
+    { known: [...boxes], within, rings, everywhere },
   );
   const failures = drawn
     .map(({ ink, ground, mark, where }) => ({ contrast: srgbContrast(ink, ground), mark, where }))
     .filter(({ contrast, mark }) => contrast < (mark ? AA_MARK : AA_TEXT))
     .map(({ contrast, where }) => `${contrast.toFixed(2)}: ${where}`);
-  return { failures: [...new Set(failures)], missing, read: drawn.length };
+  return { drawn, failures: [...new Set(failures)], missing, read: drawn.length };
 }

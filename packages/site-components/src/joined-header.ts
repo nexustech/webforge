@@ -1,13 +1,16 @@
 import type { NodeDoc } from "@webforge/model";
-import { appearanceColourClasses, backgroundColoursOf } from "./appearance.js";
-import { overlayOf, sectionTextColour, sectionTextOn } from "./background.js";
-import { headerTextKey } from "./box-text.js";
+import { appearanceColourClasses } from "./appearance.js";
+import { sectionTextColour } from "./background.js";
+import { backgroundColoursOf } from "./background-values.js";
+import { textAroundKey } from "./box-text.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";
+import { overlayOf } from "./overlay.js";
 import { coversBackground, drawsPictureBehind, picturePastEdges } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 import { sectionGroundOf } from "./section-ground.js";
 import { HEADER, isShown, shownHeaderIn } from "./shown-header.js";
+import { eachDevice, textInSection } from "./text-around.js";
 import { textOnBackgroundAtRest } from "./text-on-background.js";
 
 /**
@@ -58,11 +61,18 @@ export function joinedHeaderOf(
   ]
     .filter((part) => part !== "")
     .join(" ");
+  // What the text of the Header is and is on, at rest: it isn't hovered with the section.
+  const atRest = { ...values, lookHoverColor: undefined };
+  const around = eachDevice((device) =>
+    textInSection(def, atRest, { ground, text: def.sectionText?.(values) }, device, {
+      atEdge: true,
+    }),
+  );
   return {
     section: first.props.id,
     inverse,
     text,
-    around: headerTextKey(sectionTextOn(drawn, ground, covered, values), values),
+    around: textAroundKey(around),
     grounds: groundsOf(values, picture, ground),
   };
 }

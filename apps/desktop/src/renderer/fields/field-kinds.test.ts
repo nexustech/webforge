@@ -1,4 +1,5 @@
 import { hasBuiltInRenderer } from "@webforge/editor-ui";
+import { createTextEditor } from "@webforge/engine";
 import { describe, expect, it } from "vitest";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -27,14 +28,13 @@ describe("field kinds (2.20, B5)", () => {
     api: fakePreloadApi(),
     session: sessionWith(),
     preferences: preferencesForTest(),
+    createTextEditor,
     imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
   });
 
   it("has a renderer for every kind the Edit panel draws", () => {
     const missing = Object.entries(FIELD_KINDS).flatMap(([kind, editing]) =>
-      "editPanel" in editing &&
-      !hasBuiltInRenderer(editing.editPanel) &&
-      appRenderers[editing.editPanel] === undefined
+      !hasBuiltInRenderer(editing.editPanel) && appRenderers[editing.editPanel] === undefined
         ? [
             `${kind} fields are drawn by the "${editing.editPanel}" renderer, which neither the ` +
               "Edit panel nor the app has: add one in apps/desktop/src/renderer/fields/" +
@@ -48,7 +48,7 @@ describe("field kinds (2.20, B5)", () => {
 
   it("has a story for the renderer of every kind", () => {
     const missing = Object.entries(FIELD_KINDS).flatMap(([kind, editing]) =>
-      "editPanel" in editing && !storyTitles.has(editing.story)
+      !storyTitles.has(editing.story)
         ? [
             `${kind} fields are drawn by the "${editing.editPanel}" renderer, whose story ` +
               `"${editing.story}" (FIELD_KINDS, field-kinds.ts) doesn't exist. Add a story with ` +
