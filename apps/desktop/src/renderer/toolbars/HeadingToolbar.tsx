@@ -4,7 +4,7 @@ import { useId } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
 import { changeField, useFieldValue } from "../editor/field-change.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
-import { TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
+import { TOOLBAR_CHOICE_CLASS, TOOLBAR_NAME_CLASS } from "../shell/toolbar-fit.js";
 
 /** A Heading's levels, by its `size` field's values: its size sets its level (h1–h3). */
 export const HEADING_LEVELS = [
@@ -40,7 +40,7 @@ export function HeadingLevelToolbar({
         }}
       >
         {HEADING_LEVELS.map((level) => (
-          <ToggleGroupItem key={level.value} value={level.value}>
+          <ToggleGroupItem key={level.value} value={level.value} className={TOOLBAR_CHOICE_CLASS}>
             {t(level.label)}
           </ToggleGroupItem>
         ))}

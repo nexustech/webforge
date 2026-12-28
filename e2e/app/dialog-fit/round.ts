@@ -348,11 +348,8 @@ async function switchTo({ app, page }: Context, level: (typeof LEVELS)[number]):
   else await expect(mark).toHaveCount(0);
 }
 
-/**
- * The least room a bar has here: what the window's controls leave of a 1024 px screen's 819 px at
- * 125% text (#1195), where they take less of the page than at this round's 100%.
- */
-const LEAST_ROOM = 705;
+/** The narrowest page the bar is drawn on: a 1024 px screen's at 125% text (#1195), in CSS px. */
+const LEAST_PAGE = 1024 / 1.25;
 
 /** The other widths checked: the smallest window, the one the app opens at, and the widest. */
 const WIDTHS = [960, 1280, 1536];
@@ -373,7 +370,7 @@ const TOOLS_AT = [
 
 /**
  * The title bar with every optional control on, in each mode (#2475): at the round's size, the least
- * room there is ({@link LEAST_ROOM}), where its first row keeps {@link LEAST_SPARE}, and
+ * room there is ({@link LEAST_PAGE}), where its first row keeps {@link LEAST_SPARE}, and
  * {@link WIDTHS}, with a failed save; the other save statuses, which take the same room, at the
  * least only. Then what its second row leaves the canvas toolbar ({@link TOOLS_AT}).
  */
@@ -385,11 +382,13 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
   await connectAiApp(context);
 
-  const beside = await page.locator('[data-slot="title-bar"]').evaluate((bar) => {
+  // What the window's own controls take of the page here, at 100%: 137 px on Windows, 113 on Linux.
+  // At 125% they take a fifth less of it. So this page gives the bar the room that one does.
+  const controls = await page.locator('[data-slot="title-bar"]').evaluate((bar) => {
     const { paddingLeft, paddingRight } = getComputedStyle(bar);
-    return Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
+    return Math.max(Number.parseFloat(paddingLeft), Number.parseFloat(paddingRight));
   });
-  const least = Math.ceil(LEAST_ROOM + beside);
+  const least = Math.round(LEAST_PAGE + controls * (1 - 1 / 1.25));
   const sweep = async (status: string, widths: readonly number[]) => {
     for (const level of LEVELS) {
       await sizeWindow(app, page, round);

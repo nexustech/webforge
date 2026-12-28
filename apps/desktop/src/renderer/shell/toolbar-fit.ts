@@ -173,3 +173,10 @@ function watch(element: HTMLElement, fit: RefObject<() => void>): () => void {
  */
 export const TOOLBAR_NAME_CLASS =
   "text-xs font-medium whitespace-nowrap group-data-[compact]/element-toolbar:sr-only";
+
+/**
+ * A choice in the selected element's toolbar (a `ToggleGroupItem`): its focus is drawn inside it. As
+ * tall as its line, which is at the top of the canvas's part of the window under the title bar's
+ * second row, it would have an outline round it cut (#1734, UR-16).
+ */
+export const TOOLBAR_CHOICE_CLASS = "focus-visible:focus-ring-inset";
