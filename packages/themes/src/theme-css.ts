@@ -660,11 +660,18 @@ const WALL_THREE_WIDTH = "64rem";
  * few leaves one empty. Four go in two columns, for the same reason, in the middle and as wide as
  * two of three. `shownCards` are more selectors of a card, besides the site's own: the canvas's,
  * where one a visitor wouldn't see doesn't count. Each is a rule of its own, and stands inside
- * `:has()`, so it can hold no `:has()` itself. The space between cards is above each: a browser
- * leaves it out at the top of a column. Without `:has()` the cards stay in rows.
+ * `:has()`, so it can hold no `:has()` itself. Without `:has()` the cards stay in rows.
+ *
+ * A column's edge is a cut in Safari: it would take the top off a card lifted under the pointer, and
+ * the shadow off the last one. So the space between cards is part above each and part below, which
+ * the row takes back at its own edges, and each is an inline box, whose space no browser leaves out
+ * at the top of a column, as each does with a block's, and Safari not always.
  */
 function wallRules(shownCards: readonly string[]): string[] {
   const gap = "calc(var(--spacing) * 6)";
+  // The gap, in two: a card lifts by 1, and its shadow falls further.
+  const above = "calc(var(--spacing) * 2)";
+  const below = "calc(var(--spacing) * 4)";
   const from = (width: string, ...rules: readonly string[]) => [
     `  @media (width >= ${width}) {`,
     ...rules.map((rule) => `    ${rule}`),
@@ -677,9 +684,10 @@ function wallRules(shownCards: readonly string[]): string[] {
       return [
         ...from(
           WALL_TWO_WIDTH,
-          `${atLeast(4)} { display: block; columns: 2; column-gap: ${gap}; }`,
-          `${atLeast(4)} > * { width: auto; break-inside: avoid; }`,
-          `${atLeast(4)} > * + * { margin-top: ${gap}; }`,
+          `${atLeast(4)} { display: block; columns: 2; column-gap: ${gap}; margin-block: calc(var(--spacing) * -2) calc(var(--spacing) * -4); }`,
+          `${atLeast(4)} > * { display: inline-block; width: 100%; margin-block: ${above} ${below}; vertical-align: top; break-inside: avoid; }`,
+          // The card itself, which lays out what's in it, where nothing is around it.
+          `${atLeast(4)} > .site-testimonial { display: inline-flex; }`,
         ),
         ...from(
           WALL_THREE_WIDTH,

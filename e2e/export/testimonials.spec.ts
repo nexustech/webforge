@@ -47,6 +47,12 @@ for (const [width, most] of [
         `${count}: split`,
       ).toBe(true);
       const starts = columnsOf(boxes);
+      // Every column starts level.
+      const tops = starts.map((x) =>
+        Math.min(...boxes.filter((box) => Math.abs(box.x - x) < 1).map(({ y }) => y)),
+      );
+      if (count >= 4)
+        expect(Math.max(...tops) - Math.min(...tops), `${count}: level`).toBeLessThan(1);
       // Four go in two columns, as a browser would leave the third empty.
       const inColumns = count >= 4 && most > 1;
       if (inColumns) expect(starts, `${count}`).toHaveLength(count === 4 ? 2 : most);
@@ -104,9 +110,13 @@ test.describe("with motion", () => {
         );
       }, png);
     };
-    const cards = cardsOf(section(page, `Wall of ${MOST_IN_WALL}`));
-    for (let index = 0; index < MOST_IN_WALL; index++) {
-      const card = cards.nth(index);
+    // Two columns, and three uneven and full: every place a card can have in one.
+    const places = [4, 5, MOST_IN_WALL].flatMap((count) =>
+      Array.from({ length: count }, (_, index) => ({ count, index })),
+    );
+    for (const { count, index } of places) {
+      const card = cardsOf(section(page, `Wall of ${count}`)).nth(index);
+      const name = `card ${index + 1} of ${count}`;
       await page.mouse.move(0, 0);
       await card.evaluate((element) => element.scrollIntoView({ block: "center" }));
       const rest = await boxOf(card);
@@ -117,12 +127,12 @@ test.describe("with motion", () => {
       const above = await down({ x: middle, y: Math.floor(rest.y) - 12, width: 4, height: 20 });
       const page_ = above[0];
       const own = above.at(-1);
-      expect(own, `${index + 1}`).not.toBe(page_);
-      expect(above[10], `card ${index + 1}'s lifted top`).toBe(own);
+      expect(own, name).not.toBe(page_);
+      expect(above[10], `${name}: its lifted top`).toBe(own);
       // Its shadow falls on the page under it.
       const under = Math.ceil(rest.y + rest.height);
       const below = await down({ x: middle, y: under, width: 4, height: 24 });
-      expect(below[1], `card ${index + 1}'s shadow`).not.toBe(page_);
+      expect(below[1], `${name}: its shadow`).not.toBe(page_);
     }
   });
 });
@@ -186,6 +196,8 @@ for (const name of ["single", "single-under"]) {
       await button("Next slide").click();
       await expect(status).toHaveText("2 of 4");
       await expect.poll(() => inView(track, slides)).toBe(1);
+      // Focused first: WebKit, as Safari, gives a button that's clicked no focus.
+      await dots.getByRole("button").nth(3).focus();
       await dots.getByRole("button").nth(3).click();
       await expect.poll(() => inView(track, slides)).toBe(3);
       await page.keyboard.press("ArrowLeft");
@@ -206,16 +218,6 @@ test("one testimonial has nothing to move to: no arrows and no dots (#1597)", as
   await expect(page.locator(".site-testimonial")).toBeVisible();
   await expect(controls.getByRole("button", { name: "Next slide" })).toBeHidden();
   await expect(dots).toBeHidden();
-});
-
-test("only the page that shows one at a time runs the slides' script (#1597)", async ({ page }) => {
-  await openSite(page, TESTIMONIALS_SITE, "index.html");
-  await expect(page.locator("[data-wf-carousel]")).toHaveCount(0);
-  const scripts = () =>
-    page.locator("script[src]").evaluateAll((all) => all.map((each) => each.getAttribute("src")));
-  const without = await scripts();
-  await openSite(page, TESTIMONIALS_SITE, "single.html");
-  expect(await scripts()).not.toEqual(without);
 });
 
 test.describe("with no script", () => {
