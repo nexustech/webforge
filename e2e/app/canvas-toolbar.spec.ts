@@ -3,7 +3,7 @@ import { CANVAS_INNER, CANVAS_ROOT, SELECTED_COMPONENT } from "@webforge/engine/
 import { cutOffIn } from "@webforge/test-utils/cut-off";
 import { canvasPageWidth, clickOnCanvas, settledFit, sizeReadout } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { openBothColumns } from "./fits.js";
+import { openBothColumns, sizeWindow } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { expect, test } from "./test.js";
@@ -558,17 +558,12 @@ test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest
   const cutOff = () => toolbar().evaluate(cutOffIn);
   for (const [width, height] of [
     [960, 600],
-    [1024, 768],
+    // As a 1024 px screen at 125% text lays the window out, the narrowest there is.
+    [819, 600],
   ] as const) {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
-    await app.evaluate(
-      ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(...size),
-      [width, height] as const,
-    );
-    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(width);
-    await openBothColumns(page);
+    await sizeWindow(app, page, { width, height });
     await expect.poll(cutOff, `at ${width} px`).toEqual([]);
-    // The page picker shows its page whole, "My site", with both side columns open (#1769): at
+    // The page picker shows its page whole, "My site" (#1769): at
     // the toolbar's last fold it takes the room left, not less. Its text has no box of its own,
     // so its room (less its padding, edge and arrow, 36 px) is measured against the title's width.
     const picker = toolbar().getByRole("combobox", { name: "Page shown" });
@@ -582,7 +577,7 @@ test("keeps Desktop, Tablet and Mobile in view in the smallest windows, the rest
       return room >= text ? "whole" : `"${title}" (${text} px) in ${room} px`;
     });
     expect(fits, `the page picker at ${width} px`).toBe("whole");
-    if (width === 960) {
+    if (width === 819) {
       // At the last fold, the View menu's button is an icon, still named View, its name in a
       // tooltip, to leave the page's name its room (#1769).
       const view = toolbar().getByRole("button", { name: "View", exact: true });

@@ -255,6 +255,8 @@ describe("App's canvas toolbar when it fails (R3, #3025)", () => {
     expect(banner.getByRole("alert").textContent).toBe(
       "The zoom and page buttons stopped working. Reload them.Reload",
     );
+    // On one line, as the row has room for no more.
+    expect(banner.getByRole("alert").className).toContain("whitespace-nowrap");
     // The canvas, which has a boundary of its own, the panels and the title bar are as they were.
     expect(screen.getAllByRole("alert")).toHaveLength(1);
     expect(banner.getByRole("button", { name: "Publish" })).toBeTruthy();
