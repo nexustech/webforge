@@ -1,4 +1,4 @@
-import { type NodeDoc, parseColorRef, sameJson, type TextOn } from "@webforge/model";
+import { groundPairedWith, type NodeDoc, sameJson, type TextOn } from "@webforge/model";
 import {
   backgroundColourOn,
   gradientEndsOn,
@@ -125,6 +125,11 @@ export type TextByColour = Decider & {
   readonly there: TextOn & Pick<TextThere, "palette">;
   /** How big the text is, and so how much contrast it needs. */
   readonly use: ColourUse;
+  /**
+   * For a text with the pointer on it: what's behind it at rest, the last of `found`, is nearer to it,
+   * so where it can't be read on that either, that's the colour to change.
+   */
+  readonly under?: true | undefined;
   /** For a text in a box: the same colour where it was chosen, which its own field's check measures. */
   readonly chosenOn?: TextByColour["there"] | undefined;
 };
@@ -243,7 +248,12 @@ export function textsByColour(nodes: readonly NodeDoc[], facts: TextFacts): Text
 
   const { rest, hovered, palette } = textDownTo(nodes, facts);
   const found: TextByColour[] = [];
-  const add = ({ at, field }: Chosen, how: Decider["how"], there: TextOn, chosenOn?: TextOn) => {
+  const add = (
+    { at, field }: Chosen,
+    how: Decider["how"],
+    there: TextOn,
+    { chosenOn, under }: { readonly chosenOn?: TextOn; readonly under?: boolean } = {},
+  ) => {
     const node = nodes[at];
     if (node === undefined) return;
     found.push({
@@ -252,23 +262,29 @@ export function textsByColour(nodes: readonly NodeDoc[], facts: TextFacts): Text
       how,
       there: { ...there, palette },
       use,
+      ...(under === true ? { under } : {}),
       ...(chosenOn === undefined ? {} : { chosenOn: { ...chosenOn, palette } }),
     });
   };
   if (inBox && text !== undefined) {
-    add(text, "inBox", rest, textDownTo(nodes.slice(0, text.at + 1), facts).rest);
+    add(text, "inBox", rest, {
+      chosenOn: textDownTo(nodes.slice(0, text.at + 1), facts).rest,
+    });
   } else if (behind !== undefined && (text === undefined ? !isThemes(rest) : behind.at > text.at)) {
     add(behind, "behind", rest);
   }
   const changes = !sameJson(hovered, rest);
   if (hover !== undefined && changes && (text !== undefined || !isThemes(hovered))) {
-    add(hover, "hovered", hovered);
+    add(hover, "hovered", hovered, { under: behind !== undefined && behind.at > hover.at });
   }
   return found;
 }
 
-/** Whether a text and the one colour it's on are a pair of the theme's, which its own check measures. */
+/**
+ * Whether a text and the one colour it's on are a pair of the theme's, which its own check measures: a
+ * solid one, as what shows through another is no colour of the pair's.
+ */
 function isThemes({ text, ...ground }: TextOn): boolean {
   if (text === "base-content" && isSurface(ground)) return true;
-  return ground.to === undefined && parseColorRef(text) !== undefined;
+  return ground.to === undefined && groundPairedWith(text) === ground.on;
 }

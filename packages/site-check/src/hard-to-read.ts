@@ -7,6 +7,7 @@ import {
 import {
   contrastNeeded,
   contrastOn,
+  drawnColor,
   readableTextColour,
   resolveTextColour,
   seenBehind,
@@ -33,19 +34,26 @@ export function hardToRead(
   nodes: readonly NodeDoc[],
   facts: TextFacts,
 ): HardToRead[] {
+  /** Whether the text can't be read at rest either, by a colour of its own behind it. */
+  let atRest = false;
   return textsByColour(nodes, facts).flatMap((text) => {
     const needed = contrastNeeded(theme, text.use.styles);
     const measure = ({ palette, ...on }: TextOn & Pick<TextByColour["there"], "palette">) => {
       const behind = seenBehind(theme, on, palette);
       const shown = resolveTextColour(theme, on, palette);
       if (behind === undefined || shown === undefined) return undefined;
-      return { behind, ratio: contrastOn(behind, shown.color, shown.opacity) };
+      // As a screen draws them, which the theme chose the text's colour by.
+      const colours = behind.colours.map(drawnColor);
+      return { behind, ratio: contrastOn({ colours }, drawnColor(shown.color), shown.opacity) };
     };
     const seen = measure(text.there);
     if (seen === undefined || seen.ratio >= needed) return [];
     // Its field already says that it can't be read where it was chosen: one row for one fault.
     const chosenOn = text.chosenOn && measure(text.chosenOn);
     if (chosenOn !== undefined && chosenOn.ratio < needed) return [];
+    if (text.how === "behind") atRest = true;
+    // Another colour for when it's hovered wouldn't help: what's over that is what decides.
+    if (text.under === true && atRest) return [];
     const gradient = seen.behind.colours.length > 1;
     const { node, field, how } = text;
     const suggested = gradient ? readableTextColour(theme, seen.behind, needed) : undefined;

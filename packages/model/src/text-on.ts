@@ -57,6 +57,7 @@ function partsOf(ground: Ground): readonly string[] | undefined {
   if (surface !== undefined) return undefined;
   const colours = [on, ...(to === undefined ? [] : [to])].flatMap((ref) => partOf(ref) ?? []);
   if (colours.length !== (to === undefined ? 1 : 2)) return undefined;
+  if (from !== undefined && !isRole(from)) return undefined;
   const own = [...colours, ...(from === undefined ? [] : [FROM, from])];
   if (!isSeeThrough(on) && !isSeeThrough(to)) return own;
   if (behind === undefined || behind === "picture") return undefined;
@@ -68,11 +69,14 @@ function partsOf(ground: Ground): readonly string[] | undefined {
  * The name of the text's colour on `ground`: each colour seen there, the nearest first, and the text
  * it has if that can be read. `on-primary-300`, `on-1f6feb`, `on-primary--accent` (a gradient),
  * `on-accent-800-o80--from--base-content--over--section`. `undefined` where a picture shows through,
- * or another colour that can't be known.
+ * or another colour that can't be known; and for what no name is read back as: a `from` that isn't a
+ * role alone, or more layers than a page has.
  */
 export function textOnName(ground: Ground): string | undefined {
   const parts = ground.surface === undefined ? partsOf(ground) : undefined;
-  return parts === undefined ? undefined : `${PREFIX}${parts.join(BETWEEN)}`;
+  if (parts === undefined) return undefined;
+  const layers = parts.filter((part) => part === OVER).length + 1;
+  return layers > MOST_LAYERS ? undefined : `${PREFIX}${parts.join(BETWEEN)}`;
 }
 
 /** The custom property the theme's CSS gives the colour called `name` in: `--wf-on-primary-300`. */

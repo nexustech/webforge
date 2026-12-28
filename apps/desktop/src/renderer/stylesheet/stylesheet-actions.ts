@@ -9,6 +9,7 @@ import {
 import {
   itemClassGroups,
   TEXT_GROUND_FIELDS,
+  takesTextAround,
   textDownTo,
   textNameIn,
 } from "@webforge/site-components";
@@ -199,14 +200,16 @@ async function coloursMove(
  * see-through Background, which is a name for the ground it's on now. Where the theme gives it the
  * colour it has anyway, the rule says that one: for an element's on a faint colour, the one of the
  * text around it, whatever that becomes. It's said, as the element's own style, or its Background
- * when it isn't hovered, may give it another. A section has its frame's, which isn't around it.
+ * when it isn't hovered, may give it another. Where the text isn't the one around it (`around`: a
+ * section has its frame's, a faint gradient may be over a Background with a text of its own), it's the
+ * role, or the name where there's none.
  */
 function movedClass(
   name: string,
   theme: SiteDoc["theme"],
   palette: "colors" | "inverse",
   evens: readonly boolean[],
-  isSection: boolean,
+  around: { readonly rest: boolean; readonly hovered: boolean },
 ): string {
   const drawn = textNameIn(name);
   if (drawn === undefined) return name;
@@ -214,8 +217,10 @@ function movedClass(
   // The name says the right colour in each place of a shared section; a role only where it's one.
   const [has, ...others] = new Set(evens.map((even) => textItHas(theme, text, palette, even)));
   if (has === undefined || others.length > 0) return name;
-  const from = isSection ? parseTextOn(text)?.from : undefined;
-  return `${before}text-${has === "around" ? (from ?? "inherit") : has}!`;
+  if (has !== "around") return `${before}text-${has}!`;
+  if (/(^|:)hover:$/.test(before) ? around.hovered : around.rest) return `${before}text-inherit!`;
+  const from = parseTextOn(text)?.from;
+  return from === undefined ? name : `${before}text-${from}!`;
 }
 
 /** What *Move this look to CSS* did. */
@@ -285,13 +290,16 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
     };
   }
   const { palette } = textDownTo(nodes, facts);
-  const isSection = facts.componentOf(target.node.type)?.place === "section";
+  const component = facts.componentOf(target.node.type);
+  const isSection = component?.place === "section";
+  const values = { ...component?.defaults, ...facts.valuesOf(target.node) };
+  const around = { rest: !isSection && takesTextAround(values), hovered: !isSection };
   const classes = [
     ...new Set(
       [
         ...movable.flatMap((group) => classNames(group.classes)),
         ...(move === "stay" ? [] : move.classes),
-      ].map((name) => movedClass(name, site.theme, palette, evens, isSection)),
+      ].map((name) => movedClass(name, site.theme, palette, evens, around)),
     ),
   ];
   const compiled = await api.classCss(site.theme, classes);

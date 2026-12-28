@@ -190,16 +190,16 @@ export const shared = {
   "field.color.textOnGradientSimple":
     "The text is hard to read on one end of the gradient. Choose two colours that are closer to each other.",
   "field.color.textOnGradientSuggested":
-    "The text is hard to read on one end of the gradient: contrast {ratio}:1, less than the {needed}:1 it needs. {colour} reads on both ends.",
+    "The text is hard to read on one end of the gradient: contrast {ratio}:1, less than the {needed}:1 it needs. As the text's colour, {colour} reads on both ends.",
   "field.color.textOnGradientSuggestedSimple":
-    "The text is hard to read on one end of the gradient. {colour} reads on both ends.",
+    "The text is hard to read on one end of the gradient. As the text's colour, {colour} reads on both ends.",
   "field.color.textHovered":
     "The text is hard to read with the pointer on it: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour.",
   "field.color.textHoveredSimple":
     "The text is hard to read with the pointer on it. Choose another colour.",
   "field.color.textInBox":
-    "Hard to read in the boxes inside it: contrast {ratio}:1, less than the {needed}:1 this text needs.",
-  "field.color.textInBoxSimple": "Hard to read in the boxes inside it.",
+    "Hard to read in the boxes inside it: contrast {ratio}:1, less than the {needed}:1 this text needs. Choose another colour.",
+  "field.color.textInBoxSimple": "Hard to read in the boxes inside it. Choose another colour.",
   // The Appearance group on every section and element (2.22, ST-1): theme tokens only, per device.
   // "Same as theme" leaves the item as it draws itself.
   // The theme's three fonts (3.22, PF-5), by the Theme tab's names; one for every device.

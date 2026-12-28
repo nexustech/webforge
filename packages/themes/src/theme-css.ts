@@ -18,6 +18,7 @@ import {
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
   parseTextOn,
+  ROUND_HOVERED_VARIANT,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,
@@ -531,6 +532,24 @@ const LINKS_AS_TEXT_RULE = [
   `@utility ${LINKS_AS_TEXT_CLASS} {`,
   "  --wf-link-color: currentColor !important;",
   "  --wf-link-decoration: underline !important;",
+  "}",
+] as const;
+
+/** An item with a colour of its own for when it's hovered, by its class (`lookHoverColor`). */
+const HAS_HOVER_COLOUR = ':is([class^="hover:bg-"], [class*=" hover:bg-"], [class*=":hover:bg-"])';
+
+/**
+ * While everything round an item that has a colour for it is hovered ({@link ROUND_HOVERED_VARIANT}).
+ * Not while only some of it is, which is when the pointer is outside the nearest, so that shows its
+ * colour at rest. As weak as the item's class at rest, so its own colour when hovered wins.
+ */
+const ROUND_HOVERED_RULE = [
+  `@custom-variant ${ROUND_HOVERED_VARIANT} {`,
+  "  @media (hover: hover) {",
+  `    :where(${HAS_HOVER_COLOUR}:hover) &:not(:where(${HAS_HOVER_COLOUR}:not(:hover) *)) {`,
+  "      @slot;",
+  "    }",
+  "  }",
   "}",
 ] as const;
 
@@ -1095,6 +1114,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...cardTurnRules(options.canvasChild),
     ...pictureRowRules(options.canvasChild),
     ...LINKS_AS_TEXT_RULE,
+    ...ROUND_HOVERED_RULE,
     ...onGroundRule(tokens),
     ...TICK_RULES,
     ...OPEN_ARROW_RULES,
