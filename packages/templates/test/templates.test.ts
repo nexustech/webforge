@@ -281,6 +281,10 @@ describe("every template's sample contact details (#1254)", () => {
       );
       const testimonials: string[] = [];
       eachElement(site, (node) => {
+        // No made-up rating (#1532): a sample business can't have been given one.
+        for (const name of CATALOGUE[node.type]?.ratings ?? []) {
+          expect(["none", undefined], `${template.id}: ${name}`).toContain(node.props[name]);
+        }
         if (node.type !== "Testimonial") return;
         expect(exampleFields(node.props), template.id).toEqual(
           (["quote", "name", "role"] as const).filter(

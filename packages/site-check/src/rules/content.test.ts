@@ -640,6 +640,46 @@ describe("sample contact details (#1254)", () => {
     ).not.toContain("both/text");
   });
 
+  it("finds a rating marked as an example by itself only once its element's texts are dealt with (#1532)", () => {
+    const review = (examples: Readonly<Record<string, true>>, rating = "5") =>
+      testNode("Testimonial", "review", { quote: "Lovely.", name: "Margaret", rating, examples });
+    const marked = { quote: true, name: true, rating: true } as const;
+    const values = (...nodes: NodeDoc[]) =>
+      findIn(sampleDetailsRule, testSite(nodes)).map((finding) => finding.values);
+
+    expect(values(review(marked))).toEqual([{ exampleText: "Margaret" }]);
+    expect(values(review({ rating: true }))).toEqual([{ exampleRating: "5" }]);
+    // The person's own, or taken off: nothing to check.
+    expect(values(review({}))).toEqual([]);
+    expect(values(review({ rating: true }, "none"))).toEqual([]);
+    // A section's comes before its other texts, and is still one row with them.
+    const section = (examples: Readonly<Record<string, true>>) =>
+      testNode("Testimonials", "said", {
+        title: "Kind words",
+        overallRating: "4.9",
+        ratingLine: "from 120 reviews",
+        items: [],
+        examples,
+      });
+    expect(values(section({ overallRating: true }))).toEqual([{ exampleRating: "4.9" }]);
+    expect(values(section({ overallRating: true, ratingLine: true }))).toHaveLength(1);
+  });
+
+  it("looks at no other choice: only what a component says is a rating (#1532)", () => {
+    for (const [type, component] of Object.entries(CATALOGUE)) {
+      for (const [name, field] of Object.entries(component.fields)) {
+        if (field.kind !== "select" || component.ratings?.includes(name) === true) continue;
+        const props = { [name]: "5", examples: { [name]: true } };
+        const site = testSite([testNode(type, "it", props)]);
+        const rows = findIn(sampleDetailsRule, site).map((finding) => finding.values);
+        expect(
+          rows.filter((row) => row !== undefined && "exampleRating" in row),
+          name,
+        ).toEqual([]);
+      }
+    }
+  });
+
   it("tells marked elements apart by their text, each found once with or without a detail (#1449)", () => {
     const testimonial = (id: string, name: string, role: string) =>
       testNode("Testimonial", id, {

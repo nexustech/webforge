@@ -18,12 +18,16 @@ const OVERALL_RATINGS = [
   ),
 ];
 
-/** A testimonial's *Rating*, labelled `label`. Drawn with {@link Stars}. */
+/**
+ * A testimonial's *Rating*, labelled `label`. Drawn with {@link Stars}. Content, as what someone
+ * said is, so Copy Style never gives one person's to another.
+ */
 export const ratingField = (label: string, help: string) =>
   ({
     kind: "select",
     label,
     help,
+    group: "content",
     options: optionsOf("field.rating.", RATINGS),
   }) as const satisfies FieldDef;
 
@@ -33,6 +37,7 @@ export const overallRatingField = (label: string, help: string) =>
     kind: "select",
     label,
     help,
+    group: "content",
     // The numbers are their own names.
     options: OVERALL_RATINGS.map((value) => ({
       label: value === "none" ? t("field.rating.none") : value,

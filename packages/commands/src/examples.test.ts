@@ -115,6 +115,35 @@ describe("text an AI writes holds an example (#1228, WN-3)", () => {
     expect(marks("hero")).toEqual({ title: true, text: true });
   });
 
+  it("always marks a rating, a section's or a testimonial's, until it's taken off (#1532)", async () => {
+    const { api, location, history } = writing();
+    await api.run(
+      "addNode",
+      {
+        location,
+        type: "Testimonials",
+        parentId: null,
+        slot: null,
+        values: { overallRating: "4.9" },
+      },
+      app,
+    );
+    const added = (type: string) => {
+      const found = findNode(content(history), (each) => each.type === type);
+      if (found === undefined) throw new Error(`No ${type}`);
+      return found.props;
+    };
+    expect(added("Testimonials").examples).toMatchObject({ overallRating: true });
+
+    const nodeId = added("Testimonial").id;
+    // As it's added, a testimonial has no rating, so nothing says it has one to check.
+    expect(Object.keys(added("Testimonial").examples ?? {})).not.toContain("rating");
+    await api.run("updateFields", { location, nodeId, values: { rating: "5" } }, app);
+    expect(added("Testimonial").examples).toMatchObject({ rating: true });
+    await api.run("updateFields", { location, nodeId, values: { rating: "none" } }, app);
+    expect(Object.keys(added("Testimonial").examples ?? {})).not.toContain("rating");
+  });
+
   it("always marks a testimonial, and those in a section added with them", async () => {
     const { api, location, history } = writing();
 

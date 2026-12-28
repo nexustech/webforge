@@ -5188,6 +5188,7 @@
           "kind": "select",
           "label": "Rating",
           "help": "Shown as stars. Give only a rating you really have.",
+          "group": "content",
           "options": [
             {
               "label": "None",
@@ -7384,6 +7385,7 @@
           "kind": "select",
           "label": "Overall rating",
           "help": "Shown as stars. Give only a rating you really have.",
+          "group": "content",
           "options": [
             {
               "label": "None",
@@ -7975,6 +7977,7 @@
           "kind": "select",
           "label": "Rating",
           "help": "Shown as stars. Give only a rating you really have.",
+          "group": "content",
           "options": [
             {
               "label": "None",
