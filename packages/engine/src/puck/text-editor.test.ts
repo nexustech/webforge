@@ -42,10 +42,14 @@ function editing(text: string, options: Partial<TextEditorOptions> = {}) {
   return { editor, sent, box, tiptap, select };
 }
 
-/** Pastes `text`, and `html` as a page or Word gives it, at the selection. */
+/** Pastes `text`, and `html` as a page or Word gives it, at the selection, from the clipboard. */
 function paste({ view }: Editor, text: string, html?: string) {
-  if (html === undefined) view.pasteText(text);
-  else view.pasteHTML(html);
+  const clipboardData = new DataTransfer();
+  clipboardData.setData("text/plain", text);
+  if (html !== undefined) clipboardData.setData("text/html", html);
+  view.dom.dispatchEvent(
+    new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+  );
 }
 
 describe("createTextEditor (#2853)", () => {
