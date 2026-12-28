@@ -251,6 +251,11 @@ export function everythingOnBackgrounds(
           type: "Text",
           props: { ...components.Text?.defaults, id: "", text: '<p>See <a href="#">this</a>.</p>' },
         },
+        // The section shows through these, beside what the pointer is on (#3017).
+        ...["[#eeeeee]/60", "[#111111]/60", "secondary/20"].map((lookBackground) => ({
+          type: "Text",
+          props: { ...components.Text?.defaults, id: "", lookBackground },
+        })),
         { type: "Accordion", props: { ...components.Accordion?.defaults, id: "" } },
         { type: "Tabs", props: { ...components.Tabs?.defaults, id: "" } },
         { type: "Form", props: { ...components.Form?.defaults, id: "" } },
