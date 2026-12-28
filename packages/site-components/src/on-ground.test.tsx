@@ -369,11 +369,63 @@ describe("the Header's button joined to a section (HH-1)", () => {
   });
 });
 
+const post: Partial<RenderContext> = {
+  item: () => ({ kind: "text", text: "Post" }),
+  pageAddress: "https://example.com/post",
+};
+
+describe("a button in an element with a Background of its own", () => {
+  const PAY = { link: "https://example.com/pay" };
+
+  it.each([
+    ["BuyButton", PAY],
+    ["ShareButtons", {}],
+    ["Newsletter", {}],
+  ])("in %s goes by that one, not the section's", (type, props) => {
+    const own = (values: Props, around: Props) =>
+      ground(
+        drawn(
+          [node("Section", { ...around, content: [node(type, { ...props, ...values })] })],
+          post,
+        ),
+      );
+    expect(own(BRAND, {})).toEqual(ON_BRAND);
+    expect(own({ lookBackground: "base-200" }, BRAND)).toEqual([]);
+    expect(own({ lookBackground: "accent" }, BRAND)).toContain(
+      "[--wf-ink:var(--color-accent-content)]",
+    );
+  });
+});
+
+describe("a Button with a colour of its own when hovered", () => {
+  const LABEL_AS_INK = "hover:[--wf-paper:var(--wf-ink)]";
+  const hovered = (lookHoverColor: unknown, around: Props = BRAND) =>
+    ground(section(around, button({ style: "outline", lookHoverColor })));
+
+  it("keeps its label in the text's colour then, as that isn't the fill", () => {
+    for (const colour of ["accent/20", "accent-300/80", "own-sky/80", "accent"]) {
+      expect(hovered(colour), colour).toEqual([...ON_BRAND, LABEL_AS_INK]);
+    }
+    expect(hovered("accent/20", { lookHoverColor: "secondary" })).toEqual([
+      ON_GROUND_CLASS,
+      "[--wf-ink:var(--color-base-content)]",
+      "[--wf-paper:var(--color-base-100)]",
+      "hover:[--wf-ink:var(--color-secondary-content)]",
+      LABEL_AS_INK,
+    ]);
+  });
+
+  it("does on the devices that have one alone, and not on a page's surface", () => {
+    const lookHoverColor = perDevice({ mobile: "accent/20", desktop: "default" });
+    const phone = hovered(lookHoverColor);
+    expect(phone).toContain(`max-md:${LABEL_AS_INK}`);
+    expect(phone).not.toContain(`md:${LABEL_AS_INK}`);
+    expect(phone).not.toContain(LABEL_AS_INK);
+    expect(hovered("accent/20", {})).toEqual([]);
+  });
+});
+
 describe("every component with a button or a mark", () => {
-  const post: Partial<RenderContext> = {
-    item: () => ({ kind: "text", text: "Post" }),
-    pageAddress: "https://example.com/post",
-  };
   /** What a kind needs before it draws them. */
   const EXTRAS: Readonly<Record<string, Props>> = {
     Button: { link: LINK },
@@ -420,11 +472,13 @@ describe("every component with a button or a mark", () => {
         : [],
     );
     const inSection = def.place === "section";
-    const nodes = [{}, ...choices].map((choice) => {
+    const nodes = [{}, ...choices].flatMap((choice) => {
       const props = { ...EXTRAS[type], ...choice };
-      return inSection
-        ? node(type, { ...props, ...BRAND })
-        : node("Section", { ...BRAND, content: [node(type, props)] });
+      if (inSection) return [node(type, { ...props, ...BRAND })];
+      const within = node("Section", { ...BRAND, content: [node(type, props)] });
+      // A Button's own Background is the button's, which has its own colours then.
+      if (type === "Button") return [within];
+      return [within, node("Section", { content: [node(type, { ...props, ...BRAND })] })];
     });
     for (const each of drawn(nodes, post).querySelectorAll(
       ".btn-outline, .btn-primary, svg, .wf-ticks, .site-step",

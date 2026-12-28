@@ -86,7 +86,7 @@ function StepView({
 }) {
   const { layout } = useStepsItems();
   const faded = useFaded();
-  const dot = useMarkColour("before:bg-primary", { text: "before:bg-current" });
+  const dot = useMarkColour()("before:bg-primary", "before:bg-current");
   if (layout === "timeline") {
     // A line with a dot at the step: down its start on Mobile, along its top from Tablet up. The
     // line and the dot only show where the step is, so they need no contrast with the page.

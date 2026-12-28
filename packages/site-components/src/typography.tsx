@@ -213,9 +213,11 @@ export function SmallLine({
  * a surface of the page, whatever is around the box.
  */
 export function useMark(inBox = false): { readonly icon: string; readonly ticks: string } {
-  const icon = useMarkColour("text-primary", { inBox });
-  const tick = useMarkColour("[--wf-tick:var(--color-primary)]", { inBox });
-  return { icon, ticks: `${TICKS_CLASS} ${tick}` };
+  const mark = useMarkColour(inBox);
+  return {
+    icon: mark("text-primary"),
+    ticks: `${TICKS_CLASS} ${mark("[--wf-tick:var(--color-primary)]")}`,
+  };
 }
 
 /** Where a {@link SectionHeader} puts its title and intro: the wrapper's classes. */

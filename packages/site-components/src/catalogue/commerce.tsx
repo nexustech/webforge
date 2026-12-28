@@ -16,6 +16,43 @@ import { Picture, pictureField, pictureToDraw } from "../picture.js";
 import { BUTTON_CLASSES } from "../typography.js";
 import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS, ITEMS_ALIGN_CLASS } from "./button.js";
 
+/** The button to the payment page, drawn inside the element's own Background, which it goes by. */
+function PayLink({
+  className,
+  link,
+  describedBy,
+  children,
+}: {
+  readonly className: string;
+  readonly link: string | undefined;
+  /** The ids of what says what's for sale. */
+  readonly describedBy: readonly string[];
+  readonly children: string;
+}) {
+  const button = useOnGround()(className);
+  // On the canvas only, nowhere to pay yet: its text, drawn as a disabled button. Disabled until it
+  // has a payment link, and said to be (2.15b), so it isn't taken for text that should be read at
+  // full contrast.
+  if (link === undefined) {
+    return (
+      <span className={`${button} btn-disabled`} aria-disabled="true">
+        {children}
+      </span>
+    );
+  }
+  return (
+    <a
+      className={button}
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      {...(describedBy.length === 0 ? {} : { "aria-describedby": describedBy.join(" ") })}
+    >
+      {children}
+    </a>
+  );
+}
+
 /**
  * A Buy button (F-CM-2, M1): what's for sale, its price, an image of it if there is one, and a
  * button to the payment page Stripe, PayPal or a shop gives: a plain link in a new tab, no script.
@@ -53,13 +90,12 @@ const buyButton = defineComponent({
   },
   behaviours: entranceBehaviours,
   render: ({ id, values, context }) => {
-    const onGround = useOnGround();
     const label = values.label.trim();
     const price = values.price.trim();
     const link = httpsAddress(values.link);
     const picture = pictureToDraw(values.image, context);
     const hint = link === undefined ? context.elementHint?.("paymentLink") : undefined;
-    const button = onGround(`${BUTTON_CLASSES.primary}${hoverClasses(values, "button")}`);
+    const button = `${BUTTON_CLASSES.primary}${hoverClasses(values, "button")}`;
     // What the link is for, after its text ("Buy now"): the price, and the image's alt text.
     const priceId = `${id}-price`;
     const imageId = `${id}-image`;
@@ -88,24 +124,9 @@ const buyButton = defineComponent({
         )}
         {label === "" || (link === undefined && !showHint) ? null : (
           <div className={`flex w-full ${BUTTON_ALIGN_CLASS[values.alignment]}`}>
-            {link === undefined ? (
-              // On the canvas only, nowhere to pay yet: its text, drawn as a disabled button.
-              // Disabled until it has a payment link, and said to be (2.15b), so it isn't taken
-              // for text that should be read at full contrast.
-              <span className={`${button} btn-disabled`} aria-disabled="true">
-                {label}
-              </span>
-            ) : (
-              <a
-                className={button}
-                href={link}
-                target="_blank"
-                rel="noopener noreferrer"
-                {...(describedBy.length === 0 ? {} : { "aria-describedby": describedBy.join(" ") })}
-              >
-                {label}
-              </a>
-            )}
+            <PayLink className={button} link={link} describedBy={describedBy}>
+              {label}
+            </PayLink>
           </div>
         )}
         {showHint ? <p>{hint}</p> : null}

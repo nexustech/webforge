@@ -14,7 +14,6 @@ import {
   textAround,
   textAroundKey,
   textsOf,
-  useByText,
   useTextAroundKey,
 } from "./box-text.js";
 import type { JoinedHeader } from "./schema.js";
@@ -22,6 +21,7 @@ import {
   type Ground,
   isFaint,
   onEveryDevice,
+  PAGE_TEXT,
   type TextOn,
   type TextsAround,
 } from "./text-on-background.js";
@@ -56,6 +56,9 @@ function isSurface({ on, to = on, behind }: Ground): boolean {
  *   colours the component gives it itself.
  */
 export type ButtonPlace = "around" | "band" | "header" | "box";
+
+/** What a button itself has on a device, as {@link useOnGround} takes it. */
+type OwnLook = (device: Breakpoint) => "colours" | "hoverFill" | undefined;
 
 /** Whether a button in `place` takes the text's colour on `on`. */
 const follows = (text: TextOn, place: Exclude<ButtonPlace, "box">): boolean => {
@@ -117,31 +120,36 @@ const coloursOn = (on: TextOn) => [
  * return <a className={button(BUTTON_CLASSES.outline)}>…</a>;
  * ```
  *
- * `ownColours` says on which devices the button has colours of its own, which stay: there it's only
- * the focus ring that changes.
+ * Read where it's called: an element whose own Background is round its button calls it in a component
+ * of its own inside, as the element's `render` is still outside that Background.
+ *
+ * `own` says what the button itself has on a device: `colours` of its own, which stay, so it's only
+ * the focus ring that changes; or a `hoverFill`, in place of the text's colour, so its label stays in
+ * that colour when hovered.
  */
 export function useOnGround(
   place: ButtonPlace = "around",
-  ownColours: (device: Breakpoint) => boolean = () => false,
+  own: OwnLook = () => undefined,
 ): (classes: string) => string {
-  const added = onGroundClasses(textAround(), place, ownColours);
+  const added = onGroundClasses(textAround(), place, own);
   return (classes) => (added === "" ? classes : `${classes} ${added}`);
 }
 
 /** What {@link useOnGround} adds for a button in `place`, with `around` it; "" for nothing. */
-function onGroundClasses(
-  around: TextsAround,
-  place: ButtonPlace,
-  ownColours: (device: Breakpoint) => boolean,
-): string {
+function onGroundClasses(around: TextsAround, place: ButtonPlace, own: OwnLook): string {
   if (place === "box") return "";
   return byDevices((device) => {
     const { rest, hovered } = around[device];
     if (!follows(rest, place) && !follows(hovered, place)) return "";
-    if (ownColours(device)) return `[outline-color:${colourValue(rest.text, "text")}]!`;
+    const ownLook = own(device);
+    if (ownLook === "colours") return `[outline-color:${colourValue(rest.text, "text")}]!`;
     const atRest = coloursOn(rest);
     // With the pointer on the button it's on what's around it too, which may have another colour.
-    const whenHovered = coloursOn(hovered).filter((name) => !atRest.includes(name));
+    const [ink = "", paper = ""] = coloursOn(hovered);
+    const whenHovered = [
+      ink,
+      ownLook === "hoverFill" ? "[--wf-paper:var(--wf-ink)]" : paper,
+    ].filter((name) => !atRest.includes(name));
     const classes = [ON_GROUND_CLASS, ...atRest, ...whenHovered.map((name) => `hover:${name}`)];
     // The Header's come off once it's scrolled, when it's on the page's own colour.
     return classes
@@ -155,23 +163,24 @@ function onGroundClasses(
  * compiles them with the section, as the Header alone doesn't say which it's joined to.
  */
 export const joinedButtonClasses = ({ around }: Pick<JoinedHeader, "around">): string =>
-  onGroundClasses(textsOf(around), "header", () => false);
+  onGroundClasses(textsOf(around), "header", () => undefined);
 
 /**
- * The classes of a small mark in the main colour, `main`, on the devices where it's on one of the
- * page's surfaces, at rest and hovered. Elsewhere it has `text`, which draws it in the text's colour:
- * nothing, for what takes that by itself. Except on paper: printed without backgrounds, a light
- * colour doesn't show there, so it's `main` again. `inBox` is for one in a box its component fills
- * with a surface of the page.
+ * For a component that draws small marks in the main colour: gives the function that has their
+ * classes. They're `main` on the devices where a mark is on one of the page's surfaces, at rest and
+ * hovered. Elsewhere they're `text`, which draws it in the text's colour: nothing, for what takes that
+ * by itself. Except on paper: printed without backgrounds, a light colour doesn't show there, so it's
+ * `main` again. `inBox` is for marks in a box its component fills with a surface of the page.
  */
-export function useMarkColour(
-  main: string,
-  { inBox = false, text = "" }: { readonly inBox?: boolean; readonly text?: string } = {},
-): string {
-  const classes = useByText(({ rest, hovered }) =>
-    inBox || (isSurface(rest) && isSurface(hovered)) ? main : text,
-  );
-  return classes === main ? main : `${classes} print:${main}`.trim();
+export function useMarkColour(inBox = false): (main: string, text?: string) => string {
+  const around = inBox ? PAGE_TEXT : textAround();
+  return (main, text = "") => {
+    const classes = byDevices((device) => {
+      const { rest, hovered } = around[device];
+      return isSurface(rest) && isSurface(hovered) ? main : text;
+    });
+    return classes === main ? main : `${classes} print:${main}`.trim();
+  };
 }
 
 /** The text on a card in its turn's colour (`cardTurnRules` in `themes`), which its row gives it. */

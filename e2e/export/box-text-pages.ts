@@ -62,6 +62,13 @@ const SLIDES: Props = {
   })),
 };
 
+/** What an element needs beyond its defaults before it's drawn whole. */
+const FILLED: Readonly<Record<string, Props>> = {
+  Carousel: SLIDES,
+  // Without a payment link the export leaves the button out.
+  BuyButton: { link: "https://example.com/pay" },
+};
+
 /**
  * Every section that takes a background image, and every element in a Section, on `ground`: the
  * section's props that give it a picture or a Background. As it's placed, then, with `choices`,
@@ -137,7 +144,7 @@ function everythingOn(
               type,
               props: {
                 ...def.defaults,
-                ...(type === "Carousel" ? SLIDES : {}),
+                ...FILLED[type],
                 ...props,
                 ...own,
                 id: "",
@@ -353,17 +360,17 @@ export function buttonsAndMarks(
   const buttons = ["theme", "outline", "primary", "secondary"].map((style) =>
     made("Button", { label: `Book (${style})`, link: LINK, style }),
   );
+  const pay = (props: Props = {}) => made("BuyButton", { ...FILLED.BuyButton, ...props });
+  /** Buttons with a faint colour of their own when hovered, too faint to choose a label's by. */
+  const faintWhenHovered = ["theme", "outline"].map((style) =>
+    made("Button", { label: `Ask (${style})`, link: LINK, style, lookHoverColor: "accent/20" }),
+  );
   /** A faint Background shows the page under it, not the band a banner's text is chosen for. */
   const isFaint = (ground: Props) => ground.lookBackground === FAINT;
   const on = (ground: Props): NodeDoc[] => [
     made("Section", {
       ...ground,
-      content: [
-        list,
-        ...buttons,
-        made("BuyButton", { link: "https://example.com/pay" }),
-        made("Form"),
-      ],
+      content: [list, ...buttons, pay(), made("Form")],
     }),
     made("Features", { ...ground, variant: "list" }),
     made("Steps", { ...ground, variant: "timeline" }),
@@ -426,6 +433,10 @@ export function buttonsAndMarks(
         few(ground),
       ),
       few({ lookBackground: "base-200/80" }),
+      ...[{ lookBackground: "primary" }, PICTURE].map((ground) => few(ground, faintWhenHovered)),
+      // A Buy button goes by its own Background, whatever its section's is.
+      few({}, [pay({ lookBackground: "primary" }), pay({ lookBackground: "accent" })]),
+      few({ lookBackground: "primary" }, [pay({ lookBackground: "base-100" })]),
       ...[{ lookBackground: "primary" }, PICTURE, pale].flatMap((ground) =>
         ["base-200/80", "base-200/10"].map((surface) => few(ground, holding(surface))),
       ),

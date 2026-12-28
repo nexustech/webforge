@@ -22,6 +22,16 @@ const NETWORKS = [
   { name: () => "LinkedIn", share: "https://www.linkedin.com/sharing/share-offsite/?url=" },
 ] as const;
 
+/** One network's button, drawn inside the element's own Background, which it goes by. */
+function ShareLink({ href, children }: { readonly href: string; readonly children: string }) {
+  const onGround = useOnGround();
+  return (
+    <a href={href} className={onGround("btn btn-outline btn-sm")}>
+      {children}
+    </a>
+  );
+}
+
 /**
  * Share buttons (6.17b, CC-11): links that share the post the page is by email, WhatsApp,
  * Facebook, X or LinkedIn, under "Share this post". Each carries the post's whole address, encoded,
@@ -38,7 +48,6 @@ const shareButtons = defineComponent({
   },
   defaults: {},
   render: ({ values, context }) => {
-    const onGround = useOnGround();
     if (context.item === undefined) return null;
     const address = context.pageAddress;
     if (address === undefined) {
@@ -57,9 +66,7 @@ const shareButtons = defineComponent({
         <ul className="flex flex-wrap gap-2">
           {NETWORKS.map((network) => (
             <li key={network.share}>
-              <a href={`${network.share}${encoded}`} className={onGround("btn btn-outline btn-sm")}>
-                {network.name(context)}
-              </a>
+              <ShareLink href={`${network.share}${encoded}`}>{network.name(context)}</ShareLink>
             </li>
           ))}
         </ul>
