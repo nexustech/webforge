@@ -779,6 +779,15 @@ describe("text on a colour someone chose (#2980)", () => {
     expect(rows([section(near, text("one"))])).toEqual([]);
   });
 
+  it("measures a gradient that the look of every item of its kind has", () => {
+    const [row, ...more] = rows([section({}, text("one"))], {
+      ...studio,
+      looks: { Section: FAR_APART },
+    });
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({ place: { nodeId: "section" }, values: { on: "gradient" } });
+  });
+
   it("has one row for a chosen Text colour that a Background further in makes hard to read", () => {
     const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
     const [row, ...more] = rows([section(white, text("pale", { lookBackground: "[#eeeeee]" }))]);
