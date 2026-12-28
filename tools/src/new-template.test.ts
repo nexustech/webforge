@@ -139,7 +139,7 @@ describe("template-index (#983)", () => {
         { id: "arborist", category: "trades" },
         { id: "trades", category: "trades" },
       ],
-      types,
+      businessTypesIn(ROOT),
     );
     expect(ordered.map(({ id }) => id)).toEqual(["trades", "arborist", "repair"]);
   });

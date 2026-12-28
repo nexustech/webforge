@@ -245,11 +245,11 @@ describe("the templates' styling (2.29, ST-8)", () => {
 
   it("keep Repair's colours readable in every built-in theme, as New Site offers them all (#1556)", () => {
     const repair = readTemplate("repair");
-    // Its gradient and its Background are there to be read on: none left out.
+    // Its gradient is there to be read on, not left out.
     const chosen = elementsOf(repair.template.site).flatMap(({ props }) =>
       [props.lookGradientTo, props.lookBackground].filter((value) => value !== undefined),
     );
-    expect(chosen).toEqual(["primary/20", "primary"]);
+    expect(chosen).toEqual(["primary/20"]);
     for (const theme of THEME_PRESETS) {
       const site = siteFromTemplate(repair.template, repair.images, { name: "Rosa's", theme });
       const contrast = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(

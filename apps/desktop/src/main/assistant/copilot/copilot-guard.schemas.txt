@@ -1191,7 +1191,8 @@
           "harbour",
           "linen",
           "studio",
-          "playground"
+          "playground",
+          "neon"
         ]
       },
       "pairing": {
@@ -1211,7 +1212,8 @@
           "playful",
           "handmade",
           "strong",
-          "luxury"
+          "luxury",
+          "electric"
         ]
       }
     },

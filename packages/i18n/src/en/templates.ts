@@ -244,7 +244,7 @@ export const templates = {
     "A tradesperson's site: why choose them, what they do with fixed prices, a gallery of jobs, the team and a form for a free quote.",
   "template.repair.name": "Repair",
   "template.repair.description":
-    "Home, About and Contact pages to fill in: say who it's for and what each page holds.",
+    "A tech repair shop's site: what they fix, how a repair works, prices given once they've seen it, questions answered and a form to book.",
   "template.blank.name": "Blank site",
   "template.blank.description":
     "Home, About and Contact pages, each a heading and a line of text to replace.",

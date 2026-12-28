@@ -622,7 +622,7 @@
               "props": {
                 "id": "call-to-action",
                 "variant": "banner",
-                "colors": "page",
+                "colors": "inverse",
                 "title": "Got something that needs fixing?",
                 "text": "Tell us what it is and what it's doing, and we'll tell you what to do next.",
                 "buttonLabel": "Book a repair",
@@ -630,8 +630,7 @@
                   "kind": "page",
                   "pageId": "repair-book",
                   "newTab": false
-                },
-                "lookBackground": "primary"
+                }
               }
             }
           ]
@@ -688,10 +687,10 @@
                     "props": {
                       "id": "price-1",
                       "icon": "scan-search",
-                      "name": "Not sure what's wrong",
+                      "name": "Not sure?",
                       "price": "Quoted once we've seen it",
                       "period": "",
-                      "description": "When it just won't work",
+                      "description": "When you can't tell what's wrong",
                       "details": "<ul><li><p>Devices that won't start</p></li><li><p>Faults that come and go</p></li><li><p>Drops and spills</p></li></ul>",
                       "buttonLabel": "Describe the fault",
                       "link": {
@@ -732,7 +731,7 @@
                 "id": "faq",
                 "variant": "accordion",
                 "colors": "page",
-                "title": "Before you bring it in",
+                "title": "Before your visit",
                 "titlePlace": "beside",
                 "questionStyle": "lines",
                 "showText": false,
