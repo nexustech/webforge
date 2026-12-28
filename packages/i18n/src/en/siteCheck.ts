@@ -365,6 +365,8 @@ export const siteCheck = {
   // assistant and AI apps all mark text, and an AI app's may be a real customer's words: so it
   // says what the mark is, not who wrote it.
   "siteCheck.detail.exampleText": "Marked as an example until you check it",
+  "siteCheck.detail.exampleRating":
+    "Rated {rating} out of 5, marked as an example until you check it",
 
   // Fixes, each one undo step.
   "siteCheck.history.renamed": "Renamed the file of {item}",

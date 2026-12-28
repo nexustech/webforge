@@ -173,6 +173,12 @@ export type ComponentDef = {
   readonly ownCode?: { readonly field: string };
   /** The field holding its payment link: it sells something (#1995), which Site Check checks. */
   readonly sells?: { readonly linkField: string };
+  /**
+   * Its fields holding a rating (#1532, #1599): what someone, or many people, gave the business, as
+   * a choice, or the text beside it ("from 120 reviews"). One a generated change writes is marked as
+   * an example, as a made-up review is, and Site Check lists it until the person has checked it.
+   */
+  readonly ratings?: readonly string[];
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   readonly expires?: { readonly lastDayField: string };
   /** Which of Site Settings' business facts it shows (#1995), which structured data reads. */

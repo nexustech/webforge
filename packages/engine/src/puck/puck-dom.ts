@@ -9,7 +9,7 @@
  * `@webforge/engine/puck-dom` (A20).
  */
 
-import { HIDDEN_ATTRIBUTE, UNPUBLISHED_BADGE_CLASS } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
 export { drawnHintBox } from "./canvas-hint.js";
@@ -57,16 +57,23 @@ export const CANVAS_EVEN_SECTIONS = `.${SECTIONS_ZONE_CLASS} > :nth-child(even o
 /** dnd-kit's placeholder for the element being dragged, where it would drop. */
 const DND_PLACEHOLDER = "[data-dnd-placeholder]";
 
+/**
+ * On Puck's wrapper of an element that isn't published, set by its badge while it's there
+ * (`UnpublishedBadge`): on the wrapper itself, as a wall counts the cards it shows inside `:has()`
+ * (#1601), where CSS takes no other `:has()`.
+ */
+export const UNPUBLISHED_WRAPPER_ATTRIBUTE = "data-wf-unpublished-wrapper";
+
 /** On Puck's wrapper of a card: one a visitor would see, neither unpublished nor the placeholder. */
-const SEEN = `:not(:has(> .${UNPUBLISHED_BADGE_CLASS}), ${DND_PLACEHOLDER})`;
+const SEEN = `:not([${UNPUBLISHED_WRAPPER_ATTRIBUTE}], ${DND_PLACEHOLDER})`;
 
 /**
  * A child of a row on the canvas that holds an element with `className`, for the canvas's CSS
  * (`themeCss`'s `canvasChild`), which counts such children to have them take turns: cards in the
  * theme's colours (#1641), rows with a picture (#1635). It's Puck's wrapper of one that a visitor
  * would see, so one set to *Don't Publish* leaves those after it as the export has them. That's
- * told by its badge, which is in the wrapper of any card, as {@link HIDDEN_ATTRIBUTE} is only on one
- * whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
+ * told by {@link UNPUBLISHED_WRAPPER_ATTRIBUTE}, which the wrapper of any card has, as
+ * {@link HIDDEN_ATTRIBUTE} is only on one whose root is an HTML element. Nor does dnd-kit's placeholder count, which is beside the card
  * being dragged: so while it's held, that card and the rest are as they'd drop.
  */
 export const canvasChild = (className: string) => `:has(> .${className})${SEEN}`;
@@ -158,6 +165,13 @@ export const TABLE_ROW_WRAPPER = `tbody${COMPONENT_DROP_ZONE} > ${COMPONENT}`;
  * own `align-self` there would fill its wrapper on the canvas all the same.
  */
 export const WRAPPING_ROW_ELEMENT = `${COMPONENT_DROP_ZONE}.flex-wrap > ${COMPONENT} > *`;
+
+/**
+ * A slide after another on the canvas (#1597): the wrapper of an element in a strip of slides
+ * (`carouselFrame`), whose slot's drop zone is the strip's one item and so stacks them. The canvas
+ * styles (`chrome.tsx`) keep the strip's space between them, which the site has.
+ */
+export const STACKED_SLIDE = `[data-wf-carousel-track] > ${COMPONENT_DROP_ZONE} > ${COMPONENT} ~ ${COMPONENT}`;
 
 /**
  * A table's body with no rows on the canvas (6.16c): a slot's drop zone, which Puck keeps open

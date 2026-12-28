@@ -66,6 +66,9 @@ export function exportedPlaces(site: SiteDoc): (on: ElementPlace | "menu") => bo
     (isCollectionIn(site.collections, on) && designs.has(on));
 }
 
+/** What a walk can ask for: fields of a kind, or those a component says hold a rating (#1532). */
+type Wanted = CatalogueField["kind"] | "rating";
+
 /**
  * Which of a component's fields a walk for some kinds visits, in the component's order: a field of
  * one of the kinds, and a list field whose items have such fields (`items`), or both.
@@ -106,7 +109,9 @@ function planFor(
     const component = catalogue[type];
     const mayHide = component === undefined ? new Set<string>() : hideableFieldsOf(component);
     plan = Object.entries(catalogue[type]?.fields ?? {}).flatMap(([name, field]) => {
-      const visit = wanted.has(field.kind);
+      const visit =
+        wanted.has(field.kind) ||
+        (wanted.has("rating") && component?.ratings?.includes(name) === true);
       const items =
         field.kind === "list"
           ? Object.entries(field.fields)
@@ -190,7 +195,7 @@ export function notDrawnIn({ site, catalogue }: CheckInput): NotDrawn {
  */
 export function eachFieldValue(
   { site, catalogue }: CheckInput,
-  kinds: readonly CatalogueField["kind"][],
+  kinds: readonly Wanted[],
   visit: (placed: PlacedValue) => void,
 ): void {
   const wanted = new Set<string>(kinds);

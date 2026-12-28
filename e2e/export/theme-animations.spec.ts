@@ -129,6 +129,29 @@ test.describe("staggered cards: the theme's Animations on Lively (5.45, MO-1)", 
     ).toEqual(Array(7).fill("0s"));
   });
 
+  test("fades a wall's cards in where they stand, as Safari cuts one that crosses a column's end (#1601)", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openSite(page, ANIMATED_SITE, "index.html");
+    await expect(page.locator("html")).toHaveAttribute("data-wf-animate", "");
+    const wall = pageSection(page, "A wall");
+    const starts = (section: Locator) =>
+      section
+        .locator(".wf-card")
+        .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).translate));
+
+    expect(await opacities(wall, ".wf-card")).toEqual(Array(5).fill("0"));
+    expect(await starts(wall)).toEqual(Array(5).fill("none"));
+    // Any other row's rise, and so does the wall's own section.
+    expect(await starts(features(page))).toEqual(Array(7).fill("0px 32px"));
+    await expect(wall).toHaveCSS("translate", "0px 32px");
+
+    expect(await delaysAsItShows(wall, ".wf-card")).toEqual(["0s", "0.1s", "0.2s", "0.3s", "0.4s"]);
+    await expect(wall).toHaveAttribute("data-wf-done", "");
+    expect(await opacities(wall, ".wf-card")).toEqual(Array(5).fill("1"));
+  });
+
   test("fades a card's shadow in when hovered, once it has moved in (#2572)", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
     await openSite(page, ANIMATED_SITE, "index.html");

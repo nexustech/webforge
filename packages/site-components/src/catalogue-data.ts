@@ -68,6 +68,7 @@ export {
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
+export { ratingOf } from "./ratings.js";
 // Rich text from outside the editor is cleaned as the editor's is (4.8).
 export { sanitizeStoredRichText } from "./rich-text-html.js";
 export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
@@ -209,6 +210,8 @@ export const catalogueComponentSchema = z.strictObject({
   ownCode: z.strictObject({ field: z.string() }).optional(),
   /** The field holding its payment link: it sells something (#1995), which Site Check checks. */
   sells: z.strictObject({ linkField: z.string() }).optional(),
+  /** Its fields holding a rating (#1532): one a generated change writes is marked as an example. */
+  ratings: z.array(z.string()).optional(),
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   expires: z.strictObject({ lastDayField: z.string() }).optional(),
   /** It lists prices: a restaurant's menu, which its structured data links to (#1995). */

@@ -152,7 +152,7 @@ export const ELEMENT_COMMANDS = {
           const node = top === undefined ? undefined : locate(top, id)?.node;
           if (node === undefined) return;
           Object.assign(node.props, structuredClone(values));
-          markWritten(node, component.fields, values, input.examples, known);
+          markWritten(node, component, values, input.examples, known);
         },
       };
     },
@@ -202,7 +202,7 @@ export const ELEMENT_COMMANDS = {
           node.props[input.field] = text;
           markWritten(
             node,
-            component.fields,
+            component,
             { [input.field]: text },
             input.example === true ? [input.field] : [],
             known,

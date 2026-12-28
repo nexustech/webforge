@@ -27,6 +27,7 @@ import { PICTURE_WIDTHS_SITE } from "./picture-widths.js";
 import { PRICING_SITE } from "./pricing.js";
 import type { FixtureSite } from "./site.js";
 import { TEMPLATES_SITE } from "./templates.js";
+import { TESTIMONIALS_SITE } from "./testimonials.js";
 import { TEXT_THERE_SITES } from "./text-there.js";
 
 /**
@@ -60,5 +61,6 @@ export const FIXTURE_SITES: readonly FixtureSite[] = [
   CONTACT_BUTTONS_SITE,
   BLOG_SITE,
   OWN_COMPONENT_SITE,
+  TESTIMONIALS_SITE,
   TEMPLATES_SITE,
 ];

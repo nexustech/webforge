@@ -12,6 +12,7 @@ import {
   SPACING_TOKENS,
   TICKS_CLASS,
   TURNED_CARD_CLASS,
+  WALL_CLASS,
 } from "@webforge/model";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -165,6 +166,7 @@ describe("the site Storybook's CSS", () => {
       PAGE_PALETTE_CLASS,
       TICKS_CLASS,
       ONE_PLAN_CLASS,
+      WALL_CLASS,
       PICTURE_ROWS_CLASS,
       PICTURE_ROWS_RIGHT_CLASS,
       PICTURE_ROW_CLASS,

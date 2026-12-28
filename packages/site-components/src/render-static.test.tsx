@@ -920,7 +920,7 @@ describe("renderNodesToHtml", () => {
         "btn btn-outline btn-primary wf-second-button [--btn-color:var(--color-neutral-content)] [--btn-fg:var(--color-neutral)]",
       );
       expect(second({ overlayColor: "base" })).toBe(
-        "btn btn-outline btn-primary wf-second-button [--btn-color:var(--color-base-content)] [--btn-fg:var(--color-base-100)]",
+        "btn btn-outline btn-primary wf-second-button [--btn-color:var(--color-base-content)] [--btn-fg:var(--color-base-100)] wf-on-ground [--wf-ink:var(--color-base-content)] [--wf-paper:var(--color-base-100)]",
       );
       // Off the picture, in the brand colour, as an outline button is.
       expect(

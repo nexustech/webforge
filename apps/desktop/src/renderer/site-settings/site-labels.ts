@@ -15,7 +15,8 @@ type LabelPlace =
   | "logos"
   | "menu"
   | "moved"
-  | "pictures";
+  | "pictures"
+  | "testimonials";
 
 /** Each label's place, by the start of its key; the first that matches. */
 const PLACES: readonly (readonly [RegExp, LabelPlace])[] = [
@@ -40,6 +41,7 @@ const PLACES: readonly (readonly [RegExp, LabelPlace])[] = [
     /^siteText\.(lightbox|imageOf|close|previousImage|nextImage|openLarger|galleryImage|openLargerPicture)/,
     "pictures",
   ],
+  [/^siteText\.(rated|testimonials)$/, "testimonials"],
 ];
 
 /** Where `key` shows on the site; `undefined` only for a key no pattern names (a test checks). */

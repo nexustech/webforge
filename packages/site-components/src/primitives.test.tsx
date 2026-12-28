@@ -340,7 +340,10 @@ describe("the typography and button primitives (2.19)", () => {
   });
 
   it("draws every button with the button classes, placing classes after them", () => {
-    const drawn = classesOf(html).filter((classes) => classes.split(" ").includes("btn"));
+    // A group's own class may come first, as on a carousel's dot (`IconButton`'s `before`).
+    const drawn = classesOf(html)
+      .filter((classes) => classes.split(" ").includes("btn"))
+      .map((classes) => classes.replace(/^group\/\S+ /, ""));
     expect(drawn.length).toBeGreaterThan(5);
     for (const classes of drawn) {
       expect(

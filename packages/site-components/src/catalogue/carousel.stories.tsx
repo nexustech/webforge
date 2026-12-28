@@ -122,6 +122,12 @@ export const TestimonialsWithDots: Story = withDots(
   { colors: "inverse" },
 );
 
+/** Testimonials with stars, on some slides only (#1532). */
+export const TestimonialsWithRatings: Story = withDots("testimonials", [
+  { text: "The best sourdough in Hightown.", name: "Sam Patel", rating: "5" },
+  { text: "They made our wedding cake.", name: "Ana Ruiz" },
+]);
+
 /** Dots, one for each page of logos: three with four in view, five on a phone (#1543). */
 export const LogosWithDots: Story = withDots(
   "logos",

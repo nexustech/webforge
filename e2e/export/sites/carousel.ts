@@ -1,8 +1,7 @@
-import { expect } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import { blackPng, sampleSite } from "@webforge/test-utils";
-import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
+import { blackPng } from "@webforge/test-utils";
+import { exportPages, type FixtureSite, siteDir } from "./site.js";
 
 /** The pictures, one a slide, so a page's loaded ones can be told apart. */
 const PICTURES = 10;
@@ -89,29 +88,16 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
 export const CAROUSEL_SITE: FixtureSite = {
   title: "export a page for each way a Carousel can have dots and change (#1543)",
   dir: siteDir("carousel"),
-  async build(dir) {
-    const sample = sampleSite();
-    const [home] = sample.pages;
-    if (home === undefined) throw new Error("The fixture site has no home");
-    const pages = await exportThroughPipeline(
-      {
-        ...sample,
-        media: [
-          // Each a different size, as the same bytes would be one file; small, to export fast.
-          ...Array.from({ length: PICTURES }, (_, index) =>
-            picture(`photo-${index}`, 320 + index, 180),
-          ),
-          picture(WIDE_LOGO, 640, 160),
-        ],
-        documents: [],
-        pages: Object.entries(PAGES).map(([name, content], index) => ({
-          ...home,
-          ...(index === 0 ? {} : { id: name, path: name, title: name }),
-          doc: { root: { props: {} }, content },
-        })),
-      },
+  build: (dir) =>
+    exportPages(
+      PAGES,
+      [
+        // Each a different size, as the same bytes would be one file; small, to export fast.
+        ...Array.from({ length: PICTURES }, (_, index) =>
+          picture(`photo-${index}`, 320 + index, 180),
+        ),
+        picture(WIDE_LOGO, 640, 160),
+      ],
       dir,
-    );
-    expect(pages).toHaveLength(Object.keys(PAGES).length);
-  },
+    ),
 };

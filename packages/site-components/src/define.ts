@@ -66,6 +66,7 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   | "ownSurface"
   | "ownCode"
   | "sells"
+  | "ratings"
   | "expires"
   | "showsBusiness"
 > & {
@@ -112,6 +113,8 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   readonly ownCode?: { readonly field: keyof F & string };
   /** The field holding its payment link: it sells something (#1995), which Site Check checks. */
   readonly sells?: { readonly linkField: keyof F & string };
+  /** Its fields holding a rating (#1532, #1599): marked as an example when a generated change writes one. */
+  readonly ratings?: readonly (keyof F & string)[];
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   readonly expires?: { readonly lastDayField: keyof F & string };
   /** Which of Site Settings' business facts it shows (#1995): see `businessShownBy`. */
