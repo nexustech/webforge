@@ -502,6 +502,10 @@ export {
 } from "./text-marks.js";
 export {
   type Ground,
+  groundPairedWith,
+  isFaint,
+  labelledText,
+  labelOnName,
   parseTextOn,
   type TextOn,
   textOnName,
@@ -539,6 +543,7 @@ export {
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
+  ROUND_HOVERED_VARIANT,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,

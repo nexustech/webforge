@@ -171,7 +171,7 @@ export function saidOf(
       ...facts,
       even: isEvenSection(top, content, components),
     });
-    const ink = resolveTextColour(theme, rest.text, palette);
+    const ink = resolveTextColour(theme, rest, palette);
     if (ink === undefined) throw new Error(`No colour is ${rest.text}`);
     const look = Object.entries(top.props).filter(([name]) =>
       /^look|^over|^colors|^variant|^back/.test(name),

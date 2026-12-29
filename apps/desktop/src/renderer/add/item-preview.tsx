@@ -233,7 +233,9 @@ function showPreview(document: Document, preview: ThemePreview): void {
     head.append(style);
   }
   // With the text's colour on the Backgrounds drawn there, as the drawing's CSS has it (#2974).
-  style.textContent = themeValuesCss(preview.theme, textOnNamesIn([document.body.innerHTML]));
+  style.textContent = themeValuesCss(preview.theme, {
+    textsOn: textOnNamesIn([document.body.innerHTML]),
+  });
 }
 
 /**

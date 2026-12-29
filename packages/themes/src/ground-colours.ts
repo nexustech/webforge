@@ -27,7 +27,7 @@ const OTHER = { colors: "inverse", inverse: "colors" } as const;
 
 /** The page's surface `ground` is, where the theme's stylesheet gives it another than its own. */
 function surfaceOf(theme: ThemeTokens, { on, surface }: Ground): string {
-  if (surface === undefined) return on;
+  if (surface === undefined || surface === "section") return on;
   const striped = isStriped(theme);
   if (surface === "stripe") return striped ? "base-200" : on;
   // A flat card is on the second surface; on a stripe, which is that, on the first.

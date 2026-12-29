@@ -22,7 +22,13 @@ import { itemClassGroups, textOnBackgroundClasses } from "./text-on-background.j
 
 const FRAME = { text: "base-content", on: "base-100", by: "frame" } as const;
 const around = (colour: TextAround["colour"], chosen = false) =>
-  onEveryDevice({ colour, chosen, under: "base-content", rest: FRAME, hovered: FRAME });
+  onEveryDevice({
+    colour,
+    chosen,
+    under: { rest: "base-content", hovered: "base-content" },
+    rest: FRAME,
+    hovered: FRAME,
+  });
 const PAGE = around("page");
 const SET = around("set");
 const BACKGROUND = around("background");
@@ -46,19 +52,22 @@ describe("textOnBackgroundClasses", () => {
     // A surface of the page's: its text, and its links as they are.
     ["base-100", "text-base-content!"],
     ["base-300", "text-base-content!"],
-    // From 70%, as measured; under it, what's behind decides.
-    ["primary/70", `text-primary-content!${LINKS}`],
-    ["primary/60", ""],
+    // See-through (#3017): the theme's CSS sees to it, from its pair at 70% and more, and from the
+    // text around it under that. Not on the page's own surfaces, where the page's text can be read.
+    ["primary/70", `text-(--wf-on-primary-o70--from--primary-content--over--base-100)!${LINKS}`],
+    ["primary/60", "text-(--wf-on-primary-o60--from--base-content--over--base-100)!"],
     ["base-200/50", ""],
     // No pair: a shade, the page's text colour, one of the person's own, another colour.
     ["primary-300", `text-(--wf-on-primary-300)!${LINKS}`],
     ["base-content", `text-(--wf-on-base-content)!${LINKS}`],
     ["own-sky", `text-(--wf-on-own-sky)!${LINKS}`],
     ["[#1f6feb]", `text-(--wf-on-1f6feb)!${LINKS}`],
-    // See-through: what shows through could be anything, so its text stays.
-    ["[#1f6feb]/90", ""],
-    ["primary-300/70", ""],
-    ["primary-300/60", ""],
+    ["[#1f6feb]/90", `text-(--wf-on-1f6feb-o90--from--base-content--over--base-100)!${LINKS}`],
+    [
+      "primary-300/70",
+      `text-(--wf-on-primary-300-o70--from--base-content--over--base-100)!${LINKS}`,
+    ],
+    ["primary-300/60", "text-(--wf-on-primary-300-o60--from--base-content--over--base-100)!"],
     ["default", ""],
     ["no such colour", ""],
   ])("on %s gives '%s'", (lookBackground, classes) => {
@@ -105,14 +114,13 @@ describe("textOnBackgroundClasses", () => {
     );
   });
 
-  it("leaves the text of a see-through one as it is without a colour worked out, wherever it sits", () => {
+  it("leaves the text of a see-through one over a picture as it is without a colour worked out", () => {
     const overlay = onEveryDevice(
       givenText({ text: "neutral-content", on: "neutral/60", behind: "picture", by: "picture" }),
     );
     const seeThrough = [
       { lookBackground: "secondary-800/70" },
       { lookBackground: "[#1f6feb]/80" },
-      { ...GRADIENT, lookGradientFrom: "primary-700/70", lookBackground: "neutral" },
       { lookHoverColor: "primary-100/90" },
     ];
     const shades = [{ lookBackground: "primary-900" }, GRADIENT];
@@ -121,30 +129,79 @@ describe("textOnBackgroundClasses", () => {
       expect(textOnBackgroundClasses(values, overlay)).toBe("");
       for (const shade of shades) {
         // On a solid shade, whose text was worked out for it alone: back to what's round the shade.
-        const [onPicture, onPage] = [overlay, PAGE].map((round) =>
-          textInside(values, textInside(shade, round)),
-        );
+        // The shade covers the picture, so all that's seen is known: from the text round the shade.
         const state = "lookHoverColor" in values ? "hovered" : "rest";
-        expect(onPicture?.desktop[state].text).toBe("neutral-content");
-        expect(onPage?.desktop[state].text).toBe("base-content");
-        expect(textOnBackgroundClasses(values, textInside(shade, overlay))).toBe(
-          `${state === "hovered" ? "hover:" : ""}text-neutral-content!`,
+        const [onPicture, onPage] = [overlay, PAGE].map(
+          (round) => textInside(values, textInside(shade, round)).desktop[state],
         );
+        expect(onPicture).toMatchObject({ from: "neutral-content" });
+        expect(onPage).toMatchObject({ from: "base-content" });
+        expect(onPicture?.text).toMatch(/^on-.*--from--neutral-content--over--/);
       }
-      // On one the theme pairs: the page's, as before.
-      const onBrand = textInside(values, textInside({ lookBackground: "primary" }, PAGE));
-      expect(onBrand.desktop.hovered.text).toBe("base-content");
     }
+  });
+
+  it("goes back to the text round a shade in each state apart, over a picture", () => {
+    // The shade's colour when hovered is a page surface, which is no reason to lose the overlay's
+    // light text at rest: 1.76 in Studio, where it was 10.91 (PR 3013's review).
+    const overlay = onEveryDevice(
+      givenText({ text: "neutral-content", on: "neutral/60", behind: "picture", by: "picture" }),
+    );
+    const shade = { lookBackground: "primary-900/90", lookHoverColor: "base-100" };
+    const under = textInside(shade, overlay).desktop.under;
+    expect(under).toEqual({ rest: "neutral-content", hovered: "base-content" });
+    const solid = textInside({ ...shade, lookBackground: "primary-900" }, overlay);
+    expect(solid.desktop.under.rest).toBe("neutral-content");
+    expect(textInside({ lookBackground: "secondary-800/70" }, solid).desktop.rest).toMatchObject({
+      from: "neutral-content",
+    });
+    // Hovered, from the text the page's surface has, not from the overlay's (#3017).
+    expect(textInside({ lookHoverColor: "secondary-800/70" }, solid).desktop.hovered).toMatchObject(
+      { from: "base-content" },
+    );
+  });
+
+  it("has a text for each state where what's round it is hovered beside it (#3017)", () => {
+    const hovered = textInside({ lookHoverColor: "primary" }, PAGE);
+    const [atRest, whenHovered] = [
+      "on-accent-o20--from--base-content--over--base-100",
+      "on-accent-o20--from--primary-content--over--primary",
+    ];
+    const both = `text-(--wf-${atRest})! wf-round-hovered:text-(--wf-${whenHovered})!`;
+    expect(textOnBackgroundClasses({ lookBackground: "accent/20" }, hovered)).toBe(both);
+    const inside = textInside({ lookBackground: "accent/20" }, hovered).desktop;
+    expect([inside.rest.text, inside.hovered.text]).toEqual([atRest, whenHovered]);
+    // A colour of its own when hovered is over the same.
+    expect(
+      textOnBackgroundClasses(
+        { lookBackground: "accent/20", lookHoverColor: "accent/20" },
+        hovered,
+      ),
+    ).toBe(both);
+    // One that hides what's round it has the one text, and one for a chosen Text colour has none.
+    expect(textOnBackgroundClasses({ lookBackground: "secondary" }, hovered)).toBe(
+      `text-secondary-content!${LINKS}`,
+    );
+    const chosen = textInside({ lookHoverColor: "primary", lookColor: "accent" }, PAGE);
+    expect(textOnBackgroundClasses({ lookBackground: "accent/20" }, chosen)).toBe("");
   });
 
   it("goes by both ends of a gradient over the Background under it, unless it shows through", () => {
     const over = { ...GRADIENT, lookBackground: "primary" };
     expect(textOnBackgroundClasses(over)).toBe(`text-(--wf-on-primary--secondary)!${LINKS}`);
     // Over the Background under it, whichever end shows it.
-    expect(textOnBackgroundClasses({ ...over, lookGradientFrom: "[#1f6feb]/80" })).toBe("");
-    expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/90" })).toBe("");
-    expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/20" })).toContain(
-      "text-primary-content!",
+    expect(textOnBackgroundClasses({ ...over, lookGradientFrom: "[#1f6feb]/80" })).toBe(
+      `text-(--wf-on-1f6feb-o80--secondary--from--base-content--over--primary)!${LINKS}`,
+    );
+    expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/90" })).toBe(
+      `text-(--wf-on-primary--accent-o90--from--base-content--over--primary)!${LINKS}`,
+    );
+    // One too faint to decide leaves that to the Background.
+    expect(textOnBackgroundClasses({ ...over, lookGradientTo: "accent/20" })).toBe(
+      `text-(--wf-on-primary--accent-o20--from--primary-content--over--primary)!${LINKS}`,
+    );
+    expect(textOnBackgroundClasses({ ...GRADIENT, lookGradientTo: "accent/20" })).toBe(
+      "text-(--wf-on-primary--accent-o20--from--base-content--over--base-100)!",
     );
   });
 
@@ -162,22 +219,30 @@ describe("textOnBackgroundClasses", () => {
       "hover:text-(--wf-on-primary-100)! hover:wf-links-as-text",
     );
     expect(hovered({ lookBackground: "primary", lookHoverColor: "accent/20" })).toBe(
+      "text-primary-content! wf-links-as-text hover:text-(--wf-on-accent-o20--from--base-content--over--base-100)!",
+    );
+    expect(hovered({ lookHoverColor: "accent/20" })).toBe(
+      "hover:text-(--wf-on-accent-o20--from--base-content--over--base-100)!",
+    );
+    // On a faint page surface it's the page's text again.
+    expect(hovered({ lookBackground: "primary", lookHoverColor: "base-200/20" })).toBe(
       "text-primary-content! wf-links-as-text hover:text-inherit!",
     );
-    expect(hovered({ lookHoverColor: "accent/20" })).toBe("");
+    expect(hovered({ lookHoverColor: "base-200/20" })).toBe("");
   });
 });
 
 describe("textInside", () => {
   const inside = (values: Record<string, unknown>, text = PAGE) => textInside(values, text).desktop;
 
-  it("is the Background's pair, the page's on a surface, and what's round it on a faint one", () => {
+  it("is the Background's pair, the page's on a surface, and worked out on a faint one", () => {
     expect(inside({ lookBackground: "primary" })).toMatchObject({
       colour: "background",
       chosen: false,
     });
     expect(inside({ lookBackground: "base-200" }, BACKGROUND).colour).toBe("page");
-    expect(inside({ lookBackground: "primary/20" }, SET).colour).toBe("set");
+    expect(inside({ lookBackground: "primary/20" }, SET).colour).toBe("background");
+    expect(inside({ lookBackground: "base-200/20" }, SET).colour).toBe("set");
     expect(inside({ lookBackground: "[#ffffff]" }).colour).toBe("background");
     expect(inside({}, SET).colour).toBe("set");
   });
@@ -187,7 +252,7 @@ describe("textInside", () => {
     expect(inside({ lookBackground: "primary", lookHoverColor: "base-100" }).colour).toBe(
       "background",
     );
-    expect(inside({ lookBackground: "base-100", lookHoverColor: "accent/20" }, SET).colour).toBe(
+    expect(inside({ lookBackground: "base-100", lookHoverColor: "base-200/20" }, SET).colour).toBe(
       "set",
     );
   });
@@ -214,16 +279,18 @@ describe("what the text is on, for what draws by it (#2979)", () => {
     expect(on({})).toEqual({ rest: FRAME, hovered: FRAME });
   });
 
-  it("is a see-through one too, with the text of what's round it", () => {
+  it("is a see-through one too, with the text worked out from what's round it", () => {
     expect(on({ lookBackground: "primary/50" }).rest).toEqual({
-      ...FRAME,
+      text: "on-primary-o50--from--base-content--over--base-100",
+      from: "base-content",
       on: "primary/50",
       behind: { on: "base-100" },
       by: "background",
     });
     const brand = textInside({ lookBackground: "primary" }, PAGE);
     expect(on({ lookBackground: "accent", lookHoverColor: "accent/20" }, brand).hovered).toEqual({
-      text: "primary-content",
+      text: "on-accent-o20--from--primary-content--over--primary",
+      from: "primary-content",
       on: "accent/20",
       behind: { on: "primary" },
       by: "background",
@@ -248,7 +315,10 @@ describe("what the text is on, for what draws by it (#2979)", () => {
       },
       hovered: { on: "neutral/20", behind: { on: "base-100" } },
     });
-    expect(on(fade, tint).rest.behind).toEqual({ on: "accent/80", behind: { on: "base-100" } });
+    expect(on(fade, tint).rest.behind).toMatchObject({
+      on: "accent/80",
+      behind: { on: "base-100" },
+    });
   });
 
   it("is both ends of a gradient", () => {
@@ -374,6 +444,31 @@ describe("text on a chosen Background, as a page draws it", () => {
     expect(has(own, ".site-button a", "text-primary-content!")).toBe(false);
   });
 
+  it("works a Button's text out from the page's, whatever Text colour is round it (#3017)", () => {
+    // A name can hold no other: the stylesheet would have no such variable, or be invalid.
+    for (const lookColor of ["primary-600", "[#ffffff]", "accent"]) {
+      const button = node("Button", {
+        label: "Book",
+        link: "about",
+        lookBackground: "[#111111]/60",
+        lookHoverColor: "[#111111]/90",
+      });
+      const page = section({ lookColor }, button);
+      for (const [before, opacity] of [
+        ["", 60],
+        ["hover:", 90],
+      ]) {
+        const name = `on-111111-o${opacity}--from--base-content--over--section`;
+        expect(has(page, ".site-button a", `${before}text-(--wf-${name})!`), lookColor).toBe(true);
+      }
+    }
+  });
+
+  it("leaves what's round an item with no colour of its own just as it is", () => {
+    const hovered = textInside({ lookHoverColor: "primary" }, PAGE);
+    expect(textInside({ lookPadding: "large" }, hovered).desktop).toBe(hovered.desktop);
+  });
+
   it("changes nothing for an item without one", () => {
     const html = (props: Readonly<Record<string, unknown>>) =>
       renderNodesToHtml(
@@ -413,8 +508,13 @@ describe("what draws in a colour of the page's own (#2974)", () => {
     expect(has(section({}, FORM), STAR, "text-error")).toBe(true);
     // Over a picture it isn't red even with the page's colour as the overlay, which may be faint.
     for (const ground of [NEUTRAL, { ...NEUTRAL, overlayColor: "base" }, BRAND]) {
-      expect(section(ground, FORM).querySelector(STAR)?.className).toBe("");
+      expect(section(ground, FORM).querySelector(STAR)?.className).toBe("print:text-error");
     }
+    // Nor on a faint Background, a section's or the form's own (#3017).
+    const faint = { lookBackground: "primary/20" };
+    expect(has(section(faint, FORM), STAR, "text-error")).toBe(false);
+    const own = { ...FORM, props: { ...FORM.props, ...faint } };
+    expect(has(section({ ...NEUTRAL, overlayColor: "base" }, own), STAR, "text-error")).toBe(false);
   });
 
   it("gives a tab's label the colour of the text around it, or the page's at full strength", () => {
@@ -433,7 +533,9 @@ describe("what draws in a colour of the page's own (#2974)", () => {
   it("fades a lesser line anywhere but on a Background the text follows", () => {
     const label = (props: Readonly<Record<string, unknown>>) =>
       drawn([node("Stats", props)]).querySelector(".site-stat span + span")?.className;
-    for (const props of [{}, NEUTRAL, { lookBackground: "base-200" }]) {
+    // A faint one's text is the page's unless that can't be read (#3017), so it's faded as there.
+    const faint = { lookBackground: "primary/20" };
+    for (const props of [{}, NEUTRAL, { lookBackground: "base-200" }, faint]) {
       expect(label(props)).toBe("opacity-80");
     }
     expect(label(BRAND)).toBe("");
@@ -465,6 +567,7 @@ describe("what draws in a colour of the page's own (#2974)", () => {
         }),
       ).querySelector("time")?.className;
     expect(date({})).toBe("text-small opacity-75");
+    expect(date({ lookBackground: "primary/20" })).toBe("text-small opacity-75");
     expect(date(BRAND)).toBe("text-small");
   });
 
@@ -498,8 +601,16 @@ describe("a Header joined to the page's first section (HH-1)", () => {
 });
 
 describe("itemClassGroups", () => {
+  const facts = {
+    componentOf: (type: string) => siteLibrary.components[type],
+    valuesOf: ({ props }: NodeDoc) => props,
+  };
+  /** The classes listed for a Heading with `own` in a section with `props`, by field. */
+  const listed = (props: Record<string, unknown>, own: Record<string, unknown>) =>
+    itemClassGroups([node("TextSection", props), node("Heading", own)], facts);
+
   it("lists the text's classes under the field they follow, apart from the field's own", () => {
-    expect(itemClassGroups({ lookBackground: "primary", lookHoverColor: "accent" })).toEqual([
+    expect(listed({}, { lookBackground: "primary", lookHoverColor: "accent" })).toEqual([
       { field: "lookBackground", classes: "bg-primary!" },
       { field: "lookHoverColor", classes: "hover:bg-accent!" },
       { field: "lookBackground", classes: "text-primary-content!", byPlace: true },
@@ -507,26 +618,18 @@ describe("itemClassGroups", () => {
       { field: "lookHoverColor", classes: "hover:text-accent-content!", byPlace: true },
       { field: "lookHoverColor", classes: "hover:wf-links-as-text", byPlace: true },
     ]);
+    expect(itemClassGroups([], facts)).toEqual([]);
   });
 
-  it("lists every colour class an item is drawn with, whatever Background is round it", () => {
-    for (const lookBackground of [
-      "primary-100",
-      "base-200",
-      "accent",
-      "[#1f6feb]",
-      "primary/20",
-      "primary-100/80",
-    ]) {
-      const listed = new Set(
-        itemClassGroups({ lookBackground }).flatMap(({ classes }) => classes.split(" ")),
-      );
-      for (const text of [PAGE, SET, BACKGROUND]) {
-        const drawnWith = textOnBackgroundClasses({ lookBackground }, text).split(" ");
-        for (const name of drawnWith.filter((each) => each !== "")) {
-          expect(listed, lookBackground).toContain(name);
-        }
-      }
-    }
+  it.each<[string, Record<string, unknown>, string]>([
+    ["on the page", {}, "section"],
+    ["in a Reversed section", { colors: "inverse" }, "base-100"],
+    ["on its section's Background", { lookBackground: "accent" }, "accent"],
+  ])("lists the text's class as it's drawn %s", (_, props, over) => {
+    const name = `text-(--wf-on-primary-100-o80--from--base-content--over--${over})!`;
+    const classes = listed(props, { lookBackground: "primary-100/80" }).flatMap((group) =>
+      group.classes.split(" "),
+    );
+    expect(classes.filter((each) => each.startsWith("text-"))).toEqual([name]);
   });
 });

@@ -370,6 +370,19 @@ describe("the Header's and the Footer's content width (HF-10)", () => {
   };
   const capped = CONTENT_WIDTHS.filter((width) => width !== "full");
 
+  it("has the Footer's own colour behind what's in a column, at any width (#3017)", () => {
+    const text = {
+      type: "Text",
+      props: { id: "t", text: "<p>Hi</p>", lookBackground: "primary/80" },
+    };
+    const columns = [{ ...column, props: { ...column.props, content: [text] } }];
+    for (const contentWidth of ["full", ...capped]) {
+      expect(footer({ variant: "columns", columns, contentWidth })).toContain(
+        "text-(--wf-on-primary-o80--from--primary-content--over--base-200)!",
+      );
+    }
+  });
+
   it("draws both at Full as before they had one, with no bar inside", () => {
     // A site saved before has no width: Full, and the same HTML (the golden tests check the export).
     expect(header({ contentWidth: "full" })).toBe(header({ contentWidth: undefined }));

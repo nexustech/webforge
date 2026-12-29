@@ -279,7 +279,7 @@ export function createStyleCompiler(resources: StyleResources): StyleCompiler {
       const css = compiler.build(candidates);
       return grow
         ? `${css}
-${themeValuesCss(options.theme, textsOnIn(options))}
+${themeValuesCss(options.theme, { ...options, textsOn: textsOnIn(options) })}
 `
         : css;
     },

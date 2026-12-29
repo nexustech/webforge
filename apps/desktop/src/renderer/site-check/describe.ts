@@ -107,6 +107,16 @@ const DETAIL_WORDS: ShortfallWords = {
         colour: suggested,
       }),
   },
+  hovered: {
+    simple: () => t("siteCheck.detail.contrastHoveredSimple"),
+    advanced: ({ ratio, needed }) =>
+      t("siteCheck.detail.contrastHovered", { ratio, required: needed }),
+  },
+  inBox: {
+    simple: () => t("siteCheck.detail.contrastInBoxSimple"),
+    advanced: ({ ratio, needed }) =>
+      t("siteCheck.detail.contrastInBox", { ratio, required: needed }),
+  },
 };
 
 /** Why an item won't be on the website (#2937), by its reason: `untrusted` is never a finding. */
@@ -154,6 +164,7 @@ export function describeDetail(
         needed: Number(values.required),
         graphic: values.drawn === "graphic",
         gradient: values.on === "gradient",
+        where: values.how === "hovered" || values.how === "inBox" ? values.how : undefined,
         suggested:
           typeof values.suggested === "string" ? colourRefName(values.suggested) : undefined,
       },

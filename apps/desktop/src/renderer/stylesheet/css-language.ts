@@ -2,7 +2,14 @@ import type { Completion, CompletionContext, CompletionResult } from "@codemirro
 import type { Diagnostic } from "@codemirror/lint";
 import type { Tree } from "@lezer/common";
 import { t } from "@webforge/i18n";
-import { type SiteDoc, type Theme, textOnNamesIn, textOnVariable } from "@webforge/model";
+import {
+  labelledText,
+  parseTextOn,
+  type SiteDoc,
+  type Theme,
+  textOnNamesIn,
+  textOnVariable,
+} from "@webforge/model";
 import {
   cssResources,
   isAllowed,
@@ -11,7 +18,7 @@ import {
   withCodeWords,
 } from "@webforge/site-check";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
-import { resolveTextColour, themeCss } from "@webforge/themes";
+import { textOnGround, themeCss } from "@webforge/themes";
 
 /**
  * What the stylesheet editor knows of the site (CT-8, 6.8): the theme's CSS variables, the classes
@@ -44,7 +51,10 @@ export function themeVariables(theme: Theme): readonly string[] {
  */
 const textOnVariables = (css: string, theme: Theme) =>
   textOnNamesIn([css])
-    .filter((name) => resolveTextColour(theme, name, "colors") !== undefined)
+    .filter((name) => {
+      const ground = parseTextOn(labelledText(name) ?? name);
+      return ground !== undefined && textOnGround(theme, ground, "colors") !== undefined;
+    })
     .map(textOnVariable);
 
 /** The variables `css` defines itself (`--brand: …`), which it may use as the theme's. */

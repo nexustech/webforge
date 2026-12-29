@@ -16,6 +16,7 @@ import {
   hexOf,
   inverseColors,
   resolveColorRef,
+  THEME_PRESETS,
   themePreset,
 } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
@@ -767,5 +768,213 @@ describe("contrast on a stripe, a card and what shows through (#3026)", () => {
       });
     expect(found(passing, on("base-100"))).toEqual([]);
     expect(found(passing, on("[#000000]"))).toEqual(["text"]);
+  });
+});
+
+describe("text on a colour someone chose (#2980)", () => {
+  const studio = themePreset("studio");
+  if (studio === undefined) throw new Error("no studio preset");
+  /** The rows for `nodes`, without the theme's own pairs. */
+  const rows = (nodes: NodeDoc[], theme: ThemeTokens = studio) =>
+    findIn(contrastRule, testSite(nodes, { theme })).filter(({ place }) => place.kind !== "theme");
+  const section = (props: Readonly<Record<string, unknown>>, ...content: NodeDoc[]) =>
+    testNode("Section", "section", { ...props, content });
+  const text = (id: string, props: Readonly<Record<string, unknown>> = {}) =>
+    testNode("Text", id, { text: "<p>Fresh every morning</p>", ...props });
+  const FAR_APART = {
+    lookGradientDirection: "toRight",
+    lookGradientFrom: "[#000000]",
+    lookGradientTo: "[#ffffff]",
+  };
+
+  it("has one row for a gradient no text reads on, however many texts are on it", () => {
+    const heading = testNode("Heading", "heading", { text: "Our bread" });
+    expect(rows([section(FAR_APART, heading, text("one"), text("two"))])).toEqual([
+      {
+        key: expect.stringMatching(/\/section\/lookGradientTo\/behind$/),
+        place: expect.objectContaining({ kind: "element", nodeId: "section" }),
+        values: expect.objectContaining({ how: "behind", on: "gradient", required: 4.5 }),
+      },
+    ]);
+    // Nothing without text on it, in a hidden element, or on a gradient that reads.
+    expect(rows([section(FAR_APART)])).toEqual([]);
+    expect(rows([section(FAR_APART, text("one", { hidden: true }))])).toEqual([]);
+    const near = { ...FAR_APART, lookGradientTo: "[#222222]" };
+    expect(rows([section(near, text("one"))])).toEqual([]);
+  });
+
+  it("measures a gradient that the look of every item of its kind has", () => {
+    const [row, ...more] = rows([section({}, text("one"))], {
+      ...studio,
+      looks: { Section: FAR_APART },
+    });
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({ place: { nodeId: "section" }, values: { on: "gradient" } });
+  });
+
+  it("has one row for a chosen Text colour that a Background further in makes hard to read", () => {
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    const [row, ...more] = rows([section(white, text("pale", { lookBackground: "[#eeeeee]" }))]);
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({ place: { nodeId: "pale" }, values: { how: "behind" } });
+    expect(row?.values).not.toHaveProperty("on");
+  });
+
+  it("measures a chosen Text colour on the colour when hovered, which it never did", () => {
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    expect(rows([section({ ...white, lookHoverColor: "[#eeeeee]" }, text("one"))])).toEqual([
+      expect.objectContaining({ values: expect.objectContaining({ how: "hovered" }) }),
+    ]);
+    expect(rows([section({ ...white, lookHoverColor: "[#222222]" }, text("one"))])).toEqual([]);
+  });
+
+  it("measures it on the stripe a section is on, where that shows through (#3017)", () => {
+    const theme = {
+      ...studio,
+      sections: { rhythm: "alternating" as const },
+      colors: { ...studio.colors, "base-200": { l: 0.2, c: 0, h: 0 } },
+    };
+    const own = {
+      lookBackground: "[#000000]",
+      lookColor: "[#ffffff]",
+      lookHoverColor: "primary/10",
+    };
+    const faint = (id: string) =>
+      testNode("Section", `${id}-section`, { content: [text(id, own)] });
+    // White, hovered: lost on the page's own white, and read on the second section's dark stripe.
+    expect(rows([faint("one"), faint("two")], theme).map(({ place }) => place)).toEqual([
+      expect.objectContaining({ nodeId: "one" }),
+    ]);
+  });
+
+  it("measures a shared section in its even places and its odd ones, whichever comes first (#3017)", () => {
+    const theme = {
+      ...studio,
+      sections: { rhythm: "alternating" as const },
+      colors: { ...studio.colors, "base-200": { l: 0.2, c: 0, h: 0 } },
+    };
+    const white = { lookColor: "[#ffffff]", lookHoverColor: "primary/10" };
+    const shared = testNode("Section", "shared", {
+      content: [
+        testNode("Columns", "columns", {
+          columns: [
+            testNode("Column", "column", {
+              content: [text("one", { ...white, lookBackground: "[#000000]" })],
+            }),
+          ],
+        }),
+      ],
+    });
+    const hours = "hours" as SharedSectionId;
+    const copy = testNode(SHARED_COPY_TYPE, "copy", { sharedSectionId: hours });
+    const pages = { odd: [copy], even: [testNode("Section", "first"), copy] };
+    const found = (...contents: NodeDoc[][]) => {
+      const [home = [], about = []] = contents;
+      const site = testSite(home, { theme });
+      const page = site.pages[site.homePageId];
+      if (page === undefined) throw new Error("No home page");
+      const id = "about" as PageId;
+      return findIn(contrastRule, {
+        ...site,
+        pages: { ...site.pages, [id]: { ...page, id, doc: { ...page.doc, content: about } } },
+        sharedSections: {
+          [hours]: { id: hours, name: "Hours", section: shared },
+        },
+      }).filter(({ place }) => place.kind !== "theme").length;
+    };
+    // White, hovered: read on the dark stripe, and lost on the page's own white.
+    expect(found(pages.even, pages.even)).toBe(0);
+    expect(found(pages.odd, pages.odd)).toBe(1);
+    expect(found(pages.even, pages.odd)).toBe(1);
+    expect(found(pages.odd, pages.even)).toBe(1);
+  });
+
+  it("keeps nothing from one check to the next: what's round an element may change (#3017)", () => {
+    // The Columns and what's in them are the same objects each time, as an edit leaves them.
+    const inside = testNode("Columns", "columns", {
+      columns: [
+        testNode("Column", "column", {
+          content: [text("one", { lookColor: "[#ffffff]", lookBackground: "secondary/10" })],
+        }),
+      ],
+    });
+    const on = (lookBackground: string) => rows([section({ lookBackground }, inside)]).length;
+    expect([on("[#000000]"), on("[#ffffff]"), on("[#000000]")]).toEqual([0, 1, 0]);
+    // Nor of the theme's colours.
+    const dark = { ...studio, colors: { ...studio.colors, "base-100": { l: 0.1, c: 0, h: 0 } } };
+    const nodes = [testNode("Section", "plain", { content: [inside] })];
+    expect([rows(nodes, dark).length, rows(nodes).length, rows(nodes, dark).length]).toEqual([
+      0, 1, 0,
+    ]);
+  });
+
+  it("suggests a theme colour that reads on a whole gradient, where one does", () => {
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    const pale = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };
+    const suggested = (props: Readonly<Record<string, unknown>>) =>
+      rows([section(white, text("one", props))]).map(({ values }) => values?.suggested);
+    expect(suggested(pale)).toEqual(["base-content"]);
+    expect(suggested(FAR_APART)).toEqual([undefined]);
+  });
+
+  it("says once of a section that its Text colour can't be read in its boxes", () => {
+    const item = (id: string) =>
+      testNode("AccordionItem", id, { title: "When?", text: "<p>Now.</p>" });
+    const questions = testNode("Accordion", "questions", { items: [item("a"), item("b")] });
+    const on = (lookBackground: string) =>
+      rows([section({ lookBackground, lookColor: "[#ffffff]" }, questions)]);
+    expect(on("[#000000]")).toEqual([
+      expect.objectContaining({
+        place: expect.objectContaining({ nodeId: "section" }),
+        values: expect.objectContaining({ how: "inBox" }),
+      }),
+    ]);
+    // Where it can't be read on the section either, that's the one row.
+    const [row, ...more] = on("[#eeeeee]");
+    expect(more).toEqual([]);
+    expect(row?.values).toHaveProperty("foreground", "[#ffffff]");
+  });
+
+  it("names the Background that's nearer the text, where one behind it changes when hovered (#3017)", () => {
+    const hovered = { lookHoverColor: "primary/10" };
+    const seeThrough = {
+      ...FAR_APART,
+      lookGradientFrom: "[#000000]/90",
+      lookGradientTo: "[#ffffff]/90",
+    };
+    // Another colour for the section when it's hovered wouldn't help.
+    expect(rows([section(hovered, text("one", seeThrough))])).toEqual([
+      expect.objectContaining({
+        place: expect.objectContaining({ nodeId: "one" }),
+        values: expect.objectContaining({ how: "behind" }),
+      }),
+    ]);
+    // It would where the text reads until then: a chosen one, on the element's own faint Background.
+    const chosen = text("one", { lookColor: "[#000000]", lookBackground: "[#ffffff]/20" });
+    const [row, ...more] = rows([section({ lookHoverColor: "[#111111]" }, chosen)]);
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({ place: { nodeId: "section" }, values: { how: "hovered" } });
+  });
+
+  it("finds nothing on a Background whose text the theme sees to, in any theme (#3017)", () => {
+    const BACKGROUNDS = [
+      ...["primary/50", "accent-300/80", "[#777777]", "neutral/20"],
+      // Whose text just reads as a screen draws it, and just doesn't by the theme's own figures.
+      ...["accent-400/80", "accent-950/60", "error/70", "secondary/70", "primary-950/50"],
+    ];
+    for (const { preset } of THEME_PRESETS) {
+      const theme = themePreset(preset);
+      if (theme === undefined) throw new Error(`no ${preset} preset`);
+      const nodes = ["colors", "inverse"].flatMap((colors) =>
+        BACKGROUNDS.map((lookBackground, at) =>
+          testNode("Section", `${colors}-${at}`, {
+            colors: colors === "colors" ? "page" : "inverse",
+            lookBackground,
+            content: [text(`${colors}-text-${at}`), text(`${colors}-on-${at}`, { lookBackground })],
+          }),
+        ),
+      );
+      expect(rows(nodes, theme), preset).toEqual([]);
+    }
   });
 });

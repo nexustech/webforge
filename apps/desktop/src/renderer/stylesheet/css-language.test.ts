@@ -127,6 +127,10 @@ describe("cssDiagnostics (CT-8)", () => {
     expect(lint(`${rule("primary-300")}\n${rule("1f6feb")}\n${rule("primary--accent")}`)).toEqual(
       [],
     );
+    // On a see-through one, by all that's behind it (#3017).
+    const over = "accent-800-o80--from--base-content--over--section";
+    expect(lint(rule(over))).toEqual([]);
+    expect(lint(rule("own-gone-o80--over--section"))).toHaveLength(1);
     expect(lint(`${rule("own-gone")}\n${rule("made-up")}`).map((each) => each.text)).toEqual([
       "--wf-on-own-gone",
       "--wf-on-made-up",

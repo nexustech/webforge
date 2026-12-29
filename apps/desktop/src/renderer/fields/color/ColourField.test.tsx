@@ -603,6 +603,106 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     expect(screen.queryByText(/Hard to read/)).toBeNull();
   });
 
+  it("measures a see-through Background's text in each place of a shared section (#3017, #2980)", () => {
+    const says = (name: string, props: Readonly<Record<string, unknown>>, about: NodeDoc[]) => {
+      const site = siteWith([copy("a")], about, "alternating");
+      // Dark stripes: the page's dark text reads on the page, and white on them.
+      site.theme.colors["base-200"] = hexToOklch("#111111");
+      const heading = { type: "Heading", props: { id: "heading", text: "Hours", ...props } };
+      const section = { type: "Section", props: { id: "shared", content: [heading] } };
+      site.sharedSections[HOURS] = { id: HOURS, name: "Hours", section };
+      const session = sessionWith(site);
+      session.select(copiedNodeId("a", "heading"));
+      const Field = colourField({ session, toOwn: undefined });
+      render(
+        <Field
+          id="field"
+          labelId="label"
+          name={name}
+          field={FIELD}
+          value={props[name] ?? "default"}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+      const said = screen.queryByText(/hard to read/i)?.textContent;
+      cleanup();
+      return said;
+    };
+    const everywhere = [spacer, copy("b")];
+    // *Text* is another colour on the stripe, where it's measured as that one.
+    expect(says("lookColor", { lookBackground: "primary/10" }, everywhere)).toBeUndefined();
+    // Black, hovered: read on the page, and lost on About's stripe.
+    const black = {
+      lookBackground: "[#ffffff]",
+      lookColor: "[#000000]",
+      lookHoverColor: "primary/10",
+    };
+    expect(says("lookHoverColor", black, [])).toBeUndefined();
+    expect(says("lookHoverColor", black, everywhere)).toMatch(/with the pointer on it/);
+  });
+
+  it("follows what's round its text and in it, though its own value stays as it is (#2980)", () => {
+    const site = structuredClone(starterSite());
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const heading = { type: "Heading", props: { id: "h", text: "Hours", lookColor: "[#ffffff]" } };
+    home.doc.content = [
+      { type: "Section", props: { id: "s", lookBackground: "[#000000]", content: [heading] } },
+    ];
+    const session = sessionWith(site);
+    const show = (nodeId: string, name: string, value: string) => {
+      session.select(nodeId);
+      const Field = colourField({ session, toOwn: undefined });
+      render(
+        <Field
+          id="field"
+          labelId="label"
+          name={name}
+          field={FIELD}
+          value={value}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel("advanced") },
+      );
+    };
+    /** Changes the page with the field still there, as Undo does. */
+    const edit = (change: (section: NodeDoc) => void) =>
+      act(() =>
+        session.edit("props", "Edited", (draft) => {
+          const [section] = draft.pages[draft.homePageId]?.doc.content ?? [];
+          if (section !== undefined) change(section);
+        }),
+      );
+    show("h", "lookColor", "[#ffffff]");
+    expect(screen.queryByText(/hard to read/i)).toBeNull();
+    edit(({ props }) => {
+      props.lookBackground = "[#ffffff]";
+    });
+    expect(screen.queryByText(/hard to read/i)).not.toBeNull();
+    cleanup();
+
+    edit(({ props }) => {
+      Object.assign(props, {
+        lookBackground: undefined,
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "[#000000]",
+        lookGradientTo: "[#ffffff]",
+        content: [{ type: "Heading", props: { id: "h", text: "" } }],
+      });
+    });
+    show("s", "lookGradientTo", "[#ffffff]");
+    expect(screen.queryByText(/hard to read/i)).toBeNull();
+    edit(({ props }) => {
+      props.content = [{ type: "Heading", props: { id: "h", text: "Hours" } }];
+    });
+    expect(screen.queryByText(/hard to read/i)).not.toBeNull();
+  });
+
   it("suggests no shade that can't be read in another of its places (#3026)", () => {
     const site = siteWith([copy("a")], [spacer, copy("b")], "alternating");
     // Hardest to read on the page's white. A darker grey would read there, but not on the stripe.
@@ -639,6 +739,96 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     setUp("accent-100", { on: { on: "base-100", to: "base-200" }, name: "lookTitleColor" });
     expect(screen.getByText(/Text reads on both ends\.$/)).toBeTruthy();
     cleanup();
+  });
+
+  it("warns under a Background, a gradient or a colour when hovered of the text on it (#2980)", () => {
+    const FAR_APART = {
+      lookGradientDirection: "toRight",
+      lookGradientFrom: "[#000000]",
+      lookGradientTo: "[#ffffff]",
+    };
+    /** What the field `name` of section `s` says, or of its Heading's, with `section`'s and `own` values. */
+    const says = (
+      name: string,
+      section: Readonly<Record<string, unknown>>,
+      own: Readonly<Record<string, unknown>> = {},
+      { of = "s", level = "advanced" }: { of?: string; level?: EditorLevel } = {},
+    ) => {
+      const site = structuredClone(starterSite());
+      const home = site.pages[site.homePageId];
+      if (home === undefined) throw new Error("No home page");
+      const questions = {
+        type: "Accordion",
+        props: {
+          id: "questions",
+          items: [{ type: "AccordionItem", props: { id: "q", title: "When?" } }],
+        },
+      };
+      home.doc.content = [
+        {
+          type: "Section",
+          props: {
+            id: "s",
+            ...section,
+            content: [
+              of === "t"
+                ? { type: "Text", props: { id: "t", text: "<p>Open daily</p>", ...own } }
+                : { type: "Heading", props: { id: "h", text: "Hours", ...own } },
+              questions,
+            ],
+          },
+        },
+      ];
+      const session = sessionWith(site);
+      session.select(of);
+      const Field = colourField({ session, toOwn: undefined });
+      const { container } = render(
+        <Field
+          id="field"
+          labelId="label"
+          name={name}
+          field={FIELD}
+          value={of === "s" ? section[name] : own[name]}
+          onChange={vi.fn()}
+          onCommit={vi.fn()}
+          {...fieldOff(undefined)}
+        />,
+        { wrapper: atLevel(level) },
+      );
+      const said = screen.queryByText(/hard to read/i)?.textContent;
+      const codes = level === "simple" ? simpleModeCodesIn(container) : [];
+      cleanup();
+      expect(codes).toEqual([]);
+      return said;
+    };
+    expect(says("lookGradientTo", FAR_APART)).toMatch(/^The text is hard to read on one end/);
+    expect(says("lookGradientFrom", FAR_APART)).toBeUndefined();
+    // Nothing for text that isn't published.
+    expect(says("lookGradientTo", FAR_APART, { hidden: true })).toBeUndefined();
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    expect(says("lookBackground", white)).toBeUndefined();
+    expect(says("lookHoverColor", { ...white, lookHoverColor: "[#eeeeee]" })).toMatch(
+      /with the pointer on it: contrast 1\.1:1, less than the 3:1/,
+    );
+    // In a question's pale box, though it reads on the section.
+    expect(says("lookColor", white)).toMatch(
+      /^Hard to read in the boxes inside it: contrast 1.*Choose another colour\.$/,
+    );
+    // A gradient's says which colour to change for the one that reads: not the gradient's (#3017).
+    const near = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };
+    expect(says("lookGradientTo", white, near, { of: "t" })).toMatch(
+      /it needs\. As the text's colour, Text reads on both ends\.$/,
+    );
+    expect(says("lookGradientTo", white, near, { of: "t", level: "simple" })).toBe(
+      "The text is hard to read on one end of the gradient. As the text's colour, Text reads on both ends.",
+    );
+    // On an element's own, unless its own Colour field says it: a Heading's does.
+    const pale = { lookBackground: "[#eeeeee]" };
+    expect(says("lookBackground", white, pale, { of: "h" })).toBeUndefined();
+    expect(says("lookBackground", white, pale)).toBeUndefined();
+    // Simple mode has no ratio (UI rules §8.3).
+    expect(says("lookGradientTo", FAR_APART, {}, { level: "simple" })).not.toMatch(/:1/);
+    expect(says("lookColor", white, {}, { level: "simple" })).not.toMatch(/:1/);
   });
 
   it("neither warns of nor offers a shade for a colour that's no text's or drawing's (#2945)", () => {
