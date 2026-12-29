@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { colourReader } from "../drawn-colour.js";
 import { HERO_IMAGE_FIT_SITE } from "./sites/hero-image-fit.js";
 import { JOINED_SITE } from "./sites/joined.js";
 import { expect, openSite, test } from "./test.js";
@@ -13,20 +14,12 @@ const open = (page: Page, file = "index.html") => openSite(page, JOINED_SITE, fi
  * `colours` as the page draws them, `r g b a` each: browsers write the same colour differently
  * (WebKit on macOS gives an inherited one in oklab, its own in oklch).
  */
-function drawn(page: Page, colours: readonly string[]): Promise<string[]> {
-  return page.evaluate((list) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1;
-    canvas.height = 1;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    return list.map((colour) => {
-      if (context === null) return colour;
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = colour;
-      context.fillRect(0, 0, 1, 1);
-      return [...context.getImageData(0, 0, 1, 1).data].join(" ");
-    });
-  }, colours);
+async function drawn(page: Page, colours: readonly string[]): Promise<string[]> {
+  const read = await colourReader(page);
+  return page.evaluate(({ read, colours }) => colours.map((each) => read(each).join(" ")), {
+    read,
+    colours,
+  });
 }
 
 /** The Header's and the first section's boxes, the section's title's, and their colours. */

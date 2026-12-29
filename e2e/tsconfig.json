@@ -15,6 +15,7 @@
     "card-rows.ts",
     "feature-rows.ts",
     "cdp-app.ts",
+    "drawn-colour.ts",
     "no-motion.ts",
     "processes.ts",
     "screen-colour.ts",
