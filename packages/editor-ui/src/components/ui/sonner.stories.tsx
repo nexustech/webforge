@@ -55,7 +55,7 @@ export const Stopped: Story = {
 
 function LongToast() {
   useEffect(() => {
-    // A HEIC photo Media can't use (#2964): two lines, beside a button that opens Help.
+    // A HEIC photo Media can't use (#2964): it wraps beside a button that opens Help.
     toast(
       "“IMG_1234.heic” is a HEIC photo, and Media can't use it. Save it as a JPEG, then add that.",
       { action: { label: "Show Me How", onClick: () => undefined } },
