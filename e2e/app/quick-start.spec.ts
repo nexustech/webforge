@@ -71,7 +71,7 @@ test("starts a site from the quick start's answers: the business, a look, pages,
   // What they do, in the Hero, not the sample café's line (#1167).
   const hero = editor(page).canvas;
   await expect(hero.getByText("Bread and cakes", { exact: true })).toBeVisible();
-  await expect(hero.getByText(/A small café by the river/)).toHaveCount(0);
+  await expect(hero.getByText(/in a small and friendly café/)).toHaveCount(0);
   const { site } = (await page.evaluate(() =>
     (window as unknown as RendererWindow).webforge.project.readSite(),
   )) as {

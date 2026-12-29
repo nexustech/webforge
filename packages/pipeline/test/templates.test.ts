@@ -235,14 +235,14 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
         if (shows(street)) expect(data.address?.streetAddress, id).toContain(street);
         else expect(data.address, `${id}: address`).toBeUndefined();
 
-        // The page with *Opening hours and contact* carries all of them: required wherever the
-        // template has one, found by what it shows, not by its structured data. Its section, not
-        // its column form in the Footer, which every page shows (HF-4, 5.39).
+        // The first page with *Opening hours and contact* carries all of them, Home when it has one
+        // (Café's, #1558): required wherever the template has one, found by what it shows, not by
+        // its structured data. Its section, not its column form in the Footer, which every page
+        // shows (HF-4, 5.39).
         const built = await build();
         const contactPage = [...built.files.keys()].find(
           (path) =>
             path.endsWith(".html") &&
-            path !== "index.html" &&
             /<section class="site-contact[ "]/.test(
               new TextDecoder().decode(built.files.get(path)),
             ),
@@ -252,7 +252,9 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
           contact.address !== undefined ||
           contact.openingHours.length > 0;
         if (contactPage === undefined || !hasDetails) return;
-        const [shown, ...others] = structuredDataOf((await page(contactPage)) ?? "");
+        const [shown, ...others] = structuredDataOf((await page(contactPage)) ?? "").slice(
+          contactPage === "index.html" ? 1 : 0,
+        );
         expect(shown, `${id}: ${contactPage} has no structured data`).toBeDefined();
         expect(others).toEqual([]);
         const details = businessDataSchema.parse(shown);
@@ -291,10 +293,13 @@ describe("every theme's stylesheet, minified (3.3)", () => {
   );
 });
 
-describe("a site made from Repair for another business (#1556)", () => {
-  const folder = readTemplate("repair");
+// The sample business's name, and the parts of its address a text could say by themselves.
+describe.each([
+  ["repair", ["Circuit Lab Repairs", "Foundry Yard", "Derby", "DE1 2CK"]],
+  ["cafe", ["The Copper Kettle", "Bridge Street", "Kendal", "LA9 7DD"]],
+] as const)("a site made from %s for another business (#1556, #1558)", (id, sample) => {
+  const folder = readTemplate(id);
   const { template, images } = folder;
-  const { general, contact } = template.site.settings;
   const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
 
   it.each([
@@ -303,13 +308,10 @@ describe("a site made from Repair for another business (#1556)", () => {
   ])(
     "exports no trace of the sample's name or town, with %s",
     async (_, given) => {
-      // "Unit 2, Foundry Yard, Derby DE1 2CK": its yard, its town and its postcode, each by itself.
-      const [, yard, town, postcode] =
-        /, ([^,]+), (\w+) (\w+ \w+)$/.exec(contact.address ?? "") ?? [];
-      const sample = [general.name, yard, town, postcode];
-      expect(sample).toEqual(["Circuit Lab Repairs", "Foundry Yard", "Derby", "DE1 2CK"]);
+      const settings = JSON.stringify(template.site.settings);
+      expect(sample.filter((words) => !settings.includes(words))).toEqual([]);
 
-      const business = { businessType: "trades", ...given } as const;
+      const business = { businessType: template.category ?? undefined, ...given };
       const site = siteFromTemplate(template, images, { name: "Sam's Fixes", theme, business });
       const { files } = await exportOf(site, folder);
       const text = [...files]
@@ -317,10 +319,16 @@ describe("a site made from Repair for another business (#1556)", () => {
         .map(([path, data]) => `${path}\n${new TextDecoder().decode(data)}`)
         .join("\n");
       expect(text).toContain("Fixes · ");
-      expect(sample.filter((words) => words !== undefined && text.includes(words))).toEqual([]);
+      expect(sample.filter((words) => text.includes(words))).toEqual([]);
     },
     scaledTestTimeout(60_000),
   );
+});
+
+describe("a site made from Repair", () => {
+  const folder = readTemplate("repair");
+  const { template, images } = folder;
+  const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
 
   it(
     "doesn't tell search engines it's a building trade, which Trades' first kind says",

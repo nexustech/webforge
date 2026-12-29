@@ -205,6 +205,8 @@ export const canvas = {
     "“{name}” can’t be shown. Its code has something in a table that isn’t in a cell. You can delete it, or ask whoever made it to fix it.",
   "canvas.own.tooManyClasses":
     "“{name}” can’t be shown. Its code has more than 400 different classes. You can delete it, or ask whoever made it to fix it.",
+  "canvas.own.unknownBehaviour":
+    "“{name}” can’t be shown. Its code asks for something {appName} doesn’t offer. You can delete it, or ask whoever made it to fix it.",
   "canvas.own.empty":
     "“{name}” has nothing to show. Change it in the Edit panel, or ask whoever made it to fix it.",
   // With no fields, so nothing to change in the Edit panel.

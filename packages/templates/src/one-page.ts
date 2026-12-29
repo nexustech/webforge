@@ -3,6 +3,7 @@ import {
   anchorsIn,
   isSharedCopy,
   type MenuItem,
+  type NodeDoc,
   newId,
   type PageId,
   pageAnchors,
@@ -14,13 +15,25 @@ import { retargetLinks } from "./retarget-links.js";
 /** The section a page starts with, which a one-page site keeps only once: its first. */
 const HERO = "Hero";
 
+/** _Opening hours and contact_, which a one-page site shows only once too (#1558). */
+const CONTACT_DETAILS = "ContactDetails";
+
+/** Whether `shown`, already on the home page, says all that `node`, a page's own, would repeat. */
+const alreadySays = (shown: NodeDoc, node: NodeDoc): boolean =>
+  shown.type === CONTACT_DETAILS &&
+  (["showHours", "showContact"] as const).every(
+    (part) => shown.props[part] !== false || node.props[part] === false,
+  );
+
 /**
  * Makes `site`, a new site, a one-page site (GA10, 5.9): every page but the home page and "Page
  * not found" becomes sections at the end of the home page, in page order, the first of each named
  * after its page with an anchor (`our-menu`). Links to a page go to its section instead, the menu
  * becomes a section link for each (the template's buttons kept after them), and the Header stays
  * at the top when scrolling, so the menu is always at hand. Only the site's first Hero is kept:
- * each page's own would repeat it. The person deletes any other section they don't want.
+ * each page's own would repeat it. So would the hours and contact details of a page whose Home has
+ * them already: a page that starts with them has its links go to Home's. The person deletes any
+ * other section they don't want.
  */
 export function mergeIntoHome(site: SiteDoc): void {
   const home = site.pages[site.homePageId];
@@ -40,7 +53,14 @@ export function mergeIntoHome(site: SiteDoc): void {
   for (const id of merged) {
     const page = site.pages[id];
     if (page === undefined) continue;
-    const kept = page.doc.content.filter((node) => {
+    // The home page's own hours and contact details, where this page starts by repeating them.
+    let repeated: NodeDoc | undefined;
+    const kept = page.doc.content.filter((node, at) => {
+      if (node.type === CONTACT_DETAILS) {
+        const shown = home.doc.content.find((each) => alreadySays(each, node));
+        if (at === 0) repeated = shown;
+        return shown === undefined;
+      }
       if (node.type !== HERO) return true;
       if (hero) return false;
       hero = true;
@@ -54,20 +74,23 @@ export function mergeIntoHome(site: SiteDoc): void {
     home.doc.content.push(...copies);
     // A linked copy of a shared section shows its section's anchor, not its own: name the first
     // section of the page's own instead.
-    const first = copies.find((node) => !isSharedCopy(node));
+    const first = repeated ?? copies.find((node) => !isSharedCopy(node));
     let anchor: string | undefined;
     if (first !== undefined) {
       const name = page.navLabel ?? page.title;
       anchor = first.props.advanced?.anchorId ?? anchorFrom(name, (each) => taken.has(each));
       first.props.advanced = { ...first.props.advanced, anchorId: anchor };
       taken.add(anchor);
-      sections.push({
-        id: newId("menuItem"),
-        kind: "section",
-        link: { kind: "page", pageId: home.id, anchor },
-        label: name,
-        hidden: !shownInMenu.has(id) || page.settings.hideFromNavigation,
-      });
+      // A page with nothing left but Home's own section needs no menu item of its own.
+      if (copies.length > 0) {
+        sections.push({
+          id: newId("menuItem"),
+          kind: "section",
+          link: { kind: "page", pageId: home.id, anchor },
+          label: name,
+          hidden: !shownInMenu.has(id) || page.settings.hideFromNavigation,
+        });
+      }
     }
     targets.set(id, anchor);
   }
