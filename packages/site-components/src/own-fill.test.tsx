@@ -242,16 +242,18 @@ describe("a component's own <button> (#2164)", () => {
   });
 
   it("is looked for once in each stretch, however deep links are in links", () => {
-    const deep = 2_900;
-    const html = `${'<a><span class="btn">'.repeat(deep)}Go${"</span></a>".repeat(deep)}`;
-    // The innermost is a button. The best of three, as the computer may be busy: it's a few
-    // milliseconds, and was seconds when each link read all the rest.
-    const took = [1, 2, 3].map(() => {
+    // Words after each button, so none is all that's in its link.
+    const nested = (deep: number) =>
+      `${'<a><span class="btn">'.repeat(deep)}Go${"</span>x</a>".repeat(deep)}`;
+    const took = (html: string) => {
       const start = performance.now();
-      expect(replaceDeadButtons(html, () => "")).toHaveLength(html.length - 34);
+      expect(replaceDeadButtons(html, () => "")).toBe(html);
       return performance.now() - start;
-    });
-    expect(Math.min(...took)).toBeLessThan(500);
+    };
+    const best = (html: string) => Math.min(...[1, 2, 3, 4, 5].map(() => took(html)));
+    // Four times as many take about four times as long. It was sixteen when each read all the rest.
+    const [few, many] = [nested(725), nested(2_900)];
+    expect(best(many) / best(few)).toBeLessThan(9);
   });
 
   it("alone in a link not chosen is that button without its link: greyed, with the hint", () => {
@@ -275,6 +277,7 @@ describe("a component's own <button> (#2164)", () => {
       alone.replace("btn", "font-bold"),
       // Another link in it: it isn't one button.
       alone.replace("<span>Go</span>", "<a>Go</a>"),
+      alone.replace(" </a>", '<font><a href="mailto:rosa@example.com">Write</a></font></a>'),
     ]) {
       expect(lists(more)).toBe(false);
       expect(filled(more)).toContain("Go");
