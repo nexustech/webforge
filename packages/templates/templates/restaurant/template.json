@@ -24,8 +24,7 @@
             "opens": "17:30",
             "closes": "22:30"
           }
-        ],
-        "openingHoursNote": "Closed from Sunday to Tuesday."
+        ]
       },
       "search": {
         "allowIndexing": true,
@@ -1123,8 +1122,8 @@
                 "id": "contact-details",
                 "variant": "split",
                 "colors": "page",
-                "title": "Find us",
-                "text": "<p>Here’s where we are, and when we’re open.</p>",
+                "title": "Plan your evening",
+                "text": "<p>A few things to know before you come.</p>",
                 "showHours": true,
                 "showContact": true
               }
