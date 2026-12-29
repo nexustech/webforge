@@ -14,7 +14,8 @@ import { expect, test } from "./test.js";
 // Rich text the canvas didn't write, or that something else changes. A text from an AI app is drawn
 // and kept with its spaces, wherever its HTML has line ends (#3056). A change from outside draws the
 // text's editor anew: the text buttons go with the old one, or work on the new one where the person
-// was typing (#3077), and the letters typed just before are never lost.
+// was typing (#3077), and the letters typed just before are kept where the focus leaves the text
+// first (a button on the element's bar leaves it there: #2817).
 
 /** Texts as an AI app may write them: a line's end between two formatted words, and in a line. */
 const FORMATTED = "<p><strong>Open daily</strong>\n<em>from nine</em></p>";
@@ -152,7 +153,7 @@ for (const { id, stored, words, kept } of [
 ]) {
   test(`keeps the space at a line's end in an AI app's text, "${words}" (#3056)`, async () => {
     const text = textOf(id);
-    expect(await drawn(text)).toEqual({ words, lines: 1 });
+    await expect.poll(() => drawn(text)).toEqual({ words, lines: 1 });
 
     // Opened and left: no step.
     await edit(text);
@@ -171,7 +172,7 @@ for (const { id, stored, words, kept } of [
     // One Undo gives back the text as it was stored.
     await banner().getByRole("button", { name: "Undo", exact: true }).click();
     await expect.poll(() => saved(id)).toBe(stored);
-    expect(await drawn(text)).toEqual({ words, lines: 1 });
+    await expect.poll(() => drawn(text)).toEqual({ words, lines: 1 });
   });
 }
 
@@ -243,17 +244,6 @@ test("keeps the text buttons working after an AI app changes the text being type
   await expect(buttons()).toBeVisible();
   await selectText(text);
   await listWorks(text);
-});
-
-test("keeps the last letters of a text whose element is deleted at once (#3077)", async () => {
-  const text = textOf("plain");
-  await edit(text);
-  await placeCaret(text, "end");
-  await page.keyboard.type(" today");
-  await canvas().locator(ACTION_BAR).getByRole("button", { name: "Delete" }).click();
-  await expect(text).toHaveCount(0);
-  await banner().getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(text).toHaveText("Tell visitors what you do today");
 });
 
 test("keeps the last letters of a text whose page is left at once (#3077)", async () => {

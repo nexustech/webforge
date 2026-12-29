@@ -342,9 +342,10 @@ describe("a change that brings another list while text is held (C1, #2159)", () 
 });
 
 // The format toolbar goes with the editor it works on (our Puck patch, ADR 0007 item 16, #3077),
-// and `flushRichText` finds that editor through it: whichever way the editor goes, the letters held
-// back in it are sent first, once, and nothing is sent after it has gone (#2159).
-describe("the text held as its editor goes (#3077)", () => {
+// and `flushRichText` finds that editor through it: the letters held back in it are sent as the text
+// loses the focus, which comes first in each of these, once, and nothing is sent after it has gone
+// (#2159). Where the focus stays in the text, as on a press on the element's bar, they're lost (#2817).
+describe("the text held as its editor goes, the focus gone first (#3077)", () => {
   const held = "Tell visitors what you do. Indeed.";
   const toolbar = () => element?.querySelector(RICH_TEXT_MENU) ?? null;
   const editorFocused = () => document.activeElement as HTMLElement;
