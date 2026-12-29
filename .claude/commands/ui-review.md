@@ -19,7 +19,7 @@ Review pull request $ARGUMENTS against the rules the editor's interface is held 
 - The screenshots it shows: the story screenshots it changed, and the images its description links (put up with `pnpm pr-shots`, under `refs/pr-screenshots/$ARGUMENTS`; a PR made before 8 Dec 2026 committed them under `docs/pr-screenshots/$ARGUMENTS/`). Open them; don't judge a screen from its code alone when a picture of it is there.
 - Its description's _UI rules_ section, which says which rules its author checked and how.
 
-If it changes nothing people see (no file under `packages/editor-ui`, `apps/desktop/src/renderer`, `packages/i18n` or `docs/help`, no string main shows, and nothing in `packages/engine` that changes the canvas's controls), say so in one line and stop.
+If it changes nothing people see (no file under `packages/editor-ui`, `apps/desktop/src/renderer`, `packages/i18n` or `docs/help`, no string main shows, and nothing in `packages/engine` that changes what the editor draws on the canvas), say so in one line and stop.
 
 ## 3. Decide which rules apply
 

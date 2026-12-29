@@ -20,7 +20,7 @@ gh pr view <n> --json number,title,isDraft,baseRefName,headRefOid,files,closingI
 - **Draft:** not reviewed yet. Tell its author.
 - **Base isn't `main` (a stacked PR):** the review can run, but it gets no auto-merge until the lower PR has merged and GitHub has retargeted it. Armed now, it merges into the other branch and its `Closes` never fires (PR 541). After the retarget, have its body saved again, then check `closingIssuesReferences`.
 - **Closing keywords:** only the PR that finishes an item may close it. A `Closes #N` in "what's next" closes #N too.
-- **Does `/ui-review` apply?** Yes when it touches `packages/editor-ui`, `apps/desktop/src/renderer`, `packages/i18n`, `docs/help/`, a string main shows, or `packages/engine` when it changes the canvas's controls.
+- **Does `/ui-review` apply?** Yes when it touches `packages/editor-ui`, `apps/desktop/src/renderer`, `packages/i18n`, `docs/help/`, a string main shows, or `packages/engine` when it changes what the editor draws on the canvas.
 
 ## 2. Brief a fresh reviewer
 
