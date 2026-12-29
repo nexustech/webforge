@@ -146,11 +146,6 @@ export const HELP_WORD_EXCEPTIONS: readonly HelpWordException[] = [
   { page: "glossary.md", phrase: "a blog post's **Picture**", why: BLOG_PICTURE },
   { page: "media.md", phrase: "### iPhone photos (HEIC)", why: REAL_PHOTO },
   { page: "media.md", phrase: "In the Photos app", why: "the name of the iPhone's own app" },
-  {
-    page: "media.md",
-    phrase: "**File › Save as › JPEG picture**",
-    why: "Paint's own menu, as Windows shows it",
-  },
   { page: "one-page-sites.md", phrase: "your prices, your photos", why: REAL_PHOTO },
   { page: "pages.md", phrase: "**Picture** and **Tags**", why: BLOG_PICTURE },
   {

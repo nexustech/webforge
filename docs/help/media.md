@@ -42,13 +42,13 @@ iPhones, and some other phones, save what their camera takes as HEIC files. Many
 
 1. In the Photos app, open the one you want, or select several, and tap the Share button.
 2. Tap **Options**, choose **Most Compatible**, then close Options.
-3. Send it to your computer, such as by email or AirDrop.
+3. Send it to your computer, such as by email, or by AirDrop to a Mac.
 
 To have the camera save JPEGs from now on, open the iPhone's **Settings**, then **Camera**, then **Formats**, and choose **Most Compatible**. Those already taken stay as they are.
 
 **On a Mac,** whichever phone it came from: open it in Preview, choose **File › Export…**, set **Format** to **JPEG** and click **Save**. For several at once, select them in Finder, Control-click one, and choose **Quick Actions › Convert Image**.
 
-**On Windows,** whichever phone it came from: right-click it, choose **Open with › Paint**, then **File › Save as › JPEG picture**. If Windows can't open it, save it as a JPEG on the phone instead.
+**On Windows,** when it's already on your computer: send it from the iPhone again, as a JPEG, with the iPhone steps above.
 
 ## An image's details
 
