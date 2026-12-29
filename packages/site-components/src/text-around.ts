@@ -207,6 +207,11 @@ export type Drawn = {
   readonly links: { readonly rest: boolean; readonly hovered: boolean };
   /** The text in it. */
   readonly inside: TextAround;
+  /**
+   * The text in it while what's round it is hovered and it isn't, which its Background can show
+   * through: `inside` has it with the pointer on it.
+   */
+  readonly beside: TextOn;
 };
 
 /** A colour of text, and which kind it is. */
@@ -253,6 +258,18 @@ function named(text: string, ground: Ground): Inked | undefined {
   const name = textOnName(over);
   return name === undefined ? undefined : { text: name, colour: "background", ground: over };
 }
+
+/** *Same as theme*, the choice that leaves a colour to the theme, in a colour field that offers it. */
+export const THEMES = "theme";
+
+/**
+ * Whether an element that is a graphic (an Icon) draws itself in the colour that goes with what it's on
+ * (#3009, `useMarkColour`), its own Background included, and not in a colour chosen for it.
+ */
+export const followsGround = (
+  component: { readonly graphic?: boolean | undefined },
+  values: Readonly<Record<string, unknown>>,
+): boolean => component.graphic === true && values.color === THEMES;
 
 /** Whether `asks` is a role: the text's colour is the theme's, or the page's again inside it. */
 const isPaired = (asks: Asks | undefined) => typeof asks === "object" && "role" in asks;
@@ -304,7 +321,13 @@ export function drawnOn(
     !covers &&
     gradientEndsOn(values, device) === undefined
   ) {
-    return { rest: "", hovered: "", links: NO_LINKS, inside: around };
+    return {
+      rest: "",
+      hovered: "",
+      links: NO_LINKS,
+      inside: around,
+      beside: around.hovered,
+    };
   }
   const section = behind !== undefined;
   const [restRound, hoveredRound] = [groundUnder(around.rest), groundUnder(around.hovered)];
@@ -385,6 +408,7 @@ export function drawnOn(
       rest: told(around.rest, rest),
       hovered: told(around.hovered, pointedAt),
     },
+    beside: told(around.hovered, roundHovered),
   };
 }
 

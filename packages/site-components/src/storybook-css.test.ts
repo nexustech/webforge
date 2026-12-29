@@ -25,6 +25,7 @@ import { SECTION_PADDING } from "./frame.js";
 import { joinedButtonClasses } from "./on-ground.js";
 import { DEVICE_RANGE } from "./responsive-classes.js";
 import { responsiveClasses } from "./responsive-value-classes.js";
+import { edgeClasses, edgeNamesOn } from "./stories/button-edges.js";
 import { drawnOn, PAGE_TEXT, textClass, textInside } from "./text-around.js";
 import { textOnBackgroundClasses } from "./text-on-background.js";
 
@@ -112,16 +113,17 @@ describe("the site Storybook's CSS", () => {
       textOnBackgroundClasses({ lookBackground: value }).includes("wf-links-as-text"),
     );
     expect(paired.length).toBeGreaterThan(3);
+    const edges = new Set(edgeNamesOn([]).flatMap((name) => expand(edgeClasses(name))));
     for (const { value } of paired) {
       const classes = joinedButtonClasses({
         around: textAroundKey(textInside({ lookBackground: value }, PAGE_TEXT)),
       });
       expect(classes).toContain(ON_GROUND_CLASS);
       for (const each of classes.replaceAll("not-in-data-scrolled:", "").split(" ")) {
-        // Its name's class is in each theme's stylesheet (`edgesOn` in theme-gallery.ts).
-        if (each.startsWith("[--wf-edge:")) continue;
+        // An edge's class is in each theme's stylesheet (theme-gallery.ts), as no file writes it out.
+        const from = each.startsWith("[--wf-edge:") ? edges : inline;
         for (const range of Object.values(DEVICE_RANGE)) {
-          expect(inline).toContain(`${range}${each}`);
+          expect(from).toContain(`${range}${each}`);
         }
       }
     }

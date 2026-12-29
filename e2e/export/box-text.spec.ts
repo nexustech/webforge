@@ -277,7 +277,7 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       await page.emulateMedia({ media: "screen" });
       const gold = "rgb(255, 215, 0)";
       await page.addStyleTag({
-        content: `* { transition: none !important; } .btn { border-color: ${gold}; }`,
+        content: `.btn { border-color: ${gold}; }`,
       });
       const borders = await page
         .locator("main .btn[class*='wf-edge']")

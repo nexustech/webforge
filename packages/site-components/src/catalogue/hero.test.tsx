@@ -407,7 +407,7 @@ describe("a Text colour chosen on a Hero over its overlay (#3076)", () => {
         expect(second).toContain(`[--wf-paper:var(--color-${fill})]`);
         // At rest one takes the colour of the text round it, which isn't its own any more.
         const rest = second.filter((name) => name.includes("--wf-rest"));
-        expect(rest).toEqual(lookColor === undefined ? [] : [`[--wf-rest:var(--color-${text})]`]);
+        expect(rest).toEqual(lookColor === undefined ? [] : ["[--wf-rest:var(--wf-ink)]"]);
       }
     }
   });

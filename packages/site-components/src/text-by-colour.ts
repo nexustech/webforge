@@ -8,7 +8,14 @@ import {
 import { type Hiding, hiddenFieldsOf } from "./hidden-fields.js";
 import { hasWords } from "./main-heading.js";
 import { ownSurfaceOf } from "./own-surface.js";
-import { isSurface, type PlaceFacts, type TextThere, textDownTo } from "./text-around.js";
+import {
+  followsGround,
+  isSurface,
+  type PlaceFacts,
+  type TextThere,
+  THEMES,
+  textDownTo,
+} from "./text-around.js";
 import { type ColourUse, colourUseOf } from "./text-colour-fields.js";
 
 // Which colour someone chose decides whether a text can be read (#2980): the Background or the
@@ -95,9 +102,6 @@ const WRITES_ANYWAY: ReadonlySet<string> = new Set([
   "PostTags",
 ]);
 
-/** The choice that leaves a colour to the theme, in a colour field that offers it. */
-const THEMES = "theme";
-
 /** What {@link textsByColour} reads of the site's components, as data, and of its page. */
 export type TextFacts = Omit<PlaceFacts, "componentOf"> & {
   readonly componentOf: (
@@ -151,7 +155,7 @@ function writtenBy(nodes: readonly NodeDoc[], facts: TextFacts): ColourUse | und
   const values = { ...component.defaults, ...facts.valuesOf(node) };
   const own = colourUseOf(component, "lookColor", values);
   // An Icon that follows its Background is drawn in the text's colour there (#3009).
-  if (component.graphic === true && values.color === THEMES) return own;
+  if (followsGround(component, values)) return own;
   if (NOT_WRITTEN.has(node.type)) return undefined;
   if (WRITES_ANYWAY.has(node.type)) return own;
   const parent = nodes.at(-2);

@@ -7,11 +7,13 @@ export {
   hexOf,
   hexToOklch,
   inverseColors,
+  labDistance,
   nearestColour,
   resolveColorRef,
   shadeOf,
   shownColors,
   srgbContrast,
+  toLab,
 } from "./colors.js";
 export type { ContrastIssue, OwnColorIssue } from "./contrast.js";
 export {
@@ -63,8 +65,8 @@ export {
   contrastOn,
   hardestBehind,
   isStriped,
-  looksSame,
   readableTextColour,
+  SAME_COLOUR,
   seenBehind,
 } from "./ground-colours.js";
 export type { BrandProposal, ImageColour } from "./image-palette.js";

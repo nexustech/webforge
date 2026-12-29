@@ -1,37 +1,29 @@
 import type { Page } from "@playwright/test";
-import { hexToOklch, type Srgb, srgbContrast } from "@webforge/themes";
+import {
+  AA_LARGE,
+  contrastRatio,
+  hexToOklch,
+  labDistance,
+  SAME_COLOUR,
+  toLab,
+} from "@webforge/themes";
 
 // Reads the border of every filled button on an exported page that isn't on one of its surfaces, for
 // the tests that a button can be told from a Background like its fill (#3015).
 
-/** How far apart two colours have to be to look different, and how near that a pixel's rounding is. */
-const [LIMIT, ROUNDING] = [0.1, 0.004];
-/** The contrast a control's shape needs with what's behind it (WCAG 1.4.11). */
-const AA_SHAPE = 3;
+/** How near {@link SAME_COLOUR} a pixel's rounding can take two colours. */
+const ROUNDING = 0.004;
 
 /** How far apart two hex colours look: their distance in OKLab. */
-function apart(one: string, other: string): number {
-  const [first, second] = [one, other].map((hex) => {
-    const { l, c, h } = hexToOklch(hex);
-    const angle = (h * Math.PI) / 180;
-    return [l, c * Math.cos(angle), c * Math.sin(angle)];
-  });
-  return Math.hypot(...(first ?? []).map((each, at) => each - (second?.[at] ?? 0)));
-}
-
-const srgb = (hex: string): Srgb => {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(
-    (at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255,
-  );
-  return { r, g, b };
-};
+const apart = (one: string, other: string): number =>
+  Math.sqrt(labDistance(toLab(hexToOklch(one)), toLab(hexToOklch(other))));
 
 /**
  * What's wrong with the edges of the buttons in what matches `within`, how many were read, and which
  * of those have an edge, by their places among them. On one plain colour, a button has one just where
  * its fill looks like that colour, in the colour of its words. On a gradient, or where a picture shows
- * through, only that it has either that or the border it had. With no edge, and on `paper`, its border is what it has
- * without the edge's class; and it's the same size with it and without.
+ * through, only that it has either that or the border it had. With no edge, and on `paper`, its border
+ * is what it has without the edge's class; and it's the same size with it and without.
  */
 export async function readEdges(page: Page, within = "main > section", { paper = false } = {}) {
   const buttons = await page.evaluate((selector) => {
@@ -49,10 +41,7 @@ export async function readEdges(page: Page, within = "main > section", { paper =
       const hex = `#${[r, g, b].map((each) => each.toString(16).padStart(2, "0")).join("")}`;
       return { hex, alpha };
     };
-    const still = document.createElement("style");
-    still.textContent = "* { transition: none !important; }";
-    document.head.append(still);
-    const found = [...document.querySelectorAll<HTMLElement>(selector)]
+    return [...document.querySelectorAll<HTMLElement>(selector)]
       .flatMap((each) => [...each.querySelectorAll<HTMLElement>(".btn[class*='wf-edge']")])
       .filter((button) => button.checkVisibility())
       .map((button) => {
@@ -86,8 +75,6 @@ export async function readEdges(page: Page, within = "main > section", { paper =
         const plain = getComputedStyle(button).backgroundImage.includes("gradient") === false;
         return { drawn, without, ground: plain ? ground : undefined, where: classes };
       });
-    still.remove();
-    return found;
   }, within);
   const lines: number[] = [];
   const failures = buttons.flatMap(({ drawn, without, ground, where }, at) => {
@@ -99,11 +86,11 @@ export async function readEdges(page: Page, within = "main > section", { paper =
     if (paper && hasEdge) wrong.push("has an edge on paper");
     if (!paper && ground !== undefined && drawn.fill.alpha === 255) {
       const distance = apart(drawn.fill.hex, ground);
-      if (Math.abs(distance - LIMIT) > ROUNDING && hasEdge !== distance < LIMIT) {
+      if (Math.abs(distance - SAME_COLOUR) > ROUNDING && hasEdge !== distance < SAME_COLOUR) {
         wrong.push(`${hasEdge ? "has an" : "has no"} edge, ${distance.toFixed(3)} from ${ground}`);
       }
-      const contrast = srgbContrast(srgb(drawn.line), srgb(ground));
-      if (hasEdge && contrast < AA_SHAPE) wrong.push(`has an edge of ${contrast.toFixed(2)}:1`);
+      const contrast = contrastRatio(hexToOklch(drawn.line), hexToOklch(ground));
+      if (hasEdge && contrast < AA_LARGE) wrong.push(`has an edge of ${contrast.toFixed(2)}:1`);
     }
     return wrong.map((each) => `${where}: ${each}`);
   });

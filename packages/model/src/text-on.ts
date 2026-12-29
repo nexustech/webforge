@@ -130,14 +130,8 @@ export function edgeName(fill: ButtonFill, ground: Ground): string | undefined {
 }
 
 /** `ground` without the text on it, which has no part in how it looks. */
-const coloursOf = ({ on, to, behind, surface }: Ground): Ground => ({
-  on,
-  ...(to === undefined ? {} : { to }),
-  ...(behind === undefined
-    ? {}
-    : { behind: typeof behind === "object" ? coloursOf(behind) : behind }),
-  ...(surface === undefined ? {} : { surface }),
-});
+const coloursOf = ({ from: _from, ...ground }: Ground): Ground =>
+  typeof ground.behind === "object" ? { ...ground, behind: coloursOf(ground.behind) } : ground;
 
 /** What an {@link edgeName} is for, or `undefined` for any other name, as {@link parseTextOn} has it. */
 export function parseEdge(
@@ -211,6 +205,7 @@ export function textOnNamesIn(texts: Iterable<string>): string[] {
   const names = new Set<string>();
   for (const text of texts) {
     for (const [, name = ""] of text.matchAll(/--wf-((?:(?:label-)?on|edge)-[\w-]+)/g)) {
+      if (names.has(name)) continue;
       const known = parseTextOn(labelledText(name) ?? name) ?? parseEdge(name);
       if (known !== undefined) names.add(name);
     }

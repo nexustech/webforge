@@ -29,7 +29,7 @@ import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
 import { slotComponent } from "./slots.js";
-import { forOwnText } from "./text-around.js";
+import { followsGround, forOwnText } from "./text-around.js";
 import { textOnBackgroundClasses } from "./text-on-background.js";
 import { PageHeadingHere, SectionTitleAppearance } from "./typography.js";
 
@@ -157,11 +157,6 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
    * label. A Text colour chosen round it doesn't reach its text, so its Background still sets it.
    */
   readonly ownText?: true;
-  /**
-   * Whether an element draws itself in the colour that goes with its own Background (`useMarkColour`,
-   * given its values), so it doesn't get the text's colour there too (#3009).
-   */
-  readonly coloursItself?: (values: ValuesOf<F, Variant>) => boolean;
 };
 
 /** `value`, or with `one` applied to each device's value if it is set per device (F-ED-4). */
@@ -402,7 +397,6 @@ function build<const F extends Fields, const Variant extends string = never>(
     behaviours,
     lookTarget = false,
     ownText = false,
-    coloursItself,
     ...def
   } = spec;
   const name = def.label.trim() === "" ? "A component" : `'${def.label}'`;
@@ -592,7 +586,7 @@ function build<const F extends Fields, const Variant extends string = never>(
       const classes = [
         appearanceTextClasses(values),
         appearanceBoxClasses(values),
-        coloursItself?.(values) !== true && (hasOwnBackground(values) || hasHoverColour(values))
+        !followsGround(def, values) && (hasOwnBackground(values) || hasHoverColour(values))
           ? textOnBackgroundClasses(
               values,
               ownText ? forOwnText(textAround()) : textAround(),

@@ -171,14 +171,8 @@ function onGroundClasses(
       ink,
       hoverColourOn(own, device) === undefined ? paper : "[--wf-paper:var(--wf-ink)]",
     ].filter((name) => !atRest.includes(name));
-    // Its text round it is in the colour someone chose, so it can't take its own from that.
-    const kept =
-      place === "overlay" && around[device].chosen
-        ? inEachState(
-            "--wf-rest",
-            [rest, hovered, hovered].map((on) => colourValue(on.text, "text")),
-          )
-        : [];
+    // The text round it is in the colour someone chose, so it can't take its own from that.
+    const kept = place === "overlay" && around[device].chosen ? ["[--wf-rest:var(--wf-ink)]"] : [];
     const classes = [
       ON_GROUND_CLASS,
       ...atRest,
@@ -194,13 +188,15 @@ function onGroundClasses(
 }
 
 /**
- * `property` in each of a button's states, given a value for each: at rest, with what's round it
- * hovered, and with the pointer on it. Each state's class only where the value changes.
+ * The classes of a button or a mark in each of its states, given one for each: at rest, with what's
+ * round it hovered, and with the pointer on it. A state's only where it changes, from `unset` at first.
  */
-const inEachState = (property: string, values: readonly string[]): string[] =>
+const inEachState = (unset: string, classes: readonly [string, string, string]): string[] =>
   ["", `${ROUND_HOVERED_VARIANT}:`, "hover:"].flatMap((state, at) =>
-    values[at] === (values[at - 1] ?? "initial") ? [] : [`${state}[${property}:${values[at]}]`],
+    classes[at] === (classes[at - 1] ?? unset) ? [] : [`${state}${classes[at]}`],
   );
+
+const NO_EDGE = "[--wf-edge:initial]";
 
 /**
  * A filled button's edge on `device` (#3015): the names of its fill, its own Background or the one
@@ -213,28 +209,25 @@ function edgeClasses(
   device: Breakpoint,
   fill: ButtonFill | undefined,
 ): string[] {
-  const { lookHoverColor: _hover, ...still } = own;
   const isFilled =
     backgroundColourOn(own, device) !== undefined || gradientEndsOn(own, device) !== undefined;
-  const beside = isFilled ? drawnOn(still, around, device).inside : undefined;
-  const pointedAt =
-    hoverColourOn(own, device) === undefined
-      ? beside?.hovered
-      : drawnOn(own, around, device).inside.hovered;
+  const { inside, beside } = drawnOn(own, around, device);
+  // Its hovered colour takes the place of its Background, or of its style's.
+  const pointedAt = isFilled || hoverColourOn(own, device) !== undefined ? inside.hovered : fill;
   const edgeOn = (on: TextOn, filled: ButtonFill | undefined) => {
-    if (filled === undefined || isSurface(on)) return "initial";
+    if (filled === undefined || isSurface(on)) return NO_EDGE;
     // Over a picture, it's told from the overlay's colour.
     const [overlay = on.on] = on.on.split("/");
     const name = edgeName(
       filled,
       on.behind === "picture" && on.by === "picture" ? { on: overlay } : on,
     );
-    return name === undefined ? "initial" : `var(${textOnVariable(name)})`;
+    return name === undefined ? NO_EDGE : `[--wf-edge:var(${textOnVariable(name)})]`;
   };
-  const classes = inEachState("--wf-edge", [
-    edgeOn(around.rest, beside?.rest ?? fill),
-    edgeOn(around.hovered, beside?.hovered ?? fill),
-    edgeOn(around.hovered, pointedAt ?? fill),
+  const classes = inEachState(NO_EDGE, [
+    edgeOn(around.rest, isFilled ? inside.rest : fill),
+    edgeOn(around.hovered, isFilled ? beside : fill),
+    edgeOn(around.hovered, pointedAt),
   ]);
   return classes.length === 0 ? [] : [EDGE_CLASS, ...classes];
 }
@@ -257,15 +250,14 @@ export const joinedButtonClasses = ({ around }: Pick<JoinedHeader, "around">): s
  */
 export function useMarkColour(
   inBox = false,
-  own?: Values,
+  own: Values = {},
 ): (main: string, text?: string) => string {
   const around = inBox ? PAGE_TEXT : textAround();
   return (main, text = "") => {
     const classes = byDevices((device) => {
       const { rest, hovered } = around[device];
-      const itself = own === undefined ? undefined : markOn(own, around[device], device, main);
-      if (itself !== undefined) return itself;
-      return isSurface(rest) && isSurface(hovered) ? main : text;
+      const asItIs = isSurface(rest) && isSurface(hovered) ? main : text;
+      return markOn(own, around[device], device, main) ?? asItIs;
     });
     return classes === main ? main : `${classes} print:${main}`.trim();
   };
@@ -283,13 +275,9 @@ function markOn(
   device: Breakpoint,
   main: string,
 ): string | undefined {
-  const { rest, hovered } = drawnOn(values, around, device).inside;
+  const { inside, beside } = drawnOn(values, around, device);
+  const { rest, hovered } = inside;
   if (rest === around.rest && hovered === around.hovered) return undefined;
-  const { hovered: beside } = drawnOn(
-    { ...values, lookHoverColor: undefined },
-    around,
-    device,
-  ).inside;
   const isMain = isSurface(rest) && isSurface(beside);
   const inText = (on: TextOn, round: TextOn) =>
     on.text === round.text ? "text-inherit" : textClass(on.text);
@@ -301,11 +289,7 @@ function markOn(
       : isSurface(hovered)
         ? main
         : inText(hovered, around.hovered);
-  return [
-    ...(atRest === "text-inherit" ? [] : [atRest]),
-    ...(whenBeside === atRest ? [] : [`${ROUND_HOVERED_VARIANT}:${whenBeside}`]),
-    ...(pointedAt === whenBeside ? [] : [`hover:${pointedAt}`]),
-  ].join(" ");
+  return inEachState("text-inherit", [atRest, whenBeside, pointedAt]).join(" ");
 }
 
 /** The text on a card in its turn's colour (`cardTurnRules` in `themes`), which its row gives it. */

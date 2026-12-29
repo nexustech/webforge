@@ -663,8 +663,8 @@ const EDGE_RULE = [
 
 /**
  * The same edge on a main button on a dark band of its component's own (a Call to action's banner), in
- * a theme whose Brand looks like its Neutral: by the stylesheet alone, as nothing on the band says so.
- * No curated theme's does, and a site in one has no such rule. Where a Background covers the band, the
+ * a theme whose Brand looks like its Neutral: by the stylesheet alone, so that the button's classes, and
+ * every site in a curated theme, whose never do, are as they were. Where a Background covers the band, the
  * button has {@link ON_GROUND_CLASS}, and its edge goes by that Background.
  */
 function bandEdgeRules(tokens: ThemeTokens): string[] {
