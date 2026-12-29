@@ -652,6 +652,18 @@ describe("contrast on a ground a section's layout draws (#2935)", () => {
     ).toEqual(["bar/lookColor", "waiting/lookTitleColor"]);
   });
 
+  it("measures a Hero's Text colour on its overlay's own colour, but not over a picture (#3076)", () => {
+    const hero = (id: string, props: object = {}) =>
+      testNode("Hero", id, { variant: "background", lookColor: "neutral", ...props });
+    expect(
+      found(
+        hero("waiting"),
+        hero("read", { lookColor: "neutral-content" }),
+        hero("pictured", { image: { mediaId: "loaves" } }),
+      ),
+    ).toEqual(["waiting/lookColor"]);
+  });
+
   it("measures text in a Footer column on the Footer's surface", () => {
     const { passing } = themeWithLightAccent();
     // The second surface as dark as text on the page: only what's on it can't be read.
@@ -801,6 +813,21 @@ describe("text on a colour someone chose (#2980)", () => {
     expect(rows([section(FAR_APART, text("one", { hidden: true }))])).toEqual([]);
     const near = { ...FAR_APART, lookGradientTo: "[#222222]" };
     expect(rows([section(near, text("one"))])).toEqual([]);
+  });
+
+  it("holds an Icon that follows it to what a drawing needs, and says it's one (#3009)", () => {
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    const icon = (lookBackground: string) => testNode("Icon", "icon", { lookBackground });
+    // White on it is 3.45:1.
+    expect(rows([section(white, icon("[#8a8a8a]"))])).toEqual([]);
+    const [row, ...more] = rows([section(white, icon("[#bbbbbb]"))]);
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({
+      place: { nodeId: "icon" },
+      values: { how: "behind", required: 3, drawn: "graphic" },
+    });
+    // On a surface of the page it's in Brand, which reads there, whatever the text's colour is.
+    expect(rows([section(white, icon("base-100"))])).toEqual([]);
   });
 
   it("measures a gradient that the look of every item of its kind has", () => {

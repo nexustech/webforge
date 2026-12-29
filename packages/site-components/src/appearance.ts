@@ -580,6 +580,8 @@ const styled = (values: AppearanceValues) =>
   anyChoice(BORDER_STYLE_CLASSES)(values.lookBorderStyle);
 const SIDES = ["lookBorderTop", "lookBorderRight", "lookBorderBottom", "lookBorderLeft"] as const;
 
+const BORDER_FIELDS = ["lookBorder", "lookBorderColor", "lookBorderStyle", ...SIDES] as const;
+
 /** The width all round (the basics'), its solid line left to the dialog's style when it has one. */
 const borderAllRound: FieldClasses = (value, values) =>
   perDevice(value, (one) => {
@@ -781,6 +783,13 @@ export function appearanceClassGroups(values: AppearanceValues): readonly ClassG
 /** Whether the group gives an item a colour or background of its own on `device`. */
 export const hasColourOn = (values: AppearanceValues, device: Breakpoint) =>
   [values.lookColor, values.lookBackground].some((value) => ownColour(valueOn(value, device)));
+
+/** Whether the group says anything of an item's border on `device`: a line, none, or its colour. */
+export const hasBorderOn = (values: AppearanceValues, device: Breakpoint) =>
+  BORDER_FIELDS.some((field) => {
+    const value = valueOn(values[field], device);
+    return value !== undefined && value !== "default" && value !== "theme";
+  });
 
 /**
  * `classes` on the devices where the group gives an item a colour or background of its own, and
