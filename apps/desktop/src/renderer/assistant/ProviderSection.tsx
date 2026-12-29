@@ -80,8 +80,7 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
       });
   /**
    * Starts OpenRouter's sign-in (ADR 0026 §3): it waits, in main, for the browser's callback or a
-   * pasted code, and ends signed in, cancelled, timed out or failed. What a step of an earlier
-   * sign-in answers, once another has started, says nothing of this one.
+   * pasted code, and ends signed in, cancelled, timed out or failed.
    */
   const startSignIn = async (mode: SignIn["mode"]) => {
     const mine: SignIn = { mode };
@@ -89,7 +88,6 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
     setSaid(undefined);
     setWaiting(mine);
     const result = await press("assistant.signIn", () => api.signIn(mode));
-    if (latest.current !== mine) return;
     latest.current = undefined;
     setWaiting(undefined);
     setSaid(result.answered ? result.value.status : "failed");
@@ -99,13 +97,13 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
     const result = await pressCancel("assistant.signIn.cancel", () => api.cancelSignIn());
     if (!result.answered && result.latest) setCancelFailed(waiting);
   };
-  /** Signs in with the code typed; a second press while it does nothing. */
+  /** Signs in with the code typed. Sign In is off meanwhile, so Enter sends it once too. */
   const finish = async () => {
-    if (code.trim() === "" || finishing === waiting) return;
+    if (code.trim() === "") return;
     setSaid(undefined);
     setFinishing(waiting);
     const result = await press("assistant.signIn", () => api.finishSignIn(code.trim()));
-    // The sign-in ended, or was cancelled, meanwhile: it has said how.
+    // The sign-in ended, or was cancelled, meanwhile: it has said how, and another may be under way.
     if (latest.current !== waiting) return;
     setFinishing(undefined);
     // A wrong code leaves the sign-in waiting, for the person to paste it again.
