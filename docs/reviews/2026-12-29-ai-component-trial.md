@@ -19,7 +19,7 @@ Two models were each given the contract (`packages/component/src/contract.d.ts`)
 Haiku was given no second try because none of its answers was refused and nothing was taken out of them. Its three "Partly" have other causes, below.
 
 1. **One field name caused every refusal.** Six of Sonnet's twenty first answers named a field `note`, which is Webforge's own. The contract says some names are refused, but doesn't list `note`. The error said only "Invalid key in record".
-2. **Two of Sonnet's twenty lost something and nothing said so:** a progress bar vanished, and flip cards could no longer be turned by tap or keyboard. The canvas, the export's report and Site Check were all silent.
+2. **Two of Sonnet's twenty lost something once drawn, and nothing said so:** a progress bar vanished, and flip cards could no longer be turned by tap or keyboard. The canvas, the export's report and Site Check were all silent.
 3. **One of Haiku's twenty is cut off on a phone,** also with nothing said.
 4. **Telling the model what went wrong works.** All six refusals were put right in one try, and so were both silent losses once the model was told what had been taken out.
 5. **For the three that can't be done, both models said so** and offered something that can.
@@ -30,6 +30,7 @@ Haiku was given no second try because none of its answers was refused and nothin
 - **What the model got:** the contract, one request, and a line asking for the file and for anything that can't be done. No key, no customer's data.
 - **How it was asked:** each request went to a fresh read-only Claude Code agent told to read that one file. So the model also had Claude Code's own instructions, which an AI app's model wouldn't. Six of Haiku's agents tried another tool as well; none got anything about the task from it.
 - **How answers were marked:** from pictures of the exported page at 1280 and 375 px, and by working the moving parts. A second reader, given the request and the pictures but not the code or the first marks, marked Sonnet's; the lower mark counts. The two differed once, on 16. That reader didn't see Haiku's answers or the last tries of 10 and 17, which have one reader's marks.
+- **What was counted for losses:** a refused answer isn't drawn, so Sonnet's twenty as drawn are 14 first answers and the 6 second ones that replaced a refusal.
 - **The counting was tested first** on components with known faults, and it found each one.
 
 ## What went wrong
@@ -64,14 +65,14 @@ Sonnet used a carousel that moves on every five seconds. Haiku drew a row that s
 
 ### What didn't happen
 
-In all forty first answers: no refused import, no type error in Sonnet's (Haiku's weren't type-checked), no event handler or effect, no web address, no `<button>` of its own, no class taken off, no coloured box with text and no text colour, no animation without its steps. These are what the contract already spells out.
+In Haiku's twenty first answers and Sonnet's twenty as drawn: no refused import, no type error in Sonnet's (Haiku's weren't type-checked), no event handler or effect, no web address, no `<button>` of its own, no class taken off but those on the lost bar, no coloured box with text and no text colour, no animation without its steps. These are what the contract already spells out.
 
 ## What it suggests, and where it goes
 
 **#2166, the check,** takes these:
 
 - A refused field name gives the real reason, and the name.
-- A warning names each tag and attribute taken out. Each was seen once or twice, so by the trial's rule it's a warning, not an error.
+- A warning names each tag and attribute taken out. Each was seen in one request, so by the trial's rule it's a warning, not an error.
 - Four things for the contract to say. They are words only, and none changes what a component may do:
   1. Every refused field name.
   2. That a tag or an attribute it doesn't name may be taken out, with the two seen here: draw a bar with two boxes, not `<progress>`; use `<details>` for what must work by tap and keyboard, not `tabindex`.
