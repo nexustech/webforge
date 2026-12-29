@@ -13,6 +13,7 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
 import { closeEditorWindow, hiddenWindows, watchHiddenWindows } from "./hidden-windows.js";
+import { answerInMain } from "./main-answers.js";
 import { shopFront } from "./shop-front.js";
 import { exportFromEditor, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -393,6 +394,34 @@ test("a drop of iPhone photos says once what they are, adds the rest, and shows 
   await saved(page, "Oven 1.jpg");
   await expect(panel.getByRole("button", { name: /heic/i })).toHaveCount(0);
   await showMeHow(app, told);
+});
+
+test("a drop that fails partway says why in front, then that a photo was a HEIC (#2964)", async ({
+  app,
+  page,
+}) => {
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  const jpeg = await picture(page, { type: "image/jpeg", width: 60, height: 40 });
+  // A few files are sent one at a time: the fourth isn't taken.
+  await answerInMain(app, "media:import", {
+    after: 3,
+    answer: { status: "failed", reason: "unknown" },
+  });
+  await dropOnto(panel, [
+    { name: "Oven.jpg", bytes: jpeg },
+    { name: "IMG_1234.heic", bytes: heicHeader() },
+    { name: "Counter.jpg", bytes: jpeg },
+    { name: "Door.jpg", bytes: jpeg },
+  ]);
+
+  // Only the one in front can be read, without pointing at them: each has its turn.
+  const front = page.locator('[data-sonner-toast][data-front="true"]');
+  await expect(front).toContainText("couldn't add the files. Try again", { timeout: 15_000 });
+  await expect(front).toContainText("“IMG_1234.heic” is a HEIC photo", { timeout: 15_000 });
+  await expect(front.getByRole("button", { name: "Show Me How" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Counter.jpg" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Door.jpg" })).toHaveCount(0);
 });
 
 test("a HEIC chosen, put in a file's place or pasted says what it is (#2964)", async ({

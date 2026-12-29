@@ -568,50 +568,70 @@ describe("tellImport, HEIC photos (#2964)", () => {
     ]);
   });
 
-  it("says ten in one message, in front of what else was left out and changed", () => {
+  /** What an import that left out ten HEIC photos, or did more, says: each message, and how long. */
+  const told = (more: {
+    readonly others?: boolean;
+    readonly heic?: boolean;
+    readonly changed?: boolean;
+    readonly failed?: boolean;
+  }) => {
     const notify = vi.fn();
     const photos = Array.from({ length: 10 }, (_, index) => heic(`IMG_${index}.heic`));
     const others = [
       { fileName: "party.webp", reason: "animated" as const },
       { fileName: "menu.txt", reason: "not-text" as const },
     ];
-
+    const brought = {
+      items: [prices],
+      rejected: [
+        ...(more.heic ? photos.slice(0, 5) : []),
+        ...(more.others ? others : []),
+        ...(more.heic ? photos.slice(5) : []),
+      ],
+      ...(more.changed ? { changed: [change("banner.webp", { type: "image/jpeg" })] } : {}),
+    };
     tellImport(
-      {
-        status: "partly",
-        items: [prices],
-        rejected: [...photos.slice(0, 5), ...others, ...photos.slice(5)],
-        changed: [change("banner.webp", { type: "image/jpeg" })],
-        reason: "unknown",
-      },
+      more.failed
+        ? { status: "partly", ...brought, reason: "unknown" }
+        : { status: "imported", ...brought },
       notify,
     );
+    return notify.mock.calls;
+  };
+  const CHANGED = "“banner.webp” was converted to a JPEG.";
+  const ANIMATED = expect.stringContaining("“party.webp” is an animated image");
+  const NOT_TEXT = expect.stringContaining("“menu.txt” isn't plain text");
+  const TEN =
+    "10 HEIC photos weren't added, as Media can't use them. Save them as JPEGs, then add those.";
+  const FAILED = t("site.media.failed.unknown");
+  const { action } = options;
 
-    expect(notify.mock.calls.map(([message]) => message)).toEqual([
-      "“banner.webp” was converted to a JPEG.",
-      expect.stringContaining("“party.webp” is an animated image"),
-      expect.stringContaining("“menu.txt” isn't plain text"),
-      t("site.media.failed.unknown"),
-      "10 HEIC photos weren't added, as Media can't use them. Save them as JPEGs, then add those.",
-    ]);
-    expect(notify.mock.lastCall?.[1]).toEqual(options);
-    // Only theirs has the button.
-    expect(notify.mock.calls.filter(([, given]) => given?.action !== undefined)).toHaveLength(1);
+  it("says ten in one message, which alone has the button", () => {
+    expect(told({ heic: true })).toEqual([[TEN, options]]);
   });
 
-  it("keeps what was changed up once theirs has gone, with nothing else left out", () => {
-    const notify = vi.fn();
-
-    tellImport(
-      {
-        status: "imported",
-        items: [prices],
-        changed: [change("banner.webp", { type: "image/jpeg" })],
-        rejected: [heic("IMG_1234.heic")],
-      },
-      notify,
-    );
-
-    expect(notify.mock.calls.map(([, given]) => given?.duration)).toEqual([20_000, 10_000]);
+  // The last is in front, and only that one can be read: each stays 10 s after the one before it goes.
+  it("keeps each notice up for as long again as what lies in front of it", () => {
+    expect(told({ failed: true })).toEqual([[FAILED, { duration: 10_000 }]]);
+    expect(told({ heic: true, failed: true })).toEqual([
+      [TEN, { duration: 20_000, action }],
+      [FAILED, { duration: 10_000 }],
+    ]);
+    expect(told({ others: true, heic: true })).toEqual([
+      [ANIMATED, { duration: 20_000 }],
+      [NOT_TEXT, { duration: 20_000 }],
+      [TEN, options],
+    ]);
+    expect(told({ changed: true, heic: true })).toEqual([
+      [CHANGED, { duration: 20_000 }],
+      [TEN, options],
+    ]);
+    expect(told({ changed: true, others: true, heic: true, failed: true })).toEqual([
+      [CHANGED, { duration: 40_000 }],
+      [ANIMATED, { duration: 30_000 }],
+      [NOT_TEXT, { duration: 30_000 }],
+      [TEN, { duration: 20_000, action }],
+      [FAILED, { duration: 10_000 }],
+    ]);
   });
 });

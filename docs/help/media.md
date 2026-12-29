@@ -46,9 +46,9 @@ iPhones, and some other phones, save what their camera takes as HEIC files. Many
 
 To have the camera save JPEGs from now on, open the iPhone's **Settings**, then **Camera**, then **Formats**, and choose **Most Compatible**. Those already taken stay as they are.
 
-**On a Mac,** whichever phone it came from: open it in Preview, choose **File › Export…**, set **Format** to **JPEG** and click **Save**. For several at once, select them in Finder, Control-click one, and choose **Quick Actions › Convert Image**.
+**On a Mac,** whichever phone it came from: open it in Preview, choose **File › Export…**, set **Format** to **JPEG** and click **Save**. For several at once, select them in Finder, Control-click one, and choose **Quick Actions › Convert Image**, then choose **JPEG**.
 
-**On Windows,** when it's already on your computer: send it from the iPhone again, as a JPEG, with the iPhone steps above.
+**On Windows,** when it's already on your computer: send it from the phone again, as a JPEG. The steps for an iPhone are above.
 
 ## An image's details
 

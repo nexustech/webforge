@@ -102,10 +102,11 @@ function mainPicture(bytes: Uint8Array): "hevc" | "av1" | undefined {
 }
 
 /**
- * Whether `bytes` are a HEIC (#2964), whatever the file is named: a HEIF file whose main picture is
- * HEVC. By its brands, and by the main picture where they don't settle it: an AVIF, a video, and a
- * HEIF that holds a JPEG aren't. `bytes` may be only a file's start: what its first box lists is
- * read as far as the box's own size, or the bytes, go.
+ * Whether `bytes` are a HEIC (#2964), whatever the file is named: a HEIF file that lists a HEVC
+ * brand, unless its main picture is AV1; or that lists only a general one and has a main picture in
+ * HEVC. So an AVIF and a video aren't, nor is a HEIF that holds a JPEG, unless it lists a HEVC brand
+ * too. `bytes` may be only a file's start: what its first box lists is read as far as the box's own
+ * size, or the bytes, go.
  */
 export function looksLikeHeic(bytes: Uint8Array): boolean {
   const [first] = boxes(bytes, 0, bytes.length, 1);

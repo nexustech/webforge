@@ -308,23 +308,23 @@ function heicNotice(rejected: readonly RejectedFile[]): LeftOutNotice[] {
 }
 
 /**
- * What the user is told about files that weren't added, or about an import that failed, the last in
- * front: the HEIC ones, which have a button. `kind` is what was asked for: a drop and a paste take
- * any.
+ * What the user is told about files that weren't added, and about an import that failed: in groups,
+ * each lying behind the next. Other files are behind the HEIC ones, and why the rest didn't come in is
+ * in front. `kind` is what was asked for: a drop and a paste take any.
  */
 function leftOutNotices(
   result: DropImportResult,
   kind: MediaWanted["kind"] = "any",
-): LeftOutNotice[] {
+): LeftOutNotice[][] {
   switch (result.status) {
     case "canceled":
       return [];
     case "failed":
-      return [{ message: failureMessage(result.reason) }];
+      return [[{ message: failureMessage(result.reason) }]];
     case "imported":
     case "partly":
       return [
-        ...result.rejected.flatMap(({ fileName, reason }) =>
+        result.rejected.flatMap(({ fileName, reason }) =>
           reason === "heic"
             ? []
             : {
@@ -334,8 +334,8 @@ function leftOutNotices(
                 ),
               },
         ),
-        ...(result.status === "partly" ? [{ message: failureMessage(result.reason) }] : []),
-        ...heicNotice(result.rejected),
+        heicNotice(result.rejected),
+        result.status === "partly" ? [{ message: failureMessage(result.reason) }] : [],
       ];
   }
 }
@@ -382,7 +382,7 @@ export function changedMessage(changed: readonly ChangedImage[] = []): string | 
   ].join(" ");
 }
 
-/** How long each notice of an import stays: they name files, and say what to do. */
+/** How long a notice of an import is in front: they name files, and say what to do. */
 const IMPORT_NOTICE_MS = 10_000;
 
 /** A notice's button, which opens Help at a topic. */
@@ -402,22 +402,24 @@ export type Notify = (
 ) => void;
 
 /**
- * Tells the person what an import left out, why it failed, and which pictures it changed. Notices
- * lie on one another with the last in front, so what was left out comes last, the HEIC ones after the
- * rest, and what was changed stays as long again once that has gone.
+ * Tells the person what an import left out, why it failed, and which pictures it changed. Notices lie
+ * on one another with the last in front, which alone can be read, and their times run together. So
+ * what was changed comes first, then each group of {@link leftOutNotices}, and each stays
+ * {@link IMPORT_NOTICE_MS} longer than the group in front of it.
  */
 export function tellImport(
   result: DropImportResult,
   notify: Notify,
   kind?: MediaWanted["kind"],
 ): void {
-  const leftOut = leftOutNotices(result, kind);
   const changed = "changed" in result ? changedMessage(result.changed) : undefined;
-  if (changed !== undefined) {
-    notify(changed, { duration: leftOut.length === 0 ? IMPORT_NOTICE_MS : 2 * IMPORT_NOTICE_MS });
-  }
-  for (const { message, ...action } of leftOut) {
-    notify(message, { duration: IMPORT_NOTICE_MS, ...action });
+  const groups = [
+    changed === undefined ? [] : [{ message: changed }],
+    ...leftOutNotices(result, kind),
+  ].filter((group) => group.length > 0);
+  for (const [behind, group] of groups.entries()) {
+    const duration = (groups.length - behind) * IMPORT_NOTICE_MS;
+    for (const { message, ...action } of group) notify(message, { duration, ...action });
   }
 }
 
