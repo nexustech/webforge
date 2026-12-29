@@ -160,12 +160,15 @@ const THEMES = "theme";
 
 /**
  * A colour ref, read: `default` (the element's own colour) is the theme's text colour; a field
- * offering {@link THEMES} has none while it's that, or unset.
+ * offering {@link THEMES} has none while it's that, or unset, or `default` where it doesn't offer
+ * that as a choice of its own, as an Icon's does (#3009).
  */
 function readRef(value: unknown, options: readonly string[]): ColorRef | undefined {
   if (
     options.includes(THEMES) &&
-    (value === THEMES || value === undefined || value === "default")
+    (value === THEMES ||
+      value === undefined ||
+      (value === "default" && !options.includes("default")))
   ) {
     return undefined;
   }

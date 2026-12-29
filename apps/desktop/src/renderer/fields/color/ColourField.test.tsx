@@ -17,6 +17,7 @@ import {
   type TextStyle,
 } from "@webforge/model";
 import { runRule, SITE_CHECK_RULES } from "@webforge/site-check";
+import { siteLibrary } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
 import { contrastNeeded, contrastRatio, hexToOklch } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -949,6 +950,66 @@ describe("ColourField's Theme's choice (2.22)", () => {
     expect(again.onChange).toHaveBeenLastCalledWith("theme");
     expect(again.onCommit).toHaveBeenCalled();
     expect(onCommit).toHaveBeenCalled();
+  });
+});
+
+describe("ColourField on an Icon, which offers Same as theme and Text (#3009)", () => {
+  const field = siteLibrary.components.Icon?.fields.color;
+  if (field?.kind !== "color") throw new Error("No colour on an Icon");
+  const gradient: Ground = { on: "[#ffffff]", to: "[#000000]" };
+
+  function icon(value: string) {
+    const onChange = vi.fn();
+    render(
+      <>
+        <span id="icon-label">Colour</span>
+        <ColourField
+          id="icon"
+          labelId="icon-label"
+          name="color"
+          field={field as FieldSpec<"color">}
+          value={value}
+          onChange={onChange}
+          onCommit={vi.fn()}
+          session={sessionWith()}
+          use={() => ({ graphic: true, styles: [] })}
+          there={() => [
+            { palette: "colors", rest: { ...gradient, text: "base-content", by: "background" } },
+          ]}
+        />
+      </>,
+    );
+    const chosen = () =>
+      screen
+        .getAllByRole("radio")
+        .filter((each) => each.getAttribute("aria-checked") === "true")
+        .map((each) => each.getAttribute("aria-label") ?? each.textContent);
+    return { onChange, chosen };
+  }
+
+  it("shows each as it's stored, and stores each as it's chosen", async () => {
+    const text = icon("default");
+    expect(text.chosen()).toEqual(["Text"]);
+    // Measured, as it's drawn in the text's colour there.
+    expect(screen.queryByText(/^Hard to see on the page/)).not.toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Same as theme" }));
+    expect(text.onChange).toHaveBeenLastCalledWith("theme");
+    cleanup();
+
+    const themes = icon("theme");
+    expect(themes.chosen()).toEqual(["Same as theme"]);
+    expect(screen.queryByText(/^Hard to see on the page/)).toBeNull();
+    expect(screen.queryByText("Shade")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Text" }));
+    expect(themes.onChange).toHaveBeenLastCalledWith("default");
+  });
+
+  it("is the Icon's alone: Social links and a Heading don't offer it", () => {
+    const offers = (type: string) => {
+      const own = siteLibrary.components[type]?.fields.color;
+      return own?.kind === "color" && own.options.some(({ value }) => value === "theme");
+    };
+    expect(["Icon", "SocialLinks", "Heading"].filter(offers)).toEqual(["Icon"]);
   });
 });
 

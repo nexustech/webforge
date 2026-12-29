@@ -118,6 +118,8 @@ export const shared = {
   "field.spacing.xl": "XL",
   "field.color": "Colour",
   "field.color.default": "Text colour",
+  // An Icon's (#3009): Brand, or the text's colour on a Background that isn't one of the page's.
+  "field.color.theme": "Same as theme",
   "field.color.primary": "Primary",
   "field.color.secondary": "Secondary",
   "field.color.accent": "Accent",

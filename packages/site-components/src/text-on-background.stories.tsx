@@ -148,6 +148,41 @@ export const ButtonsAndMarks: Story = {
   },
 };
 
+/** Icons side by side: a new one, one stored in Brand, and new ones on a chip of their own. */
+const icons = (id: string): NodeDoc =>
+  node("Columns", `icons-${id}`, {
+    columns: Object.entries({
+      new: {},
+      brand: { color: "primary" },
+      surface: { lookBackground: "base-200", lookPadding: "s" },
+      main: { lookBackground: "primary", lookPadding: "s" },
+    }).map(([name, props]) => ({
+      type: "Column",
+      props: {
+        id: `on-column-${name}-${id}`,
+        content: [
+          node("Icon", `icon-${name}-${id}`, { icon: "croissant", size: "large", ...props }),
+        ],
+      },
+    })),
+  });
+
+/** A new Icon (#3009) is Brand on the page's surfaces and in the text's colour elsewhere. */
+export const Icons: Story = {
+  args: {
+    nodes: (["page", "inverse"] as const).flatMap((colors) => [
+      node("Section", `icons-plain-${colors}`, { colors, content: [icons(`plain-${colors}`)] }),
+      ...GROUNDS.map((lookBackground) =>
+        node("Section", `icons-on-${lookBackground}-${colors}`, {
+          colors,
+          lookBackground,
+          content: [icons(`${lookBackground}-${colors}`)],
+        }),
+      ),
+    ]),
+  },
+};
+
 /** The same over a picture with a Neutral overlay, whose text colour they take. */
 export const OverAPicture: Story = {
   args: {

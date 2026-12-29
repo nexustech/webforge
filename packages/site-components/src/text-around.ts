@@ -258,7 +258,7 @@ function named(text: string, ground: Ground): Inked | undefined {
 const isPaired = (asks: Asks | undefined) => typeof asks === "object" && "role" in asks;
 
 /** The class for `text`, a role or a {@link textOnName}, without its mark. */
-const textClass = (text: string) =>
+export const textClass = (text: string) =>
   text.startsWith("on-") ? `text-(${textOnVariable(text)})` : `text-${text}`;
 
 /**

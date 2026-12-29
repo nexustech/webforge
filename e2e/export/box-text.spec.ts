@@ -151,6 +151,7 @@ test("wins over the site's own stylesheet on a chosen Background, !important or 
 /** What's in the main colour on paper: a mark, or an outlined button and its line. */
 const BRAND_MARKS = [
   { selector: "main > section .site-list-item svg", part: "", property: "color" },
+  { selector: "main > section .site-icon svg", part: "", property: "color" },
   { selector: "main > section .site-feature svg", part: "", property: "color" },
   { selector: "main > section .site-pricing-plan svg", part: "", property: "color" },
   { selector: "main > section .wf-ticks ul > li", part: "::before", property: "background-color" },
@@ -191,6 +192,26 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         await button.hover();
         const read = await readTexts(page, [], { within: ".btn:hover" });
         expect(read.read, `button ${at}`).toBeGreaterThan(0);
+        failures.push(...read.failures);
+      }
+      expect(failures).toEqual([]);
+    });
+
+    test("can be read with the pointer on an Icon whose Background changes then (#3009)", async ({
+      page,
+    }) => {
+      const icons = page.locator("main > section .site-icon svg[class*='hover:bg-']:visible");
+      const count = await icons.count();
+      expect(count).toBeGreaterThan(20);
+      const failures: string[] = [];
+      for (let at = 0; at < count; at += 1) {
+        const icon = icons.nth(at);
+        const before = await icon.evaluate((each) => getComputedStyle(each).backgroundColor);
+        await icon.hover();
+        const after = await icon.evaluate((each) => getComputedStyle(each).backgroundColor);
+        expect(after, `icon ${at}`).not.toBe(before);
+        const read = await readTexts(page, [], { within: "svg:hover" });
+        expect(read.read, `icon ${at}`).toBeGreaterThan(0);
         failures.push(...read.failures);
       }
       expect(failures).toEqual([]);

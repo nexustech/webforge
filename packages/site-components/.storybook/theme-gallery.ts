@@ -79,7 +79,7 @@ const textOnSources = (name: string): readonly string[] => {
   const colour = textOnVariable(name);
   const label = labelledText(name) !== undefined;
   return [
-    ...(label ? [] : [`{,hover:,wf-round-hovered:}text-(${colour})!`]),
+    ...(label ? [] : [`{,hover:,wf-round-hovered:}text-(${colour}){!,}`]),
     `[--wf-${label ? "paper" : "ink"}:var(${colour})]`,
   ].map((classes) => `@source inline("${classes}");`);
 };

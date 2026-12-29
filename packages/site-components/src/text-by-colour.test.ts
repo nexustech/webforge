@@ -3,7 +3,7 @@ import { testNode } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { CATALOGUE } from "./catalogue-data.js";
-import { TEXT_FIELDS, textsByColour } from "./text-by-colour.js";
+import { choosesColour, TEXT_FIELDS, textsByColour } from "./text-by-colour.js";
 
 type Props = Readonly<Record<string, unknown>>;
 
@@ -33,6 +33,15 @@ describe("TEXT_FIELDS (#2980)", () => {
       ),
     );
     expect([...found].sort()).toEqual(Object.keys(TEXT_FIELDS).sort());
+  });
+});
+
+describe("choosesColour (#2980)", () => {
+  it("is no for a colour left to the theme, as every new Icon's is (#3009)", () => {
+    expect(choosesColour(siteLibrary.components.Icon?.defaults ?? {})).toBe(false);
+    expect(choosesColour({ color: "default", lookBackground: "theme" })).toBe(false);
+    expect(choosesColour({ color: "primary" })).toBe(true);
+    expect(choosesColour({ lookBackground: "primary" })).toBe(true);
   });
 });
 
@@ -137,6 +146,17 @@ describe("textsByColour (#2980)", () => {
     expect(card("cards")).toEqual([]);
   });
 
+  it("is an Icon that follows it, as a drawing, and not one given a colour (#3009)", () => {
+    const icon = (props: Props = {}) => testNode("Icon", "icon", props);
+    const [found, ...more] = textsByColour([section(GRADIENT), icon()], facts);
+    expect(more).toEqual([]);
+    expect(found).toMatchObject({ how: "behind", use: { graphic: true, styles: [] } });
+    expect(decided(section(), icon(GRADIENT))).toMatchObject([{ by: "icon lookGradientTo" }]);
+    for (const color of ["default", "primary", "accent-300"]) {
+      expect(decided(section(GRADIENT), icon({ color })), color).toEqual([]);
+    }
+  });
+
   it("doesn't look for the size of a text its caller has no use for", () => {
     const read: string[] = [];
     const watched = {
@@ -186,7 +206,6 @@ describe("textsByColour (#2980)", () => {
         "Carousel",
         "Tabs",
         "Accordion",
-        "Icon",
         "SocialLinks",
         "EmbedVideo",
         "EmbedMap",

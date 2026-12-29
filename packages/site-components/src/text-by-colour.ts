@@ -95,6 +95,9 @@ const WRITES_ANYWAY: ReadonlySet<string> = new Set([
   "PostTags",
 ]);
 
+/** The choice that leaves a colour to the theme, in a colour field that offers it. */
+const THEMES = "theme";
+
 /** What {@link textsByColour} reads of the site's components, as data, and of its page. */
 export type TextFacts = Omit<PlaceFacts, "componentOf"> & {
   readonly componentOf: (
@@ -145,9 +148,11 @@ function writtenBy(nodes: readonly NodeDoc[], facts: TextFacts): ColourUse | und
   const node = nodes.at(-1);
   const component = node && facts.componentOf(node.type);
   if (node === undefined || component === undefined) return undefined;
-  if (NOT_WRITTEN.has(node.type)) return undefined;
   const values = { ...component.defaults, ...facts.valuesOf(node) };
   const own = colourUseOf(component, "lookColor", values);
+  // An Icon that follows its Background is drawn in the text's colour there (#3009).
+  if (component.graphic === true && values.color === THEMES) return own;
+  if (NOT_WRITTEN.has(node.type)) return undefined;
   if (WRITES_ANYWAY.has(node.type)) return own;
   const parent = nodes.at(-2);
   const hidden = hiddenFieldsOf(
@@ -196,7 +201,10 @@ const CHOOSING: ReadonlySet<string> = new Set([
 export function choosesColour(values: Readonly<Record<string, unknown>>): boolean {
   for (const name in values) {
     if (name !== "color" && !name.startsWith("look")) continue;
-    if (CHOOSING.has(name) && values[name] !== undefined && values[name] !== "default") return true;
+    const value = values[name];
+    if (CHOOSING.has(name) && value !== undefined && value !== "default" && value !== THEMES) {
+      return true;
+    }
   }
   return false;
 }

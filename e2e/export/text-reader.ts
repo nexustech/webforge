@@ -180,9 +180,8 @@ export async function readTexts(
         )) {
           if (field.closest("[hidden]") === null) check(field, section, "typed");
         }
-        // An Icon element's colour is one someone chose.
         for (const icon of section.querySelectorAll("svg, .btn-ghost .border-current")) {
-          if (icon.closest(`${unseen}, .site-icon`) === null) {
+          if (icon.closest(unseen) === null) {
             check(icon, section, "an icon", undefined, true);
           }
         }

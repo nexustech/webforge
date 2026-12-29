@@ -9,11 +9,13 @@ import {
   ON_GROUND_CLASS,
   parseColorRef,
   parseTextOn,
+  ROUND_HOVERED_VARIANT,
   type TextOn,
   textOnVariable,
 } from "@webforge/model";
 import { createElement, type ReactNode } from "react";
 import { byDevices } from "./appearance.js";
+import { hoverColourOn } from "./background-values.js";
 import {
   PAGE_TEXT_KEY,
   TextAroundIs,
@@ -23,7 +25,16 @@ import {
   useTextAroundKey,
 } from "./box-text.js";
 import type { JoinedHeader } from "./schema.js";
-import { isSurface, onEveryDevice, PAGE_TEXT, type TextsAround } from "./text-around.js";
+import {
+  drawnOn,
+  isSurface,
+  onEveryDevice,
+  PAGE_TEXT,
+  type TextAround,
+  type TextsAround,
+  textClass,
+  type Values,
+} from "./text-around.js";
 
 // Buttons and small marks on a Background someone chose (#2979): the theme draws an outlined button
 // and a mark (a List's icon, a plan's ticks) in its main colour, which reads on the page's surfaces
@@ -162,16 +173,60 @@ export const joinedButtonClasses = ({ around }: Pick<JoinedHeader, "around">): s
  * hovered. Elsewhere they're `text`, which draws it in the text's colour: nothing, for what takes that
  * by itself. Except on paper: printed without backgrounds, a light colour doesn't show there, so it's
  * `main` again. `inBox` is for marks in a box its component fills with a surface of the page.
+ *
+ * `own` is for an element that is a mark itself (an Icon): its values, whose Background it's on too.
  */
-export function useMarkColour(inBox = false): (main: string, text?: string) => string {
+export function useMarkColour(
+  inBox = false,
+  own?: Values,
+): (main: string, text?: string) => string {
   const around = inBox ? PAGE_TEXT : textAround();
   return (main, text = "") => {
     const classes = byDevices((device) => {
       const { rest, hovered } = around[device];
+      const itself = own === undefined ? undefined : markOn(own, around[device], device, main);
+      if (itself !== undefined) return itself;
       return isSurface(rest) && isSurface(hovered) ? main : text;
     });
     return classes === main ? main : `${classes} print:${main}`.trim();
   };
+}
+
+/**
+ * A mark's classes on `device` where `values` give it a Background or a colour when hovered, with
+ * `around` it: `main` on one of the page's surfaces, else the text's colour; `undefined` where they
+ * don't. What's round it may be hovered where the mark isn't, which can show another colour through
+ * its Background: `main` has to do for both. The pointer on the mark is on what's round it too.
+ */
+function markOn(
+  values: Values,
+  around: TextAround,
+  device: Breakpoint,
+  main: string,
+): string | undefined {
+  const { rest, hovered } = drawnOn(values, around, device).inside;
+  if (rest === around.rest && hovered === around.hovered) return undefined;
+  const { hovered: beside } = drawnOn(
+    { ...values, lookHoverColor: undefined },
+    around,
+    device,
+  ).inside;
+  const isMain = isSurface(rest) && isSurface(beside);
+  const inText = (on: TextOn, round: TextOn) =>
+    on.text === round.text ? "text-inherit" : textClass(on.text);
+  const atRest = isMain ? main : inText(rest, around.rest);
+  const whenBeside = isMain ? main : inText(beside, around.hovered);
+  const pointedAt =
+    hoverColourOn(values, device) === undefined
+      ? whenBeside
+      : isSurface(hovered)
+        ? main
+        : inText(hovered, around.hovered);
+  return [
+    ...(atRest === "text-inherit" ? [] : [atRest]),
+    ...(whenBeside === atRest ? [] : [`${ROUND_HOVERED_VARIANT}:${whenBeside}`]),
+    ...(pointedAt === whenBeside ? [] : [`hover:${pointedAt}`]),
+  ].join(" ");
 }
 
 /** The text on a card in its turn's colour (`cardTurnRules` in `themes`), which its row gives it. */

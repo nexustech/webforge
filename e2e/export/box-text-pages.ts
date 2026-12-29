@@ -375,6 +375,15 @@ export function buttonsAndMarks(
     icon: "check",
     items: [made("ListItem", { text: "Fresh every morning" })],
   });
+  /** A new Icon (#3009), and some on a Background of their own. */
+  const icons = [
+    {},
+    { lookBackground: "base-200" },
+    { lookBackground: "primary" },
+    { lookBackground: "accent-800" },
+    { lookBackground: "base-200/50" },
+    { lookBackground: "base-100", lookHoverColor: "primary" },
+  ].map((look) => made("Icon", { lookPadding: "s", ...look }));
   const buttons = ["theme", "outline", "primary", "secondary"].map((style) =>
     made("Button", { label: `Book (${style})`, link: LINK, style }),
   );
@@ -395,7 +404,7 @@ export function buttonsAndMarks(
   const on = (ground: Props): NodeDoc[] => [
     made("Section", {
       ...ground,
-      content: [list, ...buttons, pay(), made("Form")],
+      content: [list, ...icons, ...buttons, pay(), made("Form")],
     }),
     made("Features", { ...ground, variant: "list" }),
     made("Steps", { ...ground, variant: "timeline" }),
@@ -434,7 +443,7 @@ export function buttonsAndMarks(
     withProps(list, { lookBackground }),
     withProps(form, { lookBackground }),
   ];
-  const few = (ground: Props, content = [list, ...buttons, form]) =>
+  const few = (ground: Props, content = [list, ...icons, ...buttons, form]) =>
     made("Section", { ...ground, content });
   const pale = { ...GRADIENT, lookGradientFrom: "primary-200", lookGradientTo: "accent-200" };
   const overAnImage = (overlayColor: string) =>
@@ -488,7 +497,7 @@ export function buttonsAndMarks(
         made("Section", {
           ...look,
           lookHoverColor: "primary",
-          content: [made("Heading", { text }), list, ...buttons],
+          content: [made("Heading", { text }), list, ...icons, ...buttons],
         }),
       ),
     ],

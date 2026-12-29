@@ -12,6 +12,7 @@ import {
   hoverClasses,
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
+import { useMarkColour } from "../on-ground.js";
 import { responsiveClasses } from "../responsive-value-classes.js";
 import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS } from "./button.js";
 
@@ -23,6 +24,9 @@ const ICON_SIZE_CLASS = {
   xlarge: "size-16",
 } as const;
 export const ICON_COLOURS = ["default", "primary", "secondary", "accent"] as const;
+/** *Same as theme* (#3009), what a new Icon starts with: Brand, and the text's colour off a surface. */
+const FOLLOWS = "theme" as const;
+const isFollowing = ({ color }: { readonly color: string }) => color === FOLLOWS;
 
 /**
  * One of Lucide's icons on its own (F-ED-22), drawn as inline SVG. Decorative unless it has a
@@ -44,7 +48,7 @@ const icon = defineComponent({
     color: {
       kind: "color",
       label: t("field.color"),
-      options: optionsOf("field.color.", ICON_COLOURS),
+      options: optionsOf("field.color.", [FOLLOWS, ...ICON_COLOURS] as const),
     },
     alignment: ALIGNMENT_FIELD,
     ...PICTURE_HOVER_FIELDS,
@@ -55,7 +59,7 @@ const icon = defineComponent({
     icon: "star",
     label: "",
     size: "medium",
-    color: "primary",
+    color: FOLLOWS,
     alignment: "left",
     hover: "none",
   },
@@ -63,9 +67,11 @@ const icon = defineComponent({
   graphic: true,
   behaviours: entranceBehaviours,
   lookTarget: true,
+  coloursItself: isFollowing,
   render: ({ values }) => {
     const size = responsiveClasses(values.size, (value) => ICON_SIZE_CLASS[value]);
-    const colour = colorClass("text", values.color);
+    const mark = useMarkColour(false, values);
+    const colour = isFollowing(values) ? mark("text-primary") : colorClass("text", values.color);
     return (
       <div
         className={`site-icon flex ${BUTTON_ALIGN_CLASS[values.alignment]}${marginClasses(values.margin)}${entranceClasses(values)}`}

@@ -306,12 +306,101 @@ describe("a button and a mark straight on a section", () => {
       [...(classes ?? [])].filter((name) => /^(?:hover:)?(?:bg|text|border)-/.test(name)),
     ).toEqual([]);
   });
+});
 
-  it("leave an Icon in the colour stored on it, as one someone chose (#3009)", () => {
-    const page = section(BRAND, node("Icon", {}));
-    expect(page.querySelector("svg")?.closest(".text-primary, [class*='text-primary']")).not.toBe(
-      null,
+describe("an Icon (#3009)", () => {
+  /** Its drawing's classes but for its size: its colour, and its own Background's. */
+  const drawnIn = (around: Props, own: Props = {}) =>
+    classOf(section(around, node("Icon", own)).querySelector("svg")).replace("size-8 ", "");
+  const ON_SECTION = "--from--base-content--over--section";
+
+  it("starts as Same as theme: Brand on the page's surfaces, and the text's colour elsewhere", () => {
+    for (const around of [{}, { lookBackground: "base-200" }, { lookColor: "accent" }]) {
+      expect(drawnIn(around), JSON.stringify(around)).toBe("text-primary");
+    }
+    for (const around of [BRAND, NEUTRAL_PICTURE, { lookHoverColor: "primary" }]) {
+      expect(drawnIn(around), JSON.stringify(around)).toBe("print:text-primary");
+    }
+    const lookBackground = perDevice({ mobile: "primary", desktop: "default" });
+    expect(drawnIn({ lookBackground })).toBe("md:text-primary print:text-primary");
+  });
+
+  it("keeps the colour stored on one before, on any Background", () => {
+    const colours = {
+      primary: "text-primary",
+      default: "",
+      accent: "text-accent",
+      "primary-300/80": "text-primary-300/80",
+      "own-sky": "text-own-sky",
+      "[#1f6feb]": "text-[#1f6feb]",
+    };
+    for (const [color, own] of Object.entries(colours)) {
+      for (const around of [{}, BRAND, NEUTRAL_PICTURE, { lookHoverColor: "primary" }]) {
+        const given = drawnIn(around, { color }).replace("size-8", "");
+        expect(given, `${color} on ${JSON.stringify(around)}`).toBe(own);
+      }
+      // On its own Background, Text alone takes the colour that goes with that.
+      expect(drawnIn({}, { color, lookBackground: "accent" }), color).toBe(
+        color === "default" ? "bg-accent! text-accent-content!" : `${own} bg-accent!`,
+      );
+    }
+  });
+
+  it("goes by its own Background, with one colour on it and not two", () => {
+    const on = (own: Props, around: Props = {}) => drawnIn(around, own);
+    expect(on({ lookBackground: "base-200" })).toBe("text-primary bg-base-200!");
+    expect(on({ lookBackground: "base-200" }, BRAND)).toBe("text-primary bg-base-200!");
+    expect(on(BRAND)).toBe("text-primary-content print:text-primary bg-primary!");
+    // The text's colour round it already.
+    expect(on(BRAND, BRAND)).toBe("print:text-primary bg-primary!");
+    expect(on({ lookBackground: "accent-300" })).toBe(
+      "text-(--wf-on-accent-300) print:text-primary bg-accent-300!",
     );
+    expect(on({ lookBackground: "primary/20" })).toBe(
+      `text-(--wf-on-primary-o20${ON_SECTION}) print:text-primary bg-primary/20!`,
+    );
+    const phone = perDevice({ mobile: "accent", desktop: "default" });
+    expect(on({ lookBackground: phone })).toBe(
+      "max-md:text-accent-content md:text-primary print:text-primary max-md:bg-accent!",
+    );
+  });
+
+  it("goes by one that shows when it's hovered, in Brand until then", () => {
+    const on = (own: Props, around: Props = {}) =>
+      drawnIn(around, own)
+        .split(" ")
+        .filter((name) => !name.includes("bg-") && !name.startsWith("print:"));
+    expect(on({ lookHoverColor: "accent" })).toEqual(["text-primary", "hover:text-accent-content"]);
+    expect(on({ lookBackground: "accent", lookHoverColor: "base-100" })).toEqual([
+      "text-accent-content",
+      "hover:text-primary",
+    ]);
+    // The text's colour round it again.
+    expect(on({ lookBackground: "accent", lookHoverColor: "primary" }, BRAND)).toEqual([
+      "text-accent-content",
+      "hover:text-inherit",
+    ]);
+  });
+
+  it("follows what shows through its Background while its section is hovered", () => {
+    const on = (lookBackground: string) =>
+      drawnIn({ lookHoverColor: "primary" }, { lookBackground }).split(" ");
+    const OVER_BRAND = "--from--primary-content--over--primary)";
+    // On the page's surface at rest, but not once Brand shows through.
+    expect(on("base-200/50").slice(0, 1)).toEqual([
+      `wf-round-hovered:text-(--wf-on-base-200-o50${OVER_BRAND}`,
+    ]);
+    expect(on("primary/20").slice(0, 2)).toEqual([
+      `text-(--wf-on-primary-o20${ON_SECTION})`,
+      `wf-round-hovered:text-(--wf-on-primary-o20${OVER_BRAND}`,
+    ]);
+    expect(on("base-200")).toEqual(["text-primary", "bg-base-200!"]);
+  });
+
+  it("takes a Text colour chosen for it, or round it where Brand gives way", () => {
+    expect(drawnIn(BRAND, { lookColor: "accent" })).toContain("text-accent!");
+    expect(drawnIn({ ...BRAND, lookColor: "accent" })).toBe("print:text-primary");
+    expect(drawnIn({ lookColor: "accent" }, BRAND)).toBe("print:text-primary bg-primary!");
   });
 });
 
@@ -584,8 +673,8 @@ describe("every component with a button or a mark", () => {
       items: [node("PricingPlan", { icon: "check", link: LINK })],
     },
   };
-  /** An Icon's colour is one someone chose (#3009); Contact buttons float over the whole page. */
-  const LEFT_ALONE = ["Icon", "ContactButtons"];
+  /** Contact buttons float over the whole page. */
+  const LEFT_ALONE = ["ContactButtons"];
   /** The kinds with one straight on a Background: a new kind that has one joins them here. */
   const KNOWN = [
     "Button",
@@ -596,6 +685,7 @@ describe("every component with a button or a mark", () => {
     "Features",
     "Form",
     "Hero",
+    "Icon",
     "List",
     "Newsletter",
     "Pricing",

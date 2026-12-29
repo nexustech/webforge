@@ -318,6 +318,22 @@ describe("moveLookToCss (CT-8)", () => {
       expect(left).toEqual([]);
     });
 
+    it("leaves an Icon's Background, so its colour stays the one that goes with it (#3009)", async () => {
+      const icon = {
+        type: "Icon",
+        props: { ...siteLibrary.components.Icon?.defaults, id: "i", ...BRAND },
+      };
+      // It's on the drawing in its element, which no rule for the element can style (2.22b).
+      expect(await move("i", section("s", {}, icon))).toEqual({
+        done: { refused: t("stylesheet.move.inside") },
+        rule: [],
+        left: ["lookBackground"],
+      });
+      // Nor does its section's move, which an Icon on it goes by.
+      const plain = { type: "Icon", props: { ...siteLibrary.components.Icon?.defaults, id: "i" } };
+      expect((await move("s", section("s", BRAND, plain))).done).toEqual(STAYS);
+    });
+
     it("leaves out the text's colour where one was chosen round it", async () => {
       const chosen = section("s", { lookColor: "accent" }, heading("a", BRAND));
       expect((await move("a", chosen)).rule).toEqual(["bg-primary!", "wf-links-as-text"]);
