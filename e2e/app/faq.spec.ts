@@ -5,6 +5,7 @@ import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
+import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { below, boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
@@ -289,7 +290,7 @@ const field = (name: string) => panel().getByRole("textbox", { name, exact: true
 /** Types `words` at the end of the text in the panel's field `name`, clicked first. */
 async function typeInField(name: string, words: string): Promise<void> {
   await field(name).click();
-  await page.keyboard.press("ControlOrMeta+End");
+  await placeCaret(field(name), "end");
   await page.keyboard.type(words);
 }
 
@@ -399,7 +400,7 @@ test.describe(() => {
       await list.nth(1).getByText("Ask us.").click();
       await onCanvas.click();
       await expect(onCanvas).toBeFocused();
-      await page.keyboard.press("End");
+      await placeCaret(onCanvas, "end");
       await page.keyboard.type(" One.");
       // Straight on into the field: the canvas's last letters come too.
       await typeInField(name, " Two.");
@@ -411,7 +412,7 @@ test.describe(() => {
       await onCanvas.getByText("Ask us.").click();
       await onCanvas.click();
       await expect(onCanvas).toBeFocused();
-      await page.keyboard.press("End");
+      await placeCaret(onCanvas, "end");
       await page.keyboard.type(" Three.");
       await expect(field(name)).toHaveText("Ask us. One. Two. Three.");
       await expect(onCanvas).toBeFocused();
@@ -504,7 +505,7 @@ test.describe(() => {
   test("shortens an answer longer than the field takes, a letter at a time", async () => {
     await clickTitle(items().first(), "beside");
     await field("Answer").click();
-    await page.keyboard.press("ControlOrMeta+End");
+    await placeCaret(field("Answer"), "end");
     for (const end of ["Roll", "Rol", "Ro"]) {
       await page.keyboard.press("Backspace");
       await expect(items().first().locator(RICH_TEXT)).toHaveText(new RegExp(`cakes\\. ${end}$`));
