@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { copyWforgeFixture } from "@webforge/test-utils";
+import { LOOK_WAIT } from "./budget.js";
 import { editor } from "./editor.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -34,7 +35,9 @@ test("keeps a site from an older Webforge as it was at its first change, and sav
 }) => {
   // Opened, not changed: nothing kept, nothing offered.
   const toasts = page.locator("[data-sonner-toast]");
-  await expect(toasts.filter({ hasText: "kept a copy" })).toHaveCount(0);
+  await expect(toasts.filter({ hasText: "kept a copy" })).toHaveCount(0, {
+    timeout: LOOK_WAIT,
+  });
 
   // A change: a section added, which autosave saves.
   await editor(page).left.getByRole("button", { name: "Hero", exact: true }).click();

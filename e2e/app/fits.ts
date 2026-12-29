@@ -145,7 +145,6 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     await expect
       .poll(() => interfaceZoomOf(page), {
         message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), or the zoom at its last level?`,
-        timeout: OPEN_WAIT,
       })
       .not.toBe(before.zoom);
     now = await interfaceZoomOf(page);
@@ -156,11 +155,7 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     }
     // Main has applied it once the page's scale has changed by the step.
     const scale = (before.scale * now) / before.zoom;
-    await expect
-      .poll(() => page.evaluate(() => window.devicePixelRatio), {
-        timeout: OPEN_WAIT,
-      })
-      .toBeCloseTo(scale, 2);
+    await expect.poll(() => page.evaluate(() => window.devicePixelRatio)).toBeCloseTo(scale, 2);
   }
 }
 

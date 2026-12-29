@@ -141,7 +141,7 @@ export async function closeSite(app: ElectronApplication, page: Page): Promise<v
   await expect(
     page.getByRole("heading", { name: "Get started" }),
     "File › Close Site shows the start screen, asking nothing",
-  ).toBeVisible({ timeout: OPEN_WAIT });
+  ).toBeVisible();
 }
 
 /**

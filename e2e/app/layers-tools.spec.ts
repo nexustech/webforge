@@ -545,7 +545,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
     return drawn === null ? 0 : drawn.y + drawn.height;
   };
   await expect
-    .poll(foot, { timeout: OPEN_WAIT })
+    .poll(foot)
     .toBeGreaterThan(600)
     .catch(async (error: unknown) => {
       // What the canvas showed instead, for #1800: its zoom, its frame and the Section's box.

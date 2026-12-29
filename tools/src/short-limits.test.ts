@@ -76,6 +76,28 @@ describe("limits that are too short", () => {
       "const took = Date.now() - a;\nexpect(took).toBeLessThan(500);",
       "2 toBeLessThan is 500",
     ],
+    // Written any way, in a file with nothing else that names a limit.
+    ["unit", 'it("a", () => {}, 5 * 1_000);', "1 it is 5000 ms"],
+    ["unit", 'const limit = 500;\nit("a", () => {}, limit);', "2 it is 500 ms"],
+    ["unit", 'it("a", () => {}, 50);', "1 it is 50 ms"],
+    ["unit", 'it("a", draws, 500);', "1 it is 500 ms"],
+    ["unit", 'let limit = 500;\nit("a", () => {}, limit);', "2 it can't be shown to be 60000"],
+    ["unit", 'it("a", () => {}, ci ? 500 : 900);', "1 it can't be shown to be 60000"],
+    ["unit", "beforeAll(load, 500);", "1 beforeAll is 500 ms"],
+    ["unit", "await vi.waitFor(done, 50);", "1 waitFor is 50 ms"],
+    ["unit", "await vi.waitFor(done, 5 * 100);", "1 waitFor is 500 ms"],
+    ["unit", "const LIMIT = 500;\nawait vi.waitFor(done, LIMIT);", "2 waitFor is 500 ms"],
+    ["unit", 'const W = { timeout: 500 };\nawait screen.findByText("x", {}, W);', "is 500 ms"],
+    [
+      "unit",
+      "let took = 0;\ntook = Date.now() - a;\nexpect(took).toBeLessThan(500);",
+      "3 toBeLessThan is 500",
+    ],
+    [
+      "unit",
+      "{ const took = Date.now() - a; }\n{ const took = Date.now() - b;\nexpect(took).toBeLessThan(500); }",
+      "3 toBeLessThan is 500",
+    ],
   ])("refuses, in %s tests, %s", (suite, text, problem) => {
     const found = problems(suite, text);
     expect(found).toHaveLength(1);
@@ -137,6 +159,14 @@ describe("limits it leaves alone", () => {
     ["a poll of the app's", "unit", "poll({ timeout: 20 });"],
     ["a long wait", "unit", "await waitFor(done, { timeout: 10_000 });"],
     ["a wait's other option", "unit", "await waitFor(done, { interval: 50 });"],
+    ["a wait's reason", "unit", 'await vi.waitFor(done, shortLimit(500, "x"));'],
+    ["a query's own options", "unit", 'await screen.findByText("x", OPTIONS);'],
+    ["a name that is itself", "unit", "let n = 1;\nn = n + 1;\nexpect(n).toBeLessThan(5);"],
+    [
+      "how many",
+      "unit",
+      "const all = [Date.now()];\nexpect(all.filter(Boolean).length).toBeLessThan(5);",
+    ],
     ["a size", "unit", "expect(box.width).toBeLessThan(500);"],
     ["a time over a time", "unit", "expect((now() - a) / (Date.now() - b)).toBeLessThan(3);"],
   ])("%s, in %s tests", (_what, suite, text) => {
@@ -146,7 +176,7 @@ describe("limits it leaves alone", () => {
 
 // The least a limit may be, and the few files left out (ADR 0014 §6).
 describe("the repository's tests (#3099)", () => {
-  // Some 1,600 files read and 500 parsed: seconds alone, a minute on a busy computer.
+  // Some 1,600 files read and parsed: 6 s alone, a minute on a busy computer.
   const READ = scaledTestTimeout(180_000);
   const found = (suite: Suite, pathspecs: readonly string[]) => {
     const files = sourcesMatching(root, ".", pathspecs);
@@ -191,6 +221,8 @@ describe("the repository's tests (#3099)", () => {
         "*.test-helper.ts",
         "*vitest.config.ts",
         "vitest.*.ts",
+        // Hands each wait the limit its caller gave.
+        ":!vitest.wait-for.ts",
         ":!e2e",
         ":!bench",
       ]);

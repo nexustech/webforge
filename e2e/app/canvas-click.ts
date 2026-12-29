@@ -1,7 +1,7 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
-import { LOOK_WAIT, OPEN_WAIT, TRY_WAIT, timeForRun } from "./budget.js";
+import { LOOK_WAIT, TRY_WAIT, timeForRun } from "./budget.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { coveredAt, settled, stillForFrames, watchPress } from "./settled.js";
 import { sidePanels } from "./side-panels.js";
@@ -63,7 +63,7 @@ export async function settledFit(page: Page): Promise<string> {
           ? last[0]
           : `still changing: ${last.join(" | ")}`;
       },
-      { intervals: [250], message: "the canvas settled at Fit", timeout: OPEN_WAIT },
+      { intervals: [250], message: "the canvas settled at Fit" },
     )
     .toMatch(/^fit, \d+ × \d+ @ \d+%, \{/);
   return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";

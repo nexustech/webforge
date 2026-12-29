@@ -42,23 +42,6 @@ const GROUPS_AND_TESTS = new Set(["it", "test", "describe"]);
 const HOOKS = new Set(["beforeEach", "beforeAll", "afterEach", "afterAll"]);
 /** What waits in a unit test: Vitest's, and Testing Library's. */
 const UNIT_WAIT = /^(?:waitFor|waitForElementToBeRemoved|waitUntil|poll|find(?:All)?By\w+)$/;
-/**
- * Whether `text` can hold a limit, by its words alone. The others aren't parsed, as they're most of
- * 1,600 files and parsing is nearly all the time this takes. A limit is a `timeout` of some kind, a
- * bound beside a clock, or a number or a constant beside a function: after one that's written out
- * or named, or before one, as a test's options are.
- */
-function mayHoldLimit(text: string, suite: Suite): boolean {
-  if (suite === "e2e") return /timeout|toBeLessThan/i.test(text);
-  return (
-    /timeout|(?<!set|clear)Timeout/.test(text) ||
-    (/toBeLessThan/.test(text) && /\bnow\(\)/.test(text)) ||
-    /(?:[)}]|["'`]\s*,\s*\w+|\b(?:before|after|wait)\w+\(\s*\w+)\s*,\s*(?:\d[\d_]{2,}|[A-Z][A-Z\d_]+)\s*,?\s*\)/.test(
-      text,
-    ) ||
-    /["'`]\s*,\s*[A-Z][A-Z\d_]+\s*,/.test(text)
-  );
-}
 const ELAPSED_BOUND = new Set(["toBeLessThan", "toBeLessThanOrEqual"]);
 
 /** What a limit is known to be: at least `ms`; `reason` once `shortLimit` gave one. */
@@ -150,6 +133,8 @@ type Source = {
   readonly lineOf: (node: AstNode) => number;
   /** Each `const`'s value; `undefined` where two in the file share the name. */
   readonly constants: ReadonlyMap<string, AstNode | undefined>;
+  /** All that each name is given in the file, whoever declares it. */
+  readonly values: ReadonlyMap<string, readonly AstNode[]>;
   /** Each imported name: the file it comes from, and what it's called there. */
   readonly imports: ReadonlyMap<string, { readonly from: string; readonly name: string }>;
 };
@@ -162,7 +147,8 @@ export class LimitReader {
 
   /** The limits in `text`, the file at `path` under the root, that are too short and don't say why. */
   shortLimits(path: string, text: string, suite: Suite): ShortLimit[] {
-    if (!mayHoldLimit(text, suite)) return [];
+    // All a Playwright test's limits have one of these words. A unit test's may be a bare number.
+    if (suite === "e2e" && !/timeout|toBeLessThan/i.test(text)) return [];
     const source = this.parse(path, text);
     const found: ShortLimit[] = [];
     const check = (at: AstNode, where: string, value: AstNode | undefined, least: number) => {
@@ -241,56 +227,57 @@ export class LimitReader {
       }
       return;
     }
+    const checkOptions = (options: AstNode, where: string, least: number) => {
+      const timeout = property(options, "timeout");
+      if (timeout !== undefined) check(timeout, where, timeout, least);
+    };
     const isHook = HOOKS.has(name) && callee?.type === "Identifier";
     // `it.each(…)` and `it.skipIf(…)` give the test's function, which is called next.
     const isTest = root !== undefined && GROUPS_AND_TESTS.has(root) && args.length > 1;
-    if (isTest || isHook) {
-      for (const arg of args.slice(1)) {
-        if (arg === undefined || /^(?:Arrow)?FunctionExpression$/.test(arg.type)) continue;
-        const options = this.object(source, arg);
-        const value = options === undefined ? arg : property(options, "timeout");
-        // The test itself, given by its name, is a function: no number to read.
-        if (options === undefined && !this.mayBeLimit(source, arg)) continue;
-        if (value !== undefined) check(arg, root ?? name, value, LEAST.test);
-      }
-      return;
+    if (isHook && args.length > 1) check(call, name, args[1], LEAST.test);
+    if (isTest) {
+      // A name, then the test and its limit, or its options and the test.
+      const [, second, third] = args;
+      const options = this.object(source, second);
+      if (options !== undefined) checkOptions(options, root, LEAST.test);
+      else if (args.length > 2) check(call, root, third, LEAST.test);
     }
     if (UNIT_WAIT.test(name)) {
-      for (const arg of args.slice(1)) {
-        const options = this.object(source, arg);
-        const value = options === undefined ? undefined : property(options, "timeout");
-        if (value !== undefined) check(value, name, value, LEAST.unitWait);
-        else if (arg?.type === "NumericLiteral") check(arg, name, arg, LEAST.unitWait);
-      }
+      // Testing Library's `findBy…` takes the query's own options before the wait's.
+      const at = name.startsWith("find") ? 2 : 1;
+      const options = this.object(source, args[at]);
+      if (options !== undefined) checkOptions(options, name, LEAST.unitWait);
+      else if (args.length > at) check(call, name, args[at], LEAST.unitWait);
     }
-  }
-
-  /** Whether `node`, a test's or a hook's argument, could be its limit rather than its function. */
-  private mayBeLimit(source: Source, node: AstNode): boolean {
-    if (node.type === "NumericLiteral" || node.type === "BinaryExpression") return true;
-    if (this.limit(source, node) !== undefined) return true;
-    if (node.type === "CallExpression") return SCALING.has(calledName(node) ?? "");
-    // A constant in capitals is a number whose value can't be followed.
-    return node.type === "Identifier" && /^[A-Z][A-Z0-9_]*$/.test(textOf(node) ?? "");
   }
 
   /** Whether `expect(…)`, before a bound such as `.toBeLessThan`, is given a time taken by a clock. */
   private measuresTime(source: Source, callee: AstNode | undefined): boolean {
     const expected = callee === undefined ? undefined : bare(child(callee, "object"));
     if (expected?.type !== "CallExpression") return false;
-    const elapsed = (node: AstNode | undefined, depth = 0): boolean => {
-      if (node === undefined || depth > 5) return false;
+    const seen = new Set<string>();
+    // A name is a time if anything it's given in the file is: two tests may each have a `took`.
+    const named = (name: string): boolean => {
+      if (seen.has(name)) return false;
+      seen.add(name);
+      return (source.values.get(name) ?? []).some(elapsed);
+    };
+    const elapsed = (node: AstNode | undefined): boolean => {
+      if (node === undefined) return false;
+      // How many there are, whatever they hold.
+      if (node.type === "MemberExpression" && textOf(child(node, "property")) === "length") {
+        return false;
+      }
       // One time over another is how many times longer it took, which a busy computer moves less.
       if (node.type === "BinaryExpression" && node.operator === "/") {
-        if (elapsed(child(node, "right"), depth + 1)) return false;
+        if (elapsed(child(node, "right"))) return false;
       }
       return nodesIn(node).some(
         (each) =>
           (each.type === "CallExpression" &&
             calledName(each) === "now" &&
             /^(?:Date|performance)$/.test(rootName(child(each, "callee")) ?? "")) ||
-          (each.type === "Identifier" &&
-            elapsed(source.constants.get(textOf(each) ?? ""), depth + 1)),
+          (each.type === "Identifier" && named(textOf(each) ?? "")),
       );
     };
     return elapsed(argumentsOf(expected)[0]);
@@ -370,16 +357,25 @@ export class LimitReader {
     const { ast, lineAt } = parsed(text, path.endsWith("x"));
     const nodes = nodesIn(ast);
     const constants = new Map<string, AstNode | undefined>();
+    const values = new Map<string, AstNode[]>();
+    const give = (name: string | undefined, value: AstNode | undefined) => {
+      if (name === undefined || value === undefined) return;
+      values.set(name, [...(values.get(name) ?? []), value]);
+    };
     const imports = new Map<string, { from: string; name: string }>();
     for (const node of nodes) {
       if (node.type === "VariableDeclaration" && Array.isArray(node.declarations)) {
         for (const each of node.declarations) {
           const name = textOf(child(each, "id"));
           if (name === undefined) continue;
+          give(name, child(each, "init"));
           // One that can change, or shares its name with another, can't be followed.
           const known = node.kind === "const" && !constants.has(name);
           constants.set(name, known ? child(each, "init") : undefined);
         }
+      }
+      if (node.type === "AssignmentExpression") {
+        give(textOf(child(node, "left")), child(node, "right"));
       }
       if (node.type === "ImportDeclaration" && Array.isArray(node.specifiers)) {
         const from = textOf(child(node, "source"));
@@ -392,6 +388,6 @@ export class LimitReader {
         }
       }
     }
-    return { path, nodes, lineOf: (node) => lineAt(node.span), constants, imports };
+    return { path, nodes, lineOf: (node) => lineAt(node.span), constants, values, imports };
   }
 }
