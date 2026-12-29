@@ -1136,6 +1136,29 @@ describe("buildSite: checks (X5)", () => {
     expect(text(none, "index.html")).not.toMatch(/<dialog|data-wf-/);
   });
 
+  it("ships a carousel's script and the tabs' only for a component that draws them (#2164)", async () => {
+    const card = testComponent("pricecard0000000", { fields: {}, defaults: {} });
+    const scriptFor = async (html: string) => {
+      const drawings = drawnForBuild({ [ownDrawingKey(card, {})]: { html } });
+      const library = withStoredComponents(siteLibrary, [card], drawings);
+      const site = siteWith([{ type: card.type, props: { id: "one" } }]);
+      const result = await buildSite(site, library, resources);
+      expect(text(result, "index.html")).not.toContain("data-wf-behaviour");
+      const path = [...result.files.keys()].find((each) => each.startsWith("assets/js/"));
+      return path === undefined ? "" : text(result, path);
+    };
+    const slides =
+      '<div data-wf-behaviour="carousel" aria-label="A"><div data-wf-behaviour="slide">One</div></div>';
+    const tabs =
+      '<div data-wf-behaviour="tabs"><div data-wf-behaviour="tab"><p data-wf-behaviour="tab-label">A</p>One</div></div>';
+    const has = (script: string) =>
+      ["[data-wf-carousel]", "[data-wf-tabs]"].map((selector) => script.includes(selector));
+    expect(has(await scriptFor(slides))).toEqual([true, false]);
+    expect(has(await scriptFor(tabs))).toEqual([false, true]);
+    expect(has(await scriptFor(slides + tabs))).toEqual([true, true]);
+    expect(await scriptFor("<p>Hi</p>")).toBe("");
+  });
+
   it("writes no address for a component's empty link, and nothing for its deleted picture (#2163)", async () => {
     const card = testComponent("pricecard0000000", {
       label: "Price card",

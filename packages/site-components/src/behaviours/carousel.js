@@ -8,7 +8,8 @@
 // One with dots has one for each place the buttons stop, to see where it is and go there; its buttons
 // then go from dot to dot. One that fades has every slide in one place, only the current one
 // showing and in reach, and moves on a swipe of its own, as there's no strip to scroll. A link to a
-// slide in it shows that slide.
+// slide in it shows that slide, however often it's followed (same-link.js).
+// Where text runs from right to left, the next slide is on the left: the keys and a swipe follow.
 // One set to play automatically moves on every few seconds, with a button to stop it that comes
 // first (WCAG 2.2.2); it pauses while the pointer or the focus is in it, and never plays when the
 // visitor prefers reduced motion.
@@ -39,7 +40,7 @@
 
   for (const root of document.querySelectorAll("[data-wf-carousel]")) {
     const track = root.querySelector("[data-wf-carousel-track]");
-    const controls = root.querySelector("[data-wf-carousel-controls]");
+    const controls = root.querySelectorAll("[data-wf-carousel-controls]");
     const status = root.querySelector("[data-wf-carousel-status]");
     const dots = root.querySelector("[data-wf-carousel-dots]");
     const fades = root.hasAttribute("data-wf-carousel-fade");
@@ -54,6 +55,8 @@
     /** How far along the strip slide `index` starts: below 0 where text runs from right to left. */
     const along = (/** @type {number} */ index) =>
       (slides[index]?.offsetLeft ?? 0) - (slides[0]?.offsetLeft ?? 0);
+    /** Whether the slides run from right to left, as the text there does: the next is on the left. */
+    const rightToLeft = () => window.getComputedStyle(track).direction === "rtl";
     /** How many slides show at once: one, or several logos. */
     const inView = () => {
       const step = Math.abs(along(1));
@@ -84,8 +87,9 @@
     if (total < 2) {
       continue;
     }
-    if (controls instanceof HTMLElement) {
-      controls.hidden = false;
+    // Its row, and a component's own arrows, which can be over the slides.
+    for (const each of controls) {
+      if (each instanceof HTMLElement) each.hidden = false;
     }
 
     /** How far the strip can scroll. */
@@ -316,7 +320,8 @@
       // Nothing scrolls, so it's no stop for Tab; it can still take the focus from a slide's link.
       track.tabIndex = -1;
       // A swipe on a touch screen (or a drag with a pen), as the lightbox has: left for the next
-      // slide, right for the previous. Up and down stays the page's.
+      // slide, right for the previous, or the other way round from right to left. Up and down
+      // stays the page's.
       /** @type {{ x: number, y: number } | null} */
       let start = null;
       let swiped = false;
@@ -342,7 +347,7 @@
         setTimeout(() => {
           swiped = false;
         }, CLICK);
-        move(across < 0 ? 1 : -1, true);
+        move(across < 0 !== rightToLeft() ? 1 : -1, true);
       });
       track.addEventListener(
         "click",
@@ -368,6 +373,7 @@
         target.scrollIntoView();
       };
       window.addEventListener("hashchange", followHash);
+      window.addEventListener("wf-same-link", followHash);
       followHash();
     }
     root.addEventListener("keydown", (event) => {
@@ -375,7 +381,7 @@
       // With a modifier the keys are the browser's or the system's (Alt+Left goes back).
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      move(event.key === "ArrowLeft" ? -1 : 1, true);
+      move((event.key === "ArrowRight") !== rightToLeft() ? 1 : -1, true);
     });
 
     const interval = Number(root.dataset.interval);

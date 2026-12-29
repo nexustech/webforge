@@ -13,7 +13,12 @@ import {
   sameJson,
   withoutGonePictures,
 } from "@webforge/model";
-import { cleanedDrawing, enlargeClasses, OWN_DRAWING_CLASSES } from "@webforge/site-components";
+import {
+  cleanedDrawing,
+  enlargeClasses,
+  frameClasses,
+  OWN_DRAWING_CLASSES,
+} from "@webforge/site-components";
 import {
   type Catalogue,
   catalogueWith,
@@ -606,6 +611,7 @@ function classesOf(drawing: OwnDrawing): readonly string[] {
             ...OWN_DRAWING_CLASSES,
             ...classesOfHtml(shown.html),
             ...enlargeClasses(shown.html),
+            ...frameClasses(shown.html),
           ]),
         ]
       : [];

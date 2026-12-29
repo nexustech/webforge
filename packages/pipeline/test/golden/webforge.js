@@ -166,7 +166,8 @@
 // One with dots has one for each place the buttons stop, to see where it is and go there; its buttons
 // then go from dot to dot. One that fades has every slide in one place, only the current one
 // showing and in reach, and moves on a swipe of its own, as there's no strip to scroll. A link to a
-// slide in it shows that slide.
+// slide in it shows that slide, however often it's followed (same-link.js).
+// Where text runs from right to left, the next slide is on the left: the keys and a swipe follow.
 // One set to play automatically moves on every few seconds, with a button to stop it that comes
 // first (WCAG 2.2.2); it pauses while the pointer or the focus is in it, and never plays when the
 // visitor prefers reduced motion.
@@ -197,7 +198,7 @@
 
   for (const root of document.querySelectorAll("[data-wf-carousel]")) {
     const track = root.querySelector("[data-wf-carousel-track]");
-    const controls = root.querySelector("[data-wf-carousel-controls]");
+    const controls = root.querySelectorAll("[data-wf-carousel-controls]");
     const status = root.querySelector("[data-wf-carousel-status]");
     const dots = root.querySelector("[data-wf-carousel-dots]");
     const fades = root.hasAttribute("data-wf-carousel-fade");
@@ -212,6 +213,8 @@
     /** How far along the strip slide `index` starts: below 0 where text runs from right to left. */
     const along = (/** @type {number} */ index) =>
       (slides[index]?.offsetLeft ?? 0) - (slides[0]?.offsetLeft ?? 0);
+    /** Whether the slides run from right to left, as the text there does: the next is on the left. */
+    const rightToLeft = () => window.getComputedStyle(track).direction === "rtl";
     /** How many slides show at once: one, or several logos. */
     const inView = () => {
       const step = Math.abs(along(1));
@@ -242,8 +245,9 @@
     if (total < 2) {
       continue;
     }
-    if (controls instanceof HTMLElement) {
-      controls.hidden = false;
+    // Its row, and a component's own arrows, which can be over the slides.
+    for (const each of controls) {
+      if (each instanceof HTMLElement) each.hidden = false;
     }
 
     /** How far the strip can scroll. */
@@ -474,7 +478,8 @@
       // Nothing scrolls, so it's no stop for Tab; it can still take the focus from a slide's link.
       track.tabIndex = -1;
       // A swipe on a touch screen (or a drag with a pen), as the lightbox has: left for the next
-      // slide, right for the previous. Up and down stays the page's.
+      // slide, right for the previous, or the other way round from right to left. Up and down
+      // stays the page's.
       /** @type {{ x: number, y: number } | null} */
       let start = null;
       let swiped = false;
@@ -500,7 +505,7 @@
         setTimeout(() => {
           swiped = false;
         }, CLICK);
-        move(across < 0 ? 1 : -1, true);
+        move(across < 0 !== rightToLeft() ? 1 : -1, true);
       });
       track.addEventListener(
         "click",
@@ -526,6 +531,7 @@
         target.scrollIntoView();
       };
       window.addEventListener("hashchange", followHash);
+      window.addEventListener("wf-same-link", followHash);
       followHash();
     }
     root.addEventListener("keydown", (event) => {
@@ -533,7 +539,7 @@
       // With a modifier the keys are the browser's or the system's (Alt+Left goes back).
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       event.preventDefault();
-      move(event.key === "ArrowLeft" ? -1 : 1, true);
+      move((event.key === "ArrowRight") !== rightToLeft() ? 1 : -1, true);
     });
 
     const interval = Number(root.dataset.interval);
@@ -824,11 +830,13 @@
     dialog.querySelector("[data-wf-lightbox-next]")?.addEventListener("click", () => {
       show(current + 1);
     });
+    /** How many images on the one to the right is: one back where text runs from right to left. */
+    const right = () => (window.getComputedStyle(dialog).direction === "rtl" ? -1 : 1);
     /** Where each key goes from image `from`. */
     /** @type {Readonly<Record<string, (from: number) => number>>} */
     const KEYS = {
-      ArrowLeft: (from) => from - 1,
-      ArrowRight: (from) => from + 1,
+      ArrowLeft: (from) => from - right(),
+      ArrowRight: (from) => from + right(),
       Home: () => 0,
       End: () => total - 1,
     };
@@ -843,7 +851,7 @@
     });
 
     // A swipe on a touch screen (or a drag with a pen): left for the next image, right for the
-    // previous.
+    // previous, or the other way round from right to left.
     let start = Number.NaN;
     dialog.addEventListener("pointerdown", (event) => {
       start = event.pointerType === "mouse" ? Number.NaN : event.clientX;
@@ -851,7 +859,7 @@
     dialog.addEventListener("pointerup", (event) => {
       const distance = event.clientX - start;
       start = Number.NaN;
-      if (Math.abs(distance) >= SWIPE) show(current + (distance < 0 ? 1 : -1));
+      if (Math.abs(distance) >= SWIPE) show(current + (distance < 0 ? right() : -right()));
     });
   };
 
@@ -936,6 +944,23 @@
         details.open = false;
       }
     }
+  });
+})();
+
+// A link to where the page already is (#2984). A browser tells a page when its #anchor changes, but
+// not when the same link is followed again, so what a link shows (a fading Carousel's slide, a tab)
+// would stay hidden once the visitor had moved on from it. This says so: `wf-same-link`, on the
+// window, which those scripts hear as they do a change of #anchor. An event of its own, as a site's
+// own code may listen for the browser's. The click stays the browser's, which scrolls as it does.
+(() => {
+  document.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!(link instanceof HTMLAnchorElement) || event.defaultPrevented) return;
+    // With a modifier, or a target, it opens somewhere else.
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (link.target !== "" && link.target !== "_self") return;
+    // Whole addresses, as the browser writes them: "#menu" and "about.html#menu" are the same.
+    if (link.href === window.location.href) window.dispatchEvent(new Event("wf-same-link"));
   });
 })();
 
@@ -1097,14 +1122,15 @@
 // Tabs (2.11, WCAG 2.1 AA). Without the script every panel shows in turn under its label as a
 // heading. The script follows WAI-ARIA's tabs pattern: a list of tabs made from the panels'
 // labels (copies of the tabs' template button, so they're styled), one panel shown at a time.
-// One tab is in the Tab order; Left and Right move between tabs (round past either end), Home and
-// End to the first and last, and the tab moved to is shown at once. Each panel is labelled by its
+// One tab is in the Tab order; Left and Right move between tabs (round past either end, and the way
+// they point where text runs from right to left), Home and End to the first and last, and the tab
+// moved to is shown at once. Each panel is labelled by its
 // tab, and its own heading is hidden, as the tab says it.
 //
 // What's in a panel not shown can still be reached: a panel not chosen is hidden "until found",
 // so the browser's find-in-page (where it supports it) shows it and its tab is chosen, and a link
 // to something in it (the page opened at #anchor, or a menu link) chooses its tab and scrolls to
-// it.
+// it, however often it's followed (same-link.js).
 (() => {
   /** The page's #anchor, decoded: as it is when it isn't encoded right ("#100%"). */
   const hashId = () => {
@@ -1179,11 +1205,14 @@
       target.scrollIntoView();
     };
     window.addEventListener("hashchange", followHash);
+    window.addEventListener("wf-same-link", followHash);
+    /** How many tabs on the one to the right is: one back where text runs from right to left. */
+    const right = () => (window.getComputedStyle(list).direction === "rtl" ? -1 : 1);
     /** Where each key goes from tab `from`. */
     /** @type {Readonly<Record<string, (from: number) => number>>} */
     const KEYS = {
-      ArrowLeft: (from) => (from - 1 + buttons.length) % buttons.length,
-      ArrowRight: (from) => (from + 1) % buttons.length,
+      ArrowLeft: (from) => (from - right() + buttons.length) % buttons.length,
+      ArrowRight: (from) => (from + right() + buttons.length) % buttons.length,
       Home: () => 0,
       End: () => buttons.length - 1,
     };

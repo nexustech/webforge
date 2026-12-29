@@ -38,7 +38,9 @@ const DESCRIPTOR = {
  */
 export const ownComponent = (render: string, before = "", label: string = DESCRIPTOR.label) => `
 import { useId } from "react";
-import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
+import {
+  Carousel, CarouselButton, defineCustomComponent, Link, Picture, RichText, Slide, Tab, Tabs,
+} from "@webforge/component";
 ${before}
 export default defineCustomComponent({
   ...${JSON.stringify({ ...DESCRIPTOR, label })},

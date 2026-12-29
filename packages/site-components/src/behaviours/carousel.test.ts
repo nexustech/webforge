@@ -205,6 +205,19 @@ describe("the carousel behaviour (2.10)", () => {
     expect(root.dataset.current).toBe("0");
   });
 
+  it("moves the way the arrow keys point where text runs from right to left (#2984)", () => {
+    const { root, window, track } = page();
+    track.style.direction = "rtl";
+    const press = (key: string) =>
+      track.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
+
+    // The next slide is on the left.
+    press("ArrowLeft");
+    expect(root.dataset.current).toBe("1");
+    press("ArrowRight");
+    expect(root.dataset.current).toBe("0");
+  });
+
   it("follows a swipe once the strip comes to rest", () => {
     const { root, track, document, window } = page({}, 3);
     const slides = [...document.querySelectorAll<HTMLElement>(".site-carousel-slide")];
@@ -710,6 +723,20 @@ describe("the carousel behaviour (2.10)", () => {
       expect(shown(track)).toEqual([1]);
     });
 
+    it("shows a link's slide again when the same link is followed again (#2984)", () => {
+      const { track, window, button } = page({ change: "fade" }, 4, false, (strip) => {
+        const third = strip.children[2];
+        if (third !== undefined) third.id = "our-shop";
+      });
+      window.location.hash = "#our-shop";
+      window.dispatchEvent(new window.Event("hashchange"));
+      button("next").click();
+      expect(shown(track)).toEqual([3]);
+
+      window.dispatchEvent(new window.Event("wf-same-link"));
+      expect(shown(track)).toEqual([2]);
+    });
+
     it("isn't taken back to the first slide by its strip's last scroll", () => {
       const { root, track, window, button } = page({ change: "fade" });
 
@@ -770,6 +797,16 @@ describe("the carousel behaviour (2.10)", () => {
         expect(shown(track)).toEqual([1]);
         expect(status()?.textContent).toBe("2 of 3");
         swipe([80, 10]);
+        expect(shown(track)).toEqual([0]);
+      });
+
+      it("goes the other way where text runs from right to left (#2984)", () => {
+        const { track, swipe } = swipeable();
+        track.style.direction = "rtl";
+
+        swipe([80, 10]);
+        expect(shown(track)).toEqual([1]);
+        swipe([-80, 10]);
         expect(shown(track)).toEqual([0]);
       });
 
