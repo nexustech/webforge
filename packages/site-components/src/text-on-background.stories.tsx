@@ -148,6 +148,47 @@ export const ButtonsAndMarks: Story = {
   },
 };
 
+/** The two filled buttons side by side, on `look`. */
+const filledOn = (name: string, look: object, colors: "page" | "inverse"): NodeDoc =>
+  node("Section", `filled-${name}-${colors}`, {
+    colors,
+    padding: "s",
+    ...look,
+    content: [
+      node("Columns", `filled-row-${name}-${colors}`, {
+        columns: (["primary", "secondary"] as const).map((style) => ({
+          type: "Column",
+          props: {
+            id: `on-filled-column-${style}-${name}-${colors}`,
+            content: [
+              node("Button", `filled-${style}-${name}-${colors}`, {
+                label: style === "primary" ? "Filled" : "Second colour",
+                link: { kind: "url", href: "https://example.com/" },
+                style,
+              }),
+            ],
+          },
+        })),
+      }),
+    ],
+  });
+
+/** A filled button has an edge where its colour is the Background's, or close to it (#3015). */
+export const FilledButtons: Story = {
+  args: {
+    nodes: (["page", "inverse"] as const).flatMap((colors) =>
+      Object.entries({
+        page: {},
+        brand: { lookBackground: "primary" },
+        near: { lookBackground: "primary-600" },
+        accent: { lookBackground: "secondary" },
+        neutral: { lookBackground: "neutral" },
+        gradient: { lookGradientDirection: "toRight" },
+      }).map(([name, look]) => filledOn(name, look, colors)),
+    ),
+  },
+};
+
 /** Icons side by side: a new one, one stored in Brand, and new ones on a chip of their own. */
 const icons = (id: string): NodeDoc =>
   node("Columns", `icons-${id}`, {
