@@ -303,22 +303,34 @@ describe.each([
   const { template, images } = folder;
   const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
 
+  /** What the export of `site` says, an `&` as people read it: pages and structured data escape it. */
+  const wordsOf = async (site: SiteDoc) =>
+    [...(await exportOf(site, folder)).files]
+      .filter(([path]) => !path.startsWith("images/"))
+      .map(([path, data]) => `${path}\n${new TextDecoder().decode(data)}`)
+      .join("\n")
+      .replaceAll("&amp;", "&")
+      .replaceAll("\\u0026", "&");
+
+  it(
+    "says each of the sample's words under its own name, so the search below can find them",
+    async () => {
+      const { name } = template.site.settings.general;
+      const text = await wordsOf(siteFromTemplate(template, images, { name, theme }));
+      expect(sample.filter((words) => !text.includes(words))).toEqual([]);
+    },
+    scaledTestTimeout(60_000),
+  );
+
   it.each([
     ["its own address", { address: "14 Mill Lane, Leeds LS1 4AB" }],
     ["no address given", {}],
   ])(
     "exports no trace of the sample's name or town, with %s",
     async (_, given) => {
-      const settings = JSON.stringify(template.site.settings);
-      expect(sample.filter((words) => !settings.includes(words))).toEqual([]);
-
       const business = { businessType: template.category ?? undefined, ...given };
       const site = siteFromTemplate(template, images, { name: "Sam's Fixes", theme, business });
-      const { files } = await exportOf(site, folder);
-      const text = [...files]
-        .filter(([path]) => !path.startsWith("images/"))
-        .map(([path, data]) => `${path}\n${new TextDecoder().decode(data)}`)
-        .join("\n");
+      const text = await wordsOf(site);
       expect(text).toContain("Fixes · ");
       expect(sample.filter((words) => text.includes(words))).toEqual([]);
     },

@@ -461,7 +461,7 @@ describe("every template's sample contact details (#1254)", () => {
       // Café's Hannah and Sam (#1558) and Restaurant's Nell and Tomas (#1557): a made-up person is
       // never published as the business's own.
       if (template.id === "cafe" || template.id === "restaurant") {
-        expect(people, template.id).toHaveLength(2);
+        expect(people, template.id).toEqual(["member-0", "member-1"]);
       }
     }
   });
@@ -478,7 +478,9 @@ describe("every template's placeholders (#1557)", () => {
         business: {},
       });
       const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
-      expect(results.find(({ rule }) => rule === "placeholders")?.findings ?? []).toEqual([]);
+      const placeholders = results.find(({ rule }) => rule === "placeholders");
+      expect(placeholders).toBeDefined();
+      expect(placeholders?.findings).toEqual([]);
     },
   );
 });
