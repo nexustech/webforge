@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { boxOf } from "./exported-site.js";
 import { OWN_COMPONENT_SITE } from "./sites/own-component.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -168,10 +169,10 @@ test.describe("a picture that opens larger (#2164)", () => {
   }) => {
     const own = card(page, "The shop");
     const [larger, plain] = [
-      await linkOf(page, "Our shop").getByRole("img").boundingBox(),
-      await own.locator("img.plain").boundingBox(),
+      await boxOf(linkOf(page, "Our shop").getByRole("img")),
+      await boxOf(own.locator("img.plain")),
     ];
-    expect([larger?.width, larger?.height]).toEqual([plain?.width, plain?.height]);
+    expect([larger.width, larger.height]).toEqual([plain.width, plain.height]);
     await expect(own.locator("a a")).toHaveCount(0);
     await own.locator("a.card").click();
     await expect(page).toHaveURL(/about\.html$/);

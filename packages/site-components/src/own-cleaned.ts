@@ -156,8 +156,9 @@ const ENLARGE_LENGTH = 300;
  */
 function placesOf(def: DrawnFields, props: Readonly<Record<string, unknown>>) {
   const valueIn = valueByPlace(def, props);
-  return (html: string) =>
-    [...html.matchAll(OPENING_TAG)].flatMap(([, tag = "", text = ""]) => {
+  return (html: string) => {
+    if (!html.includes(HOLE_ATTRIBUTE)) return [];
+    return [...html.matchAll(OPENING_TAG)].flatMap(([, tag = "", text = ""]) => {
       if (!Object.hasOwn(HOLE_TAGS, tag) || !text.includes(HOLE_ATTRIBUTE)) return [];
       const attributes = attributesIn(text);
       const name = attributeOf(attributes, HOLE_ATTRIBUTE);
@@ -166,6 +167,7 @@ function placesOf(def: DrawnFields, props: Readonly<Record<string, unknown>>) {
       const enlarges = attributeOf(attributes, BEHAVIOUR_ATTRIBUTE) === "lightbox";
       return [{ kind, value: valueIn(name, kind), enlarges }];
     });
+  };
 }
 
 /**
@@ -209,6 +211,7 @@ export const behavioursIn = (
   def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
 ): readonly OwnBehaviour[] =>
+  html.includes(BEHAVIOUR_ATTRIBUTE) &&
   placesOf(def, props)(html).some(({ enlarges, value }) => enlarges && value !== undefined)
     ? ["lightbox"]
     : [];

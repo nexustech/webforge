@@ -99,10 +99,9 @@ export function fillClasses(
   });
   return [
     ...(hasPicture
-      ? [EMPTY_PICTURE_CLASSES, EMPTY_PICTURE_OWN, ENLARGED_CLASS, ENLARGE_LINK_CLASSES]
-          .join(" ")
-          .split(" ")
-          .concat("size-6", "sr-only")
+      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${ENLARGED_CLASS} ${ENLARGE_LINK_CLASSES} size-6 sr-only`.split(
+          " ",
+        )
       : []),
     ...TEXT_MARK_CLASSES.filter((mark) => texts.some((html) => html.includes(mark))),
     DISABLED_BUTTON,
@@ -120,16 +119,24 @@ const BUTTON_HINT = "mt-2 block text-sm";
 /** The classes that make a link look like one, or answer the pointer: `link`, `hover:underline`. */
 const LINK_LOOK = /^(?:link(?:-.*)?|underline|cursor-pointer|(?:.*:)?(?:group-)?hover:.*)$/;
 
+/** `attributes` greyed by the class `look`, which only the canvas shows. */
+function greyed(attributes: readonly Attribute[], look: string): Attribute[] {
+  const classes = attributeOf(attributes, "class");
+  const others = attributes.filter(([each]) => each !== "class" && each !== "aria-disabled");
+  return [
+    ["class", classes === undefined ? look : `${classes} ${look}`],
+    ...others,
+    ["aria-disabled", "true"],
+  ];
+}
+
 /**
  * The attributes of an `<a>` that goes nowhere: without the look of a link, so what's in it reads
  * as text, or greyed as a button, which only the canvas shows.
  */
 function deadLink(attributes: readonly Attribute[]): Attribute[] {
   const classes = attributeOf(attributes, "class") ?? "";
-  if (isButton(classes)) {
-    const others = attributes.filter(([each]) => each !== "class" && each !== "aria-disabled");
-    return [["class", `${classes} ${DISABLED_BUTTON}`], ...others, ["aria-disabled", "true"]];
-  }
+  if (isButton(classes)) return greyed(attributes, DISABLED_BUTTON);
   return attributes.map(([name, value]) =>
     name === "class" && value !== undefined
       ? [
@@ -158,13 +165,11 @@ const ENLARGE_LINK_CLASSES =
   "outline-none [&:focus-visible_img]:-outline-offset-4 [&:focus-visible_img]:[outline-style:auto]";
 
 /** The attributes of a `<button>` that does nothing (#2164), greyed: only the canvas shows one. */
-function deadButton(attributes: readonly Attribute[]): Attribute[] {
-  const classes = attributeOf(attributes, "class");
-  const look = classes !== undefined && isButton(classes) ? DISABLED_BUTTON : FADED_BUTTON;
-  const others = attributes.filter(([each]) => each !== "class" && each !== "aria-disabled");
-  const all = classes === undefined ? look : `${classes} ${look}`;
-  return [["class", all], ...others, ["aria-disabled", "true"]];
-}
+const deadButton = (attributes: readonly Attribute[]): Attribute[] =>
+  greyed(
+    attributes,
+    isButton(attributeOf(attributes, "class") ?? "") ? DISABLED_BUTTON : FADED_BUTTON,
+  );
 
 /** What a component's empty picture has besides: its hint may be more than the size it's given. */
 const EMPTY_PICTURE_OWN = "overflow-hidden";
