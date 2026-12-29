@@ -154,7 +154,8 @@ const ENLARGE_LENGTH = 300;
 
 /**
  * What gives the value each place in an element's HTML gets, by {@link valueByPlace}: undefined for
- * one that's empty; and whether it's a picture that opens larger. Made once for an element, whatever parts of the HTML are asked about.
+ * one that's empty; and whether it's a picture that opens larger. Made once for an element, whatever
+ * parts of the HTML are asked about.
  */
 function placesOf(def: DrawnFields, props: Readonly<Record<string, unknown>>) {
   const valueIn = valueByPlace(def, props);

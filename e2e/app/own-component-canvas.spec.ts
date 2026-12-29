@@ -299,7 +299,11 @@ fixture.describe("What a component has only a place for", () => {
       await expect(right.getByLabel("Title")).toHaveValue("First");
       await expect(canvas.getByRole("dialog")).toHaveCount(0);
       await expect(picture).toBeVisible();
-      await clickOnCanvas(card("Second").getByText("Order now"));
+      // By the mouse: `clickOnCanvas` waits for what it clicks to be enabled.
+      const other = card("Second").getByText("Order now");
+      await other.scrollIntoViewIfNeeded();
+      const box = await boxOf(other, "the greyed button");
+      await again.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await expect(right.getByLabel("Title")).toHaveValue("Second");
 
       // A change to another of its fields draws it again, with its picture still in its place.
