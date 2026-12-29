@@ -99,7 +99,10 @@ export function fillClasses(
   });
   return [
     ...(hasPicture
-      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${ENLARGED_CLASS} size-6 sr-only`.split(" ")
+      ? [EMPTY_PICTURE_CLASSES, EMPTY_PICTURE_OWN, ENLARGED_CLASS, ENLARGE_LINK_CLASSES]
+          .join(" ")
+          .split(" ")
+          .concat("size-6", "sr-only")
       : []),
     ...TEXT_MARK_CLASSES.filter((mark) => texts.some((html) => html.includes(mark))),
     DISABLED_BUTTON,
@@ -145,6 +148,14 @@ function deadLink(attributes: readonly Attribute[]): Attribute[] {
  * be without it.
  */
 const ENLARGED_CLASS = "contents";
+
+/**
+ * The link round that picture shows the keyboard's focus on the picture itself, inside its edge: a
+ * component can place it apart from its link (`absolute`), or in a box that cuts off what's outside.
+ * The browser's own ring, which reads on any picture.
+ */
+const ENLARGE_LINK_CLASSES =
+  "outline-none [&:focus-visible_img]:-outline-offset-4 [&:focus-visible_img]:[outline-style:auto]";
 
 /** The attributes of a `<button>` that does nothing (#2164), greyed: only the canvas shows one. */
 function deadButton(attributes: readonly Attribute[]): Attribute[] {
@@ -285,7 +296,12 @@ export function fillHoles(
     // As an Image that opens larger: the page gets one lightbox for them all.
     return renderToStaticMarkup(
       <span className={ENLARGED_CLASS} {...{ [ENLARGE_ATTRIBUTE]: "" }}>
-        <EnlargeLink href={picture.image.src} name={picture.alt.trim()} siteText={context.siteText}>
+        <EnlargeLink
+          href={picture.image.src}
+          name={picture.alt.trim()}
+          siteText={context.siteText}
+          className={ENLARGE_LINK_CLASSES}
+        >
           {drawn}
         </EnlargeLink>
       </span>,

@@ -142,7 +142,13 @@ test.describe("a picture that opens larger (#2164)", () => {
       const link = linkOf(page, alt);
       if (open === "click") await link.click();
       else {
+        // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes links by.
+        await page.keyboard.press("Tab");
         await link.focus();
+        // On the picture, inside its edge: this one is placed apart from its link, in a box that clips.
+        const ring = link.getByRole("img");
+        await expect(ring).toHaveCSS("outline-style", "auto");
+        await expect(ring).toHaveCSS("outline-offset", /^-/);
         await page.keyboard.press("Enter");
       }
       await expect(dialog).toBeVisible();
@@ -186,7 +192,7 @@ test.describe("a picture that opens larger (#2164)", () => {
     test.use({ javaScriptEnabled: false });
 
     test("is a link to its file", async ({ page }) => {
-      await linkOf(page, "Rosa").click();
+      await linkOf(page, "Rosa").getByRole("img").click();
       await expect(page).toHaveURL(/^file:.*\/portrait[^/]*\.(?:png|jpe?g)$/);
     });
   });

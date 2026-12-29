@@ -128,11 +128,17 @@ const SHORT = {
   },
 };
 
+const LARGER_PICTURE = '<img data-wf-field="photo" data-wf-behaviour="lightbox" sizes="50vw"';
+
 /** What a card titled `title` drew with a picture that opens larger, and what mustn't work (#2164). */
 const largerDrawing = (title: string) => ({
   html: `<div class="p-4">
     <h2>${title}</h2>
-    <figure class="flex flex-col"><img data-wf-field="photo" data-wf-behaviour="lightbox" class="h-40 w-full object-cover" sizes="50vw"><figcaption>${title}, in 1998</figcaption></figure>
+    <figure class="flex flex-col">${
+      title === "The baker"
+        ? `<div class="relative h-40 overflow-hidden">${LARGER_PICTURE} class="absolute inset-0 h-full w-full object-cover"></div>`
+        : `${LARGER_PICTURE} class="h-40 w-full object-cover">`
+    }<figcaption>${title}, in 1998</figcaption></figure>
     <a data-wf-field="more" class="card"><img data-wf-field="photo" data-wf-behaviour="lightbox" class="h-12 w-12"></a>
     <img data-wf-field="photo" class="plain h-40 w-full object-cover" sizes="50vw">
     <button type="submit" class="btn" onclick="document.title='run'">Order now</button>
