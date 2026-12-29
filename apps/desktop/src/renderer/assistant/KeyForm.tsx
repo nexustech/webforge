@@ -5,7 +5,8 @@ import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import { useOpeningState } from "../shell/command-dialog.js";
 import { useRunning } from "../use-running.js";
 import { createLatestPress } from "./latest-press.js";
-import { type SignInStatus, signInKey } from "./sign-in-words.js";
+import { SignInOutcome } from "./SignInOutcome.js";
+import type { SignInStatus } from "./sign-in-words.js";
 
 /** Props of {@link KeyForm}. */
 export type KeyFormProps = {
@@ -79,11 +80,7 @@ export function KeyForm({ opened, label, api }: KeyFormProps) {
           </RoomFor>
         </Button>
       </form>
-      {said === undefined ? null : (
-        <p role="status" className="m-0 text-xs">
-          {t(said === "failed" ? "assistant.provider.saveKey.failed" : signInKey(said))}
-        </p>
-      )}
+      <SignInOutcome said={said} failed={t("assistant.provider.saveKey.failed")} />
     </>
   );
 }

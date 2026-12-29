@@ -252,6 +252,10 @@ function OpenPanel(
       if (taken) setText((now) => (now === sent ? "" : now));
     });
   };
+  // A message waits, and something couldn't be done: at 960 × 600 the panel has room for both only
+  // with a line less for the box (#3085).
+  const crowded =
+    waiting !== undefined && (stopFailed || newFailed || siteUnkept || answerFailed !== undefined);
   return (
     // Sized by its slot, so the box's limit can be a third of its height (#2648): every place the
     // panel is drawn gives it a definite height (the panel tabs' content, a story's panel).
@@ -460,7 +464,7 @@ function OpenPanel(
       {waiting === undefined ? null : (
         <section
           aria-label={t("assistant.waiting.label")}
-          className="mx-2 mt-2 flex min-h-0 flex-col gap-1 rounded-md border border-border bg-muted p-2 text-sm"
+          className="mx-2 mt-2 flex min-h-0 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-muted p-2 text-sm"
         >
           <p className="m-0 text-xs font-semibold text-muted-foreground">
             {t(
@@ -502,7 +506,7 @@ function OpenPanel(
           // inside itself. While a message waits it keeps to its three lines (its minimum height
           // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow.
           grow
-          rows={3}
+          rows={crowded ? 2 : 3}
           className={waiting === undefined ? "max-h-[33cqh]" : "max-h-0"}
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {

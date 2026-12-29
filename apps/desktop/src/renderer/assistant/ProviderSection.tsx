@@ -5,7 +5,8 @@ import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.j
 import { useOpeningState } from "../shell/command-dialog.js";
 import { KeyForm } from "./KeyForm.js";
 import { createLatestPress } from "./latest-press.js";
-import { type SignInStatus, signInKey } from "./sign-in-words.js";
+import { SignInOutcome } from "./SignInOutcome.js";
+import type { SignInStatus } from "./sign-in-words.js";
 import { useStatusCall } from "./use-status-call.js";
 
 /** The providers the person can choose (ADR 0026 §2). */
@@ -270,11 +271,7 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
           api={api}
         />
       ) : null}
-      {said === undefined ? null : (
-        <p role="status" className="m-0 text-xs">
-          {t(signInKey(said))}
-        </p>
-      )}
+      <SignInOutcome said={said} />
     </section>
   );
 }

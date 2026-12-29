@@ -268,8 +268,7 @@ export const SignedOut: Story = {
 };
 
 /** On, not signed in, with `more` of the stand-in's options. */
-const signedOut = (more: FakeAssistantOptions): Pick<Story, "tags" | "render"> => ({
-  tags: ["short-window"],
+const signedOut = (more: FakeAssistantOptions): Pick<Story, "render"> => ({
   render: () => (
     <AssistantSettingsDialog
       opened={OPENING}
@@ -284,6 +283,8 @@ const signedOut = (more: FakeAssistantOptions): Pick<Story, "tags" | "render"> =
 
 /** Signing in couldn't be cancelled (#3085): said under Cancel, which stays to press again. */
 export const CancelSignInFailed: Story = {
+  // Written out here: Storybook reads tags from the file, not from what a helper gives.
+  tags: ["short-window"],
   ...signedOut({ signInWaits: true, fails: ["cancelSignIn"] }),
   play: async () => {
     const { dialog, top } = await openedDialog();
@@ -295,6 +296,7 @@ export const CancelSignInFailed: Story = {
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't cancel signing in/);
     expect(cancel).toBeVisible();
     expect(dialog.getBoundingClientRect().top).toBe(top);
+    await scrollToTop(cancel);
   },
 };
 

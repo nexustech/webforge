@@ -433,7 +433,8 @@ export const MessageLongWhileOneWaits: Story = {
 
 /**
  * Stop fails while a brief waits to send, at 960 × 600 (#3085): its line comes in above the waiting
- * message, which gives way, so the panel still doesn't scroll and Stop stays in view.
+ * message, and the box gives it a line, so the panel still doesn't scroll, the waiting
+ * message keeps its buttons inside it, and Stop stays in view.
  */
 export const StopFailedWhileOneWaits: Story = {
   ...story({ delayMs: 1_000_000, fails: ["stop"] }, undefined, {}, SMALLEST + FRAME),
@@ -444,10 +445,11 @@ export const StopFailedWhileOneWaits: Story = {
     const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
     await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
     await userEvent.click(sendAfter);
-    await canvas.findByRole("region", { name: "Message waiting to send" });
+    const waiting = await canvas.findByRole("region", { name: "Message waiting to send" });
     const stop = canvas.getByRole("button", { name: "Stop" });
     await userEvent.click(stop);
     await canvas.findByRole("alert");
+    await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
     await expect(stop.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       panel.getBoundingClientRect().bottom,

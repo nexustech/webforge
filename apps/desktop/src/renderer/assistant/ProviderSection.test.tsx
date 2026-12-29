@@ -363,7 +363,8 @@ describe("a sign-in step main couldn't take, or takes a while over (#3085)", () 
     await waitFor(() => expect(screen.getByRole("alert")).not.toBe(said));
 
     await act(async () => start.resolve({ status: "timed-out" }));
-    expect(screen.queryByRole("alert")).toBeNull();
+    // Only how the sign-in ended is said now.
+    expect(screen.getByRole("alert").textContent).toBe("Signing in took too long. Try again.");
     // Nor for the next sign-in.
     api.signIn.mockReturnValueOnce(new Promise(() => undefined));
     await user.click(screen.getByRole("button", { name: "Sign In with OpenRouter…" }));
@@ -395,7 +396,7 @@ describe("a sign-in step main couldn't take, or takes a while over (#3085)", () 
     await user.click(screen.getByRole("button", { name: "Sign In with a Code…" }));
     // The code's own answer, late: this sign-in is still waiting for its code.
     await act(async () => finish.resolve({ status: "refused" }));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: "Sign In" })).toBeDefined();
   });
 });
@@ -426,7 +427,7 @@ describe("a key being saved (#3085)", () => {
     expect(api.setKey).toHaveBeenCalledOnce();
 
     await act(async () => save.reject(new Error("IPC failed")));
-    expect(screen.getByRole("status").textContent).toMatch(/couldn't save the key\. Try again\./);
+    expect(screen.getByRole("alert").textContent).toMatch(/couldn't save the key\. Try again\./);
     expect(keyField().value).toBe("sample-key");
     expect(screen.getByRole("button", { name: "Save Key" }).getAttribute("aria-disabled")).not.toBe(
       "true",
