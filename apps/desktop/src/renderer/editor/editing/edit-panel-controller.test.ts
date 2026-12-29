@@ -1,4 +1,4 @@
-import type { PageDoc } from "@webforge/model";
+import { copiedNodeId, type PageDoc, SHARED_COPY_TYPE } from "@webforge/model";
 import { teamComponent, testComponent, testNode, testSite } from "@webforge/model/testing";
 import {
   ICON_NAMES,
@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { createEditorSession, currentPage } from "../editor-session.js";
+import { saveAsSharedSection } from "../shared-sections.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import { specOf } from "./edit-panel-fields.js";
 
@@ -284,6 +285,27 @@ describe("createEditPanelController (#667)", () => {
       expect(props("heading-1")?.lookGradientFrom).toBe("primary");
       expect(props("heading-1")).not.toHaveProperty("lookGradientTo");
     });
+  });
+});
+
+describe("the answer of a question (#3043)", () => {
+  it("is edited in one step a visit, named as the canvas names it", () => {
+    const { controller, labels, props } = setup("q1");
+    controller.change("answer", "<p>Not</p>");
+    controller.change("answer", "<p>Not yet</p>");
+    expect(props("q1")?.answer).toBe("<p>Not yet</p>");
+    expect(labels()).toEqual(["Edited Question answer"]);
+  });
+
+  it("is edited in its shared section, from a copy of it", () => {
+    const { session, controller, labels } = setup("faq");
+    saveAsSharedSection(session, "Questions");
+    const copy = currentPage(session)?.doc.content.find((node) => node.type === SHARED_COPY_TYPE);
+    session.select(copiedNodeId(copy?.props.id ?? "", "q1"));
+    controller.change("answer", "<p>Not yet</p>");
+    const [shared] = Object.values(session.history.document.getState().sharedSections);
+    expect(shared?.section.props.items).toMatchObject([{ props: { answer: "<p>Not yet</p>" } }]);
+    expect(labels().at(-1)).toBe("Edited shared section “Questions”");
   });
 });
 

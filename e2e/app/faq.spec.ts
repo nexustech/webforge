@@ -1,12 +1,16 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
+import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { below, boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
-import { sizeWindow } from "./fits.js";
+import { narrowestColumn, openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
+import { exportFromEditor, readSite, stubFileDialogs } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
 
 // An FAQ on the canvas, where each question is inside Puck's wrapper: which question starts open
@@ -255,5 +259,256 @@ test.describe(() => {
     await setting("Layout").selectOption("open");
     await expect(setting("Icon")).toHaveCount(0);
     await expect(setting("Question open at first")).toHaveCount(0);
+  });
+});
+
+// A closed answer can't be opened with the mouse on the canvas, so the Edit panel has it (#3043).
+
+/** The FAQ's and the Accordion's items: how each is found, and what the Edit panel calls its text. */
+const FOLDED = [
+  { item: ".site-faq-item", field: "Answer", title: "Question", step: "Edited Question answer" },
+  {
+    item: ".site-accordion-item",
+    field: "Text",
+    title: "Title",
+    step: "Edited Accordion item text",
+  },
+] as const;
+
+/** Clicks the title of `item`: on its words, or beside them. */
+async function clickTitle(item: Locator, where: "on" | "beside"): Promise<void> {
+  const summary = item.locator("summary");
+  await summary.scrollIntoViewIfNeeded();
+  const box = await boxOf(summary, "the title");
+  // Short of the arrow at its end.
+  const x = where === "on" ? 40 : box.width - 60;
+  await clickOnCanvas(summary, { position: { x, y: box.height / 2 } });
+}
+
+const field = (name: string) => panel().getByRole("textbox", { name, exact: true });
+
+/** Types `words` at the end of the text in the panel's field `name`, clicked first. */
+async function typeInField(name: string, words: string): Promise<void> {
+  await field(name).click();
+  await placeCaret(field(name), "end");
+  await page.keyboard.type(words);
+}
+
+test.describe(() => {
+  test.use({
+    siteFile: {
+      name: "Folded",
+      build: (doc) => {
+        const home = doc.pages[doc.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content = [
+          testNode("Faq", "faq", {
+            title: "Questions",
+            openFirst: "first",
+            items: QUESTIONS.map((question, index) =>
+              testNode("FaqItem", `q${index}`, { question, answer: "<p>Ask us.</p>" }),
+            ),
+          }),
+          testNode("Section", "section", {
+            content: [
+              testNode("Accordion", "accordion", {
+                oneOpen: true,
+                openFirst: "first",
+                items: ["Allergies", "Delivery", "Payment"].map((title, index) =>
+                  testNode("AccordionItem", `a${index}`, { title, text: "<p>Ask us.</p>" }),
+                ),
+              }),
+            ],
+          }),
+        ];
+      },
+    },
+  });
+
+  test("changes a closed answer with the mouse and the Edit panel, and exports it", async ({
+    app,
+    folder,
+  }) => {
+    test.slow();
+    await editor(page).left.getByRole("tab", { name: "Undo History", exact: true }).click();
+    for (const { item, field: name, title, step } of FOLDED) {
+      const list = canvas().locator(item);
+      const second = list.nth(1);
+      const start = await openIn(list);
+      expect(start.map((each) => each.endsWith(" open"))).toEqual([true, false, false]);
+
+      // On its words and beside them: the field shows, straight under its title, with no scrolling.
+      for (const where of ["on", "beside"] as const) {
+        await clickTitle(list.nth(2), where);
+        await clickTitle(second, where);
+        await expect(field(name)).toHaveText("Ask us.");
+        await expect(field(name)).toBeInViewport({ ratio: 1 });
+        const above = await boxOf(panel().getByLabel(title, { exact: true }), title);
+        expect((await boxOf(field(name), name)).y).toBeGreaterThan(above.y);
+        expect(await openIn(list)).toEqual(start);
+      }
+
+      await typeInField(name, " Any day");
+      await page.keyboard.press("ControlOrMeta+a");
+      await panel().getByRole("button", { name: "Bold" }).click();
+      await panel().getByRole("button", { name: "Link…", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Link" });
+      await dialog.getByRole("radio", { name: "Web address" }).click();
+      await dialog.getByRole("textbox", { name: "Web address" }).fill("example.com");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      const linked = second.getByRole("link", { name: "Ask us. Any day", includeHidden: true });
+      await expect(linked).toHaveAttribute("href", "https://example.com");
+      await expect(second.locator("strong")).toHaveText("Ask us. Any day");
+      expect(await openIn(list)).toEqual(start);
+
+      // One step for all of it.
+      await expect(editor(page).undoSteps.first()).toHaveText(step);
+      await field(name).click();
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(field(name)).toHaveText("Ask us.");
+      await expect(second.locator(RICH_TEXT)).toHaveText("Ask us.");
+      await expect(linked).toHaveCount(0);
+      await page.keyboard.press("ControlOrMeta+Shift+z");
+      await expect(field(name)).toHaveText("Ask us. Any day");
+      expect(await openIn(list)).toEqual(start);
+    }
+
+    const exported = join(folder, "exported");
+    await stubFileDialogs(app, exported);
+    await exportFromEditor(page, 30_000);
+    const html = readFileSync(join(exported, "index.html"), "utf8");
+    expect(
+      html.match(/<a [^>]*href="https:\/\/example\.com"[^>]*>\s*<strong>\s*Ask us\. Any day/g),
+    ).toHaveLength(2);
+  });
+
+  test("keeps the canvas and the field in step, and an item opened by hand open", async () => {
+    test.slow();
+    await editor(page).left.getByRole("tab", { name: "Undo History", exact: true }).click();
+    for (const { item, field: name, step } of FOLDED) {
+      const list = canvas().locator(item);
+      const onCanvas = list.nth(1).locator(RICH_TEXT);
+      await clickTitle(list.nth(1), "beside");
+      await expect(field(name)).toHaveText("Ask us.");
+      await list.nth(1).locator("summary").focus();
+      await page.keyboard.press("Space");
+      const opened = await openIn(list);
+      expect(opened[1]).toMatch(/ open$/);
+      // One open at a time closes the Accordion's first; the FAQ's stays.
+      expect(opened[0]?.endsWith(" open")).toBe(name === "Answer");
+
+      await list.nth(1).getByText("Ask us.").click();
+      await onCanvas.click();
+      await expect(onCanvas).toBeFocused();
+      await placeCaret(onCanvas, "end");
+      await page.keyboard.type(" One.");
+      // Straight on into the field: the canvas's last letters come too.
+      await typeInField(name, " Two.");
+      await expect(onCanvas).toHaveText("Ask us. One. Two.");
+      await expect(field(name)).toHaveText("Ask us. One. Two.");
+      await expect(field(name)).toBeFocused();
+      expect(await openIn(list)).toEqual(opened);
+
+      await onCanvas.getByText("Ask us.").click();
+      await onCanvas.click();
+      await expect(onCanvas).toBeFocused();
+      await placeCaret(onCanvas, "end");
+      await page.keyboard.type(" Three.");
+      await expect(field(name)).toHaveText("Ask us. One. Two. Three.");
+      await expect(onCanvas).toBeFocused();
+      expect(await openIn(list)).toEqual(opened);
+      const steps = await editor(page).undoSteps.allTextContents();
+      expect(steps.filter((each) => each === step)).toHaveLength(3);
+    }
+  });
+
+  test("shows Find and Replace's words in the field as they change", async () => {
+    await clickTitle(items().nth(1), "beside");
+    await expect(field("Answer")).toHaveText("Ask us.");
+    await page.keyboard.press("ControlOrMeta+F");
+    const { drawer } = editor(page);
+    await drawer.getByRole("searchbox", { name: "Find" }).fill("Ask us");
+    await drawer.getByRole("textbox", { name: "Replace with" }).fill("Ring us");
+    await drawer.getByRole("button", { name: "Replace All" }).click();
+    await expect(field("Answer")).toHaveText("Ring us.");
+    await typeInField("Answer", " Today.");
+    await expect(items().nth(1).locator(RICH_TEXT)).toHaveText("Ring us. Today.");
+  });
+
+  test("has the field for a question that's new, not published or hidden while editing", async () => {
+    await selectFaq();
+    await panel().getByRole("button", { name: "Add Question" }).click();
+    await expect(items()).toHaveCount(4);
+    await clickTitle(items().nth(3), "beside");
+    await typeInField("Answer", " New.");
+    await expect(items().nth(3).locator(RICH_TEXT)).toContainText("New.");
+
+    // Layers names each "Question": the first of them.
+    await dontPublish(page, "Question");
+    await clickTitle(items().first(), "beside");
+    await typeInField("Answer", " Later.");
+    await expect(items().first().locator(RICH_TEXT)).toHaveText("Ask us. Later.");
+
+    const tree = editor(page).left.getByRole("tree", { name: "Layers" });
+    await tree
+      .getByRole("button", { name: "Not published. Choose whether Question shows…" })
+      .click();
+    await page.getByRole("menuitemradio", { name: "Hide While Editing" }).click();
+    await expect(items()).toHaveCount(3);
+    await typeInField("Answer", " Hidden.");
+    await expect
+      .poll(async () => JSON.stringify(await readSite(page)))
+      .toContain("Ask us. Later. Hidden.");
+  });
+
+  test("fits a question and an Accordion item in the Edit panel at its narrowest", async ({
+    app,
+  }) => {
+    test.slow();
+    // As it first opens in the smallest window, the whole field shows with nothing scrolled.
+    await sizeWindow(app, page, { width: 960, height: 600 });
+    for (const { item, field: name } of FOLDED) {
+      await clickTitle(canvas().locator(item).nth(1), "beside");
+      await expect(field(name), name).toBeInViewport({ ratio: 1 });
+    }
+    for (const [width, height] of [
+      [960, 600],
+      [1366, 768],
+    ] as const) {
+      for (const zoom of [1, 1.25, 1.5]) {
+        await sizeWindow(app, page, { width, height, zoom });
+        await openBothColumns(page);
+        await narrowestColumn(page, "right");
+        for (const { item, field: name } of FOLDED) {
+          const at = `${name}, ${width} × ${height}, text at ${zoom * 100}%`;
+          await clickTitle(canvas().locator(item).nth(1), "beside");
+          await expect(field(name), at).toBeVisible();
+          expect(await scrollingSideways(panel()), at).toEqual([]);
+        }
+      }
+    }
+  });
+});
+
+test.describe(() => {
+  // As long as the canvas lets one get: over the most the field takes.
+  const LONG = "Bread and cakes. ".repeat(1200);
+  test.use({
+    siteFile: siteOf(
+      "Long",
+      testNode("Faq", "faq", {
+        items: [testNode("FaqItem", "q1", { question: "Parking?", answer: `<p>${LONG}Rolls</p>` })],
+      }),
+    ),
+  });
+
+  test("shortens an answer longer than the field takes, a letter at a time", async () => {
+    await clickTitle(items().first(), "beside");
+    await field("Answer").click();
+    await placeCaret(field("Answer"), "end");
+    for (const end of ["Roll", "Rol", "Ro"]) {
+      await page.keyboard.press("Backspace");
+      await expect(items().first().locator(RICH_TEXT)).toHaveText(new RegExp(`cakes\\. ${end}$`));
+    }
   });
 });

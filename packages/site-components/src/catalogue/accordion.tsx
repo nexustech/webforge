@@ -113,6 +113,7 @@ const accordionItem = defineComponent({
   // Its box, as `Disclosure` fills it: what its text is measured on (#3026).
   ownSurface: [{ draws: { box: "base-100" } }],
   asksIfFirst: true,
+  foldedField: "text",
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
