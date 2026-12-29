@@ -22,8 +22,8 @@ const GOOD = new Set([
   "signed-in",
 ]);
 
-/** Work that can take long (UI rules §8.1): what a person can press to stop it, or why nothing. */
-export type LongWork = { readonly stoppedBy: string } | { readonly noStop: string };
+/** Work that can take long (UI rules §8.1): the button that stops it, or why there's none. */
+export type LongWork = { readonly stoppedBy: () => HTMLElement } | { readonly noStop: string };
 
 /** One place a call is made from, for the judge to make go wrong. */
 export type CallEntry = {
@@ -102,6 +102,9 @@ function named(found: readonly HTMLElement[], name: string, last = false): HTMLE
 /** The button named `name`, in any dialog; `last`, the last of several. */
 export const button = (name: string, last = false) => named(all("button"), name, last);
 
+/** The button named `name` in a notice, not one of the same name in the dialog behind it. */
+export const noticeButton = (name: string) => named(all("[data-sonner-toast] button"), name);
+
 /** The link or button whose words are `name`. */
 export const link = (name: string) => named(all("a, button"), name);
 
@@ -122,6 +125,15 @@ export const click = async (element: HTMLElement) => {
 
 const isOff = (element: Element) =>
   element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true";
+
+/** Whether the control `find` finds is there, and working. */
+const isThere = (find: () => HTMLElement) => {
+  try {
+    return !isOff(find());
+  } catch {
+    return false;
+  }
+};
 
 /** What is read out, or shown to be read at once. */
 const SPOKEN =
@@ -219,7 +231,7 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
       if (fault.meanwhile === "wait") {
         await settle(9000);
         const { long } = entry;
-        if (long !== undefined && "stoppedBy" in long) stoppable = working().has(long.stoppedBy);
+        if (long !== undefined && "stoppedBy" in long) stoppable = isThere(long.stoppedBy);
       }
       if (fault.meanwhile === "press") await go();
       if (fault.meanwhile === "type" && entry.typedMeanwhile !== undefined) {

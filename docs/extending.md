@@ -344,7 +344,7 @@ An entry says how to draw the place, what the person does first, and which contr
 - `before` opens the picker, with `click`, so the picker's own button counts as a way to go on;
 - `press` finds _Add a New Image…_;
 - `meanwhileSent` sends the progress main sends once the files are chosen, as until then the system's own dialog is what shows;
-- `long: { stoppedBy: "Cancel" }` says what stops it, or `noStop` says why nothing does.
+- `long` says which button stops it, `stoppedBy: () => noticeButton("Cancel")`: the notice's, not the picker's own Cancel. `noStop` says why nothing does.
 
 What the judge finds that is right all the same goes in `excused`, by when it was found, with the reason (_It sets the same limit again, which changes nothing_). An excuse for nothing fails.
 

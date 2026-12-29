@@ -95,7 +95,7 @@ const formWith = (wrong?: Wrong, more: Partial<CallEntry> = {}): CallEntry => ({
   before: () => type("Note", "Buy flour"),
   press: () => button("Save"),
   typedMeanwhile: { field: "Note", text: "Buy flour and eggs" },
-  long: { stoppedBy: "Cancel" },
+  long: { stoppedBy: () => button("Cancel") },
   ...more,
 });
 

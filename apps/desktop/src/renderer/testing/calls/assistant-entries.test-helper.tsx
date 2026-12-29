@@ -135,7 +135,7 @@ export const assistantEntries = {
       // Answered at once: the judge holds it, and says when it's still waiting.
       draw: settings({ status: { provider: { kind: "openrouter", signedIn: false } } }),
       press: () => button("Sign In with OpenRouter…"),
-      long: { stoppedBy: "Cancel" },
+      long: { stoppedBy: () => button("Cancel") },
     },
   ],
   finishSignIn: [
@@ -147,7 +147,7 @@ export const assistantEntries = {
         await type("The code OpenRouter shows", "sample-code");
       },
       press: () => button("Sign In"),
-      long: { stoppedBy: "Cancel" },
+      long: { stoppedBy: () => button("Cancel") },
     },
   ],
   cancelSignIn: [
@@ -228,7 +228,7 @@ export const assistantEntries = {
       name: "Rewrite, from the toolbar",
       draw: rewriting(),
       press: () => button("Rewrite"),
-      long: { stoppedBy: "Cancel" },
+      long: { stoppedBy: () => button("Cancel") },
       excused: { "pressed twice": "The first is cancelled, and only the second's text shows" },
     },
   ],
