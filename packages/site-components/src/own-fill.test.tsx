@@ -250,6 +250,8 @@ describe("a component's own <button> (#2164)", () => {
     // With more in the link, it isn't the link that's a button.
     for (const more of [
       alone.replace("</a>", "More</a>"),
+      alone.replace("</a>", '<svg viewBox="0 0 1 1"></svg></a>'),
+      alone.replace("<button", '<svg viewBox="0 0 1 1"></svg><button'),
       alone.replace(' class="btn"', ""),
       alone.replace("btn", "font-bold"),
     ]) {

@@ -361,7 +361,9 @@ export declare function Picture(props: {
 /**
  * An `<a>` to where a `link` field goes: `<Link value={button} className="btn btn-primary">{label}</Link>`.
  * While it's empty, a button (one with the class `btn`, or with nothing in it but one that has) isn't
- * on the website, and the editor shows it greyed. What's in any other still shows, without the look of a link (`link`, `underline`, `hover:…`).
+ * on the website, and the editor shows it greyed. What's in any other still shows, without the look
+ * of a link (`link`, `underline`, `hover:…`): a card's words with those of a button in it, and a
+ * button with an icon beside it, not in it.
  * Leave out what's round a button too, with `{button && <p><Link value={button}>{label}</Link></p>}`.
  * Never put one link in another.
  */
