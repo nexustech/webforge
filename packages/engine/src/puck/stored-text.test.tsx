@@ -48,6 +48,11 @@ const TEXTS: Readonly<Record<string, readonly [stored: string, read: string]>> =
     "<ul><li>Rye\nloaf<ul><li>Dark\n</li></ul></li></ul>",
     "<ul><li><p>Rye loaf</p><ul><li><p>Dark</p></li></ul></li></ul>",
   ],
+  afterBlock: ["<ul><li><p>Rye</p>\nloaf</li></ul>", "<ul><li><p>Rye</p><p>loaf</p></li></ul>"],
+  spacesBetweenBlocks: [
+    "<ul> <li>Rye</li> <li>Oat</li> </ul> <p>Fresh</p>",
+    "<ul><li><p>Rye</p></li><li><p>Oat</p></li></ul><p>Fresh</p>",
+  ],
   noParagraph: ["Fish &amp;\nchips", "<p>Fish &amp; chips</p>"],
   empty: ["", "<p></p>"],
   blank: ["<p>\n</p>", "<p></p>"],

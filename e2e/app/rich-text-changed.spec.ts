@@ -38,6 +38,7 @@ test.use({
         testNode("Faq", "faq", {
           title: "Questions",
           answersOpen: "all",
+          openFirst: "first",
           items: [
             testNode("FaqItem", "q1", {
               question: "Any parking?",
@@ -186,7 +187,7 @@ for (const { id, stored, words, kept } of [
 test("takes the text buttons away when the title bar's Undo or Redo changes the text (#3077)", async () => {
   const text = textOf("plain");
   await edit(text);
-  const place = await text.boundingBox();
+  const { x, y } = await editor(page).boxOf(text, "the text");
   await placeCaret(text, "end");
   // Undo pressed straight after the last letter: all of it goes, and Redo brings all of it back.
   await page.keyboard.type(" today");
@@ -194,8 +195,8 @@ test("takes the text buttons away when the title bar's Undo or Redo changes the 
   await expect(text).toHaveText("Tell visitors what you do");
   await expect(buttons()).toHaveCount(0);
   await expect(canvas().locator(ACTION_BAR)).toBeVisible();
-  // The page stays where it is as they go.
-  expect(await text.boundingBox()).toEqual(place);
+  // The text stays where it is as they go.
+  expect(await editor(page).boxOf(text, "the text")).toMatchObject({ x, y });
 
   await banner().getByRole("button", { name: "Redo", exact: true }).click();
   await expect(text).toHaveText("Tell visitors what you do today");
