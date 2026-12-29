@@ -2,7 +2,7 @@ import type { SiteText } from "@webforge/i18n/site-text";
 import { type FormService, formServiceUnset, httpsAddress, THANKS_FIELD } from "@webforge/model";
 import type { ReactNode } from "react";
 import { useBox, useByText } from "./box-text.js";
-import { type ButtonPlace, useOnGround } from "./on-ground.js";
+import { type ButtonPlace, useMarkColour, useOnGround } from "./on-ground.js";
 import type { FormUnset } from "./schema.js";
 import { BUTTON_CLASSES, SmallLine } from "./typography.js";
 
@@ -51,9 +51,7 @@ export type FormFieldProps = {
 function LabelText({ label, required }: { readonly label: string; readonly required: boolean }) {
   // Red reads on the page's surfaces alone: elsewhere the mark has the label's colour (#2974), and
   // over a picture too, whatever its overlay's colour (#1637).
-  const red = useByText(({ colour, rest }) =>
-    colour === "page" && rest.by !== "picture" ? "text-error" : "",
-  );
+  const red = useMarkColour()("text-error");
   return (
     <>
       {label}

@@ -400,6 +400,8 @@ export const canvas = {
   // A list item's Move Up at the top, and Move Down at the foot (#2187).
   "editPanel.list.first": "Already first.",
   "editPanel.list.last": "Already last.",
+  // Add, in a list that holds as many items as it can (#2942).
+  "editPanel.list.full": "A list can hold {max} at most: you can add again when it has fewer.",
   "editPanel.list.moveDown": "Move “{name}” down",
   "editPanel.list.delete": "Delete “{name}”",
   "editPanel.list.untitled": "{item} {number}",

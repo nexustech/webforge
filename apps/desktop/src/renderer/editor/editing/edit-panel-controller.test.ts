@@ -1,7 +1,8 @@
-import type { PageDoc } from "@webforge/model";
-import { testComponent, testNode, testSite } from "@webforge/model/testing";
+import { copiedNodeId, type PageDoc, SHARED_COPY_TYPE } from "@webforge/model";
+import { teamComponent, testComponent, testNode, testSite } from "@webforge/model/testing";
 import {
   ICON_NAMES,
+  LIST_ITEMS_MAX,
   MAX_TEXT_LENGTH,
   OPTIONAL_TEXT_FIELDS,
   siteLibrary,
@@ -10,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith } from "../../testing/fixtures.js";
 import { createEditorSession, currentPage } from "../editor-session.js";
+import { saveAsSharedSection } from "../shared-sections.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import { specOf } from "./edit-panel-fields.js";
 
@@ -274,6 +276,27 @@ describe("createEditPanelController (#667)", () => {
   });
 });
 
+describe("the answer of a question (#3043)", () => {
+  it("is edited in one step a visit, named as the canvas names it", () => {
+    const { controller, labels, props } = setup("q1");
+    controller.change("answer", "<p>Not</p>");
+    controller.change("answer", "<p>Not yet</p>");
+    expect(props("q1")?.answer).toBe("<p>Not yet</p>");
+    expect(labels()).toEqual(["Edited Question answer"]);
+  });
+
+  it("is edited in its shared section, from a copy of it", () => {
+    const { session, controller, labels } = setup("faq");
+    saveAsSharedSection(session, "Questions");
+    const copy = currentPage(session)?.doc.content.find((node) => node.type === SHARED_COPY_TYPE);
+    session.select(copiedNodeId(copy?.props.id ?? "", "q1"));
+    controller.change("answer", "<p>Not yet</p>");
+    const [shared] = Object.values(session.history.document.getState().sharedSections);
+    expect(shared?.section.props.items).toMatchObject([{ props: { answer: "<p>Not yet</p>" } }]);
+    expect(labels().at(-1)).toBe("Edited shared section “Questions”");
+  });
+});
+
 describe("the switch for a section's text under its title (#2966)", () => {
   const starter = "<p>Starter words.</p>";
   /** A section with the switch, stored with `props`, selected. */
@@ -331,6 +354,50 @@ describe("the switch for a section's text under its title (#2966)", () => {
     const written = switched({ showText: false, text: words });
     written.controller.paste({ showText: true }, "Options");
     expect(written.stored()).toMatchObject({ showText: true, text: words });
+  });
+});
+
+describe("a list in a site's own component (#2942)", () => {
+  it("takes no item past as many as are drawn", () => {
+    const team = teamComponent();
+    const site = starterSite();
+    site.components[team.id] = team;
+    const members = Array.from({ length: LIST_ITEMS_MAX - 1 }, (_, index) => ({ id: `m${index}` }));
+    site.pages[site.homePageId]?.doc.content.push(testNode(team.type, "team", { members }));
+    const session = sessionWith(site);
+    session.select("team");
+    const controller = createEditPanelController(session, () => undefined);
+    const stored = () => currentPage(session)?.doc.content.at(-1)?.props.members;
+    controller.change("members", { type: "add" });
+    expect(stored()).toHaveLength(LIST_ITEMS_MAX);
+    controller.change("members", { type: "add" });
+    expect(stored()).toHaveLength(LIST_ITEMS_MAX);
+  });
+
+  it("is the only kind with a limit: an FAQ takes a question past it", () => {
+    const items = Array.from({ length: LIST_ITEMS_MAX }, (_, index) =>
+      testNode("FaqItem", `q${index}`),
+    );
+    const session = sessionWith(testSite([testNode("Faq", "faq", { items })]));
+    session.select("faq");
+    createEditPanelController(session, () => undefined).change("items", { type: "add" });
+    expect(currentPage(session)?.doc.content[0]?.props.items).toHaveLength(LIST_ITEMS_MAX + 1);
+  });
+
+  it("isn't pasted with its option group", () => {
+    const team = teamComponent();
+    const site = starterSite();
+    site.components[team.id] = team;
+    const members = [{ id: "tom", name: "Tom" }];
+    site.pages[site.homePageId]?.doc.content.push(testNode(team.type, "team", { members }));
+    const session = sessionWith(site);
+    session.select("team");
+    createEditPanelController(session, () => undefined).paste(
+      { members: [{ id: "rosa", photo: { mediaId: "rosa" } }] },
+      "Options",
+    );
+    expect(currentPage(session)?.doc.content.at(-1)?.props.members).toEqual(members);
+    expect(session.history.entries()).toEqual([]);
   });
 });
 

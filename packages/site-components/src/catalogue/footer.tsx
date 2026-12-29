@@ -3,6 +3,7 @@ import type { SiteText } from "@webforge/i18n/site-text";
 import { isChildList, type NodeDoc, nodesIn } from "@webforge/model";
 import type { ReactNode } from "react";
 import { boundText } from "../bindings.js";
+import { SectionBoxText } from "../box-text.js";
 import { FooterColumnContext } from "../column-form.js";
 import type { ComponentDef, ComponentLibrary } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -11,6 +12,7 @@ import { FOOTER_COLUMN } from "../hidden-fields.js";
 import { leftOutBy } from "../left-out.js";
 import type { NavItem, NavLink, RenderContext } from "../schema.js";
 import { isShown } from "../shown-header.js";
+import { givenText, onEveryDevice } from "../text-around.js";
 import { NavAnchor } from "./header-navigation.js";
 
 export const FOOTER_LAYOUTS = ["centred", "columns"] as const;
@@ -366,12 +368,17 @@ const footer = defineComponent({
   },
 });
 
+/** The text straight in the Footer, on its frame's fill, which {@link footerFrame} draws. */
+const FOOTER_TEXT = onEveryDevice(givenText({ text: "base-content", on: "base-200", by: "frame" }));
+
 /**
  * The Footer's `<footer>`, its background spanning the page, around `children` laid out by daisyUI's
  * footer grid (`grid`). At Full, the `<footer>` is the grid, as it was before the Footer had a
  * content width; capped, the grid is inside it, no wider than a section at that width (HF-10).
  */
-function footerFrame(width: ContentWidth, grid: string, children: ReactNode): ReactNode {
+function footerFrame(width: ContentWidth, grid: string, content: ReactNode): ReactNode {
+  // What its columns' elements are on (#3017): its own fill, not the page's.
+  const children = <SectionBoxText texts={FOOTER_TEXT}>{content}</SectionBoxText>;
   if (width === "full") {
     return (
       <footer className={`site-footer ${grid} bg-base-200 p-8 text-base-content`}>

@@ -1,7 +1,7 @@
 /**
  * How a colour falls short of the contrast it needs, as Site Check's row and an element's colour
  * field say it (#1738): the ratio in Advanced mode only, Simple mode's words with no code (UI rules
- * §8.3). One place picks which of the four shortfalls it is, so the two never disagree.
+ * §8.3). One place picks which of the shortfalls it is, so the two never disagree.
  */
 
 /** A colour's contrast that falls short. */
@@ -14,12 +14,17 @@ export type Shortfall = {
   readonly graphic?: boolean | undefined;
   /** Text on a gradient, measured at its end where it's hardest to read (CT-13). */
   readonly gradient?: boolean | undefined;
+  /**
+   * Text that's hard to read only with the pointer on it, or in the boxes a Text colour goes into
+   * (#2980); on its Background or gradient while not given.
+   */
+  readonly where?: "hovered" | "inBox" | undefined;
   /** By name, a theme colour that reads on both ends of the gradient, when one does. */
   readonly suggested?: string | undefined;
 };
 
-/** The four ways a colour falls short, each worded on its own. */
-type ShortfallKind = "text" | "graphic" | "gradient" | "gradientSuggested";
+/** The ways a colour falls short, each worded on its own. */
+type ShortfallKind = "text" | "graphic" | "gradient" | "gradientSuggested" | "hovered" | "inBox";
 
 /** For each kind, its words in Simple mode (none, to say nothing more) and in Advanced mode. */
 export type ShortfallWords = {
@@ -29,9 +34,10 @@ export type ShortfallWords = {
   };
 };
 
-/** Which of the four `shortfall` is: an icon's first, then text on a gradient, with a suggestion. */
+/** Which `shortfall` is: an icon's first, then where the text is, then on a gradient, with a suggestion. */
 function shortfallKind(shortfall: Shortfall): ShortfallKind {
   if (shortfall.graphic === true) return "graphic";
+  if (shortfall.where !== undefined) return shortfall.where;
   if (shortfall.gradient !== true) return "text";
   return shortfall.suggested === undefined ? "gradient" : "gradientSuggested";
 }

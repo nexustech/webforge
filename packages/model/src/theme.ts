@@ -228,6 +228,13 @@ export const TURNED_CARD_CLASS = "wf-turned-card";
 export const LINKS_AS_TEXT_CLASS = "wf-links-as-text";
 
 /**
+ * The variant for a class that applies while what's round an item is hovered, each thing with a colour
+ * for that (`lookHoverColor`), whether the pointer is on the item or beside it (#3017): the text on
+ * a see-through Background has to follow what shows through it. The theme's stylesheet says when.
+ */
+export const ROUND_HOVERED_VARIANT = "wf-round-hovered";
+
+/**
  * The class on a button that isn't on one of the page's surfaces (#2979): an outlined one is drawn in
  * the colour of the text around it, `--wf-ink`, and when hovered is filled with it, its label in
  * `--wf-paper`; every one's focus ring is in it. `useOnGround` gives it, and the theme's stylesheet

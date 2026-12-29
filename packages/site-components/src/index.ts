@@ -52,7 +52,7 @@ export { componentIcon, componentLabel } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
 export { isEvenSection } from "./counted-sections.js";
 export { videoEmbed } from "./embed.js";
-export { acceptsFieldValue, MAX_TEXT_LENGTH } from "./field-values.js";
+export { acceptsFieldValue, LIST_ITEMS_MAX, MAX_TEXT_LENGTH } from "./field-values.js";
 export {
   boxFieldClasses,
   marginClasses,
@@ -142,6 +142,13 @@ export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { withoutUndrawn, withStoredComponents } from "./stored-component.js";
 export { drawnForBuild, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
-export { type TextThere, textDownTo } from "./text-around.js";
+export {
+  type PlaceFacts,
+  type TextThere,
+  takesTextAround,
+  textDownTo,
+  textNameIn,
+} from "./text-around.js";
+export { choosesColour } from "./text-by-colour.js";
 export { type ColourUse, colourUseOf, isGroundField } from "./text-colour-fields.js";
 export { itemClassGroups } from "./text-on-background.js";

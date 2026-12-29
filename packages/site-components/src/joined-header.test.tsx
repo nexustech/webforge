@@ -155,11 +155,15 @@ describe("joinedHeaderOf (HH-1)", () => {
     expect(onChosen?.grounds).toEqual(["primary"]);
     // Its button too, which is above the card (#2979).
     expect(textsOf(onChosen?.around ?? "").desktop.rest.on).toBe("primary");
-    for (const covered of [{ imageFit: "edge" }, { imageFit: "inset", image: undefined }]) {
-      expect(joined([header()], [hero({ ...chosen, ...covered })])?.text).toBe(
-        "text-neutral-content",
-      );
-    }
+    expect(joined([header()], [hero({ ...chosen, imageFit: "edge" })])?.text).toBe(
+      "text-neutral-content",
+    );
+    // With no image all that's seen is known, so its text is the section's there (#3017).
+    const plain = joined([header()], [hero({ ...chosen, imageFit: "inset", image: undefined })]);
+    expect(plain?.text).toBe(
+      "text-neutral-content text-(--wf-on-neutral-o60--from--neutral-content--over--primary)!",
+    );
+    expect(plain?.grounds).toEqual(["neutral/60", "primary"]);
     // Under the Header's band, Whole screen leaves its room.
     const regions = {
       header: [header()],
@@ -495,10 +499,17 @@ describe("the colours a joined Header sits on (HH-2)", () => {
       joined([header()], [text("story", { colors: "page", lookBackground: "neutral/10" })])
         ?.grounds,
     ).toEqual(["neutral/10", "base-100"]);
-    // On the theme's second surface, a Hero beside its picture.
+    // The page, not the theme's second surface, which a Hero's Background covers.
     expect(
       joined([header()], [hero({ variant: "split", lookBackground: "primary/50" })])?.grounds,
-    ).toEqual(["primary/50", "base-200"]);
+    ).toEqual(["primary/50", "base-100"]);
+    // On a Reversed section, the page shows through, in its own colours (#3017).
+    const dark = { colors: ["neutral"], inverse: ["neutral", "base-100"] };
+    const reversed = { colors: "inverse", lookBackground: "neutral/10" };
+    const grounds = joined([header()], [text("story", reversed)])?.grounds ?? [];
+    expect(grounds).toEqual(["neutral/10", "otherPalette"]);
+    expect(onDarkGround(grounds, true, dark)).toBe(false);
+    expect(onDarkGround(grounds, true, { ...dark, colors: ["neutral", "base-100"] })).toBe(true);
   });
 });
 

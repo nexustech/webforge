@@ -25,11 +25,11 @@ import type { CheckRule } from "./types.js";
 
 /**
  * The most reads a rule may make of each node of the site (its objects and values). The most today
- * is *Underlined text*'s 4.74, then *Broken links*' and *Draft links*' 3.39, *Sample details*' 3.35
- * and *Placeholder text*'s 3.19 (#2324): a quarter over the most. The counts don't vary, so this is
- * room for an honest change, not for noise. Any of those five walking the site twice reads 6.4 or
- * more, and fails; a rule under 3 walking twice doesn't (*Contrast*, 2.81, reads 5.6), and only its
- * benchmark sees it.
+ * is *leftOutLinks*' 5.15 and *brokenLinks*' 5.14, then *underlinedText*'s 4.64, *unpublishedLinks*'
+ * 4.14, *contrast*'s 3.97, *sampleDetails*' 3.48, *draftLinks*' 3.30 and *placeholders*' 3.16: a
+ * sixth over the most. The counts don't vary, so this is room for an honest change, not for noise.
+ * Any of those eight walking the site twice reads 6.3 or more, and fails; a rule under 3 walking
+ * twice doesn't, and only its benchmark sees it.
  */
 const READS_PER_NODE = 6;
 

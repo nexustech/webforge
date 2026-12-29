@@ -433,6 +433,13 @@
   --wf-link-color: currentColor !important;
   --wf-link-decoration: underline !important;
 }
+@custom-variant wf-round-hovered {
+  @media (hover: hover) {
+    :where(:is([class^="hover:bg-"], [class*=" hover:bg-"], [class*=":hover:bg-"]):hover) &:not(:where(:is([class^="hover:bg-"], [class*=" hover:bg-"], [class*=":hover:bg-"]):not(:hover) *)) {
+      @slot;
+    }
+  }
+}
 @utility wf-on-ground {
   @media not print {
     outline-color: var(--wf-ink) !important;

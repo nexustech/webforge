@@ -188,7 +188,7 @@ export const ELEMENT_COMMANDS = {
           const node = top === undefined ? undefined : locate(top, id)?.node;
           if (node === undefined) return;
           Object.assign(node.props, structuredClone(values));
-          markWritten(node, component, values, input.examples, known);
+          markWritten(node, component, values, input.examples, known, placed.node.props);
         },
       };
     },

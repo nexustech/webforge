@@ -126,9 +126,9 @@ export {
   clearEditedExamples,
   clearExample,
   exampleFields,
-  exampleKey,
   isExample,
   itemExampleKey,
+  itemExampleOf,
   markExamples,
   markTestimonial,
   TESTIMONIAL_EXAMPLE,
@@ -146,6 +146,7 @@ export {
   choicesOf,
   type FieldData,
   fieldDataSchema,
+  fieldNameSchema,
   type ListItemFieldData,
   RESERVED_ITEM_FIELDS,
 } from "./field-data.js";
@@ -230,6 +231,7 @@ export {
   webUrlSchema,
 } from "./link.js";
 export {
+  firstTextOf,
   type ItemFieldsShape,
   type ItemPlace,
   itemFieldsOfKind,
@@ -238,6 +240,7 @@ export {
   mapListItemValues,
   PICTURES,
   RICH_TEXT,
+  TEXTS,
 } from "./list-items.js";
 export type { Looks } from "./look.js";
 export {
@@ -423,6 +426,7 @@ export {
   sharedSectionNamed,
   sharedSectionOf,
 } from "./shared-sections.js";
+export { shortHash } from "./short-hash.js";
 export { SITE_CHECK_IGNORED_MAX, siteCheckIgnoredSchema } from "./site-check-ignored.js";
 export {
   allowListText,
@@ -498,6 +502,10 @@ export {
 } from "./text-marks.js";
 export {
   type Ground,
+  groundPairedWith,
+  isFaint,
+  labelledText,
+  labelOnName,
   parseTextOn,
   type TextOn,
   textOnName,
@@ -535,6 +543,7 @@ export {
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
+  ROUND_HOVERED_VARIANT,
   SHADE_STEPS,
   SHADED_ROLES,
   TEXT_SIZES,

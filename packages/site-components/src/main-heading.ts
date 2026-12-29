@@ -19,7 +19,7 @@ const H1_TAG = /<h1[\s>]/gi;
 const headingsIn = (html: string): number => html.match(H1_TAG)?.length ?? 0;
 
 /** `text` has words in it, formatting aside. */
-const hasWords = (text: unknown) =>
+export const hasWords = (text: unknown) =>
   typeof text === "string" && text.replace(/<[^>]*>/g, "").trim() !== "";
 
 /**

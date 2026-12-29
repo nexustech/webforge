@@ -25,13 +25,13 @@ export type {
   FieldRendererProps,
   FieldRenderers,
   FieldSpec,
+  ItemFieldKind,
   ListChange,
   ListItem,
-  PlainFieldKind,
 } from "./components/edit/field-spec.js";
 export { fieldOff } from "./components/edit/field-spec.js";
 export { HelpAmong } from "./components/edit/help-among.js";
-export { moveReasons } from "./components/edit/list-field.js";
+export { ListField, moveReasons } from "./components/edit/list-field.js";
 export { PasswordInput } from "./components/edit/password-input.js";
 export {
   SwatchField,

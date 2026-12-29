@@ -7,14 +7,9 @@ import { picturePastEdges } from "./picture-behind.js";
 export type SectionGround = {
   /** Its colours are the theme's reversed ones (2.4). */
   readonly inverse: boolean;
-  /**
-   * A picture is drawn behind it, to its edges: its background image, or a Hero's own (HH-3), but
-   * not one set in from them, which its own ground shows round (#1588).
-   */
-  readonly picture: boolean;
   /** The theme colour its frame fills it with, if any. */
   readonly ground: string | undefined;
-  /** It looks like the page behind it: none of the above, nor a background of the person's own. */
+  /** It looks like the page behind it: none of the above, nor a picture or background of its own. */
   readonly pageColoured: boolean;
 };
 
@@ -28,12 +23,13 @@ export function sectionGroundOf(
 ): SectionGround {
   const inverse = values.colors === "inverse";
   const ground = def.sectionGround?.(values);
-  // A picture behind its content, as a Hero draws one, whatever colour its overlay is (HH-3).
+  // A picture behind it, to its edges: its background image, or a Hero's own (HH-3), but not one set
+  // in from them, which its own ground shows round (#1588).
   const picture = hasBackground(values) || picturePastEdges(def, values);
   const pageColoured =
     !inverse &&
     (ground === undefined || ground === "base-100") &&
     !picture &&
     !hasOwnBackground(values);
-  return { inverse, picture, ground, pageColoured };
+  return { inverse, ground, pageColoured };
 }

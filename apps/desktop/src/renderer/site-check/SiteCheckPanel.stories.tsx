@@ -1,8 +1,22 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
-import type { CheckReport, Finding, RuleResult, SearchGuide } from "@webforge/site-check";
+import type { SiteDoc } from "@webforge/model";
+import { teamComponent, testNode, testSite } from "@webforge/model/testing";
+import {
+  type CheckReport,
+  checkSite,
+  type Finding,
+  type RuleResult,
+  type SearchGuide,
+  SITE_CHECK_RULES,
+} from "@webforge/site-check";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
+import { catalogueWith } from "@webforge/site-components/catalogue-data";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
+import { describeDetail, describePlace } from "./describe.js";
 import { SiteCheckPanel } from "./SiteCheckPanel.js";
+
+const TEAM = teamComponent();
 
 const at = (key: string): Finding => ({ key, place: { kind: "address" } });
 const guide = (key: SearchGuide): Finding => ({ key, place: { kind: "guide", guide: key } });
@@ -222,6 +236,71 @@ export const Examples: Story = {
     confirmFor: (rule, finding) =>
       rule === "sampleDetails" && finding.key !== "phone" ? noop : undefined,
   },
+};
+
+/** A home page with made-up details in a component's items and in two form fields' choices. */
+function siteWithItems(): SiteDoc {
+  const prices = Array.from({ length: 12 }, (_, index) => `£${index + 10}`).join(", ");
+  const times = ["9am", "10am", "11am", "12.30pm", "2pm"];
+  const field = (id: string, label: string) =>
+    testNode("FormField", id, {
+      kind: "select",
+      label,
+      options: times.map((time, index) => ({ id: `t${index}`, label: time })),
+      examples: Object.fromEntries(times.map((_, index) => [`options.t${index}.label`, true])),
+    });
+  const site = testSite([
+    testNode(TEAM.type, "team", {
+      members: [
+        { id: "rosa", name: "Rosa", bio: "<p>From £45, in from 9am</p>" },
+        { id: "tom", name: "Tom", bio: `<p>Cakes at ${prices}</p>` },
+      ],
+      examples: { "members.rosa.bio": true, "members.tom.bio": true },
+    }),
+    testNode("Form", "form", { fields: [field("from", "From"), field("to", "To")] }),
+  ]);
+  site.components[TEAM.id] = TEAM;
+  return site;
+}
+
+/** The rows of {@link Items} as Site Check finds and words them, for it at each width. */
+function itemsArgs(): NonNullable<Story["args"]> {
+  const site = siteWithItems();
+  const library = withStoredComponents(siteLibrary, [TEAM]);
+  return {
+    ignored: 0,
+    report: checkSite(
+      { site, catalogue: catalogueWith([TEAM]) },
+      "publish",
+      undefined,
+      SITE_CHECK_RULES.filter(({ id }) => id === "sampleDetails"),
+    ),
+    describe: (finding) => {
+      const detail = describeDetail(finding, site, library, false);
+      return {
+        place: describePlace(finding, site, library),
+        ...(detail === undefined ? {} : { detail }),
+      };
+    },
+    confirmFor: () => noop,
+  };
+}
+const ITEMS = itemsArgs();
+
+/**
+ * Examples in lists (#2942): an item's row names each detail in it, or as many as fit and how many
+ * more there are. A form field's choices share a row, which says whose they are.
+ */
+export const Items: Story = { args: ITEMS };
+
+/** The same in the panel's narrowest place, a side column. */
+export const ItemsNarrow: Story = {
+  args: ITEMS,
+  render: (args) => (
+    <div className="h-[32rem] w-56 border border-border-strong bg-panel">
+      <SiteCheckPanel {...args} />
+    </div>
+  ),
 };
 
 /** The words {@link LINKS} has for a finding's place. */

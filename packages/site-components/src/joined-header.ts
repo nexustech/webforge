@@ -1,17 +1,13 @@
-import type { NodeDoc } from "@webforge/model";
-import { appearanceColourClasses } from "./appearance.js";
+import type { Breakpoint, Ground, NodeDoc } from "@webforge/model";
+import { appearanceColourClasses, byDevices } from "./appearance.js";
 import { sectionTextColour } from "./background.js";
-import { backgroundColoursOf } from "./background-values.js";
 import { textAroundKey } from "./box-text.js";
 import type { ComponentLibrary } from "./component-def.js";
 import { withLook } from "./looks.js";
-import { overlayOf } from "./overlay.js";
-import { coversBackground, drawsPictureBehind, picturePastEdges } from "./picture-behind.js";
 import type { DarkGrounds, JoinedHeader, RenderContext } from "./schema.js";
 import { sectionGroundOf } from "./section-ground.js";
 import { HEADER, isShown, shownHeaderIn } from "./shown-header.js";
-import { eachDevice, textInSection } from "./text-around.js";
-import { textOnBackgroundAtRest } from "./text-on-background.js";
+import { drawnInSection, eachDevice } from "./text-around.js";
 
 /**
  * The page's Header joined to its first section (HH-1), from the Header it shows (`header`, the
@@ -46,57 +42,44 @@ export function joinedHeaderOf(
     ...def.defaults,
     ...withLook(first.props, first.type, looks),
   };
-  const { inverse, picture, ground, pageColoured } = sectionGroundOf(def, values);
+  const { inverse, ground, pageColoured } = sectionGroundOf(def, values);
   // On the page's own colours the Header looks as it does with its own background: it keeps it.
   if (pageColoured) return undefined;
-  const drawn = sectionTextColour(def.sectionText?.(values), values);
-  // A picture set in from the edges covers the Background behind the content only: at the top, where
-  // the Header is, the Background shows (#1588).
-  const inset = drawsPictureBehind(def, values) && !picturePastEdges(def, values);
-  const covered = coversBackground(def, values) && !inset;
-  const text = [
-    drawn === undefined ? "" : `text-${drawn}`,
-    covered ? "" : textOnBackgroundAtRest(values),
-    appearanceColourClasses(values),
-  ]
-    .filter((part) => part !== "")
-    .join(" ");
-  // What the text of the Header is and is on, at rest: it isn't hovered with the section.
+  const text = def.sectionText?.(values);
+  // At its top edge, where the Header is, and at rest: it isn't hovered with the section.
   const atRest = { ...values, lookHoverColor: undefined };
-  const around = eachDevice((device) =>
-    textInSection(def, atRest, { ground, text: def.sectionText?.(values) }, device, {
-      atEdge: true,
-    }),
-  );
+  const on = (device: Breakpoint) =>
+    drawnInSection(def, atRest, { ground, text }, device, { atEdge: true });
+  const drawn = sectionTextColour(text, values);
+  const classes = [
+    drawn === undefined ? "" : `text-${drawn}`,
+    byDevices((device) => on(device).rest),
+    appearanceColourClasses(values),
+  ].filter((part) => part !== "");
+  const around = eachDevice((device) => on(device).inside);
   return {
     section: first.props.id,
     inverse,
-    text,
+    text: classes.join(" "),
     around: textAroundKey(around),
-    grounds: groundsOf(values, picture, ground),
+    grounds: [...new Set(Object.values(around).flatMap(({ rest }) => coloursIn(rest)))],
   };
 }
 
+/** What stands for the page in the other palette's colours, among {@link JoinedHeader.grounds}. */
+const OTHER_PAGE = "otherPalette";
+
 /**
  * The colours a joined Header sits on (HH-2), from the top layer down: a picture's overlay, whose
- * colour the text takes too (a photo's own colours can't be known); else the person's background
- * or gradient on each device; else the section's own colour, `ground`, or the page's. A colour at
- * an opacity shows what's under it, so that counts too: a faint tint of a dark colour on a light
- * section isn't dark.
+ * colour the text takes too (a photo's own colours can't be known); else all that's seen there. A
+ * colour at an opacity shows what's under it, so that counts too: a faint tint of a dark colour on a
+ * light section isn't dark, nor is one on a Reversed section, which shows the page.
  */
-function groundsOf(
-  values: Readonly<Record<string, unknown>>,
-  picture: boolean,
-  ground: string | undefined,
-): readonly string[] {
-  if (picture) return [overlayOf(values).color === "neutral" ? "neutral" : "base-100"];
-  const own = ground ?? "base-100";
-  const each = backgroundColoursOf(values).flatMap((colours) =>
-    colours.length === 0
-      ? [own]
-      : colours.flatMap((colour) => (colour.includes("/") ? [colour, own] : [colour])),
-  );
-  return [...new Set(each)];
+function coloursIn({ on, to, behind }: Ground): readonly string[] {
+  const own = to === undefined ? [on] : [on, to];
+  if (behind === undefined) return own;
+  if (behind === "picture") return own.map((colour) => colour.replace(/\/.*/, ""));
+  return [...own, ...(behind === OTHER_PAGE ? [OTHER_PAGE] : coloursIn(behind))];
 }
 
 /**
@@ -110,8 +93,12 @@ export function onDarkGround(
   dark: DarkGrounds | undefined,
 ): boolean {
   if (dark === undefined || grounds.length === 0) return false;
-  const colours = inverse ? dark.inverse : dark.colors;
-  return grounds.every((ground) => colours.includes(ground.split("/")[0] ?? ground));
+  const [colours, others] = inverse ? [dark.inverse, dark.colors] : [dark.colors, dark.inverse];
+  return grounds.every((ground) =>
+    ground === OTHER_PAGE
+      ? others.includes("base-100")
+      : colours.includes(ground.split("/")[0] ?? ground),
+  );
 }
 
 /**

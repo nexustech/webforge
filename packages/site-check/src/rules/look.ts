@@ -26,10 +26,12 @@ import {
   elementPlace,
   exportedPlaces,
   fieldKey,
+  itemKey,
   notDrawnIn,
   type PlacedValue,
+  placeInItem,
 } from "../fields.js";
-import { behindIn } from "../text-there.js";
+import { textThereIn } from "../text-there.js";
 import type { CheckInput, CheckRule, Finding } from "../types.js";
 
 /** The settings that show as the Theme tab opens, by id. */
@@ -83,6 +85,8 @@ function onGradient(
  * behind the content (a section's background image, a Hero's in its background layout), whose
  * colours can't be known. Site Check has no rule for those: the Edit panel's overlay field warns
  * when a section's text is hard to read over its background image (2.26, `overlay-warning.ts`).
+ * Text that goes with a Background, a gradient or a colour when hovered is measured there, and a Text
+ * colour in the boxes it goes into, each said once on what was chosen (#2980, `hardToRead`).
  * *Should fix* at most, never *Must fix* (F-CHK-1): contrast is a guideline the owner may weigh.
  */
 export const contrastRule: CheckRule = {
@@ -104,7 +108,7 @@ export const contrastRule: CheckRule = {
     // The person's own colours (TC-1a, #1217) are measured where an element uses one, below, and
     // never on their own: a pale colour kept for backgrounds isn't hard to read until it's text.
     // One walk for both: rich text's colour marks, and the fields that colour text.
-    const behindOf = behindIn(input);
+    const { behindOf, hard } = textThereIn(input);
     const marks = (placed: PlacedValue) => {
       if (typeof placed.value !== "string") return;
       let there: ReturnType<typeof behindOf>;
@@ -132,7 +136,7 @@ export const contrastRule: CheckRule = {
         }
       }
     };
-    eachFieldValue(input, ["richtext", "color"], (placed) => {
+    const colours = (placed: PlacedValue) => {
       if (!Object.hasOwn(COLOUR_FIELDS, placed.field)) {
         // A colour field's value is never rich text: only rich text has marks to read.
         marks(placed);
@@ -169,7 +173,23 @@ export const contrastRule: CheckRule = {
           values: use.graphic ? { ...values, drawn: "graphic" } : values,
         });
       }
-    });
+    };
+    eachFieldValue(input, ["richtext", "color"], colours, hard.look);
+    // Text no one chose a colour for, or that a chosen one goes with into a box (#2980): said once,
+    // on what was chosen.
+    for (const { on, node, field, how, ratio, needed, gradient, suggested } of hard.found()) {
+      found.push({
+        key: `${on}/${node.props.id}/${field}/${how}`,
+        place: elementPlace({ on, node }),
+        values: {
+          ratio: Math.floor(ratio * 100) / 100,
+          required: needed,
+          how,
+          ...(gradient ? { on: "gradient" } : {}),
+          ...(suggested === undefined ? {} : { suggested }),
+        },
+      });
+    }
     return found;
   },
 };
@@ -193,15 +213,14 @@ export const underlinedTextRule: CheckRule = {
     const { site, catalogue } = input;
     const found = new Map<string, Finding>();
     const exported = exportedPlaces(site);
-    for (const { on, nodeId } of findUnderlinedText(site, {
+    for (const { on, nodeId, item } of findUnderlinedText(site, {
       skipHidden: true,
       notDrawn: notDrawnIn(input),
     })) {
       if (!exported(on)) continue;
-      found.set(`${on}/${nodeId}`, {
-        key: `${on}/${nodeId}`,
-        place: { kind: "element", on, nodeId },
-      });
+      // An item's own finding, by its id, beside its element's (#2942).
+      const key = item === undefined ? `${on}/${nodeId}` : `${on}/${nodeId}/${itemKey(item)}`;
+      found.set(key, { key, place: { kind: "element", on, nodeId, ...placeInItem(item) } });
     }
     eachFieldValue(input, ["toggle"], (placed) => {
       if (placed.field !== "lookUnderline" || !onForAnyDevice(placed.value)) return;

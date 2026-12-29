@@ -36,8 +36,11 @@ const WEBFORGE_ONLY: ReadonlySet<string> = new Set([
   "itemBindable",
 ]);
 
-/** A list item's field is the same on every device: never `responsive`. */
-const ITEM_LEFT_OUT: ReadonlySet<string> = new Set([...WEBFORGE_ONLY, "responsive"]);
+/**
+ * What a list item's field never has besides: it's the same on every device (`responsive`), and
+ * `sensitive` is read on an element's own fields only (`destinationChanges`), never on an item's.
+ */
+const ITEM_LEFT_OUT: ReadonlySet<string> = new Set([...WEBFORGE_ONLY, "responsive", "sensitive"]);
 
 /** `data` without the options `left` names. */
 const without = (data: object, left: ReadonlySet<string>): Record<string, unknown> =>

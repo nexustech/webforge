@@ -1,8 +1,10 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { PADDED_COLUMN_CLASS, resolveResponsive, responsiveBoxOf } from "@webforge/model";
+import type { ReactNode } from "react";
 import { gradientLayerClasses } from "../appearance.js";
 import { overlayLayer } from "../background.js";
 import { boxTokenPixels } from "../box-classes.js";
+import { useByText } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import { drawnFrame, FRAME_FIELD, FramedPicture } from "../device-frame.js";
 import {
@@ -16,6 +18,7 @@ import {
   smallLineField,
   TITLE_FIELD,
 } from "../frame.js";
+import { isWorkedOut } from "../on-ground.js";
 import { overlayOf } from "../overlay.js";
 import { Picture, pictureField, pictureRatio, pictureToDraw, placedImage } from "../picture.js";
 import { ButtonLink, drawsButton, SectionLead, SectionTitle, SmallLine } from "../typography.js";
@@ -236,6 +239,27 @@ const HERO_CONTENT_WIDTH_CLASS: Readonly<Record<ContentWidth, string>> = {
 };
 
 /**
+ * What a Hero says over its picture, in the overlay's text `colour`; not where the theme works the
+ * text out (#3017), with no picture there: that one is on the section, as it's hovered as a whole.
+ */
+function OverlayText({
+  colour,
+  before,
+  after,
+  children,
+}: {
+  readonly colour: string;
+  readonly before: string;
+  readonly after: string;
+  readonly children: ReactNode;
+}) {
+  const text = useByText(({ rest, hovered }) =>
+    isWorkedOut(rest.text) || isWorkedOut(hovered.text) ? "" : colour,
+  );
+  return <div className={`${before}${text === "" ? "" : `${text} `}${after}`}>{children}</div>;
+}
+
+/**
  * The large opening section of a page: title, short text, a button and an image, in one of four
  * layouts (2.6): the image beside the text (the first, as Heroes were before), the text centred
  * with the image below, the image behind the text (its focal point kept in view), or text only.
@@ -430,9 +454,10 @@ const hero = defineSection({
     const firstLabel = values.buttonLabel.trim() === "" ? "" : values.buttonLabel;
     const secondLabel = values.secondButtonLabel.trim() === "" ? "" : values.secondButtonLabel;
     // Over a Neutral overlay, the theme's stylesheet and the overlay's own classes colour them, and
-    // a sign-up's. Over the page's, they're coloured as on any see-through colour (#3026).
+    // a sign-up's, but where the theme works out the text. Over the page's, they're coloured as on
+    // any see-through colour (#3026).
     const buttonPlace =
-      layout === "background" && overlayOf(values).color === "neutral" ? "box" : "around";
+      layout === "background" && overlayOf(values).color === "neutral" ? "overlay" : "around";
     const firstButton = (
       <ButtonLink
         label={firstLabel}
@@ -582,11 +607,13 @@ const hero = defineSection({
             On the left, the row spans the Hero's content width, its box at the row's left edge
             (#1658): daisyUI's hero-content centres its box otherwise, whatever the alignment.
           */}
-          <div
-            className={`hero-content relative ${heroWidth} ${aligned === "text-left" ? "w-full justify-start " : ""}${overlay.text} ${aligned}${inset ? ` ${LONG_WORDS}` : ""}`}
+          <OverlayText
+            colour={overlay.text}
+            before={`hero-content relative ${heroWidth} ${aligned === "text-left" ? "w-full justify-start " : ""}`}
+            after={`${aligned}${inset ? ` ${LONG_WORDS}` : ""}`}
           >
             {copy}
-          </div>
+          </OverlayText>
         </>
       );
       if (!inset) return drawn;

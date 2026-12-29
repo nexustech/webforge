@@ -1,6 +1,14 @@
 import { t } from "@webforge/i18n";
 import { PaintRollerIcon, SquareDashedMousePointerIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+} from "react";
 import { cn } from "../../lib/cn.js";
 import { ActionField } from "../form/form-fields.js";
 import { Button } from "../ui/button.js";
@@ -11,7 +19,7 @@ import { BoxField } from "./box-field.js";
 import type { EditPanelField, EditPanelProps, FieldGroup } from "./edit-panel-types.js";
 import { useEditorLevel } from "./editor-level.js";
 import { FieldRenderersProvider, useFieldRenderers } from "./field-context.js";
-import { type CopiedGroup, FieldList } from "./field-list.js";
+import { type CopiedGroup, FieldList, optionGroupKey, optionGroupOf } from "./field-list.js";
 import { resettable } from "./field-row.js";
 import type { FieldKind, FieldRenderers } from "./field-spec.js";
 import { ListField } from "./list-field.js";
@@ -32,6 +40,22 @@ const BUILT_IN: FieldRenderers = {
 /** Whether every Edit panel draws fields of `kind` itself, without the app giving it a renderer. */
 export function hasBuiltInRenderer(kind: FieldKind): boolean {
   return BUILT_IN[kind] !== undefined;
+}
+
+/** The panel's tabs, starting on `start`, which go to `reveal` as it's asked for (#2942). */
+function PanelTabs({
+  start,
+  reveal,
+  ...props
+}: Omit<ComponentProps<typeof Tabs>, "value" | "defaultValue" | "onValueChange"> & {
+  readonly start: FieldGroup;
+  readonly reveal: FieldGroup | undefined;
+}) {
+  const [tab, setTab] = useState<string>(start);
+  useEffect(() => {
+    if (reveal !== undefined) setTab(reveal);
+  }, [reveal]);
+  return <Tabs {...props} value={tab} onValueChange={setTab} />;
 }
 
 /**
@@ -56,6 +80,7 @@ export function EditPanel({
   contentOnly = false,
   single = false,
   itemKey,
+  reveal,
   styleAction,
   headingHidden = false,
   advancedFooter,
@@ -85,6 +110,16 @@ export function EditPanel({
         ? [...closed, ...keys]
         : closed.filter((key) => !keys.includes(key)),
     );
+  // The field asked for, with its tab, and its option group as the closed ones name it (#2942).
+  const revealed = fields.find(({ name }) => name === reveal);
+  const revealedGroup = revealed && optionGroupKey(revealed.group, optionGroupOf(revealed).id);
+  const uncover = useEffectEvent((group: string) => {
+    if (query !== "") setQuery("");
+    if (closed.includes(group)) toggle(group);
+  });
+  useEffect(() => {
+    if (revealedGroup !== undefined) uncover(revealedGroup);
+  }, [revealedGroup]);
   // The app's renderers over the built-in ones, for its fields and its lists' items.
   const renderers: FieldRenderers = { ...BUILT_IN, ...useFieldRenderers() };
   // The Advanced tab and its fields, in Advanced mode (F-ED-11).
@@ -202,14 +237,15 @@ export function EditPanel({
             }}
           />
         </div>
-        <Tabs
+        <PanelTabs
           // Keyed by the item's kind: the tab stays while moving between items of one kind, and
           // another kind starts on its first tab with fields. Not by the heading, which a built-in
           // theme's first change renames, losing the place and the focus (#2434). Also by whether
           // there's a Style tab, so one that goes (*Style this…* off for this one of the type) doesn't
           // leave a blank panel.
           key={`${kind}${contentOnly ? ":content" : ""}${styled ? "" : ":unstyled"}`}
-          defaultValue={
+          reveal={revealed?.group}
+          start={
             contentOnly || single || content.length > 0
               ? "content"
               : style.length > 0
@@ -252,7 +288,7 @@ export function EditPanel({
           {advanced && !contentOnly && !single
             ? list("advanced", advancedFields, undefined, advancedFooter)
             : null}
-        </Tabs>
+        </PanelTabs>
       </div>
     </FieldRenderersProvider>
   );

@@ -1,8 +1,9 @@
 import { simpleModeCodes } from "@webforge/editor-ui/simple-mode";
 import type { MediaId, PageId, SharedSectionId, SiteDoc } from "@webforge/model";
-import { testComponent, testNode } from "@webforge/model/testing";
-import type { Finding } from "@webforge/site-check";
+import { teamComponent, testComponent, testNode } from "@webforge/model/testing";
+import { checkSite, type Finding } from "@webforge/site-check";
 import { siteLibrary, withStoredComponents } from "@webforge/site-components";
+import { catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { describeDetail, describePlace } from "./describe.js";
@@ -268,7 +269,9 @@ describe("describeDetail", () => {
       inAdvanced(
         at(place, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" }),
       ),
-    ).toBe("3.2:1 at one end of its gradient, needs 4.5:1. Brand, shade 900 reads on both ends");
+    ).toBe(
+      "3.2:1 at one end of its gradient, needs 4.5:1. As the text's colour, Brand, shade 900 reads on both ends",
+    );
     expect(inAdvanced(at(place, { width: 6000, height: 4000 }))).toBe("6000 × 4000 pixels");
     expect(inAdvanced(at(place, { bytes: 12_500_000 }))).toMatch(/12\.5/);
     expect(inAdvanced(at(place))).toBeUndefined();
@@ -334,6 +337,9 @@ describe("describeDetail", () => {
       inSimple(at(theme, { ratio: 2.48, required: 3, drawn: "graphic" })),
       inSimple(at(theme, { ratio: 1, required: 4.5, on: "gradient" })),
       inSimple(at(theme, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" })),
+      inSimple(at(theme, { ratio: 1.1, required: 4.5, how: "behind" })),
+      inSimple(at(theme, { ratio: 1.1, required: 4.5, how: "hovered" })),
+      inSimple(at(theme, { ratio: 1.1, required: 4.5, how: "inBox" })),
       describeDetail(same, doc, siteLibrary, false),
     ];
     expect(details).toEqual([
@@ -341,11 +347,97 @@ describe("describeDetail", () => {
       undefined,
       // A gradient's says where, as the colour field does.
       "Hard to read at one end of its gradient",
-      "Hard to read at one end of its gradient; Brand, shade 900 reads on both ends",
+      "Hard to read at one end of its gradient; as the text's colour, Brand, shade 900 reads on both ends",
+      // Text on a Background, as a text's; where else it's hard to read is said (#2980).
+      undefined,
+      "Hard to read with the pointer on it",
+      "Hard to read in the boxes inside it",
       `The same as “${home.title}”`,
     ]);
     expect(simpleModeCodes(details.filter((each) => each !== undefined))).toEqual([]);
+    expect(inAdvanced(at(theme, { ratio: 1.1, required: 4.5, how: "hovered" }))).toBe(
+      "1.1:1 with the pointer on it, needs 4.5:1",
+    );
+    expect(inAdvanced(at(theme, { ratio: 1.1, required: 4.5, how: "inBox" }))).toBe(
+      "1.1:1 in the boxes inside it, needs 4.5:1",
+    );
     // Advanced mode names the file, as before.
     expect(describeDetail(same, doc, siteLibrary, true)).toBe("The same as “index.html”");
+  });
+});
+
+describe("a finding in a list's item (#2942)", () => {
+  const team = teamComponent();
+  const library = withStoredComponents(siteLibrary, [team]);
+  const doc = starterSite({ name: "Rosa's" });
+  doc.pages[doc.homePageId]?.doc.content.push(
+    testNode(team.type, "team", {
+      members: [
+        { id: "a", name: "Rosa" },
+        { id: "b", photo: { mediaId: "x" } },
+        { id: "c", bio: `<p>${"Bakes <b>bread</b> ".repeat(9)}</p>` },
+      ],
+    }),
+  );
+  const place = (index: number, id?: string, list = "members"): string =>
+    describePlace(
+      at({
+        kind: "element",
+        on: doc.homePageId,
+        nodeId: "team",
+        item: { list, index, ...(id === undefined ? {} : { id }), field: "photo" },
+      }),
+      doc,
+      library,
+    );
+
+  it("names the item by its text, else its number, and what it's in", () => {
+    expect(place(0, "a")).toBe("Member “Rosa” in Team cards on “Rosa's”");
+    expect(place(1, "b")).toBe("Member 2 in Team cards on “Rosa's”");
+    // By its id wherever it's been moved to, and by its place with none.
+    expect(place(2, "a")).toBe("Member “Rosa” in Team cards on “Rosa's”");
+    expect(place(1)).toBe("Member 2 in Team cards on “Rosa's”");
+  });
+
+  it("cuts a long text, and names the element alone for an item or a list that has gone", () => {
+    expect(place(2, "c")).toBe(
+      "Member “Bakes bread Bakes bread Bakes bread Bak…” in Team cards on “Rosa's”",
+    );
+    expect(place(0, "gone")).toBe("Team cards on “Rosa's”");
+    expect(place(0, "a", "prices")).toBe("Team cards on “Rosa's”");
+  });
+
+  it("tells two form fields with the same choices apart, by their labels", () => {
+    const form = starterSite({ name: "Rosa's" });
+    const times = { kind: "select", options: ["a", "b"].map((id) => ({ id, label: `${id} 9am` })) };
+    const examples = { "options.a.label": true, "options.b.label": true };
+    form.pages[form.homePageId]?.doc.content.push(
+      testNode("FormField", "from", { ...times, label: "From", examples }),
+      testNode("FormField", "to", { ...times, label: "To", examples }),
+    );
+    const { results } = checkSite({ site: form, catalogue: catalogueWith([team]) }, "publish");
+    const found = results.find(({ rule }) => rule === "sampleDetails")?.findings ?? [];
+    expect(found.map((each) => describePlace(each, form, library))).toEqual([
+      "Form field “From” on “Rosa's”",
+      "Form field “To” on “Rosa's”",
+    ]);
+  });
+
+  it("says every detail This Is Correct confirms, and how many more there are", () => {
+    const detail = (named: readonly { text: string; words?: true }[], more?: number) =>
+      describeDetail(
+        {
+          ...at({ kind: "element", on: doc.homePageId, nodeId: "team" }),
+          examples: { marks: ["members.a.bio"], named, ...(more === undefined ? {} : { more }) },
+        },
+        doc,
+        library,
+        false,
+      );
+    expect(detail([{ text: "£45" }])).toBe("£45 looks like an example");
+    expect(detail([{ text: "£45" }, { text: "Our best", words: true }])).toBe(
+      "£45 and “Our best” look like examples",
+    );
+    expect(detail([{ text: "£45" }], 3)).toBe("£45 and 3 more look like examples");
   });
 });

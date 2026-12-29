@@ -7,7 +7,7 @@
  * {@link defineCustomComponent} returns:
  *
  * ```tsx
- * import { defineCustomComponent, RichText } from "@webforge/component";
+ * import { defineCustomComponent, Picture, RichText } from "@webforge/component";
  *
  * export default defineCustomComponent({
  *   label: "Price card",
@@ -30,6 +30,7 @@
  *       fields: {
  *         name: { kind: "text", label: "Name" },
  *         price: { kind: "text", label: "Price" },
+ *         photo: { kind: "media", label: "Photo" },
  *       },
  *       defaults: { name: "New price", price: "£0" },
  *     },
@@ -47,6 +48,7 @@
  *       <ul>
  *         {prices.map((item) => (
  *           <li key={item.id}>
+ *             <Picture value={item.photo} className="h-12 w-12 object-cover" />
  *             {item.name}: {item.price}
  *           </li>
  *         ))}
@@ -126,8 +128,33 @@ type Select = Common & { readonly kind: "select"; readonly options: Choices };
 /** One of a few steps in order, such as sizes, on a slider: `render` gets its `value`. */
 type Slider = Common & { readonly kind: "slider"; readonly steps: Choices };
 
+/**
+ * Text with paragraphs, bold, lists and links. Its default is written as HTML, and `render` gets a
+ * value only {@link RichText} can show.
+ */
+type RichTextOf = Common & { readonly kind: "richtext" };
+
+/**
+ * A picture from the site's Media, which only {@link Picture} can show. It has no default: it's empty
+ * until the person chooses one.
+ */
+type Media = Common & { readonly kind: "media" };
+
+/**
+ * Where a click goes: a page, a document, an email address, a phone number or a website, which only
+ * {@link Link} can use. It has no default: it's empty until the person chooses.
+ */
+type LinkTo = Common & { readonly kind: "link" };
+
 /** A field of a list's items. */
-type ItemField = (Common & { readonly kind: "text" }) | Toggle | Select | Slider;
+type ItemField =
+  | (Common & { readonly kind: "text" })
+  | Toggle
+  | Select
+  | Slider
+  | RichTextOf
+  | Media
+  | LinkTo;
 
 /** A field: something the person can change in the Edit panel. */
 type Field =
@@ -136,24 +163,13 @@ type Field =
   | (Toggle & Grouped)
   | (Select & Grouped)
   | (Slider & Grouped)
-  /**
-   * Text with paragraphs, bold, lists and links. Its default is written as HTML, and `render` gets
-   * a value only {@link RichText} can show.
-   */
-  | (Common & { readonly kind: "richtext" })
-  /**
-   * A picture from the site's Media, which only {@link Picture} can show. It has no default: it's
-   * empty until the person chooses one.
-   */
-  | (Common & { readonly kind: "media" })
-  /**
-   * Where a click goes: a page, a document, an email address, a phone number or a website, which
-   * only {@link Link} can use. It has no default: it's empty until the person chooses.
-   */
-  | (Common & { readonly kind: "link" })
+  | RichTextOf
+  | Media
+  | LinkTo
   /**
    * Items the person adds, removes and reorders, each with the same fields. In the component's
-   * `defaults`, each item also has an `id` of its own: `"1"`, `"2"`.
+   * `defaults`, each item also has an `id` of its own: `"1"`, `"2"`. An item's picture, link or rich
+   * text is shown as the component's own is: `<Picture value={item.photo} />`.
    */
   | (Common & {
       readonly kind: "list";
@@ -161,7 +177,7 @@ type Field =
       readonly itemLabel: string;
       /** Each item's fields. None is called `id`, `type` or `props`. */
       readonly fields: Readonly<Record<string, ItemField>>;
-      /** What a new item starts with: a value for each of its fields. */
+      /** What a new item starts with: a value for each of its fields but a `media` or `link` one. */
       readonly defaults: Readonly<Record<string, string | boolean>>;
     });
 
@@ -189,7 +205,7 @@ export interface LinkValue {
   readonly [link]: true;
 }
 
-/** The value of a list item's field, or of a field of the same kind. */
+/** The value of a field that is plain: text, a switch or a choice. */
 type PlainValue<F> = F extends { readonly kind: "toggle" }
   ? boolean
   : F extends { readonly options: readonly { readonly value: infer Value }[] }
@@ -198,24 +214,36 @@ type PlainValue<F> = F extends { readonly kind: "toggle" }
       ? Value
       : string;
 
-/** A list's item: its `id`, unlike any other's in the list, for React's `key`; and its fields' values. */
-type Item<Fields> = { readonly id: string } & {
-  readonly [Name in keyof Fields]: PlainValue<Fields[Name]>;
-};
-
-/** What `render` gets for a field: undefined for rich text, a picture or a link that's empty. */
-type Value<F> = F extends { readonly kind: "richtext" }
+/** The value of a list item's field, or of a field of the same kind: undefined for an empty place. */
+type ItemValue<F> = F extends { readonly kind: "richtext" }
   ? RichTextValue | undefined
   : F extends { readonly kind: "media" }
     ? PictureValue | undefined
     : F extends { readonly kind: "link" }
       ? LinkValue | undefined
-      : F extends { readonly kind: "list"; readonly fields: infer Fields }
-        ? readonly Item<Fields>[]
-        : PlainValue<F>;
+      : PlainValue<F>;
+
+/** A list's item: its `id`, unlike any other's in the list, for React's `key`; and its fields' values. */
+type Item<Fields> = { readonly id: string } & {
+  readonly [Name in keyof Fields]: ItemValue<Fields[Name]>;
+};
+
+/** What `render` gets for a field: undefined for rich text, a picture or a link that's empty. */
+type Value<F> = F extends { readonly kind: "list"; readonly fields: infer Fields }
+  ? readonly Item<Fields>[]
+  : ItemValue<F>;
+
+/** An item in a list's default: its `id`, and a default for every field that has one. */
+type DefaultItem<Fields> = { readonly id: string } & {
+  readonly [Name in Defaulted<Fields>]: Default<Fields[Name]>;
+};
 
 /** What a field's default is written as: rich text as HTML, any other as `render` gets it. */
-type Default<F> = F extends { readonly kind: "richtext" } ? string : Value<F>;
+type Default<F> = F extends { readonly kind: "richtext" }
+  ? string
+  : F extends { readonly kind: "list"; readonly fields: infer Fields }
+    ? readonly DefaultItem<Fields>[]
+    : Value<F>;
 
 /** What `render` gets: a value for every field. */
 type Values<Fields> = { readonly [Name in keyof Fields]: Value<Fields[Name]> };
@@ -239,9 +267,9 @@ type OnlyChoices<List> = { readonly [Index in keyof List]: Only<List[Index], key
 /** Refuses what a list has beyond its options, in its items' fields and in its `defaults`. */
 type OnlyItems<Items, New> = {
   readonly fields: Known<Items, ItemField>;
-  readonly defaults: { readonly [Name in keyof Items]: PlainValue<Items[Name]> } & Only<
+  readonly defaults: { readonly [Name in Defaulted<Items>]: Default<Items[Name]> } & Only<
     New,
-    keyof Items
+    Defaulted<Items>
   >;
 };
 
