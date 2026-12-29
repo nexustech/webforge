@@ -55,8 +55,8 @@ describe("template placeholders (2.15, Q6 refined)", () => {
   it("hangs one lamp in the middle of two tables, or one over each of three (#1557)", () => {
     // Along the top row, the cords are the only thing on the ground.
     const cords = (seed: number) => {
-      const width = 640;
-      const top = drawPlaceholder({ ...spec, width, height: 360, motif: "table", seed });
+      const width = 160;
+      const top = drawPlaceholder({ ...spec, width, height: 90, motif: "table", seed });
       const ground = [...top.subarray(0, 3)].join();
       const columns = Array.from({ length: width }, (_, x) => x).filter(
         (x) => [...top.subarray(x * 3, x * 3 + 3)].join() !== ground,
