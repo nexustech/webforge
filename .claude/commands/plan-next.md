@@ -11,13 +11,13 @@ Otherwise it is a phase ("Phase 1") or item IDs ("1.12-1.16").
 ## 1. Load context (read, don't skim)
 
 - CLAUDE.md and spec/03-engineering-standards.md (hard rules, Definition of Done)
-- spec/04-implementation-plan.md: the baseline. Item IDs are like "1.12"; each item is a GitHub issue titled "<ID> <title>"
-- spec/01-architecture.md, spec/02-mvp-spec.md, and every ADR and research note that the selected items cite in their Refs
+- spec/04-implementation-plan.md: the baseline. Search it for the selected items and their phase; it's too long to read whole. Item IDs are like "1.12"; each item is a GitHub issue titled "<ID> <title>"
+- The parts of spec/01-architecture.md and spec/02-mvp-spec.md, and every ADR and research note that the selected items cite in their Refs
 - The current code in the packages the items touch. Know what already exists before planning to build it.
 
 ## 2. Get the live state from GitHub
 
-Use gh. If gh isn't authenticated, stop and ask me to run `gh auth login`: the repository is private, so nothing can be read without it. Collect:
+Use gh. If gh isn't authenticated, stop and ask me to run `gh auth login`. Collect:
 
 - milestones with their open/closed counts and due dates
 - open and closed issues in the current and next milestone
@@ -52,6 +52,7 @@ For each item give:
 
 - **Approach:** packages and files to create or change, public interfaces (TypeScript signatures), data/schema changes and migrations, IPC channels (zod schemas), and the undo labels for every document change
 - **PR breakdown:** 1–3 PRs of at most about 400 changed lines each. Give each a Conventional Commit title and a branch named after the same commit type: `feat/`, `fix/`, `chore/`, `docs/` or `test/` + `<area>-<slug>` (a `type/chore` item gets `chore/…`)
+- **What else uses what it changes, and what it reuses and adds:** as `/item-plan`, step 3, asks for them
 - **Tests:** unit (Vitest), property (fast-check) for any history or model change, stories (Storybook + axe), E2E (`pnpm e2e` / `pnpm e2e:packaged` where CLAUDE.md requires them), with the coverage floors
 - **Acceptance mapping:** each acceptance criterion in the issue → the test or check that proves it
 - **Risks and unknowns:** anything that needs a spike, an ADR, or a product/design decision from me
@@ -63,7 +64,7 @@ Then add a short schedule for the block (day by day), and the open questions fro
 
 Present the plan in plan mode and wait for my approval. Don't write code or change GitHub before I approve. Once I approve:
 
-- add an "Implementation plan" comment to each selected issue (approach, PRs, test mapping)
+- add an "Implementation plan" comment to each selected issue with what `/item-plan`, step 3, lists, and have each one critiqued before any code is written (its steps 4 and 5)
 - split any item over 5 days into sub-issues linked to the parent
 - create issues for new work you found, in the right milestone, with `area/*` and `type/*` labels
 - if re-estimates move a phase end by more than 3 days, update the milestone due date and the item's estimate in the issue body
