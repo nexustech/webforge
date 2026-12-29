@@ -96,6 +96,8 @@ describe("the amounts someone's words give (#3069)", () => {
     ["Prices 1200 1500 1800", [1200, 1500, 1800]],
     ["A facial is £85 for 60 minutes", [85]],
     ["60 mins, 2 hrs", []],
+    ["1.25 litres, 2.50 m, 0.75l, 3.20 kg and 4.85 stars", []],
+    ["1080p video", []],
     ["hello45@example.com, www.rosas45.co.uk/850", []],
     ["Leeds LS1 4AB", []],
     ["Open 10:30 to 4pm, or 10.30am", []],
@@ -130,10 +132,16 @@ describe("the amounts someone's words give (#3069)", () => {
     ]);
     const page = site.pages[site.homePageId];
     if (page !== undefined) page.title = "Haircuts from 38, or £39";
+    if (page !== undefined) page.settings.description = "Ring 0113 496 0000";
     site.settings.contact.address = "7 Mill Lane, off the A65";
+    site.settings.contact.openingHoursNote = "Late visits are £40";
     const known = siteFactKeys(site, components);
     const has = (amount: string) => known.has(`amount:${amount}`);
-    expect(["850.00", "46.00", "4.50", "39.00"].filter((amount) => !has(amount))).toEqual([]);
+    expect(["850.00", "46.00", "4.50"].filter((amount) => !has(amount))).toEqual([]);
+    // No mark can go on a title, a description or Site Settings, so no amount counts there.
+    expect(["39.00", "40.00"].filter(has)).toEqual([]);
+    expect(known.has("price:39.00")).toBe(false);
+    expect(known.has("phone:01134960000")).toBe(true);
     // A bare whole number counts something as often as not, and a marked text gives nothing.
     expect(["45.00", "60.00", "38.00"].filter(has)).toEqual([]);
     expect(["99.00", "4.00", "47.00", "61.00", "7.00", "65.00"].filter(has)).toEqual([]);
@@ -185,6 +193,42 @@ const signed = (text: string) => factDetailsIn(text).some(({ kind }) => kind ===
 
 /** The forms of {@link FORMS} a text that isn't a price field is now asked about. */
 const NEWLY_READ = ["1.200,00", "1200 kr", "CHF 1200", "10,50"];
+
+describe("a sentence's numbers that aren't prices (#3069)", () => {
+  /** What a sentence is asked about beyond what `main` finds in it. */
+  const asked = (text: string) =>
+    detailKeysOf(text, false).filter((key) => key.startsWith("amount:"));
+
+  it.each([
+    "A 1.25 litre jug, 2.50 m of oak, 3.75 kg of flour and 12.50 cm tiles",
+    "Rated 4.85 stars",
+    "3 CAD drawings, and size 10 R",
+    "Mo–Fr 9–17",
+    "A 1080p video",
+    "Open 10.30 to 4",
+    "We have 12 tables and 45 kinds of cake",
+  ])("%s: none is asked about", (text) => {
+    expect(asked(text)).toEqual([]);
+  });
+
+  it.each([
+    ["Haircuts are 40 kr", "40.00"],
+    ["Yours for 45.50", "45.50"],
+    ["CAD 40, or 40 CAD each", "40.00"],
+  ])("%s: it's a price", (text, amount) => {
+    expect(new Set(asked(text))).toEqual(new Set([`amount:${amount}`]));
+  });
+
+  it("are asked about for the same amounts a site's text gives", () => {
+    for (const text of ["40 kr", "45.50", "3 CAD drawings", "1.25 litres", "£45", "Dry cut 45"]) {
+      const site = testSite([testNode("Words", "a", { text })]);
+      const given = siteFactKeys(site, { Words: { fields: { text: { kind: "text" } } } });
+      const gives = [...given].some((key) => key.startsWith("amount:"));
+      const marked = detailKeysOf(text, false).some((key) => /^(?:amount|price):/.test(key));
+      expect(marked, text).toBe(gives);
+    }
+  });
+});
 
 describe("every form of an amount against every other (#3069)", () => {
   const all = Object.entries(FORMS).flatMap(([amount, forms]) =>

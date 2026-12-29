@@ -587,14 +587,18 @@ describe("what a new site gives before anyone has written on it (#3069)", () => 
     for (const { id, site } of everySite) expect(vouchedBy(site), id).toEqual([]);
   });
 
-  it("is a price once the person has said it", () => {
+  it("is a price once a text on it says so", () => {
     for (const { template, images } of templates) {
       const site = siteFromTemplate(template, images, {
         name: "Rosa's",
         theme: template.site.theme,
         business: {},
       });
-      site.settings.contact.openingHoursNote = "Late visits are £45";
+      const text = { type: "Text", props: { id: "said", text: "<p>Late visits are £45</p>" } };
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Section",
+        props: { id: "said-in", content: [text] },
+      });
       expect(vouchedBy(site), template.id).toEqual([45]);
     }
   });

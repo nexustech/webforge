@@ -76,16 +76,17 @@ describe("prices an app makes up on a template's new site (#3069, PR 3107's revi
     expect(planned.unmarked(prices)).toEqual([]);
   });
 
-  it("are marked though a page's title or description has the number, which can't be marked", async () => {
+  it("are marked though a page's title or description, or Site Settings, has the amount, which can't be marked", async () => {
     const { run, plansInput, unmarked, pageId } = writingOn("trades");
     await run("renamePage", { pageId, title: "Boiler swaps from 850" });
     await run("updatePageSettings", { pageId, description: "Full service from 900" });
     await run("addNode", plansInput(["£850", "£900"]));
     expect(unmarked(["£850", "£900"])).toEqual([]);
-    // Left open, as on `main` for its texts: with a currency it counts, and nothing says an app
-    // wrote it, as a title and a description hold no mark.
+    // With a currency too, and in Site Settings.
     await run("updatePageSettings", { pageId, description: "Full service from £950" });
-    await run("addNode", plansInput(["£950"]));
-    expect(unmarked(["£950"])).toEqual(["£950"]);
+    const contact = { openingHoursNote: "Late visits are £60" };
+    await run("updateSettings", { contact });
+    await run("addNode", plansInput(["£950", "£60"]));
+    expect(unmarked(["£950", "£60"])).toEqual([]);
   });
 });

@@ -26,8 +26,11 @@ type Amount = {
 const NUMBER =
   /(?<!\d)(?:(?<grouped>[1-9]\d{0,2}(?<by>[ \u00a0\u202f'’.,])\d{3}(?:\k<by>\d{3})*)|(?<whole>\d+))(?:[.,](?<decimals>\d{1,2}))?(?!\d)/gu;
 
-/** A currency's sign, code or short name. Not every one: a price in another is read without it. */
-const CURRENCY = String.raw`(?:\p{Sc}|\b(?:GBP|USD|EUR|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|AUD|CAD|NZD|ZAR|INR|JPY)\b|(?<!\p{L})(?:kr|zł|Kč|Fr)(?!\p{L})\.?)`;
+/**
+ * A currency's sign, code or short name. Not every one: a price in another is read without it. Not
+ * "CAD" before a word it describes, "3 CAD drawings", nor "Fr", a Friday in "Mo–Fr 9–17".
+ */
+const CURRENCY = String.raw`(?:\p{Sc}|\b(?:GBP|USD|EUR|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|AUD|CAD(?!\s+(?!each|per|an?|or|and|to|for|plus)\p{L})|NZD|ZAR|INR|JPY)\b|(?<!\p{L})(?:kr|zł|Kč)(?!\p{L})\.?)`;
 const CURRENCY_BEFORE = new RegExp(String.raw`${CURRENCY}\s?$`, "u");
 const CURRENCY_AFTER = new RegExp(String.raw`^\s?${CURRENCY}`, "u");
 /** What joins the two ends of a range, "£45–60" and "850 to 1,200", with a currency or without. */
@@ -38,15 +41,19 @@ const EITHER = new RegExp(String.raw`^\s*${CURRENCY}?\s*(?:/|or)\s*${CURRENCY}?\
 
 /** "85p" and "85 pence", but not the "p" of "9 p.m." or "9pm". */
 const PENCE = /^(?:p(?!\p{L}|\.?m)|\s?pence\b)/u;
+/** The least number with a "p" that's no price in pence: a video is 480p or more. */
+const PENCE_MAX = 480;
 /**
- * What comes after a number that counts something or says how long it takes, so it's no price.
+ * What comes after a number that counts something, measures it or says how long it takes.
  * English only, and short on purpose: a number it lets through is taken for an amount.
  */
 const COUNTS =
-  /^\+?[\s-]?(?:%|(?:years?|months?|weeks?|days?|nights?|hours?|hrs?|h|minutes?|mins?|miles?|people|staff|seats?|rooms?|customers?|reviews?)\b)/i;
+  /^\+?[\s-]?(?:%|(?:years?|months?|weeks?|days?|nights?|hours?|hrs?|h|minutes?|mins?|miles?|people|staff|seats?|rooms?|customers?|reviews?|stars?|points?|(?:milli|centi|kilo)?(?:met(?:re|er)s?|grams?|grammes?)|(?:milli|centi)?lit(?:re|er)s?|inch(?:es)?|f(?:oo|ee)t|yards?|acres?|ounces?|pints?|gallons?|tonnes?|[mck]?m|[mc]?l|k?g|ft|oz|lbs?)\b)/i;
 
 /** The most characters a currency beside a number takes, its space included. */
 const CURRENCY_ROOM = 6;
+/** How far after a number its currency is looked for, with the start of the word after it. */
+const AFTER_ROOM = 12;
 
 /** Every amount in `text`, in its order. */
 function amountsIn(text: string): readonly Amount[] {
@@ -58,11 +65,12 @@ function amountsIn(text: string): readonly Amount[] {
     let value = Number(`${(grouped ?? whole ?? "").replace(/\D/g, "")}.${decimals ?? "0"}`);
     const after = text.slice(end, end + CURRENCY_ROOM);
     const thousands = /^k(?!\p{L})/iu.test(after);
-    const pence = PENCE.exec(after)?.[0];
+    // Not a video's "1080p".
+    const pence = value < PENCE_MAX ? PENCE.exec(after)?.[0] : undefined;
     if (thousands) value *= 1000;
     if (pence !== undefined) value /= 100;
     end += thousands ? 1 : (pence?.length ?? 0);
-    const rest = text.slice(end, end + CURRENCY_ROOM);
+    const rest = text.slice(end, end + AFTER_ROOM);
     const before = text.slice(Math.max(0, start - CURRENCY_ROOM), start);
     const signed = CURRENCY_BEFORE.test(before);
     const named = CURRENCY_AFTER.test(rest);

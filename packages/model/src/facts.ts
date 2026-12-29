@@ -212,6 +212,8 @@ function stringsIn(value: unknown): string[] {
  * profiles as written, and its opening hours' days and times as they're stored (`tue`, `07:00`).
  * Not the style brief's (AS-1): it's how the site should look, not a fact about the business, so a
  * phone number or price written there doesn't stop an invented one being marked as an example.
+ * Its amounts are for the words of a new site, whose settings the person has just given:
+ * {@link siteFactKeys} leaves them out.
  */
 export function settingsFactKeys(settings: SiteSettings): ReadonlySet<string> {
   const { styleBrief: _, ...general } = settings.general;
@@ -288,26 +290,30 @@ function givenAmountsOf({ props }: NodeDoc, component: FieldsShape): readonly st
   });
 }
 
+/** Whether `key` is of a detail other than an amount, as a price or by itself. */
+const isNoAmount = (key: string) => !/^(?:price|amount):/.test(key);
+
 /**
  * The keys of every detail the site as it is gives: its Site Settings', its pages' titles and
  * descriptions, and those written in its elements, on its pages, in its Header, Footer, shared
  * sections and Blogs' designs, but never a text marked as holding an example. What a generated
  * change to it may repeat without having made it up (#1228). `components` are the site's, by type,
  * for the amounts in their texts, which a price may repeat (#3069): a number counts there only where
- * it's a price or is written as one, unlike in what the person says ({@link givenKeysIn}).
+ * it's a price or is written as one, unlike in what the person says ({@link givenKeysIn}). None
+ * counts in Site Settings or a page's title or description: an app can write those, and they hold
+ * no mark, so a price it made up there would vouch for the next.
  */
 export function siteFactKeys(
   site: SiteDoc,
   components: Readonly<Record<string, FieldsShape | undefined>>,
 ): ReadonlySet<string> {
-  const keys = new Set(settingsFactKeys(site.settings));
+  const keys = new Set<string>();
   const add = (found: Iterable<string>) => {
     for (const key of found) keys.add(key);
   };
+  add([...settingsFactKeys(site.settings)].filter(isNoAmount));
   for (const { doc: _doc, ...page } of Object.values(site.pages)) {
-    const texts = stringsIn(page).map(plainText);
-    add(detailsIn(texts));
-    add(texts.flatMap((text) => writtenPriceKeys(withoutNumbersOfOtherKinds(text))));
+    add(detailsIn(stringsIn(page).map(plainText)).filter(isNoAmount));
   }
   eachElement(site, (node) => {
     add(detailsIn(givenTextsOf(node).map(plainText)));
