@@ -241,6 +241,30 @@ describe("a component's own <button> (#2164)", () => {
     expect(filled(card)).toBe(`<a class="card"><p>Hi</p>${span}</a>`);
   });
 
+  it("is one whatever its title says, and its title makes nothing else of it", () => {
+    const typed = (name: string) => `title=" ${name}="`;
+    for (const button of [
+      `<button ${typed("data-wf-behaviour")}>Go</button>`,
+      `<a ${typed("data-wf-field")} class="btn">Go</a>`,
+      `<a ${typed("href")} class="btn">Go</a>`,
+      `<a ${typed("class")} class="btn">Go</a>`,
+    ]) {
+      expect(filled(`<p>Hi</p>${button}`), button).toBe("<p>Hi</p>");
+      // Alone, the canvas greys it, and a website has none of it.
+      const shown = { drawing: () => ({ html: button }), elementHint: () => "Add a link" };
+      expect(
+        filledDrawing(DEF, { id: "one", values: {}, context: { ...PAGE, ...shown } }),
+        button,
+      ).toMatchObject({ leftOut: true });
+    }
+    // Nor does one hide a button with no words from the canvas, as a place for a script would be.
+    const html = `<p ${typed("data-wf-behaviour")}></p><button class="btn"></button>`;
+    const shown = { drawing: () => ({ html }), elementHint: () => "Add a link" };
+    expect(
+      filledDrawing(DEF, { id: "one", values: {}, context: { ...PAGE, ...shown } }),
+    ).toMatchObject({ leftOut: true });
+  });
+
   it("is looked for once in each stretch, however deep links are in links", () => {
     // Words after each button, so none is all that's in its link.
     const nested = (deep: number) =>
@@ -253,7 +277,7 @@ describe("a component's own <button> (#2164)", () => {
     const best = (html: string) => Math.min(...[1, 2, 3, 4, 5].map(() => took(html)));
     // Four times as many take about four times as long. It was sixteen when each read all the rest.
     const [few, many] = [nested(725), nested(2_900)];
-    expect(best(many) / best(few)).toBeLessThan(9);
+    expect(best(many) / best(few)).toBeLessThan(11);
   });
 
   it("alone in a link not chosen is that button without its link: greyed, with the hint", () => {

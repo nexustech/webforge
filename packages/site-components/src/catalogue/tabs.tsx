@@ -1,5 +1,4 @@
 import { t } from "@webforge/i18n/components";
-import { useByText } from "../box-text.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses } from "../frame.js";
@@ -10,7 +9,7 @@ import {
   entranceClasses,
 } from "../motion.js";
 import { starterItems } from "../section-items.js";
-import { TITLE_CLASSES } from "../typography.js";
+import { tabPanel, tabsFrame } from "../tabs-frame.js";
 
 /**
  * Tabs (2.11, WCAG 2.1 AA): panels of elements under their labels. Without JavaScript, and on the
@@ -48,35 +47,13 @@ const tabs = defineComponent({
   behaviours: (values) => ["tabs", ...entranceBehaviours(values)],
   render: ({ values, slots }) => {
     const Panels = slots.tabs;
-    return (
-      <div
-        className={`site-tabs${marginClasses(values.margin)}${entranceClasses(values)}`}
-        data-wf-tabs=""
-        {...entranceAttributes(values)}
-      >
-        {/* Filled and shown by the script. */}
-        <div className="tabs tabs-border mb-6" role="tablist" data-wf-tabs-list="" hidden />
-        <template data-wf-tab-button="">
-          <TabButton />
-        </template>
-        <Panels className="space-y-8" />
-      </div>
-    );
+    return tabsFrame({
+      className: `${marginClasses(values.margin)}${entranceClasses(values)}`.trim(),
+      attributes: entranceAttributes(values),
+      children: <Panels className="space-y-8" />,
+    });
   },
 });
-
-/**
- * The tab the script copies for each panel. Its text is at full strength: daisyUI fades a tab not
- * chosen below WCAG AA's contrast. The chosen one is underlined (tabs-border) and says so
- * (aria-selected). In the page's text colour, or in that of the text around it where it has another
- * or a Text colour was chosen (#2974).
- */
-function TabButton() {
-  const text = useByText(({ colour, chosen }) =>
-    colour === "page" && !chosen ? "text-base-content" : "text-inherit",
-  );
-  return <button type="button" role="tab" className={`tab tab-active ${text}`} />;
-}
 
 /** One panel of Tabs: its label, and elements one under another. */
 const tab = defineComponent({
@@ -90,14 +67,11 @@ const tab = defineComponent({
   defaults: { label: t("starter.tabLabel", { number: 1 }), content: [] },
   render: ({ id, values, slots }) => {
     const Content = slots.content;
-    return (
-      <section className="site-tab space-y-4" id={`tab-${id}`} data-wf-tab="">
-        <h3 className={TITLE_CLASSES.small} data-wf-tab-label="">
-          {values.label}
-        </h3>
-        <Content className="space-y-4" />
-      </section>
-    );
+    return tabPanel({
+      id: `tab-${id}`,
+      label: values.label,
+      children: <Content className="space-y-4" />,
+    });
   },
 });
 

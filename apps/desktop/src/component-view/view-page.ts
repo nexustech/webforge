@@ -1,4 +1,14 @@
-import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
+import {
+  Carousel,
+  CarouselButton,
+  defineCustomComponent,
+  Link,
+  Picture,
+  RichText,
+  Slide,
+  Tab,
+  Tabs,
+} from "@webforge/component";
 import { readComponent } from "@webforge/component/host";
 import * as react from "react";
 import * as jsxRuntime from "react/jsx-runtime";
@@ -26,10 +36,15 @@ type ModuleBody = (
 
 /** What `@webforge/component` is to a component: all it offers, which its type holds this to. */
 const contract = {
+  Carousel,
+  CarouselButton,
   defineCustomComponent,
   Link,
   Picture,
   RichText,
+  Slide,
+  Tab,
+  Tabs,
 } satisfies typeof import("@webforge/component");
 
 /** All a component can `require`. */

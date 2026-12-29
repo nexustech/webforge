@@ -147,6 +147,47 @@ const largerDrawing = (title: string) => ({
   </div>`,
 });
 
+const MOVING = [
+  ...["Plain", "Own arrows", "Tabs", "Arrows on hover", "Styled tabs"].map((title) =>
+    card(title.replaceAll(" ", ""), { title, more: { kind: "page", pageId: "about" } }),
+  ),
+  // Webforge's own, whose panels take the same place as a component's.
+  testNode("Tabs", "built-in", {
+    tabs: ["Monday", "Tuesday", "Wednesday"].map((label) => ({
+      type: "Tab",
+      props: {
+        id: label,
+        label,
+        content: [{ type: "Text", props: { id: `on-${label}`, text: `<p>Open on ${label}</p>` } }],
+      },
+    })),
+  }),
+];
+
+/** An arrow as tall as what it's in, at `side`, with `more` classes. */
+const tallArrow = (goes: "previous" | "next", side: string, more = "") =>
+  `<button data-wf-behaviour="${goes}" class="absolute inset-y-0 ${side} w-12 bg-primary text-primary-content ${more}">${goes === "next" ? "→" : "←"}</button>`;
+
+/** One shows under the pointer by itself, the other by what's round it, and each would be half its size. */
+const HOVER = "opacity-0 group-hover:opacity-100 scale-50";
+
+const slides = (name: string) =>
+  ["One", "Two", "Three"]
+    .map(
+      (each) =>
+        `<div data-wf-behaviour="slide" class="p-4"><p id="${name}-${each}">${name} ${each}</p><div class="flex h-24 items-center justify-center"><a data-wf-field="more" class="link">${name} link ${each}</a></div></div>`,
+    )
+    .join("");
+
+/** What the cards of {@link MOVING} drew (#2164), each with a class that mustn't reach the controls. */
+const MOVING_DRAWINGS: Readonly<Record<string, string>> = {
+  Plain: `<div class="p-4 [&amp;_button]:hidden *:-space-y-96"><h2>Plain</h2><div data-wf-behaviour="carousel dots-under autoplay-5" aria-label="Plain slides">${slides("Plain")}</div></div>`,
+  "Own arrows": `<div class="p-4"><h2>Own arrows</h2><p><a href="#Own-Three">Go to the third</a></p><div data-wf-behaviour="carousel fade" aria-label="Own slides"><div data-wf-behaviour="carousel-controls"><div class="absolute inset-x-2 top-1/2 flex -translate-y-1/2 justify-between"><button data-wf-behaviour="previous" class="btn btn-circle outline-none">←</button><button data-wf-behaviour="next" class="btn btn-primary btn-circle outline-none">→</button></div></div>${slides("Own")}</div></div>`,
+  "Arrows on hover": `<div class="group p-4"><h2>Arrows on hover</h2><div data-wf-behaviour="carousel dots-above autoplay-5" aria-label="Hover slides"><div data-wf-behaviour="carousel-controls"><div class="${HOVER}">${tallArrow("previous", "left-0")}</div>${tallArrow("next", "right-0", HOVER)}</div>${slides("Hover")}</div></div>`,
+  "Styled tabs": `<div class="p-4"><h2>Styled tabs</h2><div data-wf-behaviour="tabs">${["Bread", "Cakes", "Tea"].map((label) => `<div data-wf-behaviour="tab" class="rounded-box border p-6"><p data-wf-behaviour="tab-label">${label}</p><p>All our ${label.toLowerCase()}</p></div>`).join("")}</div></div>`,
+  Tabs: `<div class="p-4"><h2>Tabs</h2><p><a href="#prices">See the prices</a></p><div data-wf-behaviour="tabs"><div data-wf-behaviour="tab"><p data-wf-behaviour="tab-label">Times</p><p>Seven to three</p></div><div data-wf-behaviour="tab"><p data-wf-behaviour="tab-label">Prices</p><p id="prices">Loaves from £4</p></div></div></div>`,
+};
+
 /** A card whose pictures sit in a row, swap by the window's width, and whose link has a button. */
 const ROW = card("row", {
   title: "Row",
@@ -170,7 +211,8 @@ const ROW_DRAWING = {
  * A page with two of a component of the site's own, each with a picture, a text and a link of its
  * own (C5, #2163), one that can't be drawn, and one whose list's items have theirs (#2942). What they drew is written here, as the app's hidden
  * view would send it: `app/own-component-canvas.spec.ts` exports one the app drew. In `short/`, {@link SHORT}; in
- * `larger/`, two cards whose pictures open larger ({@link largerDrawing}). In `row/`, {@link ROW}.
+ * `larger/`, two cards whose pictures open larger ({@link largerDrawing}). In `row/`, {@link ROW}. In
+ * `moving/`, two carousels and tabs ({@link MOVING_DRAWINGS}).
  */
 export const OWN_COMPONENT_SITE: FixtureSite = {
   title: "export a page with components of the site's own (C5)",
@@ -242,6 +284,20 @@ export const OWN_COMPONENT_SITE: FixtureSite = {
         pages: [{ ...home, doc: { root: { props: {} }, content: [...LARGER] } }, ...others],
       },
       join(dir, "larger"),
+    );
+    await exportThroughPipeline(
+      {
+        ...sample,
+        components: { [id]: { id, type, contract, descriptor } },
+        drawings: Object.fromEntries(
+          MOVING.map(({ props }) => [
+            ownDrawingKey(CARD, props),
+            { html: MOVING_DRAWINGS[String(props.title)] ?? "" },
+          ]),
+        ),
+        pages: [{ ...home, doc: { root: { props: {} }, content: [...MOVING] } }, ...others],
+      },
+      join(dir, "moving"),
     );
     await exportThroughPipeline(
       {

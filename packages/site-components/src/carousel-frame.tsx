@@ -74,6 +74,25 @@ function Dots({ siteText }: { readonly siteText: SiteText }) {
   );
 }
 
+/** The row of a carousel's own buttons. */
+const ROW_CLASSES = "flex items-center justify-end gap-1";
+
+/**
+ * What lets buttons drawn some other way be over the slides, and the slides' links still be clicked
+ * between them: the strip is under what comes before it, and only the buttons take a click. The two
+ * are in a box of their own, so half way down it is half way down the slides, whatever row or dots
+ * there are. The row is over that box, so none of the others covers the button that stops the slides.
+ *
+ * What's round the button the keyboard is on is seen, whatever its own classes say: arrows that
+ * show only under the pointer are often in a box that does.
+ */
+const OVER_SLIDES = {
+  box: "relative isolate",
+  strip: "-z-1",
+  row: "relative z-1",
+  controls: "pointer-events-none [&_a]:pointer-events-auto [&_:has(:focus-visible)]:opacity-100!",
+} as const;
+
 /**
  * The markup `webforge.js`'s "carousel" behaviour reads, around any children, each child a slide
  * (#1646): a named region, the buttons' row, the strip that swipes and scrolls by itself without
@@ -93,6 +112,8 @@ export function carouselFrame({
   step,
   dots = "none",
   change = "slide",
+  controls,
+  stacked = false,
   children,
 }: {
   /** What screen readers call it. Never empty: a nameless region is no landmark (axe). */
@@ -112,8 +133,68 @@ export function carouselFrame({
   /** Where its dots go, if it has any. */
   readonly dots?: (typeof CAROUSEL_DOTS)[number];
   readonly change?: (typeof CAROUSEL_CHANGES)[number];
+  /** Its buttons drawn some other way, over the slides if need be, and which arrows are in them. */
+  readonly controls?:
+    | { readonly arrows: ReadonlySet<"previous" | "next">; readonly children: ReactNode }
+    | undefined;
+  /** For a canvas that draws it whole: each slide under the last, as no one can move the strip there. */
+  readonly stacked?: boolean;
   readonly children: ReactNode;
 }) {
+  const pause =
+    autoplayMs === undefined ? null : (
+      <PauseButton
+        group="carousel"
+        attribute="data-wf-carousel-play"
+        stopLabel={siteText("siteText.stopSlides")}
+        startLabel={siteText("siteText.startSlides")}
+      />
+    );
+  const previous =
+    controls?.arrows.has("previous") === true ? null : (
+      <IconButton
+        size="small"
+        data-wf-carousel-previous=""
+        aria-label={siteText("siteText.previousSlide")}
+      >
+        <StrokeIcon path={PREVIOUS_ICON} turns />
+      </IconButton>
+    );
+  const next =
+    controls?.arrows.has("next") === true ? null : (
+      <IconButton size="small" data-wf-carousel-next="" aria-label={siteText("siteText.nextSlide")}>
+        <StrokeIcon path={NEXT_ICON} turns />
+      </IconButton>
+    );
+  // The rotation button comes first (APG).
+  const row = (
+    <>
+      {pause}
+      {previous}
+      {dots === "above" ? <Dots siteText={siteText} /> : null}
+      {next}
+    </>
+  );
+  const hasRow = pause !== null || previous !== null || next !== null || dots === "above";
+  const strip = stacked
+    ? // Not a column of flex: a slide's own width (`basis-80`) would be its height there.
+      "relative grid grid-cols-[minmax(0,1fr)] gap-4 rounded-box"
+    : "relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto";
+  // Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
+  // names hidden in its slides: they'd widen the page (#2973).
+  const track = (
+    // biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls.
+    <div
+      className={`${strip}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
+      data-wf-carousel-track=""
+      role="group"
+      aria-label={siteText("siteText.slides")}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region the keyboard must reach (axe's scrollable-region-focusable).
+      tabIndex={0}
+    >
+      {children}
+    </div>
+  );
   return (
     // A labelled <section> is a region landmark: the carousel's own, named by its label.
     <section
@@ -133,45 +214,26 @@ export function carouselFrame({
       data-wf-carousel-step={step}
       data-wf-carousel-fade={change === "fade" ? "" : undefined}
     >
-      {/* Shown by the script, which makes them work; the rotation button comes first (APG). */}
-      <div className="flex items-center justify-end gap-1" data-wf-carousel-controls="" hidden>
-        {autoplayMs === undefined ? null : (
-          <PauseButton
-            group="carousel"
-            attribute="data-wf-carousel-play"
-            stopLabel={siteText("siteText.stopSlides")}
-            startLabel={siteText("siteText.startSlides")}
-          />
-        )}
-        <IconButton
-          size="small"
-          data-wf-carousel-previous=""
-          aria-label={siteText("siteText.previousSlide")}
+      {/* Shown by the script, which makes them work. */}
+      {hasRow ? (
+        <div
+          className={`${ROW_CLASSES}${controls === undefined ? "" : ` ${OVER_SLIDES.row}`}`}
+          data-wf-carousel-controls=""
+          hidden
         >
-          <StrokeIcon path={PREVIOUS_ICON} turns />
-        </IconButton>
-        {dots === "above" ? <Dots siteText={siteText} /> : null}
-        <IconButton
-          size="small"
-          data-wf-carousel-next=""
-          aria-label={siteText("siteText.nextSlide")}
-        >
-          <StrokeIcon path={NEXT_ICON} turns />
-        </IconButton>
-      </div>
-      {/* Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
-          names hidden in its slides: they'd widen the page (#2973). */}
-      {/* biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls. */}
-      <div
-        className={`relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto${change === "fade" ? ` ${FADING_CLASSES}` : ""}`}
-        data-wf-carousel-track=""
-        role="group"
-        aria-label={siteText("siteText.slides")}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region the keyboard must reach (axe's scrollable-region-focusable).
-        tabIndex={0}
-      >
-        {children}
-      </div>
+          {row}
+        </div>
+      ) : null}
+      {controls === undefined ? (
+        track
+      ) : (
+        <div className={OVER_SLIDES.box}>
+          <div className={OVER_SLIDES.controls} data-wf-carousel-controls="" hidden>
+            {controls.children}
+          </div>
+          {track}
+        </div>
+      )}
       {dots === "under" ? <Dots siteText={siteText} /> : null}
       <p className="sr-only" data-wf-carousel-status="" aria-live="polite" />
     </section>

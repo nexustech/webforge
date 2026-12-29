@@ -651,6 +651,16 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawings.classes.getState()).toContain("btn");
   });
 
+  it("asks for the CSS of what Webforge draws round a carousel's slides too (#2164)", async () => {
+    const { asks, drawings } = setUp([of(card, "a")], { noCss: true });
+    const slide = '<div data-wf-behaviour="slide" class="p-7">One</div>';
+    const html = `<div data-wf-behaviour="carousel" aria-label="A">${slide}</div>`;
+    await asks[0]?.answer(drawn(html));
+    expect(drawings.classes.getState()).toEqual(
+      expect.arrayContaining(["p-7", "grid-cols-[minmax(0,1fr)]"]),
+    );
+  });
+
   it("asks for the CSS that hides a larger picture's link where the picture is (#2164)", async () => {
     const { asks, drawings } = setUp([of(card, "a")], { noCss: true });
     const html = '<img data-wf-field="p" data-wf-behaviour="lightbox" class="hidden md:block">';
