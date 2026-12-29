@@ -1,6 +1,7 @@
 import type { Area, EditorContext } from "../editor/areas.js";
 import { AskingFirst } from "../editor/window-services.js";
 import { connectCanvasImages } from "./canvas-images.js";
+import { importNotices } from "./import-notices.js";
 import { prepareThumbnailsOnceDrawn } from "./prepare-thumbnails.js";
 import { registerMediaPanel } from "./register-media-panel.js";
 
@@ -16,7 +17,7 @@ export const mediaPanelArea: Area<EditorContext> = {
   id: "mediaPanel",
   uses: [AskingFirst],
   register: ({ api, panels, session, use }) =>
-    registerMediaPanel(panels, session, api.media, use(AskingFirst)),
+    registerMediaPanel(panels, session, api.media, use(AskingFirst), importNotices(api.help)),
 };
 
 /** The site's thumbnails, made in the background once the canvas has drawn it (#1682). */

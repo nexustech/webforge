@@ -52,6 +52,7 @@ function setUp(members: readonly object[]) {
     image: imageFieldRenderer({
       session,
       media: chooserForTest({ status: "canceled" }).media,
+      notify: () => undefined,
       imageUrl: (item) => `test://${item.name}`,
       picks: imagePicks,
     }),

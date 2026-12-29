@@ -295,6 +295,54 @@ export const withPngChunks = (png: Uint8Array, ...chunks: readonly Uint8Array[])
 export const withPngOrientation = (png: Uint8Array, orientation: number, littleEndian = false) =>
   withPngChunks(png, pngChunk("eXIf", orientationExif(orientation, littleEndian)));
 
+/** A box of a HEIF file: its size and `type` (four letters), then `data`. */
+export function heifBox(type: string, ...data: readonly Uint8Array[]): Uint8Array {
+  const length = data.reduce((sum, part) => sum + part.length, 8);
+  const box = withInserted(new Uint8Array(8), 8, ...data);
+  new DataView(box.buffer).setUint32(0, length);
+  box.set(ascii(type), 4);
+  return box;
+}
+
+const ascii = (letters: string) => new TextEncoder().encode(letters);
+
+/** A HEIF file's first box: its main brand, then the others it lists. */
+export const heifBrands = (main: string, ...others: readonly string[]): Uint8Array =>
+  heifBox("ftyp", ascii(main), new Uint8Array(4), ...others.map(ascii));
+
+/**
+ * A HEIF file's `meta` box: its pictures' `types`, by ids from 1, and the id of its `main` one. As a
+ * phone writes it, or `wide`, with the four-byte ids and counts of the boxes' later version.
+ */
+export function heifItems(
+  types: readonly string[],
+  { main = 1, wide = false }: { readonly main?: number; readonly wide?: boolean } = {},
+): Uint8Array {
+  const number = (value: number) =>
+    wide
+      ? new Uint8Array([value >>> 24, value >>> 16, value >>> 8, value])
+      : new Uint8Array([value >>> 8, value]);
+  const versioned = (version: number) => new Uint8Array([version, 0, 0, 0]);
+  const items = types.map((type, index) =>
+    heifBox("infe", versioned(wide ? 3 : 2), number(index + 1), new Uint8Array(2), ascii(type)),
+  );
+  return heifBox(
+    "meta",
+    versioned(0),
+    heifBox("pitm", versioned(wide ? 1 : 0), number(main)),
+    heifBox("iinf", versioned(wide ? 1 : 0), number(types.length), ...items),
+  );
+}
+
+/**
+ * The start of a HEIC as an iPhone saves one (#2964): its brands, and a main picture that's a grid of
+ * HEVC tiles. Enough to be told apart, not to be decoded: no real photo is in the repository.
+ */
+export function heicHeader(): Uint8Array {
+  const brands = heifBrands("heic", "mif1", "MiHE", "miaf", "MiHB", "heic");
+  return withInserted(brands, brands.length, heifItems(["grid", "hvc1", "hvc1"]));
+}
+
 /** A WebP chunk of `type` (four letters) holding `data`, with the byte that evens it out. */
 export function webpChunk(type: string, data: Uint8Array): Uint8Array {
   const chunk = new Uint8Array(8 + data.length + (data.length % 2));

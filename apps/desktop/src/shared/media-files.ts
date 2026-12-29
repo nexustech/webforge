@@ -1,6 +1,7 @@
 import {
   type FileMimeType,
   type IMAGE_MIME_TYPES,
+  looksLikeHeic,
   looksLikeWebp,
   sniffImage,
 } from "@webforge/model";
@@ -16,11 +17,12 @@ export type SniffedMedia =
     }
   | { readonly kind: "file"; readonly mimeType: FileMimeType };
 
-/** Whether `bytes` start as a PNG, a JPEG or a WebP does. */
+/** Whether `bytes` start as a PNG, a JPEG, a WebP or a HEIC does. */
 export const looksLikeImage = (bytes: Uint8Array) =>
   [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => bytes[index] === byte) ||
   (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) ||
-  looksLikeWebp(bytes);
+  looksLikeWebp(bytes) ||
+  looksLikeHeic(bytes);
 
 /**
  * Recognises the files Media accepts: JPEG and PNG images by their first bytes, with their size,

@@ -5,7 +5,6 @@ import {
   FileName,
   Input,
   Picker,
-  toast,
   WithTooltip,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
@@ -32,7 +31,8 @@ export type ImageFieldContext = {
   readonly session: EditorSession;
   /** The preload API's Media calls; injectable for tests and stories. */
   readonly media?: Pick<MediaApi, "choose" | "cancelImport" | "onImportProgress">;
-  readonly notify?: Notify;
+  /** Shows a message, e.g. why a file wasn't added (`importNotices`). */
+  readonly notify: Notify;
   readonly imageUrl?: (item: ImageMeta, size: "thumbnail") => string;
   /** Requests to open the picker from the canvas (*Edit* on an image, F-ED-25). */
   readonly picks?: ImagePickRequests;
@@ -52,7 +52,7 @@ export function ImageField({
   onCommit,
   session,
   media,
-  notify = toast,
+  notify,
   imageUrl = mediaImageUrl,
   picks,
   inItem,

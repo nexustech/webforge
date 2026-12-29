@@ -1,7 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, truncateSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { pngHeader, testSite, webpExtended, webpOf, webpPicture } from "@webforge/model/testing";
+import {
+  heicHeader,
+  heifBrands,
+  pngHeader,
+  testSite,
+  webpExtended,
+  webpOf,
+  webpPicture,
+} from "@webforge/model/testing";
 import { ProjectStore, VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
@@ -281,6 +289,46 @@ describe("createWriterJobs", () => {
     expect(await reasonFor(prices, "file")).toBe("too-large");
     expect(await reasonFor(photo)).toBe("too-large");
     expect(await reasonFor(prices)).toBe("too-large");
+  });
+
+  it("refuses a HEIC as one, by its bytes and not its name (#2964)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
+    const reasonFor = async (name: string, data: Uint8Array, kind?: "image" | "file") => {
+      const answer = await jobs.prepare(1, name, { data }, kind);
+      return answer.status === "rejected" ? answer.reason : answer.status;
+    };
+
+    expect(await reasonFor("IMG_1234.heic", heicHeader())).toBe("heic");
+    expect(await reasonFor("IMG_1234.heic", heicHeader(), "image")).toBe("heic");
+    // Saved as a JPEG, it still couldn't take a document's place.
+    expect(await reasonFor("IMG_1234.heic", heicHeader(), "file")).toBe("not-file");
+    expect(await reasonFor("IMG_1234.jpg", heicHeader())).toBe("heic");
+    expect(await reasonFor("IMG_1234.heic", heroPhoto())).toBe("prepared");
+    expect(await reasonFor("notes.heic", new TextEncoder().encode("Ring the baker"))).toBe(
+      "unsupported",
+    );
+  });
+
+  it("says a HEIC over the size limit is one, from its start alone (#2964)", async () => {
+    const jobs = createWriterJobs(recordingWriter().open);
+    const large = (start: Uint8Array) => {
+      const path = join(tempDir(), "IMG_1234.heic");
+      writeFileSync(path, start);
+      truncateSync(path, MAX_MEDIA_BYTES + 1);
+      return { path };
+    };
+    const reasonFor = async (start: Uint8Array, kind?: "image" | "file") => {
+      const answer = await jobs.prepare(1, "IMG_1234.heic", large(start), kind);
+      return answer.status === "rejected" ? answer.reason : answer.status;
+    };
+
+    // Smaller, it would only be refused again for what it is.
+    expect(await reasonFor(heicHeader())).toBe("heic");
+    expect(await reasonFor(heicHeader(), "image")).toBe("heic");
+    expect(await reasonFor(heicHeader(), "file")).toBe("not-file");
+    // Its last brand in what's read says so, in a first box that goes on past it.
+    const others = Array.from({ length: 11 }, () => "miaf");
+    expect(await reasonFor(heifBrands("mif1", ...others, "heic", ...others))).toBe("heic");
   });
 
   it("skips a folder, and a file that is gone", async () => {

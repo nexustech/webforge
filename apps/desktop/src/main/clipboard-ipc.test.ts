@@ -1,4 +1,6 @@
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { heicHeader, pngHeader } from "@webforge/model/testing";
 import { ProjectStore, SiteFileWriter } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +15,7 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { createImports } from "./imports-under-way.js";
 import { IPC_FAILED } from "./ipc.js";
 import { sessionForTest } from "./project-session.test-helper.js";
+import { setUsageSink } from "./usage/usage.js";
 
 const SESSION = "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d";
 const LATE = "3c1d2e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f";
@@ -97,6 +100,47 @@ describe("clipboardFeature (1.25)", () => {
     });
     expect(fake.write).not.toHaveBeenCalled();
     expect(fake.read).not.toHaveBeenCalled();
+  });
+
+  it("counts what was pasted and refused, once each time and by its reason only (#2964)", async () => {
+    const dir = tempDir();
+    const project = sessionForTest();
+    const opened = await project.create(join(dir, "Bakery.wforge"));
+    if (opened.status !== "opened") throw new Error("not opened");
+    const photo = join(dir, "IMG_1234.heic");
+    writeFileSync(photo, heicHeader());
+    const system: SystemClipboard = {
+      writeElements: async () => undefined,
+      read: vi
+        .fn<SystemClipboard["read"]>()
+        // Last, a copied picture with more pixels than Media takes.
+        .mockResolvedValueOnce({ kind: "files", paths: [photo] })
+        .mockResolvedValueOnce({ kind: "files", paths: [photo] })
+        .mockResolvedValueOnce({ kind: "image", png: pngHeader(20_000, 10_001) }),
+      holdsElements: async () => true,
+    };
+    const { invoke } = handlers(createElementClipboard(system, join(dir, "kept")), project);
+    const counted = vi.fn();
+    setUsageSink(counted);
+    try {
+      const paste = () => invoke(clipboardChannels.read, opened.project.sessionId, OP);
+      await expect(paste()).resolves.toMatchObject({
+        status: "media",
+        rejected: [{ fileName: "IMG_1234.heic", reason: "heic" }],
+      });
+      await paste();
+      await paste();
+    } finally {
+      setUsageSink(undefined);
+      await project.close();
+    }
+
+    const once = [{ kind: "filesFailed", reasons: ["heic"] }];
+    expect(counted.mock.calls).toEqual([
+      once,
+      once,
+      [{ kind: "filesFailed", reasons: ["too-large"] }],
+    ]);
   });
 
   it("stores nothing in a site a hand-off opened while the clipboard was being read (R6)", async () => {

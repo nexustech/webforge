@@ -11,5 +11,5 @@ type Story = StoryObj<typeof meta>;
 
 /** As the area registers it, on a new site's starter page. */
 export const Media: Story = panelStory((panels, session) =>
-  registerMediaPanel(panels, session, storyPreloadApi().media, askFirstForTest()),
+  registerMediaPanel(panels, session, storyPreloadApi().media, askFirstForTest(), () => undefined),
 );

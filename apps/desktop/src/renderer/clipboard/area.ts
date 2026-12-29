@@ -4,7 +4,7 @@ import { disposers } from "../editor/disposers.js";
 import { selectionCount } from "../editor/selection.js";
 import { sharedCutConfirmation } from "../editor/shared-confirmations.js";
 import { SiteWide } from "../editor/window-services.js";
-import { readWithNotice } from "../media/index.js";
+import { importNotices, readWithNotice } from "../media/index.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { registerLookCommands } from "./apply-look.js";
 import { registerClipboardCommands } from "./register-clipboard-commands.js";
@@ -25,7 +25,7 @@ export const clipboardCommandsArea: Area<EditorContext> = {
           read: readWithNotice(api.clipboard, api.media),
         },
         beforeAction: connection.flush,
-        notify: toast,
+        notify: importNotices(api.help),
         confirmSharedCut: sharedCutConfirmation(session, use(SiteWide)),
         level: () => preferences.getState().preferences.editorLevel,
       });

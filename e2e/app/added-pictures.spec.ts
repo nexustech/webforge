@@ -1,8 +1,13 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import type { ImageMeta } from "@webforge/model";
-import { withOrientation, withPngOrientation, withWebpOrientation } from "@webforge/model/testing";
+import {
+  heicHeader,
+  withOrientation,
+  withPngOrientation,
+  withWebpOrientation,
+} from "@webforge/model/testing";
 import { crashReportLines } from "../app-output.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { copyFile } from "./copied-file.js";
@@ -338,6 +343,108 @@ test("keeps a turned photo and a turned screenshot the way up, made smaller", as
     const shown = await quarters(page, await stored(app, made));
     expect(named(shown), name).toEqual(["blue", "red", "white", "green"]);
   }
+});
+
+/** The notice of one HEIC left out (#2964). */
+const oneHeic = (page: Page, name = "IMG_1234.heic") =>
+  notice(page).filter({
+    hasText: `“${name}” is a HEIC photo, and Media can't use it. Save it as a JPEG, then add that.`,
+  });
+
+/** Presses the notice's *Show Me How*, and gives Help's page, at what to do with a HEIC. */
+async function showMeHow(app: ElectronApplication, page: Page, shown: Locator) {
+  const before = app.windows().length;
+  await shown.getByRole("button", { name: "Show Me How" }).click();
+  await expect.poll(() => app.windows().length).toBe(before + 1);
+  const help = app.windows().find((window) => window !== page && window.url().includes("help"));
+  if (help === undefined) throw new Error("Help didn't open");
+  const heading = help.getByRole("heading", { level: 3, name: "iPhone photos (HEIC)" });
+  await expect(heading).toBeInViewport();
+  return help;
+}
+
+test("a drop of iPhone photos says once what they are, adds the rest, and shows how (#2964)", async ({
+  app,
+  page,
+}) => {
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  const small = { type: "image/jpeg", width: 60, height: 40 };
+  const jpegs = [await picture(page, small), await picture(page, { ...small, width: 80 })];
+  await panel.evaluate(
+    (element, { heic, photos }) => {
+      const dataTransfer = new DataTransfer();
+      for (let index = 0; index < 10; index += 1) {
+        dataTransfer.items.add(new File([new Uint8Array(heic)], `IMG_${index}.heic`));
+      }
+      for (const [index, photo] of photos.entries()) {
+        dataTransfer.items.add(new File([new Uint8Array(photo)], `Oven ${index}.jpg`));
+      }
+      element.dispatchEvent(
+        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
+      );
+    },
+    { heic: [...heicHeader()], photos: jpegs.map((jpeg) => [...jpeg]) },
+  );
+
+  const told = notice(page).filter({ hasText: "HEIC" });
+  await expect(told).toHaveCount(1);
+  await expect(told).toContainText(
+    "10 HEIC photos weren't added, as Media can't use them. Save them as JPEGs, then add those.",
+  );
+  await saved(page, "Oven 0.jpg");
+  await saved(page, "Oven 1.jpg");
+  await expect(panel.getByRole("button", { name: /heic/i })).toHaveCount(0);
+  await showMeHow(app, page, told);
+});
+
+test("a HEIC chosen, put in a file's place or pasted says what it is (#2964)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const path = join(folder, "IMG_1234.heic");
+  writeFileSync(path, heicHeader());
+  await stubFileDialogs(app, path);
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  const gone = async () => {
+    await oneHeic(page).getByRole("button", { name: "Show Me How" }).click();
+    await expect(oneHeic(page)).toHaveCount(0);
+  };
+
+  await panel.getByRole("button", { name: "Add Images or Files…" }).click();
+  await showMeHow(app, page, oneHeic(page));
+  await expect(oneHeic(page)).toHaveCount(0);
+  await page.bringToFront();
+
+  await panel.getByRole("button", { name: "Shop front.jpg" }).click();
+  await panel.getByRole("button", { name: "Replace…" }).click();
+  await gone();
+  await expect(panel.getByRole("button", { name: "Shop front.jpg" })).toBeVisible();
+
+  await clickOnCanvas(editor(page).canvas.locator(".site-hero"), { position: { x: 6, y: 6 } });
+  await copyFile(app, path);
+  await page.keyboard.press("ControlOrMeta+v");
+  await gone();
+});
+
+test("Add a New Image… says so in front of its dialog, where the button works (#2964)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const path = join(folder, "IMG_1234.heic");
+  writeFileSync(path, heicHeader());
+  await stubFileDialogs(app, path);
+  await editor(page).canvas.locator("h1").click();
+  await page.getByRole("button", { name: "Image Change image…" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose an image" });
+  await picker.getByRole("button", { name: "Add a new image…" }).click();
+
+  await expect(oneHeic(page)).toBeVisible();
+  await showMeHow(app, page, oneHeic(page));
+  await expect(picker).toBeVisible();
 });
 
 test("closes with the editor's window while a picture is being converted", async ({

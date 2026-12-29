@@ -4,7 +4,7 @@ id: media
 title: Media
 summary: Add images and files to your site, describe them, and choose what stays in view.
 related: [elements, links, site-check]
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Media
@@ -19,7 +19,7 @@ updated: 2026-12-28
 
 {appName} takes:
 
-- **images:** JPEG, PNG and WebP, but not an animated WebP;
+- **images:** JPEG, PNG and WebP, but not an animated WebP, nor [an iPhone's HEIC](#iphone-photos-heic);
 - **files:** PDF, Word, Excel, PowerPoint, OpenDocument, plain text and CSV.
 
 Each file can be up to 50 MB, and each image up to 200 megapixels. {appName} counts a megabyte as 1,000,000 bytes, as a Mac does, so Windows' File Explorer shows the same file a little smaller: 50 MB here is about 47.6 MB there. A file gets a web-friendly name from its file name, such as `shop-front`.
@@ -33,6 +33,22 @@ Each file can be up to 50 MB, and each image up to 200 megapixels. {appName} cou
 The file on your computer stays as it was. This can take a few seconds for a large image; **Cancel** stops it. If {appName} can't convert an image, it says so and adds the rest.
 
 Media, and every place you choose an image (an Image's **Choose an Image…**, Site Settings' **Logo** and **Site icon**, a page's **Share image**), shows each file by its file name. A long name is shortened in the middle, keeping its end and its extension, such as `rive…ast.jpg`; point at it to see it whole.
+
+### iPhone photos (HEIC)
+
+iPhones, and some other phones, save what their camera takes as HEIC files. Many browsers can't show those, so {appName} doesn't add them: a message says so, and **Show Me How** opens this page. Save each one as a JPEG, then add that.
+
+**On the iPhone:**
+
+1. In the Photos app, open the one you want, or select several, and tap the Share button.
+2. Tap **Options**, choose **Most Compatible**, then close Options.
+3. Send it to your computer, such as by email or AirDrop.
+
+To have the camera save JPEGs from now on, open the iPhone's **Settings**, then **Camera**, then **Formats**, and choose **Most Compatible**. Those already taken stay as they are.
+
+**On a Mac,** whichever phone it came from: open it in Preview, choose **File › Export…**, set **Format** to **JPEG** and click **Save**. For several at once, select them in Finder, Control-click one, and choose **Quick Actions › Convert Image**.
+
+**On Windows,** whichever phone it came from: right-click it, choose **Open with › Paint**, then **File › Save as › JPEG picture**. If Windows can't open it, save it as a JPEG on the phone instead.
 
 ## An image's details
 

@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n";
 import type { MediaId, MediaMeta } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import { type ChangedImage, MAX_MEDIA_BYTES } from "../../shared/ipc/media.js";
@@ -12,6 +13,7 @@ import {
   importDroppedFiles,
   importOutcome,
   quarterly,
+  tellImport,
 } from "./import-media.js";
 
 /** A dropped file of `size` bytes that only says so; reading it gives a few bytes. */
@@ -25,6 +27,13 @@ const imported = (items: MediaMeta[] = [], changed?: ChangedImage[]): MediaImpor
   items,
   rejected: [],
   ...(changed === undefined ? {} : { changed }),
+});
+
+/** A picture changed `how` as it was added. */
+const change = (fileName: string, how: Partial<ChangedImage>): ChangedImage => ({
+  id: fileName,
+  fileName,
+  ...how,
 });
 
 /** Files as the drop gives them; the test only reads their names. */
@@ -458,11 +467,6 @@ describe("quarterly (#1745)", () => {
 });
 
 describe("changedMessage (#2861)", () => {
-  const change = (fileName: string, how: Partial<ChangedImage>): ChangedImage => ({
-    id: fileName,
-    fileName,
-    ...how,
-  });
   const type = "image/jpeg";
 
   it("says what became of one picture, and how to do better with a tall one", () => {
@@ -541,5 +545,73 @@ describe("changedMessage (#2861)", () => {
         { duration: 10_000 },
       ],
     ]);
+  });
+});
+
+describe("tellImport, HEIC photos (#2964)", () => {
+  const heic = (fileName: string) => ({ fileName, reason: "heic" as const });
+  const options = {
+    duration: 10_000,
+    action: { label: "Show Me How", help: "media.heic" },
+  };
+
+  it("names one, says what to do, and offers Help", () => {
+    const notify = vi.fn();
+
+    tellImport({ status: "imported", items: [], rejected: [heic("IMG_1234.heic")] }, notify);
+
+    expect(notify.mock.calls).toEqual([
+      [
+        "“IMG_1234.heic” is a HEIC photo, and Media can't use it. Save it as a JPEG, then add that.",
+        options,
+      ],
+    ]);
+  });
+
+  it("says ten in one message, in front of what else was left out and changed", () => {
+    const notify = vi.fn();
+    const photos = Array.from({ length: 10 }, (_, index) => heic(`IMG_${index}.heic`));
+    const others = [
+      { fileName: "party.webp", reason: "animated" as const },
+      { fileName: "menu.txt", reason: "not-text" as const },
+    ];
+
+    tellImport(
+      {
+        status: "partly",
+        items: [prices],
+        rejected: [...photos.slice(0, 5), ...others, ...photos.slice(5)],
+        changed: [change("banner.webp", { type: "image/jpeg" })],
+        reason: "unknown",
+      },
+      notify,
+    );
+
+    expect(notify.mock.calls.map(([message]) => message)).toEqual([
+      "“banner.webp” was converted to a JPEG.",
+      expect.stringContaining("“party.webp” is an animated image"),
+      expect.stringContaining("“menu.txt” isn't plain text"),
+      t("site.media.failed.unknown"),
+      "10 HEIC photos weren't added, as Media can't use them. Save them as JPEGs, then add those.",
+    ]);
+    expect(notify.mock.lastCall?.[1]).toEqual(options);
+    // Only theirs has the button.
+    expect(notify.mock.calls.filter(([, given]) => given?.action !== undefined)).toHaveLength(1);
+  });
+
+  it("keeps what was changed up once theirs has gone, with nothing else left out", () => {
+    const notify = vi.fn();
+
+    tellImport(
+      {
+        status: "imported",
+        items: [prices],
+        changed: [change("banner.webp", { type: "image/jpeg" })],
+        rejected: [heic("IMG_1234.heic")],
+      },
+      notify,
+    );
+
+    expect(notify.mock.calls.map(([, given]) => given?.duration)).toEqual([20_000, 10_000]);
   });
 });
