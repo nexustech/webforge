@@ -96,8 +96,9 @@
  *   `hover:`, `group-hover:`, and `<details>` for what opens and closes.
  * - **Nothing styles the controls Webforge draws,** such as the button that stops a carousel. A class
  *   that styles other tags than its own (`*:p-4`, `[&_button]:hidden`, `space-y-4`) is taken off a
- *   carousel, off tabs, and off whatever is round them or before them. In a slide, or in a tab with
- *   neither in it, it stays. Elsewhere, give each tag its own classes.
+ *   carousel, off tabs, and off whatever is round them. One that styles what comes after it
+ *   (`[&~*]:hidden`) is taken off what's before them too. In a slide, or in a tab with neither in it,
+ *   both stay. Elsewhere, give each tag its own classes.
  * - **A `<button>` of its own does nothing,** so the editor shows it greyed and the website leaves it
  *   out, with what's in it. A carousel's arrows are {@link CarouselButton}. For a button that goes
  *   somewhere, use {@link Link} with the class `btn`. A `<button>` in a link is drawn as a `<span>`
@@ -401,8 +402,8 @@ export declare function Link(props: {
  * link or a button.
  *
  * It can have up to 100 slides, and a component up to 100 carousels and {@link Tabs} in all. With
- * more, the whole component isn't shown: the editor has a box in its place that says so, and the
- * website leaves it out, as Site Check says. Draw no more than the first 100 items of a list
+ * more, the whole component isn't shown: the editor has a box in its place, and the website leaves it
+ * out, as Site Check says. Draw no more than the first 100 items of a list
  * (`items.slice(0, 100)`).
  */
 export declare function Carousel(props: {
@@ -420,12 +421,13 @@ export declare function Carousel(props: {
   readonly autoplay?: 5 | 7 | 10;
   /**
    * Its arrows as the component draws them, each a {@link CarouselButton}, with what's round them.
-   * They're shown once they work. Webforge still draws the arrow that isn't there, the dots, and the
-   * button that stops it. To put them over the slides, place them in the carousel:
+   * They're shown once they work, straight above the slides (`mb-3` leaves a gap). Webforge still
+   * draws the arrow that isn't there, the dots, and the button that stops it. To put them over the
+   * slides, place them, half way down for the middle of the slides:
    *
    * ```tsx
    * controls={
-   *   <div className="absolute inset-x-2 top-1/2 flex justify-between">
+   *   <div className="absolute inset-x-2 top-1/2 flex -translate-y-1/2 justify-between">
    *     <CarouselButton goes="previous" className="btn btn-circle">←</CarouselButton>
    *     <CarouselButton goes="next" className="btn btn-circle">→</CarouselButton>
    *   </div>

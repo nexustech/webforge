@@ -79,10 +79,11 @@ const ROW_CLASSES = "flex items-center justify-end gap-1";
 
 /**
  * What lets buttons drawn some other way be over the slides, and the slides' links still be clicked
- * between them: the strip is under what comes before it, and only the buttons take a click.
+ * between them: the strip is under what comes before it, and only the buttons take a click. The two
+ * are in a box of their own, so half way down it is half way down the slides, not the dots too.
  */
 const OVER_SLIDES = {
-  frame: "relative isolate",
+  box: "relative isolate",
   strip: "-z-1",
   controls: "pointer-events-none [&_a]:pointer-events-auto",
 } as const;
@@ -171,12 +172,28 @@ export function carouselFrame({
   );
   const hasRow = pause !== null || previous !== null || next !== null || dots === "above";
   const strip = stacked
-    ? "relative flex flex-col gap-4 rounded-box"
+    ? // Not a column of flex: a slide's own width (`basis-80`) would be its height there.
+      "relative grid grid-cols-[minmax(0,1fr)] gap-4 rounded-box"
     : "relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto";
+  // Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
+  // names hidden in its slides: they'd widen the page (#2973).
+  const track = (
+    // biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls.
+    <div
+      className={`${strip}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
+      data-wf-carousel-track=""
+      role="group"
+      aria-label={siteText("siteText.slides")}
+      // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region the keyboard must reach (axe's scrollable-region-focusable).
+      tabIndex={0}
+    >
+      {children}
+    </div>
+  );
   return (
     // A labelled <section> is a region landmark: the carousel's own, named by its label.
     <section
-      className={`site-carousel group/carousel space-y-3${controls === undefined ? "" : ` ${OVER_SLIDES.frame}`}${className === "" ? "" : ` ${className}`}`}
+      className={`site-carousel group/carousel space-y-3${className === "" ? "" : ` ${className}`}`}
       aria-roledescription={siteText("siteText.carousel")}
       aria-label={label}
       data-layout={layout}
@@ -192,30 +209,23 @@ export function carouselFrame({
       data-wf-carousel-step={step}
       data-wf-carousel-fade={change === "fade" ? "" : undefined}
     >
-      {/* Shown by the script, which makes them work. */}
       {controls === undefined ? (
-        <div className={ROW_CLASSES} data-wf-carousel-controls="" hidden>
-          {row}
-        </div>
+        <>
+          {/* Shown by the script, which makes them work. */}
+          <div className={ROW_CLASSES} data-wf-carousel-controls="" hidden>
+            {row}
+          </div>
+          {track}
+        </>
       ) : (
-        <div data-wf-carousel-controls="" hidden>
-          {hasRow ? <div className={ROW_CLASSES}>{row}</div> : null}
-          <div className={OVER_SLIDES.controls}>{controls.children}</div>
+        <div className={OVER_SLIDES.box}>
+          <div data-wf-carousel-controls="" hidden>
+            {hasRow ? <div className={`mb-3 ${ROW_CLASSES}`}>{row}</div> : null}
+            <div className={OVER_SLIDES.controls}>{controls.children}</div>
+          </div>
+          {track}
         </div>
       )}
-      {/* Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
-          names hidden in its slides: they'd widen the page (#2973). */}
-      {/* biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls. */}
-      <div
-        className={`${strip}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
-        data-wf-carousel-track=""
-        role="group"
-        aria-label={siteText("siteText.slides")}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region the keyboard must reach (axe's scrollable-region-focusable).
-        tabIndex={0}
-      >
-        {children}
-      </div>
       {dots === "under" ? <Dots siteText={siteText} /> : null}
       <p className="sr-only" data-wf-carousel-status="" aria-live="polite" />
     </section>

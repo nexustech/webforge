@@ -656,7 +656,9 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     const slide = '<div data-wf-behaviour="slide" class="p-7">One</div>';
     const html = `<div data-wf-behaviour="carousel" aria-label="A">${slide}</div>`;
     await asks[0]?.answer(drawn(html));
-    expect(drawings.classes.getState()).toEqual(expect.arrayContaining(["p-7", "flex-col"]));
+    expect(drawings.classes.getState()).toEqual(
+      expect.arrayContaining(["p-7", "grid-cols-[minmax(0,1fr)]"]),
+    );
   });
 
   it("asks for the CSS that hides a larger picture's link where the picture is (#2164)", async () => {

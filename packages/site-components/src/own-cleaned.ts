@@ -13,7 +13,7 @@ import {
   NO_FIELD,
   OPENING_TAG,
 } from "./own-html.js";
-import { type OwnBehaviour, ownPartsIn, withPartsReady } from "./own-parts.js";
+import { type OwnBehaviour, type OwnPart, ownPartsIn, withPartsReady } from "./own-parts.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned and after: cleaning runs
@@ -175,9 +175,7 @@ const PICTURE_LENGTH = 1_000;
 const ENLARGE_LENGTH = 300;
 
 /** About what Webforge writes for a carousel, with its buttons and dots, or for tabs, and for each in one. */
-const FRAME_LENGTHS: Readonly<
-  Partial<Record<ReturnType<typeof ownPartsIn>[number]["name"], number>>
-> = {
+const FRAME_LENGTHS: Readonly<Partial<Record<OwnPart["name"], number>>> = {
   carousel: 4_000,
   slide: 60,
   tabs: 1_000,

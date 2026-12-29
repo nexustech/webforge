@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TextAroundIs, textAroundKey } from "./box-text.js";
 import { carouselFrame } from "./carousel-frame.js";
-import { classesIn } from "./own-html.js";
+import { classesIn, partsOfClass } from "./own-html.js";
 import { type OwnPart, ownPartsIn, said } from "./own-parts.js";
 import { tabPanel, tabsFrame } from "./tabs-frame.js";
 import { givenText, onEveryDevice } from "./text-around.js";
@@ -33,11 +33,18 @@ const piecesOf = (drawn: ReactNode): string[] =>
 /** A class that sets how wide a slide is, on every device. */
 const WIDTH = /^!?(?:basis|w|size)-/;
 
-/** A class that could hide an arrow's focus, or make it too small to press (WCAG 2.4.7, 2.5.8). */
-const NOT_ON_ARROWS = /^!?-?\[?(?:outline|min-)/;
-
-/** The part of the class `name` after its variants, whose brackets can have a colon in them. */
-const utilityOf = (name: string): string => name.replace(/^(?:(?:\[[^\]]*\]|[^:[])*:)*/, "");
+/**
+ * Whether the class `name` could hide an arrow's focus, or make it too small to press (WCAG 2.4.7,
+ * 2.5.8): any outline or least size, and a shadow or a ring that would win over the focus's own.
+ */
+function isAgainstArrows(name: string): boolean {
+  const utility = partsOfClass(name)?.utility ?? "";
+  const isImportant = name.endsWith("!") || /(?:^|:)!/.test(name);
+  return (
+    /^-?\[?(?:outline|min-)/.test(utility) ||
+    (isImportant && /^\[?(?:box-)?(?:shadow|ring|inset-(?:shadow|ring))/.test(utility))
+  );
+}
 
 const classesOf = (part: OwnPart): string[] =>
   said(part, "class")
@@ -46,10 +53,7 @@ const classesOf = (part: OwnPart): string[] =>
 
 /** The arrow `part`, holding `inner`: named by its words, or by what it does when it has none. */
 function arrowTag(part: OwnPart, inner: string, siteText: SiteText): string {
-  const classes = [
-    ...classesOf(part).filter((name) => !NOT_ON_ARROWS.test(utilityOf(name))),
-    ...ARROW_CLASSES,
-  ];
+  const classes = [...classesOf(part).filter((name) => !isAgainstArrows(name)), ...ARROW_CLASSES];
   const own = said(part, "aria-label").trim();
   const isNamed = own !== "" || /[\p{L}\p{N}]/u.test(plainText(inner));
   const does =
@@ -62,15 +66,20 @@ function arrowTag(part: OwnPart, inner: string, siteText: SiteText): string {
   ].join("");
 }
 
-/** What each arrow of a component's own has: large enough, pressed over the slides, its focus seen. */
+/**
+ * What each arrow of a component's own has: large enough, pressed over the slides, its focus seen.
+ * That's a white ring in a black one, as Webforge doesn't know the arrow's colour or what's behind
+ * it: one of the two shows on any.
+ */
 const ARROW_CLASSES = [
   "pointer-events-auto",
   "min-h-8",
   "min-w-8",
   "cursor-pointer",
   "focus-visible:outline-2",
-  "focus-visible:outline-offset-2",
-  "focus-visible:outline-current",
+  "focus-visible:outline-offset-0",
+  "focus-visible:outline-white",
+  "focus-visible:shadow-[0_0_0_4px_black]!",
 ];
 
 /**

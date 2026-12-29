@@ -237,13 +237,18 @@ test.describe("carousels and tabs (#2164)", () => {
     ];
     expect(arrow.y).toBeGreaterThan(strip.y);
     expect(arrow.y + arrow.height).toBeLessThan(strip.y + strip.height);
+    // Half way down the slides.
+    expect(arrow.y + arrow.height / 2 - strip.y - strip.height / 2).toBeCloseTo(0, 0);
     await next.click();
     await expect(own.getByRole("link", { name: "Own link Two" })).toBeVisible();
 
     // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes buttons by.
     await page.keyboard.press("Tab");
     await next.focus();
+    // White in black, so it shows on whatever colour is behind it.
     await expect(next).toHaveCSS("outline-style", "solid");
+    await expect(next).toHaveCSS("outline-color", "rgb(255, 255, 255)");
+    await expect(next).toHaveCSS("box-shadow", /rgb\(0, 0, 0\) 0px 0px 0px 4px/);
     await page.keyboard.press("Enter");
     const link = own.getByRole("link", { name: "Own link Three" });
     await expect(link).toBeVisible();

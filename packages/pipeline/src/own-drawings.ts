@@ -55,7 +55,8 @@ export function createDrawingsCheck(): DrawingsCheck {
     const parse = classesOf.size === 0 ? undefined : (await import("parse5")).parse;
     const changed: Record<string, OwnDrawing> = {};
     for (const [key, { html, names }] of classesOf) {
-      const plain = names.some((name) => refused.has(name)) ? withoutClasses(html, refused) : html;
+      const isRefused = (name: string) => refused.has(name);
+      const plain = names.some(isRefused) ? withoutClasses(html, isRefused) : html;
       if (parse !== undefined && !staysInPlace(withoutDeadButtons(plain), parse))
         changed[key] = { problem: faultIn(plain) };
       else if (plain !== html) changed[key] = { html: plain };

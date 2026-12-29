@@ -7,6 +7,8 @@ import {
   BEHAVIOUR_ATTRIBUTE,
   pressedAsOne,
   reachesOut,
+  reachesPast,
+  withoutClasses,
 } from "./own-html.js";
 
 // What a component of the site's own asks of Webforge's scripts (#2164), read from its drawing once
@@ -19,35 +21,49 @@ import {
  */
 export type OwnBehaviour = "lightbox" | "carousel" | "tabs";
 
+/** What's true of one kind of part. */
+type PartRule = {
+  /** The one tag that may be it. */
+  readonly tag: string;
+  /** The options that may follow its name, in this order. */
+  readonly options?: RegExp;
+  /** The part it goes straight in, and whether nothing comes before it there. */
+  readonly in?: string;
+  readonly first?: true;
+  /** Webforge draws controls of its own in it, and only its own parts go straight in it. */
+  readonly frame?: true;
+};
+
 /**
- * What a component may mark by {@link BEHAVIOUR_ATTRIBUTE}: the one tag that may, and the options
- * that may follow the name, in this order. `@webforge/component`'s helpers write these.
+ * What a component may mark by {@link BEHAVIOUR_ATTRIBUTE}, as `@webforge/component`'s helpers do.
+ * What else is asked of where one goes is in {@link fits}.
  */
 const PARTS = {
   /** A picture that opens larger. */
   lightbox: { tag: "img" },
-  /** Its slides are straight in it, after its `carousel-controls`, if it has arrows of its own. */
   carousel: {
     tag: "div",
     options: /^(?: dots-(?:above|under))?(?: fade)?(?: autoplay-(?:5|7|10))?$/,
+    frame: true,
   },
-  "carousel-controls": { tag: "div" },
+  "carousel-controls": { tag: "div", in: "carousel", first: true },
   next: { tag: "button" },
   previous: { tag: "button" },
-  slide: { tag: "div" },
-  /** Its tabs are straight in it, each with its `tab-label` first. */
-  tabs: { tag: "div" },
-  tab: { tag: "div" },
-  "tab-label": { tag: "p" },
-} as const satisfies Readonly<Record<string, { readonly tag: string; readonly options?: RegExp }>>;
+  slide: { tag: "div", in: "carousel" },
+  tabs: { tag: "div", frame: true },
+  tab: { tag: "div", in: "tabs" },
+  "tab-label": { tag: "p", in: "tab", first: true },
+} as const satisfies Readonly<Record<string, PartRule>>;
 
 type PartName = keyof typeof PARTS;
+
+const ruleOf = (name: PartName): PartRule => PARTS[name];
 
 /** What the attribute's value `asked`, on `tag`, is a mark of, if it's one that's offered. */
 function partNamed(asked: string, tag: string): PartName | undefined {
   const [name = ""] = asked.split(" ");
   if (!Object.hasOwn(PARTS, name)) return undefined;
-  const part: { readonly tag: string; readonly options?: RegExp } = PARTS[name as PartName];
+  const part = ruleOf(name as PartName);
   const options = asked.slice(name.length);
   return part.tag === tag && (part.options?.test(options) ?? options === "")
     ? (name as PartName)
@@ -88,31 +104,17 @@ type Element = {
 /** What's wrong with the parts of a drawing, by the reason it's not shown. */
 type PartFault = "unknown-behaviour" | "misplaced-part";
 
-/** What goes straight in a part with nothing else straight in it. */
-const HOLDS: Readonly<Partial<Record<PartName, readonly PartName[]>>> = {
-  carousel: ["carousel-controls", "slide"],
-  tabs: ["tab"],
-};
-
 /** Whether the part `name`, whose tag starts at `start`, may be straight in `round`. */
 function fits(name: PartName, start: number, round: Element | undefined): boolean {
-  const straightIn = (holder: PartName) => round?.part?.name === holder;
-  const firstIn = (holder: PartName) => straightIn(holder) && round?.inside === start;
+  const { in: holder, first } = ruleOf(name);
+  if (holder !== undefined) {
+    return round?.part?.name === holder && (first !== true || round.inside === start);
+  }
   switch (name) {
-    case "lightbox":
-      return true;
     case "carousel":
     case "tabs":
       // A strip in a strip can't be scrolled by a finger, and a click can't do two things.
       return round === undefined || !(round.inPressed || round.inCarousel);
-    case "carousel-controls":
-      return firstIn("carousel");
-    case "slide":
-      return straightIn("carousel");
-    case "tab":
-      return straightIn("tabs");
-    case "tab-label":
-      return firstIn("tab");
     case "next":
     case "previous": {
       const controls = round?.nearest;
@@ -122,6 +124,8 @@ function fits(name: PartName, start: number, round: Element | undefined): boolea
         !controls.parts.some((each) => each.name === name)
       );
     }
+    default:
+      return true;
   }
 }
 
@@ -145,8 +149,8 @@ function readingOf(html: string): Reading {
   let after = 0;
   for (const { 0: whole, 1: closing, 2: written = "", index: start } of html.matchAll(ANY_TAG)) {
     const tag = written.toLowerCase();
-    const holds = round?.part === undefined ? undefined : HOLDS[round.part.name];
-    if (holds !== undefined && html.slice(after, start).trim() !== "") fault ??= "misplaced-part";
+    const frame = round?.part !== undefined && isFrame(round.part) ? round.part.name : undefined;
+    if (frame !== undefined && html.slice(after, start).trim() !== "") fault ??= "misplaced-part";
     after = start + whole.length;
     if (closing !== "") {
       if (round === undefined) continue;
@@ -163,7 +167,7 @@ function readingOf(html: string): Reading {
     const asked = mark?.[1] ?? "";
     const name = partNamed(asked, tag);
     if (mark !== undefined && name === undefined) fault ??= "unknown-behaviour";
-    if (name === undefined ? holds !== undefined : holds?.includes(name) === false) {
+    if (frame !== undefined && (name === undefined || ruleOf(name).in !== frame)) {
       fault ??= "misplaced-part";
     }
     if (name !== undefined && !fits(name, start, round)) fault ??= "misplaced-part";
@@ -195,7 +199,7 @@ function readingOf(html: string): Reading {
 export const ownPartsIn = (html: string): readonly OwnPart[] => readingOf(html).parts;
 
 /** The parts Webforge draws controls of its own in: a carousel's pause button, the list of tabs. */
-const isFrame = ({ name }: OwnPart): boolean => name === "carousel" || name === "tabs";
+const isFrame = ({ name }: OwnPart): boolean => ruleOf(name).frame === true;
 
 /** The most slides one carousel has, or tabs: its script goes through them all at each move. */
 export const OWN_SLIDES_MAX = 100;
@@ -203,28 +207,23 @@ export const OWN_SLIDES_MAX = 100;
 /** The most carousels and tabs one element draws, in all: what's round each is drawn by itself. */
 export const OWN_FRAMES_MAX = 100;
 
-/** `tag`, an opening one, without its classes that style other tags than its own. */
-const keptToItself = (tag: string): string =>
-  tag.replace(/ class="([^"]*)"/, (_, names: string) => {
-    const kept = names.split(" ").filter((name) => !reachesOut(unescapeHtml(name)));
-    return kept.length === 0 ? "" : ` class="${kept.join(" ")}"`;
-  });
-
 /**
- * Whether a class on each of `elements` could reach the controls Webforge draws in a frame: it's the
- * frame, or something round it, or something before it or before what's round it; or it's among a
- * component's own arrows. In the elements' order.
+ * How a class on each of `elements` could reach the controls Webforge draws in a frame, if any could:
+ * by styling what's in it, as it's the frame, or something round it, or among a component's own
+ * arrows; or only by styling what's after it, as it's before the frame or before what's round that.
+ * In the elements' order.
  */
-function reachControls({ elements, parts }: Reading, end: number): readonly boolean[] {
+function waysToControls(
+  { elements, parts }: Reading,
+  end: number,
+): readonly (((name: string) => boolean) | undefined)[] {
   const frames = parts.filter(isFrame).map(({ start }) => start);
   let next = 0;
-  return elements.map(({ start, part, round, inControls }) => {
+  return elements.map(({ start, close, part, round, inControls }) => {
     while ((frames[next] ?? end) <= start) next += 1;
-    return (
-      (part !== undefined && isFrame(part)) ||
-      (frames[next] ?? end) < (round?.close ?? end) ||
-      inControls
-    );
+    const frame = frames[next] ?? end;
+    if (inControls || frame < close || (part !== undefined && isFrame(part))) return reachesOut;
+    return frame < (round?.close ?? end) ? reachesPast : undefined;
   });
 }
 
@@ -237,8 +236,8 @@ function reachControls({ elements, parts }: Reading, end: number): readonly bool
  *   carousel's arrow in a link is out of its place, not a word of the link's;
  * - a carousel with no slides, or tabs with none, is left out;
  * - no class styles the controls Webforge draws, such as the button that stops a carousel: one that
- *   styles other tags than its own is taken off whatever is round them or before them. In a slide,
- *   or a tab with neither in it, it stays.
+ *   styles other tags than its own is taken off whatever is round them, and one that styles what's
+ *   after it off whatever is before them. In a slide, or a tab with neither in it, both stay.
  *
  * Told here, once, so the canvas, a page and the list of its scripts all go by the same.
  */
@@ -258,7 +257,7 @@ export function withPartsReady(
     return { problem: "values" };
   }
 
-  const reaches = reachControls(reading, html.length);
+  const ways = waysToControls(reading, html.length);
   let out = "";
   let from = 0;
   elements.forEach((element, index) => {
@@ -272,7 +271,8 @@ export function withPartsReady(
       return;
     }
     const tag = html.slice(start, inside);
-    out += reaches[index] === true ? keptToItself(tag) : tag;
+    const reach = ways[index];
+    out += reach === undefined ? tag : withoutClasses(tag, reach);
   });
   return { html: pressedAsOne(out + html.slice(from)) };
 }

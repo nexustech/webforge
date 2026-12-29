@@ -121,9 +121,12 @@ describe("a component's carousel (#2164)", () => {
   it("shows every slide on the canvas, one under another, none of it out of reach", () => {
     const html = carousel(slides("One", "Two"), " fade");
     const strip = page(filled(html, {}, CANVAS)).one("[data-wf-carousel-track]").className;
-    expect(strip).toContain("flex-col");
+    expect(strip).toContain("grid-cols-");
+    // Where a slide's `basis-80` would be its height.
+    expect(strip).not.toContain("flex");
     expect(strip).not.toMatch(/overflow|snap|data-fading/);
-    expect(page(filled(html)).one("[data-wf-carousel-track]").className).not.toContain("flex-col");
+    const onSite = page(filled(html)).one("[data-wf-carousel-track]").className;
+    expect(onSite.split(" ")).toContain("flex");
   });
 
   it("is nothing to show with nothing in its slides, on the canvas too", () => {
@@ -165,9 +168,13 @@ describe("a component's own arrows (#2164)", () => {
   });
 
   it("can be over the slides, whose links are still clicked between them", () => {
-    const { one } = page(filled(carousel(controls(both) + slides("One"))));
-    expect(one("[data-wf-carousel]").classList.contains("isolate")).toBe(true);
+    const { one } = page(filled(carousel(controls(both) + slides("One"), " dots-under")));
     expect(one("[data-wf-carousel-track]").classList.contains("-z-1")).toBe(true);
+    // In a box with the slides alone, so half way down it is half way down them.
+    const box = one("[data-wf-carousel-track]").parentElement;
+    expect(box?.className).toBe("relative isolate");
+    expect(box?.contains(one("[data-wf-carousel-next]"))).toBe(true);
+    expect(box?.contains(one("[data-wf-carousel-dots]"))).toBe(false);
     const round = one("[data-wf-carousel-controls] > div");
     expect(round.classList.contains("pointer-events-none")).toBe(true);
     expect(one("[data-wf-carousel-next]").classList.contains("pointer-events-auto")).toBe(true);
@@ -197,18 +204,19 @@ describe("a component's own arrows (#2164)", () => {
 
   it("are large enough and show the focus, whatever the component gave them", () => {
     const against =
-      "size-2 outline-none focus:outline-hidden focus-visible:outline-0! [outline:none] md:[outline-width:0] min-h-0 md:min-w-0 [min-height:0]";
+      "size-2 outline-none focus:outline-hidden focus-visible:outline-0! [outline:none] md:[outline-width:0] min-h-0 md:min-w-0 [min-height:0] outline-(color:--x) focus-visible:outline-(length:--w) focus-visible:shadow-none! !ring-0 md:[box-shadow:none]!";
     const { one } = page(
       filled(
         carousel(
-          controls(arrow("next", "Go", ` class="${against} hover:p-4" style="outline:0" id="a"`)) +
-            slides("One"),
+          controls(
+            arrow("next", "Go", ` class="${against} hover:p-4 shadow-lg" style="outline:0" id="a"`),
+          ) + slides("One"),
         ),
       ),
     );
     const next = one("[data-wf-carousel-next]");
     expect(next.className).toBe(
-      "size-2 hover:p-4 pointer-events-auto min-h-8 min-w-8 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current",
+      "size-2 hover:p-4 shadow-lg pointer-events-auto min-h-8 min-w-8 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-white focus-visible:shadow-[0_0_0_4px_black]!",
     );
     expect(next.outerHTML).not.toMatch(/style=|id=|btn-disabled/);
   });

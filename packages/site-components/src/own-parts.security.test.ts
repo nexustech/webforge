@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanOwnHtml, reachesOut } from "./own-html.js";
+import { cleanOwnHtml, reachesOut, reachesPast } from "./own-html.js";
 import { OWN_FRAMES_MAX, OWN_SLIDES_MAX, withPartsReady } from "./own-parts.js";
 
 const cleaned = (html: string) => cleanOwnHtml(html);
@@ -201,9 +201,24 @@ describe("a class that could reach the controls Webforge draws (S22, #2164)", ()
     "grid",
   ];
 
+  /** Those that style what comes after the tag that has them, or could. */
+  const PAST = [
+    "[&~*]:hidden",
+    "[&+div]:hidden",
+    "[&_~_*]:hidden",
+    "[&_a,&+*]:hidden",
+    "md:[&~*]:p-1",
+  ];
+
   it("is told by how it's written", () => {
-    expect(REACHES.filter((name) => !reachesOut(name))).toEqual([]);
+    expect([...REACHES, ...PAST].filter((name) => !reachesOut(name))).toEqual([]);
     expect(STAYS.filter(reachesOut)).toEqual([]);
+    expect([...REACHES, ...PAST].filter(reachesPast)).toEqual([
+      "[&~*]:hidden",
+      "[&+div]:hidden",
+      ...PAST,
+    ]);
+    expect(["[&_p+p]:mt-4", "[&>*~*]:mt-4", ...STAYS].filter(reachesPast)).toEqual([]);
   });
 
   const classed = (name: string, tag = "div", inside = "") =>
@@ -217,25 +232,43 @@ describe("a class that could reach the controls Webforge draws (S22, #2164)", ()
     );
   const FRAMES = [mark("carousel", SLIDE), mark("tabs", TAB)];
 
-  it.each(REACHES)("is taken off what's round them, before them, or theirs: %s", (name) => {
+  it.each(REACHES)("is taken off what's round them, or theirs: %s", (name) => {
     for (const frame of FRAMES) {
       for (const html of [
         classed(name, "div", frame),
         classed(name, "div", `<div><div>${frame}</div></div>`),
-        `${classed(name)}${frame}`,
-        `<div>${classed(name)}<p>A</p><div>${frame}</div></div>`,
         own("carousel", name, SLIDE),
         own("tabs", name, TAB),
         mark("carousel", mark("carousel-controls", classed(name, "div", NEXT)) + SLIDE),
         mark("carousel", mark("carousel-controls", own("next", name, "", "button")) + SLIDE),
-        // Before a tab that has a carousel in it.
-        mark(
-          "tabs",
-          own("tab", name, mark("tab-label", "A", "p")) +
-            mark("tab", mark("tab-label", "B", "p") + frame),
-        ),
       ]) {
         expect(ready(html).match(/class="[^"]*"/)?.[0], html).toBe('class="p-1"');
+      }
+    }
+  });
+
+  /** Each with `name` before `frame`, where only a class that styles what's after it reaches. */
+  const before = (name: string, frame: string) => [
+    `${classed(name)}${frame}`,
+    `<div>${classed(name)}<p>A</p><div>${frame}</div></div>`,
+    // Before a tab that has a carousel in it.
+    mark(
+      "tabs",
+      own("tab", name, mark("tab-label", "A", "p")) +
+        mark("tab", mark("tab-label", "B", "p") + frame),
+    ),
+  ];
+
+  it.each(PAST)("is taken off what's before them when it styles what's after it: %s", (name) => {
+    for (const html of FRAMES.flatMap((frame) => before(name, frame))) {
+      expect(ready(html).match(/class="[^"]*"/)?.[0], html).toBe('class="p-1"');
+    }
+  });
+
+  it("stays before them when it styles only what's in its own tag, as rich text's do", () => {
+    for (const name of ["[&_a]:underline", "[&_p+p]:mt-4", "*:p-4", "space-y-2", "rating"]) {
+      for (const html of FRAMES.flatMap((frame) => before(name, frame))) {
+        expect(ready(html), html).toBe(cleaned(html));
       }
     }
   });

@@ -226,7 +226,7 @@ fixture.describe("What a component has only a place for", () => {
               controls={<CarouselButton goes="next" className="btn">On</CarouselButton>}
             >
               {["Lemon", "Ginger", "Plum"].map((cake) => (
-                <Slide key={cake} className="basis-1/2">{cake}</Slide>
+                <Slide key={cake} className="basis-80">{cake}</Slide>
               ))}
             </Carousel>
             <Tabs>
@@ -327,6 +327,8 @@ fixture.describe("What a component has only a place for", () => {
       await expect(async () => {
         const [first, last] = [await boxOf(lemon, "a slide"), await boxOf(plum, "the last slide")];
         expect(last.x).toBe(first.x);
+        // Its own width is no height.
+        expect(first.height).toBeLessThan(100);
         expect(last.y).toBeGreaterThan(first.y + first.height);
       }).toPass();
       for (const words of ["Times", "Seven to three", "Prices", "From four pounds"]) {

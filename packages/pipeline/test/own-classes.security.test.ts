@@ -158,6 +158,33 @@ function picksFrame(selector: string, name: string, tags: readonly FrameTag[], p
   });
 }
 
+/** Whether `selector` goes from the tag with the class `name` to one after it, whatever wraps it. */
+function goesPast(selector: string, name: string): boolean {
+  const own = `.${name.replace(/[^\w-]/g, "\\$&")}`;
+  return selector.split(own).some((_, index, all) => {
+    const rest = all.slice(index + 1).join(own);
+    if (index === all.length - 1 || /^[\w\\-]/.test(rest)) return false;
+    let depth = 0;
+    /** Among others of a list it's in, until that ends. */
+    let isOther = false;
+    for (const { 0: piece, index: at } of rest.matchAll(/\\.|"[^"]*"|'[^']*'|[\s\S]/g)) {
+      if (/[([]/.test(piece[0] ?? "") && piece.length === 1) depth += 1;
+      else if (piece === ")" || piece === "]") {
+        depth -= 1;
+        if (depth < 0) [depth, isOther] = [0, false];
+      } else if (depth > 0 || isOther) continue;
+      else if (piece === ",") isOther = true;
+      else if (/^[\s>+~]$/.test(piece)) {
+        const [step = ""] = /^[\s>+~]+/.exec(rest.slice(at)) ?? [];
+        // A space before the end of what wraps it is no step.
+        if (step.trim() === "" && /^[,)]/.test(rest.slice(at).trimStart())) continue;
+        return /[+~]/.test(step);
+      }
+    }
+    return false;
+  });
+}
+
 /** `css` of the class `name` without what it sets each property to, nor its own name. */
 const shapeOf = (css: string, name: string): string =>
   css
@@ -254,6 +281,11 @@ describe("a class in a component's drawing (#2163)", () => {
     expect(
       reaching.filter((name) => isOwnClass(name) && !/^-?(?:space|divide)-/.test(name)).sort(),
     ).toEqual([...REACHING_CLASSES].sort());
+    // What only comes before the controls keeps these, as none styles a tag after its own.
+    const past = (name: string) =>
+      selectorsOf(cssOf([name])[0] ?? "").some((selector) => goesPast(selector, name));
+    expect([...REACHING_CLASSES].filter(past)).toEqual([]);
+    expect(["modal-toggle", "[&~*]:hidden", "[&_a]:hidden"].map(past)).toEqual([true, true, false]);
     for (const name of reaching) {
       for (const each of [name, `md:${name}`, `hover:${name}`, `!${name}`, `${name}!`]) {
         expect(!isOwnClass(each) || reachesOut(each), each).toBe(true);
@@ -494,6 +526,7 @@ describe("a class in a component's drawing (#2163)", () => {
     const source = siteStylesheetSource(OPTIONS);
 
     expect(await counted.allowed(source, [])).toEqual([]);
+    expect(loads).toBe(0);
     expect(await counted.allowed(source, ["p-4", "[color:red/*]", "p-4"])).toEqual(["p-4", "p-4"]);
     const once = loads;
     expect(await counted.allowed(source, ["[color:red/*]", "p-2"])).toEqual(["p-2"]);

@@ -22,8 +22,8 @@ export const OWN_DRAWING_CLASSES = [
 ] as const;
 
 /** `html`, cleaned, with no place in it marked for one of Webforge's scripts. */
-const withoutParts = (html: string) =>
-  html.replaceAll(new RegExp(` ${BEHAVIOUR_ATTRIBUTE}="[^"]*"`, "g"), "");
+const withoutParts = (html: string) => html.replaceAll(PART_MARK, "");
+const PART_MARK = new RegExp(` ${BEHAVIOUR_ATTRIBUTE}="[^"]*"`, "g");
 
 /** A drawing with its pictures, links and rich text, or why there's none, `empty` with nothing to show. */
 export type FilledDrawing =
@@ -51,9 +51,8 @@ export function filledDrawing(
   const html = fillHoles(shown.html, def, element);
   if (isEmpty(html)) return { problem: "empty" };
   // A carousel's strip and buttons show, whatever is in it: with nothing in its slides, there's none.
-  if (nothing === "empty" && isEmpty(fillHoles(withoutParts(shown.html), def, element))) {
-    return { problem: "empty" };
-  }
+  const bare = nothing === "empty" ? withoutParts(shown.html) : shown.html;
+  if (bare !== shown.html && isEmpty(fillHoles(bare, def, element))) return { problem: "empty" };
   return nothing === undefined ? { html } : { html, leftOut: true };
 }
 

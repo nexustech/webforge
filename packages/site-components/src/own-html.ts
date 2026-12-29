@@ -76,16 +76,17 @@ export const PAGE_CLASSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The parts of a class between its colons, or of a selector between its commas (`separator`), but
- * those inside brackets or quotes, as Tailwind and CSS read them: `md:[&_a]:p-4`'s three. Undefined
- * when its brackets or quotes don't pair, which either may read some other way.
+ * The parts of a class between its colons, or of a selector between its commas or its steps
+ * (`separator`, for one character), but those inside brackets or quotes, as Tailwind and CSS read
+ * them: `md:[&_a]:p-4`'s three. Undefined when its brackets or quotes don't pair, which either may
+ * read some other way.
  */
-function partsOf(name: string, separator: ":" | ","): string[] | undefined {
+function partsOf(name: string, separator: RegExp): string[] | undefined {
   const parts = [""];
   const open: string[] = [];
   let quote: string | undefined;
   for (const character of name) {
-    if (character === separator && open.length === 0 && quote === undefined) {
+    if (open.length === 0 && quote === undefined && separator.test(character)) {
       parts.push("");
       continue;
     }
@@ -100,6 +101,15 @@ function partsOf(name: string, separator: ":" | ","): string[] | undefined {
   return open.length === 0 && quote === undefined ? parts : undefined;
 }
 
+/** The class `name` as its variants and what it does with each, without its `!`: `md:p-4!`'s `p-4`. */
+export function partsOfClass(
+  name: string,
+): { readonly variants: readonly string[]; readonly utility: string } | undefined {
+  const parts = partsOf(name, /:/);
+  const utility = parts?.pop()?.replace(/^!|!$/g, "");
+  return parts === undefined || utility === undefined ? undefined : { variants: parts, utility };
+}
+
 /**
  * Whether a class's variant `part` picks only the element or what's in it. One in brackets is a list
  * of selectors, each of which has to start with the element, `&`, or it's a condition, such as `@media`:
@@ -110,7 +120,7 @@ function isOwnVariant(part: string): boolean {
   if (/["']/.test(attribute) && !QUOTED_VALUE.test(attribute)) return false;
   if (!part.startsWith("[")) return true;
   if (part.startsWith("[@")) return CONDITION.test(part);
-  const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), ",") : undefined;
+  const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), /,/) : undefined;
   // Tailwind writes a `_` as a space.
   return selectors?.every((selector) => /^_*&/.test(selector)) ?? false;
 }
@@ -124,28 +134,33 @@ function isOwnVariant(part: string): boolean {
 export function isOwnClass(name: string): boolean {
   const parts =
     CLASS_TEXT.test(name) && !LOADING_CLASS.test(name) && !MADE_UP.test(name)
-      ? partsOf(name, ":")
+      ? partsOfClass(name)
       : undefined;
-  if (parts === undefined) return false;
-  const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
-  return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
+  return (
+    parts !== undefined && !PAGE_CLASSES.has(parts.utility) && parts.variants.every(isOwnVariant)
+  );
 }
 
-/** Whether `selector`, which starts with the element, `&`, goes on to another: `&_button`, `&~*`. */
-function leavesElement(selector: string): boolean {
-  const steps = selector.replaceAll("_", " ").trim();
-  let depth = 0;
-  let quote: string | undefined;
-  for (const character of steps) {
-    if (quote !== undefined) {
-      if (character === quote) quote = undefined;
-    } else if (character === '"' || character === "'") quote = character;
-    else if (character === "[" || character === "(") depth += 1;
-    else if (character === "]" || character === ")") depth -= 1;
-    else if (depth === 0 && /[\s>+~|]/.test(character)) return true;
-  }
-  return false;
+/**
+ * Whether a variant of a class, `part`, has a selector of its own that goes on from the element to
+ * another tag, by a step that `takes`: a space in `[&_button]`, `~` in `[&~*]`. One whose brackets
+ * don't pair may.
+ */
+function goesOn(part: string, takes: RegExp): boolean {
+  if (!part.startsWith("[&") && !part.startsWith("[_")) return false;
+  const selectors = partsOf(part.slice(1, -1), /,/);
+  if (selectors === undefined) return true;
+  return selectors.some((selector) => {
+    const all = selector.replaceAll("_", " ").trim();
+    const [element, ...others] = partsOf(all, STEP) ?? [];
+    if (element === undefined) return true;
+    if (others.length === 0) return false;
+    return takes.test(/^[\s>+~|]+/.exec(all.slice(element.length))?.[0] ?? "");
+  });
 }
+
+/** What goes between two tags of a selector. */
+const STEP = /[\s>+~|]/;
 
 /**
  * daisyUI's classes that style any tag in what has them, or after it, such as a carousel's buttons:
@@ -212,18 +227,20 @@ const BETWEEN = /^-?(?:space|divide)-/;
  * the one that has it: those in it, or after it.
  */
 export function reachesOut(name: string): boolean {
-  const parts = partsOf(name, ":") ?? [];
-  const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
+  const { variants = [], utility = "" } = partsOfClass(name) ?? {};
   return (
     REACHING_CLASSES.has(utility) ||
     BETWEEN.test(utility) ||
-    parts.slice(0, -1).some((part) => {
-      if (part === "*" || part === "**") return true;
-      if (!part.startsWith("[&") && !part.startsWith("[_")) return false;
-      return partsOf(part.slice(1, -1), ",")?.some(leavesElement) ?? true;
-    })
+    variants.some((part) => part === "*" || part === "**" || goesOn(part, STEP))
   );
 }
+
+/**
+ * Whether the class `name`, one a component may have, styles tags after the one that has it, or in
+ * those: `[&~*]:hidden`. None of {@link REACHING_CLASSES} does, by the same test.
+ */
+export const reachesPast = (name: string): boolean =>
+  partsOfClass(name)?.variants.some((part) => goesOn(part, /[~+|]/)) ?? false;
 
 /** Tailwind's classes that show what has them, each in its own way. */
 const SHOWN =
@@ -247,9 +264,7 @@ const OF_THE_PAGE =
  */
 export function hiddenAsIn(names: readonly string[]): string[] {
   const all = names.flatMap((name) => {
-    const parts = partsOf(name, ":") ?? [];
-    const last = parts.at(-1) ?? "";
-    const utility = last.replace(/^!|!$/g, "");
+    const { variants = [], utility = "" } = partsOfClass(name) ?? {};
     const does = HIDDEN.test(utility)
       ? "hidden"
       : SHOWN.test(utility)
@@ -258,8 +273,15 @@ export function hiddenAsIn(names: readonly string[]): string[] {
           ? utility
           : undefined;
     if (does === undefined) return [];
-    const variants = parts.slice(0, -1);
-    return [{ variants, when: variants.join(":"), does, made: last.replace(utility, does) }];
+    const when = variants.join(":");
+    return [
+      {
+        variants,
+        when,
+        does,
+        made: name.slice(when === "" ? 0 : when.length + 1).replace(utility, does),
+      },
+    ];
   });
   const hides = new Set(all.flatMap(({ does, when }) => (does === "hidden" ? [when] : [])));
   if (all.some(({ does, when }) => does === "inline" && hides.has(when))) return [];
@@ -431,11 +453,11 @@ export const classesIn = (html: string): ReadonlySet<string> =>
     ),
   );
 
-/** `html`, cleaned already, without the classes `refused`: a build's second check of them (#2163). */
-export const withoutClasses = (html: string, refused: ReadonlySet<string>): string =>
+/** `html`, cleaned already, or one tag of it, without the classes that are `refused`. */
+export const withoutClasses = (html: string, refused: (name: string) => boolean): string =>
   html.replace(ANY_TAG, (tag) =>
     tag.replace(/ class="([^"]*)"/, (_was, names: string) => {
-      const kept = names.split(" ").filter((name) => !refused.has(unescapeHtml(name)));
+      const kept = names.split(" ").filter((name) => !refused(unescapeHtml(name)));
       return kept.length === 0 ? "" : ` class="${kept.join(" ")}"`;
     }),
   );
