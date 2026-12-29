@@ -190,7 +190,7 @@ export function registerPreviewCommands(
   // Stop Phone Preview (3.2): registered while a phone can open the preview, so the title bar
   // shows it is on, and in the File menu; it stops only the phone's listener. Show Phone Preview…
   // goes with it, in the command box: the dialog again, with the running preview's address, for the
-  // title bar's cue in a narrow window, without taking the site again (#1438).
+  // title bar's cue, without taking the site again (#1438).
   let stopping: (() => void) | undefined;
   const phoneOff = () => {
     stopping?.();

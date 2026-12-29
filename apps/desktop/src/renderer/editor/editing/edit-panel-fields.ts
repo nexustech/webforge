@@ -101,7 +101,7 @@ export function specOf(field: FieldDef): FieldSpec | undefined {
     // Some of the site's pages (HF-8): see PagesField.
     case "pages":
       return { kind: "pages", label, from: field.from };
-    // Text with formatting: see RichTextField. `fieldsFor` draws it where the canvas can't edit it.
+    // Text with formatting: see RichTextField. `fieldsFor` says which are drawn.
     case "richtext":
       return { kind: "richtext", label, maxLength: MAX_TEXT_LENGTH };
     case "list":
@@ -387,9 +387,16 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
     // Style this ‹component›…'s deeper groups (3.13b) are the dialog's own: the Style tab keeps
     // the Appearance basics.
     if (hidden.has(name) || (field.inDialog === true && dialogGroups === undefined)) return [];
-    // Rich text is edited where it is, on the canvas (1.23). A site's own component is finished
-    // HTML there, with no text to click into, so its is edited here (#2853).
-    if (field.kind === "richtext" && component.stored === undefined) return [];
+    // Rich text is edited where it is, on the canvas (1.23). Here too where the canvas can't be
+    // clicked into: a site's own component is finished HTML there (#2853), and an item that opens
+    // hides its text while it's closed (#3043).
+    if (
+      field.kind === "richtext" &&
+      component.stored === undefined &&
+      component.foldedField !== name
+    ) {
+      return [];
+    }
     const list = editableList(field, library);
     if (list !== undefined) {
       // A list of elements leaves out the fields this element hides in them: a Table's rows,

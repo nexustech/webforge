@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import {
   type CollectionId,
+  eachNode,
   type NodeDoc,
   type PageId,
   richTextPageLinks,
@@ -391,6 +392,25 @@ describe("the command API's commands (4.8)", () => {
     expect((await api.run("setThemeTokens", { tokens: off }, app)).status).toBe("done");
     expect(history.document.getState().theme.ownColors).toEqual([sea]);
     expect(history.document.getState().theme.looks?.Heading).toEqual({ lookColor: "primary" });
+  });
+
+  it("adds an Icon that follows its Background, unless it's told a colour (#3009)", async () => {
+    const { history, host } = setup();
+    const api = createCommandApi(host);
+    const location = home(history);
+    const inSection = { location, type: "Icon", parentId: "section", slot: "content" } as const;
+    const stored = async (values: Record<string, unknown>) => {
+      const added = await api.run("addNode", { ...inSection, values }, app);
+      if (added.status !== "done") return added.status;
+      const nodes = Object.values(history.document.getState().pages).flatMap(({ doc }) => [
+        ...eachNode(doc.content),
+      ]);
+      return nodes.find(({ node }) => node.props.id === added.id)?.node.props.color;
+    };
+    expect(await stored({ icon: "phone" })).toBe("theme");
+    expect(await stored({ color: "theme" })).toBe("theme");
+    expect(await stored({ color: "primary" })).toBe("primary");
+    expect(await stored({ color: "themes" })).toBe("invalid");
   });
 
   it("refuses an icon Webforge doesn't have, naming the field, and lists those it has (#1251)", async () => {

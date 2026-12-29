@@ -61,7 +61,7 @@ async function openPublish() {
 }
 
 test("the badge, Layers, Preview, Publish and Site Check name the same elements, a section once (#1512)", async () => {
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
   await expect(row("Section")).toBeVisible();
 
   // Two elements in a section that's shown: two each.

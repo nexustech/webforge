@@ -1,6 +1,7 @@
 import { type NodeDoc, RESERVED_NODE_PROPS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { BEHAVIOUR_SCRIPTS } from "../behaviours.js";
+import { pageOf } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import { siteLibrary, starterLayout, starterNotFoundPage, starterPage } from "./index.js";
@@ -46,6 +47,30 @@ describe("siteLibrary", () => {
       const html = renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT);
       expect(html, type).not.toContain(note);
     }
+  });
+
+  // The Edit panel has a field for these alone (#3043): a click on the canvas can't open the item.
+  it("names each rich text an item hides while it's closed, and no other", () => {
+    const folded: string[] = [];
+    for (const [type, def] of Object.entries(siteLibrary.components)) {
+      for (const [name, field] of Object.entries(def.fields)) {
+        if (field.kind !== "richtext") continue;
+        const node: NodeDoc = {
+          type,
+          props: { ...def.defaults, showText: true, id: "it", [name]: "<p>Folded away?</p>" },
+        };
+        const page = pageOf(renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT));
+        const hidden = [...page.querySelectorAll("details:not([open]) > :not(summary)")].some(
+          (closed) => closed.textContent?.includes("Folded away?"),
+        );
+        if (hidden) folded.push(`${type}.${name}`);
+      }
+    }
+    const named = Object.entries(siteLibrary.components).flatMap(([type, def]) =>
+      def.foldedField === undefined ? [] : [`${type}.${def.foldedField}`],
+    );
+    expect(folded).toEqual(["FaqItem.answer", "AccordionItem.text"]);
+    expect(named).toEqual(folded);
   });
 
   it("only lets slots hold components that exist", () => {

@@ -1,18 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { reason } from "@webforge/i18n";
-import {
-  ArchiveRestoreIcon,
-  HistoryIcon,
-  PanelBottomIcon,
-  PanelLeftIcon,
-  PanelRightIcon,
-  SquarePlusIcon,
-} from "lucide-react";
+import { ArchiveRestoreIcon, HistoryIcon, SquarePlusIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { createStore } from "zustand/vanilla";
 import type { AutosaveState } from "../storage/autosave.js";
 import { SaveStatus } from "../storage/SaveStatus.js";
-import { CommandButton } from "./CommandButton.js";
+import { CANVAS_TOOLBAR } from "../testing/canvas-toolbar-props.js";
+import { CanvasToolbar } from "./CanvasToolbar.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandSpec, createCommandRegistry } from "./commands.js";
@@ -22,6 +16,7 @@ import { PanelRegistryProvider } from "./panel-context.js";
 import { createPanelRegistry, type Panel } from "./panels.js";
 import { ShellLayout } from "./ShellLayout.js";
 import { TitleBar } from "./TitleBar.js";
+import { ToolRow } from "./ToolRow.js";
 
 // The UI1 parity story: the whole window as Bootstrap Studio users know its layout, with sample
 // panels standing in for the ones later items add (Add, Layers, Edit, Site, Site Check).
@@ -168,18 +163,12 @@ function Window({
         <div className="flex h-screen flex-col">
           <TitleBar
             siteName="Bloom Bakery"
-            saveStatus={(fit) => <SaveStatus status={SAVED} {...fit} />}
             tools={
-              <>
-                <ModeToggle mode="design" onModeChange={noop} />
-                <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-                <CommandButton commandId={COMMAND_IDS.toggleLeftPanels} icon={<PanelLeftIcon />} />
-                <CommandButton commandId={COMMAND_IDS.toggleDrawer} icon={<PanelBottomIcon />} />
-                <CommandButton
-                  commandId={COMMAND_IDS.toggleRightPanels}
-                  icon={<PanelRightIcon />}
-                />
-              </>
+              <ToolRow
+                saveStatus={<SaveStatus status={SAVED} />}
+                modes={<ModeToggle mode="design" onModeChange={noop} />}
+                canvasTools={<CanvasToolbar {...CANVAS_TOOLBAR} />}
+              />
             }
           />
           <main className="min-h-0 flex-1">

@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { timeForRun } from "../budget.js";
 import { sideTab } from "../editor.js";
-import { type FitFault, sizeWindow, titleBarFaults, titleBarLayout } from "../fits.js";
+import { type FitFault, LEAST_SPARE, sizeWindow, titleBarFaults, titleBarLayout } from "../fits.js";
 import { chooseFromMenu } from "../menus.js";
 import { failSaves, holdSaves, pressSave, saveStatus } from "../save-status.js";
 import {
@@ -24,8 +24,8 @@ import { closeAll, leaveNothingShowing, removeFolders } from "./state.js";
 // - 3: nothing in it scrolls sideways;
 // - 4: when something inside it scrolls, it doesn't scroll itself as well;
 // - 5: its top stays put through each change of state driven here;
-// - 6: the title bar fits with every optional control showing, and in a round of its own at every
-//   width it folds at (#2475);
+// - 6: the title bar fits with every optional control showing, and in a round of its own with
+//   room to spare at the least room there is (#2475, UR-16);
 // - 9: a select's choice cut short shows whole in its tooltip (#2050), in every round;
 // - 10: a menu's item that's off says why, under it or under the last of its run (UR-11, UR-13,
 //   #2251), in every round that opens menus, on opening and after each change.
@@ -237,10 +237,10 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
   return [title, check];
 }
 
-/** Site Check's widest text with something found, and with nothing: whole, then short. */
+/** Site Check's widest text with something found, and with nothing: its name, then what shows. */
 const COUNTS = [
   ["99 to fix · 99 tips", "99 to fix"],
-  ["No problems", "0 to fix"],
+  ["No problems", "No problems"],
 ] as const;
 
 /**
@@ -260,7 +260,7 @@ async function expectTitleBarFits(name: string, context: Context): Promise<numbe
       .poll(async () => {
         try {
           const layout = await titleBarLayout(page, short, whole);
-          spare = layout.searchWidth - 140;
+          spare = layout.spare;
           faults = titleBarFaults(layout);
         } catch (error) {
           spare = Number.NaN;
@@ -280,7 +280,7 @@ async function expectTitleBarFits(name: string, context: Context): Promise<numbe
 
 /**
  * The editor's title bar with its optional controls showing: the phone preview's cue (left on by its
- * case), the Advanced mark (#1749), Site Check's longest count, Undo with steps, a failed save's
+ * case), the Advanced mark (#1749), Site Check's longest count, a failed save's
  * "Not saved" (#2447), and the connected AI apps' status, on every system: an app that connects
  * directly needs no keychain (AIA-19).
  */
@@ -296,8 +296,7 @@ async function checkTitleBar(context: Context): Promise<void> {
       timeout: 15_000,
     });
     connected = await connectAiApp(context);
-    // In each mode, as New and Open and Undo's steps fold at other widths in Advanced
-    // (#1749). The px popover's case, last, leaves Advanced on; a round that skips it doesn't.
+    // In each mode, as Advanced has a mark (#1749). The px popover's case, last, leaves Advanced on; a round that skips it doesn't.
     for (const level of LEVELS) {
       await switchTo(context, level);
       await expectTitleBarFits(`the title bar in ${level} mode`, context);
@@ -350,56 +349,39 @@ async function switchTo({ app, page }: Context, level: (typeof LEVELS)[number]):
 }
 
 /**
- * The least room a bar has here: what the window's controls leave of a 1024 px screen's 819 px at
- * 125% text (#1195), where they take less of the page than at this round's 100%.
+ * The least room a bar has here, in CSS px: what the window's own controls leave of a 1024 px
+ * screen's 819.2 px at 125% text (#1195). They keep their size as the text grows, so there they take
+ * a fifth less of the page than at this round's 100%, where each figure was measured, on 28 Dec 2026:
+ * - Windows: controls of 137 px, in the app. 819.2 − 137 / 1.25 − the bar's own 4 px.
+ * - Linux: controls of 113 px, on CI (run 52387754970, ubuntu-latest). 819.2 − 113 / 1.25 − 4.
+ *   That run's bar on such a screen, in small-window.spec.ts, had 20.7 px to spare.
+ * - macOS: Windows' figure, as before.
+ * Named, not read from the app as it runs, or a fault in the bar's layout would move the check too.
  */
-const LEAST_ROOM = 705;
+const LEAST_ROOM = process.platform === "linux" ? 725 : 705;
 
-/** Widths checked besides the folds' and the least: the smallest window, the one the app opens at, and the widest. */
-const OPENS_AT = 1280;
-const WIDEST = 1536;
-const MORE_WIDTHS = [960, OPENS_AT, WIDEST];
+/** The other widths checked: the smallest window, the one the app opens at, and the widest. */
+const WIDTHS = [960, 1280, 1536];
+
+/** The canvas toolbar's controls that never leave it, in order. */
+const ALWAYS = ["Zoom", "View", "Page size", "Page shown", "Desktop", "Tablet", "Mobile"];
 
 /**
- * The window's widths each side of every width something in the title bar folds at, widest first.
- * The folds are read from the page's own styles, so one added later is checked with no change here;
- * they go by the bar's room, which is the window less its controls and the bar's padding.
+ * What the canvas toolbar shows beside every optional control of the title bar's second row (UR-16),
+ * by the page's width in CSS px: 960, then 1366 px at 150% text and 1024 px at 125%. The rest is in
+ * its View menu.
  */
-async function foldWidths(page: Page): Promise<number[]> {
-  const { folds, beside } = await page.getByRole("banner").evaluate((header) => {
-    const found = new Set<number>();
-    const read = (rules: CSSRuleList) => {
-      for (const rule of rules) {
-        if (rule instanceof CSSContainerRule && rule.containerName === "title-bar") {
-          const width = /([\d.]+)px/.exec(rule.containerQuery)?.[1];
-          if (width !== undefined) found.add(Number(width));
-        }
-        if ("cssRules" in rule) read(rule.cssRules as CSSRuleList);
-      }
-    };
-    for (const sheet of document.styleSheets) read(sheet.cssRules);
-    const { paddingLeft, paddingRight } = getComputedStyle(header);
-    return {
-      folds: [...found],
-      beside: Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight),
-    };
-  });
-  // Both modes' lists, in title-bar-folds.ts: fewer, and they weren't read.
-  expect(folds.length, "the title bar's folds, read from its styles").toBeGreaterThanOrEqual(9);
-  const least = Math.ceil(LEAST_ROOM + beside);
-  const widths = folds.flatMap((fold) => {
-    const from = Math.ceil(fold + beside);
-    return [from, from - 1];
-  });
-  return [...new Set([...widths, least, ...MORE_WIDTHS])]
-    .filter((width) => width >= least && width <= WIDEST)
-    .toSorted((a, b) => b - a);
-}
+const TOOLS_AT = [
+  [960, ["Zoom In", "Zoom Out", "Rotate", ...ALWAYS]],
+  [911, ALWAYS],
+  [819, ALWAYS],
+] as const;
 
 /**
- * The title bar at every width it folds at (#2475), in each mode, with every optional control on:
- * at the round's size with each save status, then at {@link foldWidths} with the two that change
- * its length most, "Not saved" and "Saving…". The window the app opens at has the menus' titles.
+ * The title bar with every optional control on, in each mode (#2475): at the round's size, the least
+ * room there is ({@link LEAST_ROOM}), where its first row keeps {@link LEAST_SPARE}, and
+ * {@link WIDTHS}, with each save status. Then what its second row leaves the canvas toolbar
+ * ({@link TOOLS_AT}).
  */
 async function checkTitleBarWidths(context: Context): Promise<void> {
   const { app, page, round } = context;
@@ -409,47 +391,59 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
   await connectAiApp(context);
 
-  const widths = await foldWidths(page);
-  const sweep = async (status: string, at: readonly number[]) => {
+  const beside = await page.locator('[data-slot="title-bar"]').evaluate((bar) => {
+    const { paddingLeft, paddingRight } = getComputedStyle(bar);
+    return Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
+  });
+  const least = Math.ceil(LEAST_ROOM + beside);
+  const sweep = async (status: string) => {
     for (const level of LEVELS) {
       await sizeWindow(app, page, round);
       await switchTo(context, level);
       const spares: string[] = [];
-      for (const width of at) {
+      for (const width of [round.width, least, ...WIDTHS]) {
         await sizeWindow(app, page, { ...round, width });
-        const spare = await expectTitleBarFits(
-          `the title bar in ${level} mode, “${status}”, ${width} px wide`,
-          context,
-        );
+        const name = `the title bar in ${level} mode, “${status}”, ${width} px wide`;
+        const spare = await expectTitleBarFits(name, context);
+        expect.soft(spare, `${name}: px to spare`).toBeGreaterThanOrEqual(LEAST_SPARE);
         spares.push(`${width}: ${spare.toFixed(1)}`);
-        const banner = page.getByRole("banner");
         // macOS's menus are in the system's menu bar (LF-13).
-        if (width === OPENS_AT && process.platform !== "darwin") {
+        if (process.platform !== "darwin") {
           await expect(
-            banner.getByRole("menubar", { name: "App menu" }).getByRole("menuitem"),
+            page.getByRole("menubar", { name: "App menu" }).getByRole("menuitem"),
           ).toHaveText(["File", "Edit", "View", "Site", "Help"]);
         }
-        if (width === WIDEST) {
-          await expect(banner.getByRole("button", { name: "Stop Phone Preview" })).toBeVisible();
-        }
       }
-      // How near its limit each fold is, which differs by system: Linux's type is wider.
+      // How near its limit it is, which differs by system: Linux's type is wider.
       console.log(`[dialog-fit] ${level}, “${status}”, px to spare at ${spares.join(", ")}`);
     }
   };
-  await sweep("Not saved", [round.width, ...widths]);
+  await sweep("Not saved");
+  // In Advanced, whose mark the second row has too, as the sweep leaves it.
+  for (const [width, tools] of TOOLS_AT) {
+    await sizeWindow(app, page, { ...round, width });
+    await expect
+      .poll(
+        async () =>
+          (await titleBarLayout(page)).tools.map((tool) =>
+            tool.replace(/^Page size .*/, "Page size"),
+          ),
+        `the canvas toolbar, ${width} px wide`,
+      )
+      .toEqual(tools);
+  }
 
   // Let go, tried again at once, and saved.
   await failing();
   await pressSave(app);
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
-  await sweep("Saved", [round.width]);
+  await sweep("Saved");
 
   const holding = await holdSaves(app);
   await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
   await pressSave(app);
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
-  await sweep("Saving…", [round.width, ...widths]);
+  await sweep("Saving…");
   await holding();
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
 }

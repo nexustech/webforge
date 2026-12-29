@@ -243,6 +243,13 @@ export const ROUND_HOVERED_VARIANT = "wf-round-hovered";
 export const ON_GROUND_CLASS = "wf-on-ground";
 
 /**
+ * The class on a filled button that isn't on one of the page's surfaces (#3015): where its fill looks
+ * like what it's on, its border is in the colour of its words. `--wf-edge` names the two (`edgeName`),
+ * and the theme's stylesheet says whether they look the same.
+ */
+export const EDGE_CLASS = "wf-edge";
+
+/**
  * The class that gives a card in a *Reversed* section the page's own palette (#1592), as
  * `data-theme` gives one on the page the reversed palette ({@link INVERSE_THEME}): its colours
  * only. The theme's own name wouldn't do: it sets a hover's speed and easing back too.

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { TooltipProvider } from "@webforge/editor-ui";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { AutosaveState, SaveStatus as Status } from "./autosave.js";
 import { SaveStatus } from "./SaveStatus.js";
@@ -16,70 +16,40 @@ const NOT_OPEN =
 const described = (element: HTMLElement) =>
   document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent;
 
-/** The status in `status`, in words unless `show(false)`. */
 function renderStatus(status: Status) {
   const store = createStore<AutosaveState>()(() => ({ status }));
-  const onFailed = vi.fn();
-  const tree = (words: boolean) => (
+  render(
     <TooltipProvider>
-      <SaveStatus status={store} words={words} onFailed={onFailed} />
-    </TooltipProvider>
+      <SaveStatus status={store} />
+    </TooltipProvider>,
   );
-  const { rerender } = render(tree(true));
-  return { store, onFailed, show: (words: boolean) => rerender(tree(words)) };
+  return { store };
 }
 
 describe("SaveStatus (P2, #1195)", () => {
   it.each([
     ["saved", "Saved", "Saving…"],
     ["saving", "Saving…", "Saved"],
-  ] as const)(
-    "keeps %s as wide as the other in words, and as its mark, always read out (#2515)",
-    (status, label, other) => {
-      const { show } = renderStatus(status);
+  ] as const)("keeps %s in words as wide as the others (#2515, UR-16)", (status, label, other) => {
+    renderStatus(status);
 
-      const region = screen.getByRole("status");
-      expect(region.textContent).toBe(label);
-      expect(region.querySelector("svg")).toBeNull();
-      // Room for the longer of the two, so an ordinary edit moves nothing beside it.
-      const words = screen.getByText(label);
-      expect(words.closest("[data-room]")?.getAttribute("data-room")).toBe(other);
-
-      show(false);
-      expect(region.textContent).toBe(label);
-      // The very same text, now for a screen reader only: it isn't read out again.
-      expect(screen.getByText(label)).toBe(words);
-      expect(words.closest(".sr-only")).not.toBeNull();
-      expect(region.querySelectorAll("svg")).toHaveLength(1);
-      // As wide as "Not saved"'s button is as its mark.
-      expect(region.querySelector("p")?.className).toContain("size-7");
-    },
-  );
-
-  it("says when a save fails, and when it no longer has, for the bar to make room (#2514)", () => {
-    const { store, onFailed } = renderStatus("saving");
-    expect(onFailed).toHaveBeenLastCalledWith(false);
-    act(() => store.setState({ status: "error" }));
-    expect(onFailed).toHaveBeenLastCalledWith(true);
-    act(() => store.setState({ status: "saving" }));
-    expect(onFailed).toHaveBeenLastCalledWith(false);
+    const region = screen.getByRole("status");
+    expect(region.textContent).toBe(label);
+    expect(region.querySelector("svg")).toBeNull();
+    // Room for all three, so neither an edit nor a failed save moves anything beside it. That
+    // they come out as wide is undo-history.spec.ts's.
+    const rooms = [...region.querySelectorAll<HTMLElement>("[data-room]")];
+    expect(rooms.map((room) => room.dataset.room)).toEqual(["Not saved", other]);
+    // Readable on the second row, where muted text isn't.
+    expect(screen.getByText(label).closest(".text-muted-foreground")).toBeNull();
   });
 
-  it("shows Not saved beside its mark with room, the same button without, its popover kept open (#2514)", () => {
-    const { store, show } = renderStatus("saving");
-    act(() => store.setState({ status: "error" }));
+  it("shows Not saved beside its mark, the colour the mark's, not the words' (#2514, UI1)", () => {
+    renderStatus("error");
     const button = screen.getByRole("button", { name: "Not saved" });
     expect(within(button).getByText("Not saved").className).toBe("");
-    // The colour is the mark's, not the words' (UI1).
     expect(button.querySelector("svg")?.getAttribute("class")).toContain("text-destructive-text");
     expect(button.className).not.toContain("text-destructive");
-    act(() => button.click());
-
-    show(false);
-    expect(screen.getByRole("button", { name: "Not saved" })).toBe(button);
-    expect(within(button).getByText("Not saved").className).toBe("sr-only");
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(button.className).toContain("size-7");
   });
 
   it("is a short Not saved button when a save failed, described by the message (#2447)", () => {

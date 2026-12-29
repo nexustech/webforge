@@ -66,8 +66,8 @@ type AreaButtons = {
 
 /**
  * The buttons on each collapsible part (#1412): one on its tabs that folds it, pointing the way it
- * folds, and one where it was that opens it again. Each runs the title bar's command, so its
- * button, the Panels menu's tick and the saved layout stay in step.
+ * folds, and one where it was that opens it again. Each runs the View menu's command, so
+ * its button and the saved layout stay in step.
  */
 const AREA_BUTTONS = {
   left: {

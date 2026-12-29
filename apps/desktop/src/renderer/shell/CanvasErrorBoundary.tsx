@@ -7,7 +7,7 @@ import { RetryingBoundary } from "./RetryingBoundary.js";
  * Keeps an error inside the canvas (R3): it shows what happened, with *Reload page*, and the panels
  * keep working. Both the canvas's own React root and the window's report the error. It
  * shows the page again by itself once what's wrong is undone, say (#2841): the engine's as its
- * `retry` says, and the window's, round the canvas and its toolbars, as a panel is.
+ * `retry` says, and the window's, round the canvas, as a panel is.
  */
 export function CanvasErrorBoundary({
   retry,

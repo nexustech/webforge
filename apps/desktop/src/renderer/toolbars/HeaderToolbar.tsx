@@ -6,6 +6,7 @@ import { type PreviewChoices, showsSmallScreens } from "../editor/edit-previews.
 import type { EditorSession } from "../editor/editor-session.js";
 import { useUi } from "../editor/use-document.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
+import { TOOLBAR_CHOICE_CLASS } from "../shell/toolbar-fit.js";
 
 /** The one item of the toggle, which is a toggle group of one so it looks like the others. */
 const MOBILE_MENU = "mobileMenu";
@@ -28,7 +29,9 @@ export function MobileMenuToggle({
       value={pressed ? [MOBILE_MENU] : []}
       onValueChange={(next) => onChange(next.includes(MOBILE_MENU))}
     >
-      <ToggleGroupItem value={MOBILE_MENU}>{t("headerToolbar.showMobileMenu")}</ToggleGroupItem>
+      <ToggleGroupItem value={MOBILE_MENU} className={TOOLBAR_CHOICE_CLASS}>
+        {t("headerToolbar.showMobileMenu")}
+      </ToggleGroupItem>
     </ToggleGroup>
   );
 }

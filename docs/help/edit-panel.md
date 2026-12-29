@@ -4,7 +4,7 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-12-10
+updated: 2026-12-28
 ---
 
 # The Edit panel
@@ -34,7 +34,7 @@ To change the list:
 - the arrows move an item up or down;
 - the bin deletes it.
 
-You can also select an item on the page and edit it there.
+You can also select an item on the page and edit it there. For an FAQ's answers and an Accordion's texts, do that: the item's **Answer** or **Text** is then in the Content tab, with bold, links and lists above it, so you can change it while the item is closed.
 
 ## Resetting
 

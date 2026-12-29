@@ -83,6 +83,28 @@ describe("overlayWarning (2.26)", () => {
     expect(warn({ variant: "split", ...photo, overlay: "0" })).toBeUndefined();
   });
 
+  it("measures a Hero's own Text colour, which its words over the picture take (#3076)", () => {
+    const hero = siteLibrary.components.Hero;
+    if (hero === undefined) throw new Error("No Hero");
+    const warn = (lookColor: string) =>
+      overlayWarning(
+        BACKGROUND_FIELDS.overlay,
+        {
+          ...hero.defaults,
+          variant: "background",
+          image: { mediaId: "shop" },
+          overlay: "80",
+          lookColor,
+        },
+        DEFAULT_THEME,
+        hero,
+        true,
+      );
+    expect(warn("neutral")).toMatch(/^The text may be hard to read/);
+    expect(warn("neutral-content")).toBeUndefined();
+    expect(warn("default")).toBeUndefined();
+  });
+
   it("says so with no ratio in Simple mode (#1738)", () => {
     const warning = overlayWarning(
       BACKGROUND_FIELDS.overlay,

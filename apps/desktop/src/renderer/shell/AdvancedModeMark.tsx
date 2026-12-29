@@ -1,5 +1,4 @@
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -8,23 +7,21 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { CodeIcon } from "lucide-react";
-import { type ReactElement, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useCommand, useCommandRegistry } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
-import { TAG_BUTTON, TitleBarTag } from "./TitleBarTag.js";
-import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
+import { OnTag } from "./OnTag.js";
 
 /**
  * The control focus goes to once the mark has gone: Design | Content's chosen mode, the nearest
- * control before it in the title bar (#1749).
+ * control before it in the title bar's second row (#1749).
  */
-const MODE_TOGGLE = "[data-slot='title-bar'] [data-slot='toggle-group-item'][data-state='on']";
+const MODE_TOGGLE = "[data-slot='tool-row'] [data-slot='toggle-group-item'][data-state='on']";
 
 /**
- * The title bar's mark while Advanced mode is on (UR-9, #1749): a {@link TitleBarTag}, "Advanced"
- * in a wide title bar and its icon in a narrower one, at every width, as a mode is always shown.
- * Pressing it offers **Use Simple Mode** in a menu, so a stray press doesn't change the Edit panel.
- * In Simple mode nothing shows.
+ * The title bar's mark while Advanced mode is on (UR-9, #1749): an {@link OnTag}, its icon named
+ * "Advanced", as a mode is always shown. Pressing it offers **Use Simple Mode** in a menu, so a
+ * stray press doesn't change the Edit panel. In Simple mode nothing shows.
  *
  * A status beside it says the mode as it changes, from the mark, the View menu or Settings alike:
  * "Advanced mode on", then "Simple mode on". It's empty in Simple until Advanced has been on.
@@ -50,13 +47,19 @@ export function AdvancedModeMark() {
         ? t("shell.advancedMark.off")
         : "";
 
-  const menu = (trigger: ReactElement) =>
-    command === undefined ? null : (
+  const mark =
+    command === undefined || level !== "advanced" ? null : (
       // Not modal, as the title bar's other menus: the editor stays as it is behind it.
       <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild>
+          <OnTag
+            name={t("shell.advancedMark")}
+            description={t("shell.advancedMark.description")}
+            icon={<CodeIcon aria-hidden className="size-3.5" />}
+          />
+        </DropdownMenuTrigger>
         <DropdownMenuContent
-          align="end"
+          align="start"
           onCloseAutoFocus={(event) => {
             if (!chosen.current) return;
             chosen.current = false;
@@ -88,41 +91,7 @@ export function AdvancedModeMark() {
       <span role="status" aria-label={t("shell.advancedMark.region")} className="sr-only">
         {status}
       </span>
-      {level === "advanced" && command !== undefined ? (
-        <TitleBarTag
-          fold={TITLE_BAR_FOLDS.advanced.advancedMark}
-          description={t("shell.advancedMark.description")}
-          wideClassName="h-8"
-          wide={(describedBy) =>
-            menu(
-              <Button
-                variant="ghost"
-                size="sm"
-                className={`h-8 gap-1.5 px-2 ${TAG_BUTTON}`}
-                aria-describedby={describedBy}
-              >
-                <CodeIcon aria-hidden className="size-3.5" />
-                {t("shell.advancedMark")}
-              </Button>,
-            )
-          }
-          folded={(describedBy) =>
-            menu(
-              <Button
-                variant="ghost"
-                // An icon button's size, the least a target may be (L4).
-                size="icon"
-                className={TAG_BUTTON}
-                tooltip={t("shell.advancedMark.description")}
-                aria-describedby={describedBy}
-              >
-                <CodeIcon aria-hidden className="size-3.5" />
-                <span className="sr-only">{t("shell.advancedMark")}</span>
-              </Button>,
-            )
-          }
-        />
-      ) : null}
+      {mark}
     </div>
   );
 }

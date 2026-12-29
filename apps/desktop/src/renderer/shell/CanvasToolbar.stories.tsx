@@ -1,37 +1,25 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { PageId } from "@webforge/model";
 import { userEvent, within } from "storybook/test";
-import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
+import { CANVAS_TOOLBAR } from "../testing/canvas-toolbar-props.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
-import { CanvasToolbar } from "./CanvasToolbar.js";
+import { CanvasToolbar, type CanvasToolbarProps } from "./CanvasToolbar.js";
 
-const noop = () => undefined;
+/** The toolbar in `width` pixels of the title bar's second row, which gives it its height and fill. */
+function InRow({ width, ...toolbar }: CanvasToolbarProps & { readonly width: number }) {
+  return (
+    <div style={{ width }} className="h-9 border-b border-border-strong bg-toolbar text-foreground">
+      <CanvasToolbar {...toolbar} />
+    </div>
+  );
+}
 
 const meta = {
   title: "Shell/CanvasToolbar",
   component: CanvasToolbar,
-  args: {
-    pages: [
-      { id: "home" as PageId, title: "Home" },
-      { id: "about" as PageId, title: "About us" },
-      { id: "contact" as PageId, title: "Contact" },
-    ],
-    shownPageId: "about" as PageId,
-    onShowPage: noop,
-    viewport: "desktop",
-    onViewportChange: noop,
-    zoom: "fit",
-    onZoomChange: noop,
-    size: { width: 1280, height: 2140, zoom: 0.58 },
-    canvas: DEFAULT_PREFERENCES.canvas,
-    onCanvasChange: noop,
-  },
-  // Over the canvas, as wide as it is in a 1280 px window.
-  render: (args) => (
-    <div className="w-[760px]">
-      <CanvasToolbar {...args} />
-    </div>
-  ),
+  args: CANVAS_TOOLBAR,
+  // As wide as it is in a 1280 px window.
+  render: (args) => <InRow width={760} {...args} />,
 } satisfies Meta<typeof CanvasToolbar>;
 
 export default meta;
@@ -53,11 +41,7 @@ export const SizeUnknown: Story = { args: { size: null } };
  * that don't fit move into the View menu, never Desktop, Tablet or Mobile.
  */
 const at = (width: number): Story => ({
-  render: (args) => (
-    <div style={{ width }}>
-      <CanvasToolbar {...args} />
-    </div>
-  ),
+  render: (args) => <InRow width={width} {...args} />,
 });
 
 /** 640 px: the size read-out is an icon, its device list behind it. */
