@@ -1,14 +1,15 @@
 // Tabs (2.11, WCAG 2.1 AA). Without the script every panel shows in turn under its label as a
 // heading. The script follows WAI-ARIA's tabs pattern: a list of tabs made from the panels'
 // labels (copies of the tabs' template button, so they're styled), one panel shown at a time.
-// One tab is in the Tab order; Left and Right move between tabs (round past either end), Home and
-// End to the first and last, and the tab moved to is shown at once. Each panel is labelled by its
+// One tab is in the Tab order; Left and Right move between tabs (round past either end, and the way
+// they point where text runs from right to left), Home and End to the first and last, and the tab
+// moved to is shown at once. Each panel is labelled by its
 // tab, and its own heading is hidden, as the tab says it.
 //
 // What's in a panel not shown can still be reached: a panel not chosen is hidden "until found",
 // so the browser's find-in-page (where it supports it) shows it and its tab is chosen, and a link
 // to something in it (the page opened at #anchor, or a menu link) chooses its tab and scrolls to
-// it.
+// it, however often it's followed (same-link.js).
 (() => {
   /** The page's #anchor, decoded: as it is when it isn't encoded right ("#100%"). */
   const hashId = () => {
@@ -83,11 +84,14 @@
       target.scrollIntoView();
     };
     window.addEventListener("hashchange", followHash);
+    window.addEventListener("wf-same-link", followHash);
+    /** How many tabs on the one to the right is: one back where text runs from right to left. */
+    const right = () => (window.getComputedStyle(list).direction === "rtl" ? -1 : 1);
     /** Where each key goes from tab `from`. */
     /** @type {Readonly<Record<string, (from: number) => number>>} */
     const KEYS = {
-      ArrowLeft: (from) => (from - 1 + buttons.length) % buttons.length,
-      ArrowRight: (from) => (from + 1) % buttons.length,
+      ArrowLeft: (from) => (from - right() + buttons.length) % buttons.length,
+      ArrowRight: (from) => (from + right() + buttons.length) % buttons.length,
       Home: () => 0,
       End: () => buttons.length - 1,
     };

@@ -2125,6 +2125,18 @@ describe("tree helpers", () => {
     ).toEqual(["menu", "sticky"]);
     expect(behavioursUsedBy(starterPage().content, siteLibrary)).toEqual([]);
   });
+
+  it.each([
+    ["Carousel", "carousel"],
+    ["Tabs", "tabs"],
+  ])(
+    "behavioursUsedBy adds the script for a link followed again to a %s's (#2984)",
+    (type, own) => {
+      expect(behavioursUsedBy([{ type, props: { id: "one" } }], siteLibrary)).toEqual(
+        [own, "same-link"].sort(),
+      );
+    },
+  );
 });
 
 describe("edit-only previews (UX-26)", () => {

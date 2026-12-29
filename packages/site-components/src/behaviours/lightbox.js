@@ -112,11 +112,13 @@
     dialog.querySelector("[data-wf-lightbox-next]")?.addEventListener("click", () => {
       show(current + 1);
     });
+    /** How many images on the one to the right is: one back where text runs from right to left. */
+    const right = () => (window.getComputedStyle(dialog).direction === "rtl" ? -1 : 1);
     /** Where each key goes from image `from`. */
     /** @type {Readonly<Record<string, (from: number) => number>>} */
     const KEYS = {
-      ArrowLeft: (from) => from - 1,
-      ArrowRight: (from) => from + 1,
+      ArrowLeft: (from) => from - right(),
+      ArrowRight: (from) => from + right(),
       Home: () => 0,
       End: () => total - 1,
     };
@@ -131,7 +133,7 @@
     });
 
     // A swipe on a touch screen (or a drag with a pen): left for the next image, right for the
-    // previous.
+    // previous, or the other way round from right to left.
     let start = Number.NaN;
     dialog.addEventListener("pointerdown", (event) => {
       start = event.pointerType === "mouse" ? Number.NaN : event.clientX;
@@ -139,7 +141,7 @@
     dialog.addEventListener("pointerup", (event) => {
       const distance = event.clientX - start;
       start = Number.NaN;
-      if (Math.abs(distance) >= SWIPE) show(current + (distance < 0 ? 1 : -1));
+      if (Math.abs(distance) >= SWIPE) show(current + (distance < 0 ? right() : -right()));
     });
   };
 

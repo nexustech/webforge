@@ -233,12 +233,10 @@ test("shows dots above the slides on the first screen, however tall the picture"
 });
 
 test.describe("the order of Tab", () => {
-  // Quarantined on macOS (#2988): WebKit's Tab doesn't stop at buttons there, as Safari's doesn't by
-  // default, so it goes from "Previous slide" straight past the dots.
-  test.fixme(
-    ({ browserName }) => browserName === "webkit" && process.platform === "darwin",
-    "#2988: WebKit's Tab skips buttons on macOS",
-  );
+  // On a Mac, WebKit's Tab goes past buttons, as Safari's does unless its setting is changed, and
+  // Option+Tab stops at them (#2988).
+  const tabKey = (browserName: string) =>
+    browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
 
   const dotNames = (total: number) =>
     Array.from({ length: total }, (_, index) => `Slide ${index + 1} of ${total}`);
@@ -249,7 +247,7 @@ test.describe("the order of Tab", () => {
     ["fading-above", ["Previous slide", ...dotNames(5), "Next slide"]],
     ["fading-under", ["Previous slide", "Next slide", ...dotNames(10)]],
   ] as const) {
-    test(`is the order on screen (${name})`, async ({ page }) => {
+    test(`is the order on screen (${name})`, async ({ page, browserName }) => {
       const { carousel, button } = await open(page, name);
       await button("Previous slide").focus();
       const reached: string[] = [];
@@ -260,7 +258,7 @@ test.describe("the order of Tab", () => {
         });
         if (label === null) break;
         reached.push(label);
-        await page.keyboard.press("Tab");
+        await page.keyboard.press(tabKey(browserName));
       }
       expect(reached).toEqual(order);
     });
@@ -393,19 +391,87 @@ test("shows a fading Carousel's slide that a link goes to", async ({ page }) => 
   await expect(slides.nth(3)).toBeInViewport();
 });
 
+test("shows a link's slide, and its tab, each time it's followed (#2984)", async ({ page }) => {
+  // As a browser older than "until-found" reads it (iOS before 26.2): others show the tab themselves.
+  await page.addInitScript(() => {
+    const set = Element.prototype.setAttribute;
+    Element.prototype.setAttribute = function (name, value) {
+      set.call(this, name, name === "hidden" ? "" : value);
+    };
+  });
+  const { slides, marked, button } = await open(page, "same-link");
+  const entries = () => page.evaluate(() => history.length);
+  const fourth = page.getByRole("link", { name: "See the fourth" });
+
+  await fourth.click();
+  await expect(marked).toHaveAccessibleName("Slide 4 of 5");
+  const before = await entries();
+  await button("Next slide").click();
+  await expect(marked).toHaveAccessibleName("Slide 5 of 5");
+  await fourth.click();
+  await expect(marked).toHaveAccessibleName("Slide 4 of 5");
+  await expect(slides.nth(3)).toBeInViewport();
+  await button("Next slide").click();
+  await fourth.focus();
+  await page.keyboard.press("Enter");
+  await expect(marked).toHaveAccessibleName("Slide 4 of 5");
+  // Still the browser's own link: the page isn't in its history twice.
+  expect(await entries()).toBe(before);
+
+  const [soup, eggs] = [page.getByText("Soup"), page.getByText("Eggs")];
+  const lunch = page.getByRole("link", { name: "See lunch" });
+  await lunch.click();
+  await expect(soup).toBeVisible();
+  await page.getByRole("tab", { name: "Breakfast" }).click();
+  await expect(eggs).toBeVisible();
+  await lunch.click();
+  await expect(soup).toBeVisible();
+  await expect(eggs).toBeHidden();
+  // Back goes to the Carousel's link, one entry before, which shows its slide.
+  await button("Next slide").click();
+  await expect(marked).toHaveAccessibleName("Slide 5 of 5");
+  await page.goBack();
+  await expect(marked).toHaveAccessibleName("Slide 4 of 5");
+});
+
+/** How the arrow in `button` is turned from how it's drawn: "-1 1" is round to point the other way. */
+const turnOf = (button: Locator) =>
+  button.locator("svg").evaluate((arrow) => getComputedStyle(arrow).scale);
+
+for (const [name, nextIs] of [
+  ["fading-right-to-left", "left"],
+  ["right-to-left", "left"],
+  ["left-to-right-inside", "right"],
+  ["index", "right"],
+] as const) {
+  test(`points its arrows and follows the keys to the slide on that side (${name}, #2984)`, async ({
+    page,
+  }) => {
+    const { track, status, button } = await open(page, name);
+    const [previous, next] = [button("Previous slide"), button("Next slide")];
+    expect((await boxOf(next)).x < (await boxOf(previous)).x ? "left" : "right").toBe(nextIs);
+    const turn = nextIs === "left" ? "-1 1" : "none";
+    expect([await turnOf(previous), await turnOf(next)]).toEqual([turn, turn]);
+
+    await track.focus();
+    await page.keyboard.press(nextIs === "left" ? "ArrowLeft" : "ArrowRight");
+    await expect(status).toHaveText("2 of 5");
+    await page.keyboard.press(nextIs === "left" ? "ArrowRight" : "ArrowLeft");
+    await expect(status).toHaveText("1 of 5");
+  });
+}
+
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
   // Only Chromium takes a finger's drag from a test (its DevTools protocol).
   test.skip(({ browserName }) => browserName !== "chromium", "No way to drag a finger here");
 
-  test("a swipe across a fading Carousel moves it, and one up the page scrolls the page", async ({
-    page,
-  }) => {
-    const { track, status, carousel } = await open(page, "fading-under", 375, 400);
+  /** Drags a finger from the middle of `target`. */
+  const dragOn = async (page: Page, target: Locator) => {
     const cdp = await page.context().newCDPSession(page);
-    const { x, y, width, height } = await boxOf(track);
+    const { x, y, width, height } = await boxOf(target);
     const [cx, cy] = [x + width / 2, y + height / 2];
-    const drag = async (dx: number, dy: number) => {
+    return async (dx: number, dy: number) => {
       const point = (part: number) => [{ x: cx + dx * part, y: cy + dy * part }];
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: point(0) });
       for (const part of [0.25, 0.5, 0.75, 1]) {
@@ -413,6 +479,13 @@ test.describe("on a touch screen", () => {
       }
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     };
+  };
+
+  test("a swipe across a fading Carousel moves it, and one up the page scrolls the page", async ({
+    page,
+  }) => {
+    const { track, status, carousel } = await open(page, "fading-under", 375, 400);
+    const drag = await dragOn(page, track);
 
     await drag(-120, 5);
     await expect(status).toHaveText("2 of 10");
@@ -422,6 +495,59 @@ test.describe("on a touch screen", () => {
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     expect(await carousel.getAttribute("data-current")).toBe("0");
   });
+
+  test("a swipe brings in the slide on that side where text runs from right to left (#2984)", async ({
+    page,
+  }) => {
+    const { track, status } = await open(page, "fading-right-to-left", 375, 700);
+    const drag = await dragOn(page, track);
+
+    await drag(120, 5);
+    await expect(status).toHaveText("2 of 5");
+    await drag(-120, 5);
+    await expect(status).toHaveText("1 of 5");
+  });
+
+  test("so does one across a Gallery's larger picture", async ({ page }) => {
+    await open(page, "others-right-to-left", 375, 700);
+    await page.getByRole("link", { name: "Picture 1" }).click();
+    const dialog = page.getByRole("dialog");
+    const drag = await dragOn(page, dialog.getByRole("img", { name: "Picture 1" }));
+
+    await drag(120, 5);
+    await expect(dialog.getByText("2 of 3")).toBeVisible();
+    await drag(-120, 5);
+    await expect(dialog.getByText("1 of 3")).toBeVisible();
+  });
+});
+
+test("Tabs and a Gallery's lightbox follow the keys where text runs from right to left (#2984)", async ({
+  page,
+}) => {
+  await open(page, "others-right-to-left");
+  const [first, second] = [
+    page.getByRole("tab", { name: "Breakfast" }),
+    page.getByRole("tab", { name: "Lunch" }),
+  ];
+  expect((await boxOf(second)).x).toBeLessThan((await boxOf(first)).x);
+  await first.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(second).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(first).toBeFocused();
+
+  await page.getByRole("link", { name: "Picture 1" }).click();
+  const dialog = page.getByRole("dialog");
+  const [previous, next] = [
+    dialog.getByRole("button", { name: "Previous image" }),
+    dialog.getByRole("button", { name: "Next image" }),
+  ];
+  expect((await boxOf(next)).x).toBeLessThan((await boxOf(previous)).x);
+  expect([await turnOf(previous), await turnOf(next)]).toEqual(["-1 1", "-1 1"]);
+  await page.keyboard.press("ArrowLeft");
+  await expect(dialog.getByText("2 of 3")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByText("1 of 3")).toBeVisible();
 });
 
 test.describe("without scripts", () => {

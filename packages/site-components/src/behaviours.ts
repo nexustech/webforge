@@ -9,3 +9,10 @@ import type { BehaviourName } from "./schema.js";
  * without Vite, in Node too.
  */
 export const BEHAVIOUR_SCRIPTS: Readonly<Record<BehaviourName, string>> = BEHAVIOUR_FILES;
+
+/**
+ * The behaviours that need `same-link` beside them (#2984): each shows what a link goes to, and hears
+ * from it when the link is followed again. `behavioursUsedBy` adds it, so a component names
+ * only its own.
+ */
+export const NEED_SAME_LINK: readonly BehaviourName[] = ["carousel", "tabs"];
