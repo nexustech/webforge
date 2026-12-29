@@ -296,7 +296,7 @@ const SCALE = /^-?(?:scale|zoom)-(?:[xyz]-)?(.+)$/;
 
 /** Those that could hide what has them, or all but a part of it, or make it smaller. */
 const COVERS =
-  /^(?:sr-only|mask(?:-.+)?|(?:transform|filter|clip-path)-[[(].+|\[(?:opacity|scale|zoom|transform|clip|clip-path|mask|filter)\b.+)$/;
+  /^(?:sr-only|mask(?:-.+)?|(?:transform|filter|clip-path)-[[(].+|\[(?:all|opacity|scale|zoom|transform|clip|clip-path|mask|filter)\b.+)$/;
 
 /** Whether the class `name` is `!important`, before what it does or after it. */
 export const isImportant = (name: string): boolean => name.endsWith("!") || /(?:^|:)!/.test(name);

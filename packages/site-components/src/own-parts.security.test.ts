@@ -281,6 +281,7 @@ describe("a class that could reach the controls Webforge draws (S22, #2164)", ()
       "mask-circle",
       "[clip-path:inset(50%)]",
       "transform-[scale(0)]",
+      "[all:unset]",
     ];
     const seenThrough = ["opacity-0!", "!opacity-0", "[opacity:0]", "group-hover:opacity-5!"];
     const inControls = (html: string) =>

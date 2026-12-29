@@ -257,6 +257,12 @@ describe("a component's own <button> (#2164)", () => {
         button,
       ).toMatchObject({ leftOut: true });
     }
+    // Nor does one hide a button with no words from the canvas, as a place for a script would be.
+    const html = `<p ${typed("data-wf-behaviour")}></p><button class="btn"></button>`;
+    const shown = { drawing: () => ({ html }), elementHint: () => "Add a link" };
+    expect(
+      filledDrawing(DEF, { id: "one", values: {}, context: { ...PAGE, ...shown } }),
+    ).toMatchObject({ leftOut: true });
   });
 
   it("is looked for once in each stretch, however deep links are in links", () => {
