@@ -4,6 +4,7 @@ import {
   type ComponentProblem,
   type ComponentProblemCode,
   componentProblem,
+  isKeyOf,
   isProblemError,
   worstProblems,
 } from "@webforge/model";
@@ -11,7 +12,7 @@ import { sha256 } from "@webforge/storage/hash";
 import type { CheckResult } from "../../shared/ipc/components.js";
 import type { ComponentCompiler } from "../component-compiler.js";
 import { createTurns } from "../in-turn.js";
-import type { ComponentView, ReadOutcome } from "./component-view.js";
+import type { COMPONENTS_DOING, ComponentView, ReadOutcome } from "./component-view.js";
 import { ALONE_MS } from "./shared-view.js";
 
 /** What it needs of a view, which only this check runs anything in. */
@@ -39,11 +40,11 @@ const failed = (reason: "start" | "closed" | "unknown"): CheckResult => ({
   reason,
 });
 
-/** `problems` as an answer, once one of them is an error; undefined while there are only warnings. */
-const refusedFor = (problems: readonly ComponentProblem[]): CheckResult | undefined =>
-  problems.some(isProblemError)
-    ? { status: "refused", problems: worstProblems(problems) }
-    : undefined;
+/** The answer for `problems`, one of them an error. */
+const refused = (problems: readonly ComponentProblem[]): CheckResult => ({
+  status: "refused",
+  problems: worstProblems(problems),
+});
 
 /** What reading the description came to, where it's the code's doing: a problem's code. */
 const UNREAD = {
@@ -57,15 +58,13 @@ const UNREAD = {
   ComponentProblemCode
 >;
 
-/** What ended a view: the code's doing, or Webforge's own. `main-memory` may be anyone's. */
+/** What ended a view, where that's the code's doing. */
 const LOST = {
   timeout: "timeout",
   memory: "memory",
   crash: "crash",
   broken: "crash",
-} as const satisfies Partial<Record<string, ComponentProblemCode>>;
-
-const isLostByCode = (end: string): end is keyof typeof LOST => Object.hasOwn(LOST, end);
+} as const satisfies Record<(typeof COMPONENTS_DOING)[number], ComponentProblemCode>;
 
 /**
  * Checks a component's source before it's added to a site (C8, #2166, ADR 0028 point 8), for whoever
@@ -120,14 +119,16 @@ export function createComponentCheck({
       const { reason } = compiled;
       if (reason === "start") return failed("start");
       if (reason === "worker") return failed("unknown");
-      return { status: "refused", problems: [componentProblem(reason)] };
+      return refused([componentProblem(reason)]);
     }
     const { found = [], places = [] } = compiled;
     if (compiled.type === "component-refused") {
       const refusals = compiled.refusals.map(({ reason, ...at }) => componentProblem(reason, at));
-      return { status: "refused", problems: worstProblems([...refusals, ...found]) };
+      return refused([...refusals, ...found]);
     }
-    return refusedFor(found) ?? describe(source, compiled.code, found, places, mine);
+    return found.some(isProblemError)
+      ? refused(found)
+      : describe(source, compiled.code, found, places, mine);
   };
 
   /** The steps that run it: `found` is what the read of the code warns of. */
@@ -144,29 +145,18 @@ export function createComponentCheck({
     if (answer.status === "lost") {
       if (answer.end === "ended") return failed("closed");
       if (answer.end === "start") return failed("start");
-      if (!isLostByCode(answer.end)) return failed("unknown");
-      return refusedFor([...found, componentProblem(LOST[answer.end])]) ?? failed("unknown");
+      if (!isKeyOf(LOST, answer.end)) return failed("unknown");
+      return refused([...found, componentProblem(LOST[answer.end])]);
     }
     if (answer.status === "unread") {
-      const { reason, ...error } = answer;
+      const { reason, line, details } = answer;
       if (reason === "load") return failed("unknown");
-      const { line, details } = error;
-      return (
-        refusedFor([
-          ...found,
-          componentProblem(UNREAD[reason], {
-            ...(line === undefined ? {} : { line }),
-            ...(details === undefined ? {} : { details }),
-          }),
-        ]) ?? failed("unknown")
-      );
+      return refused([...found, componentProblem(UNREAD[reason], { line, details })]);
     }
     // Loaded at the first check: main's start-up has no use for the catalogue (#892).
     const { readDefinition } = await import("@webforge/site-components/catalogue-data");
     const defined = readDefinition(answer.descriptor, places);
-    if ("problems" in defined) {
-      return refusedFor([...found, ...defined.problems]) ?? failed("unknown");
-    }
+    if ("problems" in defined) return refused([...found, ...defined.problems]);
     return {
       status: "passed",
       draft: { source, descriptor: defined.descriptor, contract: COMPONENT_CONTRACT },

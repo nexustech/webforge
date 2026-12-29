@@ -44,6 +44,17 @@ const REQUESTS_MAX = 20;
  */
 export type ViewEnd = "start" | "timeout" | "crash" | "memory" | "broken" | "main-memory" | "ended";
 
+/**
+ * The ends that are its components' doing. Not `main-memory`: main's own work grows it too, a long
+ * import of pictures or a day's editing.
+ */
+export const COMPONENTS_DOING = [
+  "timeout",
+  "crash",
+  "memory",
+  "broken",
+] as const satisfies ViewEnd[];
+
 type Lost = { readonly status: "lost"; readonly end: ViewEnd };
 
 /** What came of a draw: the page's answer, or why its view went before there was one. */

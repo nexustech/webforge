@@ -1,6 +1,6 @@
 import { componentProblem } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { problemWords } from "./component-problem-words.js";
+import { problemWords, readDefinition } from "./component-problem-words.js";
 
 // Each problem's words with a component that has it are checked where one is run
 // (`apps/desktop/src/component-view/component-check.test.ts`).
@@ -18,6 +18,12 @@ describe("the words for a component's problem (#2166)", () => {
     const kinds = (field: string) => problemWords(componentProblem("field-kind", { field }));
     expect(kinds("rows")).toMatch(/text, .* or list\.$/);
     expect(kinds("rows.at")).toMatch(/text, .* or link\.$/);
+  });
+
+  it("say only that a huge description is too long, not each of its faults", () => {
+    const defaults = Object.fromEntries(Array.from({ length: 20_000 }, (_, at) => [`a${at}`, ""]));
+    const huge = { label: "", place: "section", fields: {}, defaults };
+    expect(readDefinition(huge)).toEqual({ problems: [{ code: "fields-too-long" }] });
   });
 
   it("say each limit as a number", () => {

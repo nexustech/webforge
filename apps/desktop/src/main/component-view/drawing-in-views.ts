@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { onceUntilFailure } from "@webforge/pipeline/light";
 import type { AppElectron } from "../app-parts.js";
 import { logFailure } from "../log.js";
 import { type ComponentCheck, createComponentCheck } from "./component-check.js";
@@ -54,18 +55,12 @@ export function drawingInViews(deps: DrawingInViewsDeps): {
   const open = electronViews(electron, (error) =>
     logFailure("Webforge could not load the view that draws a site's own components", error),
   );
-  let script: Promise<string> | undefined;
+  // One that can't be read now may be for the next view.
+  const script = onceUntilFailure(() => readFile(pageScript, "utf8"));
   const makeView = () =>
     createComponentView({
       open,
-      script: () => {
-        // One that can't be read now may be for the next view.
-        script ??= readFile(pageScript, "utf8").catch((error: unknown) => {
-          script = undefined;
-          throw error;
-        });
-        return script;
-      },
+      script,
       memory: (processId) => readMemory(electron.app, processId),
       onStartCrash: reportCrash,
     });

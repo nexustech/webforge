@@ -78,7 +78,7 @@ export const componentCheck = {
   "componentCheck.stray-default":
     "The defaults have a value for “{field}”, which isn't a field. Remove it, or add the field.",
   "componentCheck.item-id":
-    "The items of “{field}” can't share an id, and two do. Give each one an id of its own.",
+    "Each item of “{field}” needs an id of its own, and one has none or another's. Give each one a different id, such as “1” or “2”.",
   "componentCheck.too-many-fields":
     "There are more fields than can be used. Keep them to {max} at most.",
   "componentCheck.fields-too-long":

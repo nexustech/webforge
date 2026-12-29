@@ -94,6 +94,8 @@ describe("a web address (#2166)", () => {
     ["<p style={{ background: `url('//x.test/a.png')` }} />", "//x.test/a.png"],
     ['<p className="bg-[url(https://x.test/a.png)]" />', "https://x.test/a.png"],
     ['<img src={a ? "https://x.test/a.png" : "b.png"} />', "https://x.test/a.png"],
+    ["<img src={`https://x.test/${a}`} />", "https://x.test/"],
+    ['<img srcSet="a.png 1x, https://x.test/a.png 2x" />', "https://x.test/a.png"],
   ])("in a tag's own attribute is an error: %s", (markup, address) => {
     expect(drawing(markup, "const a = 1;\n")).toEqual([`address ${address}@2`]);
   });
@@ -114,6 +116,12 @@ describe("a web address (#2166)", () => {
     "<p>{'https://x.test'}{`https://x.test`}<b>c</b></p>",
     '<p title="See https://x.test for more" />',
     '<p style={{ color: "red" }}>// a</p>',
+    // The start of one, looked for or taken off.
+    '<a href={"a".startsWith("http://") ? "#a" : "#b"}>{"a".replace("https://", "")}</a>',
+    // What an email says, and a picture or a style with the names of its own XML.
+    '<a href="mailto:a@x.test?body=https://x.test">a</a>',
+    `<img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" />`,
+    `<p style={{ background: "url(\\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E\\")" }} />`,
   ])("isn't one that's only read: %s", (markup) => {
     expect(drawing(markup)).toEqual([]);
   });

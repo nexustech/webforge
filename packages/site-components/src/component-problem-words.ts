@@ -1,9 +1,10 @@
 // What the check of a site's own component (C8, #2166) says to whoever puts its code right: the
 // words for each problem, and the problems with what the component says of itself.
 
-import { formatList, t } from "@webforge/i18n";
+import { formatList, formatNumber, t } from "@webforge/i18n";
 import {
   COMPONENT_CATEGORY_MAX,
+  COMPONENT_DESCRIPTOR_MAX,
   COMPONENT_FIELDS_MAX,
   COMPONENT_LABEL_MAX,
   COMPONENT_SOURCE_MAX,
@@ -13,7 +14,9 @@ import {
   componentProblem,
   FIELD_NAME_MAX,
   fieldNameSchema,
+  isOwnFieldName,
   isRecord,
+  jsonLength,
 } from "@webforge/model";
 import {
   DEFINED_FIELD_OPTIONS,
@@ -22,12 +25,10 @@ import {
   REFUSED_FIELD_NAMES,
 } from "./defined-descriptor.js";
 
-const count = (many: number) => many.toLocaleString("en-GB");
-
 /** Another name for a field that can't be called `name`; undefined where that can't be used either. */
 function anotherName(name: string): string | undefined {
   const other = `${name}Text`;
-  const taken = REFUSED_FIELD_NAMES.has(other) || /^look[A-Z0-9]/.test(other);
+  const taken = REFUSED_FIELD_NAMES.has(other) || !isOwnFieldName(other);
   return taken || !fieldNameSchema.safeParse(other).success ? undefined : other;
 }
 
@@ -35,7 +36,7 @@ function anotherName(name: string): string | undefined {
 export function problemWords({ code, field = "", name = "" }: ComponentProblem): string {
   switch (code) {
     case "too-long":
-      return t("componentCheck.too-long", { max: count(COMPONENT_SOURCE_MAX) });
+      return t("componentCheck.too-long", { max: formatNumber(COMPONENT_SOURCE_MAX) });
     case "label":
       return t("componentCheck.label", { max: COMPONENT_LABEL_MAX });
     case "category":
@@ -89,13 +90,6 @@ type Issue = Readonly<{
 const namedIn = ({ params }: Issue): ComponentProblemCode | undefined =>
   isRecord(params) ? (params.problem as ComponentProblemCode | undefined) : undefined;
 
-/** The parts of a definition with a problem of their own for whatever is wrong with them. */
-const PARTS: Readonly<Record<string, ComponentProblemCode>> = {
-  label: "label",
-  place: "place",
-  category: "category",
-};
-
 /** Which field `path` is in, a list's item's as `prices.photo`, and what's after it. */
 function fieldAt(path: readonly string[]): { field?: string; rest: readonly string[] } {
   const [part, name, inside, itemField, ...rest] = path;
@@ -119,11 +113,13 @@ function problemsIn(issue: Issue): Omit<ComponentProblem, "line">[] {
     const reserved = issue.issues?.some((each) => namedIn(each) === "own-name") === true;
     const written = issue.issues?.some((each) => namedIn(each) === undefined) === true;
     const code = reserved && !written ? "own-name" : "field-name";
-    return [{ code, ...(last === undefined ? {} : { name: last }) }];
+    return [{ code, name: last }];
   }
-  if (own === "own-name") return [{ code: own, ...(last === undefined ? {} : { name: last }) }];
-  const part = path.length === 0 ? undefined : PARTS[path[0] ?? ""];
-  if (own === undefined && part !== undefined) return [{ code: part }];
+  if (own === "own-name") return [{ code: own, name: last }];
+  const [part] = path;
+  if (own === undefined && (part === "label" || part === "place" || part === "category")) {
+    return [{ code: part }];
+  }
   if (field === undefined) return [{ code: own ?? "definition" }];
   if (own !== undefined && own !== "field-option") return [{ code: own, field }];
   if (path[0] === "defaults") return [{ code: "default-value", field }];
@@ -154,6 +150,13 @@ export function readDefinition(
 ):
   | { readonly descriptor: ReturnType<typeof definedDescriptorSchema.parse> }
   | { readonly problems: readonly ComponentProblem[] } {
+  // First, as main reads this: a huge one has as many faults, each of them work (#2166).
+  if (isRecord(defined)) {
+    const { fields, defaults } = defined;
+    if ((jsonLength({ fields, defaults }) ?? 0) > COMPONENT_DESCRIPTOR_MAX) {
+      return { problems: [componentProblem("fields-too-long")] };
+    }
+  }
   const parsed = definedDescriptorSchema.safeParse(defined);
   if (parsed.success) return { descriptor: parsed.data };
   const lines = new Map(places.map(({ path, line }) => [path, line]));
@@ -161,7 +164,7 @@ export function readDefinition(
     problems: parsed.error.issues.flatMap((issue) => {
       const line = lineOf(issue.path.map(String), lines);
       return problemsIn(issue as Issue).map(({ code, ...about }) =>
-        componentProblem(code, { ...about, ...(line === undefined ? {} : { line }) }),
+        componentProblem(code, { ...about, line }),
       );
     }),
   };

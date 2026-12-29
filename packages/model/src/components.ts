@@ -67,7 +67,7 @@ export const COMPONENT_FIELDS_MAX = 100;
  * The longest a descriptor's fields and defaults can be together, as JSON: every string in them
  * is bounded by it, as a field's schema bounds none of its own.
  */
-const COMPONENT_DESCRIPTOR_MAX = 100_000;
+export const COMPONENT_DESCRIPTOR_MAX = 100_000;
 
 /**
  * The kinds of field a component's descriptor leaves out: `slot` (nothing is dropped inside one
@@ -125,7 +125,7 @@ export const RESERVED_COMPONENT_FIELDS: ReadonlySet<string> = new Set([
 const LOOK_PREFIX = /^look[A-Z0-9]/;
 
 /** Whether `name` is one a site's own component's field can take. */
-const isOwnFieldName = (name: string): boolean =>
+export const isOwnFieldName = (name: string): boolean =>
   !RESERVED_COMPONENT_FIELDS.has(name) && !LOOK_PREFIX.test(name);
 
 /**
@@ -244,7 +244,7 @@ export const componentDescriptorSchema = z
  * BigInt, which can come over IPC, where a structured clone keeps both. Refused, never thrown, so
  * a check of the site's changes refuses them as the whole site's check does.
  */
-function jsonLength(value: unknown): number | undefined {
+export function jsonLength(value: unknown): number | undefined {
   try {
     return JSON.stringify(value).length;
   } catch {

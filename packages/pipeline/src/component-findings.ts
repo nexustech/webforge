@@ -76,14 +76,18 @@ type Findings = {
   readonly places: readonly ComponentPlace[];
 };
 
-/** The web address in `text`, one by itself or in a style; undefined without one. */
-function addressIn(text: string): string | undefined {
-  const [first = ""] = text.trim().split(/[\s,]/, 1);
-  if (isExternalUrl(first) && first.length > 2) return first;
-  return (
-    /\bhttps?:\/\/[^\s"'()<>\]]+/i.exec(text)?.[0] ??
-    /url\(\s*["']?(\/\/[^\s"')]+)/i.exec(text)?.[1]
-  );
+/** Whether `text` is an address on another website, with a website in it: `https://` alone isn't. */
+const isAddress = (text: string): boolean => isExternalUrl(text) && /^[^/]*\/\/[^\s/]/.test(text);
+
+/** The web address the attribute `name` loads or opens, given `text`; undefined without one. */
+function addressIn(name: string, text: string): string | undefined {
+  // In a style, only what it loads.
+  if (name === "style" || name === "className") {
+    return /url\(\s*["']?((?:https?:)?\/\/[^\s"'()/][^\s"'()]*)/i.exec(text)?.[1];
+  }
+  const given = text.trim();
+  if (name !== "srcSet") return isAddress(given) ? given.split(/\s/, 1)[0] : undefined;
+  return given.split(/[\s,]+/).find(isAddress);
 }
 
 /** A name of a kind of XML, which looks like an address and is never opened: `xmlns`. */
@@ -106,14 +110,12 @@ function gather(tree: Program) {
   /** `jsx` and its like, and `defineCustomComponent`, by what the code calls them. */
   const imported = new Map<string, string>();
   const nodes: AnyNode[] = [];
-  const names: { readonly node: AnyNode; readonly name: string }[] = [];
+  const patterns: Extract<AnyNode, { type: "Identifier" }>[] = [];
   full(tree, (each, _state, type) => {
     const node = each as AnyNode;
     nodes.push(node);
     if (node.type === "AssignmentExpression") assigned.add(node.left);
-    if (node.type === "Identifier" && type === "VariablePattern") {
-      names.push({ node, name: node.name });
-    }
+    if (node.type === "Identifier" && type === "VariablePattern") patterns.push(node);
     if (node.type !== "ImportDeclaration") return;
     for (const specifier of node.specifiers) {
       declared.add(specifier.local.name);
@@ -122,7 +124,7 @@ function gather(tree: Program) {
     }
   });
   // `location = place` is read as `const location = place` is.
-  for (const { node, name } of names) if (!assigned.has(node)) declared.add(name);
+  for (const node of patterns) if (!assigned.has(node)) declared.add(node.name);
   return { declared, imported, nodes };
 }
 
@@ -134,13 +136,7 @@ export function findingsIn(tree: Program): Findings {
   const { declared, imported, nodes } = gather(tree);
   const found: ComponentProblem[] = [];
   const add = (code: ComponentProblemCode, node: AnyNode, name?: string) => {
-    const line = node.loc?.start.line;
-    found.push(
-      componentProblem(code, {
-        ...(line === undefined ? {} : { line }),
-        ...(name === undefined ? {} : { name }),
-      }),
-    );
+    found.push(componentProblem(code, { line: node.loc?.start.line, name }));
   };
 
   /** Whether `node` is the page's own `name`: `fetch`, `window.fetch`. */
@@ -163,12 +159,14 @@ export function findingsIn(tree: Program): Findings {
   /** Reads one attribute of a tag. */
   const attribute = (name: string, value: AnyNode) => {
     if (/^on[A-Z]/.test(name)) add("handler", value, name);
+    // The rest hold no address, and an element inside one is read as itself.
+    if (!ADDRESS_ATTRIBUTES.has(name) && !name.startsWith("xmlns")) return;
     full(value, (each) => {
       const node = each as AnyNode;
       if (!isText(node) || read.has(node)) return;
       const text = textOf(node);
       if (name.startsWith("xmlns")) read.add(node);
-      const address = ADDRESS_ATTRIBUTES.has(name) ? addressIn(text) : undefined;
+      const address = ADDRESS_ATTRIBUTES.has(name) ? addressIn(name, text) : undefined;
       if (address === undefined) return;
       read.add(node);
       add("address", node, address);
@@ -271,7 +269,7 @@ export function findingsIn(tree: Program): Findings {
     if (!isText(node) || read.has(node)) continue;
     const text = textOf(node).trim();
     // One by itself, as an address in a sentence is only read.
-    if (!isExternalUrl(text) || /\s/.test(text) || text.length < 3) continue;
+    if (!isAddress(text) || /\s/.test(text)) continue;
     if (!isNamespace(text) && !isOwn(node)) add("address-in-text", node, text);
   }
   return {

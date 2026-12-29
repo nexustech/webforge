@@ -8,6 +8,7 @@ import {
   type ComponentProblemCode,
   componentDescriptorSchema,
   type FieldData,
+  isRecord,
   type ListItemFieldData,
   LOOK_FIELDS,
   problemParams,
@@ -97,17 +98,28 @@ function checkFields(
 const has = (values: Values, name: string): boolean =>
   Object.hasOwn(values, name) && values[name] !== undefined;
 
+/** The places in `items`, a list's value or something else, of those with no id: a common mistake. */
+const withoutId = (items: unknown): readonly number[] =>
+  Array.isArray(items)
+    ? items.flatMap((item, index) => (isRecord(item) && typeof item.id !== "string" ? index : []))
+    : [];
+
 /**
  * Checks `values` has one for each of `fields`, and that the field may hold it, and none for a
  * picture or a link, which start empty.
  */
 function checkValues(fields: Fields, values: Values, path: Path, refuse: Refuse): void {
   for (const [name, field] of Object.entries(fields)) {
+    const unnamed = field.kind === "list" ? withoutId(values[name]) : [];
     if (WITHOUT_DEFAULT.has(field.kind)) {
       if (has(values, name))
         refuse("placed-default", "A picture or a link has no default", [...path, name]);
     } else if (!has(values, name)) {
       refuse("no-default", "Every field has a default", [...path, name]);
+    } else if (unnamed.length > 0) {
+      for (const index of unnamed) {
+        refuse("item-id", "Each item has an id of its own", [...path, name, index]);
+      }
     } else if (!acceptsFieldValue(field, values[name], { responsive: false })) {
       refuse("default-value", "A default is a value its field may hold", [...path, name]);
     } else if (field.kind === "list") {

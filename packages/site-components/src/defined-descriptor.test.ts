@@ -148,7 +148,7 @@ describe("a site's own component as it's defined (#2803)", () => {
       ],
       "defaults.own.1.id",
     ],
-    ["an item without an id", listOf(), [{ caption: "One" }], "defaults.own"],
+    ["an item without an id", listOf(), [{ caption: "One" }], "defaults.own.0"],
     [
       "a list's own default of the wrong kind",
       listOf({ defaults: { caption: 5 } }),

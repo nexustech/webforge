@@ -2,7 +2,13 @@ import { sameJson } from "@webforge/model";
 import type { DrawFailure, DrawnComponent } from "../../shared/ipc/components.js";
 import { createPerMinute } from "../../shared/per-minute.js";
 import { log, logFailure } from "../log.js";
-import type { ComponentView, DrawJob, DrawOutcome, ViewEnd } from "./component-view.js";
+import {
+  COMPONENTS_DOING,
+  type ComponentView,
+  type DrawJob,
+  type DrawOutcome,
+  type ViewEnd,
+} from "./component-view.js";
 
 /** How long a component has to draw in a view that others have drawn in. */
 const SHARED_MS = 3_000;
@@ -16,11 +22,8 @@ const IDLE_MS = 2 * 60_000;
 /** The most draws one component has in a row, while each change of component starts a view. */
 const IN_A_ROW_MAX = 10;
 
-/**
- * What a component is marked for, when its view goes in a draw. Not `main-memory`: main's own work
- * grows it too, a long import of pictures or a day's editing.
- */
-const MARKED_IN_A_DRAW: ReadonlySet<ViewEnd> = new Set(["timeout", "crash", "memory", "broken"]);
+/** What a component is marked for, when its view goes in a draw. */
+const MARKED_IN_A_DRAW: ReadonlySet<ViewEnd> = new Set(COMPONENTS_DOING);
 
 /**
  * What may have come before the draw, in a view that was already open, and be heard of only now: a

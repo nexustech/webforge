@@ -234,6 +234,15 @@ describe("what the check says of a broken component (C8, #2166)", () => {
     expect(await check(define(list(`id: ${text}`), "{ rows: [] }"))).toMatchObject({
       problems: [{ code: "own-name", name: "id" }],
     });
+    // Not "a value of its kind": what's missing is said, on the item's line.
+    const noId = define(
+      list(`a: ${text}`, '{ a: "" }'),
+      '{ rows: [{ id: "1", a: "" },\n { a: "" }] }',
+    );
+    expect(await check(noId)).toEqual({
+      status: "refused",
+      problems: [{ code: "item-id", field: "rows", line: 6 }],
+    });
   });
 });
 
