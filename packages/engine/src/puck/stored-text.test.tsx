@@ -195,7 +195,7 @@ describe("a stored text in an editor (#3056)", () => {
     await edit("t");
     const { editor } = box("t");
     const html = "<p><b>Open</b>\n<i>daily</i></p>";
-    for (const parseOptions of [undefined, { preserveWhitespace: "full" as const }]) {
+    for (const parseOptions of [{}, { preserveWhitespace: "full" as const }]) {
       editor.commands.setContent(html, { emitUpdate: false, parseOptions });
       expect(editor.getHTML()).toBe("<p><strong>Open</strong> <em>daily</em></p>");
       editor.commands.setContent("<p>Rye</p>", { emitUpdate: false, parseOptions });

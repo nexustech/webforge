@@ -95,7 +95,7 @@ export const StoredText = Extension.create({
   onBeforeCreate() {
     const { options, schema } = this.editor;
     if (typeof options.content === "string") {
-      options.content = parseRichText(options.content, schema);
+      options.content = parseRichText(options.content, schema).toJSON();
     }
   },
   addCommands() {
