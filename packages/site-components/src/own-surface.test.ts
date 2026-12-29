@@ -264,7 +264,9 @@ describe("the children that say they fill a box (#3026)", () => {
               .filter((each) => Object.keys(each).some((name) => name !== "variant"))
               .map((each) => ({ ...layout, ...each })),
           );
-          for (const ofRow of [...rowChoices, ...pairs]) {
+          // Only for a card that says it fills one: hundreds more are drawn for nothing.
+          const rows = card.ownSurface === undefined ? rowChoices : [...rowChoices, ...pairs];
+          for (const ofRow of rows) {
             // Each choice of the card's in each layout, and its defaults with the row's others.
             const inLayout = Object.keys(ofRow).every((name) => name === "variant");
             for (const ofCard of inLayout ? choices(card) : [{}]) {

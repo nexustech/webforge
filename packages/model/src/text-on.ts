@@ -1,51 +1,165 @@
 import { type ColorRef, formatColorRef, parseColorRef } from "./color-ref.js";
 
-// The text's colour on a Background the theme has no text colour for (#2974): a shade, one of the
-// person's own colours, another colour, or a gradient. It's worked out from the theme where the
-// theme's CSS is written (`textOnGround` in `@webforge/themes`), so a component gives only its name.
+// The text's colour where the theme has none of its own to give (#2974, #3017): on a shade, one of the
+// person's own colours, another colour, a gradient, or anything see-through. It's worked out from the
+// theme where the theme's CSS is written (`textOnGround` in `@webforge/themes`), so a component gives
+// only the name of what the text is on.
+
+/**
+ * The least opacity, in percent, at which a Background decides its text's colour. Below it, what
+ * shows through decides more: Brand at 50% on the page is a pale tint, on which the page's text
+ * reads and Brand's doesn't. Measured on every curated theme (#2974).
+ */
+const FOLLOWED_FROM = 70;
+
+/** Whether `colour` is too see-through to decide its text's colour. */
+export const isFaint = (colour: ColorRef): boolean => (colour.opacity ?? 100) < FOLLOWED_FROM;
 
 /** What each name starts with. No theme colour does, so a name is never a colour ref too. */
 const PREFIX = "on-";
-/** Between a gradient's two ends: no colour ref has two dashes together. */
+/** Between a name's parts: no colour ref has two dashes together. */
 const BETWEEN = "--";
+/** Before what shows through a see-through colour. */
+const OVER = "over";
+/** Before the role the text has unless that can't be read there. */
+const FROM = "from";
+/** The page's colour in a section, which the theme may stripe; and the other palette's page. */
+const [SECTION, OTHER] = ["section", "other"];
+/** Further down than any page nests; a person can type a name, so there's an end to it. */
+const MOST_LAYERS = 12;
 
-/** `colour` as a part of a name: its ref, in full strength, a hex without the brackets and hash. */
-const partOf = ({ base, shade }: ColorRef): string =>
-  "hex" in base
-    ? base.hex.slice(1)
-    : formatColorRef({ base, ...(shade === undefined ? {} : { shade }) });
+/** `ref` as a part of a name: a hex without its brackets and hash, an opacity as `o80`. */
+function partOf(ref: string): string | undefined {
+  const colour = parseColorRef(ref);
+  if (colour === undefined) return undefined;
+  const { base, shade, opacity } = colour;
+  const solid =
+    "hex" in base
+      ? base.hex.slice(1)
+      : formatColorRef({ base, ...(shade === undefined ? {} : { shade }) });
+  return opacity === undefined ? solid : `${solid}-o${opacity}`;
+}
+
+/** The colour ref a part of a name is, whatever it's of: {@link parseTextOn} checks the whole. */
+const refOf = (part: string): string => {
+  const [, solid = part, opacity] = /^(.*?)(?:-o(\d+))?$/.exec(part) ?? [];
+  const ref = /^[0-9a-f]{6}$/.test(solid) ? `[#${solid}]` : solid;
+  return opacity === undefined ? ref : `${ref}/${opacity}`;
+};
+
+const isSeeThrough = (ref: string | undefined) =>
+  ref !== undefined && parseColorRef(ref)?.opacity !== undefined;
+
+/** The parts of `ground`'s name; `undefined` where what's seen there can't be known. */
+function partsOf(ground: Ground): readonly string[] | undefined {
+  const { on, to, from, behind, surface } = ground;
+  if (surface === "section" || surface === "stripe") return [SECTION];
+  if (surface !== undefined) return undefined;
+  const colours = [on, ...(to === undefined ? [] : [to])].flatMap((ref) => partOf(ref) ?? []);
+  if (colours.length !== (to === undefined ? 1 : 2)) return undefined;
+  if (from !== undefined && !isRole(from)) return undefined;
+  const own = [...colours, ...(from === undefined ? [] : [FROM, from])];
+  if (!isSeeThrough(on) && !isSeeThrough(to)) return own;
+  if (behind === undefined || behind === "picture") return undefined;
+  const under = behind === "otherPalette" ? [OTHER] : partsOf(behind);
+  return under === undefined ? undefined : [...own, OVER, ...under];
+}
 
 /**
- * The name of the text's colour on `grounds`, colour refs: one, or a gradient's two ends.
- * `on-primary-300`, `on-own-sky`, `on-1f6feb`, `on-primary--accent`. For solid ones: an opacity is
- * left out, as what shows through would count too.
+ * The name of the text's colour on `ground`: each colour seen there, the nearest first, and the text
+ * it has if that can be read. `on-primary-300`, `on-1f6feb`, `on-primary--accent` (a gradient),
+ * `on-accent-800-o80--from--base-content--over--section`. `undefined` where a picture shows through,
+ * or another colour that can't be known; and for what no name is read back as: a `from` that isn't a
+ * role alone, or more layers than a page has.
  */
-export const textOnName = (grounds: readonly ColorRef[]): string =>
-  `${PREFIX}${grounds.map(partOf).join(BETWEEN)}`;
+export function textOnName(ground: Ground): string | undefined {
+  const parts = ground.surface === undefined ? partsOf(ground) : undefined;
+  if (parts === undefined) return undefined;
+  const layers = parts.filter((part) => part === OVER).length + 1;
+  return layers > MOST_LAYERS ? undefined : `${PREFIX}${parts.join(BETWEEN)}`;
+}
 
 /** The custom property the theme's CSS gives the colour called `name` in: `--wf-on-primary-300`. */
 export const textOnVariable = (name: string): string => `--wf-${name}`;
 
-/**
- * The colour refs a name of {@link textOnName}'s is for, or `undefined` for any other text: a person
- * can type one in the site's own stylesheet, so nothing but a colour gets through.
- */
-export function parseTextOn(name: string): readonly string[] | undefined {
-  if (!name.startsWith(PREFIX)) return undefined;
-  const parts = name.slice(PREFIX.length).split(BETWEEN);
-  if (parts.length > 2) return undefined;
-  const refs = parts.map((part) => (/^[0-9a-f]{6}$/.test(part) ? `[#${part}]` : part));
-  const colours = refs.flatMap((ref) => parseColorRef(ref) ?? []);
-  // Written another way (an opacity, a hex in its brackets), it isn't the name the app gives.
-  return colours.length === refs.length && textOnName(colours) === name ? refs : undefined;
+/** The colour the theme pairs with the text `role`: `base-100` for its Text, `primary` for Brand's. */
+export function groundPairedWith(role: string): string | undefined {
+  if (role === "base-content") return "base-100";
+  return role.endsWith("-content") ? role.slice(0, -"-content".length) : undefined;
 }
 
-/** The names of {@link textOnName}'s whose variables `texts` (classes, or CSS) use, once each, sorted. */
+/** What {@link labelOnName}'s names start with. */
+const LABEL = "label-";
+
+/**
+ * The name of the colour that reads on a fill in the text's colour called `name`: a hovered outlined
+ * button's label, where what the text is on is see-through and so no colour a component can name.
+ */
+export const labelOnName = (name: string): string => `${LABEL}${name}`;
+
+/** The name of the text a {@link labelOnName} is for, or `undefined` for any other name. */
+export const labelledText = (name: string): string | undefined =>
+  name.startsWith(LABEL) ? name.slice(LABEL.length) : undefined;
+
+/** The ground `parts` name, or `undefined` for parts no name has. */
+function groundOfParts(parts: readonly string[]): Ground | undefined {
+  let under: Ground["behind"] | undefined;
+  const layers: string[][] = [[]];
+  for (const part of parts) {
+    if (part === OVER) layers.push([]);
+    else layers.at(-1)?.push(part);
+  }
+  if (layers.length > MOST_LAYERS) return undefined;
+  for (const layer of layers.toReversed()) {
+    if (layer.length === 1 && layer[0] === SECTION) {
+      under = { on: "base-100", surface: "section" };
+      continue;
+    }
+    if (layer.length === 1 && layer[0] === OTHER) {
+      under = "otherPalette";
+      continue;
+    }
+    const at = layer.indexOf(FROM);
+    const [on, to, ...more] = at < 0 ? layer : layer.slice(0, at);
+    const [from, ...rest] = at < 0 ? [] : layer.slice(at + 1);
+    if (on === undefined || more.length > 0 || rest.length > 0) return undefined;
+    if (from !== undefined && !isRole(from)) return undefined;
+    under = {
+      on: refOf(on),
+      ...(to === undefined ? {} : { to: refOf(to) }),
+      ...(from === undefined ? {} : { from }),
+      ...(under === undefined ? {} : { behind: under }),
+    };
+  }
+  return typeof under === "object" ? under : undefined;
+}
+
+/** Whether `ref` is a role alone: with a shade or an opacity it's no text the theme pairs. */
+const isRole = (ref: string) => {
+  const colour = parseColorRef(ref);
+  return colour !== undefined && "role" in colour.base && colour.base.role === ref;
+};
+
+/**
+ * The ground a name of {@link textOnName}'s is for, or `undefined` for any other text: a person can
+ * type one in the site's own stylesheet, so nothing but a colour gets through.
+ */
+export function parseTextOn(name: string): Ground | undefined {
+  if (!name.startsWith(PREFIX)) return undefined;
+  const ground = groundOfParts(name.slice(PREFIX.length).split(BETWEEN));
+  // Written another way (a hex in its brackets, an opacity over nothing), it isn't one the app gives.
+  return ground !== undefined && textOnName(ground) === name ? ground : undefined;
+}
+
+/**
+ * The names of {@link textOnName}'s and {@link labelOnName}'s whose variables `texts` (classes, or
+ * CSS) use, once each, sorted.
+ */
 export function textOnNamesIn(texts: Iterable<string>): string[] {
   const names = new Set<string>();
   for (const text of texts) {
-    for (const [, name = ""] of text.matchAll(/--wf-(on-[\w-]+)/g)) {
-      if (parseTextOn(name) !== undefined) names.add(name);
+    for (const [, name = ""] of text.matchAll(/--wf-((?:label-)?on-[\w-]+)/g)) {
+      if (parseTextOn(labelledText(name) ?? name) !== undefined) names.add(name);
     }
   }
   return [...names].sort();
@@ -67,10 +181,15 @@ export type Ground = {
   readonly behind?: Ground | "otherPalette" | "picture";
   /**
    * Which of the page's surfaces the theme gives it, where only the theme's stylesheet knows: a
-   * `card` in its card style, or the page's colour in an even section, which it may `stripe`; a
-   * card in one is a `stripedCard`. For what measures it: what draws it needs no telling.
+   * `card` in its card style, or the page's colour in a `section`, which it may `stripe` where that
+   * is an even one; a card in one is a `stripedCard`. What draws a section doesn't know which it is.
    */
-  readonly surface?: "stripe" | "card" | "stripedCard";
+  readonly surface?: "section" | "stripe" | "card" | "stripedCard";
+  /**
+   * The role its text has if that can be read on it, where the theme's CSS works the text out. None
+   * where that's the text of what's behind it.
+   */
+  readonly from?: string;
 };
 
 /** The text around an item and what's behind it, at rest or hovered (#2979). */

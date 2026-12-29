@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import { t } from "@webforge/i18n";
-import { eachNode, type NodeDoc, type SiteDoc } from "@webforge/model";
+import {
+  copiedNodeId,
+  eachNode,
+  type NodeDoc,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+  type SiteDoc,
+} from "@webforge/model";
 import { testImage } from "@webforge/model/testing";
 import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +33,16 @@ const heading = (id: string, props: Record<string, unknown> = {}): NodeDoc => ({
 function setUp(
   nodes: NodeDoc[],
   css = "",
-  { looks, media = {} }: { looks?: SiteDoc["theme"]["looks"]; media?: SiteDoc["media"] } = {},
+  {
+    looks,
+    media = {},
+    change,
+  }: {
+    looks?: SiteDoc["theme"]["looks"];
+    media?: SiteDoc["media"];
+    /** What else the site has. */
+    change?: (site: SiteDoc) => void;
+  } = {},
 ) {
   const site: SiteDoc = { ...structuredClone(starterSite()), media };
   const home = site.pages[site.homePageId];
@@ -34,6 +50,7 @@ function setUp(
   home.doc.content = nodes;
   site.code.css = css;
   if (looks !== undefined) site.theme = { ...site.theme, looks };
+  change?.(site);
   const session = sessionWith(site);
   const labels = () => session.history.entries().map((entry) => entry.label);
   const node = (id: string) =>
@@ -315,6 +332,126 @@ describe("moveLookToCss (CT-8)", () => {
         "text-(--wf-on-primary-100)!",
         "wf-links-as-text",
       ]);
+    });
+
+    it("moves the colour a text has on a see-through one where it is, and no other (#3017)", async () => {
+      const SHADE = { lookBackground: "accent-800/80" };
+      const ruleIn = async (props: object, look: Record<string, unknown> = SHADE) =>
+        (await move("a", section("s", props, heading("a", look)))).rule.filter((name) =>
+          name?.includes("text-"),
+        );
+      // Another colour than it would have had: for what's behind it there, the page or the section's.
+      expect(await ruleIn({})).toEqual([
+        "text-(--wf-on-accent-800-o80--from--base-content--over--section)!",
+      ]);
+      expect(await ruleIn({ lookBackground: "[#ffffff]" })).toEqual([
+        "text-(--wf-on-accent-800-o80--from--base-content--over--ffffff)!",
+      ]);
+      // The section's own, where that reads: a Reversed one's light text.
+      expect(await ruleIn({ colors: "inverse", lookBackground: "[#ffffff]" })).toEqual([
+        "text-base-content!",
+      ]);
+      // The one it would have had: the pair as it is, or that of the text around it.
+      expect(await ruleIn({}, { lookBackground: "primary/90" })).toEqual(["text-primary-content!"]);
+      expect(await ruleIn({}, { lookBackground: "primary/10" })).toEqual(["text-inherit!"]);
+      // In each state, where what's round it is hovered beside it.
+      expect(
+        await ruleIn({ lookHoverColor: "[#111111]" }, { lookBackground: "[#eeeeee]/20" }),
+      ).toEqual(["text-inherit!", "wf-round-hovered:text-inherit!"]);
+    });
+
+    it("keeps the text of the Background under a faint gradient, not the one round it (#3017)", async () => {
+      const faint = {
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "accent/20",
+        lookGradientTo: "primary/50",
+      };
+      const textIn = async (id: string, ...nodes: NodeDoc[]) =>
+        (await move(id, ...nodes)).rule.filter((name) => /(^|:)text-/.test(name ?? ""));
+      const onElement = (lookBackground: string) =>
+        textIn("a", section("s", {}, heading("a", { ...faint, lookBackground })));
+      expect(await onElement("primary")).toEqual(["text-primary-content!"]);
+      // A shade's has no role to say, so it's the name, which the stylesheet has too.
+      const name = "text-(--wf-on-accent-o20--primary-o50--over--primary-300)!";
+      expect(await onElement("primary-300")).toEqual([name]);
+      for (const shade of ["primary-100", "primary-800", "accent-100", "secondary-900"]) {
+        expect(await onElement(shade)).toEqual([name.replace("primary-300", shade)]);
+      }
+      expect(
+        await textIn(
+          "s",
+          section("s", { ...faint, lookBackground: "primary-300" }, heading("a", {})),
+        ),
+      ).toEqual([name]);
+    });
+
+    it("goes back to the text round it, when hovered or over a layout's own colour (#3017)", async () => {
+      const hovered = { lookBackground: "primary", lookHoverColor: "primary/10" };
+      const inPage = await move("a", section("s", {}, heading("a", hovered)));
+      expect(inPage.rule.filter((name) => name?.includes("text-"))).toEqual([
+        "text-primary-content!",
+        "hover:text-inherit!",
+      ]);
+      const banner: NodeDoc = {
+        type: "CallToAction",
+        props: {
+          ...siteLibrary.components.CallToAction?.defaults,
+          id: "c",
+          variant: "banner",
+          lookBackground: "primary/10",
+        },
+      };
+      const onBanner = await move("c", banner);
+      expect(onBanner.done).toMatchObject({ moved: 1 });
+      // Hovered too, it goes by the page, which its colour covers the band to show.
+      const { lookBackground: _none, ...own } = banner.props;
+      const hoveredBanner = await move("c", {
+        ...banner,
+        props: { ...own, lookHoverColor: "primary/10" },
+      });
+      expect(hoveredBanner.rule.filter((name) => name?.includes("text-"))).toEqual([
+        "hover:text-base-content!",
+      ]);
+      expect(onBanner.rule.filter((name) => name?.includes("text-"))).toEqual([
+        "text-base-content!",
+      ]);
+    });
+
+    it("moves the text's colour too where the kind's look has the same Background (#3017)", async () => {
+      // Without its own, the item is drawn as it was, so no class of its element's says it goes.
+      const SHADE = { lookBackground: "accent-800/80" };
+      const { done, rule } = await moveWith(
+        { Heading: SHADE },
+        "a",
+        section("s", { lookBackground: "[#ffffff]" }, heading("a", SHADE)),
+      );
+      expect(done).toMatchObject({ moved: 1, keptColours: false });
+      expect(rule).toContain("text-(--wf-on-accent-800-o80--from--base-content--over--ffffff)!");
+    });
+
+    it("moves the name of a colour that differs between a shared section's places (#3017)", async () => {
+      const HOURS = "hours" as SharedSectionId;
+      const copy = (id: string): NodeDoc => ({
+        type: SHARED_COPY_TYPE,
+        props: { id, sharedSectionId: HOURS },
+      });
+      const ruleIn = async (...nodes: NodeDoc[]) => {
+        const { session, css } = setUp(nodes, "", {
+          change: ({ theme, sharedSections }) => {
+            // Dark stripes, where the page's dark text can't be read through a faint Background.
+            theme.sections = { rhythm: "alternating" };
+            theme.colors["base-200"] = theme.colors["base-content"];
+            const held = section("s", {}, heading("a", { lookBackground: "primary/10" }));
+            sharedSections[HOURS] = { id: HOURS, name: "Hours", section: held };
+          },
+        });
+        session.select(copiedNodeId("one", "a"));
+        expect(await moveLookToCss(session, drawing)).toMatchObject({ moved: 1 });
+        return [...css().matchAll(/--was: "(text-[^"]+)"/g)].map((match) => match[1]);
+      };
+      const name = "text-(--wf-on-primary-o10--from--base-content--over--section)!";
+      expect(await ruleIn(copy("one"))).toEqual(["text-inherit!"]);
+      expect(await ruleIn(copy("one"), copy("two"))).toEqual([name]);
     });
 
     it("leaves a Background that a box, or an element's own surface, goes by", async () => {

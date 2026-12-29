@@ -7,7 +7,6 @@ import {
 } from "@webforge/model";
 import { colorClass } from "./color-class.js";
 import { onAnyDevice } from "./hidden-fields.js";
-import { DEVICES } from "./responsive-classes.js";
 import { COLOUR_FIELDS } from "./text-colour-fields.js";
 
 // What an item's Appearance values say of its colours: its text's, its Background's, its gradient's
@@ -95,17 +94,4 @@ export function gradientEndsOn(
   return (Object.keys(GRADIENT_END_DEFAULTS) as (keyof typeof GRADIENT_END_DEFAULTS)[]).map(
     (name) => refOn(values[name], device) ?? GRADIENT_END_DEFAULTS[name],
   );
-}
-
-/**
- * The colours the Appearance group fills an item with on each device, smallest first, as colour
- * refs (HH-2): a gradient's two ends where it draws one (each its default without its own), else
- * its Background; none on a device where it leaves the item's own. A Header joined to a section
- * sits on them.
- */
-export function backgroundColoursOf(values: AppearanceValues): readonly (readonly string[])[] {
-  return DEVICES.map((device) => {
-    const background = backgroundColourOn(values, device);
-    return gradientEndsOn(values, device) ?? (background === undefined ? [] : [background]);
-  });
 }

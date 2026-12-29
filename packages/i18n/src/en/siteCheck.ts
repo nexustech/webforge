@@ -326,12 +326,18 @@ export const siteCheck = {
   // on both, when one does.
   "siteCheck.detail.contrastGradient": "{ratio}:1 at one end of its gradient, needs {required}:1",
   "siteCheck.detail.contrastGradientSuggested":
-    "{ratio}:1 at one end of its gradient, needs {required}:1. {colour} reads on both ends",
+    "{ratio}:1 at one end of its gradient, needs {required}:1. As the text's colour, {colour} reads on both ends",
   // Simple mode shows no ratio (UI rules §8.3, #1738). A text's or an icon's row already says it's
   // hard to read; a gradient's says where, as the colour field does, and a colour that reads.
   "siteCheck.detail.contrastGradientSimple": "Hard to read at one end of its gradient",
   "siteCheck.detail.contrastGradientSuggestedSimple":
-    "Hard to read at one end of its gradient; {colour} reads on both ends",
+    "Hard to read at one end of its gradient; as the text's colour, {colour} reads on both ends",
+  // Text that's hard to read only with the pointer on it, by the colour chosen for that, and a Text
+  // colour in the pale boxes it goes into: a question's, a card's (#2980).
+  "siteCheck.detail.contrastHovered": "{ratio}:1 with the pointer on it, needs {required}:1",
+  "siteCheck.detail.contrastHoveredSimple": "Hard to read with the pointer on it",
+  "siteCheck.detail.contrastInBox": "{ratio}:1 in the boxes inside it, needs {required}:1",
+  "siteCheck.detail.contrastInBoxSimple": "Hard to read in the boxes inside it",
   "siteCheck.detail.size": "{width} × {height} pixels",
   "siteCheck.detail.linkedPicture":
     "This image is a link, and without alt text its link has no name",

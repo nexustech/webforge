@@ -269,7 +269,9 @@ describe("describeDetail", () => {
       inAdvanced(
         at(place, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" }),
       ),
-    ).toBe("3.2:1 at one end of its gradient, needs 4.5:1. Brand, shade 900 reads on both ends");
+    ).toBe(
+      "3.2:1 at one end of its gradient, needs 4.5:1. As the text's colour, Brand, shade 900 reads on both ends",
+    );
     expect(inAdvanced(at(place, { width: 6000, height: 4000 }))).toBe("6000 × 4000 pixels");
     expect(inAdvanced(at(place, { bytes: 12_500_000 }))).toMatch(/12\.5/);
     expect(inAdvanced(at(place))).toBeUndefined();
@@ -335,6 +337,9 @@ describe("describeDetail", () => {
       inSimple(at(theme, { ratio: 2.48, required: 3, drawn: "graphic" })),
       inSimple(at(theme, { ratio: 1, required: 4.5, on: "gradient" })),
       inSimple(at(theme, { ratio: 3.2, required: 4.5, on: "gradient", suggested: "primary-900" })),
+      inSimple(at(theme, { ratio: 1.1, required: 4.5, how: "behind" })),
+      inSimple(at(theme, { ratio: 1.1, required: 4.5, how: "hovered" })),
+      inSimple(at(theme, { ratio: 1.1, required: 4.5, how: "inBox" })),
       describeDetail(same, doc, siteLibrary, false),
     ];
     expect(details).toEqual([
@@ -342,10 +347,20 @@ describe("describeDetail", () => {
       undefined,
       // A gradient's says where, as the colour field does.
       "Hard to read at one end of its gradient",
-      "Hard to read at one end of its gradient; Brand, shade 900 reads on both ends",
+      "Hard to read at one end of its gradient; as the text's colour, Brand, shade 900 reads on both ends",
+      // Text on a Background, as a text's; where else it's hard to read is said (#2980).
+      undefined,
+      "Hard to read with the pointer on it",
+      "Hard to read in the boxes inside it",
       `The same as “${home.title}”`,
     ]);
     expect(simpleModeCodes(details.filter((each) => each !== undefined))).toEqual([]);
+    expect(inAdvanced(at(theme, { ratio: 1.1, required: 4.5, how: "hovered" }))).toBe(
+      "1.1:1 with the pointer on it, needs 4.5:1",
+    );
+    expect(inAdvanced(at(theme, { ratio: 1.1, required: 4.5, how: "inBox" }))).toBe(
+      "1.1:1 in the boxes inside it, needs 4.5:1",
+    );
     // Advanced mode names the file, as before.
     expect(describeDetail(same, doc, siteLibrary, true)).toBe("The same as “index.html”");
   });

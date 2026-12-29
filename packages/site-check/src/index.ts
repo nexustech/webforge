@@ -12,6 +12,7 @@ export {
   unusedCssRules,
 } from "./css-rules.js";
 export { cssResources, isAllowed } from "./external.js";
+export { type HardToRead, hardToRead, worstOf } from "./hard-to-read.js";
 export { publishGate } from "./publish-gate.js";
 export { withCodeWords } from "./rules/css.js";
 export { leftOutRule } from "./rules/left-out.js";

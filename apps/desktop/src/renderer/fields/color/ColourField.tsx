@@ -30,7 +30,9 @@ import {
   SHADED_ROLES,
   type ShadeStep,
   type SiteDoc,
+  sameJson,
 } from "@webforge/model";
+import type { HardToRead } from "@webforge/site-check";
 import {
   type ColourUse,
   colourUseOf,
@@ -42,7 +44,6 @@ import {
   AA_LARGE,
   contrastNeeded,
   contrastOn,
-  hardestBehind,
   hexOf,
   hexToOklch,
   nearestReadable,
@@ -109,6 +110,12 @@ export type ColourFieldContext = {
    * read. The page's while none is known.
    */
   readonly there?: (() => readonly [TextPlace, ...TextPlace[]]) | undefined;
+  /**
+   * The text that can't be read by the field of this name (#2980): on the Background or the gradient
+   * it's for, with the pointer on it, or in the boxes this Text colour goes into. None where that
+   * isn't known, as in a look.
+   */
+  readonly hardText?: ((name: string) => HardToRead | undefined) | undefined;
 };
 
 /** What a colour field reads of a place its text is in. */
@@ -222,6 +229,33 @@ const FIELD_WORDS: ShortfallWords = {
     advanced: ({ ratio, needed, suggested = "" }) =>
       t("field.color.lowContrastGradientSuggested", { ratio, needed, colour: suggested }),
   },
+  hovered: {
+    simple: () => t("field.color.textHoveredSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.textHovered", { ratio, needed }),
+  },
+  inBox: {
+    simple: () => t("field.color.textInBoxSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.textInBox", { ratio, needed }),
+  },
+};
+
+/** The same for a Background's or a gradient's field, whose text is another's (#2980). */
+const GROUND_WORDS: ShortfallWords = {
+  ...FIELD_WORDS,
+  text: {
+    simple: () => t("field.color.textOnSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.textOn", { ratio, needed }),
+  },
+  gradient: {
+    simple: () => t("field.color.textOnGradientSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.textOnGradient", { ratio, needed }),
+  },
+  gradientSuggested: {
+    simple: ({ suggested = "" }) =>
+      t("field.color.textOnGradientSuggestedSimple", { colour: suggested }),
+    advanced: ({ ratio, needed, suggested = "" }) =>
+      t("field.color.textOnGradientSuggested", { ratio, needed, colour: suggested }),
+  },
 };
 
 /**
@@ -235,7 +269,8 @@ const FIELD_WORDS: ShortfallWords = {
  * what WCAG AA asks of text of its size, `contrastNeeded`, or 3:1 of an icon or logo), measured on
  * the colours seen behind it, as the page draws it (`textDownTo`, #670, #3026); none over a
  * picture behind the content (a section's background image, a Hero's), whose colours can't be
- * known. Each choice is one change.
+ * known. A Background's, a gradient's or a hovered colour's field warns the same way about the text
+ * that can't be read on it (`hardText`, #2980). Each choice is one change.
  */
 export function ColourField({
   id,
@@ -251,6 +286,7 @@ export function ColourField({
   themeOnly = false,
   use: colourUse = byName,
   there = onPage,
+  hardText,
 }: FieldRendererProps<"color"> & ColourFieldContext) {
   const theme = useDocument(session, (site) => site.theme);
   // Simple mode's warning has no ratio (UI rules §8.3, #1738).
@@ -332,17 +368,25 @@ export function ColourField({
         ? { own }
         : undefined;
 
+  // Drawn again when either answer is another: Undo changes what's round the selected element, or a
+  // text in it, with nothing of this field's own changed (#2980).
+  useDocument(
+    session,
+    () => [there(), { ...(name === undefined ? undefined : hardText?.(name)), node: undefined }],
+    sameJson,
+  );
   // On what the text is drawn on, in those colours (#670); none over a picture.
   const places = there();
-  // Its places differ only in what's behind it.
-  const [{ rest: text, palette }] = places;
+  const [{ palette }] = places;
   const drawnAs = name !== undefined && isGroundField(name) ? "ground" : "mark";
   const shown =
     ref === undefined ? undefined : resolveColorRef(theme, formatColorRef(ref), drawnAs, palette);
   // Measured as it's drawn there, though the swatch shows the theme's text colour.
-  const drawn = value === "default" ? resolveTextColour(theme, text.text, palette) : shown;
-  const seen = places.map((each) => seenBehind(theme, each.rest, each.palette));
-  const behind = drawn === undefined ? undefined : hardestOf(seen, drawn);
+  const inPlaces = places.map((each) => ({
+    behind: seenBehind(theme, each.rest, each.palette),
+    drawn: value === "default" ? resolveTextColour(theme, each.rest, each.palette) : shown,
+  }));
+  const { behind, drawn } = hardestOf(inPlaces) ?? {};
   // Text or a drawing, which is measured; a background's or a border's colour is neither (#2945).
   const use = name === undefined ? undefined : colourUse(name);
   // On a gradient, on the end where it's hardest to read (CT-13).
@@ -353,7 +397,23 @@ export function ColourField({
       : contrastOn(behind, drawn.color, drawn.opacity);
   const graphic = use?.graphic === true;
   const needed = graphic ? AA_LARGE : contrastNeeded(theme, use?.styles ?? []);
-  const warning = (() => {
+  /** Text that's hard to read by this colour, though it isn't that text's own there (#2980). */
+  const textWarning = () => {
+    const hard = name === undefined ? undefined : hardText?.(name);
+    if (hard === undefined) return undefined;
+    return shortfallWords(
+      {
+        ratio: shownRatio(hard.ratio),
+        needed: hard.needed,
+        gradient: hard.gradient,
+        where: hard.how === "behind" ? undefined : hard.how,
+        suggested: hard.suggested === undefined ? undefined : colourRefName(hard.suggested),
+      },
+      advanced,
+      GROUND_WORDS,
+    );
+  };
+  const ownWarning = (() => {
     if (ratio === undefined || ratio >= needed) return undefined;
     // A theme text colour that reads on both ends of a gradient, if one does.
     const suggested =
@@ -370,14 +430,16 @@ export function ColourField({
       FIELD_WORDS,
     );
   })();
+  const warning = ownWarning ?? textWarning();
   // For a one-off that's hard to read, its nearest shade that reads (TC-2), as the Theme tab
   // suggests for a theme colour (#1174).
   const readable =
-    warning === undefined || hex === undefined || behind === undefined
+    ownWarning === undefined || hex === undefined || behind === undefined
       ? undefined
       : nearestReadable(hexToOklch(hex), (shade) => {
-          const under = hardestOf(seen, { color: shade, opacity: shown?.opacity });
-          return under !== undefined && contrastOn(under, shade, shown?.opacity) >= needed;
+          const as = { color: shade, opacity: shown?.opacity };
+          const worst = hardestOf(inPlaces.map((each) => ({ ...each, drawn: as })));
+          return worst !== undefined && contrastOn(worst.behind, shade, as.opacity) >= needed;
         });
   const readableHex = readable === undefined ? undefined : hexOf(readable);
   const darker = readable !== undefined && hex !== undefined && readable.l < hexToOklch(hex).l;
@@ -548,14 +610,21 @@ export function ColourField({
 const onPage = () =>
   [textDownTo([], { componentOf: () => undefined, valuesOf: (node) => node.props })] as const;
 
-/** The one of `places` where what's `drawn` is hardest to read; none where one can't be known. */
-function hardestOf(
-  places: readonly (SeenBehind | undefined)[],
-  drawn: { readonly color: Oklch; readonly opacity?: number | undefined },
-): SeenBehind | undefined {
-  const [first, ...others] = places.flatMap((each) => each ?? []);
-  if (first === undefined || others.length + 1 < places.length) return undefined;
-  return hardestBehind([first, ...others], drawn.color, drawn.opacity);
+/** What's drawn in one place, and what's behind it there: neither where it can't be known. */
+type InPlace = {
+  readonly behind: SeenBehind | undefined;
+  readonly drawn: { readonly color: Oklch; readonly opacity?: number | undefined } | undefined;
+};
+
+/** The one of `places` where what's drawn is hardest to read; none where one can't be known. */
+function hardestOf(places: readonly InPlace[]) {
+  const known = places.flatMap(({ behind, drawn }) =>
+    behind === undefined || drawn === undefined
+      ? []
+      : [{ behind, drawn, ratio: contrastOn(behind, drawn.color, drawn.opacity) }],
+  );
+  if (known.length < places.length) return undefined;
+  return known.sort((one, other) => one.ratio - other.ratio)[0];
 }
 
 /** What a field colours by its name alone, for a kind that isn't known. */

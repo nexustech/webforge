@@ -1,10 +1,17 @@
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { SHADE_STEPS, SHADED_ROLES, type ThemeTokens, textOnVariable } from "@webforge/model";
+import {
+  labelledText,
+  SHADE_STEPS,
+  SHADED_ROLES,
+  type ThemeTokens,
+  textOnVariable,
+} from "@webforge/model";
 import { type FontFace, fontFacesFor, THEME_PRESETS, themeCss } from "@webforge/themes";
 import type { Plugin } from "vite";
 import { OWN_COLOURS_THEME } from "../src/stories/own-colours-theme.js";
+import { SEE_THROUGH_BACKGROUNDS, SEE_THROUGH_NAMES } from "../src/stories/see-through.js";
 
 /** The themes a stylesheet is written for: every preset, and one with colours of the person's own. */
 const THEMES: readonly ThemeTokens[] = [...THEME_PRESETS, OWN_COLOURS_THEME];
@@ -52,7 +59,7 @@ const ownColourSources = (preset: ThemeTokens): readonly string[] =>
 /**
  * The Backgrounds stories have text on that `preset` has no text colour for (#2974), by the name of
  * the text's: every shade, the default gradient, another colour, and the person's own with a
- * gradient between the first two. An export has its pages' alone.
+ * gradient between the first two; and the see-through ones (#3017). An export has its pages' alone.
  */
 function textsOn(preset: ThemeTokens): readonly string[] {
   const own = (preset.ownColors ?? []).map(({ id }) => `own-${id}`);
@@ -62,8 +69,20 @@ function textsOn(preset: ThemeTokens): readonly string[] {
     "1f6feb",
     ...own,
     ...(own.length < 2 ? [] : [own.slice(0, 2).join("--")]),
-  ].map((ground) => `on-${ground}`);
+  ]
+    .map((ground) => `on-${ground}`)
+    .concat(SEE_THROUGH_NAMES);
 }
+
+/** The classes that draw a text in colour `name`, and an outlined button on that ground (#2979). */
+const textOnSources = (name: string): readonly string[] => {
+  const colour = textOnVariable(name);
+  const label = labelledText(name) !== undefined;
+  return [
+    ...(label ? [] : [`{,hover:,wf-round-hovered:}text-(${colour})!`]),
+    `[--wf-${label ? "paper" : "ink"}:var(${colour})]`,
+  ].map((classes) => `@source inline("${classes}");`);
+};
 
 /**
  * `preset`'s stylesheet as an export's would be (`siteStylesheetSource` in the pipeline): Tailwind,
@@ -77,7 +96,8 @@ function stylesheet(preset: ThemeTokens, sources: readonly string[]): string {
     "@custom-variant wf-entering (&[data-wf-shown]:not([data-wf-done]));",
     themeCss(preset, { textsOn: textsOn(preset) }),
     ...sources,
-    ...textsOn(preset).map((name) => `@source inline("{,hover:}text-(${textOnVariable(name)})!");`),
+    ...textsOn(preset).flatMap(textOnSources),
+    ...SEE_THROUGH_BACKGROUNDS.map((name) => `@source inline("${name}");`),
     ...ownColourSources(preset),
     fontFaces(fontFacesFor(preset)),
   ].join("\n");

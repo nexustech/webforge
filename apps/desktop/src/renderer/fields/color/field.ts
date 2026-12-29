@@ -1,17 +1,22 @@
 import type { FieldRenderer } from "@webforge/editor-ui";
 import {
-  type ElementPlace,
+  eachNode,
   type NodeDoc,
-  nodesDownTo,
   type PageId,
   type SiteDoc,
   type ThemeTokens,
 } from "@webforge/model";
-import { evenPlaces } from "@webforge/site-check";
-import { colourUseOf, type TextThere, textDownTo, withLook } from "@webforge/site-components";
-import type { Catalogue } from "@webforge/site-components/catalogue-data";
+import { type HardToRead, hardToRead, worstOf } from "@webforge/site-check";
+import {
+  choosesColour,
+  colourUseOf,
+  type TextThere,
+  textDownTo,
+  withLook,
+} from "@webforge/site-components";
 import type { EditorSession } from "../../editor/editor-session.js";
-import { type FieldTarget, fieldTarget } from "../../editor/field-target.js";
+import { fieldTarget } from "../../editor/field-target.js";
+import { placed, placeFacts } from "../../editor/where-placed.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { colourFieldRenderer } from "./ColourField.js";
 
@@ -28,7 +33,7 @@ export const textThereIn = (
   even = false,
 ): TextThere =>
   textDownTo(nodes, {
-    componentOf: (type) => session.catalogue()[type],
+    ...placeFacts(session, theme),
     valuesOf: (node) => {
       const values = withLook(node.props, node.type, theme.looks);
       return node === nodes.at(-1) ? { ...values, lookColor: undefined, color: undefined } : values;
@@ -37,11 +42,52 @@ export const textThereIn = (
   });
 
 /**
- * Where `target` is kept: the Header or Footer, a shared section, a Blog's design, or the page shown
- * (#670).
+ * What's hard to read on a computer by a colour of the last of `nodes`, which run from a section down
+ * to it, by that colour's field (#2980): its own text, or a text in it.
  */
-const placeOf = (target: FieldTarget, pageId: PageId): ElementPlace =>
-  target.region ?? target.inCopy?.shared.id ?? target.design?.collection ?? pageId;
+function hardTextsIn(
+  session: Pick<EditorSession, "catalogue">,
+  theme: ThemeTokens,
+  nodes: readonly NodeDoc[],
+  evens: readonly boolean[],
+): ReadonlyMap<string, HardToRead> {
+  const target = nodes.at(-1);
+  if (target === undefined) return new Map();
+  const facts = placeFacts(session, theme);
+  // Only a colour of its own is answered with, so without one nothing in it is gone through.
+  const own = { ...facts.componentOf(target.type)?.defaults, ...facts.valuesOf(target) };
+  if (!choosesColour(own)) return new Map();
+  const above = nodes.slice(0, -1);
+  const found = [...eachNode([target])].flatMap(({ node, ancestors }) => {
+    if ([...ancestors, node].some(({ props }) => props.hidden === true)) return [];
+    // A Heading's own Colour field measures its text where it is, whichever it's in.
+    const says = node === target && session.catalogue()[node.type]?.fields.color !== undefined;
+    return evens.flatMap((even) =>
+      hardToRead(theme, [...above, ...ancestors, node], { ...facts, even }).filter(
+        (each) => each.node === target && !(says && each.how === "behind"),
+      ),
+    );
+  });
+  return new Map(worstOf(found).map((each) => [each.field, each]));
+}
+
+/** What the selected element's text is on, in each of its places, and what's hard to read by it. */
+function answersIn(
+  session: Pick<EditorSession, "catalogue" | "library">,
+  site: SiteDoc,
+  pageId: PageId,
+  nodeId: string | null,
+) {
+  const target = fieldTarget(site, session.library, pageId, nodeId);
+  const { nodes, evens } =
+    target === undefined
+      ? { nodes: [], evens: [false] as const }
+      : placed(session, site, pageId, target);
+  const [first, ...others] = evens;
+  const thereIf = (even: boolean) => textThereIn(session, site.theme, nodes, even);
+  const there: readonly [TextThere, ...TextThere[]] = [thereIf(first), ...others.map(thereIf)];
+  return { there, hard: hardTextsIn(session, site.theme, nodes, evens) };
+}
 
 /**
  * The Edit panel's colour fields (1.37, UX-25): the theme's own colours and a contrast warning, for
@@ -52,20 +98,18 @@ export const colourField = ({
   session,
   toOwn,
 }: Pick<FieldRendererContext, "session" | "toOwn">): FieldRenderer<"color"> => {
-  /** Where the document as it is has its sections, which each colour field asks as it's drawn. */
+  /** The last answers, which each of an element's colour fields asks for at every change. */
   let known:
-    | {
-        readonly site: SiteDoc;
-        readonly catalogue: Catalogue;
-        readonly evens: ReturnType<typeof evenPlaces>;
-      }
+    | { readonly of: readonly unknown[]; readonly answers: ReturnType<typeof answersIn> }
     | undefined;
-  const evensIn = (site: SiteDoc) => {
-    const catalogue = session.catalogue();
-    if (known?.site !== site || known.catalogue !== catalogue) {
-      known = { site, catalogue, evens: evenPlaces({ site, catalogue }) };
+  const answers = () => {
+    const { pageId, nodeId } = session.ui.getState();
+    const site = session.history.document.getState();
+    const of = [site, pageId, nodeId, session.catalogue()];
+    if (known?.of.every((each, at) => each === of[at]) !== true) {
+      known = { of, answers: answersIn(session, site, pageId, nodeId) };
     }
-    return known.evens;
+    return known.answers;
   };
   return colourFieldRenderer({
     session,
@@ -80,16 +124,7 @@ export const colourField = ({
       const { type, props } = target.node;
       return colourUseOf(session.catalogue()[type], name, withLook(props, type, site.theme.looks));
     },
-    there: () => {
-      const { pageId, nodeId } = session.ui.getState();
-      const site = session.history.document.getState();
-      const target = fieldTarget(site, session.library, pageId, nodeId);
-      if (target === undefined) return [textThereIn(session, site.theme, [])];
-      const nodes = nodesDownTo(site, placeOf(target, pageId), target.node.props.id);
-      // In each place a shared section or a design is, as Site Check measures it.
-      const [first, ...others] = evensIn(site)(nodes[0]);
-      const thereIf = (even: boolean) => textThereIn(session, site.theme, nodes, even);
-      return [thereIf(first), ...others.map(thereIf)];
-    },
+    there: () => answers().there,
+    hardText: (name) => answers().hard.get(name),
   });
 };

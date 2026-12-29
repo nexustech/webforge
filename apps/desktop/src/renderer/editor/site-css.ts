@@ -1,4 +1,5 @@
 import type { CanvasContextPart, CanvasEngine, Unsubscribe } from "@webforge/engine";
+import { CANVAS_EVEN_SECTIONS } from "@webforge/engine/puck-dom";
 import type { ReadonlyStore } from "@webforge/history";
 import {
   anchorsIn,
@@ -658,7 +659,9 @@ export function connectSiteCss(
       previewFrom = session.history.document.getState().theme;
       // With the text's colour on the Backgrounds in the CSS asked for last (#2974).
       const names = textOnNamesIn([requested?.classes ?? "", requested?.variables ?? ""]);
-      engine.setThemePreviewCss(themeValuesCss(preview.theme, names));
+      engine.setThemePreviewCss(
+        themeValuesCss(preview.theme, { textsOn: names, evenSections: [CANVAS_EVEN_SECTIONS] }),
+      );
     }
     // Chosen: kept until the CSS compiled with the change is shown (below).
   });
