@@ -195,6 +195,10 @@ export class LimitReader {
           const value = property(node, key);
           if (value !== undefined) check(value, key, value, LEAST.test);
         }
+        // A config's `expect: { poll: { timeout } }`: what every `expect.poll` gets.
+        const poll = suite === "unit" ? property(node, "poll") : undefined;
+        const wait = poll && property(poll, "timeout");
+        if (wait !== undefined) check(wait, "poll", wait, LEAST.unitWait);
       }
       if (suite === "e2e" && node.type === "AssignmentExpression") {
         const left = child(node, "left");

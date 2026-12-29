@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { sourcesMatching } from "@webforge/test-utils/sources";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { LEAST, LimitReader, type Suite } from "@webforge/tools/lib/short-limits";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const tempDir = tempDirFactory("webforge-short-limits-");
@@ -55,6 +55,7 @@ describe("limits that are too short", () => {
     ["unit", 'describe("a", { timeout: 5_000 }, () => {});', "1 describe is 5000 ms, under 60000"],
     ["unit", "beforeAll(async () => {}, 5_000);", "1 beforeAll is 5000 ms, under 60000"],
     ["unit", "vi.setConfig({ testTimeout: 5_000 });", "1 testTimeout is 5000 ms, under 60000"],
+    ["unit", "go({ expect: { poll: { timeout: 1_000 } } });", "1 poll is 1000 ms, under 10000"],
     ["unit", "vi.setConfig({ hookTimeout: 5_000 });", "1 hookTimeout is 5000 ms, under 60000"],
     ["unit", 'it("a", async () => {}, 90_000);', "1 it isn't scaled to the run's load"],
     ["unit", "await waitFor(done, { timeout: 5_000 });", "1 waitFor is 5000 ms, under 10000"],
@@ -218,6 +219,24 @@ describe("the limits every test has (#3099)", () => {
     const configs = sourcesMatching(root, "defineProject\\(", ["*vitest.config.ts"]);
     expect(configs.length).toBeGreaterThan(15);
     const without = configs.filter((config) => !/\.\.\.SCALED_TIMEOUTS\b/.test(config.text));
+    expect(without.map((config) => config.path)).toEqual([]);
+  });
+
+  it("let a unit test's wait that sets none go on past Vitest's own second", async () => {
+    const started = Date.now();
+    await vi.waitFor(() => expect(Date.now() - started).toBeGreaterThan(1_500));
+    const again = Date.now();
+    await expect.poll(() => Date.now() - again).toBeGreaterThan(1_500);
+  });
+
+  it("reach vi.waitFor in every project whose tests call it", () => {
+    const tests = sourcesMatching(root, "vi\\.waitFor\\(", ["*.test.ts", "*.test.tsx", ":!e2e"]);
+    const configs = sourcesMatching(root, "defineProject\\(", ["*vitest.config.ts"]);
+    const calling = configs.filter((config) =>
+      tests.some((test) => test.path.startsWith(`${dirname(config.path)}/`)),
+    );
+    expect(calling.length).toBeGreaterThan(3);
+    const without = calling.filter((config) => !config.text.includes("vitest.wait-for.ts"));
     expect(without.map((config) => config.path)).toEqual([]);
   });
 
