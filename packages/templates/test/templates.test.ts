@@ -467,6 +467,22 @@ describe("every template's sample contact details (#1254)", () => {
   });
 });
 
+describe("every template's placeholders (#1557)", () => {
+  // A form's "Your name" is also a new team member's starter text: Site Check took it for one.
+  it.each(templates.filter(({ template }) => template.id !== "blank"))(
+    "are none on a new site from $template.id",
+    ({ template, images }) => {
+      const site = siteFromTemplate(template, images, {
+        name: "Rosa's",
+        theme: template.site.theme,
+        business: {},
+      });
+      const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
+      expect(results.find(({ rule }) => rule === "placeholders")?.findings ?? []).toEqual([]);
+    },
+  );
+});
+
 describe("every template's examples to check (#1449)", () => {
   it("are each told apart by their text, and each say why, on every template's pages", () => {
     // Some template has examples to check, so the test can't pass on none.

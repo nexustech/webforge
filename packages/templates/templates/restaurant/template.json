@@ -1033,7 +1033,7 @@
                           "props": {
                             "id": "booking-name",
                             "kind": "text",
-                            "label": "Your name",
+                            "label": "Name",
                             "required": true,
                             "options": []
                           }
