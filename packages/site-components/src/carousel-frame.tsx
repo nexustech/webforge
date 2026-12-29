@@ -157,13 +157,13 @@ export function carouselFrame({
         data-wf-carousel-previous=""
         aria-label={siteText("siteText.previousSlide")}
       >
-        <StrokeIcon path={PREVIOUS_ICON} />
+        <StrokeIcon path={PREVIOUS_ICON} turns />
       </IconButton>
     );
   const next =
     controls?.arrows.has("next") === true ? null : (
       <IconButton size="small" data-wf-carousel-next="" aria-label={siteText("siteText.nextSlide")}>
-        <StrokeIcon path={NEXT_ICON} />
+        <StrokeIcon path={NEXT_ICON} turns />
       </IconButton>
     );
   // The rotation button comes first (APG).

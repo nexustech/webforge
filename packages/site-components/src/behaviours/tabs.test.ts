@@ -104,6 +104,25 @@ describe("tabs on the exported page (2.11, WCAG 2.1 AA)", () => {
     expect(shown()).toEqual(["tab-a"]);
   });
 
+  it("moves the way the arrow keys point where text runs from right to left (#2984)", () => {
+    const { document, buttons, shown, press } = page(MENU);
+    const list = document.querySelector<HTMLElement>("[role=tablist]");
+    if (list !== null) list.style.direction = "rtl";
+    buttons()[0]?.focus();
+
+    // The second tab is on the left.
+    press("ArrowLeft");
+    expect(shown()).toEqual(["tab-b"]);
+    press("ArrowRight");
+    press("ArrowRight");
+    expect(shown()).toEqual(["tab-c"]);
+    press("ArrowLeft");
+    expect(shown()).toEqual(["tab-a"]);
+    // The first and the last stay so.
+    press("End");
+    expect(shown()).toEqual(["tab-c"]);
+  });
+
   it("shows a tab's panel when it is clicked", () => {
     const { buttons, shown } = page(MENU);
 
@@ -137,6 +156,15 @@ describe("tabs on the exported page (2.11, WCAG 2.1 AA)", () => {
     window.location.hash = "#elsewhere";
     window.dispatchEvent(new window.Event("hashchange"));
     expect(shown()).toEqual(["tab-c"]);
+  });
+
+  it("shows a link's tab again when the same link is followed again (#2984)", () => {
+    const { window, buttons, shown } = page(MENU, { hash: "#tab-b" });
+    buttons()[0]?.click();
+    expect(shown()).toEqual(["tab-a"]);
+
+    window.dispatchEvent(new window.Event("wf-same-link"));
+    expect(shown()).toEqual(["tab-b"]);
   });
 
   it("names a Tab's panel by its Advanced anchor, which its tab controls and a link reaches (#709)", () => {
