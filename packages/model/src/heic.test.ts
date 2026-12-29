@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addedImage } from "./added-image.js";
 import { looksLikeHeic } from "./heic.js";
 import {
+  ascii,
   heicHeader,
   heifBox,
   heifBrands,
@@ -80,7 +81,7 @@ describe("looksLikeHeic (#2964)", () => {
       jpegHeader(80, 60),
       pngHeader(80, 60),
       webpOf(webpPicture(80, 60)),
-      new TextEncoder().encode("heic, mif1 and ftyp are only words here"),
+      ascii("heic, mif1 and ftyp are only words here"),
       heifItems(["hvc1"]),
       new Uint8Array(),
     ]) {
@@ -99,7 +100,7 @@ describe("looksLikeHeic (#2964)", () => {
   });
 
   it("stops at the first box's own size: what follows it isn't its brands", () => {
-    const more = heifBox("free", new TextEncoder().encode("heicheic"));
+    const more = heifBox("free", ascii("heicheic"));
     expect(looksLikeHeic(file(heifBrands("mif1", "miaf"), more))).toBe(false);
     // The same bytes in the box are.
     expect(looksLikeHeic(claiming(file(heifBrands("mif1", "miaf"), more), 36))).toBe(true);

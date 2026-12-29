@@ -28,7 +28,7 @@ describe("importNotices (#2964)", () => {
     });
     expect(open).not.toHaveBeenCalled();
     const [[, options] = []] = shown.mock.calls;
-    (options as { action: { onClick(): void } }).action.onClick();
+    (options as unknown as { action: { onClick(): void } }).action.onClick();
     expect(open).toHaveBeenCalledExactlyOnceWith({ page: "media", anchor: "iphone-photos-heic" });
   });
 

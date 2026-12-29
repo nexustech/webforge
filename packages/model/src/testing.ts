@@ -295,6 +295,10 @@ export const withPngChunks = (png: Uint8Array, ...chunks: readonly Uint8Array[])
 export const withPngOrientation = (png: Uint8Array, orientation: number, littleEndian = false) =>
   withPngChunks(png, pngChunk("eXIf", orientationExif(orientation, littleEndian)));
 
+/** `letters`, each as its one byte. */
+export const ascii = (letters: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(letters, (letter) => letter.charCodeAt(0));
+
 /** A box of a HEIF file: its size and `type` (four letters), then `data`. */
 export function heifBox(type: string, ...data: readonly Uint8Array[]): Uint8Array {
   const length = data.reduce((sum, part) => sum + part.length, 8);
@@ -303,8 +307,6 @@ export function heifBox(type: string, ...data: readonly Uint8Array[]): Uint8Arra
   box.set(ascii(type), 4);
   return box;
 }
-
-const ascii = (letters: string) => new TextEncoder().encode(letters);
 
 /** A HEIF file's first box: its main brand, then the others it lists. */
 export const heifBrands = (main: string, ...others: readonly string[]): Uint8Array =>
@@ -346,7 +348,7 @@ export function heicHeader(): Uint8Array {
 /** A WebP chunk of `type` (four letters) holding `data`, with the byte that evens it out. */
 export function webpChunk(type: string, data: Uint8Array): Uint8Array {
   const chunk = new Uint8Array(8 + data.length + (data.length % 2));
-  for (let index = 0; index < 4; index += 1) chunk[index] = type.charCodeAt(index);
+  chunk.set(ascii(type));
   new DataView(chunk.buffer).setUint32(4, data.length, true);
   chunk.set(data, 8);
   return chunk;
