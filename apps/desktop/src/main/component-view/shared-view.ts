@@ -8,7 +8,7 @@ import type { ComponentView, DrawJob, DrawOutcome, ViewEnd } from "./component-v
 const SHARED_MS = 3_000;
 
 /** How long it has in a view of its own, where running out of time marks it. */
-const ALONE_MS = 10_000;
+export const ALONE_MS = 10_000;
 
 /** How long a view is kept with nothing to draw: at rest it takes about 100 MB. */
 const IDLE_MS = 2 * 60_000;
@@ -36,10 +36,13 @@ const MARKED_AT_REST: ReadonlySet<ViewEnd> = new Set(["memory"]);
 
 type Descriptor = DrawnComponent["descriptor"];
 
+/** What it needs of a view, which it only draws in. */
+type DrawView = Omit<ComponentView, "read">;
+
 /** What {@link createSharedView} works with. */
 export type SharedViewDeps = {
   /** Makes a view, which starts at once. */
-  readonly makeView: () => ComponentView;
+  readonly makeView: () => DrawView;
   /** Whether a view may start: the editor's window is open, and Webforge isn't quitting. */
   readonly mayStart: () => boolean;
   /**
@@ -77,7 +80,7 @@ export type SharedView = {
 
 /** A view, and the components that have drawn in it. */
 type Shared = {
-  readonly view: ComponentView;
+  readonly view: DrawView;
   readonly modules: Set<string>;
   /** It has drawn something, which may turn out wrong. */
   drew: boolean;

@@ -122,12 +122,17 @@ describe("componentViewFeature (6.23)", () => {
 
   /** The feature with a `load` the test settles, and what was loaded of it. */
   function setUp() {
+    const check = {
+      check: vi.fn(async () => ({ status: "failed", reason: "start" }) as const),
+      stop: vi.fn(),
+    };
     const drawing = {
       draw: vi.fn(async () => ({ status: "drawn", html: "x" }) as const),
       stop: vi.fn(),
       forget: vi.fn(),
     };
-    const loads: PromiseWithResolvers<{ drawingInViews: () => typeof drawing }>[] = [];
+    const views = { drawing, check };
+    const loads: PromiseWithResolvers<{ drawingInViews: () => typeof views }>[] = [];
     let quitting = false;
     const feature = componentViewFeature(
       {
@@ -141,7 +146,7 @@ describe("componentViewFeature (6.23)", () => {
         reportCrash: vi.fn(),
       },
       () => {
-        const next = Promise.withResolvers<{ drawingInViews: () => typeof drawing }>();
+        const next = Promise.withResolvers<{ drawingInViews: () => typeof views }>();
         loads.push(next);
         return next.promise;
       },
@@ -151,14 +156,38 @@ describe("componentViewFeature (6.23)", () => {
     return {
       feature,
       drawing,
+      check,
       loads,
-      arrives: () => loads.at(-1)?.resolve({ drawingInViews: () => drawing }),
+      arrives: () => loads.at(-1)?.resolve({ drawingInViews: () => views }),
       quit: () => {
         quitting = true;
       },
       draw: () => ipc.invoke(componentsChannels.draw, SESSION, card, {}),
+      ask: (session = SESSION) => ipc.invoke(componentsChannels.check, session, "source"),
     };
   }
+
+  it("checks a source in the open site, and ends the check as the site and the window go (C8)", async () => {
+    const { feature, check, arrives, ask } = setUp();
+    const asked = ask();
+    arrives();
+    expect(await asked).toEqual({ status: "failed", reason: "start" });
+    // The source alone: nothing of the site.
+    expect(check.check).toHaveBeenCalledWith("source");
+    feature.page?.gone?.();
+    expect(check.stop).toHaveBeenCalledTimes(1);
+    feature.site?.closed?.();
+    expect(check.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers a check that was still loading as the site closed, without running it", async () => {
+    const { feature, check, arrives, ask } = setUp();
+    const asked = ask();
+    feature.site?.closed?.();
+    arrives();
+    expect(await asked).toEqual({ status: "failed", reason: "closed" });
+    expect(check.check).not.toHaveBeenCalled();
+  });
 
   it("loads nothing before the first draw, not even as the site and the window go", () => {
     const { feature, loads } = setUp();

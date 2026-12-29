@@ -97,7 +97,7 @@ describe("a site's own component as it's defined (#2803)", () => {
     ]);
     const select = { kind: "select", label: "Tone", options: [{ value: "a", label: "A" }] };
     expect(refusedAt(component({ own: select }, { own: "z" }))).toEqual(["defaults.own"]);
-    expect(refusedAt(component({ own: text }, { own: "x", more: "y" }))).toEqual(["more"]);
+    expect(refusedAt(component({ own: text }, { own: "x", more: "y" }))).toEqual(["defaults.more"]);
   });
 
   it.each([

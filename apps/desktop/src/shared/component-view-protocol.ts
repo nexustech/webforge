@@ -23,14 +23,21 @@ export const VIEW_LOADER = "__webforgeComponent";
 /** The longest answer a view can give, in bytes: the page doesn't send, nor main read, a longer one. */
 export const VIEW_ANSWER_MAX = 2_000_000;
 
-/** One draw, as the view's page gets it: nothing of the site, the page or the element it's for. */
+/** The longest text of an error a view gives, in characters. */
+export const VIEW_ERROR_MAX = 500;
+
+/**
+ * One job, as the view's page gets it: nothing of the site, the page or the element it's for. With
+ * `values` it's a draw; without, only what the component says of itself is read, for its check (C8,
+ * #2166).
+ */
 export type ViewJob = {
   /** A random id, for this draw only. */
   readonly id: string;
   /** The SHA-256 of the component's source, which its code is loaded by. */
   readonly module: string;
   /** Its fields' values, each checked. */
-  readonly values: Readonly<Record<string, unknown>>;
+  readonly values?: Readonly<Record<string, unknown>>;
 };
 
 /**
@@ -43,7 +50,29 @@ export const VIEW_FAILURES = ["threw", "load", "not-a-component", "too-large"] a
 /** One of {@link VIEW_FAILURES}. */
 type ViewFailure = (typeof VIEW_FAILURES)[number];
 
-/** What the page posts for a job: the HTML and what the component says of itself, or why there's none. */
-export type ViewAnswer =
+/** What the page posts for a draw: the HTML and what the component says of itself, or why there's none. */
+export type DrawAnswer =
   | { readonly status: "drawn"; readonly html: string; readonly descriptor: unknown }
   | { readonly status: "failed"; readonly reason: ViewFailure };
+
+/**
+ * Why there's nothing of what a component says of itself: as {@link VIEW_FAILURES} has it, but
+ * `threw` as its code ran; or what it says has no JSON.
+ */
+export const READ_FAILURES = [...VIEW_FAILURES, "not-json"] as const;
+
+/**
+ * What the page posts for a read of what a component says of itself. An error it threw is given, with
+ * its line where that's known: no draw's is, as it may hold the site's content, and a read has none.
+ */
+export type ReadAnswer =
+  | { readonly status: "read"; readonly descriptor: unknown }
+  | {
+      readonly status: "unread";
+      readonly reason: (typeof READ_FAILURES)[number];
+      readonly details?: string | undefined;
+      readonly line?: number | undefined;
+    };
+
+/** What the page posts for a job. */
+export type ViewAnswer = DrawAnswer | ReadAnswer;

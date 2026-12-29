@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { problemParams } from "./component-problems.js";
 import { documentIssue, RESERVED_NODE_PROPS } from "./documents.js";
 import {
   choicesOf,
@@ -54,13 +55,13 @@ export const COMPONENT_REFUSALS_MAX = 20;
 export const REFUSED_MODULE_NAME_MAX = 200;
 
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
-const COMPONENT_LABEL_MAX = 100;
+export const COMPONENT_LABEL_MAX = 100;
 
 /** The longest Add panel group a component can name. */
-const COMPONENT_CATEGORY_MAX = 100;
+export const COMPONENT_CATEGORY_MAX = 100;
 
 /** The most fields a component can have. */
-const COMPONENT_FIELDS_MAX = 100;
+export const COMPONENT_FIELDS_MAX = 100;
 
 /**
  * The longest a descriptor's fields and defaults can be together, as JSON: every string in them
@@ -95,12 +96,14 @@ const nameSchema = (max: number) =>
     .refine((name) => name.trim() !== "", { message: "A name has some text" });
 
 /**
- * The names Webforge gives every section or element besides the Appearance group's (`look…`): a
- * section's frame, background and entrance, and a layout's `variant`. A site's own component can't
- * take one, nor one React or Puck reads on a component's props, nor an element's own (`id`, `note`
- * and the rest of RESERVED_NODE_PROPS). A test in site-components checks the frame's names are these.
+ * The names a site's own component's field can't take, besides the Appearance group's (`look…`): an
+ * element's own (`id`, `note` and the rest of RESERVED_NODE_PROPS); those Webforge gives every
+ * section or element, a section's frame, background and entrance, and a layout's `variant`; and those
+ * React and Puck read on a component's props. A test in site-components checks the frame's names are
+ * these.
  */
-const WEBFORGE_FIELD_NAMES: ReadonlySet<string> = new Set([
+export const RESERVED_COMPONENT_FIELDS: ReadonlySet<string> = new Set([
+  ...RESERVED_NODE_PROPS,
   "contentWidth",
   "colors",
   "padding",
@@ -111,20 +114,19 @@ const WEBFORGE_FIELD_NAMES: ReadonlySet<string> = new Set([
   "overlay",
   "overlayColor",
   "variant",
+  "key",
+  "ref",
+  "children",
+  "puck",
+  "editMode",
 ]);
-
-/** The names React and Puck read on a component's props. */
-const RENDER_NAMES: ReadonlySet<string> = new Set(["key", "ref", "children", "puck", "editMode"]);
 
 /** What starts the name of each of the Appearance group's fields: `lookColor`, `lookPadding`. */
 const LOOK_PREFIX = /^look[A-Z0-9]/;
 
 /** Whether `name` is one a site's own component's field can take. */
 const isOwnFieldName = (name: string): boolean =>
-  !RESERVED_NODE_PROPS.has(name) &&
-  !WEBFORGE_FIELD_NAMES.has(name) &&
-  !RENDER_NAMES.has(name) &&
-  !LOOK_PREFIX.test(name);
+  !RESERVED_COMPONENT_FIELDS.has(name) && !LOOK_PREFIX.test(name);
 
 /**
  * What a choice field's default may be: one of its `choices`, or, for a field set per device
@@ -154,6 +156,7 @@ function checkChoices(
       ctx.addIssue({
         code: "custom",
         message: "A field of choices has some, each once",
+        ...problemParams("choices"),
         path: [...path, "fields", name],
       });
     }
@@ -165,6 +168,7 @@ function checkChoices(
       ctx.addIssue({
         code: "custom",
         message: "A default is one of its field's choices",
+        ...problemParams("default-value"),
         path: [...path, "defaults", name],
       });
     }
@@ -174,6 +178,7 @@ function checkChoices(
 const descriptorFieldSchema = fieldDataSchema
   .refine((field) => !LEFT_OUT_KINDS.has(field.kind), {
     message: "A component's own field can't be of this kind",
+    ...problemParams("field-kind"),
   })
   .superRefine((field, ctx) => {
     // A list's items' choices, with the defaults a new item takes.
@@ -192,11 +197,15 @@ export const componentDescriptorSchema = z
     category: nameSchema(COMPONENT_CATEGORY_MAX).optional(),
     fields: z
       .record(
-        fieldNameSchema.refine(isOwnFieldName, { message: "This name is Webforge's own" }),
+        fieldNameSchema.refine(isOwnFieldName, {
+          message: "This name is Webforge's own",
+          ...problemParams("own-name"),
+        }),
         descriptorFieldSchema,
       )
       .refine((fields) => Object.keys(fields).length <= COMPONENT_FIELDS_MAX, {
         message: `A component has at most ${COMPONENT_FIELDS_MAX} fields`,
+        ...problemParams("too-many-fields"),
       }),
     defaults: z.record(z.string(), z.unknown()),
   })
@@ -206,16 +215,27 @@ export const componentDescriptorSchema = z
         ctx.addIssue({
           code: "custom",
           message: "A default is for one of its fields",
-          path: [name],
+          ...problemParams("stray-default"),
+          path: ["defaults", name],
         });
       }
     }
     checkChoices(descriptor.fields, descriptor.defaults, [], ctx, false);
     const size = jsonLength({ fields: descriptor.fields, defaults: descriptor.defaults });
     if (size === undefined) {
-      ctx.addIssue({ code: "custom", message: "A default can't be stored", path: ["defaults"] });
+      ctx.addIssue({
+        code: "custom",
+        message: "A default can't be stored",
+        ...problemParams("definition"),
+        path: ["defaults"],
+      });
     } else if (size > COMPONENT_DESCRIPTOR_MAX) {
-      ctx.addIssue({ code: "custom", message: "The component's fields are too long", path: [] });
+      ctx.addIssue({
+        code: "custom",
+        message: "The component's fields are too long",
+        ...problemParams("fields-too-long"),
+        path: [],
+      });
     }
   });
 
@@ -248,6 +268,16 @@ const componentShape = z.strictObject({
    */
   kept: z.boolean(),
 });
+
+/** See {@link ComponentDraft}. */
+export const componentDraftSchema = componentShape.pick({
+  source: true,
+  descriptor: true,
+  contract: true,
+});
+
+/** What a site's own component is made of, as whoever makes it writes it: with no id yet. */
+export type ComponentDraft = z.infer<typeof componentDraftSchema>;
 
 /** Whether a component's type is made of its id, as {@link storedComponentType} makes it. */
 const typeOfItsId = (component: { readonly id: ComponentId; readonly type: string }) =>

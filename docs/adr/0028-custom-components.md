@@ -55,7 +55,7 @@ A trial (plan items 5.50 and 5.51) built the riskiest part on a branch that was 
 - **Which view draws a component is decided on this computer, never from the site file,** which a file from someone else can fill as it likes:
   - **trusted code** (ADR 0019's `code-trust.json`) draws in the shared view;
   - **an AI's code its owner hasn't kept yet** (MO-10) **draws in a view of its own,** so it can't disturb the trusted components' realm. That a component is an AI's and not yet kept is known only from this session: the AI's tool call that wrote it and the review card that shows it, held in main's memory and recorded nowhere else. Nothing in a site file can make a component count as one. It has a view of its own because one component can disturb a shared one: in the trial, a component that replaced the page's `fetch` broke the way back for every other component until the timeout started a new view;
-  - **any other untrusted component isn't drawn until its owner confirms it,** and shows a placeholder, as research note 33 §8.2 decides: an imported component, one in someone else's site file, and an AI's unkept one once the site has been closed and opened again.
+  - **any other untrusted component isn't drawn until its owner confirms it,** (but the check runs one once, shown to nobody: the amendment of 29 Dec 2026 on the check) and shows a placeholder, as research note 33 §8.2 decides: an imported component, one in someone else's site file, and an AI's unkept one once the site has been closed and opened again.
 - **What the file's `kept` flag is for:** it records that a component is an AI's draft that wasn't kept, so a draft left on its review card isn't taken for a finished component. A file from someone else can set it, so it is never trust, never chooses a view, and never shows who wrote a component:
   - **_Keep_ and _Discard_ are offered only for a draft this session's AI wrote.**
   - **A component the file flags as a draft,** once the site is reopened or in a file from anywhere, is shown as a component to confirm, never as one the owner's AI wrote. It is trusted only through `codeTrust.confirm`, ADR 0019's prompt, so a file can't pass its code off as the owner's draft and skip the prompt.
@@ -461,3 +461,23 @@ Point 7 had a component write the `data-wf-*` attributes a behaviour reads, and 
 - **A name that isn't offered,** or one on another tag, can only be written by hand. The component isn't shown, and the canvas, the export's report and Site Check say why (`unknown-behaviour`).
 - **`<button>` is let through, only to be pressed.** It keeps what any tag keeps, and Webforge writes `type="button"`. It has no `name`, `value`, `form…`, `popovertarget`, `command` or `autofocus`, so it sends no form and opens nothing over the page. One with nothing to do, so any but a carousel's arrows, is greyed on the canvas and isn't on the website, with all that's in it, as a button without its link isn't (#1256).
 - **A `<button>` in a link has the link's work to do,** so it's written as a `<span>` with its classes, as HTML allows no `<button>` in a link, and it does what the link's own words do. A link with nothing in it but such a button (`btn`) is a button itself: with nothing chosen for it, it's greyed with the Button's hint, left off the website, and listed by Site Check.
+
+## Amendment, 29 Dec 2026 (6.28, #2166): the check runs a component before its owner confirms it
+
+A component comes from a file, the code view or an AI's tool. Before it is added or changed, its source goes through one check, `components:check`, whoever asks. Without running it there is no description, so nothing to store and nothing to ask its owner about. Point 2 says an untrusted component isn't drawn until its owner confirms it, and that stands for the canvas, a preview and a build. **For the check alone, the product owner allows its code to run once first** ("Yes sealed off", 29 Dec 2026), within four limits:
+
+1. **In a sealed view of its own,** ended with the check. It is the second of the two a computer may have open, so the shared view goes on drawing, and what the code breaks is only its own. Its drawing is shown to nobody and kept nowhere.
+2. **Only a file just picked, or code just written.** Opening a site checks nothing. Whoever calls the check holds to this: it can't tell where a source came from.
+3. **Code the read of it refuses never runs.** The compile's refusals, and what the read finds besides, come first.
+4. **Passing is no trust.** The check neither reads nor writes `code-trust.json`. A component that passed is still confirmed, as ADR 0019 has it, before it is drawn.
+
+What it answers:
+
+- **`passed`,** with the draft that was checked (source, description and contract), so what is added is what was checked, and with warnings; **`refused`,** with up to 20 problems, errors first; or **`failed`,** when Webforge couldn't check it, which is never the component's doing.
+- **A problem is a code, a line, a field and a name,** and `problemWords` has its sentence. What the code itself wrote is made one line, with nothing in it that hides or turns the words round it, and is always in quotation marks, as an AI reads it too.
+- **What a component loses and still draws without is a warning,** and the rest is an error. `COMPONENT_PROBLEMS` has one row for each.
+- **The read's findings aren't the compile's refusals.** A component already in a site goes on drawing, whatever the check learns to find.
+- **The text of an error the code throws is given to the check only.** A draw still leaves it out, as it may hold the site's content. A check is given none of that.
+- **The view reads the description in a job of its own,** with no values, and draws nothing in it.
+
+The steps that draw it and read its HTML come in the item's second part.

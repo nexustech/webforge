@@ -38,7 +38,8 @@ const REACT_ATTRIBUTE =
 
 /**
  * The component's source, ready for sucrase, each line where it was; and the lines of the
- * `namespace`s with code in them, which sucrase would leave out. Throws a
+ * `namespace`s with code in them, which sucrase would leave out; and the first closing tag that
+ * doesn't match, which sucrase takes for the one that would. Throws a
  * {@link ComponentSyntaxError} where the source can't be read.
  *
  * - **A `;` before each import, export and declaration of types.** sucrase takes most of them out
@@ -47,7 +48,11 @@ const REACT_ATTRIBUTE =
  * - **React's names for `xlink:href` and its like,** which a pasted icon has and sucrase can't read.
  *   Any other name with a colon is a syntax error, as it's in no element React draws.
  */
-export function readyForSucrase(source: string): { text: string; namespaces: number[] } {
+export function readyForSucrase(source: string): {
+  readonly text: string;
+  readonly namespaces: readonly number[];
+  readonly badTag: BadTag | undefined;
+} {
   const tokens = tokensOf(source);
   const textOf = (token: Token | undefined) =>
     token === undefined ? "" : source.slice(token.start, token.end);
@@ -95,7 +100,48 @@ export function readyForSucrase(source: string): { text: string; namespaces: num
       }
     }
   }
-  return { text: text + source.slice(copied), namespaces };
+  return { text: text + source.slice(copied), namespaces, badTag: badTagIn(source, tokens) };
+}
+
+/** A closing tag that meets no opening one, as written, and its line. */
+type BadTag = { readonly name: string; readonly line: number };
+
+/**
+ * The first closing tag among `tokens` that isn't the one that was opened last. Only the first: the
+ * ones after it are wrong because of it.
+ */
+function badTagIn(source: string, tokens: readonly Token[]): BadTag | undefined {
+  /** The tags whose `>` hasn't come, one inside another's attributes: a closing one has no name. */
+  const begun: (string | undefined)[] = [];
+  const open: string[] = [];
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token?.type === tt.jsxTagEnd) {
+      const name = begun.pop();
+      if (name !== undefined && tokens[index - 1]?.type !== tt.slash) open.push(name);
+    }
+    if (token?.type !== tt.jsxTagStart) continue;
+    const closes = tokens[index + 1]?.type === tt.slash;
+    const name = tagName(source, tokens, index + (closes ? 2 : 1));
+    begun.push(closes ? undefined : name);
+    if (closes && open.pop() !== name) {
+      return { name: `</${name}>`, line: getLineInfo(source, token.start).line };
+    }
+  }
+  return undefined;
+}
+
+/** The tag's name that starts at `index`, dots and all; empty for a fragment's. */
+function tagName(source: string, tokens: readonly Token[], index: number): string {
+  const first = tokens[index];
+  if (first === undefined || first.type === tt.jsxTagEnd) return "";
+  let last = first;
+  for (let at = index + 1; ; at += 2) {
+    const next = tokens[at + 1];
+    if ((tokens[at]?.type !== tt.dot && tokens[at]?.type !== tt.colon) || next === undefined) break;
+    last = next;
+  }
+  return source.slice(first.start, last.end).replace(/\s+/g, "");
 }
 
 /**

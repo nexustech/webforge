@@ -1,0 +1,168 @@
+// What the check of a site's own component (C8, #2166) says to whoever puts its code right: the
+// words for each problem, and the problems with what the component says of itself.
+
+import { formatList, t } from "@webforge/i18n";
+import {
+  COMPONENT_CATEGORY_MAX,
+  COMPONENT_FIELDS_MAX,
+  COMPONENT_LABEL_MAX,
+  COMPONENT_SOURCE_MAX,
+  type ComponentPlace,
+  type ComponentProblem,
+  type ComponentProblemCode,
+  componentProblem,
+  FIELD_NAME_MAX,
+  fieldNameSchema,
+  isRecord,
+} from "@webforge/model";
+import {
+  DEFINED_FIELD_OPTIONS,
+  DEFINED_ITEM_OPTIONS,
+  definedDescriptorSchema,
+  REFUSED_FIELD_NAMES,
+} from "./defined-descriptor.js";
+
+const count = (many: number) => many.toLocaleString("en-GB");
+
+/** Another name for a field that can't be called `name`; undefined where that can't be used either. */
+function anotherName(name: string): string | undefined {
+  const other = `${name}Text`;
+  const taken = REFUSED_FIELD_NAMES.has(other) || /^look[A-Z0-9]/.test(other);
+  return taken || !fieldNameSchema.safeParse(other).success ? undefined : other;
+}
+
+/** The sentence for `problem`: what's wrong, then what to do. Its line and `details` go beside it. */
+export function problemWords({ code, field = "", name = "" }: ComponentProblem): string {
+  switch (code) {
+    case "too-long":
+      return t("componentCheck.too-long", { max: count(COMPONENT_SOURCE_MAX) });
+    case "label":
+      return t("componentCheck.label", { max: COMPONENT_LABEL_MAX });
+    case "category":
+      return t("componentCheck.category", { max: COMPONENT_CATEGORY_MAX });
+    case "too-many-fields":
+      return t("componentCheck.too-many-fields", { max: COMPONENT_FIELDS_MAX });
+    case "tags":
+    case "import":
+    case "no-such-name":
+    case "network":
+    case "address":
+    case "address-in-text":
+    case "handler":
+      return t(`componentCheck.${code}`, { name });
+    case "own-name": {
+      const other = anotherName(name);
+      return other === undefined
+        ? t("componentCheck.own-name", { name })
+        : t("componentCheck.own-name.such-as", { name, other });
+    }
+    case "field-name":
+      return t("componentCheck.field-name", { name, max: FIELD_NAME_MAX });
+    case "field-kind": {
+      const kinds = Object.keys(field.includes(".") ? DEFINED_ITEM_OPTIONS : DEFINED_FIELD_OPTIONS);
+      return t("componentCheck.field-kind", { field, kinds: formatList(kinds, { type: "or" }) });
+    }
+    case "field-option":
+      return t("componentCheck.field-option", { field, name });
+    case "choices":
+    case "no-default":
+    case "default-value":
+    case "placed-default":
+    case "stray-default":
+    case "item-id":
+      return t(`componentCheck.${code}`, { field });
+    default:
+      return t(`componentCheck.${code}`);
+  }
+}
+
+/** One of zod's issues, as far as it's read here. */
+type Issue = Readonly<{
+  code?: string;
+  path: readonly PropertyKey[];
+  params?: unknown;
+  keys?: readonly string[];
+  issues?: readonly Issue[];
+}>;
+
+/** The problem a schema of Webforge's own named with its issue. */
+const namedIn = ({ params }: Issue): ComponentProblemCode | undefined =>
+  isRecord(params) ? (params.problem as ComponentProblemCode | undefined) : undefined;
+
+/** The parts of a definition with a problem of their own for whatever is wrong with them. */
+const PARTS: Readonly<Record<string, ComponentProblemCode>> = {
+  label: "label",
+  place: "place",
+  category: "category",
+};
+
+/** Which field `path` is in, a list's item's as `prices.photo`, and what's after it. */
+function fieldAt(path: readonly string[]): { field?: string; rest: readonly string[] } {
+  const [part, name, inside, itemField, ...rest] = path;
+  if (name === undefined || (part !== "fields" && part !== "defaults")) return { rest: path };
+  // In a list's value, each item has its number first.
+  const inItem =
+    part === "fields" ? inside === "fields" || inside === "defaults" : /^\d+$/.test(inside ?? "");
+  return inItem && itemField !== undefined && !(part === "defaults" && itemField === "id")
+    ? { field: `${name}.${itemField}`, rest }
+    : { field: name, rest: path.slice(2) };
+}
+
+/** What `issue`, one of {@link definedDescriptorSchema}'s, is to whoever wrote the definition. */
+function problemsIn(issue: Issue): Omit<ComponentProblem, "line">[] {
+  const path = issue.path.map(String);
+  const { field, rest } = fieldAt(path);
+  const own = namedIn(issue);
+  const last = path.at(-1);
+  // A name is refused as its record's key: for being Webforge's own, or for how it's written.
+  if (issue.code === "invalid_key") {
+    const reserved = issue.issues?.some((each) => namedIn(each) === "own-name") === true;
+    const written = issue.issues?.some((each) => namedIn(each) === undefined) === true;
+    const code = reserved && !written ? "own-name" : "field-name";
+    return [{ code, ...(last === undefined ? {} : { name: last }) }];
+  }
+  if (own === "own-name") return [{ code: own, ...(last === undefined ? {} : { name: last }) }];
+  const part = path.length === 0 ? undefined : PARTS[path[0] ?? ""];
+  if (own === undefined && part !== undefined) return [{ code: part }];
+  if (field === undefined) return [{ code: own ?? "definition" }];
+  if (own !== undefined && own !== "field-option") return [{ code: own, field }];
+  if (path[0] === "defaults") return [{ code: "default-value", field }];
+  // The kind decides what else a field may have, so it's what zod reads first.
+  if (rest[0] === "kind") return [{ code: "field-kind", field }];
+  const names = issue.code === "unrecognized_keys" ? (issue.keys ?? []) : rest.slice(0, 1);
+  return names.length === 0
+    ? [{ code: "field-option", field, name: "kind" }]
+    : names.map((name) => ({ code: "field-option", field, name }));
+}
+
+/** The line of the innermost part of the definition that has `path` in it, from `places`. */
+function lineOf(path: readonly string[], places: ReadonlyMap<string, number>): number | undefined {
+  for (let length = path.length; length > 0; length -= 1) {
+    const line = places.get(path.slice(0, length).join("."));
+    if (line !== undefined) return line;
+  }
+  return undefined;
+}
+
+/**
+ * What a component says of itself, checked: its descriptor, or what's wrong with it, each with the
+ * line `places` has for that part. `defined` is what someone else's code gave, so it's `unknown`.
+ */
+export function readDefinition(
+  defined: unknown,
+  places: readonly ComponentPlace[] = [],
+):
+  | { readonly descriptor: ReturnType<typeof definedDescriptorSchema.parse> }
+  | { readonly problems: readonly ComponentProblem[] } {
+  const parsed = definedDescriptorSchema.safeParse(defined);
+  if (parsed.success) return { descriptor: parsed.data };
+  const lines = new Map(places.map(({ path, line }) => [path, line]));
+  return {
+    problems: parsed.error.issues.flatMap((issue) => {
+      const line = lineOf(issue.path.map(String), lines);
+      return problemsIn(issue as Issue).map(({ code, ...about }) =>
+        componentProblem(code, { ...about, ...(line === undefined ? {} : { line }) }),
+      );
+    }),
+  };
+}

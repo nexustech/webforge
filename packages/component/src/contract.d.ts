@@ -93,7 +93,14 @@
  *   (`data-wf-…`), does nothing, and a `data-wf-behaviour` this module didn't write stops the whole
  *   component from showing. A picture opens larger with `<Picture enlarge>`, slides move in a
  *   {@link Carousel} and panels are shown one at a time in {@link Tabs}. For the rest there's CSS:
- *   `hover:`, `group-hover:`, and `<details>` for what opens and closes.
+ *   `hover:`, `group-hover:`, and `<details>` for what opens and closes. `hover:` does nothing on a
+ *   touch screen, so never keep something to read or press for it alone.
+ * - **A tag or an attribute this doesn't name may be taken out,** and what it did goes with it. Two
+ *   that are: `<progress>`, so draw a bar with two boxes, one in the other; and `tabindex`, so use
+ *   `<details>` for what must work by tap and by keyboard. Nothing sends a form either.
+ * - **What's wider than the page can't be scrolled to,** so on a phone a visitor never sees the rest:
+ *   put a wide table in a box with `overflow-x-auto`. What reaches more than 40 pixels past the
+ *   component is cut, and in Safari anything past its edge is, so a shadow may not show there.
  * - **No class picks out the controls Webforge draws,** such as the button that stops a carousel. One
  *   that styles other tags than its own (`*:p-4`, `[&_button]:hidden`, `space-y-4`) is taken off a
  *   carousel, off tabs, and off whatever is round them. One that styles what comes after it
@@ -193,7 +200,7 @@ type Field =
       readonly kind: "list";
       /** What one item is called: "Price". */
       readonly itemLabel: string;
-      /** Each item's fields. None is called `id`, `type` or `props`. */
+      /** Each item's fields. None is called `id`, `type`, `props`, `constructor` or `prototype`. */
       readonly fields: Readonly<Record<string, ItemField>>;
       /** What a new item starts with: a value for each of its fields but a `media` or `link` one. */
       readonly defaults: Readonly<Record<string, string | boolean>>;
@@ -307,6 +314,73 @@ type Known<Fields, Of> = {
     : never;
 };
 
+type Capital =
+  | "A"
+  | "B"
+  | "C"
+  | "D"
+  | "E"
+  | "F"
+  | "G"
+  | "H"
+  | "I"
+  | "J"
+  | "K"
+  | "L"
+  | "M"
+  | "N"
+  | "O"
+  | "P"
+  | "Q"
+  | "R"
+  | "S"
+  | "T"
+  | "U"
+  | "V"
+  | "W"
+  | "X"
+  | "Y"
+  | "Z";
+
+/** The names a component's own field can't take, as Webforge uses them itself. */
+type RefusedName =
+  | "id"
+  | "layerName"
+  | "hidden"
+  | "editorHidden"
+  | "note"
+  | "examples"
+  | "advanced"
+  | "bindings"
+  | "contentWidth"
+  | "colors"
+  | "padding"
+  | "margin"
+  | "entrance"
+  | "entranceDelay"
+  | "backgroundImage"
+  | "overlay"
+  | "overlayColor"
+  | "variant"
+  | "key"
+  | "ref"
+  | "children"
+  | "puck"
+  | "editMode"
+  | "hover"
+  | "hoverSpeed"
+  | "hoverEasing"
+  | "constructor"
+  | "prototype"
+  | `look${Capital | number}${string}`;
+
+/** Refuses a field by its name, with why. */
+type NoneRefused<Fields> = {
+  readonly [Name in keyof Fields]: Name extends RefusedName
+    ? "This name is Webforge's own: choose another"
+    : unknown;
+};
+
 declare const component: unique symbol;
 
 /** What {@link defineCustomComponent} returns: only for a component's default export. */
@@ -326,9 +400,15 @@ export declare function defineCustomComponent<
   readonly category?: string;
   /**
    * What the person can change, by name. A name is a letter, then letters and digits, starting in
-   * lower case. Some are Webforge's own, such as `id`, `padding` and `hover`, and are refused.
+   * lower case, 40 at most. These are Webforge's own, and are refused: `id`, `note`, `hidden`,
+   * `layerName`, `editorHidden`, `examples`, `advanced`, `bindings`, `contentWidth`, `colors`,
+   * `padding`, `margin`, `entrance`, `entranceDelay`, `backgroundImage`, `overlay`, `overlayColor`,
+   * `variant`, `hover`, `hoverSpeed`, `hoverEasing`, `key`, `ref`, `children`, `puck`, `editMode`,
+   * `constructor`, `prototype`, and any that starts with `look` and a capital or a digit
+   * (`lookSize`). A list's items' own fields may have all of them but `id`, `type`, `props`,
+   * `constructor` and `prototype`.
    */
-  readonly fields: Fields & Known<Fields, Field>;
+  readonly fields: Fields & Known<Fields, Field> & NoneRefused<Fields>;
   /** What each field holds in a new one: every field has a default but a `media` or `link` one. */
   readonly defaults: Defaults<NoInfer<Fields>>;
   /**

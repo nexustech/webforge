@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import type { AppElectron } from "../app-parts.js";
 import { logFailure } from "../log.js";
+import { type ComponentCheck, createComponentCheck } from "./component-check.js";
 import {
   type ComponentDrawing,
   type ComponentDrawingDeps,
@@ -41,30 +42,37 @@ function readMemory(
 }
 
 /**
- * The drawing of a site's own components (`component-drawing.ts`) in Electron's hidden windows:
+ * The drawing of a site's own components (`component-drawing.ts`), and the check of one before it's
+ * added (`component-check.ts`), in Electron's hidden windows, one for each at most at a time:
  * all that `component-view-feature.ts` loads at the first draw, and main's start-up doesn't (#892).
  */
-export function drawingInViews(deps: DrawingInViewsDeps): ComponentDrawing {
+export function drawingInViews(deps: DrawingInViewsDeps): {
+  readonly drawing: ComponentDrawing;
+  readonly check: ComponentCheck;
+} {
   const { electron, reportCrash, pageScript, ...checks } = deps;
   const open = electronViews(electron, (error) =>
     logFailure("Webforge could not load the view that draws a site's own components", error),
   );
   let script: Promise<string> | undefined;
-  return createComponentDrawing({
-    ...checks,
-    makeView: () =>
-      createComponentView({
-        open,
-        script: () => {
-          // One that can't be read now may be for the next view.
-          script ??= readFile(pageScript, "utf8").catch((error: unknown) => {
-            script = undefined;
-            throw error;
-          });
-          return script;
-        },
-        memory: (processId) => readMemory(electron.app, processId),
-        onStartCrash: reportCrash,
-      }),
-  });
+  const makeView = () =>
+    createComponentView({
+      open,
+      script: () => {
+        // One that can't be read now may be for the next view.
+        script ??= readFile(pageScript, "utf8").catch((error: unknown) => {
+          script = undefined;
+          throw error;
+        });
+        return script;
+      },
+      memory: (processId) => readMemory(electron.app, processId),
+      onStartCrash: reportCrash,
+    });
+  const { compiler, mayStart } = checks;
+  return {
+    drawing: createComponentDrawing({ ...checks, makeView }),
+    // Never given the trust: passing is none.
+    check: createComponentCheck({ compiler, mayStart, makeView }),
+  };
 }

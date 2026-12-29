@@ -15,7 +15,10 @@ import * as jsxRuntime from "react/jsx-runtime";
 // By name: the build is for a sandboxed page, and the package's own choice would be Node's.
 import { renderToStaticMarkup } from "react-dom/server.browser";
 import {
+  type DrawAnswer,
+  type ReadAnswer,
   VIEW_ANSWER_MAX,
+  VIEW_ERROR_MAX,
   VIEW_LOADER,
   VIEW_PATHS,
   type ViewAnswer,
@@ -129,7 +132,39 @@ export function startView(scope: Window & typeof globalThis): void {
     return component;
   };
 
-  const draw = async ({ module, values }: ViewJob): Promise<ViewAnswer> => {
+  /** What an error `module`'s own code threw says, and the line it threw it on. */
+  const errorOf = (error: unknown, module: string) => {
+    try {
+      const { message, stack } = error as { message?: unknown; stack?: unknown };
+      const line = Number(new RegExp(`${module}\\.js:(\\d+)`).exec(String(stack))?.[1]);
+      return {
+        details: String(message ?? error).slice(0, VIEW_ERROR_MAX),
+        ...(line > 0 ? { line } : {}),
+      };
+    } catch {
+      // Something that can't even be read as an error.
+      return {};
+    }
+  };
+
+  /** Runs the component's code for what it says of itself, and draws nothing. */
+  const read = async ({ module }: ViewJob): Promise<ReadAnswer> => {
+    try {
+      const component = await load(module);
+      return component === undefined
+        ? { status: "unread", reason: "not-a-component" }
+        : { status: "read", descriptor: component.descriptor };
+    } catch (error) {
+      return arrived === undefined
+        ? { status: "unread", reason: "load" }
+        : { status: "unread", reason: "threw", ...errorOf(error, module) };
+    }
+  };
+
+  const draw = async (
+    module: string,
+    values: Readonly<Record<string, unknown>>,
+  ): Promise<DrawAnswer> => {
     let component: ReturnType<typeof readComponent>;
     try {
       component = await load(module);
@@ -148,8 +183,15 @@ export function startView(scope: Window & typeof globalThis): void {
 
   /** `answer` as it's posted, or why it can't be. */
   const written = (answer: ViewAnswer) => {
+    const isRead = answer.status === "read" || answer.status === "unread";
     const failed = (reason: "not-a-component" | "too-large") =>
-      encode(stringify({ status: "failed", reason } satisfies ViewAnswer));
+      encode(
+        stringify(
+          (isRead
+            ? { status: "unread", reason: reason === "too-large" ? reason : "not-json" }
+            : { status: "failed", reason }) satisfies ViewAnswer,
+        ),
+      );
     try {
       const body = encode(stringify(answer));
       return body.byteLength > VIEW_ANSWER_MAX ? failed("too-large") : body;
@@ -165,7 +207,7 @@ export function startView(scope: Window & typeof globalThis): void {
       const job = parse(await apply(readText, response, [])) as ViewJob;
       await ask(`${VIEW_PATHS.result}${job.id}`, {
         method: "POST",
-        body: written(await draw(job)),
+        body: written(await (job.values === undefined ? read(job) : draw(job.module, job.values))),
       });
     }
   };

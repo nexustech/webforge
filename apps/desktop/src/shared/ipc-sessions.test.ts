@@ -75,6 +75,7 @@ const SITE_CHANNELS = [
   "netlify:test-saved",
   "netlify:check-access",
   // One of its own components (6.23), trusted for this opening's site.
+  "components:check",
   "components:draw",
 ] as const;
 
