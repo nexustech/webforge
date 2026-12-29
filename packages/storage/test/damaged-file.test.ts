@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SiteFormatError } from "@webforge/model";
 import { testSite } from "@webforge/model/testing";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -19,7 +19,7 @@ const tempDir = tempDirFactory();
  * Each run writes, opens and reads a whole site file: a few seconds in all alone, but past
  * Vitest's 30 s while the full suite ran with coverage on a busy machine (#796).
  */
-const FUZZ_TIMEOUT_MS = 120_000;
+const FUZZ_TIMEOUT_MS = scaledTestTimeout(120_000);
 
 /** A site file with a site, a version and an image: something in every table a read touches. */
 function sampleFile(): Buffer {

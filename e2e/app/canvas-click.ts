@@ -1,7 +1,7 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { CANVAS } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
-import { timeForRun } from "./budget.js";
+import { LOOK_WAIT, TRY_WAIT, timeForRun } from "./budget.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { coveredAt, settled, stillForFrames, watchPress } from "./settled.js";
 import { sidePanels } from "./side-panels.js";
@@ -14,7 +14,7 @@ export async function sizeReadout(page: Page): Promise<string> {
   const label = await page
     .getByRole("toolbar", { name: "Canvas" })
     .getByRole("button", { name: /^Page size / })
-    .getAttribute("aria-label", { timeout: 250 })
+    .getAttribute("aria-label", { timeout: LOOK_WAIT })
     .catch(() => null);
   return /^Page size (.*): choose a device$/.exec(label ?? "")?.[1] ?? "";
 }
@@ -63,7 +63,7 @@ export async function settledFit(page: Page): Promise<string> {
           ? last[0]
           : `still changing: ${last.join(" | ")}`;
       },
-      { intervals: [250], message: "the canvas settled at Fit", timeout: timeForRun(10_000) },
+      { intervals: [250], message: "the canvas settled at Fit" },
     )
     .toMatch(/^fit, \d+ × \d+ @ \d+%, \{/);
   return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";
@@ -212,9 +212,9 @@ export async function editOnCanvas(field: Locator): Promise<void> {
     await left.hover({ position: { x: 20, y: 40 } });
     // Forced as the click is: Puck's wrapper takes the pointer for everything in it (#465).
     await field.hover({ force: true });
-    await expect(field).toHaveAttribute("contenteditable", "plaintext-only", { timeout: 5_000 });
+    await expect(field).toHaveAttribute("contenteditable", "plaintext-only", { timeout: TRY_WAIT });
     await clickOnCanvas(field);
-    await expect(field).toBeFocused({ timeout: 5_000 });
+    await expect(field).toBeFocused({ timeout: TRY_WAIT });
   }).toPass({ timeout: 45_000 });
 }
 

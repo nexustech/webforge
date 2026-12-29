@@ -69,12 +69,10 @@ async function expectOnly(
   await expect(section).toHaveCSS(property, after);
   const recorded = () => page.evaluate(() => (window as unknown as { wfSeen: string[] }).wfSeen);
   // The recording reaches it at the next frame it draws, which can be after the check above saw it
-  // (macOS CI). Within 5 s, or it fails with the values each frame showed, a repeat written once.
+  // (macOS CI). If it never does, this fails with the values each frame showed, a repeat written once.
   await expect
-    .poll(
-      async () =>
-        (await recorded()).filter((value, index, all) => value !== all[index - 1]).join(" > "),
-      { timeout: 5_000 },
+    .poll(async () =>
+      (await recorded()).filter((value, index, all) => value !== all[index - 1]).join(" > "),
     )
     .toMatch(new RegExp(`(^| > )${after}$`));
   const seen = await recorded();

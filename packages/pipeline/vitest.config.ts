@@ -3,9 +3,6 @@ import { SCALED_TIMEOUTS } from "../../vitest.load.js";
 
 export default defineProject({
   test: {
-    // Its tests compile the site CSS with Tailwind and render whole sites: CPU-bound work, slower
-    // when the run's other workers share the machine. Vitest's defaults (5 s, hooks 10 s), scaled to
-    // the run's workers (ADR 0014).
     ...SCALED_TIMEOUTS,
   },
 });

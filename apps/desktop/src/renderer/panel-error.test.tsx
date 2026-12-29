@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { testNode } from "@webforge/model/testing";
-import { createFakeEngine, scaledTestTimeout } from "@webforge/test-utils/renderer";
+import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
 import { starterSite } from "../shared/starter-site.js";
@@ -14,8 +14,6 @@ import { fakePreloadApi } from "./testing/preload.js";
 // A panel that fails to draw, in the whole window (#2870): its message goes by itself once another
 // element is chosen, or what's wrong is undone. Nothing in the app breaks a panel, so the Edit
 // panel is made to, for a heading that says so.
-
-vi.setConfig({ testTimeout: scaledTestTimeout(30_000) });
 
 const BREAKS = "breaks the panel";
 let session: EditorSession | undefined;

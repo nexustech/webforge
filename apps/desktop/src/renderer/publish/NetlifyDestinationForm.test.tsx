@@ -372,9 +372,7 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     // Before signing in, nothing is read, and nothing says so.
     expect(screen.queryByText("Getting your Netlify sites…")).toBeNull();
     await connect("nfp_token");
-    expect(
-      await screen.findByText("Getting your Netlify sites…", undefined, { timeout: 2000 }),
-    ).toBeTruthy();
+    expect(await screen.findByText("Getting your Netlify sites…")).toBeTruthy();
     expect(screen.queryByLabelText("Netlify site")).toBeNull();
 
     read.resolve({ status: "listed", sites: [SHOP] });

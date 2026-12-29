@@ -294,9 +294,7 @@ test("Publish's controls are 24 px or more, its first destination's cards whole 
 test("the phone preview's cue is 24 px or more (#1438)", async ({ app, page }) => {
   await chooseFromMenu(app, page, "File", "Preview on Phone…");
   const dialog = page.getByRole("dialog", { name: "Preview on your phone" });
-  await expect(dialog.getByRole("img", { name: "QR code of the preview's address" })).toBeVisible({
-    timeout: 15_000,
-  });
+  await expect(dialog.getByRole("img", { name: "QR code of the preview's address" })).toBeVisible();
   // The dialog's own Stop Phone Preview.
   const found = (await smallTargets(page)).map((small) => `dialog: ${small}`);
   // Its close button: Escape would first close the tooltip of Help, which has the focus.

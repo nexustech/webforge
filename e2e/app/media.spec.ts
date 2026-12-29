@@ -192,9 +192,7 @@ test("adds a photo in the Media panel, describes and crops it, and keeps it in t
   await alt.fill("Our shop front on a sunny morning");
   await alt.blur();
   await panel.getByRole("radio", { name: "Square" }).click();
-  await expect(saveStatus(page)).toHaveText("Saved", {
-    timeout: 10_000,
-  });
+  await expect(saveStatus(page)).toHaveText("Saved");
 
   // Delete offers Undo; the image comes back with its alt text.
   await panel.getByRole("button", { name: "Delete" }).click();
@@ -373,9 +371,7 @@ test.describe(() => {
     await alt.fill("Loaves in the window");
     await alt.blur();
     await expect(shown).toHaveAttribute("alt", "Loaves in the window");
-    await expect(saveStatus(page)).toHaveText("Saved", {
-      timeout: 10_000,
-    });
+    await expect(saveStatus(page)).toHaveText("Saved");
 
     const exported = join(folder, "exported");
     await stubFileDialogs(app, exported);
@@ -494,7 +490,7 @@ test.describe(() => {
     await replace.click();
     await expect(panel.getByText("800 × 600 px")).toBeVisible();
     // Only the file that took its place is in the site's file.
-    await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+    await expect(saveStatus(page)).toHaveText("Saved");
     const store = ProjectStore.open(sitePath, { readOnly: true });
     try {
       expect(store.hasBlob(sha256(new Uint8Array(readFileSync(sign))))).toBe(true);

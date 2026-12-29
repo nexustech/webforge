@@ -1,4 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
+import { OPEN_WAIT, TRY_WAIT } from "./budget.js";
 
 /**
  * Points at `target` until `shown` (its tooltip or hover card) is visible, as a person moves the
@@ -16,7 +18,7 @@ export async function hoverUntilShown(
   await expect(async () => {
     await off.hover({ position: { x: 20, y: 40 } });
     await target.hover();
-    await expect(shown).toBeVisible({ timeout: 5_000 });
+    await expect(shown).toBeVisible({ timeout: TRY_WAIT });
   }).toPass({ timeout: 45_000 });
 }
 
@@ -35,6 +37,8 @@ export async function moveOffUntilGone(
   await expect(async () => {
     aside = aside === 0 ? 20 : 0;
     await page.mouse.move(spot.x - aside, spot.y + aside);
-    await expect(shown).toHaveCount(0, { timeout: 500 });
-  }).toPass({ timeout: 15_000 });
+    await expect(shown).toHaveCount(0, {
+      timeout: shortLimit(500, "one move of several: the next one closes it"),
+    });
+  }).toPass({ timeout: OPEN_WAIT });
 }

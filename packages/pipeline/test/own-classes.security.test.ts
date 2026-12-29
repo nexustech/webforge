@@ -403,19 +403,20 @@ describe("a class in a component's drawing (#2163)", () => {
       (file) => /\.tsx?$/.test(file) && !/\.security\.test\.tsx?$/.test(file),
     );
     // Read as the Storybook's Tailwind does, which finds a class inside other text.
-    const read = (content: string, extension: string) =>
-      new Scanner({ sources: [] }).scanFiles([{ content, extension }]);
+    // All in one call: it shares its work between threads, so a call for each of 300 files waited
+    // for the computer's cores 300 times, 17 s in all on a busy one (#3008).
+    const read = (sources: { readonly content: string; readonly extension: string }[]) =>
+      new Scanner({ sources: [] }).scanFiles(sources);
     for (const spelled of [`data-[x=|"["]:p-4`, "<b>[a:1/theme(--zz,*)]</b>"]) {
-      const css = cssOf(read(`const a = '${spelled}';`, "tsx"));
+      const css = cssOf(read([{ content: `const a = '${spelled}';`, extension: "tsx" }]));
       expect(css.every(isClosed), spelled).toBe(false);
     }
-    const names = [
-      ...new Set(
-        files.flatMap((file) =>
-          read(readFileSync(join(folder, file), "utf8"), extname(file).slice(1)),
-        ),
-      ),
-    ].filter((word) => word.includes("["));
+    const names = read(
+      files.map((file) => ({
+        content: readFileSync(join(folder, file), "utf8"),
+        extension: extname(file).slice(1),
+      })),
+    ).filter((word) => word.includes("["));
     const css = cssOf(names);
 
     expect(css.filter(Boolean).length).toBeGreaterThan(100);

@@ -1,3 +1,4 @@
+import { scaledTestTimeout } from "@webforge/test-run";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { siteDocArbitrary } from "../test/arbitraries.js";
@@ -12,9 +13,6 @@ import {
   validateSiteChanges,
 } from "./site-documents.js";
 import { testSite } from "./testing.js";
-
-// Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
-// several times that on a busy machine, so the property tests set their own timeouts.
 
 // validateSiteChanges (R13a): a save checks only the documents it changes, yet accepts exactly what
 // checking the whole changed site would.
@@ -183,31 +181,35 @@ function changeArbitrary(of: SiteDoc): fc.Arbitrary<SiteDocumentChange> {
 
 describe("validateSiteChanges", () => {
   // 400 runs take 19 to 30 s alone on the shared Windows machine, and took 73.2 s in a full pnpm
-  // check:quick there (#2805, which looks for why): a timeout with room above that, so load can't
-  // fail it.
-  it("accepts exactly what checking the whole changed site accepts, with the same site", () => {
-    fc.assert(
-      fc.property(
-        siteDocArbitrary
-          .map((generated) => siteDocSchema.parse(generated))
-          .chain((parsed) =>
-            fc.tuple(fc.constant(parsed), fc.array(changeArbitrary(parsed), { maxLength: 4 })),
-          ),
-        ([parsed, changes]) => {
-          const whole = siteDocSchema.safeParse(applySiteChanges(parsed, changes));
-          const changed = validateSiteChanges(parsed, changes);
+  // check:quick there (#2805, which looks for why): a timeout of its own, with room above
+  // that.
+  it(
+    "accepts exactly what checking the whole changed site accepts, with the same site",
+    () => {
+      fc.assert(
+        fc.property(
+          siteDocArbitrary
+            .map((generated) => siteDocSchema.parse(generated))
+            .chain((parsed) =>
+              fc.tuple(fc.constant(parsed), fc.array(changeArbitrary(parsed), { maxLength: 4 })),
+            ),
+          ([parsed, changes]) => {
+            const whole = siteDocSchema.safeParse(applySiteChanges(parsed, changes));
+            const changed = validateSiteChanges(parsed, changes);
 
-          expect(changed.success).toBe(whole.success);
-          if (changed.success && whole.success) {
-            expect(changed.data).toEqual(whole.data);
-            // toEqual ignores key order; the pages' order is promised too.
-            expect(Object.keys(changed.data.pages)).toEqual(Object.keys(whole.data.pages));
-          }
-        },
-      ),
-      { numRuns: 400 },
-    );
-  }, 150_000);
+            expect(changed.success).toBe(whole.success);
+            if (changed.success && whole.success) {
+              expect(changed.data).toEqual(whole.data);
+              // toEqual ignores key order; the pages' order is promised too.
+              expect(Object.keys(changed.data.pages)).toEqual(Object.keys(whole.data.pages));
+            }
+          },
+        ),
+        { numRuns: 400 },
+      );
+    },
+    scaledTestTimeout(150_000),
+  );
 
   it("refuses a page nested too deep counted from the site, though not counted from the page", () => {
     const home = site.pages[site.homePageId];

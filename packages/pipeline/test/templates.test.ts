@@ -290,7 +290,6 @@ describe("every theme's stylesheet, minified (3.3)", () => {
 
       expect(normalised(minifiedCss(css))).toBe(normalised(css));
     },
-    30_000,
   );
 });
 

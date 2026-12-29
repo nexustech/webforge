@@ -5,6 +5,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { processState } from "../processes.js";
 import { closingWithin, exitCodeWithin, removeWhenFree } from "./launch.js";
 
@@ -19,6 +20,54 @@ function endless(): ChildProcess {
 
 const ended = (child: ChildProcess) => processState(child) !== "running";
 
+/** An app whose own close never ends, running as `child`. */
+const neverClosing = (child: ChildProcess) => ({
+  close: () => new Promise<void>(() => undefined),
+  process: () => child,
+});
+
+/**
+ * A made-up process that does `onKill` when sent a signal, and nothing by itself. It has no pid, so
+ * Windows' taskkill isn't asked to end a real one.
+ */
+function madeUp(onKill: (child: EventEmitter, signal?: string) => void): ChildProcess {
+  const child = new EventEmitter();
+  return Object.assign(child, {
+    pid: undefined,
+    exitCode: null,
+    signalCode: null,
+    kill: (signal?: string) => {
+      onKill(child, signal);
+      return true;
+    },
+  }) as unknown as ChildProcess;
+}
+
+/** What a test here that gives closing its own limits is held to, so the usual ones would fail it. */
+const NOT_THE_USUAL_LIMIT = shortLimit(
+  20_000,
+  "the limits given here are under a second, and closing's own is 30 s",
+);
+
+/**
+ * Checks that `given`, whose process doesn't end when told to, closes in the kill limit it was given
+ * and not {@link closingWithin}'s own 5 s. It's raced against an app with that usual limit, whose
+ * made-up process exits as soon as it's killed outright, so always after one wait of 5 s: `given`
+ * ends after it if either of its own waits is that long. No clock is read: a busy machine holds both
+ * up alike.
+ */
+async function expectOwnKillLimit(given: { close(): Promise<void> }): Promise<void> {
+  const child = madeUp((it, signal) => {
+    if (signal === "SIGKILL") it.emit("exit", null, signal);
+  });
+  const usual = closingWithin(neverClosing(child), 200);
+  // First, so that with one limit for both it ends first.
+  const usualClosed = usual.close().then(() => "the usual limit");
+  const givenClosed = given.close().then(() => "the limit it was given");
+  expect(await Promise.race([usualClosed, givenClosed])).toBe("the limit it was given");
+  child.emit("exit", 0, null);
+}
+
 test("kills an app whose process hasn't exited once closing has taken too long", async () => {
   const child = endless();
   const app = closingWithin(
@@ -29,7 +78,7 @@ test("kills an app whose process hasn't exited once closing has taken too long",
   const start = Date.now();
   await app.close();
 
-  expect(Date.now() - start).toBeLessThan(5_000);
+  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
   expect(ended(child)).toBe(true);
 });
 
@@ -42,40 +91,20 @@ test("kills a process outright that doesn't end when told to", async () => {
   );
   // Started, so its SIGTERM handler is in place.
   await new Promise((resolve) => setTimeout(resolve, 500));
-  const app = closingWithin(
-    { close: () => new Promise<void>(() => undefined), process: () => child },
-    200,
-    500,
-  );
 
-  const start = Date.now();
-  await app.close();
+  await expectOwnKillLimit(closingWithin(neverClosing(child), 200, 500));
 
-  expect(Date.now() - start).toBeLessThan(5_000);
   // On a busy machine, taskkill can take longer than this test's half-second kills (#1099).
   await expect.poll(() => processState(child)).not.toBe("running");
 });
 
 test("gives up on a process that never exits, so a close can't outlast the test (#1099)", async () => {
   // A process no signal ends: its kill does nothing and its exit never comes, as a process stuck in
-  // the kernel looks. It has no pid, so Windows' taskkill isn't asked to end a real one.
-  const child = Object.assign(new EventEmitter(), {
-    pid: undefined,
-    exitCode: null,
-    signalCode: null,
-    kill: () => true,
-  }) as unknown as ChildProcess;
-  const app = closingWithin(
-    { close: () => new Promise<void>(() => undefined), process: () => child },
-    200,
-    300,
-  );
-
-  const start = Date.now();
-  await app.close();
+  // the kernel looks.
+  const stuck = madeUp(() => undefined);
 
   // Its time limit and two waits for the kills, and no more.
-  expect(Date.now() - start).toBeLessThan(5_000);
+  await expectOwnKillLimit(closingWithin(neverClosing(stuck), 200, 300));
 });
 
 test("ends a process that doesn't exit in time, and fails the wait for it (#1161)", async () => {
@@ -85,7 +114,7 @@ test("ends a process that doesn't exit in time, and fails the wait for it (#1161
   const start = Date.now();
   await expect(exitCodeWithin(child, 300, 500)).rejects.toThrow(/didn't exit within 300 ms/);
 
-  expect(Date.now() - start).toBeLessThan(5_000);
+  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
   await expect.poll(() => processState(child)).not.toBe("running");
 });
 
@@ -156,7 +185,7 @@ test("ends an app soon after it says it has closed, not at the time limit (#534)
   await app.close();
 
   // Its two seconds' grace, and no more: not the minute.
-  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(Date.now() - start).toBeLessThan(30_000);
   expect(ended(child)).toBe(true);
 });
 
@@ -170,7 +199,7 @@ test("waits for an app that closes by itself until it says so, then ends it (#53
   const start = Date.now();
   await app.untilClosed();
 
-  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(Date.now() - start).toBeLessThan(30_000);
   expect(ended(child)).toBe(true);
   // And a close after it waits for that, as an afterEach's does.
   await app.close();

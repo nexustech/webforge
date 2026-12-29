@@ -15,7 +15,7 @@ const site = (version: string) =>
     ["assets/img/shop-640.webp", new Uint8Array([0x52, 0x49, 0x46, 0x46])],
   ]);
 
-describe("writeSiteZip", { timeout: 20_000 }, () => {
+describe("writeSiteZip", () => {
   const written = async (version: string) => {
     const destination = join(tempDir(), "my-site.zip");
     await writeSiteZip(site(version), destination);

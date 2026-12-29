@@ -51,6 +51,8 @@ While you type, a small toolbar offers:
 
 **Link…** and **Rewrite…** work on the words you select, so they're greyed out until you select some. With the caret in a link, **Link…** changes that link.
 
+If something else changes the text, such as _Undo_ at the top of the window or [Find and Replace](find-and-replace.md), the toolbar goes away. Click in the text to bring it back.
+
 Keys while typing:
 
 - **Shift+Enter** starts a new line.

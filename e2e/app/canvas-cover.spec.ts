@@ -80,8 +80,8 @@ test("never shows a site's page unstyled, as it's created or opened again", asyn
     throw new Error(`${said}\n${steps}`);
   };
 
-  // Held over a second (LOADING_DELAY_MS, #1745), the cover says why the canvas is empty (#1167). The site can take longer than
-  // Playwright's 5 s to open on a busy runner (Windows CI, PR 1331): the CSS is held 2 s from then,
+  // Held over a second (LOADING_DELAY_MS, #1745), the cover says why the canvas is empty (#1167). The site can take more than
+  // 5 s to open on a busy runner (Windows CI, PR 1331): the CSS is held 2 s from then,
   // so the cover still comes.
   await expect(page.locator(CANVAS_COVER))
     .toHaveText("Opening your site…", { timeout: CANVAS_START_TIMEOUT_MS })

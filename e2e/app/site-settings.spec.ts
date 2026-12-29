@@ -60,7 +60,7 @@ test.describe(() => {
     await expect(editor(page).undoSteps.first()).toHaveText(
       "Changed Site Settings: General and Contact & hours",
     );
-    await expect(status).toHaveText("Saved", { timeout: 10_000 });
+    await expect(status).toHaveText("Saved");
 
     // Closed before the file is read; the fixture's close after the test waits for this one.
     await app.close();

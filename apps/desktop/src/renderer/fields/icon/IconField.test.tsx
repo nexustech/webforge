@@ -88,9 +88,7 @@ describe("the icon field (F-ED-22)", () => {
     Object.defineProperty(label, "scrollWidth", { configurable: true, value: 180 });
     Object.defineProperty(label, "clientWidth", { configurable: true, value: 120 });
     await user.hover(change);
-    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(
-      "Change Icon (croissant)…",
-    );
+    expect((await screen.findByRole("tooltip")).textContent).toBe("Change Icon (croissant)…");
   });
 
   it("shows one tooltip while it's off, the name whole and then why, cut short or not (#2187)", async () => {
@@ -112,7 +110,7 @@ describe("the icon field (F-ED-22)", () => {
     Object.defineProperty(label, "scrollWidth", { configurable: true, value: 180 });
     Object.defineProperty(label, "clientWidth", { configurable: true, value: 120 });
     await user.hover(change);
-    const tip = await screen.findByRole("tooltip", {}, { timeout: 2000 });
+    const tip = await screen.findByRole("tooltip");
     expect(tip.textContent).toContain("Change Icon (croissant)…");
     expect(tip.textContent).toContain(
       "The layout is locked in Content mode: switch to Design mode to change it.",

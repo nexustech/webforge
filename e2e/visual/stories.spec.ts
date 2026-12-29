@@ -427,7 +427,7 @@ for (const build of BUILDS) {
         await expect(
           page.locator('[data-story-state="drawing"]'),
           `${story.title} › ${story.name} is still drawing: its panels never registered`,
-        ).toHaveCount(0, { timeout: 15_000 });
+        ).toHaveCount(0);
         expect(
           await playFailure(page),
           `${story.title} › ${story.name} failed its checks`,

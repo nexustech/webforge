@@ -1,3 +1,5 @@
+import { scaledTestTimeout } from "@webforge/test-run";
+import { shortLimit } from "@webforge/test-run/limits";
 import { describe, expect, it } from "vitest";
 import { type SiteSnapshot, siteSnapshotSchema } from "./site-snapshot.js";
 import { DEFAULT_THEME } from "./theme.js";
@@ -137,16 +139,20 @@ describe("siteSnapshotSchema", () => {
     expect(siteSnapshotSchema.safeParse(site({ language: "English" })).success).toBe(false);
   });
 
-  it("checks for unsafe keys without walking image bytes (#138)", () => {
-    // A 20 MB photo: walking its indices one by one would take seconds and gigabytes, past the
-    // test's timeout, which fails it; nothing reads a clock (#1052).
-    const photo = {
-      id: "big",
-      name: "photo",
-      mimeType: "image/jpeg" as const,
-      data: new Uint8Array(20 * 1024 * 1024),
-    };
+  // A 20 MB photo: walking its indices one by one takes 17 s and gigabytes, past this test's own
+  // limit, which fails it; nothing reads a clock (#1052).
+  it(
+    "checks for unsafe keys without walking image bytes (#138)",
+    () => {
+      const photo = {
+        id: "big",
+        name: "photo",
+        mimeType: "image/jpeg" as const,
+        data: new Uint8Array(20 * 1024 * 1024),
+      };
 
-    expect(siteSnapshotSchema.safeParse(site({ media: [photo] })).success).toBe(true);
-  });
+      expect(siteSnapshotSchema.safeParse(site({ media: [photo] })).success).toBe(true);
+    },
+    scaledTestTimeout(shortLimit(5_000, "a speed check: it takes a few milliseconds")),
+  );
 });

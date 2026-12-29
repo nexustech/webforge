@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   claim,
@@ -254,81 +254,60 @@ describe("machine-busy.ts, run", () => {
   });
 
   // machine-busy itself, in a process of its own: it lists the machine's processes, which takes
-  // PowerShell on Windows seconds, more under another worktree's heavy run (ADR 0014).
-  const SPAWNED = scaledTestTimeout(30_000);
+  // PowerShell on Windows seconds, more under another worktree's heavy run.
 
-  it(
-    "exits 2 when every port of the lock's is taken by something else",
-    async () => {
-      const port = await freePort();
-      await server(port, "SSH-2.0-OpenSSH_9.6\r\n");
-      const { code, stderr } = await runNode([SCRIPT], { env: claimingEnv(port) });
-      expect(code).toBe(2);
-      expect(stderr).toContain(`Port ${port} is taken by something else`);
-      expect(stderr).toContain("WEBFORGE_HEAVY_RUN_PORT");
-    },
-    SPAWNED,
-  );
+  it("exits 2 when every port of the lock's is taken by something else", async () => {
+    const port = await freePort();
+    await server(port, "SSH-2.0-OpenSSH_9.6\r\n");
+    const { code, stderr } = await runNode([SCRIPT], { env: claimingEnv(port) });
+    expect(code).toBe(2);
+    expect(stderr).toContain(`Port ${port} is taken by something else`);
+    expect(stderr).toContain("WEBFORGE_HEAVY_RUN_PORT");
+  });
 
-  it(
-    "never stays busy on a port that accepts connections but never answers, with no run going",
-    async () => {
-      const port = await freePort();
-      await server(port, undefined);
-      // The tests' environment turns the scan off: no run is going. Its only port is unusable.
-      const { code, stderr } = await runNode([SCRIPT], { env: claimingEnv(port) });
-      expect(code).toBe(2);
-      expect(stderr).toContain(
-        `Port ${port} is taken by something else (it accepts connections but never answers, ` +
-          "and no heavy run is going).",
-      );
-    },
-    SPAWNED,
-  );
+  it("never stays busy on a port that accepts connections but never answers, with no run going", async () => {
+    const port = await freePort();
+    await server(port, undefined);
+    // The tests' environment turns the scan off: no run is going. Its only port is unusable.
+    const { code, stderr } = await runNode([SCRIPT], { env: claimingEnv(port) });
+    expect(code).toBe(2);
+    expect(stderr).toContain(
+      `Port ${port} is taken by something else (it accepts connections but never answers, ` +
+        "and no heavy run is going).",
+    );
+  });
 
-  it(
-    "is busy, exit 1, while the machine is claimed, naming the claim",
-    async () => {
-      const port = await freePort();
-      const result = await claim({ run: "bench", worktree: "/x/stream-z", pid: 9 }, [port]);
-      if (result.kind !== "claimed") throw new Error(result.kind);
-      locks.push(result.lock);
-      const { code, stdout } = await runNode([SCRIPT], { env: claimingEnv(port) });
-      expect(code).toBe(1);
-      expect(stdout).toMatch(/^ {2}bench in stream-z \(since \d\d:\d\d, claimed\)$/m);
-    },
-    SPAWNED,
-  );
+  it("is busy, exit 1, while the machine is claimed, naming the claim", async () => {
+    const port = await freePort();
+    const result = await claim({ run: "bench", worktree: "/x/stream-z", pid: 9 }, [port]);
+    if (result.kind !== "claimed") throw new Error(result.kind);
+    locks.push(result.lock);
+    const { code, stdout } = await runNode([SCRIPT], { env: claimingEnv(port) });
+    expect(code).toBe(1);
+    expect(stdout).toMatch(/^ {2}bench in stream-z \(since \d\d:\d\d, claimed\)$/m);
+  });
 
-  it(
-    "is busy, exit 1, while a run waits, naming its process",
-    async () => {
-      const [port = 0, place = 0] = await freePorts(2);
-      const queue = joinQueue(
-        { run: "e2e", worktree: "stream-z", pid: 9, since: new Date() },
-        { ports: [place] },
-      );
-      onTestFinished(() => queue.leave());
-      await queue.ahead();
-      const env = claimingEnv(port, { WEBFORGE_HEAVY_RUN_PLACES: String(place) });
-      const { code, stdout } = await runNode([SCRIPT], { env });
-      expect(code).toBe(1);
-      expect(stdout).toMatch(/^ {2}1\. e2e in stream-z \(since \d\d:\d\d, process 9\)$/m);
-    },
-    SPAWNED,
-  );
+  it("is busy, exit 1, while a run waits, naming its process", async () => {
+    const [port = 0, place = 0] = await freePorts(2);
+    const queue = joinQueue(
+      { run: "e2e", worktree: "stream-z", pid: 9, since: new Date() },
+      { ports: [place] },
+    );
+    onTestFinished(() => queue.leave());
+    await queue.ahead();
+    const env = claimingEnv(port, { WEBFORGE_HEAVY_RUN_PLACES: String(place) });
+    const { code, stdout } = await runNode([SCRIPT], { env });
+    expect(code).toBe(1);
+    expect(stdout).toMatch(/^ {2}1\. e2e in stream-z \(since \d\d:\d\d, process 9\)$/m);
+  });
 
-  it(
-    "runs a command holding the machine with --claim, passing its exit code on",
-    async () => {
-      const port = await freePort();
-      const out = join(tempDir(), "probe.json");
-      const env = claimingEnv(port, { PROBE_OUT: out, PROBE_EXIT: "4" });
-      const command = [process.execPath, PROBE_PNPM, "a b", "--update"];
-      const { code } = await runNode([SCRIPT, "--claim", "--", ...command], { env });
-      expect(code).toBe(4);
-      expect(readProbe(out)).toEqual({ argv: ["a b", "--update"], heavyRun: "1", portHeld: true });
-    },
-    SPAWNED,
-  );
+  it("runs a command holding the machine with --claim, passing its exit code on", async () => {
+    const port = await freePort();
+    const out = join(tempDir(), "probe.json");
+    const env = claimingEnv(port, { PROBE_OUT: out, PROBE_EXIT: "4" });
+    const command = [process.execPath, PROBE_PNPM, "a b", "--update"];
+    const { code } = await runNode([SCRIPT, "--claim", "--", ...command], { env });
+    expect(code).toBe(4);
+    expect(readProbe(out)).toEqual({ argv: ["a b", "--update"], heavyRun: "1", portHeld: true });
+  });
 });

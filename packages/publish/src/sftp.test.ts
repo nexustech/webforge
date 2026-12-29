@@ -81,7 +81,7 @@ describePublisherContract<SftpDestination>("sftpPublisher", () => ({
 
 // Each test talks to a real SSH server over the network stack, several publishes in some: more
 // than a unit test's time, on a loaded CI runner especially.
-describe("sftpPublisher (0.3)", { timeout: 30_000 }, () => {
+describe("sftpPublisher (0.3)", () => {
   it("shows the host key to trust, without signing in", async () => {
     await expect(readSftpHostKey("127.0.0.1", server.port)).resolves.toBe(
       hostKeyFingerprint(server.hostPublicKey),
@@ -134,7 +134,7 @@ describe("sftpPublisher (0.3)", { timeout: 30_000 }, () => {
   });
 });
 
-describe("signing in to SFTP with a private key (4.3)", { timeout: 30_000 }, () => {
+describe("signing in to SFTP with a private key (4.3)", () => {
   // A key the tests make, with a passphrase, as a host's control panel would have the person make.
   const key = readableKeyPair({ passphrase: "test-only-passphrase" });
   const other = readableKeyPair();

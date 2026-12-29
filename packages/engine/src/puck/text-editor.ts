@@ -5,7 +5,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { DisabledReasonText } from "@webforge/i18n";
 import type { TextMarkRole } from "@webforge/model";
 import { MarkdownPaste } from "./markdown-paste.js";
-import { parseRichText } from "./parse-rich-text.js";
+import { StoredText } from "./parse-rich-text.js";
 import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { createTextKeys, type PickLink, pickLinkInto } from "./text-keys.js";
 import { markRoles, type TextMarkName, ThemeColor, ThemeHighlight } from "./text-marks.js";
@@ -131,8 +131,10 @@ export function createTextEditor({
 
   const editor = new Editor({
     element,
+    content: text,
     extensions: [
       PuckRichText.configure(RICH_TEXT_OPTIONS),
+      StoredText,
       ThemeHighlight,
       ThemeColor,
       MarkdownPaste,
@@ -161,14 +163,6 @@ export function createTextEditor({
       tell();
     },
   });
-
-  /** Puts the site's text in, which isn't a change of the person's. */
-  function show(html: string) {
-    const { content } = parseRichText(html, editor.schema);
-    editor.commands.setContent(content, { emitUpdate: false });
-  }
-  show(text);
-  editor.commands.setTextSelection(0);
 
   function htmlOf(doc: Node): string {
     if (written?.doc !== doc) {
@@ -221,7 +215,8 @@ export function createTextEditor({
       if (next === known) return;
       known = next;
       const { from, to } = editor.state.selection;
-      show(next);
+      // The site's text, which isn't a change of the person's.
+      editor.commands.setContent(next, { emitUpdate: false });
       // The caret where it was, or at the end of a shorter text.
       editor.commands.setTextSelection({ from, to });
     },

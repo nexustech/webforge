@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { copyWforgeFixture } from "@webforge/test-utils";
+import { LOOK_WAIT } from "./budget.js";
 import { editor } from "./editor.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -34,12 +35,14 @@ test("keeps a site from an older Webforge as it was at its first change, and sav
 }) => {
   // Opened, not changed: nothing kept, nothing offered.
   const toasts = page.locator("[data-sonner-toast]");
-  await expect(toasts.filter({ hasText: "kept a copy" })).toHaveCount(0);
+  await expect(toasts.filter({ hasText: "kept a copy" })).toHaveCount(0, {
+    timeout: LOOK_WAIT,
+  });
 
   // A change: a section added, which autosave saves.
   await editor(page).left.getByRole("button", { name: "Hero", exact: true }).click();
   const kept = toasts.filter({ hasText: /kept a copy of this site as it was/ });
-  await expect(kept).toBeVisible({ timeout: 15_000 });
+  await expect(kept).toBeVisible();
 
   // Saved out, byte for byte: the site as the older version wrote it.
   const saved = join(folder, "For the older version.wforge");

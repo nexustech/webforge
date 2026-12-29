@@ -712,7 +712,7 @@ Sites › Rosa's Bakery.wforge`;
   it("keeps a long site's name on one line, whole with its place on pointing at it (#1767, #1731)", async () => {
     const { name } = await longCard();
     await userEvent.setup().hover(name);
-    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(WHOLE);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(WHOLE);
   });
 
   it("shows the card's tooltip on the keyboard's focus too, which reaches the card (#1731)", async () => {
@@ -720,7 +720,7 @@ Sites › Rosa's Bakery.wforge`;
     const user = userEvent.setup();
     for (let stops = 0; stops < 20 && document.activeElement !== card; stops++) await user.tab();
     expect(document.activeElement).toBe(card);
-    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(WHOLE);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(WHOLE);
   });
 
   it("tries the app's example, named after it, without New Site's dialog (2.14b, PG-3)", async () => {

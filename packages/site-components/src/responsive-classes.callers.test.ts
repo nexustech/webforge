@@ -1,4 +1,5 @@
 import { type NodeDoc, sameJson } from "@webforge/model";
+import { scaledTestTimeout } from "@webforge/test-run";
 import { describe, expect, it, vi } from "vitest";
 import * as appearance from "./appearance.js";
 import { siteLibrary } from "./catalogue/index.js";
@@ -169,76 +170,78 @@ type Drawn =
 const KNOWN: Readonly<Record<string, { readonly issue: string; readonly builders: Drawn }>> = {};
 
 describe("the classes of a value set per device (#2196)", () => {
-  it("are given for every device, by every value of every responsive field that builds them mobile first", () => {
-    let shared = 0;
-    const listed = responsiveFields.flatMap(({ type, name, field }) => {
-      if (SHARED.has(field)) {
-        shared += 1;
-        return [];
-      }
-      const values = valuesOf(field);
-      if (values === null) {
-        // A field of free values can't be gone through: it needs another way to be checked.
-        expect(field.kind, `${type}'s ${name} has values the test can't list`).toBe("box");
-        return [];
-      }
-      return [{ type, name, values }];
-    });
-    // With the defaults first; then, for a field another one turns on (an Image's height, which
-    // only a shape draws), with each value of each field of its element found drawing per device.
-    const drawn = listed.filter(
-      ({ type, name, values }) => buildersOf(type, name, values, {}).length > 0,
-    );
-    const settings = (type: string, name: string) => [
-      {},
-      ...drawn
-        .filter((each) => each.type === type && each.name !== name)
-        .flatMap((each) => each.values.map((value) => ({ [each.name]: value }))),
-    ];
-    const unknown: string[] = [];
-    const mobileFirst: string[] = [];
-    const ranges: string[] = [];
-    const empty: string[] = [];
-    for (const { type, name, values } of listed) {
-      const found = settings(type, name)
-        .map((around) => ({ around, builders: buildersOf(type, name, values, around) }))
-        .find(({ builders }) => builders.length > 0);
-      if (found === undefined) {
-        unknown.push(`can't tell how ${type}'s ${name} draws per device`);
-        continue;
-      }
-      if (!found.builders.includes("mobileFirstClasses")) {
-        ranges.push(`${type}.${name}`);
-        continue;
-      }
-      mobileFirst.push(`${type}.${name}`);
-      const { around } = found;
-      for (const value of values) {
-        const other = values.find((each) => each !== value) ?? value;
-        // Only the calls the field's value set per device adds: another field's are its own.
-        const once = callsTo("mobileFirstClasses", callsOf(type, { ...around, [name]: value }));
-        const set = callsOf(type, { ...around, [name]: perDevice(value, other) });
-        const added = callsTo("mobileFirstClasses", set).filter(
-          (devices) => !once.some((each) => sameJson(each, devices)),
-        );
-        for (const devices of added) {
-          // A call that sets nothing on any device (a margin's sides across) keeps nothing.
-          if (devices.every(({ classes }) => classes.length === 0)) continue;
-          for (const { device, classes } of devices) {
-            if (classes.length === 0) {
-              empty.push(
-                `${type}'s ${name} = ${JSON.stringify(value)} gives ${device} no classes (${shown(devices)})`,
-              );
+  it(
+    "are given for every device, by every value of every responsive field that builds them mobile first",
+    () => {
+      let shared = 0;
+      const listed = responsiveFields.flatMap(({ type, name, field }) => {
+        if (SHARED.has(field)) {
+          shared += 1;
+          return [];
+        }
+        const values = valuesOf(field);
+        if (values === null) {
+          // A field of free values can't be gone through: it needs another way to be checked.
+          expect(field.kind, `${type}'s ${name} has values the test can't list`).toBe("box");
+          return [];
+        }
+        return [{ type, name, values }];
+      });
+      // With the defaults first; then, for a field another one turns on (an Image's height, which
+      // only a shape draws), with each value of each field of its element found drawing per device.
+      const drawn = listed.filter(
+        ({ type, name, values }) => buildersOf(type, name, values, {}).length > 0,
+      );
+      const settings = (type: string, name: string) => [
+        {},
+        ...drawn
+          .filter((each) => each.type === type && each.name !== name)
+          .flatMap((each) => each.values.map((value) => ({ [each.name]: value }))),
+      ];
+      const unknown: string[] = [];
+      const mobileFirst: string[] = [];
+      const ranges: string[] = [];
+      const empty: string[] = [];
+      for (const { type, name, values } of listed) {
+        const found = settings(type, name)
+          .map((around) => ({ around, builders: buildersOf(type, name, values, around) }))
+          .find(({ builders }) => builders.length > 0);
+        if (found === undefined) {
+          unknown.push(`can't tell how ${type}'s ${name} draws per device`);
+          continue;
+        }
+        if (!found.builders.includes("mobileFirstClasses")) {
+          ranges.push(`${type}.${name}`);
+          continue;
+        }
+        mobileFirst.push(`${type}.${name}`);
+        const { around } = found;
+        for (const value of values) {
+          const other = values.find((each) => each !== value) ?? value;
+          // Only the calls the field's value set per device adds: another field's are its own.
+          const once = callsTo("mobileFirstClasses", callsOf(type, { ...around, [name]: value }));
+          const set = callsOf(type, { ...around, [name]: perDevice(value, other) });
+          const added = callsTo("mobileFirstClasses", set).filter(
+            (devices) => !once.some((each) => sameJson(each, devices)),
+          );
+          for (const devices of added) {
+            // A call that sets nothing on any device (a margin's sides across) keeps nothing.
+            if (devices.every(({ classes }) => classes.length === 0)) continue;
+            for (const { device, classes } of devices) {
+              if (classes.length === 0) {
+                empty.push(
+                  `${type}'s ${name} = ${JSON.stringify(value)} gives ${device} no classes (${shown(devices)})`,
+                );
+              }
             }
           }
         }
       }
-    }
-    expect(unknown).toEqual([]);
-    expect(empty).toEqual([]);
-    // How the fields draw: one that changes its way, or stops being found, shows here. The shared
-    // fields are checked at their sets, below.
-    expect({ mobileFirst, ranges, shared: shared > 0 }).toMatchInlineSnapshot(`
+      expect(unknown).toEqual([]);
+      expect(empty).toEqual([]);
+      // How the fields draw: one that changes its way, or stops being found, shows here. The shared
+      // fields are checked at their sets, below.
+      expect({ mobileFirst, ranges, shared: shared > 0 }).toMatchInlineSnapshot(`
       {
         "mobileFirst": [
           "Section.gap",
@@ -257,57 +260,63 @@ describe("the classes of a value set per device (#2196)", () => {
         "shared": true,
       }
     `);
-  }, 120_000);
+    },
+    scaledTestTimeout(120_000),
+  );
 
-  it("are drawn a range of devices at a time for every field of the sets components share", () => {
-    const wrong: string[] = [];
-    for (const [set, fields] of Object.entries(SHARED_SETS)) {
-      for (const [name, field] of Object.entries(fields)) {
-        if (field.responsive !== true) continue;
-        const values = valuesOf(field);
-        if (values === null) {
-          // A field of free values can't be gone through: it needs another way to be checked.
-          expect(field.kind, `${set}'s ${name} has values the test can't list`).toBe("box");
-          continue;
-        }
-        // An element that has the field: the set's very object, as the library has it.
-        const holder = Object.entries(siteLibrary.components).find(
-          ([, component]) => component.fields[name] === field,
-        );
-        if (holder === undefined) continue;
-        const [type, component] = holder;
-        // Its gates set (a handful of values each): the first setting it draws under.
-        const settings = (GATES[name] ?? []).reduce<Record<string, unknown>[]>(
-          (sofar, gate) => {
-            const gateField = component.fields[gate];
-            const gateValues = gateField === undefined ? null : valuesOf(gateField);
-            return sofar.flatMap((each) =>
-              (gateValues ?? []).map((value) => ({ ...each, [gate]: value })),
-            );
-          },
-          [{}],
-        );
-        const builders =
-          settings
-            .map((around) => buildersOf(type, name, values, around))
-            .find((each) => each.length > 0) ?? [];
-        const drawsByRanges = builders.length === 1 && builders[0] === "rangeClasses";
-        const known = KNOWN[`${set}.${name}`];
-        const drawn: Drawn =
-          builders.length === 2
-            ? "mobileFirstClasses and rangeClasses"
-            : (builders[0] ?? "neither");
-        if (known !== undefined) {
-          if (drawn !== known.builders) {
-            wrong.push(
-              `${set}'s ${name} draws by ${drawn} now, not ${known.builders}: change or take out ${known.issue}'s entry`,
-            );
+  it(
+    "are drawn a range of devices at a time for every field of the sets components share",
+    () => {
+      const wrong: string[] = [];
+      for (const [set, fields] of Object.entries(SHARED_SETS)) {
+        for (const [name, field] of Object.entries(fields)) {
+          if (field.responsive !== true) continue;
+          const values = valuesOf(field);
+          if (values === null) {
+            // A field of free values can't be gone through: it needs another way to be checked.
+            expect(field.kind, `${set}'s ${name} has values the test can't list`).toBe("box");
+            continue;
           }
-        } else if (!drawsByRanges) {
-          wrong.push(`${set}'s ${name} (on a ${type}) draws per device by ${drawn}`);
+          // An element that has the field: the set's very object, as the library has it.
+          const holder = Object.entries(siteLibrary.components).find(
+            ([, component]) => component.fields[name] === field,
+          );
+          if (holder === undefined) continue;
+          const [type, component] = holder;
+          // Its gates set (a handful of values each): the first setting it draws under.
+          const settings = (GATES[name] ?? []).reduce<Record<string, unknown>[]>(
+            (sofar, gate) => {
+              const gateField = component.fields[gate];
+              const gateValues = gateField === undefined ? null : valuesOf(gateField);
+              return sofar.flatMap((each) =>
+                (gateValues ?? []).map((value) => ({ ...each, [gate]: value })),
+              );
+            },
+            [{}],
+          );
+          const builders =
+            settings
+              .map((around) => buildersOf(type, name, values, around))
+              .find((each) => each.length > 0) ?? [];
+          const drawsByRanges = builders.length === 1 && builders[0] === "rangeClasses";
+          const known = KNOWN[`${set}.${name}`];
+          const drawn: Drawn =
+            builders.length === 2
+              ? "mobileFirstClasses and rangeClasses"
+              : (builders[0] ?? "neither");
+          if (known !== undefined) {
+            if (drawn !== known.builders) {
+              wrong.push(
+                `${set}'s ${name} draws by ${drawn} now, not ${known.builders}: change or take out ${known.issue}'s entry`,
+              );
+            }
+          } else if (!drawsByRanges) {
+            wrong.push(`${set}'s ${name} (on a ${type}) draws per device by ${drawn}`);
+          }
         }
       }
-    }
-    expect(wrong).toEqual([]);
-  }, 120_000);
+      expect(wrong).toEqual([]);
+    },
+    scaledTestTimeout(120_000),
+  );
 });

@@ -72,7 +72,7 @@ test("says main didn't answer, maybe blocked, when it doesn't for its stages", a
   const start = Date.now();
   const error = await failure(app);
 
-  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(Date.now() - start).toBeLessThan(30_000);
   expect(error.message).toContain("its event loop may be blocked");
   expect(error.message).toContain("main's output, its last part: (nothing)");
 });

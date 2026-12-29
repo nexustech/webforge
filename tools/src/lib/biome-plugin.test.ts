@@ -64,7 +64,7 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
       "src/.storybook/preview.ts",
       "src/a.ts",
     ]);
-  }, 60_000);
+  });
 
   it("counts the same through a symlink to the checkout, as macOS's temp folder is (#2308)", () => {
     const root = checkout({ "src/a.ts": FAKE, "lib/c.ts": FAKE });
@@ -82,7 +82,7 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
     );
 
     expect(reports.map(({ path }) => path)).toEqual(["src/a.ts"]);
-  }, 60_000);
+  });
 
   it("refuses a scratch folder outside the checkout, rather than letting Biome panic (#2308)", () => {
     const root = checkout({ "src/a.ts": FAKE });
@@ -106,14 +106,14 @@ describe("the refactoring guards, as biome.json runs them (#2276)", () => {
     );
 
     expect(reports.map(({ path }) => path)).toEqual(["src/a.ts"]);
-  }, 60_000);
+  });
 
   it("throws on a run that read nothing or a target that isn't there, never reading it as 0", () => {
     const root = checkout({ "src/a.ts": FAKE });
     expect(() => pluginDiagnostics(["no-such-folder"], root)).toThrow(/internalError/);
     const empty = checkout({});
     expect(() => pluginDiagnostics(["."], join(empty, "scratch"))).toThrow(/read no file/);
-  }, 60_000);
+  });
 
   it("throws on a plugin's runtime error, or a report with no file, rather than counting it", () => {
     const report = (diagnostic: object) => ({

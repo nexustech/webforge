@@ -167,7 +167,7 @@ test("an AI app paired in AI apps… changes the site, as undo steps named after
   // one, 5 s later (INDICATOR_EVERY_MS), with room for a slow runner.
   await expect(
     page.getByRole("button", { name: "Connected AI apps: Test client. Open AI apps." }),
-  ).toBeVisible({ timeout: 10_000 });
+  ).toBeVisible();
 
   // Its change undoes as any other.
   await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
@@ -217,7 +217,7 @@ test("a program at the server's address, with no app's own, is served as Unliste
     await expect(step("AI (Unlisted AI app): Added Hero")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Connected AI apps: Unlisted AI app. Open AI apps." }),
-    ).toBeVisible({ timeout: 10_000 });
+    ).toBeVisible();
   } finally {
     await client.close();
   }

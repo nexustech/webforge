@@ -123,5 +123,5 @@ describe("pnpm icons-check", () => {
   it("passes this repository, where old names are the icons they were renamed to", async () => {
     // HistoryIcon is drawn by Undo History's area, and the table calls it rotate-ccw-clock.
     expect(await runCheck(join(import.meta.dirname, "../.."))).toBe(0);
-  }, 30_000);
+  });
 });

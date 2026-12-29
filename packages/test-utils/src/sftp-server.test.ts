@@ -27,7 +27,7 @@ beforeAll(async () => {
   sftp = await new Promise<SFTPWrapper>((resolve, reject) => {
     client.sftp((error, wrapper) => (error ? reject(error) : resolve(wrapper)));
   });
-}, 30_000);
+});
 
 afterAll(async () => {
   client.end();

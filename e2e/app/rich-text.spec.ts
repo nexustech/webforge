@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
+import { TRY_WAIT } from "./budget.js";
 import { selectSection } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor as editorOf } from "./editor.js";
@@ -222,14 +223,14 @@ test("links text and removes links in Content mode, which keeps text and links e
   // `aria-disabled`, so a test's click inside one waits for it to be enabled (1.26 removes that).
   // The dialog hands the focus back and Tiptap restores the selection a frame later; keys pressed
   // before that can lose the caret's move. Move it again until Remove link, which shows while the
-  // caret is in the link, can be clicked. A click can remove the link and still outlast its second
+  // caret is in the link, can be clicked. A click can remove the link and still outlast its wait
   // on a slow runner (#2065): the next try then finds the link gone, and stops.
   await expect(editor()).toBeFocused();
   await expect(async () => {
     if ((await link.count()) === 0) return;
     await placeCaret(editor(), "start");
     await page.keyboard.press("ArrowRight");
-    await toolbar.getByRole("button", { name: "Remove link" }).click({ timeout: 1_000 });
+    await toolbar.getByRole("button", { name: "Remove link" }).click({ timeout: TRY_WAIT });
   }).toPass();
   await expect(link).toHaveCount(0);
   await leaveText();

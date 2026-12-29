@@ -1,11 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-  createFakeEngine,
-  type FakeEngine,
-  scaledTestTimeout,
-} from "@webforge/test-utils/renderer";
+import { createFakeEngine, type FakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { AiApi, AiRequest } from "../shared/ipc/ai.js";
 import { applyPreferencesChange, DEFAULT_PREFERENCES } from "../shared/ipc/prefs.js";
@@ -33,10 +29,6 @@ vi.mock(import("./shell/CanvasToolbar.js"), async (original) => {
     },
   };
 });
-
-// Each test renders the whole window (title bar, panels, Radix menus); on a busy machine that can
-// take longer than Vitest's default 5 s.
-vi.setConfig({ testTimeout: scaledTestTimeout(20_000) });
 
 // A wide window: below 1100 px a first open starts with the left column as its strip (#1166).
 beforeEach(() => {
