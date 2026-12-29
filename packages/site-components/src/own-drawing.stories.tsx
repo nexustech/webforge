@@ -37,3 +37,14 @@ export const EmptyPictures: Story = {
     </div>`,
   },
 };
+
+/** A component's own `<button>` does nothing, so the canvas shows it greyed (#2164). */
+export const ButtonsThatDoNothing: Story = {
+  args: {
+    html: `<div class="flex flex-wrap items-center gap-6 p-8">
+      <button class="btn btn-primary">Book a table</button>
+      <button class="rounded-box border border-current px-4 py-2">See the menu</button>
+      <p class="text-lg">Hand made in Hightown</p>
+    </div>`,
+  },
+};

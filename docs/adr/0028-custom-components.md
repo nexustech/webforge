@@ -120,7 +120,7 @@ So:
 
 ### 7. What a drawn component's HTML may hold
 
-_Amended 27 Dec 2026 (6.25, #2163): the tokens, the cleaning and what is widened are as [the last amendment](#amendment-27-dec-2026-625-2163-pictures-links-and-rich-text-in-a-drawing) says, which wins where this differs._
+_Amended 27 Dec 2026 (6.25, #2163): the tokens, the cleaning and what is widened are as [that amendment](#amendment-27-dec-2026-625-2163-pictures-links-and-rich-text-in-a-drawing) says, which wins where this differs. Amended again 29 Dec 2026 (6.26, #2164): [`<button>` and the behaviours](#amendment-29-dec-2026-626-2164-webforges-scripts-and-button-in-a-drawing)._
 
 **A value that needs the site's files or pages arrives as a token** that the pipeline replaces after the draw, as the view loads nothing but its own scheme:
 
@@ -407,7 +407,7 @@ Point 7 as built. It says how a value that needs the site's files or pages gets 
   - only SVG's own tags are kept in an `<svg>`: a page's parser ends the drawing at any other, and a closing tag left over would close the component's own element;
   - ids, and what refers to them, start with the element's id, so two copies of a component don't share them.
 - **Clips aren't supported.** `<clipPath>` stays out of the cleaning, as clips that clip each other keep Chromium drawing without end and no rule against that holds (PR 2962). A clipped shape shows uncut on the canvas and on the website, which the contract says and #2166's check names.
-- **`<button>` and the behaviours' `data-wf-*`** come with those behaviours (C6, #2164).
+- **`<button>` and the behaviours** came with C6 (#2164): see its amendment.
 - **A field in a list's item** is named `list/item/field`, the item by its id, encoded as part of an address is (#2942). No field's name can be that, so an element's own fields keep theirs. An item's `richtext`, `media` and `link` are drawn as a field's own are: the component is told only whether there is one, and gives its place. The contract has them from version 1.
 
 ## Amendment, 27 Dec 2026 (6.25, #2163): a drawing in an export, a preview and a publish
@@ -442,3 +442,16 @@ A list's items may have `media`, `link` and `richtext` fields, as the component 
 - **One walk of a list's items** (`listItemValues` in `@webforge/model`) serves whatever reads them by their kind, and says an item's id only for the first item with it, so nothing found by an id is ever another item. Media's count and what a copy takes with it read a list whole instead, whatever is in it, so no file is taken for unused.
 - **Site Check names the item.** A finding's place has the item, and the keys of a picture's, a link's and a rich text's are by its id, so what's ignored stays so as items are moved. A text's keep its place in the list, as sites store those ignored.
 - **Each text is cleaned once, by what it says** (`rememberedByText`): typing a letter in a list of 100 cleans one text, not 100.
+
+## Amendment, 29 Dec 2026 (6.26, #2164): Webforge's scripts and `<button>` in a drawing
+
+Point 7 had a component write the `data-wf-*` attributes a behaviour reads, and the cleaning let them through. It doesn't, as built:
+
+- **A component marks a place, and Webforge writes the markup its script reads.** A helper of `@webforge/component` draws `data-wf-behaviour`, with one of a few fixed names, on the one tag that may have it. After the cleaning, `fillHoles` puts Webforge's own markup there, as it does a picture's or a link's, on the canvas and in a build alike. So:
+  - what screen readers hear is right, and in the site's language, which isn't known when a component is drawn;
+  - a script still reads only attributes Webforge wrote. None is let through the cleaning, so a component can't reach the page's own consent banner, menu or lightbox, and a script's attributes can change without breaking a component;
+  - there is no list of behaviours to declare, and so nothing new in the site's file. The scripts a website has go by what each element drew (`drawnBehaviours`): a component that opens a picture larger only when a setting is on ships the script only then. One left out of the website asks for none.
+- **What's offered:** `lightbox`, a picture that opens larger (`<Picture enlarge>`), in the lightbox the page's own Images share. In a link or a button it does nothing, as a link can't be in another.
+- **What isn't, on purpose:** `embed`, which loads another site; `form`; `menu`, `header-hide`, `sticky`, `joined`, `section-spy`, `announcement`, `back-to-top` and `consent`, which belong to the page; and `animate`, as CSS can reveal a component's parts.
+- **A name that isn't offered,** or one on another tag, can only be written by hand. The component isn't shown, and the canvas, the export's report and Site Check say why (`unknown-behaviour`).
+- **`<button>` is let through, only to be pressed.** It keeps what any tag keeps, and Webforge writes `type="button"`. It has no `name`, `value`, `form…`, `popovertarget`, `command` or `autofocus`, so it sends no form and opens nothing over the page. One with nothing to do is greyed on the canvas and isn't on the website, with all that's in it, as a button without its link isn't (#1256).

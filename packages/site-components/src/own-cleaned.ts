@@ -2,13 +2,20 @@
 import { type OwnDrawing, type OwnDrawingProblem, plainText } from "@webforge/model";
 import { type DrawnFields, valueByPlace } from "./drawn-values.js";
 import {
+  attributeOf,
+  attributesIn,
+  BEHAVIOUR_ATTRIBUTE,
+  behaviourFaultIn,
   classesIn,
   cleanOwnHtml,
   HOLE_ATTRIBUTE,
   HOLE_TAGS,
   looseTagIn,
   NO_FIELD,
+  OPENING_TAG,
+  withoutHeldEnlarge,
 } from "./own-html.js";
+import type { BehaviourName } from "./schema.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned and after: cleaning runs
@@ -43,8 +50,8 @@ const SHOWS_WITHOUT_TEXT = new RegExp(
   "i",
 );
 
-/** A link's tag in cleaned HTML, opening or closing, and its attributes. */
-const LINK_TAG = /<(\/?)a(\s[^>]*)?>/gi;
+/** A link's or a button's tag in cleaned HTML, opening or closing, and its attributes. */
+const PRESSED_TAG = /<(\/?)(a|button)(\s[^>]*)?>/gi;
 
 /** The place of a link with nothing chosen, which a component's own `<a>` hasn't. */
 const NOT_CHOSEN = ` ${HOLE_ATTRIBUTE}="${NO_FIELD}"`;
@@ -52,11 +59,15 @@ const NOT_CHOSEN = ` ${HOLE_ATTRIBUTE}="${NO_FIELD}"`;
 /** Whether `classes` make a button of a link: daisyUI's `btn`. */
 export const isButton = (classes: string): boolean => /(?:^|\s)btn(?:\s|$)/.test(classes);
 
-/** Whether a link with `attributes` is a button that goes nowhere: no address, nor a place for one. */
-const isDeadButton = (attributes: string): boolean =>
-  isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
-  !/\shref="/i.test(attributes) &&
-  (attributes.includes(NOT_CHOSEN) || !attributes.includes(` ${HOLE_ATTRIBUTE}="`));
+/**
+ * Whether a tag with `attributes` is a button that goes nowhere: a link that looks like one, with no
+ * address nor a place for one, or any `<button>`, which has nothing to do (#2164).
+ */
+const isDeadButton = (tag: string, attributes: string): boolean =>
+  tag === "button" ||
+  (isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
+    !/\shref="/i.test(attributes) &&
+    (attributes.includes(NOT_CHOSEN) || !attributes.includes(` ${HOLE_ATTRIBUTE}="`)));
 
 /**
  * `html`, cleaned, with `write` in place of each button that goes nowhere (#2163): a website has
@@ -70,16 +81,21 @@ export function replaceDeadButtons(
 ): string {
   let written = "";
   let from = 0;
-  let button: { readonly start: number; readonly isField: boolean; open: number } | undefined;
-  for (const { 0: tag, 1: closing, 2: attributes = "", index } of html.matchAll(LINK_TAG)) {
+  let button:
+    | { readonly start: number; readonly tag: string; readonly isField: boolean; open: number }
+    | undefined;
+  for (const match of html.matchAll(PRESSED_TAG)) {
+    const { 0: whole, 1: closing, 2: tag = "", 3: attributes = "", index } = match;
     if (button === undefined) {
-      if (closing !== "" || !isDeadButton(attributes)) continue;
-      button = { start: index, isField: attributes.includes(NOT_CHOSEN), open: 1 };
+      if (closing !== "" || !isDeadButton(tag, attributes)) continue;
+      const isField = tag === "a" && attributes.includes(NOT_CHOSEN);
+      button = { start: index, tag, isField, open: 1 };
       continue;
     }
+    if (tag !== button.tag) continue;
     button.open += closing === "" ? 1 : -1;
     if (button.open > 0) continue;
-    const end = index + tag.length;
+    const end = index + whole.length;
     written += html.slice(from, button.start);
     written += write(html.slice(button.start, end), button.isField);
     from = end;
@@ -99,12 +115,14 @@ function clean(drawing: OwnDrawing): OwnDrawing {
   if ("problem" in drawing) return drawing;
   // Before it's cleaned, or cleaning it would be what takes too long.
   if (drawing.html.length > OWN_DRAWING_MAX) return { problem: "values" };
-  const html = cleanOwnHtml(drawing.html);
+  const html = withoutHeldEnlarge(cleanOwnHtml(drawing.html));
   // A bare `&` is written `&amp;`. Said here too, as what's cleaned once is cleaned again by the
   // build: the canvas would show one that the website leaves out.
   if (html.length > OWN_DRAWING_MAX) return { problem: "values" };
   const problem =
-    looseTagIn(html) ?? (classesIn(html).size > OWN_CLASSES_MAX ? "too-many-classes" : undefined);
+    looseTagIn(html) ??
+    behaviourFaultIn(html) ??
+    (classesIn(html).size > OWN_CLASSES_MAX ? "too-many-classes" : undefined);
   return problem === undefined ? { html } : { problem };
 }
 
@@ -131,22 +149,24 @@ export const OWN_FILLED_MAX = 500_000;
 /** About what a chosen picture is written with besides its alt text: a `<picture>` and its sizes. */
 const PICTURE_LENGTH = 1_000;
 
-/** A place in cleaned HTML, where a value is always in double quotes. */
-const PLACE = new RegExp(
-  `<(${Object.keys(HOLE_TAGS).join("|")})\\s[^>]*?\\b${HOLE_ATTRIBUTE}="([^"]*)"`,
-  "g",
-);
+/** And one that opens larger, besides its alt text again: the link round it. */
+const ENLARGE_LENGTH = 300;
 
 /**
  * What gives the value each place in an element's HTML gets, by {@link valueByPlace}: undefined for
- * one that's empty. Made once for an element, whatever parts of the HTML are asked about.
+ * one that's empty; and whether it's a picture that opens larger. Made once for an element, whatever parts of the HTML are asked about.
  */
 function placesOf(def: DrawnFields, props: Readonly<Record<string, unknown>>) {
   const valueIn = valueByPlace(def, props);
   return (html: string) =>
-    [...html.matchAll(PLACE)].map(([, tag, name = ""]) => {
+    [...html.matchAll(OPENING_TAG)].flatMap(([, tag = "", text = ""]) => {
+      if (!Object.hasOwn(HOLE_TAGS, tag) || !text.includes(HOLE_ATTRIBUTE)) return [];
+      const attributes = attributesIn(text);
+      const name = attributeOf(attributes, HOLE_ATTRIBUTE);
+      if (name === undefined) return [];
       const kind = HOLE_TAGS[tag as keyof typeof HOLE_TAGS];
-      return { kind, value: valueIn(name, kind) };
+      const enlarges = attributeOf(attributes, BEHAVIOUR_ATTRIBUTE) === "lightbox";
+      return [{ kind, value: valueIn(name, kind), enlarges }];
     });
 }
 
@@ -167,9 +187,10 @@ export function nothingIn(
   // What a website has of it: neither what's in a button that goes nowhere, nor a place in one.
   const shown = withoutDeadButtons(html);
   let length = html.length;
-  for (const { kind, value } of placed) {
+  for (const { kind, value, enlarges } of placed) {
     if (value === undefined) continue;
-    length += typeof value === "string" ? value.length : JSON.stringify(value).length;
+    const written = typeof value === "string" ? value.length : JSON.stringify(value).length;
+    length += enlarges ? 2 * written + ENLARGE_LENGTH : written;
     if (kind === "media") length += PICTURE_LENGTH;
   }
   if (length > OWN_FILLED_MAX) return "values";
@@ -180,6 +201,22 @@ export function nothingIn(
 /** Whether a picture or a text goes in one of `placed`: a link's words are the component's own. */
 const isFilled = (placed: ReturnType<ReturnType<typeof placesOf>>): boolean =>
   placed.some(({ kind, value }) => kind !== "link" && value !== undefined);
+
+/**
+ * Webforge's scripts that a website needs for `html`, what an element of `def` with `props` drew,
+ * cleaned (#2164): those of what it shows, not of a picture that isn't chosen.
+ */
+export const behavioursIn = (
+  html: string,
+  def: DrawnFields,
+  props: Readonly<Record<string, unknown>>,
+): readonly BehaviourName[] =>
+  placesOf(
+    def,
+    props,
+  )(withoutDeadButtons(html)).some(({ enlarges, value }) => enlarges && value !== undefined)
+    ? ["lightbox"]
+    : [];
 
 /** A main heading in cleaned HTML, and what's in it. */
 const MAIN_HEADING = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/gi;

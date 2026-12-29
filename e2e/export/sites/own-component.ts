@@ -97,6 +97,20 @@ const CARDS: readonly NodeDoc[] = [
   }),
 ];
 
+/** Two cards, each with a picture of its own, for {@link largerDrawing}. */
+const LARGER: readonly NodeDoc[] = [
+  card("shop", {
+    title: "The shop",
+    photo: { mediaId: "photo", alt: "Our shop" },
+    more: { kind: "page", pageId: "about" },
+  }),
+  card("baker", {
+    title: "The baker",
+    photo: { mediaId: "portrait", alt: "Rosa" },
+    more: { kind: "page", pageId: "about" },
+  }),
+];
+
 /** A short page of a striped theme: every second section is one of the site's own. */
 const SHORT = {
   content: [
@@ -114,10 +128,24 @@ const SHORT = {
   },
 };
 
+/** What a card titled `title` drew with a picture that opens larger, and what mustn't work (#2164). */
+const largerDrawing = (title: string) => ({
+  html: `<div class="p-4">
+    <h2>${title}</h2>
+    <figure class="flex flex-col"><img data-wf-field="photo" data-wf-behaviour="lightbox" class="h-40 w-full object-cover" sizes="50vw"><figcaption>${title}, in 1998</figcaption></figure>
+    <a data-wf-field="more" class="card"><img data-wf-field="photo" data-wf-behaviour="lightbox" class="h-12 w-12"></a>
+    <img data-wf-field="photo" class="plain h-40 w-full object-cover" sizes="50vw">
+    <button type="submit" class="btn" onclick="document.title='run'">Order now</button>
+    <a href="mailto:rosa@example.com" data-wf-lightbox-item="">Write to us</a>
+    <div data-wf-enlarge="" data-wf-consent="" role="region">Hand-written</div>
+  </div>`,
+});
+
 /**
  * A page with two of a component of the site's own, each with a picture, a text and a link of its
  * own (C5, #2163), one that can't be drawn, and one whose list's items have theirs (#2942). What they drew is written here, as the app's hidden
- * view would send it: `app/own-component-canvas.spec.ts` exports one the app drew. In `short/`, {@link SHORT}.
+ * view would send it: `app/own-component-canvas.spec.ts` exports one the app drew. In `short/`, {@link SHORT}; in
+ * `larger/`, two cards whose pictures open larger ({@link largerDrawing}).
  */
 export const OWN_COMPONENT_SITE: FixtureSite = {
   title: "export a page with components of the site's own (C5)",
@@ -171,6 +199,24 @@ export const OWN_COMPONENT_SITE: FixtureSite = {
         pages: [{ ...home, doc: { root: { props: {} }, content: SHORT.content } }, ...others],
       },
       join(dir, "short"),
+    );
+    await exportThroughPipeline(
+      {
+        ...sample,
+        media: [
+          { id: "photo", name: "photo", mimeType: "image/png", data: blackPng(1200, 800) },
+          { id: "portrait", name: "portrait", mimeType: "image/png", data: blackPng(600, 900) },
+        ],
+        components: { [id]: { id, type, contract, descriptor } },
+        drawings: Object.fromEntries(
+          LARGER.map(({ props }) => [
+            ownDrawingKey(CARD, props),
+            largerDrawing(String(props.title)),
+          ]),
+        ),
+        pages: [{ ...home, doc: { root: { props: {} }, content: [...LARGER] } }, ...others],
+      },
+      join(dir, "larger"),
     );
   },
 };

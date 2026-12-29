@@ -95,6 +95,10 @@ export const exportSite = {
     "On “{page}”, “{name}” was left out: its code has more than 400 different classes.",
   "export.report.itemTooManyClassesIn":
     "In the {region}, “{name}” was left out: its code has more than 400 different classes.",
+  "export.report.itemUnknownBehaviour":
+    "On “{page}”, “{name}” was left out: its code asks for something {appName} doesn’t offer.",
+  "export.report.itemUnknownBehaviourIn":
+    "In the {region}, “{name}” was left out: its code asks for something {appName} doesn’t offer.",
   "export.report.itemNewer":
     "On “{page}”, “{name}” was left out: it needs a newer version of {appName}.",
   "export.report.itemNewerIn":

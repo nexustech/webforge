@@ -89,6 +89,12 @@
  *   `bg-primary/50` for a see-through colour, and `var(--color-primary)` for a theme's value.
  * - **What it draws can have up to 400 different classes.** With more, it isn't shown. An ordinary
  *   section has under a hundred.
+ * - **It moves only by what this module offers.** A script, or an attribute of one of Webforge's own
+ *   (`data-wf-…`), does nothing: a picture opens larger with `<Picture enlarge>`. For the rest there's
+ *   CSS: `hover:`, `group-hover:`, and `<details>` for what opens and closes.
+ * - **A `<button>` of its own does nothing,** so the editor shows it greyed and the website leaves it
+ *   out, with what's in it. For a button that goes somewhere, use {@link Link} with the class `btn`,
+ *   and put no `<button>` in it.
  * - **An `id` is safe to use,** with what refers to it (`aria-labelledby`, `url(#shade)`,
  *   `href="#more"`): each copy of the component on a page gets ids of its own.
  * - **What it draws can be up to 100,000 characters of HTML,** with the values it's given. An
@@ -344,6 +350,11 @@ export declare function Picture(props: {
    * `"(min-width: 1024px) 50vw, 100vw"`. As wide as the window, unless this says less.
    */
   readonly sizes?: string;
+  /**
+   * Whether a click opens it larger, over the page, as the _Open larger_ of an Image does. Without
+   * JavaScript the click opens its file. In a link or a button it does nothing.
+   */
+  readonly enlarge?: boolean;
 }): ReactNode;
 
 /**

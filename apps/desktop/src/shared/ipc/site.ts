@@ -135,6 +135,7 @@ const exportWarningSchema = z.strictObject({
     "item-loose-table-part",
     "item-loose-in-table",
     "item-too-many-classes",
+    "item-unknown-behaviour",
     "item-newer",
   ]),
   page: z.string().max(1024),

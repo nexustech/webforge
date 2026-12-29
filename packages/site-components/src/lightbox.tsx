@@ -1,4 +1,5 @@
 import type { SiteText } from "@webforge/i18n/site-text";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useBox } from "./box-text.js";
 import { StrokeIcon } from "./stroke-icon.js";
@@ -92,6 +93,39 @@ export function Lightbox({
  * {@link singleLightboxHtml} its Images share.
  */
 export const ENLARGE_ATTRIBUTE = "data-wf-enlarge";
+
+/**
+ * The link round a picture that opens larger: to its file, so it works without the script, and
+ * named for what it does, as the picture's `name` (its alt text, or its caption) says only what it shows.
+ */
+export function EnlargeLink({
+  href,
+  name,
+  siteText,
+  className,
+  children,
+}: {
+  readonly href: string;
+  readonly name: string;
+  readonly siteText: SiteText;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      className={className}
+      aria-label={
+        name === ""
+          ? siteText("siteText.openLargerPicture")
+          : siteText("siteText.openLargerPictureOf", { name })
+      }
+      data-wf-lightbox-item=""
+    >
+      {children}
+    </a>
+  );
+}
 
 /**
  * The single-picture lightbox the export adds once to a page whose Images open larger (#646),

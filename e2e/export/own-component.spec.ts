@@ -122,3 +122,72 @@ test.describe("on a short page of a theme that colours every second section", ()
     await expect(page.getByText("Our menu")).toHaveCSS("text-decoration-line", "none");
   });
 });
+
+test.describe("a picture that opens larger (#2164)", () => {
+  test.beforeEach(({ page }) => openSite(page, OWN_COMPONENT_SITE, "larger/index.html"));
+
+  /** The link round the picture whose alt text is `alt`. */
+  const linkOf = (page: Page, alt: string) =>
+    page.getByRole("link", { name: `Open a larger image: ${alt}` });
+
+  test("opens over the page with its own caption, by a click or a key, and closes", async ({
+    page,
+  }) => {
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveCount(0);
+    for (const [alt, caption, open] of [
+      ["Our shop", "The shop, in 1998", "click"],
+      ["Rosa", "The baker, in 1998", "key"],
+    ] as const) {
+      const link = linkOf(page, alt);
+      if (open === "click") await link.click();
+      else {
+        await link.focus();
+        await page.keyboard.press("Enter");
+      }
+      await expect(dialog).toBeVisible();
+      const large = dialog.getByRole("img", { name: alt });
+      await expect
+        .poll(() => large.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
+      await expect(dialog.getByText(caption)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(link).toBeFocused();
+    }
+  });
+
+  test("is laid out as one that doesn't, and isn't a link of its own in a link", async ({
+    page,
+  }) => {
+    const own = card(page, "The shop");
+    const [larger, plain] = [
+      await linkOf(page, "Our shop").getByRole("img").boundingBox(),
+      await own.locator("img.plain").boundingBox(),
+    ];
+    expect([larger?.width, larger?.height]).toEqual([plain?.width, plain?.height]);
+    await expect(own.locator("a a")).toHaveCount(0);
+    await own.locator("a.card").click();
+    await expect(page).toHaveURL(/about\.html$/);
+  });
+
+  test("leaves nothing hand-written that Webforge's scripts read, and no button", async ({
+    page,
+  }) => {
+    await expect(page.getByText("Hand-written")).toHaveCount(2);
+    await expect(page.locator(".wf-own [data-wf-consent], .wf-own button")).toHaveCount(0);
+    await expect(page.getByText("Order now")).toHaveCount(0);
+    // One for each picture that opens larger: not the link to an email address.
+    await expect(page.locator(".wf-own [data-wf-lightbox-item]")).toHaveCount(2);
+    await expect(page.locator("dialog")).toHaveCount(1);
+  });
+
+  test.describe("without scripts", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("is a link to its file", async ({ page }) => {
+      await linkOf(page, "Rosa").click();
+      await expect(page).toHaveURL(/^file:.*\/portrait[^/]*\.(?:png|jpe?g)$/);
+    });
+  });
+});

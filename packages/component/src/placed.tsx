@@ -33,6 +33,12 @@ const HOLE = "data-wf-field";
  */
 const NO_FIELD = "-";
 
+/**
+ * The attribute that asks for one of Webforge's own scripts (#2164): site-components'
+ * `BEHAVIOUR_ATTRIBUTE`, which a test holds equal.
+ */
+const BEHAVIOUR = "data-wf-behaviour";
+
 /** The attribute for `value`, which `helper` takes only from a field of `kind`. */
 function holeOf(value: object, kind: PlacedKind, helper: string): { readonly [HOLE]: string } {
   const field = fieldOf.get(value);
@@ -62,14 +68,17 @@ export function PlacedPicture({
   value,
   className,
   sizes,
+  enlarge = false,
 }: {
   readonly value: PictureValue | undefined;
   readonly className?: string;
   readonly sizes?: string;
+  readonly enlarge?: boolean;
 }) {
   const hole = value === undefined ? { [HOLE]: NO_FIELD } : holeOf(value, "media", "Picture");
+  const asked = enlarge ? { [BEHAVIOUR]: "lightbox" } : {};
   // biome-ignore lint/a11y/useAltText: the person's own alt text comes with the picture.
-  return <img {...hole} className={className} sizes={sizes} />;
+  return <img {...hole} {...asked} className={className} sizes={sizes} />;
 }
 
 /** The contract's `Link`. */

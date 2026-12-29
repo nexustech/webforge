@@ -15,12 +15,14 @@ import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind } from "./main-heading.js";
 import {
+  behavioursIn,
   cleanedDrawing,
   hasUnlinkedButton,
   headingsShownIn,
   nothingShownBy,
 } from "./own-cleaned.js";
 import { withCleanText } from "./rich-text-html.js";
+import type { BehaviourName } from "./schema.js";
 
 /**
  * The options of a field only Webforge's own components set: the Style dialog's, an option group,
@@ -148,6 +150,16 @@ export function leftOutOf(
     return drawing === undefined ? undefined : nothingShownBy(data, drawing, props);
   };
 }
+
+/** The scripts an element of the component whose data is `data` drew a use of (#2164): none left out. */
+export const drawnBehavioursOf =
+  (data: StoredData, drawingOf: DrawingOf) =>
+  (props: Readonly<Record<string, unknown>>): readonly BehaviourName[] => {
+    const drawing = drawingOf(props);
+    if (drawing === undefined || nothingShownBy(data, drawing, props) !== undefined) return [];
+    const shown = cleanedDrawing(drawing);
+    return "html" in shown ? behavioursIn(shown.html, data, props) : [];
+  };
 
 /** A component whose list knows what the site's own drew: what Site Check says of its buttons. */
 export type MayLackLinks = {

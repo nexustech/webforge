@@ -358,6 +358,8 @@ export const siteCheck = {
     "Its code has a table row or cell that isn't in a table",
   "siteCheck.detail.leftOut.looseInTable": "Its code has something in a table that isn't in a cell",
   "siteCheck.detail.leftOut.tooManyClasses": "Its code has more than 400 different classes",
+  "siteCheck.detail.leftOut.unknownBehaviour":
+    "Its code asks for something {appName} doesn't offer",
   "siteCheck.detail.leftOut.newer":
     "It needs a newer version of {appName}. Update {appName}, or remove it",
   "siteCheck.detail.leftOut.unknown":

@@ -3,6 +3,7 @@ import sanitizeHtml from "sanitize-html";
 import {
   CUSTOM_CODE_ATTRIBUTES,
   CUSTOM_CODE_OPTIONS,
+  CUSTOM_CODE_TAGS,
   CUSTOM_CODE_TRANSFORMS,
   SVG_TAGS,
 } from "./custom-code.js";
@@ -23,6 +24,20 @@ export const NO_FIELD = "-";
 
 /** The tag each kind of field's place is: the attribute is kept on no other. */
 export const HOLE_TAGS = { img: "media", a: "link", div: "richtext" } as const;
+
+/**
+ * The attribute by which a component's HTML asks for one of Webforge's own scripts (#2164):
+ * `@webforge/component`'s helpers write it, and `fillHoles` writes the markup the script reads in
+ * its place. Named in both, as {@link HOLE_ATTRIBUTE} is.
+ */
+export const BEHAVIOUR_ATTRIBUTE = "data-wf-behaviour";
+
+/**
+ * What a component may ask for by {@link BEHAVIOUR_ATTRIBUTE}, and the one tag that may: `lightbox`,
+ * a picture that opens larger. The scripts that belong to the page, not to a part of it, aren't here,
+ * nor is what loads another site.
+ */
+export const OWN_BEHAVIOURS: Readonly<Record<string, string>> = { lightbox: "img" };
 
 /** An attribute's name as one is written: `aria-*` lets others through. */
 const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
@@ -164,10 +179,34 @@ function withPlainSvgs(html: string): string {
   });
 }
 
+/** An attribute as cleaned HTML has it: its name, and its value still escaped. */
+export type Attribute = readonly [name: string, value: string | undefined];
+
+/**
+ * An opening tag in cleaned HTML, where a `<` starts a tag and a value is always in quotes: its name,
+ * its attributes and how it ends.
+ */
+export const OPENING_TAG = /<([a-z][a-z0-9]*)((?: [a-z][a-z0-9:-]*(?:="[^"]*")?)*)( \/)?>/gi;
+const ATTRIBUTE = / ([a-z][a-z0-9:-]*)(?:="([^"]*)")?/gi;
+
+/**
+ * The attributes in `text`, what {@link OPENING_TAG} found of a tag's: read one after another, so what
+ * a person typed into one's value is never taken for another.
+ */
+export const attributesIn = (text: string): Attribute[] =>
+  [...text.matchAll(ATTRIBUTE)].map(([, name = "", value]) => [name, value]);
+
+/** The value of the attribute `wanted`, if it has one. */
+export const attributeOf = (attributes: readonly Attribute[], wanted: string): string | undefined =>
+  attributes.find(([name]) => name === wanted)?.[1];
+
 const OPTIONS: sanitizeHtml.IOptions = {
   ...CUSTOM_CODE_OPTIONS,
+  allowedTags: [...CUSTOM_CODE_TAGS, "button"],
   allowedAttributes: {
     ...CUSTOM_CODE_ATTRIBUTES,
+    "*": [...(CUSTOM_CODE_ATTRIBUTES["*"] ?? []), BEHAVIOUR_ATTRIBUTE],
+    button: ["type"],
     a: [...(CUSTOM_CODE_ATTRIBUTES.a ?? []), HOLE_ATTRIBUTE],
     img: [...(CUSTOM_CODE_ATTRIBUTES.img ?? []), "sizes", HOLE_ATTRIBUTE],
     div: [HOLE_ATTRIBUTE],
@@ -188,6 +227,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
         attribs: classes.length === 0 ? rest : { ...rest, class: classes.join(" ") },
       };
     },
+    // Only ever pressed: it sends no form, whatever the component wrote.
+    button: (tagName, attribs) => ({ tagName, attribs: { ...attribs, type: "button" } }),
     a: (tagName, attribs) =>
       CUSTOM_CODE_TRANSFORMS.a(
         tagName,
@@ -216,9 +257,48 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * - only SVG's own tags in an `<svg>`: a page's parser ends the drawing at any other, and a closing
  *   tag after it would then close the element the component is in.
  *
- * It keeps one attribute more, {@link HOLE_ATTRIBUTE}, on the tags `fillHoles` reads it from.
+ * It keeps one tag more, `<button>`, which can only be pressed: none of what would send a form, open
+ * something or take the focus by itself. And two attributes: {@link HOLE_ATTRIBUTE}, on the tags
+ * `fillHoles` reads it from, and {@link BEHAVIOUR_ATTRIBUTE}, on any and whatever it asks for, so
+ * {@link behaviourFaultIn} can say so. Neither reaches a page.
  */
 export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));
+
+/** What a picture that opens larger has, as the cleaning leaves it. */
+const ENLARGED = ` ${BEHAVIOUR_ATTRIBUTE}="lightbox"`;
+
+/**
+ * `html`, cleaned, whose pictures in a link or a button don't open larger: a click goes where the
+ * link does, and one link can't be in another. Told here, once, so the canvas, a page and the list
+ * of its scripts all go by the same.
+ */
+export function withoutHeldEnlarge(html: string): string {
+  if (!html.includes(ENLARGED)) return html;
+  /** How many links and buttons what's being read is in. */
+  let holders = 0;
+  return html.replace(ANY_TAG, (tag, closing: string, name: string) => {
+    if (name === "a" || name === "button") holders += closing === "" ? 1 : -1;
+    return holders > 0 && name === "img" ? tag.replace(ENLARGED, "") : tag;
+  });
+}
+
+/**
+ * What's wrong with what `html`, cleaned, asks for by {@link BEHAVIOUR_ATTRIBUTE}, if anything: a
+ * name that isn't offered, or one on another tag than its own, as only code that doesn't use
+ * `@webforge/component`'s helpers can have. The check of a component as it's written can use it too.
+ */
+export function behaviourFaultIn(html: string): "unknown-behaviour" | undefined {
+  if (!html.includes(BEHAVIOUR_ATTRIBUTE)) return undefined;
+  for (const [, tag = "", text = ""] of html.matchAll(OPENING_TAG)) {
+    const asked = attributesIn(text).find(([name]) => name === BEHAVIOUR_ATTRIBUTE);
+    if (asked === undefined) continue;
+    const [, name = ""] = asked;
+    if (!Object.hasOwn(OWN_BEHAVIOURS, name) || OWN_BEHAVIOURS[name] !== tag) {
+      return "unknown-behaviour";
+    }
+  }
+  return undefined;
+}
 
 /** The different classes in `html`, cleaned already. */
 export const classesIn = (html: string): ReadonlySet<string> =>

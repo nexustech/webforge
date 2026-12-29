@@ -15,7 +15,7 @@ import {
 } from "../device-frame.js";
 import { MARGIN_FIELD, marginClasses, SectionWidthContext } from "../frame.js";
 import { FOOTER_COLUMN, onAnyDevice } from "../hidden-fields.js";
-import { ENLARGE_ATTRIBUTE } from "../lightbox.js";
+import { ENLARGE_ATTRIBUTE, EnlargeLink } from "../lightbox.js";
 import { LOGO_HEIGHTS, LOGO_SIZES } from "../logo-sizes.js";
 import {
   ENTRANCE_FIELDS,
@@ -322,18 +322,14 @@ const image = defineComponent({
         {linked !== undefined ? (
           <a {...linked}>{picture}</a>
         ) : enlarge ? (
-          <a
+          <EnlargeLink
             href={resolved.src}
+            name={name}
+            siteText={context.siteText}
             className="block"
-            aria-label={
-              name === ""
-                ? context.siteText("siteText.openLargerPicture")
-                : context.siteText("siteText.openLargerPictureOf", { name })
-            }
-            data-wf-lightbox-item=""
           >
             {picture}
-          </a>
+          </EnlargeLink>
         ) : (
           picture
         )}

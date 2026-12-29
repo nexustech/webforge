@@ -226,6 +226,7 @@ describe("exportReport", () => {
     ["item-loose-table-part", "its code has a table row or cell that isn’t in a table."],
     ["item-loose-in-table", "its code has something in a table that isn’t in a cell."],
     ["item-too-many-classes", `its code has more than ${OWN_CLASSES_MAX} different classes.`],
+    ["item-unknown-behaviour", "its code asks for something Webforge doesn’t offer."],
     ["item-newer", "it needs a newer version of Webforge."],
   ] as const)("names a site's own component left out, with why: %s (C5)", (code, why) => {
     const report = exportReport(

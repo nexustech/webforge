@@ -11,8 +11,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { linkAttributes } from "./bindings.js";
 import type { ComponentDef } from "./component-def.js";
 import { type DrawnFields, drawnFieldValues, valueByPlace } from "./drawn-values.js";
+import { ENLARGE_ATTRIBUTE, EnlargeLink } from "./lightbox.js";
 import { isButton, OWN_FILLED_MAX, replaceDeadButtons } from "./own-cleaned.js";
-import { HOLE_ATTRIBUTE, HOLE_TAGS } from "./own-html.js";
+import {
+  type Attribute,
+  attributeOf,
+  attributesIn,
+  BEHAVIOUR_ATTRIBUTE,
+  HOLE_ATTRIBUTE,
+  HOLE_TAGS,
+  OPENING_TAG,
+} from "./own-html.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureToDraw, placedImage } from "./picture.js";
 import { rememberedByText, sanitizeRichText } from "./rich-text-html.js";
 import type { RenderContext } from "./schema.js";
@@ -25,23 +34,10 @@ export type PlacedElement = {
   readonly context: RenderContext;
 };
 
-/** An attribute as cleaned HTML has it: its name, and its value still escaped. */
-type Attribute = readonly [name: string, value: string | undefined];
-
-/** An opening tag in cleaned HTML, where a `<` starts a tag and a value is always in quotes. */
-const TAG = /<([a-z][a-z0-9]*)((?: [a-z][a-z0-9:-]*(?:="[^"]*")?)*)( \/)?>/gi;
-const ATTRIBUTE = / ([a-z][a-z0-9:-]*)(?:="([^"]*)")?/gi;
-
-const attributesIn = (text: string): Attribute[] =>
-  [...text.matchAll(ATTRIBUTE)].map(([, name = "", value]) => [name, value]);
-
 const written = (attributes: readonly Attribute[]): string =>
   attributes
     .map(([name, value]) => (value === undefined ? ` ${name}` : ` ${name}="${value}"`))
     .join("");
-
-const attributeOf = (attributes: readonly Attribute[], wanted: string): string | undefined =>
-  attributes.find(([name]) => name === wanted)?.[1];
 
 /** The attributes that name one or more ids. */
 const ID_LISTS: ReadonlySet<string> = new Set([
@@ -103,16 +99,19 @@ export function fillClasses(
   });
   return [
     ...(hasPicture
-      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} size-6 sr-only`.split(" ")
+      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${ENLARGED_CLASS} size-6 sr-only`.split(" ")
       : []),
     ...TEXT_MARK_CLASSES.filter((mark) => texts.some((html) => html.includes(mark))),
     DISABLED_BUTTON,
+    FADED_BUTTON,
     ...BUTTON_HINT.split(" "),
   ];
 }
 
 /** What the canvas gives a button without its link, and the hint after it (#1256). */
 const DISABLED_BUTTON = "btn-disabled";
+/** What it gives a `<button>` without daisyUI's look, which that does nothing for. */
+const FADED_BUTTON = "opacity-50";
 const BUTTON_HINT = "mt-2 block text-sm";
 
 /** The classes that make a link look like one, or answer the pointer: `link`, `hover:underline`. */
@@ -139,6 +138,21 @@ function deadLink(attributes: readonly Attribute[]): Attribute[] {
         ]
       : [name, value],
   );
+}
+
+/**
+ * What's round a picture that opens larger: no box of its own, so the picture is laid out as it would
+ * be without it.
+ */
+const ENLARGED_CLASS = "contents";
+
+/** The attributes of a `<button>` that does nothing (#2164), greyed: only the canvas shows one. */
+function deadButton(attributes: readonly Attribute[]): Attribute[] {
+  const classes = attributeOf(attributes, "class");
+  const look = classes !== undefined && isButton(classes) ? DISABLED_BUTTON : FADED_BUTTON;
+  const others = attributes.filter(([each]) => each !== "class" && each !== "aria-disabled");
+  const all = classes === undefined ? look : `${classes} ${look}`;
+  return [["class", all], ...others, ["aria-disabled", "true"]];
 }
 
 /** What a component's empty picture has besides: its hint may be more than the size it's given. */
@@ -199,7 +213,7 @@ export function fillHoles(
   { id: elementId, values, context }: PlacedElement,
 ): string {
   const ids = new Set(
-    [...html.matchAll(TAG)].flatMap(
+    [...html.matchAll(OPENING_TAG)].flatMap(
       ([, , text = ""]) => attributeOf(attributesIn(text), "id") ?? [],
     ),
   );
@@ -226,8 +240,11 @@ export function fillHoles(
   const fill = (name: string, text: string, end: string): string => {
     const all = attributesIn(text).map(ownIds);
     const hole = attributeOf(all, HOLE_ATTRIBUTE);
-    const attributes = all.filter(([each]) => each !== HOLE_ATTRIBUTE);
+    const attributes = all.filter(
+      ([each]) => each !== HOLE_ATTRIBUTE && each !== BEHAVIOUR_ATTRIBUTE,
+    );
     const tag = (own: readonly Attribute[]) => `<${name}${written(own)}${end}>`;
+    if (name === "button") return tag(deadButton(attributes));
     if (hole === undefined && name === "a" && attributeOf(attributes, "href") === undefined) {
       return tag(deadLink(attributes));
     }
@@ -255,14 +272,23 @@ export function fillHoles(
     first = false;
     const id = read("id");
     // Its alt text is always the person's own, whatever the component wrote.
-    return renderToStaticMarkup(
+    const drawn = (
       <Picture
         {...picture}
         sizes={read("sizes") ?? "100vw"}
         eager={eager}
         {...(className === undefined ? {} : { className })}
         {...(id === undefined ? {} : { id })}
-      />,
+      />
+    );
+    if (attributeOf(all, BEHAVIOUR_ATTRIBUTE) !== "lightbox") return renderToStaticMarkup(drawn);
+    // As an Image that opens larger: the page gets one lightbox for them all.
+    return renderToStaticMarkup(
+      <span className={ENLARGED_CLASS} {...{ [ENLARGE_ATTRIBUTE]: "" }}>
+        <EnlargeLink href={picture.image.src} name={picture.alt.trim()} siteText={context.siteText}>
+          {drawn}
+        </EnlargeLink>
+      </span>,
     );
   };
 
@@ -277,5 +303,7 @@ export function fillHoles(
     // A link the component wrote itself has no field in the Edit panel to choose it in.
     return isField ? `${button}${hinted}` : button;
   });
-  return shown.replace(TAG, (_, name: string, text: string, end = "") => fill(name, text, end));
+  return shown.replace(OPENING_TAG, (_, name: string, text: string, end = "") =>
+    fill(name, text, end),
+  );
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cleanOwnHtml, isOwnClass, looseTagIn } from "./own-html.js";
+import {
+  behaviourFaultIn,
+  cleanOwnHtml,
+  isOwnClass,
+  looseTagIn,
+  withoutHeldEnlarge,
+} from "./own-html.js";
 
 // What a site's own component drew reaches visitors with this cleaning alone (S22, ADR 0028 point
 // 7): someone else's code wrote it. Each thing it keeps has a hostile twin here that it refuses.
@@ -207,6 +213,87 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
         '<p>Hi</p><script>x()</script><form action="https://x.example"><input></form><iframe src="/a"></iframe><svg><clipPath id="c"><rect /></clipPath></svg>',
       ),
     ).toBe("<p>Hi</p><svg></svg>");
+  });
+});
+
+describe("a button of a component's own (S22, #2164)", () => {
+  it("keeps what any tag does, and is only ever pressed", () => {
+    expect(
+      cleaned(
+        '<button class="btn" id="go" title="Go" aria-label="Go on" type="submit"><b>Go</b></button>',
+      ),
+    ).toBe(
+      '<button id="go" title="Go" aria-label="Go on" type="button" class="btn"><b>Go</b></button>',
+    );
+    expect(cleaned("<button>Go</button>")).toBe('<button type="button">Go</button>');
+  });
+
+  it.each([
+    'type="submit"',
+    'type="reset"',
+    'onclick="x()"',
+    'onfocus="x()" autofocus',
+    'name="a" value="b"',
+    'form="contact"',
+    'formaction="https://x.example"',
+    'formaction="javascript:x()" formmethod="post" formtarget="_top" formenctype="text/plain"',
+    'popovertarget="menu" popovertargetaction="show"',
+    'commandfor="menu" command="show-modal"',
+    'data-wf-lightbox-item=""',
+    'data-wf-carousel-next=""',
+    'data-wf-consent-accept=""',
+    'style="background:url(https://x.example/a.png)"',
+  ])("keeps nothing of <button %s>", (attributes) => {
+    expect(cleaned(`<button ${attributes}>Go</button>`)).toBe('<button type="button">Go</button>');
+  });
+});
+
+describe("a script of Webforge's that a component asks for (S22, #2164)", () => {
+  it.each([
+    '<img data-wf-behaviour="lightbox">',
+    '<p title=" data-wf-behaviour=" class="p-4">Hi</p>',
+    "<p>&lt;img data-wf-behaviour=&quot;consent&quot;&gt;</p>",
+    "<p>Hi</p>",
+  ])("isn't refused in %s", (html) => {
+    expect(behaviourFaultIn(cleaned(html))).toBeUndefined();
+  });
+
+  it.each([
+    '<div data-wf-behaviour="consent"></div>',
+    '<div data-wf-behaviour="lightbox"></div>',
+    '<img data-wf-behaviour="lightbox consent">',
+    '<img data-wf-behaviour="Lightbox">',
+    '<img data-wf-behaviour="constructor">',
+    '<img data-wf-behaviour="">',
+    "<img data-wf-behaviour>",
+    '<p>Hi</p><ul><li><button data-wf-behaviour="menu">Go</button></li></ul>',
+    '<svg><path data-wf-behaviour="lightbox"></path></svg>',
+  ])("is refused, by a name or on a tag that isn't offered, in %s", (html) => {
+    expect(behaviourFaultIn(cleaned(html))).toBe("unknown-behaviour");
+  });
+
+  it.each([
+    'data-wf-carousel=""',
+    'data-wf-tabs=""',
+    'data-wf-lightbox="" data-wf-lightbox-single=""',
+    'data-wf-enlarge=""',
+    'data-wf-consent=""',
+    'data-measurement-id="G-1"',
+    'data-embed-src="https://x.example"',
+  ])("can't be reached by the attributes it reads: %s", (attributes) => {
+    expect(cleaned(`<div ${attributes}>Hi</div>`)).toBe("<div>Hi</div>");
+    expect(cleaned(`<dialog ${attributes}>Hi</dialog>`)).toBe("Hi");
+  });
+
+  it("opens no picture larger in a link or a button, however deep", () => {
+    const picture = '<img data-wf-behaviour="lightbox" />';
+    const deep = `<div><p>${picture}</p></div>`;
+    expect(withoutHeldEnlarge(`<a>${deep}</a>${picture}`)).toBe(
+      `<a><div><p><img /></p></div></a>${picture}`,
+    );
+    expect(withoutHeldEnlarge(`<button>${deep}</button>${picture}`)).toBe(
+      `<button><div><p><img /></p></div></button>${picture}`,
+    );
   });
 });
 
