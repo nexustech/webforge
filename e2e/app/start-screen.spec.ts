@@ -331,7 +331,7 @@ test("tries the example: a pre-filled site named after it, within its opening bu
   folder,
 }) => {
   const page = await startScreen(start);
-  await stubFileDialogs(app, join(folder, "Café - Restaurant.wforge"));
+  await stubFileDialogs(app, join(folder, "Café.wforge"));
 
   const opened = await measureWork(app);
   // Straight from the start screen: no New Site dialog, the example's own name and theme.
