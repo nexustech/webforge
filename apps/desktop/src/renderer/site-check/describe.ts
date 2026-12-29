@@ -88,9 +88,15 @@ const DETAIL_WORDS: ShortfallWords = {
     advanced: ({ ratio, needed }) => t("siteCheck.detail.contrast", { ratio, required: needed }),
   },
   graphic: {
-    simple: () => undefined,
-    advanced: ({ ratio, needed }) =>
-      t("siteCheck.detail.contrastGraphic", { ratio, required: needed }),
+    simple: ({ where }) =>
+      where === "hovered" ? t("siteCheck.detail.contrastHoveredSimple") : undefined,
+    advanced: ({ ratio, needed, where }) =>
+      t(
+        where === "hovered"
+          ? "siteCheck.detail.contrastHovered"
+          : "siteCheck.detail.contrastGraphic",
+        { ratio, required: needed },
+      ),
   },
   gradient: {
     simple: () => t("siteCheck.detail.contrastGradientSimple"),

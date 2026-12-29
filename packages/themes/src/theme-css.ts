@@ -3,11 +3,13 @@ import {
   CARD_TURNS_CLASS,
   COLOR_ROLES,
   DEFAULT_THEME,
+  EDGE_CLASS,
   type FontRef,
   type Ground,
   INVERSE_THEME,
   LINKS_AS_TEXT_CLASS,
   labelledText,
+  MAIN_FILL,
   type Oklch,
   ON_GROUND_CLASS,
   ONE_PLAN_CLASS,
@@ -17,6 +19,7 @@ import {
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
+  parseEdge,
   parseTextOn,
   ROUND_HOVERED_VARIANT,
   SHADE_STEPS,
@@ -30,7 +33,7 @@ import {
   WALL_CLASS,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
-import { isStriped } from "./ground-colours.js";
+import { isStriped, looksSame } from "./ground-colours.js";
 import { inEvenSection, labelOnGround, textOnGround } from "./text-on-ground.js";
 
 /** Each corner token in CSS, as daisyUI's own themes use them. */
@@ -367,9 +370,26 @@ const ownColorValues = (tokens: ThemeTokens, palette: "colors" | "inverse") =>
   });
 
 /**
+ * An edge's line (`edgeName`, #3015): in the colour of the button's words where its fill looks like
+ * what it's on, and none where it doesn't, or where the theme's main buttons have no fill.
+ */
+function edgeOf(
+  tokens: ThemeTokens,
+  { fill, ground }: NonNullable<ReturnType<typeof parseEdge>>,
+  palette: "colors" | "inverse",
+  inPlace: (ground: Ground) => Ground,
+): "currentColor" | "initial" {
+  const unfilled = fill === MAIN_FILL && BUTTON_LOOK[tokens.buttons.style] !== undefined;
+  const filled = fill === MAIN_FILL ? { on: "primary" } : inPlace(fill);
+  const lost = !unfilled && looksSame(tokens, filled, inPlace(ground), palette);
+  return lost ? "currentColor" : "initial";
+}
+
+/**
  * The text's colour on each Background of `textsOn` (`textOnName`), as the variables their classes
- * read (#2974), and the labels that read on it (`labelOnName`). A name is made of colours only, so it
- * goes into a variable's as it is; one with a colour the theme lacks is left out.
+ * read (#2974), the labels that read on it (`labelOnName`) and buttons' edges (`edgeName`). A name is
+ * made of colours only, so it goes into a variable's as it is; one with a colour the theme lacks is
+ * left out.
  */
 const textOnValues = (
   tokens: ThemeTokens,
@@ -378,6 +398,10 @@ const textOnValues = (
   inPlace: (ground: Ground) => Ground = (ground) => ground,
 ) =>
   textsOn.flatMap((name) => {
+    const edge = parseEdge(name);
+    if (edge !== undefined) {
+      return [`  ${textOnVariable(name)}: ${edgeOf(tokens, edge, palette, inPlace)};`];
+    }
     const text = labelledText(name);
     const ground = parseTextOn(text ?? name);
     if (ground === undefined) return [];
@@ -575,6 +599,8 @@ const childrenWith = (
  *   it from the text itself, so it changes with a Background that changes when hovered. Hovered, it's
  *   filled with that colour as it is: daisyUI darkens the fill, on which the label may not be read.
  * - A second button drawn as a text link has no fill, so its label keeps the text's colour.
+ * - `--wf-rest` is for one whose text has another colour than its own at rest: over a Hero's overlay,
+ *   where a Text colour someone chose is the title's and the text's, not the buttons' (#3076).
  * - Not on paper, which has no Background on it: there it's as it always was.
  */
 function onGroundRule(tokens: ThemeTokens): string[] {
@@ -593,11 +619,11 @@ function onGroundRule(tokens: ThemeTokens): string[] {
     `    &:is(.btn-outline${main}):not(${others}) {`,
     "      --btn-color: var(--wf-ink) !important;",
     "      --btn-fg: var(--wf-paper) !important;",
-    "      --btn-rest-fg: currentColor;",
+    "      --btn-rest-fg: var(--wf-rest, currentColor);",
     ...(look === "btn-ghost"
       ? ["      &.btn-outline:not(:hover, :active, :focus-visible) {"]
       : ["      &:not(:hover, :active, :focus-visible) {"]),
-    "        --btn-border: currentColor !important;",
+    "        --btn-border: var(--wf-rest, currentColor) !important;",
     "      }",
     `      @media (hover: hover) {`,
     `  ${fill("hover")}`,
@@ -607,13 +633,55 @@ function onGroundRule(tokens: ThemeTokens): string[] {
     ...(look === "btn-outline"
       ? [
           "    &.wf-second-button {",
-          "      --btn-color: currentColor !important;",
-          "      --btn-fg: currentColor !important;",
+          "      --btn-color: var(--wf-rest, currentColor) !important;",
+          "      --btn-fg: var(--wf-rest, currentColor) !important;",
           "      --btn-bg: #0000 !important;",
           "      --btn-border: #0000 !important;",
           "    }",
         ]
       : []),
+    "  }",
+    "}",
+  ];
+}
+
+/**
+ * A filled button's edge ({@link EDGE_CLASS}, #3015): its border, which it always has, in the colour
+ * `--wf-edge` gives, or in its own where that gives none. So nothing changes size as it comes and goes.
+ * Not on paper, nor on a button that's off. Not marked to win: as a utility it's over daisyUI's own rule
+ * already, and a border that the site's own stylesheet gives the button stays.
+ */
+const EDGE_RULE = [
+  `@utility ${EDGE_CLASS} {`,
+  "  @media not print {",
+  "    &:not(.btn-disabled, :disabled) {",
+  "      border-color: var(--wf-edge, var(--btn-border));",
+  "    }",
+  "  }",
+  "}",
+] as const;
+
+/**
+ * The same edge on a main button on a dark band of its component's own (a Call to action's banner), in
+ * a theme whose Brand looks like its Neutral: by the stylesheet alone, so that the button's classes, and
+ * every site in a curated theme, whose never do, are as they were. Where a Background covers the band, the
+ * button has {@link ON_GROUND_CLASS}, and its edge goes by that Background. On one device alone, its own edge
+ * ({@link EDGE_RULE}) wins there, as this rule weighs nothing (`:where`).
+ */
+function bandEdgeRules(tokens: ThemeTokens): string[] {
+  const edge = (palette: "colors" | "inverse") =>
+    looksSame(tokens, { on: "primary" }, { on: "neutral" }, palette) ? "currentColor" : "initial";
+  const [page, inverse] = [edge("colors"), edge("inverse")];
+  if (page === "initial" && inverse === "initial") return [];
+  const filled = BUTTON_LOOK[tokens.buttons.style] === undefined ? "" : ".wf-filled";
+  return [
+    `:root, [data-theme="${tokens.preset}"], .${PAGE_PALETTE_CLASS} { --wf-band-edge: ${page}; }`,
+    `[data-theme="${INVERSE_THEME}"] { --wf-band-edge: ${inverse}; }`,
+    "@layer utilities {",
+    "  @media not print {",
+    `    :where(.bg-neutral .btn-primary${filled}:not(.btn-outline, .btn-ghost, .btn-link, .btn-disabled, :disabled, .${ON_GROUND_CLASS})) {`,
+    "      border-color: var(--wf-band-edge, var(--btn-border));",
+    "    }",
     "  }",
     "}",
   ];
@@ -1116,6 +1184,8 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...LINKS_AS_TEXT_RULE,
     ...ROUND_HOVERED_RULE,
     ...onGroundRule(tokens),
+    ...EDGE_RULE,
+    ...bandEdgeRules(tokens),
     ...TICK_RULES,
     ...OPEN_ARROW_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
@@ -1231,6 +1301,7 @@ export function themeValuesCss(
     `.${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),
     "}",
+    ...bandEdgeRules(tokens),
     ...stripedTextRules(tokens, [PAGE_EVEN_SECTIONS, ...evenSections], textsOn),
   ].join("\n");
 }

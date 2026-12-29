@@ -225,4 +225,3 @@ export {
   parseShortcut,
   withKeys,
 } from "./lib/shortcuts.js";
-export { textShortfall } from "./lib/text-shortfall.js";

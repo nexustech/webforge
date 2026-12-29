@@ -6,7 +6,6 @@ import {
   TooltipProvider,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { componentsFor } from "../shared/component-list.js";
 import type { AppInfo, Preferences, SiteUiState } from "../shared/ipc-contract.js";
@@ -24,7 +23,6 @@ import { HelpProvider, openHelpWith } from "./help/index.js";
 import { reportFailure } from "./log.js";
 import { AdvancedModeMark } from "./shell/AdvancedModeMark.js";
 import { CanvasToolbarHost } from "./shell/CanvasToolbarHost.js";
-import { CommandButton } from "./shell/CommandButton.js";
 import { CommandRegistryProvider } from "./shell/command-context.js";
 import { COMMAND_IDS } from "./shell/command-ids.js";
 import { createCommandRegistry, installCommandShortcuts } from "./shell/commands.js";
@@ -32,7 +30,6 @@ import { ContextualToolbarsProvider } from "./shell/contextual-toolbar-context.j
 import { createContextualToolbars } from "./shell/contextual-toolbars.js";
 import { SelectedElementToolbar } from "./shell/ElementToolbarRow.js";
 import { ModeToggle } from "./shell/ModeToggle.js";
-import { PanelsMenu } from "./shell/PanelsMenu.js";
 import { PanelRegistryProvider } from "./shell/panel-context.js";
 import { createPanelRegistry } from "./shell/panels.js";
 import { createPreferencesStore, usePreferences } from "./shell/preferences-store.js";
@@ -40,8 +37,7 @@ import { RetrySessionContext } from "./shell/RetryingBoundary.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
 import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
-import { TITLE_BAR_FOLDS } from "./shell/title-bar-folds.js";
-import { UndoStepsMenu } from "./shell/UndoStepsMenu.js";
+import { ToolRow } from "./shell/ToolRow.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
 import { createRecentList } from "./start/recent-list.js";
 import { SiteOpeningNotice } from "./start/SiteOpeningNotice.js";
@@ -105,7 +101,6 @@ export function App({
   // Dark or light, as chosen or as the computer is (#1169), shown in the window.
   const theme = useShownTheme(preferences);
   const editorLevel = usePreferences(preferences, (state) => state.preferences.editorLevel);
-  const titleBarFolds = TITLE_BAR_FOLDS[editorLevel];
   const panelLayout = usePreferences(preferences, (state) => state.preferences.panelLayout);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const siteLanguage = useDocument(session, (site) => site.settings.general.language);
@@ -174,93 +169,69 @@ export function App({
             <TooltipProvider>
               {/* The editor's level, for every panel and dialog's fields (F-ED-11). */}
               <EditorLevelProvider level={editorLevel}>
-                <div className="flex h-full flex-col">
-                  <TitleBar
-                    siteName={siteName}
-                    // On macOS the menus are the menu bar's (LF-13).
-                    menuBar={isMac() ? api.app : undefined}
-                    searchHelp={(search) => openHelpWith(api.help, { search })}
-                    saveStatus={(fit) => (
-                      <AutosaveStatus session={session} loaded={loaded} api={api} {...fit} />
-                    )}
-                    aiStatus={
-                      <AiAppsStatus mcp={api.mcp} onOpen={() => registry.run(COMMAND_IDS.aiApps)} />
-                    }
-                    undoSteps={
-                      <UndoStepsMenu
-                        state={session.history.state}
-                        undoTo={(entryId) => session.undoTo(entryId)}
-                      />
-                    }
-                    tools={
-                      <>
-                        <ModeToggle
-                          mode={mode}
-                          onModeChange={(next) => preferences.changeMode(next)}
+                {/* What failed parts follow to be tried again: the canvas toolbar in the title bar,
+                    the panels and the canvas (#2870). */}
+                <RetrySessionContext value={session}>
+                  <div className="flex h-full flex-col">
+                    <TitleBar
+                      siteName={siteName}
+                      // On macOS the menus are the menu bar's (LF-13).
+                      menuBar={isMac() ? api.app : undefined}
+                      searchHelp={(search) => openHelpWith(api.help, { search })}
+                      tools={
+                        <ToolRow
+                          saveStatus={
+                            <AutosaveStatus session={session} loaded={loaded} api={api} />
+                          }
+                          modes={
+                            <>
+                              <ModeToggle
+                                mode={mode}
+                                onModeChange={(next) => preferences.changeMode(next)}
+                              />
+                              {/* Advanced mode's mark while it's on, beside the other mode (UR-9). */}
+                              <AdvancedModeMark />
+                            </>
+                          }
+                          aiStatus={
+                            <AiAppsStatus
+                              mcp={api.mcp}
+                              onOpen={() => registry.run(COMMAND_IDS.aiApps)}
+                            />
+                          }
+                          canvasTools={
+                            <CanvasToolbarHost
+                              session={session}
+                              view={use(CanvasView)}
+                              preferences={preferences}
+                            />
+                          }
                         />
-                        {/* Advanced mode's mark while it's on, beside the other mode (UR-9). */}
-                        <AdvancedModeMark />
-                        <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-                        {/* One Panels menu while the title bar is narrow (#1195). */}
-                        <div className={titleBarFolds.panelButtons.whole}>
-                          <CommandButton
-                            commandId={COMMAND_IDS.toggleLeftPanels}
-                            icon={<PanelLeftIcon />}
-                          />
-                          <CommandButton
-                            commandId={COMMAND_IDS.toggleDrawer}
-                            icon={<PanelBottomIcon />}
-                          />
-                          <CommandButton
-                            commandId={COMMAND_IDS.toggleRightPanels}
-                            icon={<PanelRightIcon />}
-                          />
-                        </div>
-                        {/* Hidden as a whole, whatever it draws beside its button, so nothing takes
-                          a gap in a wide title bar. */}
-                        <div className={titleBarFolds.panelsMenu.whole}>
-                          <PanelsMenu />
-                        </div>
-                        <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-                      </>
-                    }
-                  />
-                  <main className="min-h-0 flex-1">
-                    <RetrySessionContext value={session}>
+                      }
+                    />
+                    <main className="min-h-0 flex-1">
                       <ShellLayout
                         layout={panelLayout}
                         onLayoutChange={rememberLayout}
                         editorLevel={editorLevel}
                         controls={use(PanelControls)}
                         center={
-                          <div className="flex h-full flex-col">
-                            <CanvasToolbarHost
-                              session={session}
-                              view={use(CanvasView)}
-                              preferences={preferences}
-                            />
-                            <div className="min-h-0 flex-1">
-                              <Editor
-                                session={session}
-                                api={api}
-                                areas={EDITOR_AREAS}
-                                {...(createEngine === undefined ? {} : { createEngine })}
-                                preferences={preferences}
-                                breadcrumbsEnd={
-                                  <SelectedElementToolbar
-                                    session={session}
-                                    preferences={preferences}
-                                  />
-                                }
-                                services={services}
-                              />
-                            </div>
-                          </div>
+                          <Editor
+                            session={session}
+                            api={api}
+                            areas={EDITOR_AREAS}
+                            {...(createEngine === undefined ? {} : { createEngine })}
+                            preferences={preferences}
+                            breadcrumbsEnd={
+                              <SelectedElementToolbar session={session} preferences={preferences} />
+                            }
+                            services={services}
+                          />
                         }
                       />
-                    </RetrySessionContext>
-                  </main>
-                </div>
+                    </main>
+                  </div>
+                </RetrySessionContext>
                 {/* While another site opens, from File › Open or the like, a second does nothing:
                   this says why, after the one delay (#1745). */}
                 <SiteOpeningNotice className="fixed top-14 left-1/2 -translate-x-1/2" />

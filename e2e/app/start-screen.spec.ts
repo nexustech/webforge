@@ -190,7 +190,7 @@ test("creates a blank site, keeps an edit and reopens it from the Recent list", 
   // New Site, Blank: the save dialog (stubbed) names the file, and the editor opens on it.
   const sitePath = join(folder, "Rosa's Bakery.wforge");
   await stubFileDialogs(app, sitePath);
-  // The start screen's own (the welcome offers it too), not the title bar's New Site….
+  // The start screen's own: the welcome offers it too.
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
     .first()
@@ -242,7 +242,7 @@ test("makes a site from a template, named as typed and in the chosen theme, with
   await stubFileDialogs(app, join(folder, "Rosa's Bakery.wforge"));
 
   // New Site (2.14a, F-SITE-1): the name, a template (which brings its theme), then another theme.
-  // The start screen's own (the welcome offers it too), not the title bar's New Site….
+  // The start screen's own: the welcome offers it too.
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
     .first()

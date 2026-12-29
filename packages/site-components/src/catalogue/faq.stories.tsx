@@ -116,8 +116,8 @@ export const FaqOnColours: Story = {
   args: {
     nodes: [
       { colors: "inverse" },
-      // Without its button, which is the Background's own colour until #3015.
-      { lookBackground: "primary", buttonLabel: "" },
+      // Its button is the Background's own colour, and has an edge (#3015).
+      { lookBackground: "primary" },
       { lookBackground: "base-300" },
       { backgroundImage: { mediaId: "photo" } },
     ].map((ground, index) =>

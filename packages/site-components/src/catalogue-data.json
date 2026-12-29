@@ -3089,6 +3089,10 @@
           "label": "Colour",
           "options": [
             {
+              "label": "Same as theme",
+              "value": "theme"
+            },
+            {
               "label": "Text colour",
               "value": "default"
             },
@@ -3284,7 +3288,7 @@
         "icon": "star",
         "label": "",
         "size": "medium",
-        "color": "primary",
+        "color": "theme",
         "alignment": "left",
         "hover": "none"
       },

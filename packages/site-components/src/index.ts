@@ -144,8 +144,10 @@ export { withoutUndrawn, withStoredComponents } from "./stored-component.js";
 export { drawnForBuild, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export {
+  followsGround,
   type PlaceFacts,
   type TextThere,
+  THEMES,
   takesTextAround,
   textDownTo,
   textNameIn,

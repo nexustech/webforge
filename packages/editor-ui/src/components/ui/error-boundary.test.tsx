@@ -37,4 +37,18 @@ describe("ErrorBoundary (R3)", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     log.mockRestore();
   });
+
+  it("gives its button in a toolbar's line a control's edge, which shows there (#3025)", () => {
+    render(
+      <ErrorFallback
+        line
+        message="Toolbar failed"
+        actionLabel="Reload"
+        onAction={() => undefined}
+      />,
+    );
+    const { classList } = screen.getByRole("button", { name: "Reload" });
+    expect(classList).toContain("border-control-edge");
+    expect(classList).not.toContain("border-border");
+  });
 });

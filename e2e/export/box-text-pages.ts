@@ -375,6 +375,16 @@ export function buttonsAndMarks(
     icon: "check",
     items: [made("ListItem", { text: "Fresh every morning" })],
   });
+  /** A new Icon (#3009), and some on a Background of their own. */
+  const icons = [
+    {},
+    { lookBackground: "base-200" },
+    { lookBackground: "primary" },
+    { lookBackground: "accent-800" },
+    { lookBackground: "base-200/50" },
+    { lookBackground: "base-100", lookHoverColor: "primary" },
+  ].map((look) => made("Icon", { lookPadding: "s", ...look }));
+  const onSurfaces = icons.filter(({ props }) => /^base-/.test(String(props.lookBackground)));
   const buttons = ["theme", "outline", "primary", "secondary"].map((style) =>
     made("Button", { label: `Book (${style})`, link: LINK, style }),
   );
@@ -395,7 +405,7 @@ export function buttonsAndMarks(
   const on = (ground: Props): NodeDoc[] => [
     made("Section", {
       ...ground,
-      content: [list, ...buttons, pay(), made("Form")],
+      content: [list, ...icons, ...buttons, pay(), made("Form")],
     }),
     made("Features", { ...ground, variant: "list" }),
     made("Steps", { ...ground, variant: "timeline" }),
@@ -428,13 +438,20 @@ export function buttonsAndMarks(
           }),
         ]),
   ];
+  /** Buttons with a Background of their own, two of them like what they're on (#3015). */
+  const ownFills = [
+    { lookBackground: "primary" },
+    { lookBackground: "accent" },
+    { lookBackground: "primary", lookBorder: "thick", lookBorderColor: "base-content" },
+    { lookHoverColor: "accent" },
+  ].map((look, at) => made("Button", { label: `Call (${at})`, link: LINK, ...look }));
   const form = made("Form", { fields: [made("FormField", { label: "Name", required: true })] });
   /** Two that hold a mark and a button, on a Background of their own, and the buttons beside them. */
   const holding = (lookBackground: string): NodeDoc[] => [
     withProps(list, { lookBackground }),
     withProps(form, { lookBackground }),
   ];
-  const few = (ground: Props, content = [list, ...buttons, form]) =>
+  const few = (ground: Props, content = [list, ...icons, ...buttons, form]) =>
     made("Section", { ...ground, content });
   const pale = { ...GRADIENT, lookGradientFrom: "primary-200", lookGradientTo: "accent-200" };
   const overAnImage = (overlayColor: string) =>
@@ -463,8 +480,10 @@ export function buttonsAndMarks(
       ...[{ lookBackground: "primary" }, PICTURE, pale].flatMap((ground) =>
         ["base-200/80", "base-200/10"].map((surface) => few(ground, holding(surface))),
       ),
-      // Reversed, a filled button's ring falls short on the Neutral one, as it always has (#3026).
-      ...(colors === "inverse" ? ["base"] : ["neutral", "base"]).map(overAnImage),
+      ...["neutral", "base"].map(overAnImage),
+      few({ lookBackground: "primary" }, ownFills),
+      // In a Text colour chosen there, which an Icon on a surface of its own isn't in (#3009).
+      few({ lookBackground: "neutral", lookColor: "neutral-content" }, onSurfaces),
     ].map((each) => withProps(each, { colors })),
   );
   const grounds: readonly Props[] = [
@@ -488,7 +507,14 @@ export function buttonsAndMarks(
         made("Section", {
           ...look,
           lookHoverColor: "primary",
-          content: [made("Heading", { text }), list, ...buttons],
+          content: [
+            made("Heading", { text }),
+            list,
+            ...icons,
+            ...buttons,
+            // On a Background of its own, which doesn't change with the section's.
+            withProps(form, { lookBackground: "primary" }),
+          ],
         }),
       ),
     ],

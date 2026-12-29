@@ -24,7 +24,7 @@ it("lists the Backgrounds and text colours its stories draw in, which their styl
   const drawn = textOnNamesIn([html]);
   // The shades' are in every story's stylesheet already.
   expect([...SEE_THROUGH_NAMES].sort()).toEqual(
-    drawn.filter((name) => name.includes("--over--")).sort(),
+    drawn.filter((name) => /^(?:label-)?on-.*--over--/.test(name)).sort(),
   );
   const backgrounds = new Set(html.match(/(?<=[ "])bg-[^ "]+\/\d+!/g));
   expect([...backgrounds].sort()).toEqual([...SEE_THROUGH_BACKGROUNDS].sort());

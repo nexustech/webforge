@@ -199,7 +199,7 @@ test("adds a photo in the Media panel, describes and crops it, and keeps it in t
   // Delete offers Undo; the image comes back with its alt text.
   await panel.getByRole("button", { name: "Delete" }).click();
   await expect(item).toHaveCount(0);
-  // The toast's Undo: the title bar has an Undo, and an arrow for several steps, too.
+  // The toast's Undo: the title bar has one too.
   await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
   await expect(item).toBeVisible();
   await item.click();
@@ -412,7 +412,7 @@ test.describe(() => {
     await expect(shown).toHaveAttribute("src", /^data:image\/svg\+xml,/);
 
     // One Undo brings the image back for the Hero.
-    // The toast's Undo: the title bar has an Undo, and an arrow for several steps, too.
+    // The toast's Undo: the title bar has one too.
     await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
     await expect(shown).toHaveAttribute("alt", "Our shop front");
     await expect(panel.getByRole("button", { name: "Shop front.jpg" })).toBeVisible();

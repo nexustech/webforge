@@ -85,7 +85,7 @@ A line between elements, with optional **Text on the line**, such as "or".
 
 ### Icon
 
-One icon. Choose it with **Choose an Icon…**, then set its **Size**, **Colour** and **Alignment**. If the icon means something on its own, such as a phone icon used as a link, describe it in **Name for screen readers**. If it's only decoration, leave that empty.
+One icon. Choose it with **Choose an Icon…**, then set its **Size**, **Colour** and **Alignment**. Its colour starts as _Same as theme_: Brand, or the text's colour on a Background or an image where Brand could be hard to see. Any other colour you choose stays as it is wherever the icon goes. If the icon means something on its own, such as a phone icon used as a link, describe it in **Name for screen readers**. If it's only decoration, leave that empty.
 
 ### Social links
 
@@ -112,7 +112,9 @@ In the editor, and for visitors whose browser has scripts turned off, every pane
 
 ### Accordion
 
-Items that open and close: each **Accordion item** has a **Title**, which visitors click or tap to show its **Text** under it, and click again to hide it. On the page in the editor, a click selects an item and doesn't open it. Use it for details most visitors can skip, such as delivery times or what to bring to a first visit. For questions and answers, the FAQ section does the same.
+Items that open and close: each **Accordion item** has a **Title**, which visitors click or tap to show its **Text** under it, and click again to hide it. Use it for details most visitors can skip, such as delivery times or what to bring to a first visit. For questions and answers, the FAQ section does the same.
+
+**To change an item's text,** click its title on the page and type in **Text**, under **Title** in the [Edit panel](edit-panel.md). In the editor, a click selects an item and doesn't open it. A text that's showing can be changed on the page too.
 
 - **One open at a time:** opening an item closes the one that was open. Leave it off to let visitors open several.
 - **Item open at first:** _The first item_ starts open, so visitors see that the others open too.

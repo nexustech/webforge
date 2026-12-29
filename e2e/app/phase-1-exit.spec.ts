@@ -92,7 +92,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
   await startScreen(page);
   const sitePath = join(dir, "Rosa's Bakery.wforge");
   await stubFileDialogs(app, sitePath);
-  // New Site, Blank (2.14a); exactly, as the title bar's New Site… has the same name in another case.
+  // New Site, Blank (2.14a). The start screen's own: the welcome offers it too.
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
     .first()

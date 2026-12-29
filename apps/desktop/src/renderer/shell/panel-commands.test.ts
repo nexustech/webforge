@@ -31,30 +31,20 @@ describe("the panel commands (#2007)", () => {
     expect(again.toggle).toHaveBeenCalledWith("right");
   });
 
-  it("tick what the layout shows, and are off for a column with no panels", () => {
+  it("are off for a column with no panels", () => {
     const { commands, controls } = setUp();
-    expect(commands.get(COMMAND_IDS.toggleDrawer)?.checked).toBe(false);
-
-    controls.show({
-      shown: { left: false, right: true, drawer: true },
-      filled: { left: true, right: false },
-    });
-    expect(commands.get(COMMAND_IDS.toggleLeftPanels)?.checked).toBe(false);
-    expect(commands.get(COMMAND_IDS.toggleDrawer)?.checked).toBe(true);
+    controls.fill({ left: true, right: false });
     const right = commands.get(COMMAND_IDS.toggleRightPanels);
     expect(right?.enabled).toBe(false);
     expect(String(right?.disabledReason)).toBe("No panels on this side.");
     expect(commands.get(COMMAND_IDS.toggleLeftPanels)?.enabled).not.toBe(false);
   });
 
-  it("stop following once removed: what the layout shows then updates nothing", () => {
+  it("stop following once removed: what the layout says then updates nothing", () => {
     const { commands, update, controls, remove } = setUp();
     remove();
     update.mockClear();
-    controls.show({
-      shown: { left: false, right: false, drawer: true },
-      filled: { left: false, right: false },
-    });
+    controls.fill({ left: false, right: false });
     expect(update).not.toHaveBeenCalled();
     expect(commands.list()).toEqual([]);
   });

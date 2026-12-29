@@ -34,7 +34,7 @@ function renderMark(start: EditorLevel) {
     return (
       <EditorLevelProvider level={level}>
         {/* The bar's Design | Content, which focus goes to once the mark has gone. */}
-        <header data-slot="title-bar">
+        <header data-slot="tool-row">
           <button type="button" data-slot="toggle-group-item" data-state="on">
             Design
           </button>
@@ -51,6 +51,7 @@ function renderMark(start: EditorLevel) {
   return { change: (level: EditorLevel) => act(() => setLevel(level)) };
 }
 
+const mark = () => screen.getByRole("button", { name: "Advanced" });
 const marks = () => screen.queryAllByRole("button", { name: "Advanced" });
 /** The mark's status, by its name. */
 const region = () => screen.getByRole("status", { name: "Editor mode" });
@@ -63,29 +64,22 @@ describe("AdvancedModeMark (UR-9, #1749)", () => {
     expect(region().textContent).toBe("");
   });
 
-  it("shows Advanced in both forms while it's on, described by what it adds", () => {
+  it("shows its icon named Advanced while it's on, described by what it adds", () => {
     renderMark("advanced");
-    // The title bar's width shows one form (title-bar-folds.ts), which happy-dom doesn't.
-    const [wide, folded] = marks();
-    expect(wide?.textContent).toBe("Advanced");
-    expect(folded?.textContent).toBe("Advanced");
+    expect(mark().textContent).toBe("Advanced");
     // An icon button's size, the least a target may be (L4).
-    expect(folded?.className).toContain("size-7");
-    for (const each of [wide, folded]) {
-      const described = document.getElementById(each?.getAttribute("aria-describedby") ?? "");
-      expect(described?.textContent).toContain("Advanced tab and Custom Code");
-      expect(each?.getAttribute("aria-haspopup")).toBe("menu");
-    }
+    expect(mark().className).toContain("size-7");
+    const described = document.getElementById(mark().getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toContain("Advanced tab and Custom Code");
+    expect(mark().getAttribute("aria-haspopup")).toBe("menu");
     expect(region().textContent).toBe("Advanced mode on");
   });
 
   it("offers Use Simple Mode in a menu, which turns it off and leaves focus beside it", async () => {
     renderMark("advanced");
-    const [wide] = marks();
-    if (wide === undefined) throw new Error("no mark");
-    await userEvent.click(wide);
+    await userEvent.click(mark());
     // A press only opens the menu: the mode is as it was.
-    expect(marks()).toHaveLength(2);
+    expect(marks()).toHaveLength(1);
     await userEvent.click(screen.getByRole("menuitem", { name: "Use Simple Mode" }));
 
     expect(marks()).toEqual([]);
@@ -100,7 +94,7 @@ describe("AdvancedModeMark (UR-9, #1749)", () => {
     change("advanced");
     expect(region()).toBe(before);
     expect(region().textContent).toBe("Advanced mode on");
-    expect(marks()).toHaveLength(2);
+    expect(marks()).toHaveLength(1);
     change("simple");
     expect(region()).toBe(before);
     expect(region().textContent).toBe("Simple mode on");
@@ -109,12 +103,10 @@ describe("AdvancedModeMark (UR-9, #1749)", () => {
 
   it("goes back to the mark when its menu is closed without a choice", async () => {
     renderMark("advanced");
-    const [wide] = marks();
-    if (wide === undefined) throw new Error("no mark");
-    await userEvent.click(wide);
+    await userEvent.click(mark());
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(marks()).toHaveLength(2);
+    expect(marks()).toHaveLength(1);
     expect(region().textContent).toBe("Advanced mode on");
   });
 });

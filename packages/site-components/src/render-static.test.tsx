@@ -869,8 +869,8 @@ describe("renderNodesToHtml", () => {
       // What follows the Hero's text, up to the end of its first block.
       const buttonsOf = (html: string) => /Daily<\/p>([\s\S]*?<\/div>)/.exec(html)?.[1] ?? "";
 
-      // One button: exactly the markup it had, in every layout.
-      for (const layout of ["split", "centred", "background", "minimal"]) {
+      // One button: exactly the markup it had, in every layout off the picture.
+      for (const layout of ["split", "centred", "minimal"]) {
         expect(buttonsOf(heroIn(layout)), layout).toBe(`${first}</div>`);
         expect(buttonsOf(heroIn(layout, { secondButtonLabel: "" })), layout).toBe(`${first}</div>`);
       }
@@ -917,7 +917,7 @@ describe("renderNodesToHtml", () => {
         )?.[1];
 
       expect(second({ overlayColor: "neutral" })).toBe(
-        "btn btn-outline btn-primary wf-second-button [--btn-color:var(--color-neutral-content)] [--btn-fg:var(--color-neutral)]",
+        "btn btn-outline btn-primary wf-second-button [--btn-color:var(--color-neutral-content)] [--btn-fg:var(--color-neutral)] wf-on-ground [--wf-ink:var(--color-neutral-content)] [--wf-paper:var(--color-neutral)]",
       );
       expect(second({ overlayColor: "base" })).toBe(
         "btn btn-outline btn-primary wf-second-button [--btn-color:var(--color-base-content)] [--btn-fg:var(--color-base-100)] wf-on-ground [--wf-ink:var(--color-base-content)] [--wf-paper:var(--color-base-100)]",

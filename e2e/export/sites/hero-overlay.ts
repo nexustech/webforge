@@ -67,6 +67,17 @@ export const HERO_OVERLAY_SITE: FixtureSite = {
                     text: "Sourdough, cakes and pastries from our oven to your table, baked fresh before the doors open every morning, with coffee from the roaster down the road and bread to take home.",
                   }),
                 ),
+                // A Text colour of its own, with the title's own over it and not (#3076).
+                hero("coloured", "60", "neutral", {
+                  lookColor: "accent",
+                  buttonNote: "No booking needed",
+                  secondButtonLabel: "Book a table",
+                  secondButtonLink: { kind: "url", href: "https://example.com/book" },
+                }),
+                hero("titled", "60", "neutral", {
+                  lookColor: "accent",
+                  lookTitleColor: "secondary",
+                }),
                 // On the left behind its picture, Narrow at Content width Wide, then Wide at Full
                 // (#1658): the text at the row's left edge.
                 ...[

@@ -9,7 +9,7 @@ import { noticeAfterRestart, type StartupNotice } from "./startup-notices.js";
 /**
  * Whether a site is being opened or made, and what had the focus when it started (#1745). One for
  * the window: every way in goes through {@link openSiteWith} (the start screen's cards and Open…,
- * the title bar's New and Open, the File menu, Ctrl+O, Search Commands), so while one site opens,
+ * the File menu, Ctrl+O, Search Commands), so while one site opens,
  * nothing else does.
  */
 let opening:

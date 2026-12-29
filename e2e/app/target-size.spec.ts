@@ -230,7 +230,7 @@ test("the editor's controls are 24 px or more, with an element selected and in e
     await measure(`right: ${await tab.textContent()}`);
   }
   // Site Check, in the bottom panel.
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
   await measure("Site Check");
 
   // A menu of the menu bar, and the command box: their rows. macOS's menus are the system's.
@@ -291,10 +291,7 @@ test("Publish's controls are 24 px or more, its first destination's cards whole 
   expect(found).toEqual([]);
 });
 
-test("the phone preview's cue is 24 px or more, with its words and as an icon (#1438)", async ({
-  app,
-  page,
-}) => {
+test("the phone preview's cue is 24 px or more (#1438)", async ({ app, page }) => {
   await chooseFromMenu(app, page, "File", "Preview on Phone…");
   const dialog = page.getByRole("dialog", { name: "Preview on your phone" });
   await expect(dialog.getByRole("img", { name: "QR code of the preview's address" })).toBeVisible({
@@ -306,20 +303,10 @@ test("the phone preview's cue is 24 px or more, with its words and as an icon (#
   await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
   await expect(dialog).toHaveCount(0);
 
-  const banner = page.getByRole("banner");
-  for (const [width, form] of [
-    // As wide as the words need, and as wide as any E2E window (title-bar-menu.spec.ts).
-    [1440, banner.getByRole("button", { name: "Stop Phone Preview" })],
-    [960, banner.getByRole("button", { name: "Phone preview on" })],
-  ] as const) {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
-    await app.evaluate(
-      ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]?.setContentSize(size, 800),
-      width,
-    );
-    await expect(form).toBeVisible();
-    found.push(...(await smallTargets(page)).map((small) => `${width} px: ${small}`));
-  }
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Phone preview on" }),
+  ).toBeVisible();
+  found.push(...(await smallTargets(page)).map((small) => `title bar: ${small}`));
   expect(found).toEqual([]);
 });
 
