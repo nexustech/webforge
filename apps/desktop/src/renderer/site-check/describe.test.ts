@@ -361,6 +361,18 @@ describe("describeDetail", () => {
     expect(inAdvanced(at(theme, { ratio: 1.1, required: 4.5, how: "inBox" }))).toBe(
       "1.1:1 in the boxes inside it, needs 4.5:1",
     );
+    // An icon's says so there, and where, as a text's does (#3009).
+    const icon = { ratio: 1.1, required: 3, drawn: "graphic" };
+    expect(inSimple(at(theme, { ...icon, how: "behind" }))).toBeUndefined();
+    expect(inAdvanced(at(theme, { ...icon, how: "behind" }))).toBe(
+      "1.1:1, needs 3:1 for an icon or logo",
+    );
+    expect(inSimple(at(theme, { ...icon, how: "hovered" }))).toBe(
+      "Hard to read with the pointer on it",
+    );
+    expect(inAdvanced(at(theme, { ...icon, how: "hovered" }))).toBe(
+      "1.1:1 with the pointer on it, needs 3:1",
+    );
     // Advanced mode names the file, as before.
     expect(describeDetail(same, doc, siteLibrary, true)).toBe("The same as “index.html”");
   });

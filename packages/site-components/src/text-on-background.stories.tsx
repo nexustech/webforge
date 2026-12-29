@@ -148,6 +148,82 @@ export const ButtonsAndMarks: Story = {
   },
 };
 
+/** The two filled buttons side by side, on `look`. */
+const filledOn = (name: string, look: object, colors: "page" | "inverse"): NodeDoc =>
+  node("Section", `filled-${name}-${colors}`, {
+    colors,
+    padding: "s",
+    ...look,
+    content: [
+      node("Columns", `filled-row-${name}-${colors}`, {
+        columns: (["primary", "secondary"] as const).map((style) => ({
+          type: "Column",
+          props: {
+            id: `on-filled-column-${style}-${name}-${colors}`,
+            content: [
+              node("Button", `filled-${style}-${name}-${colors}`, {
+                label: style === "primary" ? "Filled" : "Second colour",
+                link: { kind: "url", href: "https://example.com/" },
+                style,
+              }),
+            ],
+          },
+        })),
+      }),
+    ],
+  });
+
+/** A filled button has an edge where its colour is the Background's, or close to it (#3015). */
+export const FilledButtons: Story = {
+  args: {
+    nodes: (["page", "inverse"] as const).flatMap((colors) =>
+      Object.entries({
+        page: {},
+        brand: { lookBackground: "primary" },
+        near: { lookBackground: "primary-600" },
+        accent: { lookBackground: "secondary" },
+        neutral: { lookBackground: "neutral" },
+        gradient: { lookGradientDirection: "toRight" },
+      }).map(([name, look]) => filledOn(name, look, colors)),
+    ),
+  },
+};
+
+/** Icons side by side: a new one, one stored in Brand, and new ones on a chip of their own. */
+const icons = (id: string): NodeDoc =>
+  node("Columns", `icons-${id}`, {
+    columns: Object.entries({
+      new: {},
+      brand: { color: "primary" },
+      surface: { lookBackground: "base-200", lookPadding: "s" },
+      main: { lookBackground: "primary", lookPadding: "s" },
+    }).map(([name, props]) => ({
+      type: "Column",
+      props: {
+        id: `on-column-${name}-${id}`,
+        content: [
+          node("Icon", `icon-${name}-${id}`, { icon: "croissant", size: "large", ...props }),
+        ],
+      },
+    })),
+  });
+
+/** A new Icon (#3009) is Brand on the page's surfaces and in the text's colour elsewhere. */
+export const Icons: Story = {
+  args: {
+    nodes: (["page", "inverse"] as const).flatMap((colors) => [
+      node("Section", `icons-plain-${colors}`, { colors, content: [icons(`plain-${colors}`)] }),
+      ...GROUNDS.map((lookBackground) =>
+        node("Section", `icons-on-${lookBackground}-${colors}`, {
+          colors,
+          lookBackground,
+          content: [icons(`${lookBackground}-${colors}`)],
+        }),
+      ),
+    ]),
+  },
+};
+
 /** The same over a picture with a Neutral overlay, whose text colour they take. */
 export const OverAPicture: Story = {
   args: {
@@ -159,6 +235,30 @@ export const OverAPicture: Story = {
         content: OWN_COLOURS,
       }),
     ],
+  },
+};
+
+/** A Hero's words in the Text colour chosen on it, over its picture under each overlay (#3076). */
+export const HeroInAChosenColour: Story = {
+  args: {
+    nodes: [
+      { overlayColor: "neutral", lookColor: "[#ffe08a]" },
+      { overlayColor: "neutral", lookColor: "[#ffe08a]", lookTitleColor: "neutral-content" },
+      { overlayColor: "base", overlay: "80", lookColor: "primary" },
+    ].map((look, at) =>
+      node("Hero", `hero-chosen-${at}`, {
+        variant: "background",
+        image: { mediaId: "photo" },
+        title: "Fresh bread every day",
+        text: "Baked before seven, and gone by noon.",
+        buttonLabel: "See the menu",
+        buttonLink: { kind: "url", href: "https://example.com/" },
+        secondButtonLabel: "Book a table",
+        secondButtonLink: { kind: "url", href: "https://example.com/" },
+        buttonNote: "No booking needed",
+        ...look,
+      }),
+    ),
   },
 };
 

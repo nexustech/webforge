@@ -12,7 +12,9 @@ import {
   hoverClasses,
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
+import { useMarkColour } from "../on-ground.js";
 import { responsiveClasses } from "../responsive-value-classes.js";
+import { THEMES } from "../text-around.js";
 import { ALIGNMENT_FIELD, BUTTON_ALIGN_CLASS } from "./button.js";
 
 const ICON_SIZES = ["small", "medium", "large", "xlarge"] as const;
@@ -44,7 +46,7 @@ const icon = defineComponent({
     color: {
       kind: "color",
       label: t("field.color"),
-      options: optionsOf("field.color.", ICON_COLOURS),
+      options: optionsOf("field.color.", [THEMES, ...ICON_COLOURS] as const),
     },
     alignment: ALIGNMENT_FIELD,
     ...PICTURE_HOVER_FIELDS,
@@ -55,7 +57,8 @@ const icon = defineComponent({
     icon: "star",
     label: "",
     size: "medium",
-    color: "primary",
+    // What a new Icon starts with (#3009): Brand, and the text's colour off the page's surfaces.
+    color: THEMES,
     alignment: "left",
     hover: "none",
   },
@@ -65,7 +68,9 @@ const icon = defineComponent({
   lookTarget: true,
   render: ({ values }) => {
     const size = responsiveClasses(values.size, (value) => ICON_SIZE_CLASS[value]);
-    const colour = colorClass("text", values.color);
+    const mark = useMarkColour(false, values);
+    const colour =
+      values.color === THEMES ? mark("text-primary") : colorClass("text", values.color);
     return (
       <div
         className={`site-icon flex ${BUTTON_ALIGN_CLASS[values.alignment]}${marginClasses(values.margin)}${entranceClasses(values)}`}

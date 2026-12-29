@@ -433,14 +433,21 @@
     &:is(.btn-outline):not(.btn-disabled, :disabled) {
       --btn-color: var(--wf-ink) !important;
       --btn-fg: var(--wf-paper) !important;
-      --btn-rest-fg: currentColor;
+      --btn-rest-fg: var(--wf-rest, currentColor);
       &:not(:hover, :active, :focus-visible) {
-        --btn-border: currentColor !important;
+        --btn-border: var(--wf-rest, currentColor) !important;
       }
       @media (hover: hover) {
         &:hover { --btn-bg: var(--wf-ink) !important; }
       }
       &:active { --btn-bg: var(--wf-ink) !important; }
+    }
+  }
+}
+@utility wf-edge {
+  @media not print {
+    &:not(.btn-disabled, :disabled) {
+      border-color: var(--wf-edge, var(--btn-border));
     }
   }
 }

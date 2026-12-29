@@ -212,6 +212,18 @@ describe("createEditPanelController (#667)", () => {
     expect(labels()).toHaveLength(2);
   });
 
+  it("copies Same as theme from one Icon to another, and Reset gives it back (#3009)", () => {
+    const { controller, props } = setup("icon");
+    expect(props("icon")?.color).toBe("theme");
+    controller.change("color", "primary");
+    expect(props("icon")?.color).toBe("primary");
+    controller.paste({ color: "theme" }, "Icon");
+    expect(props("icon")?.color).toBe("theme");
+    controller.change("color", "accent");
+    controller.resetToDefault(["color"]);
+    expect(props("icon")?.color).toBe("theme");
+  });
+
   describe("a gradient's direction gives it its colours (CT-10)", () => {
     it("fills both ends, Brand to Accent, in the direction's one step, which undo takes back", () => {
       const { session, controller, labels, props } = setup();

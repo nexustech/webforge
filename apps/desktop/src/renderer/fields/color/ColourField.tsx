@@ -38,6 +38,7 @@ import {
   colourUseOf,
   isGroundField,
   type TextThere,
+  THEMES,
   textDownTo,
 } from "@webforge/site-components";
 import {
@@ -153,19 +154,16 @@ export function colourRefName(ref: string): string {
 const CUSTOM = "custom";
 
 /**
- * The choice that leaves the colour as the item draws it, when a field offers it (the Appearance
- * group's colours, 2.22): no colour of its own, so no shade or opacity either. Unset is this too.
- */
-const THEMES = "theme";
-
-/**
  * A colour ref, read: `default` (the element's own colour) is the theme's text colour; a field
- * offering {@link THEMES} has none while it's that, or unset.
+ * offering {@link THEMES}, which leaves the colour as the item draws it (2.22), has none while it's that, or unset, or `default` where it doesn't offer
+ * that as a choice of its own, as an Icon's does (#3009).
  */
 function readRef(value: unknown, options: readonly string[]): ColorRef | undefined {
   if (
     options.includes(THEMES) &&
-    (value === THEMES || value === undefined || value === "default")
+    (value === THEMES ||
+      value === undefined ||
+      (value === "default" && !options.includes("default")))
   ) {
     return undefined;
   }
@@ -245,6 +243,12 @@ const GROUND_WORDS: ShortfallWords = {
   text: {
     simple: () => t("field.color.textOnSimple"),
     advanced: ({ ratio, needed }) => t("field.color.textOn", { ratio, needed }),
+  },
+  graphic: {
+    simple: ({ where }) =>
+      where === "hovered" ? t("field.color.iconHoveredSimple") : t("field.color.iconOnSimple"),
+    advanced: ({ ratio, needed, where }) =>
+      t(where === "hovered" ? "field.color.iconHovered" : "field.color.iconOn", { ratio, needed }),
   },
   gradient: {
     simple: () => t("field.color.textOnGradientSimple"),
@@ -405,6 +409,7 @@ export function ColourField({
       {
         ratio: shownRatio(hard.ratio),
         needed: hard.needed,
+        graphic: hard.graphic,
         gradient: hard.gradient,
         where: hard.how === "behind" ? undefined : hard.how,
         suggested: hard.suggested === undefined ? undefined : colourRefName(hard.suggested),

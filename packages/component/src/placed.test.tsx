@@ -1,5 +1,10 @@
 import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
-import { BODY_TEXT_CLASSES, HOLE_ATTRIBUTE, NO_FIELD } from "@webforge/site-components/testing";
+import {
+  BEHAVIOUR_ATTRIBUTE,
+  BODY_TEXT_CLASSES,
+  HOLE_ATTRIBUTE,
+  NO_FIELD,
+} from "@webforge/site-components/testing";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { readComponent } from "./host.js";
@@ -88,6 +93,25 @@ describe("what a component has only a place for (#2163)", () => {
         `<div ${HOLE_ATTRIBUTE}="people/a%2Fb.1/bio"></div></a>`,
         `<a ${HOLE_ATTRIBUTE}="${NO_FIELD}">Ben<img ${HOLE_ATTRIBUTE}="${NO_FIELD}"/></a>`,
       ].join(""),
+    );
+  });
+
+  it("asks for a picture that opens larger only when it's told to (#2164)", () => {
+    const pictures = defineCustomComponent({
+      label: "Own",
+      place: "element",
+      fields: { photo: { kind: "media", label: "Photo" } },
+      defaults: {},
+      render: ({ photo }) => (
+        <>
+          <Picture value={photo} enlarge className="w-full" />
+          <Picture value={photo} enlarge={false} />
+        </>
+      ),
+    });
+
+    expect(renderToStaticMarkup(readComponent(pictures)?.draw({ photo: true }))).toBe(
+      `<img ${HOLE_ATTRIBUTE}="photo" ${BEHAVIOUR_ATTRIBUTE}="lightbox" class="w-full"/><img ${HOLE_ATTRIBUTE}="photo"/>`,
     );
   });
 

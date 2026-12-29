@@ -83,7 +83,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "7db9126bd24cf942" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "93fc81f89791c42f" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
@@ -387,6 +387,8 @@ describe("a component the types refuse", () => {
           <img src={photo} alt="" />
           {/* @ts-expect-error The alt text is the person's own. */}
           <Picture value={photo} alt="A cake" />
+          {/* @ts-expect-error A picture opens larger or it doesn't. */}
+          <Picture value={photo} enlarge="gallery" />
         </>
       ),
     });

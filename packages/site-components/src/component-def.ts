@@ -135,6 +135,11 @@ export type ComponentDef = {
     | readonly BehaviourName[]
     | ((values: Readonly<Record<string, unknown>>) => readonly BehaviourName[]);
   /**
+   * Those an element of one of the site's own components with `props`, as it's stored, drew a use of
+   * (#2164): a drawing is found by the values stored, so its defaults aren't put in first.
+   */
+  readonly drawnBehaviours?: (props: Readonly<Record<string, unknown>>) => readonly BehaviourName[];
+  /**
    * The theme's text style its text is set in (h1–h6, body, small), from its values with their
    * defaults; none for a component without text of its own. Sets how much contrast a colour on it
    * needs (WCAG AA's large text, 1.37).

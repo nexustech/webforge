@@ -20,6 +20,7 @@ import { notAsChosen, STATES, sameTexts, sweep } from "./text-sweep.test-helper.
 // `text-sweep.before.json` has the text's colour in each as it was before #3017 (`main` at
 // 204b5590d): one, or one for each of STATES; where it isn't listed, it's the page's. It's how the
 // text was, so it's never written again: a combination that's added is worked out from that commit.
+// A Text colour chosen on a Hero isn't in it, as that reaches its words since #3076 (`notAsChosen`).
 
 const before: Readonly<Record<string, string>> = BEFORE;
 
@@ -77,13 +78,12 @@ describe("text on each combination of colours, as its classes give it", () => {
     (_, theme) => {
       const read = { colors: reading(theme, "colors"), inverse: reading(theme, "inverse") };
       const worse: string[] = [];
-      for (const { name, palette, chosen, text, ground } of all) {
+      for (const { name, palette, text, ground } of all) {
         const had = (before[name] ?? "base-content").split(" ");
         for (const [at, state] of STATES.entries()) {
           const now = read[palette](text[state], ground[state]);
           const was = read[palette](had[at] ?? had[0] ?? "", ground[state]);
-          const least =
-            now.colours === 1 && chosen !== true ? AA_TEXT : Math.min(was.ratio, AA_TEXT);
+          const least = now.colours === 1 ? AA_TEXT : Math.min(was.ratio, AA_TEXT);
           if (now.ratio < least) {
             worse.push(`${name}, ${state}: ${was.ratio.toFixed(2)} to ${now.ratio.toFixed(2)}`);
           }

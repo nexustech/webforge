@@ -15,11 +15,13 @@ import { acceptsFieldValue, TOKEN_KINDS } from "./field-values.js";
 import type { MayBeLeftOut } from "./left-out.js";
 import type { HeadingKind } from "./main-heading.js";
 import {
+  behavioursIn,
   cleanedDrawing,
   hasUnlinkedButton,
   headingsShownIn,
   nothingShownBy,
 } from "./own-cleaned.js";
+import type { OwnBehaviour } from "./own-html.js";
 import { withCleanText } from "./rich-text-html.js";
 
 /**
@@ -149,6 +151,24 @@ export function leftOutOf(
   };
 }
 
+/** What `drawing` shows, cleaned, or undefined for none, or one that can't be shown. */
+function htmlOf(drawing: OwnDrawing | undefined): string | undefined {
+  if (drawing === undefined) return undefined;
+  const shown = cleanedDrawing(drawing);
+  return "html" in shown ? shown.html : undefined;
+}
+
+/**
+ * The scripts an element of the component whose data is `data` drew a use of (#2164). One left out of
+ * a website is never asked: `walkNodes` skips it.
+ */
+export const drawnBehavioursOf =
+  (data: StoredData, drawingOf: DrawingOf) =>
+  (props: Readonly<Record<string, unknown>>): readonly OwnBehaviour[] => {
+    const html = htmlOf(drawingOf(props));
+    return html === undefined ? [] : behavioursIn(html, data, props);
+  };
+
 /** A component whose list knows what the site's own drew: what Site Check says of its buttons. */
 export type MayLackLinks = {
   /** Whether an element of it with `props` drew a button whose link isn't chosen (#2937). */
@@ -159,10 +179,8 @@ export type MayLackLinks = {
 export const drewUnlinkedButtonOf =
   (data: StoredData, drawingOf: DrawingOf): NonNullable<MayLackLinks["drewUnlinkedButton"]> =>
   (props) => {
-    const drawing = drawingOf(props);
-    if (drawing === undefined) return false;
-    const shown = cleanedDrawing(drawing);
-    return "html" in shown && hasUnlinkedButton(shown.html, data, props);
+    const html = htmlOf(drawingOf(props));
+    return html !== undefined && hasUnlinkedButton(html, data, props);
   };
 
 /** The main headings an element of the component whose data is `data` drew: none if it shows nothing. */

@@ -12,6 +12,10 @@ The module a site's own component imports ([ADR 0028](../../docs/adr/0028-custom
 
 Rich text, a picture and a link need the site's files or pages, so a component gets only a value to place with its helper. The helper draws a place that names the field (`src/placed.tsx`), and `filledDrawing` in `@webforge/site-components` puts the value in after the draw, on the canvas and in a build.
 
+## Webforge's scripts
+
+A component can't bring a script, nor write the attributes one of Webforge's reads (#2164). A helper asks for one instead (`<Picture enlarge>`): it draws `data-wf-behaviour`, and Webforge writes the markup the script reads after the draw. ADR 0028's amendment of 29 Dec 2026 says which are offered.
+
 ## Boundaries
 
 - It imports nothing but React (`component-only-react`), as it runs beside a component's own code. Its tests may also take the model, the catalogue's data and the compiler.

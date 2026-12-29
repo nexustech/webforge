@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "./component-def.js";
-import { nothingIn, OWN_FILLED_MAX } from "./own-cleaned.js";
+import {
+  cleanedDrawing,
+  hasUnlinkedButton,
+  nothingIn,
+  OWN_FILLED_MAX,
+  replaceDeadButtons,
+} from "./own-cleaned.js";
 import { filledDrawing } from "./own-drawing.js";
-import { fillClasses } from "./own-fill.js";
+import { enlargeClasses, fillClasses } from "./own-fill.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import type { RenderContext, ResolvedImage } from "./schema.js";
 
@@ -135,6 +141,150 @@ describe("a picture in a component's drawing (#2163)", () => {
   });
 });
 
+describe("a picture that opens larger in a component's drawing (#2164)", () => {
+  const LARGER = '<img data-wf-field="photo" data-wf-behaviour="lightbox" class="h-48">';
+
+  it("is in a link to its file, named by its alt text, and laid out as without it", () => {
+    const plain = filled('<img data-wf-field="photo" class="h-48">', { photo });
+    expect(filled(LARGER, { photo })).toBe(
+      `<a href="../images/cake.jpg" class="outline-none [&amp;:focus-visible_img]:-outline-offset-4 [&amp;:focus-visible_img]:[outline-style:auto]" aria-label="Open a larger image: A cake" data-wf-lightbox-item="" data-wf-enlarge="">${plain}</a>`,
+    );
+    expect(filled(LARGER, { photo: { ...photo, alt: '"><b>' } })).toContain(
+      'aria-label="Open a larger image: &quot;&gt;&lt;b&gt;"',
+    );
+    expect(filled(LARGER, { photo: { ...photo, alt: " " } })).toContain(
+      'aria-label="Open a larger image"',
+    );
+    expect(fillClasses(DEF, {})).toEqual(
+      expect.arrayContaining(["outline-none", "[&:focus-visible_img]:[outline-style:auto]"]),
+    );
+  });
+
+  it("has its link hidden wherever it is, on the canvas too", () => {
+    const html = LARGER.replace("h-48", "hidden h-48 md:block");
+    expect(filled(html, { photo })).toMatch(/<a [^>]*class="[^"]* hidden md:inline"/);
+    expect(filled(html, { photo })).toContain('class="hidden h-48 md:block"');
+    expect(enlargeClasses(html)).toEqual(["hidden", "md:inline"]);
+    expect(enlargeClasses(html.replace(' data-wf-behaviour="lightbox"', ""))).toEqual([]);
+  });
+
+  it("is only the picture in a link, whether or not the link is chosen", () => {
+    const more = { kind: "page", pageId: "about" };
+    const card = `<a data-wf-field="more" class="card"><div>${LARGER}</div></a>`;
+    for (const values of [{ photo, more }, { photo }]) {
+      expect(filled(card, values)).toContain("<picture");
+      expect(filled(card, values)).not.toMatch(/data-wf-|Open a larger/);
+    }
+  });
+
+  it("is the hint while it's empty, and nothing on the website", () => {
+    expect(filled(LARGER)).toBe("empty");
+    expect(filled(LARGER, {}, { emptyImage: () => "No image yet" })).toMatch(
+      /^<span class="[^"]+">No image yet<\/span>$/,
+    );
+    const own = "data:image/png;base64,AAAA";
+    expect(filled(`<img src="${own}" data-wf-behaviour="lightbox" />`)).toBe(
+      `<img src="${own}" />`,
+    );
+  });
+
+  it("counts what's put round it towards the limit", () => {
+    const alt = "a".repeat(10_000);
+    const places = Math.ceil(OWN_FILLED_MAX / 15_000);
+    const plain = '<img data-wf-field="photo">';
+    expect(filled(plain.repeat(places), { photo: { ...photo, alt } })).toContain("<picture");
+    expect(filled(LARGER.repeat(places), { photo: { ...photo, alt } })).toBe("values");
+  });
+});
+
+describe("a component's own <button> (#2164)", () => {
+  const elementHint = (missing: string) => `[${missing}]`;
+
+  it("does nothing, so it's greyed on the canvas and not on the website", () => {
+    const button = '<button class="btn btn-primary" aria-disabled="false">Go</button>';
+    expect(filled(`<p>Hi</p>${button}<p>Bye</p>`)).toBe("<p>Hi</p><p>Bye</p>");
+    expect(filled(button)).toBe("empty");
+    // Without a hint: no field in the Edit panel can put it right.
+    expect(filled(button, {}, { elementHint })).toBe(
+      '<button class="btn btn-primary btn-disabled" type="button" aria-disabled="true">Go</button>',
+    );
+    expect(filled('<button class="p-4">Go</button>', {}, { elementHint })).toBe(
+      '<button class="p-4 opacity-50" type="button" aria-disabled="true">Go</button>',
+    );
+    expect(filled("<button>Go</button>", {}, { elementHint })).toBe(
+      '<button class="opacity-50" type="button" aria-disabled="true">Go</button>',
+    );
+    expect(fillClasses(DEF, {})).toEqual(expect.arrayContaining(["opacity-50", "btn-disabled"]));
+  });
+
+  it("goes with all that's in it and no more, and a link round it stays", () => {
+    const mail = '<a href="mailto:x@example.com">Mail</a>';
+    expect(filled(`<button><span>Go ${mail}</span></button>${mail}`)).toBe(mail);
+    expect(filled('<p>Hi</p><a class="btn"><button>Go</button></a><p>Bye</p>')).toBe(
+      "<p>Hi</p><p>Bye</p>",
+    );
+  });
+
+  it("in a link does what the link's own words do, whether or not that's chosen", () => {
+    const chosen = { more: { kind: "page", pageId: "about" } };
+    const span = '<span class="btn">Go</span>';
+    const button = '<button class="btn">Go</button>';
+    // The component's own link.
+    expect(filled(`<a href="#more">See ${button}</a>`)).toBe(`<a href="#more">See ${span}</a>`);
+    // A field's, chosen, on the canvas and the website.
+    const field = `<p>Hi</p><a data-wf-field="more">${button}</a>`;
+    for (const context of [{}, { elementHint }]) {
+      expect(filled(field, chosen, context)).toBe(`<p>Hi</p><a href="../about.html">${span}</a>`);
+    }
+    // One in a card, not chosen: its words stay, as the card's do.
+    const card = `<a data-wf-field="-" class="card"><p>Hi</p>${button}</a>`;
+    expect(filled(card)).toBe(`<a class="card"><p>Hi</p>${span}</a>`);
+  });
+
+  it("is looked for once in each stretch, however deep links are in links", () => {
+    // Words after each button, so none is all that's in its link.
+    const nested = (deep: number) =>
+      `${'<a><span class="btn">'.repeat(deep)}Go${"</span>x</a>".repeat(deep)}`;
+    const took = (html: string) => {
+      const start = performance.now();
+      expect(replaceDeadButtons(html, () => "")).toBe(html);
+      return performance.now() - start;
+    };
+    const best = (html: string) => Math.min(...[1, 2, 3, 4, 5].map(() => took(html)));
+    // Four times as many take about four times as long. It was sixteen when each read all the rest.
+    const [few, many] = [nested(725), nested(2_900)];
+    expect(best(many) / best(few)).toBeLessThan(9);
+  });
+
+  it("alone in a link not chosen is that button without its link: greyed, with the hint", () => {
+    const alone =
+      '<a data-wf-field="-" class="p-1"> <button class="btn"><span>Go</span></button> </a>';
+    expect(filled(`<p>Hi</p>${alone}<p>Bye</p>`)).toBe("<p>Hi</p><p>Bye</p>");
+    expect(filled(alone, {}, { elementHint })).toBe(
+      '<a class="p-1"> <span class="btn btn-disabled" aria-disabled="true"><span>Go</span></span> </a><span class="mt-2 block text-sm">[buttonLink]</span>',
+    );
+    const lists = (html: string) => {
+      const shown = cleanedDrawing({ html });
+      return "html" in shown && hasUnlinkedButton(shown.html, { fields: {}, defaults: {} }, {});
+    };
+    expect(lists(alone)).toBe(true);
+    // With more in the link, it isn't the link that's a button.
+    for (const more of [
+      alone.replace("</a>", "More</a>"),
+      alone.replace("</a>", '<svg viewBox="0 0 1 1"></svg></a>'),
+      alone.replace("<button", '<svg viewBox="0 0 1 1"></svg><button'),
+      alone.replace(' class="btn"', ""),
+      alone.replace("btn", "font-bold"),
+      // Another link in it: it isn't one button.
+      alone.replace("<span>Go</span>", "<a>Go</a>"),
+      alone.replace(" </a>", '<font><a href="mailto:rosa@example.com">Write</a></font></a>'),
+    ]) {
+      expect(lists(more)).toBe(false);
+      expect(filled(more)).toContain("Go");
+    }
+  });
+});
+
 describe("a link in a component's drawing (#2163)", () => {
   const LINK = '<a data-wf-field="more" class="btn">Go</a>';
   const page = { kind: "page", pageId: "about" };
@@ -238,6 +388,13 @@ describe("rich text in a component's drawing (#2163)", () => {
     expect(filled(TEXT.repeat(places), { blurb })).toBe("values");
   });
 
+  it("never asks for a script itself, typed or pasted (#2164)", () => {
+    const blurb =
+      '<p>data-wf-behaviour="consent"</p><img data-wf-field="photo" data-wf-behaviour="lightbox"><div data-wf-enlarge="">x</div>';
+    expect(filled(TEXT, { blurb, photo })).toContain("data-wf-behaviour=");
+    expect(filled(TEXT, { blurb, photo })).not.toMatch(/<[^>]*data-wf-/);
+  });
+
   it("isn't read for places itself", () => {
     const blurb = '<p>x</p><img data-wf-field="photo"><p>&lt;img data-wf-field="photo"&gt;</p>';
     expect(filled(TEXT, { blurb, photo })).not.toContain("<picture");
@@ -251,6 +408,7 @@ describe("a place a component wrote by hand (S22, #2163)", () => {
     ["one that isn't its tag's", "more"],
     ["what every object has", "constructor"],
     ["a script", "javascript:x()"],
+    ["a page's own dialog", "wf-lightbox"],
     ["an item of a list it doesn't have", "photos/1/photo"],
   ])("gets nothing for %s", (_what, name) => {
     const values = { photo, title: "Secret", more: { kind: "url", href: "https://x.example" } };
@@ -310,6 +468,13 @@ describe("the places in a list's items (#2942)", () => {
     expect(html?.match(/<picture/g)).toHaveLength(1);
     expect(html).toContain('<a href="../about.html">Go</a><div><p>Up at four</p></div>');
     expect(html).toContain('<a href="https://tom.example">Go</a><div><p>Baker</p></div>');
+  });
+
+  it("open an item's picture larger, each its own (#2164)", () => {
+    const larger = card("a").replace("<img ", '<img data-wf-behaviour="lightbox" ');
+    expect(team(larger, [{ id: "a", ...rosa }])).toContain(
+      'aria-label="Open a larger image: Rosa" data-wf-lightbox-item=""',
+    );
   });
 
   it.each(["Tom's", "a/b", 'say "hi"', "salt & pepper", "\u{1F370}", "50%", "a b", "#1"])(

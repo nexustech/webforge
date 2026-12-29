@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import {
   labelledText,
+  parseTextOn,
   SHADE_STEPS,
   SHADED_ROLES,
   type ThemeTokens,
@@ -10,6 +11,7 @@ import {
 } from "@webforge/model";
 import { type FontFace, fontFacesFor, THEME_PRESETS, themeCss } from "@webforge/themes";
 import type { Plugin } from "vite";
+import { edgeClasses, edgeNamesOn } from "../src/stories/button-edges.js";
 import { OWN_COLOURS_THEME } from "../src/stories/own-colours-theme.js";
 import { SEE_THROUGH_BACKGROUNDS, SEE_THROUGH_NAMES } from "../src/stories/see-through.js";
 
@@ -74,12 +76,16 @@ function textsOn(preset: ThemeTokens): readonly string[] {
     .concat(SEE_THROUGH_NAMES);
 }
 
+/** The names of a filled button's edge on each colour the stories have one on (#3015). */
+const edgesOn = (preset: ThemeTokens): readonly string[] =>
+  edgeNamesOn(textsOn(preset).flatMap((name) => parseTextOn(name) ?? []));
+
 /** The classes that draw a text in colour `name`, and an outlined button on that ground (#2979). */
 const textOnSources = (name: string): readonly string[] => {
   const colour = textOnVariable(name);
   const label = labelledText(name) !== undefined;
   return [
-    ...(label ? [] : [`{,hover:,wf-round-hovered:}text-(${colour})!`]),
+    ...(label ? [] : [`{,hover:,wf-round-hovered:}text-(${colour}){!,}`]),
     `[--wf-${label ? "paper" : "ink"}:var(${colour})]`,
   ].map((classes) => `@source inline("${classes}");`);
 };
@@ -94,9 +100,10 @@ function stylesheet(preset: ThemeTokens, sources: readonly string[]): string {
     '@import "tailwindcss";',
     "@custom-variant wf-waiting (:root[data-wf-animate] &:not([data-wf-shown]));",
     "@custom-variant wf-entering (&[data-wf-shown]:not([data-wf-done]));",
-    themeCss(preset, { textsOn: textsOn(preset) }),
+    themeCss(preset, { textsOn: [...textsOn(preset), ...edgesOn(preset)] }),
     ...sources,
     ...textsOn(preset).flatMap(textOnSources),
+    ...edgesOn(preset).map((name) => `@source inline("${edgeClasses(name)}");`),
     ...SEE_THROUGH_BACKGROUNDS.map((name) => `@source inline("${name}");`),
     ...ownColourSources(preset),
     fontFaces(fontFacesFor(preset)),

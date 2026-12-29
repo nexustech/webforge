@@ -118,6 +118,8 @@ export const shared = {
   "field.spacing.xl": "XL",
   "field.color": "Colour",
   "field.color.default": "Text colour",
+  // An Icon's (#3009): Brand, or the text's colour on a Background that isn't one of the page's.
+  "field.color.theme": "Same as theme",
   "field.color.primary": "Primary",
   "field.color.secondary": "Secondary",
   "field.color.accent": "Accent",
@@ -185,6 +187,15 @@ export const shared = {
     "The text on it is hard to read: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour for one of them.",
   "field.color.textOnSimple":
     "The text on it is hard to read. Choose another colour for one of them.",
+  // An Icon there that follows it (#3009): a drawing, which needs less contrast than text.
+  "field.color.iconOn":
+    "The icon on it is hard to see: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour for one of them.",
+  "field.color.iconOnSimple":
+    "The icon on it is hard to see. Choose another colour for one of them.",
+  "field.color.iconHovered":
+    "The icon is hard to see with the pointer on it: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour.",
+  "field.color.iconHoveredSimple":
+    "The icon is hard to see with the pointer on it. Choose another colour.",
   "field.color.textOnGradient":
     "The text is hard to read on one end of the gradient: contrast {ratio}:1, less than the {needed}:1 it needs. Choose two colours that are closer to each other.",
   "field.color.textOnGradientSimple":

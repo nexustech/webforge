@@ -1,9 +1,11 @@
 import { siteTextFor } from "@webforge/i18n/site-text";
 import type { NodeDoc } from "@webforge/model";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "../catalogue/index.js";
 import { openWindow, runBehaviour } from "../component-test-kit.test-helper.js";
-import { ENLARGE_ATTRIBUTE, singleLightboxHtml } from "../lightbox.js";
+import { ENLARGE_ATTRIBUTE, EnlargeLink, singleLightboxHtml } from "../lightbox.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
@@ -353,5 +355,25 @@ describe("the lightbox of an Image that opens larger (3.20)", () => {
 
     expect(shown()?.getAttribute("src")).toBe("untouched");
     expect(dialog?.open).toBe(true);
+  });
+
+  it("opens a picture of a site's own component, whose link itself has the mark (#2164)", () => {
+    const { window, document } = page([], []);
+    const link = (id: string) =>
+      renderToStaticMarkup(
+        EnlargeLink({
+          href: `${id}.jpg`,
+          name: id,
+          siteText: siteTextFor("en"),
+          alone: true,
+          children: createElement("img", { src: `${id}-640.jpg`, alt: id }),
+        }),
+      );
+    document.body.innerHTML = `${link("a")}${link("b")}${singleLightboxHtml(siteTextFor("en"))}`;
+    runBehaviour("lightbox", window);
+    const [, second] = document.querySelectorAll<HTMLAnchorElement>("a");
+    second?.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+    expect(document.querySelector("dialog")?.open).toBe(true);
+    expect(document.querySelector("[data-wf-lightbox-image]")?.getAttribute("src")).toBe("b.jpg");
   });
 });

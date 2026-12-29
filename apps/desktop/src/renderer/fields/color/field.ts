@@ -10,6 +10,7 @@ import { type HardToRead, hardToRead, worstOf } from "@webforge/site-check";
 import {
   choosesColour,
   colourUseOf,
+  followsGround,
   type TextThere,
   textDownTo,
   withLook,
@@ -60,8 +61,11 @@ function hardTextsIn(
   const above = nodes.slice(0, -1);
   const found = [...eachNode([target])].flatMap(({ node, ancestors }) => {
     if ([...ancestors, node].some(({ props }) => props.hidden === true)) return [];
-    // A Heading's own Colour field measures its text where it is, whichever it's in.
-    const says = node === target && session.catalogue()[node.type]?.fields.color !== undefined;
+    // A Heading's own Colour field measures its text where it is, whichever it's in. An Icon's says
+    // nothing while it follows its Background (#3009).
+    const component = session.catalogue()[node.type];
+    const says =
+      node === target && component?.fields.color !== undefined && !followsGround(component, own);
     return evens.flatMap((even) =>
       hardToRead(theme, [...above, ...ancestors, node], { ...facts, even }).filter(
         (each) => each.node === target && !(says && each.how === "behind"),
