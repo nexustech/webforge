@@ -27,8 +27,8 @@ const srgb = (hex: string): Srgb => {
 };
 
 /**
- * What's wrong with the edges of the buttons in what matches `within`, how many were read, and how
- * many of those have an edge. On one plain colour, a button has one just where its fill looks like that
+ * What's wrong with the edges of the buttons in what matches `within`, how many were read, and which
+ * of those have an edge, by their places among them. On one plain colour, a button has one just where its fill looks like that
  * colour, in the colour of its words. On a gradient, or where a picture shows through, only that it
  * has either that or the border it had. With no edge, and on `paper`, its border is what it has
  * without the edge's class; and it's the same size with it and without.
@@ -89,12 +89,12 @@ export async function readEdges(page: Page, within = "main > section", { paper =
     still.remove();
     return found;
   }, within);
-  let lines = 0;
-  const failures = buttons.flatMap(({ drawn, without, ground, where }) => {
+  const lines: number[] = [];
+  const failures = buttons.flatMap(({ drawn, without, ground, where }, at) => {
     const wrong: string[] = [];
     if (drawn.size !== without.size) wrong.push(`is ${drawn.size}, not ${without.size}`);
     const hasEdge = drawn.line === drawn.words && drawn.line !== without.line;
-    if (hasEdge) lines += 1;
+    if (hasEdge) lines.push(at);
     if (!hasEdge && drawn.line !== without.line) wrong.push(`has a line in ${drawn.line}`);
     if (paper && hasEdge) wrong.push("has an edge on paper");
     if (!paper && ground !== undefined && drawn.fill.alpha === 255) {
