@@ -1074,7 +1074,10 @@ jobs:
     runs-on: ubuntu-latest
     # Keep in step with @playwright/test in e2e/package.json.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
-    timeout-minutes: 15
+    # Playwright's limit and 9 minutes for the rest, as Linux's E2E jobs have, so a run held up
+    # ends with Playwright's report. It was 15, and passing runs took up to 13.5 (28-29 Dec 2026,
+    # #3099).
+    timeout-minutes: 35
     steps:
       - name: Check out
         uses: actions/checkout@v7

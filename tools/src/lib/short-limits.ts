@@ -1,7 +1,7 @@
 // Finds the limits and waits in the tests that are shorter than the generous ones every test has,
 // and don't say why (ADR 0014, #3099). A limit is there to end what would never finish: set close
 // to what a test usually takes, it fails the test now and then on a busy computer, with nothing
-// wrong. `short-limits.test.ts` runs it over the repository.
+// wrong. `tools/src/short-limits.test.ts` runs it over the repository.
 //
 // It refuses whatever it can't show to be long enough, so a new way of writing a value fails until
 // its reason is given: `shortLimit(ms, "why")`. It works a value out from numbers, sums, constants
@@ -12,7 +12,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type AstNode, isNode, parsed } from "./ui-strings/syntax.js";
+import { type AstNode, isNode, parsed } from "@webforge/tools/ui-strings/syntax";
 
 /** Which tests a file holds: Playwright's, or Vitest's. */
 export type Suite = "e2e" | "unit";

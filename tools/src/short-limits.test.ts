@@ -4,8 +4,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sourcesMatching } from "@webforge/test-utils/sources";
 import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { LEAST, LimitReader, type Suite } from "@webforge/tools/lib/short-limits";
 import { describe, expect, it } from "vitest";
-import { LEAST, LimitReader, type Suite } from "./short-limits.js";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const tempDir = tempDirFactory("webforge-short-limits-");
