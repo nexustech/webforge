@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { boxOf } from "./exported-site.js";
 import { OWN_COMPONENT_SITE } from "./sites/own-component.js";
 import { expect, openSite, test } from "./test.js";
@@ -211,6 +211,10 @@ test.describe("carousels and tabs (#2164)", () => {
 
   const carousel = (page: Page, name: string) => page.getByRole("region", { name });
 
+  /** That `own`, which fades, is at slide `index`: Playwright counts the ones faded out as visible. */
+  const isAt = (own: Locator, index: number, when?: string) =>
+    expect(own, when).toHaveAttribute("data-current", String(index));
+
   test.describe("with motion", () => {
     test.use({ motion: true, reducedMotion: "no-preference" });
 
@@ -247,7 +251,7 @@ test.describe("carousels and tabs (#2164)", () => {
     // Half way down the slides.
     expect(arrow.y + arrow.height / 2 - strip.y - strip.height / 2).toBeCloseTo(0, 0);
     await next.click();
-    await expect(own.getByRole("link", { name: "Own link Two" })).toBeVisible();
+    await isAt(own, 1);
 
     // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes buttons by.
     await page.keyboard.press("Tab");
@@ -258,7 +262,7 @@ test.describe("carousels and tabs (#2164)", () => {
     await expect(next).toHaveCSS("box-shadow", /rgb\(0, 0, 0\) 0px 0px 0px 4px/);
     await page.keyboard.press("Enter");
     const link = own.getByRole("link", { name: "Own link Three" });
-    await expect(link).toBeVisible();
+    await isAt(own, 2);
     await link.click();
     await expect(page).toHaveURL(/about\.html$/);
   });
@@ -358,9 +362,9 @@ test.describe("carousels and tabs (#2164)", () => {
     const prices = page.getByText("Loaves from £4");
     for (const time of ["first", "second"]) {
       await page.getByRole("link", { name: "Go to the third" }).click();
-      await expect(own.getByRole("link", { name: "Own link Three" }), time).toBeVisible();
+      await isAt(own, 2, time);
       await own.getByRole("button", { name: "Next slide" }).click();
-      await expect(own.getByRole("link", { name: "Own link One" }), time).toBeVisible();
+      await isAt(own, 0, time);
     }
     for (const time of ["first", "second"]) {
       await page.getByRole("link", { name: "See the prices" }).click();
