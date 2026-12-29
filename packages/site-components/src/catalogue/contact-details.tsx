@@ -28,8 +28,6 @@ function Hours({ context }: { readonly context: RenderContext }) {
   const faded = useFaded();
   const lines = openingHoursLines(context.openingHours ?? [], context.siteText, context.language);
   const note = settingOf(context, "contact.openingHoursNote");
-  // Nothing to say in the export without hours or a note; the canvas still shows the note's hint.
-  if (lines.length === 0 && note === null) return null;
   return (
     <div className="space-y-3">
       <PartTitle>{context.siteText("siteText.openingHours")}</PartTitle>
@@ -95,9 +93,12 @@ function Detail({
   );
 }
 
+/** The contact details {@link Contact} lists. */
+const CONTACT_KEYS = ["contact.address", "contact.phone", "contact.email"] as const;
+
 /** The business's address, phone number and email address, each a line when it has one. */
 function Contact({ context }: { readonly context: RenderContext }) {
-  const detail = (key: "contact.address" | "contact.phone" | "contact.email") => ({
+  const detail = (key: (typeof CONTACT_KEYS)[number]) => ({
     value: context.setting(key),
     hint: context.emptySetting?.(key),
   });
@@ -126,12 +127,32 @@ function Contact({ context }: { readonly context: RenderContext }) {
 }
 
 /**
+ * The section's parts that are on and have something to say: a value from Site Settings, or on the
+ * canvas its hint. One with neither, as in the export of a site with no details, is left out here,
+ * heading and all, so the other isn't laid out beside an empty half (#1558).
+ */
+function partsOf(
+  { showHours, showContact }: { readonly showHours: boolean; readonly showContact: boolean },
+  context: RenderContext,
+): ReactNode[] {
+  const has = (key: BindableSetting) => settingOf(context, key) !== null;
+  const parts: ReactNode[] = [];
+  if (showHours && ((context.openingHours ?? []).length > 0 || has("contact.openingHoursNote"))) {
+    parts.push(<Hours key="hours" context={context} />);
+  }
+  if (showContact && CONTACT_KEYS.some(has)) {
+    parts.push(<Contact key="contact" context={context} />);
+  }
+  return parts;
+}
+
+/**
  * The business's opening hours and contact details (2.8, S1 item 12), from Site Settings (1.17):
  * typed once there, they change on every page that shows them. The hours are a list of days and
  * times with their note; the contact details are the address, and the phone number and email
  * address as links. Either part can be hidden; they sit side by side on wide screens, or one
- * above the other. An empty value leaves its line out of the export, and shows on the canvas
- * where to fill it in.
+ * above the other. An empty value leaves its line out of the export, and a part with none its
+ * heading too; the canvas shows where to fill it in.
  */
 const contactDetails = defineSection({
   label: t("section.contactDetails"),
@@ -169,15 +190,11 @@ const contactDetails = defineSection({
     <div className="site-contact space-y-4">
       <FooterColumnTitle>{values.title}</FooterColumnTitle>
       <SectionIntro className="text-sm">{values.text}</SectionIntro>
-      {values.showHours ? <Hours context={context} /> : null}
-      {values.showContact ? <Contact context={context} /> : null}
+      {partsOf(values, context)}
     </div>
   ),
   render: ({ values, context }) => {
-    const parts = [
-      values.showHours ? <Hours key="hours" context={context} /> : null,
-      values.showContact ? <Contact key="contact" context={context} /> : null,
-    ].filter((part) => part !== null);
+    const parts = partsOf(values, context);
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
         <SectionHeader title={values.title} text={values.text} />
