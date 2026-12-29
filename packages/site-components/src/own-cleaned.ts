@@ -70,7 +70,10 @@ const SPAN_TAG = /<(\/?)span(\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
  */
 function holdsOneButton(rest: string): boolean {
   if (!/^\s*<span\s/i.test(rest)) return false;
-  const inside = rest.slice(0, rest.search(/<\/?a[\s>]/i));
+  const end = rest.search(/<\/?a[\s>]/i);
+  // One in it, after the button: the cleaning leaves it there when it was in a tag that's gone.
+  if (!rest.startsWith("</", end)) return false;
+  const inside = rest.slice(0, end);
   let open = 0;
   for (const { 0: whole, 1: closing, 2: attributes = "", index } of inside.matchAll(SPAN_TAG)) {
     if (open === 0 && !isButton(classesOf(attributes))) return false;
