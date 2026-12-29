@@ -360,6 +360,10 @@ export declare function Picture(props: {
   /**
    * Whether a click opens it larger, over the page, as the _Open larger_ of an Image does. Without
    * JavaScript the click opens its file. In a link or a button it does nothing.
+   *
+   * To hide one, use the window's width (`hidden md:block`) or hide what's round it. With a class that
+   * goes by the picture's own place or state (`first:hidden`, `peer-checked:hidden`), or two that
+   * contradict each other (`hidden block`), the keyboard still stops where the hidden picture is.
    */
   readonly enlarge?: boolean;
 }): ReactNode;
@@ -394,7 +398,7 @@ export declare function Link(props: {
  * Webforge draws the arrows, the dots and, for one that moves by itself, the button that stops it.
  * Without JavaScript the strip still scrolls. The editor shows each slide under the last. Only
  * {@link Slide}s go straight in it, up to 100, and with none it isn't shown. It never goes in another
- * carousel, a link or a button.
+ * carousel, a link or a button. A component can draw up to 100 carousels and tabs in all.
  */
 export declare function Carousel(props: {
   /** What a screen reader calls it: "Our work". */

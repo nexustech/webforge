@@ -288,8 +288,10 @@ describe("the classes that hide what's round a tag as it is (#2164)", () => {
     ["[display:none] dark:group-hover:flex", "hidden dark:group-hover:inline"],
     ["[@media(width>50rem)]:hidden", "[@media(width>50rem)]:hidden"],
     ["invisible md:visible", "invisible md:visible"],
-    // As one tag can't be both, it's what hides it that counts.
-    ["block hidden", "hidden"],
+    // Where one tag is both, which one wins isn't known here, and what shows is never hidden.
+    ["block hidden", ""],
+    ["hidden inline-block", ""],
+    ["md:hidden md:block!", ""],
     // What's round it isn't first where it is, nor what a class of its own is for.
     ["hidden first:block", ""],
     ["hidden peer-checked:block", ""],

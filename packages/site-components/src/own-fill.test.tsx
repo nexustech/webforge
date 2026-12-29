@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentDef } from "./component-def.js";
-import { cleanedDrawing, hasUnlinkedButton, nothingIn, OWN_FILLED_MAX } from "./own-cleaned.js";
+import {
+  cleanedDrawing,
+  hasUnlinkedButton,
+  nothingIn,
+  OWN_FILLED_MAX,
+  replaceDeadButtons,
+} from "./own-cleaned.js";
 import { filledDrawing } from "./own-drawing.js";
 import { enlargeClasses, fillClasses } from "./own-fill.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
@@ -235,6 +241,19 @@ describe("a component's own <button> (#2164)", () => {
     expect(filled(card)).toBe(`<a class="card"><p>Hi</p>${span}</a>`);
   });
 
+  it("is looked for once in each stretch, however deep links are in links", () => {
+    const deep = 2_900;
+    const html = `${'<a><span class="btn">'.repeat(deep)}Go${"</span></a>".repeat(deep)}`;
+    // The innermost is a button. The best of three, as the computer may be busy: it's a few
+    // milliseconds, and was seconds when each link read all the rest.
+    const took = [1, 2, 3].map(() => {
+      const start = performance.now();
+      expect(replaceDeadButtons(html, () => "")).toHaveLength(html.length - 34);
+      return performance.now() - start;
+    });
+    expect(Math.min(...took)).toBeLessThan(500);
+  });
+
   it("alone in a link not chosen is that button without its link: greyed, with the hint", () => {
     const alone =
       '<a data-wf-field="-" class="p-1"> <button class="btn"><span>Go</span></button> </a>';
@@ -254,6 +273,8 @@ describe("a component's own <button> (#2164)", () => {
       alone.replace("<button", '<svg viewBox="0 0 1 1"></svg><button'),
       alone.replace(' class="btn"', ""),
       alone.replace("btn", "font-bold"),
+      // Another link in it: it isn't one button.
+      alone.replace("<span>Go</span>", "<a>Go</a>"),
     ]) {
       expect(lists(more)).toBe(false);
       expect(filled(more)).toContain("Go");

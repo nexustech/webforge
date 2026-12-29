@@ -200,6 +200,9 @@ const isFrame = ({ name }: OwnPart): boolean => name === "carousel" || name === 
 /** The most slides one carousel has, or tabs: its script goes through them all at each move. */
 export const OWN_SLIDES_MAX = 100;
 
+/** The most carousels and tabs one element draws, in all: what's round each is drawn by itself. */
+export const OWN_FRAMES_MAX = 100;
+
 /** `tag`, an opening one, without its classes that style other tags than its own. */
 const keptToItself = (tag: string): string =>
   tag.replace(/ class="([^"]*)"/, (_, names: string) => {
@@ -248,7 +251,12 @@ export function withPartsReady(
   if (parts.length === 0) return { html: pressedAsOne(html) };
   const items = (part: OwnPart) =>
     part.parts.filter(({ name }) => name === "slide" || name === "tab").length;
-  if (parts.some((part) => items(part) > OWN_SLIDES_MAX)) return { problem: "values" };
+  if (
+    parts.filter(isFrame).length > OWN_FRAMES_MAX ||
+    parts.some((part) => items(part) > OWN_SLIDES_MAX)
+  ) {
+    return { problem: "values" };
+  }
 
   const reaches = reachControls(reading, html.length);
   let out = "";

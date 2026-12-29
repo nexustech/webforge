@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanOwnHtml, reachesOut } from "./own-html.js";
-import { OWN_SLIDES_MAX, withPartsReady } from "./own-parts.js";
+import { OWN_FRAMES_MAX, OWN_SLIDES_MAX, withPartsReady } from "./own-parts.js";
 
 const cleaned = (html: string) => cleanOwnHtml(html);
 /** `html` as a component drew it, cleaned, and then as its parts ask for it to be. */
@@ -139,6 +139,12 @@ describe("a carousel and tabs a component marks (S22, #2164)", () => {
     expect(problemOf(mark("carousel", SLIDE.repeat(OWN_SLIDES_MAX)))).toBeUndefined();
     expect(problemOf(mark("carousel", SLIDE.repeat(OWN_SLIDES_MAX + 1)))).toBe("values");
     expect(problemOf(mark("tabs", TAB.repeat(OWN_SLIDES_MAX + 1)))).toBe("values");
+  });
+
+  it("is one of as many carousels and tabs as can be drawn at once, and no more", () => {
+    const pair = mark("carousel", SLIDE) + mark("tabs", TAB);
+    expect(problemOf(pair.repeat(OWN_FRAMES_MAX / 2))).toBeUndefined();
+    expect(problemOf(pair.repeat(OWN_FRAMES_MAX / 2) + mark("tabs", TAB))).toBe("values");
   });
 
   it("is the same cleaned again", () => {
