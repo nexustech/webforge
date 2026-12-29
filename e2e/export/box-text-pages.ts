@@ -437,6 +437,13 @@ export function buttonsAndMarks(
           }),
         ]),
   ];
+  /** Buttons with a Background of their own, two of them like what they're on (#3015). */
+  const ownFills = [
+    { lookBackground: "primary" },
+    { lookBackground: "accent" },
+    { lookBackground: "primary", lookBorder: "thick", lookBorderColor: "base-content" },
+    { lookHoverColor: "accent" },
+  ].map((look, at) => made("Button", { label: `Call (${at})`, link: LINK, ...look }));
   const form = made("Form", { fields: [made("FormField", { label: "Name", required: true })] });
   /** Two that hold a mark and a button, on a Background of their own, and the buttons beside them. */
   const holding = (lookBackground: string): NodeDoc[] => [
@@ -472,8 +479,8 @@ export function buttonsAndMarks(
       ...[{ lookBackground: "primary" }, PICTURE, pale].flatMap((ground) =>
         ["base-200/80", "base-200/10"].map((surface) => few(ground, holding(surface))),
       ),
-      // Reversed, a filled button's ring falls short on the Neutral one, as it always has (#3026).
-      ...(colors === "inverse" ? ["base"] : ["neutral", "base"]).map(overAnImage),
+      ...["neutral", "base"].map(overAnImage),
+      few({ lookBackground: "primary" }, ownFills),
     ].map((each) => withProps(each, { colors })),
   );
   const grounds: readonly Props[] = [
@@ -497,7 +504,14 @@ export function buttonsAndMarks(
         made("Section", {
           ...look,
           lookHoverColor: "primary",
-          content: [made("Heading", { text }), list, ...icons, ...buttons],
+          content: [
+            made("Heading", { text }),
+            list,
+            ...icons,
+            ...buttons,
+            // On a Background of its own, which doesn't change with the section's.
+            withProps(form, { lookBackground: "primary" }),
+          ],
         }),
       ),
     ],

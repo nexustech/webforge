@@ -1,5 +1,5 @@
 import type { NodeDoc } from "@webforge/model";
-import { ON_GROUND_CLASS } from "@webforge/model";
+import { EDGE_CLASS, ON_GROUND_CLASS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { textAroundKey } from "./box-text.js";
 import { siteLibrary } from "./catalogue/index.js";
@@ -48,6 +48,17 @@ const ground = (page: Queried, selector = ".btn") => {
   return found.className
     .split(" ")
     .filter((name) => /wf-(?:on-ground|ink|paper)|outline-color/.test(name));
+};
+/** The names of the first `selector`'s edge, a filled button's, in each state (#3015). */
+const edge = (page: Queried, selector = ".btn") => {
+  const names = classOf(page.querySelector(selector)).split(" ");
+  const named = names.filter((name) => name.includes("[--wf-edge:"));
+  const marks = names.filter((name) => name.endsWith(EDGE_CLASS));
+  // On the same devices.
+  const onDevice = (name: string) =>
+    name.replace(/(?:wf-round-hovered:|hover:)?(?:\[.*|wf-edge)$/, "");
+  expect(new Set(marks.map(onDevice))).toEqual(new Set(named.map(onDevice)));
+  return named;
 };
 const icon = (page: Queried, selector = "li svg") =>
   classOf(page.querySelector(selector))
@@ -202,7 +213,7 @@ describe("a button and a mark straight on a section", () => {
       return joinedButtonClasses({ around: textAroundKey(around) })
         .replaceAll("not-in-data-scrolled:", "")
         .split(" ")
-        .slice(1);
+        .slice(1, 3);
     };
     expect(joined("on-primary-300", "primary-300")).toEqual([
       "[--wf-ink:var(--wf-on-primary-300)]",
@@ -512,7 +523,14 @@ describe("the Header's button joined to a section (HH-1)", () => {
       expect(each.className).not.toContain(ON_GROUND_CLASS);
     }
     // The canvas compiles these with the section, as it collects the Header alone.
-    expect(joinedButtonClasses(joined).split(" ")).toEqual(scrolling);
+    expect(joinedButtonClasses(joined).split(" ")).toEqual([
+      ...scrolling,
+      `not-in-data-scrolled:${EDGE_CLASS}`,
+      "not-in-data-scrolled:[--wf-edge:var(--wf-edge-main--at--primary)]",
+    ]);
+    expect(edge(page, "header > .btn, .site-header-bar > .btn")).toEqual([
+      "not-in-data-scrolled:[--wf-edge:var(--wf-edge-main--at--primary)]",
+    ]);
   });
 
   it("isn't hovered with the section", () => {
@@ -570,12 +588,20 @@ describe("a Hero's buttons over its own picture", () => {
   ];
   const SIGN_UP = { under: "signup" };
 
-  it("keep a Neutral overlay's colours, whatever its Background, a sign-up's too (#1637)", () => {
+  it("take a Neutral overlay's colours, whatever its Background, a sign-up's too (#1637, #3015)", () => {
+    const onNeutral = [
+      ON_GROUND_CLASS,
+      "[--wf-ink:var(--color-neutral-content)]",
+      "[--wf-paper:var(--color-neutral)]",
+    ];
     for (const around of [{}, BRAND]) {
       const page = buttonsOf(hero({ overlayColor: "neutral", ...around }));
       expect(page).toHaveLength(2);
-      for (const classes of page) expect(classes).not.toContain(ON_GROUND_CLASS);
-      expect(ground(hero({ overlayColor: "neutral", ...SIGN_UP, ...around }))).toEqual([]);
+      for (const classes of page) expect(classes).toEqual(expect.arrayContaining(onNeutral));
+      const signUp = hero({ overlayColor: "neutral", ...SIGN_UP, ...around });
+      expect(ground(signUp)).toEqual(onNeutral);
+      // Told from Neutral, whatever the picture shows through it.
+      expect(edge(signUp)).toEqual(["[--wf-edge:var(--wf-edge-main--at--neutral)]"]);
     }
   });
 
@@ -606,6 +632,120 @@ describe("a Hero's buttons over its own picture", () => {
 
   it("are on its Background beside the picture", () => {
     expect(ground(hero({ variant: "split", ...SIGN_UP, ...BRAND }))).toEqual(ON_BRAND);
+  });
+});
+
+describe("a filled button's edge (#3015)", () => {
+  const nameOf = (name: string) => `[--wf-edge:var(--wf-edge-${name})]`;
+  const on = (around: Props, own: Props = {}) => edge(section(around, button(own)));
+
+  it("is named by its fill and what it's on, on any Background but the page's surfaces", () => {
+    expect(on(BRAND)).toEqual([nameOf("main--at--primary")]);
+    expect(on(BRAND, { style: "primary" })).toEqual([nameOf("primary--at--primary")]);
+    expect(on(BRAND, { style: "secondary" })).toEqual([nameOf("secondary--at--primary")]);
+    expect(on(BRAND, { style: "outline" })).toEqual([]);
+    expect(on({ lookBackground: "primary-300" })).toEqual([nameOf("main--at--primary-300")]);
+    expect(
+      on({
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "primary",
+        lookGradientTo: "accent-200",
+      }),
+    ).toEqual([nameOf("main--at--primary--accent-200")]);
+    expect(on({ lookBackground: "primary/80" })).toEqual([
+      nameOf("main--at--primary-o80--over--base-100"),
+    ]);
+    for (const around of [{}, { lookBackground: "base-200" }, { colors: "inverse" }]) {
+      expect(on(around), JSON.stringify(around)).toEqual([]);
+    }
+  });
+
+  it("is told from an overlay's colour over a picture, but not known through another Background", () => {
+    expect(on(NEUTRAL_PICTURE)).toEqual([nameOf("main--at--neutral")]);
+    expect(on({ ...NEUTRAL_PICTURE, overlayColor: "base" })).toEqual([
+      nameOf("main--at--base-100"),
+    ]);
+    const inside = node("Form", { lookBackground: "primary/80" });
+    expect(edge(section(NEUTRAL_PICTURE, inside), "button.btn")).toEqual([]);
+  });
+
+  it("goes by each device's own Background", () => {
+    const lookBackground = perDevice({ mobile: "primary", tablet: "accent", desktop: "default" });
+    expect(on({ lookBackground })).toEqual([
+      `max-md:${nameOf("main--at--primary")}`,
+      `md:max-lg:${nameOf("main--at--accent")}`,
+    ]);
+  });
+
+  it("follows a section whose Background changes when hovered, both ways", () => {
+    expect(on({ lookHoverColor: "primary" })).toEqual([
+      `wf-round-hovered:${nameOf("main--at--primary")}`,
+    ]);
+    expect(on({ ...BRAND, lookHoverColor: "base-200" })).toEqual([
+      nameOf("main--at--primary"),
+      "wf-round-hovered:[--wf-edge:initial]",
+    ]);
+    expect(on({ ...BRAND, lookHoverColor: "accent" })).toEqual([
+      nameOf("main--at--primary"),
+      `wf-round-hovered:${nameOf("main--at--accent")}`,
+    ]);
+    // On a tablet and up only.
+    const lookHoverColor = perDevice({ mobile: "default", desktop: "accent" });
+    expect(on({ ...BRAND, lookHoverColor })).toEqual([
+      `max-md:${nameOf("main--at--primary")}`,
+      `md:${nameOf("main--at--primary")}`,
+      `md:wf-round-hovered:${nameOf("main--at--accent")}`,
+    ]);
+  });
+
+  it("stays as it is on a Background of its own that doesn't change, in a section that does", () => {
+    const form = node("Form", { lookBackground: "primary" });
+    const page = section({ lookBackground: "accent", lookHoverColor: "neutral" }, form);
+    expect(edge(page, "button.btn")).toEqual([nameOf("main--at--primary")]);
+  });
+
+  it("goes by a Button's own Background, gradient or colour when hovered, in place of its style's", () => {
+    expect(on(BRAND, { lookBackground: "accent" })).toEqual([nameOf("accent--at--primary")]);
+    expect(on(BRAND, { lookBackground: "accent", style: "outline" })).toEqual([
+      nameOf("accent--at--primary"),
+    ]);
+    expect(on(BRAND, { lookBackground: "primary/50" })).toEqual([
+      nameOf("primary-o50--over--primary--at--primary"),
+    ]);
+    expect(
+      on(BRAND, {
+        lookGradientDirection: "toRight",
+        lookGradientFrom: "accent",
+        lookGradientTo: "primary",
+      }),
+    ).toEqual([nameOf("accent--primary--at--primary")]);
+    // With the pointer on it.
+    expect(on(BRAND, { lookHoverColor: "accent" })).toEqual([
+      nameOf("main--at--primary"),
+      `hover:${nameOf("accent--at--primary")}`,
+    ]);
+    // A Text colour alone leaves its fill.
+    expect(on(BRAND, { lookColor: "accent" })).toEqual([nameOf("main--at--primary")]);
+    // What's round it hovered shows through it, and it's no fill until the pointer is on it.
+    expect(
+      on({ ...BRAND, lookHoverColor: "accent" }, { style: "outline", lookHoverColor: "neutral" }),
+    ).toEqual([`hover:${nameOf("neutral--at--accent")}`]);
+  });
+
+  it("is never in place of a border of its own, on the devices that has", () => {
+    for (const border of [
+      { lookBorder: "none" },
+      { lookBorder: "thick" },
+      { lookBorderColor: "accent" },
+      { lookBorderTop: "thin" },
+      { lookBorderStyle: "dashed" },
+    ]) {
+      expect(on(BRAND, border), JSON.stringify(border)).toEqual([]);
+    }
+    const none = { lookBorder: "default", lookBorderColor: "theme" };
+    expect(on(BRAND, none)).toEqual([nameOf("main--at--primary")]);
+    const onPhone = perDevice({ mobile: "thin", desktop: "default" });
+    expect(on(BRAND, { lookBorder: onPhone })).toEqual([`md:${nameOf("main--at--primary")}`]);
   });
 });
 
@@ -724,14 +864,18 @@ describe("every component with a button or a mark", () => {
       // In a box or on a disc of Brand, the section's own frame apart, which its Background covers;
       // or over the Hero's own picture, which covers that.
       const box = each.closest("[class*='bg-base-'], .bg-primary, .modal-box, section");
-      if (box === null || box.localName !== "section" || box.matches(".site-hero.bg-neutral")) {
-        continue;
-      }
+      if (box === null || box.localName !== "section") continue;
+      const isHeros = box.matches(".site-hero.bg-neutral");
       const isButton = each.classList.contains("btn");
       if (!isButton && each.closest(".btn") !== null) continue;
       if (!found.includes(type)) found.push(type);
       const what = each.outerHTML.slice(0, 200);
-      if (isButton) expect([...each.classList], what).toContain(ON_GROUND_CLASS);
+      if (isButton) {
+        expect([...each.classList], what).toContain(ON_GROUND_CLASS);
+        const filled = !each.classList.contains("btn-outline");
+        expect(each.classList.contains(EDGE_CLASS), what).toBe(filled);
+      }
+      if (isHeros) continue;
       // A mark can have its colour from what it's in, as a rating's stars do.
       const classes: string[] = [];
       for (let at: typeof each | null = each; at !== null && at !== box; at = at.parentElement) {

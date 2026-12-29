@@ -59,9 +59,10 @@
  * A button and a mark on such a Background (#2979), which on-ground.ts builds from it. The test above
  * checks these too.
  */
-@source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{text-primary,before:bg-primary,before:bg-current,wf-on-ground}");
+@source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{text-primary,before:bg-primary,before:bg-current,wf-on-ground,wf-edge}");
 /* An Icon's on a Background of its own (#3009), which on-ground.ts builds too. */
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}{,hover:}text-{base,primary,secondary,accent,neutral,info,success,warning,error}-content");
+@source inline("wf-round-hovered:[--wf-edge:initial]");
 @source inline("{hover:text-primary,hover:text-inherit,wf-round-hovered:text-inherit,print:text-primary}");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}[--wf-ink:var(--color-{base,primary,secondary,accent,neutral,info,success,warning,error}-content)]");
 @source inline("{,max-md:,md:max-lg:,lg:,max-lg:,md:}[--wf-paper:var(--color-{base-100,primary,secondary,accent,neutral,info,success,warning,error})]");

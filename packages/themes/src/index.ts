@@ -63,6 +63,7 @@ export {
   contrastOn,
   hardestBehind,
   isStriped,
+  looksSame,
   readableTextColour,
   seenBehind,
 } from "./ground-colours.js";

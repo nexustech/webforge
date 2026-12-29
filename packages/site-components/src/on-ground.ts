@@ -1,11 +1,15 @@
 import {
   type Breakpoint,
+  type ButtonFill,
+  EDGE_CLASS,
+  edgeName,
   formatColorRef,
   type Ground,
   groundPairedWith,
   isFaint,
   labelledText,
   labelOnName,
+  MAIN_FILL,
   ON_GROUND_CLASS,
   parseColorRef,
   parseTextOn,
@@ -14,8 +18,8 @@ import {
   textOnVariable,
 } from "@webforge/model";
 import { createElement, type ReactNode } from "react";
-import { byDevices } from "./appearance.js";
-import { hoverColourOn } from "./background-values.js";
+import { byDevices, hasBorderOn, hasColourOn } from "./appearance.js";
+import { backgroundColourOn, gradientEndsOn, hoverColourOn } from "./background-values.js";
 import {
   PAGE_TEXT_KEY,
   TextAroundIs,
@@ -27,6 +31,7 @@ import {
 import type { JoinedHeader } from "./schema.js";
 import {
   drawnOn,
+  forOwnText,
   isSurface,
   onEveryDevice,
   PAGE_TEXT,
@@ -49,21 +54,14 @@ import {
  *   already (`.bg-neutral .btn-primary`), until a Background covers the band;
  * - `header`: in the Header joined to a section, until the page scrolls and it has its own band;
  * - `box`: in a box its component fills with a surface of the page;
- * - `overlay`: over a Hero's Neutral overlay, whose colours the component gives it itself, unless
- *   the theme works out the text there (#3017).
+ * - `overlay`: over a Hero's overlay, whose text colour it keeps where someone chose another for the
+ *   Hero's text (#3076).
  */
 export type ButtonPlace = "around" | "band" | "header" | "box" | "overlay";
 
-/** What a button itself has on a device, as {@link useOnGround} takes it. */
-type OwnLook = (device: Breakpoint) => "colours" | "hoverFill" | undefined;
-
 /** Whether a button in `place` takes the text's colour on `on`. */
 const follows = (on: TextOn, place: Exclude<ButtonPlace, "box">): boolean =>
-  place === "band"
-    ? on.by === "background"
-    : place === "overlay"
-      ? isWorkedOut(on.text)
-      : !isSurface(on);
+  place === "band" ? on.by === "background" : !isSurface(on);
 
 /**
  * Whether `text` names a colour the site's stylesheet works out for a Background the theme pairs
@@ -115,7 +113,8 @@ const coloursOn = (on: TextOn) => [
  * For a component that draws a button: gives the function its classes go through, which adds what
  * makes it readable on what's around it, on the devices where that isn't one of the page's surfaces.
  * There an outlined button is in the colour of the text around it and, hovered, filled with that
- * colour; a filled one keeps its look, and its focus ring is in that colour.
+ * colour; a filled one keeps its look, with an edge where that can't be told from what it's on
+ * (#3015), and its focus ring is in that colour.
  *
  * ```tsx
  * const button = useOnGround();
@@ -125,34 +124,68 @@ const coloursOn = (on: TextOn) => [
  * Read where it's called: an element whose own Background is round its button calls it in a component
  * of its own inside, as the element's `render` is still outside that Background.
  *
- * `own` says what the button itself has on a device: `colours` of its own, which stay, so it's only
- * the focus ring that changes; or a `hoverFill`, in place of the text's colour, so its label stays in
- * that colour when hovered.
+ * `own` is for an element that is a button itself: its values. Colours of its own stay, so it's only
+ * the focus ring and the edge that change; and with a colour of its own for when it's hovered, in place
+ * of the text's, its label stays in that colour then. A border of its own is never an edge.
  */
 export function useOnGround(
   place: ButtonPlace = "around",
-  own: OwnLook = () => undefined,
+  own: Values = {},
 ): (classes: string) => string {
-  const added = onGroundClasses(textAround(), place, own);
-  return (classes) => (added === "" ? classes : `${classes} ${added}`);
+  const around = textAround();
+  return (classes) => {
+    const added = onGroundClasses(around, place, own, fillOf(classes));
+    return added === "" ? classes : `${classes} ${added}`;
+  };
+}
+
+/** What a button with `classes` is filled with at rest; `undefined` for one drawn without a fill. */
+function fillOf(classes: string): ButtonFill | undefined {
+  const names = classes.split(" ");
+  if (names.some((name) => /^btn-(?:outline|ghost|link)$/.test(name))) return undefined;
+  if (names.includes("btn-primary"))
+    return names.includes("wf-filled") ? { on: "primary" } : MAIN_FILL;
+  return names.includes("btn-secondary") ? { on: "secondary" } : undefined;
 }
 
 /** What {@link useOnGround} adds for a button in `place`, with `around` it; "" for nothing. */
-function onGroundClasses(around: TextsAround, place: ButtonPlace, own: OwnLook): string {
+function onGroundClasses(
+  around: TextsAround,
+  place: ButtonPlace,
+  own: Values,
+  fill: ButtonFill | undefined,
+): string {
   if (place === "box") return "";
+  const texts = place === "overlay" ? forOwnText(around) : around;
   return byDevices((device) => {
-    const { rest, hovered } = around[device];
+    const { rest, hovered } = texts[device];
     if (!follows(rest, place) && !follows(hovered, place)) return "";
-    const ownLook = own(device);
-    if (ownLook === "colours") return `[outline-color:${colourValue(rest.text, "text")}]!`;
+    const edge = hasBorderOn(own, device) ? [] : edgeClasses(own, texts[device], device, fill);
+    if (hasColourOn(own, device)) {
+      return [`[outline-color:${colourValue(rest.text, "text")}]!`, ...edge].join(" ");
+    }
     const atRest = coloursOn(rest);
     // With the pointer on the button it's on what's around it too, which may have another colour.
     const [ink = "", paper = ""] = coloursOn(hovered);
     const whenHovered = [
       ink,
-      ownLook === "hoverFill" ? "[--wf-paper:var(--wf-ink)]" : paper,
+      hoverColourOn(own, device) === undefined ? paper : "[--wf-paper:var(--wf-ink)]",
     ].filter((name) => !atRest.includes(name));
-    const classes = [ON_GROUND_CLASS, ...atRest, ...whenHovered.map((name) => `hover:${name}`)];
+    // Its text round it is in the colour someone chose, so it can't take its own from that.
+    const kept =
+      place === "overlay" && around[device].chosen
+        ? inEachState(
+            "--wf-rest",
+            [rest, hovered, hovered].map((on) => colourValue(on.text, "text")),
+          )
+        : [];
+    const classes = [
+      ON_GROUND_CLASS,
+      ...atRest,
+      ...whenHovered.map((name) => `hover:${name}`),
+      ...kept,
+      ...edge,
+    ];
     // The Header's come off once it's scrolled, when it's on the page's own colour.
     return classes
       .map((name) => (place === "header" ? `not-in-data-scrolled:${name}` : name))
@@ -161,11 +194,57 @@ function onGroundClasses(around: TextsAround, place: ButtonPlace, own: OwnLook):
 }
 
 /**
+ * `property` in each of a button's states, given a value for each: at rest, with what's round it
+ * hovered, and with the pointer on it. Each state's class only where the value changes.
+ */
+const inEachState = (property: string, values: readonly string[]): string[] =>
+  ["", `${ROUND_HOVERED_VARIANT}:`, "hover:"].flatMap((state, at) =>
+    values[at] === (values[at - 1] ?? "initial") ? [] : [`${state}[${property}:${values[at]}]`],
+  );
+
+/**
+ * A filled button's edge on `device` (#3015): the names of its fill, its own Background or the one
+ * its style gives it, and of what it's on, in each of its states. None on the page's surfaces, where a
+ * theme's buttons can be told from them, or where what's seen there can't be known.
+ */
+function edgeClasses(
+  own: Values,
+  around: TextAround,
+  device: Breakpoint,
+  fill: ButtonFill | undefined,
+): string[] {
+  const { lookHoverColor: _hover, ...still } = own;
+  const isFilled =
+    backgroundColourOn(own, device) !== undefined || gradientEndsOn(own, device) !== undefined;
+  const beside = isFilled ? drawnOn(still, around, device).inside : undefined;
+  const pointedAt =
+    hoverColourOn(own, device) === undefined
+      ? beside?.hovered
+      : drawnOn(own, around, device).inside.hovered;
+  const edgeOn = (on: TextOn, filled: ButtonFill | undefined) => {
+    if (filled === undefined || isSurface(on)) return "initial";
+    // Over a picture, it's told from the overlay's colour.
+    const [overlay = on.on] = on.on.split("/");
+    const name = edgeName(
+      filled,
+      on.behind === "picture" && on.by === "picture" ? { on: overlay } : on,
+    );
+    return name === undefined ? "initial" : `var(${textOnVariable(name)})`;
+  };
+  const classes = inEachState("--wf-edge", [
+    edgeOn(around.rest, beside?.rest ?? fill),
+    edgeOn(around.hovered, beside?.hovered ?? fill),
+    edgeOn(around.hovered, pointedAt ?? fill),
+  ]);
+  return classes.length === 0 ? [] : [EDGE_CLASS, ...classes];
+}
+
+/**
  * The classes the buttons of a Header joined to a section have, for that section (HH-1): the canvas
  * compiles them with the section, as the Header alone doesn't say which it's joined to.
  */
 export const joinedButtonClasses = ({ around }: Pick<JoinedHeader, "around">): string =>
-  onGroundClasses(textsOf(around), "header", () => undefined);
+  onGroundClasses(textsOf(around), "header", {}, MAIN_FILL);
 
 /**
  * For a component that draws small marks in the main colour: gives the function that has their

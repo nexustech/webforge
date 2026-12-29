@@ -118,6 +118,8 @@ describe("the site Storybook's CSS", () => {
       });
       expect(classes).toContain(ON_GROUND_CLASS);
       for (const each of classes.replaceAll("not-in-data-scrolled:", "").split(" ")) {
+        // Its name's class is in each theme's stylesheet (`edgesOn` in theme-gallery.ts).
+        if (each.startsWith("[--wf-edge:")) continue;
         for (const range of Object.values(DEVICE_RANGE)) {
           expect(inline).toContain(`${range}${each}`);
         }

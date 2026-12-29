@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { readEdges } from "./edge-reader.js";
 import {
   BOX_TEXT_SITE,
   BOX_TEXT_THEMED_SITES,
@@ -254,6 +255,56 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         return [...new Set(found)];
       }, BRAND_MARKS);
       expect(wrong).toEqual([]);
+    });
+
+    test("have an edge where a button's fill looks like the Background, and nowhere else (#3015)", async ({
+      page,
+    }) => {
+      const read = await readEdges(page);
+      expect(read.read).toBeGreaterThan(100);
+      expect(read.lines).toBeGreaterThan(10);
+      expect(read.failures).toEqual([]);
+
+      await page.emulateMedia({ media: "print" });
+      const paper = await readEdges(page, undefined, { paper: true });
+      expect(paper).toMatchObject({ failures: [], lines: 0 });
+    });
+
+    test("have it as a section is hovered, and lose it after, with nothing moved (#3015)", async ({
+      page,
+    }) => {
+      for (const title of MARKS_HOVERED) {
+        const section = page.locator("main > section").filter({
+          has: page.getByRole("heading", { name: title, exact: true }),
+        });
+        await section.evaluate((each) => each.setAttribute("data-read", ""));
+        const read = () => readEdges(page, "[data-read]");
+        const sizes = () =>
+          section
+            .locator(".btn")
+            .evaluateAll((all) => all.map((each) => each.getBoundingClientRect().width));
+        const before = [await read(), await sizes()] as const;
+        await section.locator("h2").hover();
+        const during = [await read(), await sizes()] as const;
+        await page.mouse.move(0, 0);
+        const after = [await read(), await sizes()] as const;
+        expect(before[0].failures, title).toEqual([]);
+        expect(during[0].failures, title).toEqual([]);
+        // The form's button, on Brand of its own, and with the section Brand too, the filled ones.
+        expect(during[0].lines, title).toBeGreaterThan(before[0].lines);
+        expect(after, title).toEqual(before);
+        expect(during[1], title).toEqual(before[1]);
+
+        // Something whose Background goes by a group round it isn't what's hovered.
+        await section.evaluate((each) => {
+          const classes = each.getAttribute("class") ?? "";
+          each.setAttribute("class", classes.replace("hover:bg-", "md:group-hover:bg-"));
+        });
+        await section.locator("h2").hover();
+        expect((await read()).lines, title).toBe(before[0].lines);
+        await page.mouse.move(0, 0);
+        await section.evaluate((each) => each.removeAttribute("data-read"));
+      }
     });
 
     test("in the Header joined to the section, follow it until the page scrolls", async ({

@@ -1,11 +1,13 @@
 import { type Ground, type Oklch, SHADE_STEPS, type ThemeTokens } from "@webforge/model";
 import {
   contrastRatio,
+  drawnColor,
   laidOver,
   oklchToSrgb,
   resolveColorRef,
   rgbToOklch,
   shownColors,
+  toLab,
 } from "./colors.js";
 
 // What the names in a `Ground` look like in a theme (#3026, ADR 0031). The components say what is
@@ -98,6 +100,73 @@ export const hardestBehind = (
   places.reduce((worst, each) =>
     contrastOn(each, color, opacity) < contrastOn(worst, color, opacity) ? each : worst,
   );
+
+/**
+ * How far apart in OKLab two colours can be and still look the same, for a button's edge (#3015). Not
+ * a contrast: a theme keeps its colours about as light as each other, so two that look nothing alike
+ * have next to none. Measured on every curated theme.
+ */
+export const SAME_COLOUR = 0.1;
+
+/**
+ * Whether a button filled with `fill` is lost on `ground` (#3015): somewhere on the two, their colours
+ * are less than {@link SAME_COLOUR} apart, as a screen draws them. A gradient is every colour between
+ * its ends, through OKLab, as browsers draw it; a see-through colour is what's seen there. No where
+ * either can't be known.
+ */
+export function looksSame(
+  theme: ThemeTokens,
+  fill: Ground,
+  ground: Ground,
+  palette: SeenBehind["palette"],
+): boolean {
+  const [filled, under] = [fill, ground].map((each) =>
+    seenBehind(theme, each, palette)?.colours.map((colour) => pointOf(drawnColor(colour))),
+  );
+  if (filled === undefined || under === undefined) return false;
+  const lines = pairsOf(under);
+  return pairsOf(filled)
+    .flatMap(alongLine)
+    .some((point) => lines.some((line) => distanceTo(line, point) < SAME_COLOUR));
+}
+
+/** A colour's place in OKLab, where a distance is how different two look. */
+type Point = readonly [number, number, number];
+type Line = readonly [Point, Point];
+
+const pointOf = (colour: Oklch): Point => {
+  const { l, a, b } = toLab(colour);
+  return [l, a, b];
+};
+
+/** The lines between `points`, each with every one after it; one colour is a line to itself. */
+const pairsOf = (points: readonly Point[]): readonly Line[] =>
+  points.length === 1
+    ? points.map((point) => [point, point])
+    : points.flatMap((from, at) => points.slice(at + 1).map((to): Line => [from, to]));
+
+const mixed = ([from, to]: Line, share: number): Point => [
+  from[0] + (to[0] - from[0]) * share,
+  from[1] + (to[1] - from[1]) * share,
+  from[2] + (to[2] - from[2]) * share,
+];
+
+/** Points along a line close enough together that none between them matters. */
+const alongLine = (line: Line): readonly Point[] =>
+  line[0] === line[1] ? [line[0]] : Array.from({ length: 33 }, (_, at) => mixed(line, at / 32));
+
+/** How far `point` is from the nearest point of a line. */
+function distanceTo(line: Line, point: Point): number {
+  const [from, to] = line;
+  const along = to.map((each, at) => each - (from[at] ?? 0));
+  const length = along.reduce((sum, each) => sum + each * each, 0);
+  const share = along.reduce(
+    (sum, each, at) => sum + each * ((point[at] ?? 0) - (from[at] ?? 0)),
+    0,
+  );
+  const nearest = mixed(line, length === 0 ? 0 : Math.min(1, Math.max(0, share / length)));
+  return Math.hypot(...point.map((each, at) => each - (nearest[at] ?? 0)));
+}
 
 /**
  * The theme's text colours, in the order {@link readableTextColour} prefers them: Text, then

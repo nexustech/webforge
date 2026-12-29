@@ -2,7 +2,10 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import {
+  edgeName,
   labelledText,
+  MAIN_FILL,
+  parseTextOn,
   SHADE_STEPS,
   SHADED_ROLES,
   type ThemeTokens,
@@ -24,6 +27,15 @@ const MODULE = "virtual:webforge-theme-css";
 
 /** The module the preview imports (2.16): a loader of each preset's compiled CSS, by name. */
 const LAZY_MODULE = "virtual:webforge-theme-css/lazy";
+
+/** The theme's colours a filled button can be on, or over a picture. */
+const BUTTON_GROUNDS = [
+  ...["primary", "secondary", "accent", "neutral"],
+  ...["info", "success", "warning", "error", "base-100"],
+];
+
+/** A class's variants for each run of devices. */
+const DEVICES = "max-md:,md:max-lg:,lg:,max-lg:,md:";
 
 /** The font packages are the pipeline's dependencies, as the desktop app's bundled fonts are. */
 const fromPipeline = createRequire(join(import.meta.dirname, "../../pipeline/package.json"));
@@ -74,6 +86,25 @@ function textsOn(preset: ThemeTokens): readonly string[] {
     .concat(SEE_THROUGH_NAMES);
 }
 
+/** The names of a filled button's edge on each colour the stories have one on (#3015). */
+function edgesOn(preset: ThemeTokens): readonly string[] {
+  const grounds = [
+    ...BUTTON_GROUNDS.map((on) => ({ on })),
+    ...textsOn(preset).flatMap((name) => parseTextOn(name) ?? []),
+  ];
+  return grounds.flatMap((ground) =>
+    [MAIN_FILL, { on: "primary" }, { on: "secondary" }].flatMap(
+      (fill) => edgeName(fill, ground) ?? [],
+    ),
+  );
+}
+
+/** The classes that give a button the edge called `name`, on every device on the theme's own colours. */
+const edgeSources = (name: string): string => {
+  const devices = BUTTON_GROUNDS.some((ground) => name.endsWith(`--at--${ground}`)) ? DEVICES : "";
+  return `@source inline("{${devices},wf-round-hovered:,hover:}[--wf-edge:var(${textOnVariable(name)})]");`;
+};
+
 /** The classes that draw a text in colour `name`, and an outlined button on that ground (#2979). */
 const textOnSources = (name: string): readonly string[] => {
   const colour = textOnVariable(name);
@@ -94,9 +125,10 @@ function stylesheet(preset: ThemeTokens, sources: readonly string[]): string {
     '@import "tailwindcss";',
     "@custom-variant wf-waiting (:root[data-wf-animate] &:not([data-wf-shown]));",
     "@custom-variant wf-entering (&[data-wf-shown]:not([data-wf-done]));",
-    themeCss(preset, { textsOn: textsOn(preset) }),
+    themeCss(preset, { textsOn: [...textsOn(preset), ...edgesOn(preset)] }),
     ...sources,
     ...textsOn(preset).flatMap(textOnSources),
+    ...edgesOn(preset).map(edgeSources),
     ...SEE_THROUGH_BACKGROUNDS.map((name) => `@source inline("${name}");`),
     ...ownColourSources(preset),
     fontFaces(fontFacesFor(preset)),

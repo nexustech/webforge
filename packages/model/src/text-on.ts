@@ -73,10 +73,15 @@ function partsOf(ground: Ground): readonly string[] | undefined {
  * role alone, or more layers than a page has.
  */
 export function textOnName(ground: Ground): string | undefined {
+  const parts = namedParts(ground);
+  return parts === undefined ? undefined : `${PREFIX}${parts.join(BETWEEN)}`;
+}
+
+/** The parts of `ground`'s name, where it's a colour someone chose and has no more than most layers. */
+function namedParts(ground: Ground): readonly string[] | undefined {
   const parts = ground.surface === undefined ? partsOf(ground) : undefined;
-  if (parts === undefined) return undefined;
-  const layers = parts.filter((part) => part === OVER).length + 1;
-  return layers > MOST_LAYERS ? undefined : `${PREFIX}${parts.join(BETWEEN)}`;
+  const layers = parts?.filter((part) => part === OVER).length ?? 0;
+  return layers < MOST_LAYERS ? parts : undefined;
 }
 
 /** The custom property the theme's CSS gives the colour called `name` in: `--wf-on-primary-300`. */
@@ -100,6 +105,53 @@ export const labelOnName = (name: string): string => `${LABEL}${name}`;
 /** The name of the text a {@link labelOnName} is for, or `undefined` for any other name. */
 export const labelledText = (name: string): string | undefined =>
   name.startsWith(LABEL) ? name.slice(LABEL.length) : undefined;
+
+/** What {@link edgeName}'s names start with. */
+const EDGE = "edge-";
+/** Between a button's fill and what it's on. */
+const AT = "at";
+/** The fill of the theme's main buttons, which a theme may outline: only it knows whether they have one. */
+export const MAIN_FILL = "main";
+
+/** What a button is filled with: its own colours, or {@link MAIN_FILL}. */
+export type ButtonFill = Ground | typeof MAIN_FILL;
+
+/**
+ * The name of a filled button's edge on `ground` (#3015): its fill, then what it's on, as
+ * {@link textOnName} writes each. `edge-main--at--primary`, `edge-secondary--at--primary--accent`. The
+ * theme's CSS says whether the two look the same (`looksSame` in `@webforge/themes`). `undefined`
+ * where either can't be known.
+ */
+export function edgeName(fill: ButtonFill, ground: Ground): string | undefined {
+  const filled = fill === MAIN_FILL ? [MAIN_FILL] : namedParts(coloursOf(fill));
+  const under = namedParts(coloursOf(ground));
+  if (filled === undefined || under === undefined) return undefined;
+  return `${EDGE}${[...filled, AT, ...under].join(BETWEEN)}`;
+}
+
+/** `ground` without the text on it, which has no part in how it looks. */
+const coloursOf = ({ on, to, behind, surface }: Ground): Ground => ({
+  on,
+  ...(to === undefined ? {} : { to }),
+  ...(behind === undefined
+    ? {}
+    : { behind: typeof behind === "object" ? coloursOf(behind) : behind }),
+  ...(surface === undefined ? {} : { surface }),
+});
+
+/** What an {@link edgeName} is for, or `undefined` for any other name, as {@link parseTextOn} has it. */
+export function parseEdge(
+  name: string,
+): { readonly fill: ButtonFill; readonly ground: Ground } | undefined {
+  if (!name.startsWith(EDGE)) return undefined;
+  const parts = name.slice(EDGE.length).split(BETWEEN);
+  const at = parts.indexOf(AT);
+  const filled = parts.slice(0, at);
+  const fill = filled.length === 1 && filled[0] === MAIN_FILL ? MAIN_FILL : groundOfParts(filled);
+  const ground = groundOfParts(parts.slice(at + 1));
+  if (at < 0 || fill === undefined || ground === undefined) return undefined;
+  return edgeName(fill, ground) === name ? { fill, ground } : undefined;
+}
 
 /** The ground `parts` name, or `undefined` for parts no name has. */
 function groundOfParts(parts: readonly string[]): Ground | undefined {
@@ -152,14 +204,15 @@ export function parseTextOn(name: string): Ground | undefined {
 }
 
 /**
- * The names of {@link textOnName}'s and {@link labelOnName}'s whose variables `texts` (classes, or
- * CSS) use, once each, sorted.
+ * The names of {@link textOnName}'s, {@link labelOnName}'s and {@link edgeName}'s whose variables
+ * `texts` (classes, or CSS) use, once each, sorted.
  */
 export function textOnNamesIn(texts: Iterable<string>): string[] {
   const names = new Set<string>();
   for (const text of texts) {
-    for (const [, name = ""] of text.matchAll(/--wf-((?:label-)?on-[\w-]+)/g)) {
-      if (parseTextOn(labelledText(name) ?? name) !== undefined) names.add(name);
+    for (const [, name = ""] of text.matchAll(/--wf-((?:(?:label-)?on|edge)-[\w-]+)/g)) {
+      const known = parseTextOn(labelledText(name) ?? name) ?? parseEdge(name);
+      if (known !== undefined) names.add(name);
     }
   }
   return [...names].sort();
