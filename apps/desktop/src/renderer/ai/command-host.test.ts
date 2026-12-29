@@ -442,3 +442,30 @@ describe("the catalogue resource (AIB-1)", () => {
     expect(answer.status).toBe("not-found");
   });
 });
+
+describe("what the person told the assistant (#3075)", () => {
+  it("goes with a command to the check for made-up details", async () => {
+    const { session, api } = setup();
+    const { homePageId } = session.history.document.getState();
+    const marks = async (told?: string[]) => {
+      const response = await answerRequest(api, {
+        kind: "command",
+        name: "addNode",
+        input: {
+          location: { kind: "page", pageId: homePageId },
+          type: "Hero",
+          values: { title: "From £850" },
+        },
+        app: "Assistant",
+        ...(told === undefined ? {} : { told }),
+      });
+      if (response.status !== "done" || !("label" in response)) throw new Error(response.status);
+      const nodes = session.history.document.getState().pages[homePageId]?.doc.content ?? [];
+      const props = nodes.find((node) => node.props.id === response.id)?.props;
+      session.history.undo();
+      return props?.examples;
+    };
+    expect(await marks(["price:850.00"])).toBeUndefined();
+    expect(await marks()).toEqual({ title: true });
+  });
+});

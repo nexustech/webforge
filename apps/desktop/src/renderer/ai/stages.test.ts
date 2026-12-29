@@ -182,4 +182,32 @@ describe("the assistant's held changes in the window (6.9e)", () => {
     });
     expect(edited.status).toBe("not-found");
   });
+
+  it("judges a held change by what the person told the assistant (#3075)", async () => {
+    const { history, home } = site();
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      catalogue: () => CATALOGUE,
+    });
+    const marks = async (told?: string[]) => {
+      const { id } = done(
+        await stages.answer({
+          kind: "command",
+          name: "addNode",
+          input: { location: home, type: "Hero", values: { title: "From £850" } },
+          app: "Assistant",
+          stage: STAGE,
+          ...(told === undefined ? {} : { told }),
+        }),
+      ) as { id?: string };
+      const draft = stages.site(STAGE);
+      const nodes = draft?.pages[home.pageId]?.doc.content ?? [];
+      return nodes.find((node) => node.props.id === id)?.props.examples;
+    };
+    // The one told nothing of it first: once written unmarked, the draft itself gives it.
+    expect(await marks(["price:900.00"])).toEqual({ title: true });
+    expect(await marks(["price:850.00"])).toBeUndefined();
+  });
 });

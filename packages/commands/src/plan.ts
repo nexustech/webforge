@@ -102,6 +102,8 @@ export type PlanContext = ReadContext & {
    * command run by itself, which `site` is that for.
    */
   readonly before?: SiteDoc;
+  /** The details the person told the app that asks (#3075), by their keys. */
+  readonly told?: ReadonlySet<string>;
 };
 
 /** Why a command can't be planned, or a query has nothing to give: the one way either fails (#1990). */

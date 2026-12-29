@@ -55,7 +55,10 @@ export function createStages(
     async answer(request) {
       const api = stage(request.stage);
       if (request.kind === "query") return api.query(request.name, request.input);
-      const result = await api.run(request.name, request.input, { app: request.app });
+      const result = await api.run(request.name, request.input, {
+        app: request.app,
+        told: request.told,
+      });
       if (result.status !== "done") return result;
       // The draft's step isn't the site's: none to undo yet, only what it would change.
       const { entryId: _draft, ...held } = result;

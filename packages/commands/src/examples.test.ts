@@ -643,3 +643,66 @@ describe("every way an app adds a testimonial marks it (#3081)", () => {
     }
   });
 });
+
+describe("what the person told the app that asks (#3075)", () => {
+  const told = ["price:850.00", "amount:850.00", "time:09:00", "phone:01134960001"];
+  const telling = { ...app, told };
+  const input = (location: object, nodeId: string, values: object) => ({
+    location,
+    nodeId,
+    values,
+  });
+
+  it("isn't marked, and what's made up beside it is", async () => {
+    const { api, location, marks } = withPrices();
+    const write = (nodeId: string, values: object) =>
+      api.run("updateFields", input(location, nodeId, values), telling);
+    await write("hero", { title: "£850, from 9am. Ring 0113 496 0001" });
+    await write("plan", { price: "from 850" });
+    expect([marks("hero"), marks("plan")]).toEqual([[], []]);
+    await write("hero", { title: "£850, from 9am until 6pm" });
+    await write("plan", { price: "from 900" });
+    expect([marks("hero"), marks("plan")]).toEqual([["title"], ["price"]]);
+  });
+
+  it("counts in every step of a plan, and never makes a testimonial or a rating real", async () => {
+    const { api, location, history } = withPrices();
+    const values = { quote: "Worth £850", name: "Rosa", rating: "5" };
+    const items = [{ type: "Testimonial", values }];
+    const commands = [
+      { name: "updateFields", input: input(location, "dish", { price: "£850" }) },
+      { name: "updateFields", input: input(location, "hero", { title: "From £850" }) },
+      {
+        name: "addNode",
+        input: { location, type: "Testimonials", parentId: null, slot: null, values: { items } },
+      },
+    ];
+    const done = await api.run("plan", { title: "Prices", commands }, telling);
+    expect(done.status).toBe("done");
+    const marked: string[] = [];
+    findNode(content(history), ({ type, props }) => {
+      if (props.examples !== undefined) {
+        marked.push(`${type}: ${Object.keys(props.examples).toSorted().join(" ")}`);
+      }
+      return false;
+    });
+    expect(marked).toEqual(["Testimonial: name quote rating role"]);
+  });
+
+  it("is never remembered as the site's: the next command, told nothing, is judged without it", async () => {
+    const { api, location, history, marks } = withPrices();
+    const same = input(location, "hero", { title: "From £850" });
+    await api.run("updateFields", same, telling);
+    expect(marks("hero")).toEqual([]);
+    // The very site the first was judged by, whose details are remembered.
+    history.undo();
+    await api.run("updateFields", same, app);
+    expect(marks("hero")).toEqual(["title"]);
+  });
+
+  it("is refused in a tool's own input, where an AI app could put it", async () => {
+    const { api, location } = withPrices();
+    const sent = { ...input(location, "hero", { title: "From £850" }), told };
+    expect((await api.run("updateFields", sent, app)).status).toBe("invalid");
+  });
+});

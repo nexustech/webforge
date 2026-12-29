@@ -127,12 +127,24 @@ export function createMcpServer(
   return serve(info, app, ask, TOOLS, false, AI_APP_INSTRUCTIONS, progressEveryMs);
 }
 
+/** What the assistant's own requests carry besides a tool's input: no AI app's has either. */
+export type AssistantRequests = {
+  /** The details the person told it, by their keys, read as each command is sent (#3075). */
+  readonly told: () => readonly string[];
+  /** The reply whose changes are held (6.9e): each request goes to its draft of the site. */
+  readonly stage?: string | undefined;
+};
+
 /**
  * The MCP server for the in-app assistant (6.9b, ADR 0026 §1), over the SDK's in-memory transport:
  * as an AI app's, with {@link ASSISTANT_TOOLS}, on behalf of {@link assistantApp}, and telling it
  * each command's undo step and what it changed.
  */
-export function createAssistantMcpServer(info: McpServerInfo, ask: McpAsk, stage?: string): Server {
+export function createAssistantMcpServer(
+  info: McpServerInfo,
+  ask: McpAsk,
+  requests: AssistantRequests,
+): Server {
   // No instructions: the assistant reads the same rule and guidance in its system text (SYSTEM_TEXT).
   return serve(
     info,
@@ -142,7 +154,7 @@ export function createAssistantMcpServer(info: McpServerInfo, ask: McpAsk, stage
     true,
     undefined,
     PROGRESS_EVERY_MS,
-    stage,
+    requests,
   );
 }
 
@@ -159,10 +171,14 @@ function serve(
   steps: boolean,
   instructions: string | undefined,
   progressEveryMs: number,
-  /** The reply whose changes are held (6.9e): each request goes to its draft of the site. */
-  stage?: string,
+  assistant?: AssistantRequests,
 ): Server {
-  const held = stage === undefined ? {} : { stage };
+  const held = assistant?.stage === undefined ? {} : { stage: assistant.stage };
+  /** What a command carries of what the person told the assistant: nothing when they told none. */
+  const toldNow = () => {
+    const told = assistant?.told() ?? [];
+    return told.length === 0 ? {} : { told: [...told] };
+  };
   const server = new Server(info, {
     capabilities: { tools: {}, resources: {}, prompts: {} },
     ...(instructions === undefined ? {} : { instructions }),
@@ -233,7 +249,7 @@ function serve(
         await ask(
           tool.kind === "query"
             ? { kind: "query", name: tool.name, input, ...held }
-            : { kind: "command", name: tool.name, input, app: app.name, ...held },
+            : { kind: "command", name: tool.name, input, app: app.name, ...held, ...toldNow() },
           tool,
           // The app giving up on the request: a brief stops waiting for the person.
           extra.signal,

@@ -106,11 +106,13 @@ export function createCommandApi(host: CommandHost): CommandApi {
       // Checked once, for the plan and for its plan again after the question.
       const checked = command.check(input);
       if (failed(checked)) return checked;
+      const told = new Set(actor.told);
       /** The command planned against the site as it is now. */
       const planNow = () =>
         command.plan(host.history.document.getState(), checked, {
           published: host.published(),
           catalogue: host.catalogue(),
+          told,
         });
       const first = planNow();
       if (failed(first)) return first;

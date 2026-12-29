@@ -1,4 +1,5 @@
 import type { AssistantEvent, ConversationTurn, ReplyStep } from "../../shared/ipc/assistant.js";
+import type { AssistantRequests } from "../ai-apps/mcp-server.js";
 import type { AssistantService } from "../assistant-ipc.js";
 import type { HeldCall, ToolClient } from "./assistant-calls.js";
 
@@ -29,6 +30,8 @@ export type RepliesForHeld = {
   turnOf(project: string, replyId: string): ConversationTurn | undefined;
   /** Settles that turn's held changes: drops them, and adds the `steps` applying them took. */
   settled(project: string, replyId: string, steps?: readonly ReplyStep[]): void;
+  /** The details the person told it in `project`'s conversation, by their keys (#3075). */
+  told(project: string): readonly string[];
   /** Saves the conversation's safety version before its first change (S20). */
   safetyFirst(session: string, project: string, turn: ConversationTurn): Promise<void>;
 };
@@ -36,13 +39,22 @@ export type RepliesForHeld = {
 /** A connection to the tool layer, closed once done with. */
 export type ToolConnection = { readonly client: ToolClient; close(): Promise<void> };
 
+/**
+ * Connects to 4.9's tool layer (6.9b): the MCP service's in-memory client, with `beforeCommand` run
+ * ahead of each of its commands, and `requests` what each request carries besides its input.
+ */
+export type ConnectTools = (
+  beforeCommand: () => Promise<void>,
+  requests: AssistantRequests,
+) => Promise<ToolConnection>;
+
 export type AssistantHeldOptions = {
   /** The open site's project id for a session, or undefined if it isn't the open one. */
   readonly projectOf: (session: string) => string | undefined;
   /** Sends an event to the editor window. */
   readonly emit: (event: AssistantEvent) => void;
-  /** Connects to the tool layer to apply them, with `beforeCommand` run ahead of each command. */
-  readonly connectTools: (beforeCommand: () => Promise<void>) => Promise<ToolConnection>;
+  /** Connects to the tool layer to apply them. */
+  readonly connectTools: ConnectTools;
   readonly replies: RepliesForHeld;
 };
 
@@ -129,10 +141,14 @@ export function createAssistantHeld(options: AssistantHeldOptions): AssistantHel
         const stillOpen = () => options.projectOf(session) === project;
         const turn = options.replies.turnOf(project, replyId);
         const { applyHeld } = await import("./assistant-held-apply.js");
-        const tools = await options.connectTools(async () => {
-          if (!stillOpen()) throw new Error("The reply's site isn't open");
-          if (turn !== undefined) await options.replies.safetyFirst(session, project, turn);
-        });
+        const tools = await options.connectTools(
+          async () => {
+            if (!stillOpen()) throw new Error("The reply's site isn't open");
+            if (turn !== undefined) await options.replies.safetyFirst(session, project, turn);
+          },
+          // Each change is judged again as it reaches the site, by the same details (#3075).
+          { told: () => options.replies.told(project) },
+        );
         let applied: Awaited<ReturnType<typeof applyHeld>>;
         try {
           applied = await applyHeld(tools.client, holding.calls, stillOpen);

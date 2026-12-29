@@ -44,9 +44,14 @@ export type Given = (key: string) => boolean;
  * Settings and its text give. An amount counts for a price field (#3069) only if the site had it
  * before the whole request, so what a plan writes in one step doesn't vouch for a price in the
  * next. The site is read once, and only if a written text has a detail to compare.
+ *
+ * What the person `told` the app that asks counts too (#3075). It's looked in by itself, and never
+ * put with what the site gives, which is remembered for whoever asks next.
  */
-export function givenBy(site: SiteDoc, { catalogue, before = site }: PlanContext): Given {
-  return (key) => keysOf(key.startsWith("amount:") ? before : site, catalogue).has(key);
+export function givenBy(site: SiteDoc, { catalogue, before = site, told }: PlanContext): Given {
+  return (key) =>
+    told?.has(key) === true ||
+    keysOf(key.startsWith("amount:") ? before : site, catalogue).has(key);
 }
 
 /** {@link KNOWN}'s for `site`, worked out the first time. */

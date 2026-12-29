@@ -9,8 +9,9 @@ type AssistantWindow = {
   webforge: {
     assistant: {
       update(settings: {
-        provider: { kind: "openrouter" } | { kind: "lmstudio"; baseUrl: string };
+        provider?: { kind: "openrouter" } | { kind: "lmstudio"; baseUrl: string };
         modelId?: string;
+        reviewBeforeApplying?: boolean;
       }): Promise<unknown>;
       setEnabled(enabled: boolean, version: number): Promise<unknown>;
     };
@@ -28,6 +29,15 @@ export async function askModelServer(
         .update({ provider: { kind: "lmstudio", baseUrl: url }, modelId })
         .then(() => undefined),
     [baseUrl, STAND_IN_MODEL] as const,
+  );
+}
+
+/** Has the assistant hold its changes for review, as its settings' box does. */
+export async function reviewChangesFirst(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    (window as unknown as AssistantWindow).webforge.assistant
+      .update({ reviewBeforeApplying: true })
+      .then(() => undefined),
   );
 }
 
