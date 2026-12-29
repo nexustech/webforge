@@ -651,6 +651,15 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawings.classes.getState()).toContain("btn");
   });
 
+  it("asks for the CSS that hides a larger picture's link where the picture is (#2164)", async () => {
+    const { asks, drawings } = setUp([of(card, "a")], { noCss: true });
+    const html = '<img data-wf-field="p" data-wf-behaviour="lightbox" class="hidden md:block">';
+    await asks[0]?.answer(drawn(html));
+    expect(drawings.classes.getState()).toEqual(
+      expect.arrayContaining(["hidden", "md:block", "md:inline"]),
+    );
+  });
+
   it("never shows a drawing that waited for its CSS once it no longer holds, or its source changed", async () => {
     const { asks, shown, setTitle, edit, spoil, drawings } = setUp(
       [of(card, "a", { title: "1" })],

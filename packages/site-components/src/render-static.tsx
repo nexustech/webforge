@@ -156,6 +156,7 @@ export function behavioursUsedBy(
 ): BehaviourName[] {
   const names = new Set<BehaviourName>();
   walkNodes(nodes, library, (node, def, parent) => {
+    for (const name of def.drawnBehaviours?.(node.props) ?? []) names.add(name);
     if (typeof def.behaviours !== "function") {
       for (const name of def.behaviours ?? []) names.add(name);
       return;

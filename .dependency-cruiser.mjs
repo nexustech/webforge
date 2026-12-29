@@ -411,10 +411,10 @@ export default {
       name: "colour-values-through-the-answer",
       severity: "error",
       comment:
-        "What an item's Background, gradient, hover and Text colour values say is read by the one answer to what text is drawn on (text-around, ADR 0031), by what finds the choice that decides whether a text reads (text-by-colour, #2980) and by what draws the Appearance group. Anything else asks the answer (textAround, useOnGround, useMarkColour, textDownTo), so the drawing, the Edit panel and Site Check can't differ again (#3026).",
+        "What an item's Background, gradient, hover and Text colour values say is read by the one answer to what text is drawn on (text-around, ADR 0031), by what finds the choice that decides whether a text reads (text-by-colour, #2980), by what draws a button or a mark with colours of its own on that (on-ground, #3009, #3015) and by what draws the Appearance group. Anything else asks the answer (textAround, useOnGround, useMarkColour, textDownTo), so the drawing, the Edit panel and Site Check can't differ again (#3026).",
       from: {
         pathNot:
-          "^packages/site-components/src/(appearance|background-values|define|joined-header|section-ground|text-around|text-by-colour|text-on-background|catalogue/button)\\.tsx?$|\\.test\\.tsx?$",
+          "^packages/site-components/src/(appearance|background-values|define|joined-header|section-ground|text-around|on-ground|text-by-colour|text-on-background)\\.tsx?$|\\.test\\.tsx?$",
       },
       to: { path: "^packages/site-components/src/background-values\\.ts$" },
     },

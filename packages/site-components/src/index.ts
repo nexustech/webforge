@@ -101,7 +101,7 @@ export {
   OWN_DRAWING_CLASSES,
   ownDrawingElement,
 } from "./own-drawing.js";
-export { fillClasses } from "./own-fill.js";
+export { enlargeClasses, fillClasses } from "./own-fill.js";
 export { withoutClasses } from "./own-html.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
@@ -143,8 +143,10 @@ export { withoutUndrawn, withStoredComponents } from "./stored-component.js";
 export { drawnForBuild, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export {
+  followsGround,
   type PlaceFacts,
   type TextThere,
+  THEMES,
   takesTextAround,
   textDownTo,
   textNameIn,

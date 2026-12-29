@@ -501,11 +501,15 @@ export {
   TEXT_MARK_ROLES,
 } from "./text-marks.js";
 export {
+  type ButtonFill,
+  edgeName,
   type Ground,
   groundPairedWith,
   isFaint,
   labelledText,
   labelOnName,
+  MAIN_FILL,
+  parseEdge,
   parseTextOn,
   type TextOn,
   textOnName,
@@ -527,6 +531,7 @@ export {
   COLOR_ROLES,
   copyTheme,
   DEFAULT_THEME,
+  EDGE_CLASS,
   fontRefSchema,
   HIDDEN_ATTRIBUTE,
   INVERSE_THEME,

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cleanOwnHtml, isOwnClass, looseTagIn } from "./own-html.js";
+import {
+  behaviourFaultIn,
+  cleanOwnHtml,
+  hiddenAsIn,
+  isOwnClass,
+  looseTagIn,
+  pressedAsOne,
+} from "./own-html.js";
 
 // What a site's own component drew reaches visitors with this cleaning alone (S22, ADR 0028 point
 // 7): someone else's code wrote it. Each thing it keeps has a hostile twin here that it refuses.
@@ -210,6 +217,87 @@ describe("a component's HTML, cleaned (S22, #2163)", () => {
   });
 });
 
+describe("a button of a component's own (S22, #2164)", () => {
+  it("keeps what any tag does, and is only ever pressed", () => {
+    expect(
+      cleaned(
+        '<button class="btn" id="go" title="Go" aria-label="Go on" type="submit"><b>Go</b></button>',
+      ),
+    ).toBe(
+      '<button id="go" title="Go" aria-label="Go on" type="button" class="btn"><b>Go</b></button>',
+    );
+    expect(cleaned("<button>Go</button>")).toBe('<button type="button">Go</button>');
+  });
+
+  it.each([
+    'type="submit"',
+    'type="reset"',
+    'onclick="x()"',
+    'onfocus="x()" autofocus',
+    'name="a" value="b"',
+    'form="contact"',
+    'formaction="https://x.example"',
+    'formaction="javascript:x()" formmethod="post" formtarget="_top" formenctype="text/plain"',
+    'popovertarget="menu" popovertargetaction="show"',
+    'commandfor="menu" command="show-modal"',
+    'data-wf-lightbox-item=""',
+    'data-wf-carousel-next=""',
+    'data-wf-consent-accept=""',
+    'style="background:url(https://x.example/a.png)"',
+  ])("keeps nothing of <button %s>", (attributes) => {
+    expect(cleaned(`<button ${attributes}>Go</button>`)).toBe('<button type="button">Go</button>');
+  });
+});
+
+describe("a script of Webforge's that a component asks for (S22, #2164)", () => {
+  it.each([
+    '<img data-wf-behaviour="lightbox">',
+    '<p title=" data-wf-behaviour=" class="p-4">Hi</p>',
+    "<p>&lt;img data-wf-behaviour=&quot;consent&quot;&gt;</p>",
+    "<p>Hi</p>",
+  ])("isn't refused in %s", (html) => {
+    expect(behaviourFaultIn(cleaned(html))).toBeUndefined();
+  });
+
+  it.each([
+    '<div data-wf-behaviour="consent"></div>',
+    '<div data-wf-behaviour="lightbox"></div>',
+    '<img data-wf-behaviour="lightbox consent">',
+    '<img data-wf-behaviour="Lightbox">',
+    '<img data-wf-behaviour="constructor">',
+    '<img data-wf-behaviour="">',
+    "<img data-wf-behaviour>",
+    '<p>Hi</p><ul><li><button data-wf-behaviour="menu">Go</button></li></ul>',
+    '<svg><path data-wf-behaviour="lightbox"></path></svg>',
+  ])("is refused, by a name or on a tag that isn't offered, in %s", (html) => {
+    expect(behaviourFaultIn(cleaned(html))).toBe("unknown-behaviour");
+  });
+
+  it.each([
+    'data-wf-carousel=""',
+    'data-wf-tabs=""',
+    'data-wf-lightbox="" data-wf-lightbox-single=""',
+    'data-wf-enlarge=""',
+    'data-wf-consent=""',
+    'data-measurement-id="G-1"',
+    'data-embed-src="https://x.example"',
+  ])("can't be reached by the attributes it reads: %s", (attributes) => {
+    expect(cleaned(`<div ${attributes}>Hi</div>`)).toBe("<div>Hi</div>");
+    expect(cleaned(`<dialog ${attributes}>Hi</dialog>`)).toBe("Hi");
+  });
+
+  it("opens no picture larger in a link or a button, however deep", () => {
+    const picture = '<img data-wf-behaviour="lightbox" />';
+    const deep = `<div><p>${picture}</p></div>`;
+    expect(pressedAsOne(`<a>${deep}</a>${picture}`)).toBe(
+      `<a><div><p><img /></p></div></a>${picture}`,
+    );
+    expect(pressedAsOne(`<button>${deep}</button>${picture}`)).toBe(
+      `<button><div><p><img /></p></div></button>${picture}`,
+    );
+  });
+});
+
 describe("a tag out of its place, which would end the page's own list or table (#2163)", () => {
   it.each([
     ["<li>Cakes</li>", "loose-list-item"],
@@ -230,5 +318,42 @@ describe("a tag out of its place, which would end the page's own list or table (
     "",
   ])("isn't seen in: %s", (html) => {
     expect(looseTagIn(html)).toBeUndefined();
+  });
+
+  it("writes a button in a link as a span with all it had, and no other", () => {
+    const button = '<button class="btn" title="Go" type="button"><b>Go</b></button>';
+    const span = '<span class="btn" title="Go"><b>Go</b></span>';
+    expect(pressedAsOne(`${button}<a><i>${button}</i>${button}</a>${button}`)).toBe(
+      `${button}<a><i>${span}</i>${span}</a>${button}`,
+    );
+    expect(pressedAsOne(`<button type="button"><a>${button}</a></button>`)).toBe(
+      `<button type="button"><a>${span}</a></button>`,
+    );
+  });
+});
+
+describe("the classes that hide what's round a tag as it is (#2164)", () => {
+  it.each([
+    ["h-48 w-full object-cover", ""],
+    ["block w-full", ""],
+    ["hidden", "hidden"],
+    ["md:hidden h-4", "md:hidden"],
+    ["hidden md:block", "hidden md:inline"],
+    ["max-md:hidden lg:inline-block!", "max-md:hidden lg:inline!"],
+    ["!hidden md:[display:table]", "!hidden md:inline"],
+    ["[display:none] dark:group-hover:flex", "hidden dark:group-hover:inline"],
+    ["[@media(width>50rem)]:hidden", "[@media(width>50rem)]:hidden"],
+    ["invisible md:visible", "invisible md:visible"],
+    // Where one tag is both, which one wins isn't known here, and what shows is never hidden.
+    ["block hidden", ""],
+    ["hidden inline-block", ""],
+    ["md:hidden md:block!", ""],
+    // What's round it isn't first where it is, nor what a class of its own is for.
+    ["hidden first:block", ""],
+    ["hidden peer-checked:block", ""],
+    ["*:hidden", ""],
+    ["[&_b]:hidden", ""],
+  ])("are, for %s: %s", (own, round) => {
+    expect(hiddenAsIn(own.split(" ")).join(" ")).toBe(round);
   });
 });

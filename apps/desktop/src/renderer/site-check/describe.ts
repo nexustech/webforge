@@ -88,9 +88,15 @@ const DETAIL_WORDS: ShortfallWords = {
     advanced: ({ ratio, needed }) => t("siteCheck.detail.contrast", { ratio, required: needed }),
   },
   graphic: {
-    simple: () => undefined,
-    advanced: ({ ratio, needed }) =>
-      t("siteCheck.detail.contrastGraphic", { ratio, required: needed }),
+    simple: ({ where }) =>
+      where === "hovered" ? t("siteCheck.detail.contrastHoveredSimple") : undefined,
+    advanced: ({ ratio, needed, where }) =>
+      t(
+        where === "hovered"
+          ? "siteCheck.detail.contrastHovered"
+          : "siteCheck.detail.contrastGraphic",
+        { ratio, required: needed },
+      ),
   },
   gradient: {
     simple: () => t("siteCheck.detail.contrastGradientSimple"),
@@ -128,6 +134,7 @@ const LEFT_OUT_WORDS = {
   "loose-table-part": "siteCheck.detail.leftOut.looseTablePart",
   "loose-in-table": "siteCheck.detail.leftOut.looseInTable",
   "too-many-classes": "siteCheck.detail.leftOut.tooManyClasses",
+  "unknown-behaviour": "siteCheck.detail.leftOut.unknownBehaviour",
   newer: "siteCheck.detail.leftOut.newer",
   unknown: "siteCheck.detail.leftOut.unknown",
 } as const satisfies Record<Exclude<LeftOutReason, "untrusted">, string>;
