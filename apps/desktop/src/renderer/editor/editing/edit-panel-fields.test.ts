@@ -181,14 +181,33 @@ describe("fieldsFor a site's own component (#2853)", () => {
     expect(new Set(kinds)).toEqual(new Set(Object.keys(DEFINED_FIELD_OPTIONS)));
   });
 
-  it("draws none for the rich text of Webforge's own, which the canvas edits", () => {
+  it("draws, of Webforge's own, only the rich text an item hides while it's closed (#3043)", () => {
     const own = Object.entries(siteLibrary.components).filter(([, component]) =>
       Object.values(component.fields).some((field) => field.kind === "richtext"),
     );
-    expect(own.length).toBeGreaterThan(0);
-    for (const [type] of own) {
-      const kinds = drawn([testNode(type, "it", {})], "it").map((field) => field.kind);
-      expect(kinds, type).not.toContain("richtext");
-    }
+    // The canvas edits the rest.
+    expect(own.length).toBeGreaterThan(2);
+    const shown = own.flatMap(([type]) => {
+      const fields = drawn([testNode(type, "it", {})], "it");
+      // Straight under its question or title.
+      return fields.flatMap((field, index) =>
+        field.kind === "richtext" ? [`${type}: ${fields[index - 1]?.name}, ${field.name}`] : [],
+      );
+    });
+    expect(shown).toEqual(["FaqItem: question, answer", "AccordionItem: title, text"]);
   });
+
+  it.each(["accordion", "columns", "open"])(
+    "draws a question's answer in the FAQ's %s layout, starting open or not",
+    (variant) => {
+      for (const openFirst of ["none", "first"]) {
+        const question = testNode("FaqItem", "q", { question: "Parking?", answer: "<p>Yes</p>" });
+        const names = drawn(
+          [testNode("Faq", "faq", { variant, openFirst, items: [question] })],
+          "q",
+        );
+        expect(names.map((field) => field.name)).toContain("answer");
+      }
+    },
+  );
 });
