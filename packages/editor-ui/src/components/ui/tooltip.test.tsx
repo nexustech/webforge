@@ -33,7 +33,10 @@ vi.mock("radix-ui", async (original) => {
   return { ...real, Tooltip: { ...real.Tooltip, Root } };
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const setUp = (ui: ReactNode) => {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
@@ -43,6 +46,12 @@ const setUp = (ui: ReactNode) => {
 /** Long enough for a tooltip that opens on a focus to have opened. */
 const rest = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 const tip = () => screen.queryByRole("tooltip")?.textContent;
+/**
+ * `ms` go by on the fake clock, for a test of the delay itself: on the real one, a busy computer
+ * makes a short wait outlast the delay (#3033). Radix's tree hears of the pointer in a microtask,
+ * which runs first. user-event waits on the real clock, so such a test uses `fireEvent`.
+ */
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 describe("a tooltip on focus (#2836)", () => {
   it("doesn't open on a focus a dialog gives back, closed with Escape, and does on Tab", async () => {
@@ -203,18 +212,17 @@ describe("a closed tooltip mounts nothing of Radix's (#2505)", () => {
   });
 
   it("opens on resting the pointer, not on passing over, and stays shut after Escape until it comes back", async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    vi.useFakeTimers();
     render(
       <TooltipProvider delayDuration={100} skipDelayDuration={0}>
         <Button tooltip="Undo (Ctrl+Z)">Undo</Button>
       </TooltipProvider>,
     );
     const undo = screen.getByRole("button", { name: "Undo" });
-    const pass = (ms: number) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
-    await user.hover(undo);
+    fireEvent.pointerMove(undo);
     await pass(20);
     expect(radix.mounted).toBe(1);
-    await user.unhover(undo);
+    fireEvent.pointerLeave(undo);
     await pass(200);
     expect(tip()).toBeUndefined();
     expect(radix.mounted).toBe(0);
@@ -228,32 +236,38 @@ describe("a closed tooltip mounts nothing of Radix's (#2505)", () => {
     expect(tip()).toBeUndefined();
     expect(radix.mounted).toBe(0);
 
-    await user.hover(undo);
+    fireEvent.pointerMove(undo);
     await pass(200);
     expect(tip()).toBe("Undo (Ctrl+Z)");
-    await user.keyboard("{Escape}");
+    fireEvent.keyDown(document.body, { key: "Escape" });
     await pass(50);
     expect(radix.mounted).toBe(0);
     // Moving on it still, as a hand does.
-    await user.pointer({ target: undo, coords: { x: 3, y: 3 } });
+    fireEvent.pointerMove(undo);
     await pass(200);
     expect(tip()).toBeUndefined();
 
-    await user.unhover(undo);
-    await user.hover(undo);
+    fireEvent.pointerLeave(undo);
+    fireEvent.pointerMove(undo);
     await pass(200);
     expect(tip()).toBe("Undo (Ctrl+Z)");
   });
 
   it("isn't opened by the pointer after a click before its delay is up", async () => {
-    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    vi.useFakeTimers();
     render(
       <TooltipProvider delayDuration={60}>
         <Button tooltip="Undo (Ctrl+Z)">Undo</Button>
       </TooltipProvider>,
     );
-    await user.click(screen.getByRole("button", { name: "Undo" }));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 150)));
+    const undo = screen.getByRole("button", { name: "Undo" });
+    fireEvent.pointerMove(undo);
+    await pass(20);
+    expect(radix.mounted).toBe(1);
+    fireEvent.pointerDown(undo);
+    fireEvent.pointerUp(undo);
+    fireEvent.click(undo);
+    await pass(150);
     expect(tip()).toBeUndefined();
     expect(radix.mounted).toBe(0);
   });
