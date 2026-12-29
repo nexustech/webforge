@@ -81,18 +81,15 @@ export function replaceDeadButtons(
 ): string {
   let written = "";
   let from = 0;
-  let button:
-    | { readonly start: number; readonly tag: string; readonly isField: boolean; open: number }
-    | undefined;
+  let button: { readonly start: number; readonly isField: boolean; open: number } | undefined;
   for (const match of html.matchAll(PRESSED_TAG)) {
     const { 0: whole, 1: closing, 2: tag = "", 3: attributes = "", index } = match;
     if (button === undefined) {
       if (closing !== "" || !isDeadButton(tag, attributes)) continue;
       const isField = tag === "a" && attributes.includes(NOT_CHOSEN);
-      button = { start: index, tag, isField, open: 1 };
+      button = { start: index, isField, open: 1 };
       continue;
     }
-    if (tag !== button.tag) continue;
     button.open += closing === "" ? 1 : -1;
     if (button.open > 0) continue;
     const end = index + whole.length;
@@ -212,10 +209,7 @@ export const behavioursIn = (
   def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
 ): readonly BehaviourName[] =>
-  placesOf(
-    def,
-    props,
-  )(withoutDeadButtons(html)).some(({ enlarges, value }) => enlarges && value !== undefined)
+  placesOf(def, props)(html).some(({ enlarges, value }) => enlarges && value !== undefined)
     ? ["lightbox"]
     : [];
 

@@ -350,6 +350,8 @@ describe("Webforge's scripts a site's own component asks for (#2164)", () => {
 
   it("are none for one left out of the website, or not drawn yet", () => {
     expect(scripts(`${LARGER}<li>Hi</li>`)).toEqual([]);
+    // Too much for one element, once its pictures are in it.
+    expect(scripts(LARGER.repeat(1_000))).toEqual([]);
     const undrawn = withStoredComponents(siteLibrary, [card], () => () => undefined);
     expect(behavioursUsedBy([{ type: card.type, props: { id: "one", photo } }], undrawn)).toEqual(
       [],
