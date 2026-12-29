@@ -753,7 +753,11 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
       name: string,
       section: Readonly<Record<string, unknown>>,
       own: Readonly<Record<string, unknown>> = {},
-      { of = "s", level = "advanced" }: { of?: string; level?: EditorLevel } = {},
+      {
+        of = "s",
+        level = "advanced",
+        beside,
+      }: { of?: string; level?: EditorLevel; beside?: NodeDoc } = {},
     ) => {
       const site = structuredClone(starterSite());
       const home = site.pages[site.homePageId];
@@ -780,7 +784,7 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
                 : of === "t"
                   ? { type: "Text", props: { id: "t", text: "<p>Open daily</p>", ...own } }
                   : { type: "Heading", props: { id: "h", text: "Hours", ...own } },
-              questions,
+              beside ?? questions,
             ],
           },
         },
@@ -837,6 +841,22 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     );
     expect(icon({ lookHoverColor: "[#bbbbbb]" }, "simple")[1]).toMatch(
       /^The icon is hard to see with the pointer on it\. Choose/,
+    );
+    // One in a box, under a Text colour chosen round the box: where it is, not "on it" (#3091).
+    const inItem = {
+      type: "Icon",
+      props: { ...siteLibrary.components.Icon?.defaults, id: "i", lookBackground: "[#eeeeee]" },
+    };
+    const item = {
+      type: "AccordionItem",
+      props: { id: "q", title: "", text: "", content: [inItem] },
+    };
+    const boxed = { type: "Accordion", props: { id: "questions", items: [item] } };
+    expect(says("lookColor", white, {}, { beside: boxed })).toMatch(
+      /^The icon is hard to see in the boxes inside it: contrast 1\.\d:1, less than the 3:1/,
+    );
+    expect(says("lookColor", white, {}, { beside: boxed, level: "simple" })).toBe(
+      "The icon is hard to see in the boxes inside it. Choose another colour.",
     );
     // A gradient's says which colour to change for the one that reads: not the gradient's (#3017).
     const near = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };
