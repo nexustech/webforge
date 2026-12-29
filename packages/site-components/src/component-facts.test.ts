@@ -123,10 +123,12 @@ describe("businessShownBy", () => {
 });
 
 describe("the catalogue's other facts", () => {
-  it("has the embeds from other sites, and the price list", () => {
+  it("has the embeds from other sites, the price list and the menu of dishes", () => {
     const embeds = Object.keys(CATALOGUE).filter((type) => CATALOGUE[type]?.embedsThirdParty);
     expect(embeds.toSorted()).toEqual(["EmbedMap", "EmbedVideo", "Map", "Video"]);
     const prices = Object.keys(CATALOGUE).filter((type) => CATALOGUE[type]?.listsPrices);
     expect(prices).toEqual(["Pricing"]);
+    const dishes = Object.keys(CATALOGUE).filter((type) => CATALOGUE[type]?.listsDishes);
+    expect(dishes).toEqual(["Menu"]);
   });
 });

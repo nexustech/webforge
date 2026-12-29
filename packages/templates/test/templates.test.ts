@@ -373,8 +373,11 @@ describe("the Restaurant template (#1557)", () => {
       buttonLabel: "Book a table",
       buttonLink: { kind: "page", pageId: "restaurant-book" },
     });
-    const forms = pages["restaurant-book" as PageId]?.doc.content.map(({ type }) => type);
-    expect(forms).toContain("ContactForm");
+    const inside: string[] = [];
+    walkNodes(pages["restaurant-book" as PageId]?.doc.content ?? [], siteLibrary, ({ type }) =>
+      inside.push(type),
+    );
+    expect(inside).toContain("Form");
     expect(menu.items.filter((item) => item.hidden).map((item) => item.id)).toEqual(["menu-book"]);
   });
 });
