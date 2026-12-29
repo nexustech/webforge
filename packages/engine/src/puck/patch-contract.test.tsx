@@ -33,6 +33,8 @@ import { puckPrivateApi } from "./puck-dom.js";
 //      restored while typing in apps/desktop's held-text-list.test.tsx (#2159).
 //  15. Puck's rich-text schema by itself, as `@puckeditor/core/rich-text`: below; the editor made of
 //      it in text-editor.test.ts (#2853).
+//  16. The format toolbar goes with its editor, unless another has the focus: stored-text.test.tsx;
+//      what's typed just before, in apps/desktop's held-text-list.test.tsx (#3077).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;

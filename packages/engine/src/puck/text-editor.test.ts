@@ -140,14 +140,23 @@ describe("createTextEditor (#2853)", () => {
     expect(tiptap.getHTML()).toBe(written);
   });
 
-  it("keeps the spaces between words, and makes no line break of a line's end in the HTML", () => {
+  it("keeps the spaces between words, and makes one space of a line's end in the HTML (#3056)", () => {
     const { tiptap } = editing(
       "<p><b>Our</b>  <i>rye</i>\n<u>bread</u></p><p> </p><p>Baked\ndaily</p>",
     );
     expect(tiptap.state.doc.textBetween(0, tiptap.state.doc.content.size, "|")).toBe(
-      "Our  rye\nbread| |Baked\ndaily",
+      "Our  rye bread| |Baked daily",
     );
     expect(tiptap.getHTML()).not.toContain("<br");
+  });
+
+  it("takes a text longer than it may be back from an Undo, sending nothing (#3056)", () => {
+    const { editor, sent, tiptap } = editing("<p>Our bread</p>", { maxLength: 30 });
+    const long = `<p><b>${"a".repeat(20)}</b>\n<i>${"b".repeat(20)}</i></p>`;
+    editor.setText(long);
+    expect(tiptap.getText()).toBe(`${"a".repeat(20)} ${"b".repeat(20)}`);
+    expect(editor.getState().refused).toBe(false);
+    expect(sent).toEqual([]);
   });
 
   it("leaves the text alone when it's given back what it sent", () => {

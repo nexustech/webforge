@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 
 import { type CanvasEngine, createPuckEngine } from "@webforge/engine";
+import { RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { t } from "@webforge/i18n";
 import {
   DEFAULT_THEME,
@@ -337,5 +338,79 @@ describe("a change that brings another list while text is held (C1, #2159)", () 
       t("history.deletedComponent", { name: "Price card" }),
     ]);
     expect(JSON.stringify(doc(session))).toContain("Tell visitors what you do. Indeed.");
+  });
+});
+
+// The format toolbar goes with the editor it works on (our Puck patch, ADR 0007 item 16, #3077),
+// and `flushRichText` finds that editor through it: whichever way the editor goes, the letters held
+// back in it are sent first, once, and nothing is sent after it has gone (#2159).
+describe("the text held as its editor goes (#3077)", () => {
+  const held = "Tell visitors what you do. Indeed.";
+  const toolbar = () => element?.querySelector(RICH_TEXT_MENU) ?? null;
+  const editorFocused = () => document.activeElement as HTMLElement;
+  const letGo = () => act(async () => editorFocused().blur());
+
+  it("is undone whole by the title bar's Undo pressed at once, and Redo brings it all back", async () => {
+    const site = plainSite();
+    const session = await drawn(site);
+    await typeHeld(session, "t", "Tell visitors what you do.");
+    expect(toolbar()).not.toBeNull();
+
+    // The press takes the focus from the text before the button's click runs the command.
+    await letGo();
+    await act(async () => session.history.undo());
+    await settle();
+    await settle();
+
+    expect(doc(session)).toEqual(site);
+    expect(labels(session)).toEqual([t("history.editedText", { item: "Text" })]);
+    expect(toolbar()).toBeNull();
+    await act(async () => session.history.redo());
+    await settle();
+    expect(JSON.stringify(doc(session))).toContain(held);
+    expect(element?.textContent).toContain(held);
+    expect(labels(session)).toHaveLength(1);
+  });
+
+  it("is in the element an Undo brings back, when the element is deleted at once", async () => {
+    const site = plainSite();
+    const session = await drawn(site);
+    await typeHeld(session, "t", "Tell visitors what you do.");
+
+    await letGo();
+    await act(async () =>
+      session.edit("root", "Deleted Text", (draft) => {
+        const home = draft.pages[site.homePageId];
+        if (home !== undefined) home.doc.content = [];
+      }),
+    );
+    await settle();
+    await settle();
+
+    expect(doc(session).pages[site.homePageId]?.doc.content).toEqual([]);
+    expect(labels(session)).toEqual([t("history.editedText", { item: "Text" }), "Deleted Text"]);
+    expect(toolbar()).toBeNull();
+    await act(async () => session.history.undo());
+    await settle();
+    expect(element?.textContent).toContain(held);
+  });
+
+  it("stays on its own page when another page is opened at once", async () => {
+    const site = plainSite();
+    const session = await drawn(site);
+    await typeHeld(session, "t", "Tell visitors what you do.");
+
+    await letGo();
+    await act(async () => session.showPage(ABOUT));
+    await settle();
+    await settle();
+
+    expect(doc(session).pages[site.homePageId]?.doc.content).toEqual([
+      textNode("t", `<p>${held}</p>`),
+    ]);
+    expect(doc(session).pages[ABOUT]).toEqual(site.pages[ABOUT]);
+    expect(labels(session)).toEqual([t("history.editedText", { item: "Text" })]);
+    expect(toolbar()).toBeNull();
+    expect(element?.textContent).toContain("About us.");
   });
 });
