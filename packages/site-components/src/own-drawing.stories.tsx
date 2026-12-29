@@ -12,6 +12,8 @@ function Drawn({ html }: { readonly html: string }) {
       context: {
         ...EDITOR_RENDER_CONTEXT,
         emptyImage: () => "Choose an image",
+        // As the canvas has them, which is what shows a button that does nothing at all.
+        elementHint: () => "Add a link",
         drawing: () => ({ html }),
       },
     },

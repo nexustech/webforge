@@ -37,7 +37,12 @@ export const BEHAVIOUR_ATTRIBUTE = "data-wf-behaviour";
  * a picture that opens larger. The scripts that belong to the page, not to a part of it, aren't here,
  * nor is what loads another site.
  */
-export const OWN_BEHAVIOURS: Readonly<Record<string, string>> = { lightbox: "img" };
+const OWN_BEHAVIOURS = { lightbox: "img" } as const;
+
+/** The name of a script a component may ask for. */
+export type OwnBehaviour = keyof typeof OWN_BEHAVIOURS;
+
+const isOwnBehaviour = (name: string): name is OwnBehaviour => Object.hasOwn(OWN_BEHAVIOURS, name);
 
 /** An attribute's name as one is written: `aria-*` lets others through. */
 const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
@@ -293,7 +298,7 @@ export function behaviourFaultIn(html: string): "unknown-behaviour" | undefined 
     const asked = attributesIn(text).find(([name]) => name === BEHAVIOUR_ATTRIBUTE);
     if (asked === undefined) continue;
     const [, name = ""] = asked;
-    if (!Object.hasOwn(OWN_BEHAVIOURS, name) || OWN_BEHAVIOURS[name] !== tag) {
+    if (!isOwnBehaviour(name) || OWN_BEHAVIOURS[name] !== tag) {
       return "unknown-behaviour";
     }
   }

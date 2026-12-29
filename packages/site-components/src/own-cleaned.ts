@@ -13,9 +13,9 @@ import {
   looseTagIn,
   NO_FIELD,
   OPENING_TAG,
+  type OwnBehaviour,
   withoutHeldEnlarge,
 } from "./own-html.js";
-import type { BehaviourName } from "./schema.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned and after: cleaning runs
@@ -208,7 +208,7 @@ export const behavioursIn = (
   html: string,
   def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
-): readonly BehaviourName[] =>
+): readonly OwnBehaviour[] =>
   placesOf(def, props)(html).some(({ enlarges, value }) => enlarges && value !== undefined)
     ? ["lightbox"]
     : [];

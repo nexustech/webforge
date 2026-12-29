@@ -21,8 +21,8 @@ import {
   headingsShownIn,
   nothingShownBy,
 } from "./own-cleaned.js";
+import type { OwnBehaviour } from "./own-html.js";
 import { withCleanText } from "./rich-text-html.js";
-import type { BehaviourName } from "./schema.js";
 
 /**
  * The options of a field only Webforge's own components set: the Style dialog's, an option group,
@@ -157,7 +157,7 @@ export function leftOutOf(
  */
 export const drawnBehavioursOf =
   (data: StoredData, drawingOf: DrawingOf) =>
-  (props: Readonly<Record<string, unknown>>): readonly BehaviourName[] => {
+  (props: Readonly<Record<string, unknown>>): readonly OwnBehaviour[] => {
     const drawing = drawingOf(props);
     if (drawing === undefined) return [];
     const shown = cleanedDrawing(drawing);
