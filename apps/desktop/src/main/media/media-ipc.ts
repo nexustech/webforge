@@ -12,7 +12,7 @@ import { staleFailure, withSite } from "../with-site.js";
  * Counts in the usage summary (5.40) the files an import left out and why, or why it failed: by
  * reason only, never a file's name. Another site opening meanwhile isn't a failure of adding files.
  */
-async function counted(
+export async function counted(
   importing: MediaImportResult | Promise<MediaImportResult>,
 ): Promise<MediaImportResult> {
   const result = await importing;

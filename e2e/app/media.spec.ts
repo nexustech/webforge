@@ -487,7 +487,7 @@ test.describe(() => {
     await expect(panel.getByText("1600 × 1000 px")).toBeVisible();
     expect(await opened()).toEqual({
       title: "Choose a Replacement",
-      extensions: ["jpg", "jpeg", "png", "webp"],
+      extensions: ["jpg", "jpeg", "png", "webp", "heic", "heif", "hif"],
     });
 
     await answerMediaDialog(app, [sign, oven]);
@@ -532,7 +532,7 @@ test.describe(() => {
     await expect(page.getByRole("button", { name: "Image Change image…" })).toBeVisible();
     expect(await opened()).toEqual({
       title: "Add Images",
-      extensions: ["jpg", "jpeg", "png", "webp"],
+      extensions: ["jpg", "jpeg", "png", "webp", "heic", "heif", "hif"],
     });
   });
 });

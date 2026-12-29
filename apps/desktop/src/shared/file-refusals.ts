@@ -10,4 +10,5 @@ export const FILE_REFUSALS = [
   "unreadable",
   "too-heavy",
   "not-converted",
+  "heic",
 ] as const;

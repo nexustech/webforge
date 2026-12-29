@@ -1,3 +1,4 @@
+import { looksLikeHeic } from "./heic.js";
 import {
   chromiumSize,
   exifOrientation,
@@ -209,19 +210,20 @@ export type AddedImage =
   | { readonly status: "convert"; readonly to: ImageConversion }
   | {
       readonly status: "refused";
-      readonly reason: "too-large" | "too-thin" | "animated" | "unreadable";
+      readonly reason: "too-large" | "too-thin" | "animated" | "unreadable" | "heic";
     };
 
 /**
  * What becomes of the picture `bytes` hold as it's added to Media: stored as it is, converted, or
- * refused. `undefined` for what isn't a WebP, nor a JPEG or PNG with a size it can read. From its
- * header alone: nothing is decoded.
+ * refused, as a HEIC is (#2964). `undefined` for what is none of these, nor a WebP, nor a JPEG or PNG
+ * with a size it can read. From its header alone: nothing is decoded.
  */
 export function addedImage(bytes: Uint8Array): AddedImage | undefined {
   const webp = sniffWebp(bytes);
   const image = webp ?? sniffImage(bytes);
   if (image === undefined) {
-    return looksLikeWebp(bytes) ? { status: "refused", reason: "unreadable" } : undefined;
+    if (looksLikeWebp(bytes)) return { status: "refused", reason: "unreadable" };
+    return looksLikeHeic(bytes) ? { status: "refused", reason: "heic" } : undefined;
   }
   if (webp?.animated === true) return { status: "refused", reason: "animated" };
   const size = { width: image.width, height: image.height };

@@ -7,5 +7,5 @@ export {
   settingsHelpTopic,
   useHelpAt,
 } from "./HelpButton.js";
-export { openHelpWith } from "./HelpCommands.js";
+export { openHelpAt, openHelpWith } from "./HelpCommands.js";
 export { bundledHelpLibrary, type HelpLibrary } from "./help-library.js";

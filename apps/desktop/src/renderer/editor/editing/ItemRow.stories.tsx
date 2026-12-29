@@ -63,7 +63,12 @@ function Panel({
     const preferences = preferencesForTest();
     return {
       ...fieldRenderers({ api, session, preferences, imagePicks, itemToShow, createTextEditor }),
-      image: imageFieldRenderer({ session, media: api.media, imageUrl: drawn }),
+      image: imageFieldRenderer({
+        session,
+        media: api.media,
+        notify: () => undefined,
+        imageUrl: drawn,
+      }),
     };
   });
   return (

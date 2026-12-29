@@ -8,7 +8,6 @@ import {
   ScrollArea,
   ToggleGroup,
   ToggleGroupItem,
-  toast,
   WithTooltip,
 } from "@webforge/editor-ui";
 import {
@@ -55,8 +54,8 @@ export type MediaPanelProps = {
     MediaApi,
     "import" | "importFiles" | "choose" | "cancelImport" | "onImportProgress"
   >;
-  /** Shows a message, e.g. why a file wasn't added; a toast by default. */
-  readonly notify?: Notify;
+  /** Shows a message, e.g. why a file wasn't added (`importNotices`). */
+  readonly notify: Notify;
   /** Where an image shows; the `webforge-media:` scheme by default, data URLs in stories. */
   readonly imageUrl?: (item: ImageMeta, size: "thumbnail" | "original") => string;
 };
@@ -121,7 +120,7 @@ export function MediaPanel({
   session,
   askFirst,
   media,
-  notify = toast,
+  notify,
   imageUrl = mediaImageUrl,
 }: MediaPanelProps) {
   const items = useDocument(session, (site) => site.media);

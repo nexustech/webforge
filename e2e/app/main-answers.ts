@@ -1,12 +1,12 @@
 import type { WebforgeApp } from "./launch.js";
 
 /**
- * How main answers a call in a test: with `answer` in place of its own, with its own after
- * `holdMs`, or, `held`, not until main answers for itself again, then with `answer` if there's one
+ * How main answers a call in a test: with `answer` in place of its own (once it has answered `after`
+ * calls itself, if given), with its own after `holdMs`, or, `held`, not until main answers for itself again, then with `answer` if there's one
  * (a save that stays "Saving…" for as long as a test looks, #2515).
  */
 type MainAnswer =
-  | { readonly answer: unknown }
+  | { readonly answer: unknown; readonly after?: number }
   | { readonly holdMs: number }
   | { readonly held: true; readonly answer?: unknown };
 
@@ -35,7 +35,12 @@ export async function answerInMain(
         throw new Error(`Electron's table of handlers has changed, or nothing answers ${channel}`);
       }
       global.e2eOwnHandlers = new Map([...(global.e2eOwnHandlers ?? []), [channel, own]]);
+      let ownCalls = 0;
       handlers.set(channel, async (...args: unknown[]) => {
+        if ("after" in how && ownCalls < (how.after ?? 0)) {
+          ownCalls += 1;
+          return own(...args);
+        }
         if ("held" in how) {
           await new Promise<void>((resolve) => {
             global.e2eHeld = [...(global.e2eHeld ?? []), { channel, resolve }];

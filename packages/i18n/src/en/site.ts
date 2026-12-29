@@ -125,6 +125,17 @@ export const site = {
     "“{name}” would be over 50 MB once converted for your site, so it wasn't added. Save a smaller JPEG or PNG of it in another program, then add that.",
   "site.media.rejected.notConverted":
     "{appName} couldn't prepare “{name}” for your site just now, so it wasn't added. Add it again, or save a smaller JPEG or PNG of it in another program and add that.",
+  // Photos in the format most phones save (#2964): one, then several in one notice.
+  // words: a real photograph from the person's phone, not the app's Image
+  "site.media.rejected.heic":
+    "“{name}” is a HEIC photo, and Media can't use it. Save it as a JPEG, then add that.",
+  // words: real photographs from the person's phone, not the app's Images
+  "site.media.rejected.heic.several.one":
+    "{count} HEIC photo wasn't added, as Media can't use it. Save it as a JPEG, then add that.",
+  // words: real photographs from the person's phone, not the app's Images
+  "site.media.rejected.heic.several.other":
+    "{count} HEIC photos weren't added, as Media can't use them. Save them as JPEGs, then add those.",
+  "site.media.showHeicHelp": "Show Me How",
   // Pictures made usable as they were added (#2861): one, then several in one notice.
   "site.media.changed.large": "“{name}” was very large, so it was made smaller.",
   "site.media.changed.tall":
