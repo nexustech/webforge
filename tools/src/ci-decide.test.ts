@@ -15,8 +15,13 @@ const ci = readFileSync(
   "utf8",
 );
 
+const jobs = ciJobs(ci);
+
 /** The decide step's script. */
-const script = scriptOf(stepOf(ciJobs(ci).get("changes"), "Decide which jobs to run"));
+const script = scriptOf(stepOf(jobs.get("changes"), "Decide which jobs to run"));
+
+/** The script that chooses an E2E part's test projects, in the steps Windows' and Linux's share. */
+const projects = scriptOf(stepOf(jobs.get("e2e-linux"), "Choose the test projects"));
 
 const runs =
   process.platform === "linux" &&
@@ -67,19 +72,29 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     );
     const list = (name: string): unknown => JSON.parse(outputs[name] ?? "[]");
     const { include = [] } = JSON.parse(outputs["e2e-matrix"] ?? "{}") as {
-      include?: { os: string; part: string }[];
+      include?: { os: string; part: string; browsers: string; edge: boolean }[];
     };
     return {
       outputs,
       legs: include.map(({ os, part }) => `${os.split("-")[0]} ${part}`),
       packages: list("package-os"),
+      /** The browsers each leg asks for: what it installs, and Edge. */
+      browsers: Object.fromEntries(
+        include.map(({ os, part, browsers, edge }) => [
+          `${os.split("-")[0]} ${part}`,
+          edge ? `${browsers} edge` : browsers,
+        ]),
+      ),
     };
   }
 
   const windows = ["app-1", "app-2", "app-3", "app-4", "export"].map((part) => `windows ${part}`);
-  const macos = ["app-1", "app-2", "app-3", "app-4", "app-5", "export"].map(
-    (part) => `macos ${part}`,
-  );
+  // A full run opens the exported sites in two jobs a system (#3067).
+  const fullWindows = [...windows, "windows export-firefox-webkit"];
+  const macos = [
+    ...["app-1", "app-2", "app-3", "app-4", "app-5", "export"],
+    "export-firefox-webkit",
+  ].map((part) => `macos ${part}`);
   const [WINDOWS, MACOS] = ["windows-latest", "macos-latest"];
 
   it("runs no macOS job on a pull request, whatever the exported site does", () => {
@@ -107,10 +122,28 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     const run = decide(event);
     expect(run.outputs).toMatchObject({ full: "true", run: "true", secrets: "true" });
     expect(run).toMatchObject({
-      legs: [...windows, ...macos],
+      legs: [...fullWindows, ...macos],
       packages: [WINDOWS, MACOS],
     });
+    // Each browser once on each system.
+    expect(run.browsers).toMatchObject({
+      "windows export": "chromium edge",
+      "windows export-firefox-webkit": "firefox webkit",
+      "macos export": "chromium",
+      "macos export-firefox-webkit": "firefox webkit",
+    });
+    // What a pull request's jobs restore: a run on `main` saves the cache of Chromium alone.
+    expect(run.browsers["windows app-1"]).toBe("chromium");
   });
+
+  it.each(["packages/model/src/site.ts", "e2e/export/links.spec.ts", "tsconfig.json"])(
+    "opens the exported sites on Windows in Chromium alone on a pull request that changes %s (#3067)",
+    (file) => {
+      const { browsers } = decide("pull_request", { files: [file] });
+      expect(Object.keys(browsers)).toEqual(windows);
+      expect(new Set(Object.values(browsers))).toEqual(new Set(["chromium"]));
+    },
+  );
 
   it("runs the quick checks alone when Run workflow asks for them", () => {
     const { outputs } = decide("workflow_dispatch", { only: "quick" });
@@ -127,7 +160,7 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     const branch = "release-please--branches--main--components--webforge";
     const run = decide("pull_request", { files: ["CHANGELOG.md", "package.json"], branch });
     expect(run.outputs.full).toBe("true");
-    expect(run.legs).toEqual([...windows, ...macos]);
+    expect(run.legs).toEqual([...fullWindows, ...macos]);
   });
 
   it("runs a pull request too large to list as a pull request, not in full", () => {
@@ -153,4 +186,73 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
       });
     },
   );
+});
+
+describe.skipIf(!runs)("the test projects an export part runs (#3067)", () => {
+  let folder = "";
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), "webforge-ci-projects-"));
+  });
+  afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+  function choose(os: string, part: string, browsers: string, edge: string) {
+    const [output, summary] = [join(folder, "output"), join(folder, "summary")];
+    writeFileSync(output, "");
+    writeFileSync(summary, "");
+    const ran = spawnSync("bash", ["-c", projects], {
+      encoding: "utf8",
+      env: {
+        PATH: process.env.PATH ?? "",
+        RUNNER_OS: os,
+        PART: part,
+        BROWSERS: browsers,
+        EDGE: edge,
+        GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: summary,
+      },
+    });
+    expect(ran.stderr).toBe("");
+    expect(ran.status).toBe(0);
+    return {
+      projects: [...readFileSync(output, "utf8").matchAll(/--project=([\w-]+)/g)].map((m) => m[1]),
+      log: ran.stdout,
+      summary: readFileSync(summary, "utf8"),
+    };
+  }
+
+  it("are Chromium's on a pull request's Windows, which says the others were left out", () => {
+    const run = choose("Windows", "export", "chromium", "false");
+    expect(run.projects).toEqual(["export-setup", "export-chromium"]);
+    expect(run.log).toContain("::notice title=Browsers left out on Windows::");
+    for (const said of [run.log, run.summary]) {
+      expect(said).toContain("Edge, Firefox and WebKit did not run there");
+    }
+  });
+
+  it.each([
+    ["Windows", "export", "chromium", "true", ["export-chromium", "export-msedge"]],
+    [
+      "Windows",
+      "export-firefox-webkit",
+      "firefox webkit",
+      "false",
+      ["export-firefox", "export-webkit"],
+    ],
+    ["macOS", "export", "chromium", "false", ["export-chromium"]],
+    ["Linux", "export", "chromium", "", ["export-chromium"]],
+  ])(
+    "are all a job was given, with nothing said left out: %s %s",
+    (os, part, browsers, edge, all) => {
+      const run = choose(os, part, browsers, edge);
+      expect(run).toEqual({ projects: ["export-setup", ...all], log: "", summary: "" });
+    },
+  );
+
+  it("are asked for with what `legs` gave the job", () => {
+    const linux = jobs.get("e2e-linux") ?? "";
+    expect(linux).toContain(`\n      BROWSERS: \${{ matrix.browsers || 'chromium' }}\n`);
+    expect(stepOf(linux, "Choose the test projects")).toContain(
+      `\n          EDGE: \${{ matrix.edge }}\n`,
+    );
+  });
 });
