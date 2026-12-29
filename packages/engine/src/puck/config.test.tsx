@@ -93,6 +93,7 @@ describe("toPuckConfig", () => {
         tiptap: {
           extensions: [
             expect.objectContaining({ name: "webforgeEditorName" }),
+            expect.objectContaining({ name: "webforgeStoredText" }),
             expect.objectContaining({ name: "themeHighlight" }),
             expect.objectContaining({ name: "themeColor" }),
             expect.objectContaining({ name: "webforgeMarkdownPaste" }),
