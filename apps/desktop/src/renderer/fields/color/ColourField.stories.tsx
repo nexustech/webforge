@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
 import type { HardToRead } from "@webforge/site-check";
+import { siteLibrary } from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
@@ -147,6 +148,37 @@ export const AddToYourColoursSavingFirst: Story = {
     canvasElement.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
   },
+};
+
+const iconColour = siteLibrary.components.Icon?.fields.color;
+
+/** An Icon's Colour (#3009): a new one's, which goes by what it's on, and one in the text's colour. */
+export const OnAnIcon: Story = {
+  render: () => (
+    <div className="flex gap-4">
+      {["theme", "default"].map((value) => (
+        <div
+          key={value}
+          className="flex w-60 flex-col gap-1 border border-border-strong bg-panel p-2"
+        >
+          <span id={`${value}-label`} className="text-xs text-muted-foreground">
+            Colour
+          </span>
+          {iconColour?.kind === "color" && (
+            <Simple
+              id={value}
+              labelId={`${value}-label`}
+              name="color"
+              field={{ ...iconColour, options: [...iconColour.options] }}
+              value={value}
+              onChange={() => undefined}
+              onCommit={() => undefined}
+            />
+          )}
+        </div>
+      ))}
+    </div>
+  ),
 };
 
 const LEVELS = [
