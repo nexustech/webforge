@@ -6,8 +6,10 @@
  * "09:00", "+44 1632 960123" and "01632 960123"), to compare with.
  */
 
+import { currencyAmountKeys, givenAmountKeys, priceAmountKeys } from "./amounts.js";
 import type { NodeDoc } from "./documents.js";
 import { isExample, itemExampleKey } from "./examples.js";
+import { type ItemFieldsShape, itemFieldsOfKind, listItemValues, TEXTS } from "./list-items.js";
 import { plainText } from "./plain-text.js";
 import type { SiteSettings } from "./settings.js";
 import type { SiteDoc } from "./site-doc.js";
@@ -41,6 +43,9 @@ const POSTCODE = /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/g;
 
 /** The fewest digits a phone number has: fewer is a year, a count or a date. */
 const PHONE_DIGITS_MIN = 9;
+
+/** Whether `digits`, found by {@link PHONE}, has enough of them. */
+const isPhone = (digits: string) => digits.replace(/\D/g, "").length >= PHONE_DIGITS_MIN;
 
 /** A phone number's key: its digits, a UK one written from abroad as written at home. */
 function phoneKey(number: string): string {
@@ -92,7 +97,7 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
   }
   rest = rest.replace(PRICE, " ");
   for (const [phone] of rest.matchAll(PHONE)) {
-    if (phone.replace(/\D/g, "").length >= PHONE_DIGITS_MIN) add("phone", phone, phoneKey(phone));
+    if (isPhone(phone)) add("phone", phone, phoneKey(phone));
   }
   for (const time of rest.matchAll(TIME)) add("time", time[0], timeKey(time));
   for (const [day] of rest.matchAll(DAY)) add("day", day, dayKey(day));
@@ -102,13 +107,67 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
   return found;
 }
 
-/** The keys of every detail in `texts`: what the person gave, to compare a generated text with. */
+/**
+ * The keys of every detail in `texts`, to compare a generated text's with ({@link detailKeysOf}).
+ * An amount counts for a price field only with a currency beside it: a bare number here may be an
+ * address's or a name's.
+ */
 export const factKeysIn = (texts: Iterable<string>): ReadonlySet<string> =>
-  new Set([...texts].flatMap((text) => factDetailsIn(text).map(({ key }) => key)));
+  new Set(
+    [...texts].flatMap((text) => [
+      ...factDetailsIn(text).map(({ key }) => key),
+      ...currencyAmountKeys(withoutNumbersOfOtherKinds(text)),
+    ]),
+  );
 
-/** The details in `text` that appear nowhere in `known` (from {@link factKeysIn}): made up. */
-export const unknownFactsIn = (text: string, known: ReadonlySet<string>): readonly FactDetail[] =>
-  factDetailsIn(text).filter(({ key }) => !known.has(key));
+/**
+ * {@link factKeysIn} of `texts`, someone's own words: every number in them that isn't clearly
+ * something else is an amount they gave as well (#3069), so "Flat white 4.50" gives a price of it.
+ */
+export const givenKeysIn = (texts: Iterable<string>): ReadonlySet<string> => {
+  const said = [...texts];
+  return new Set([
+    ...factKeysIn(said),
+    ...said.flatMap((text) => givenAmountKeys(withoutNumbersOfOtherKinds(text))),
+  ]);
+};
+
+/** A number written with a dot and two figures after it: an amount, where it could be a time. */
+const DOTTED = /\.\d{2}(?!\d)/;
+
+/** Whether the detail `text`, found as a time, says it's one: by a colon, or "am" or "pm". */
+const saysTime = (text: string) => text.includes(":") || /[ap]\.?m/i.test(text);
+
+/**
+ * `text` with what holds figures and is no amount taken out: email and web addresses, phone numbers,
+ * postcodes, and times that say they are. "4.50" stays, though it may be a time too.
+ */
+function withoutNumbersOfOtherKinds(text: string): string {
+  let rest = text.replace(EMAIL, " · ").replace(WEB, " · ").replace(POSTCODE, " · ");
+  rest = rest.replace(TIME, (time) => (saysTime(time) ? " · " : time));
+  return rest.replace(PHONE, (phone) => (isPhone(phone) && !DOTTED.test(phone) ? " · " : phone));
+}
+
+/**
+ * The keys to look for in what the person gave (from {@link siteFactKeys} and the others here), of
+ * every detail in `text`, plain text: one that isn't there was made up. In a price field (`price`)
+ * the amounts are compared as amounts, whatever is written round them (#3069), and "4.50" is one,
+ * never a time.
+ */
+export function detailKeysOf(text: string, price: boolean): readonly string[] {
+  const details = factDetailsIn(text);
+  if (!price) return details.map(({ key }) => key);
+  return [
+    ...details.flatMap(({ kind, text: written, key }) =>
+      kind === "price" ||
+      (kind === "time" && !saysTime(written)) ||
+      (kind === "phone" && DOTTED.test(written))
+        ? []
+        : [key],
+    ),
+    ...priceAmountKeys(withoutNumbersOfOtherKinds(text)),
+  ];
+}
 
 /** Every string in `value`, at any depth. */
 function stringsIn(value: unknown): string[] {
@@ -168,18 +227,59 @@ function givenTextsOf(node: NodeDoc): string[] {
   return texts;
 }
 
+/** What a component says of its fields, as {@link siteFactKeys} reads it: a catalogue's entry. */
+type FieldsShape = {
+  readonly fields: Readonly<Record<string, ItemFieldsShape>>;
+  readonly prices?: readonly string[] | undefined;
+};
+
+/**
+ * The keys of the amounts `node`'s own words give (#3069), but those marked as holding an example:
+ * its price fields', and the numbers in its texts that aren't clearly something else. Only what
+ * `component` says is text: other settings are stored as text too, such as a grid's `columns: "4"`.
+ */
+function givenAmountsOf({ props }: NodeDoc, component: FieldsShape): readonly string[] {
+  return Object.entries(component.fields).flatMap(([name, field]) => {
+    const value = Object.hasOwn(props, name) ? props[name] : undefined;
+    if (typeof value === "string") {
+      if (!TEXTS.has(field.kind) || isExample(props, name)) return [];
+      const text = withoutNumbersOfOtherKinds(plainText(value));
+      return component.prices?.includes(name) === true
+        ? priceAmountKeys(text)
+        : givenAmountKeys(text);
+    }
+    return [...listItemValues(value, itemFieldsOfKind(field, TEXTS))].flatMap((each) =>
+      typeof each.value !== "string" ||
+      (each.id !== undefined && isExample(props, itemExampleKey(name, each.id, each.field)))
+        ? []
+        : givenAmountKeys(withoutNumbersOfOtherKinds(plainText(each.value))),
+    );
+  });
+}
+
 /**
  * The keys of every detail the site as it is gives: its Site Settings', its pages' titles and
  * descriptions, and those written in its elements, on its pages, in its Header, Footer, shared
  * sections and Blogs' designs, but never a text marked as holding an example. What a generated
- * change to it may repeat without having made it up (#1228).
+ * change to it may repeat without having made it up (#1228). `components` are the site's, by type,
+ * for the numbers in their texts, which a price may repeat (#3069).
  */
-export function siteFactKeys(site: SiteDoc): ReadonlySet<string> {
+export function siteFactKeys(
+  site: SiteDoc,
+  components: Readonly<Record<string, FieldsShape | undefined>>,
+): ReadonlySet<string> {
   const keys = new Set(settingsFactKeys(site.settings));
   const texts = Object.values(site.pages).flatMap(({ doc: _doc, ...page }) => stringsIn(page));
   eachElement(site, (node) => {
     texts.push(...givenTextsOf(node));
+    const component = Object.hasOwn(components, node.type) ? components[node.type] : undefined;
+    if (component === undefined) return;
+    for (const key of givenAmountsOf(node, component)) keys.add(key);
   });
   for (const key of factKeysIn(texts.map(plainText))) keys.add(key);
+  const titles = Object.values(site.pages).flatMap(({ title, navLabel, settings }) =>
+    [title, navLabel, settings.description].filter((text) => text !== undefined),
+  );
+  for (const key of givenKeysIn(titles)) keys.add(key);
   return keys;
 }

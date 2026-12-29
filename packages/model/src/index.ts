@@ -137,8 +137,10 @@ export type { ExportChoices } from "./export-choices.js";
 export { DEFAULT_EXPORT_CHOICES, exportChoicesSchema } from "./export-choices.js";
 export { exportedAddress, exportedSiteAddress, exportedTitle } from "./exported-page.js";
 export {
+  detailKeysOf,
   factDetailsIn,
   factKeysIn,
+  givenKeysIn,
   settingsFactKeys,
   siteFactKeys,
 } from "./facts.js";

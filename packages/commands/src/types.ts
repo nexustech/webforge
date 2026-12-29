@@ -148,7 +148,7 @@ export type CommandResult =
       readonly entryId?: string;
       /** The page, and the element on it, that it changed, for the assistant's _Show_ (6.9b). */
       readonly target?: CommandTarget;
-      /** What the app should tell the person, or ask them: a picture's cleared alt text (#1371). */
+      /** What the app should tell the person, or ask them: a picture's cleared alt text (#1371), a flag that came too late (#3081). */
       readonly note?: string;
       /**
        * What a theme change leaves hard to read, with a shade of each colour that reads and the

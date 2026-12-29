@@ -21,6 +21,8 @@ export type Plan = {
   readonly removesPages?: readonly PageId[];
   /** Where a new picture cleared the alt text that described the old one (#1371). */
   readonly clearedAlt?: readonly ClearedAlt[];
+  /** The fields flagged as examples whose text came back as it was, so weren't marked (#3081). */
+  readonly lateFlags?: readonly LateFlag[];
   /** A theme change's pairs of colours left hard to read, and the shades that read (AS-6). */
   readonly contrast?: ThemeContrast;
   /**
@@ -38,11 +40,30 @@ export type ClearedAlt = {
   readonly item?: { readonly id: string; readonly field: string };
 };
 
+/** A field an app flagged as holding an example, too late to mark it (#3081). */
+export type LateFlag = { readonly nodeId: string; readonly field: string };
+
+/** What an app is told of the {@link LateFlag}s it sent, each element and field once. */
+function lateFlagsNote(late: readonly LateFlag[]): string {
+  const places = new Set(late.map(({ nodeId, field }) => `element "${nodeId}" ("${field}")`));
+  // pieces: an answer to an AI app, in English
+  return `Not marked as holding an example, because the text came back as it was, in ${[...places].join(", ")}. If one does hold a detail you weren't given, tell the person, or write that text anew and flag it.`;
+}
+
+/** What the app should tell the person, or ask them, once `plan` has run: none for most. */
+export function noteOf({ clearedAlt = [], lateFlags = [] }: Plan): string | undefined {
+  const notes = [
+    ...(clearedAlt.length === 0 ? [] : [clearedAltNote(clearedAlt)]),
+    ...(lateFlags.length === 0 ? [] : [lateFlagsNote(lateFlags)]),
+  ];
+  return notes.length === 0 ? undefined : notes.join(" ");
+}
+
 /**
  * What an app is told when new pictures cleared alt text that described the old ones (#1371): each
  * element and field once, and what to do once, so a plan of many swaps stays a short answer.
  */
-export function clearedAltNote(cleared: readonly ClearedAlt[]): string {
+function clearedAltNote(cleared: readonly ClearedAlt[]): string {
   const seen = new Set<string>();
   const places: string[] = [];
   for (const { nodeId, field, item } of cleared) {
@@ -75,6 +96,12 @@ export type PlanContext = ReadContext & {
    * then keeps its old one working, as the person's own rename does (#862, #925).
    */
   readonly published: boolean;
+  /**
+   * The site as it was before the plan this is a step of (4.12a): what the plan's own steps wrote
+   * isn't something the person gave (#3069), and a value put back is as it was (#3081). None for a
+   * command run by itself, which `site` is that for.
+   */
+  readonly before?: SiteDoc;
 };
 
 /** Why a command can't be planned, or a query has nothing to give: the one way either fails (#1990). */
