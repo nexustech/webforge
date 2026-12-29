@@ -233,7 +233,7 @@ export const templates = {
   "template.personal.name": "Personal / CV",
   "template.personal.description":
     "A freelancer's site: a portrait, what they do and what clients say, their experience, a gallery of work and a contact form.",
-  "template.cafe.name": "Café / Restaurant",
+  "template.cafe.name": "Café",
   "template.cafe.description":
     "A café's site: an image, why people come back, food from the counter, what regulars say, the menu with prices, its story and how to find it.",
   "template.salon.name": "Salon / Beauty",
@@ -247,7 +247,7 @@ export const templates = {
     "A tech repair shop's site: what they fix, how a repair works, prices given once they've seen it, questions answered and a form to book.",
   "template.restaurant.name": "Restaurant",
   "template.restaurant.description":
-    "Home, About and Contact pages to fill in: say who it's for and what each page holds.",
+    "An evening restaurant's site: a full-width image, a taste of the menu, what guests say, the menu, its story and a form to ask for a table.",
   "template.blank.name": "Blank site",
   "template.blank.description":
     "Home, About and Contact pages, each a heading and a line of text to replace.",

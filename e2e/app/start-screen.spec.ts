@@ -249,7 +249,7 @@ test("makes a site from a template, named as typed and in the chosen theme, with
     .click();
   const newSite = page.getByRole("dialog", { name: "New Site" });
   await newSite.getByRole("textbox", { name: "Site name" }).fill("Rosa's Bakery");
-  await newSite.getByText("Café / Restaurant", { exact: true }).click();
+  await newSite.getByText("Café", { exact: true }).click();
   await expect(newSite.getByRole("radio", { name: "Bistro" })).toBeChecked();
   await newSite.getByText("Atelier", { exact: true }).click();
 
@@ -337,7 +337,7 @@ test("tries the example: a pre-filled site named after it, within its opening bu
   // Straight from the start screen: no New Site dialog, the example's own name and theme.
   // Exactly: the first start's welcome has a Try an example card too.
   await page.getByRole("button", { name: /^Try an Example/ }).click();
-  // The first example the app ships: Café / Restaurant (Trades is the second).
+  // The first example the app ships: Café (Trades is the second).
   const hero = canvas(page).locator("h1", { hasText: "Good coffee and proper breakfasts" });
   await expect(hero).toBeVisible({ timeout: OPEN_WAIT });
   await expectWorkWithin(await opened(), await openBudget(app), "Opening the example", () =>
@@ -348,7 +348,7 @@ test("tries the example: a pre-filled site named after it, within its opening bu
     const read = await (window as unknown as RendererWindow).webforge.project.readSite();
     return read as { site: { settings: { general: { name: string } }; pageOrder: string[] } };
   });
-  expect(site.site.settings.general.name).toBe("Café / Restaurant");
+  expect(site.site.settings.general.name).toBe("Café");
   expect(site.site.pageOrder.length).toBeGreaterThan(1);
 });
 

@@ -187,7 +187,7 @@ export const main = {
   "storage.recovery.restoreLatest": "Restore Latest Backup",
   "storage.recovery.title": "Site File Damaged",
   "template.blank.name": "Blank site",
-  "template.cafe.name": "Café / Restaurant",
+  "template.cafe.name": "Café",
   "template.category.beauty": "Beauty",
   "template.category.creative": "Creative",
   "template.category.food": "Food and drink",

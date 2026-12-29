@@ -240,7 +240,7 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
         // its structured data. Its section, not its column form in the Footer, which every page
         // shows (HF-4, 5.39).
         const built = await build();
-        const contactPage = [...built.files.keys()].find(
+        const contactPage = ["index.html", ...built.files.keys()].find(
           (path) =>
             path.endsWith(".html") &&
             /<section class="site-contact[ "]/.test(
@@ -297,7 +297,8 @@ describe("every theme's stylesheet, minified (3.3)", () => {
 describe.each([
   ["repair", ["Circuit Lab Repairs", "Foundry Yard", "Derby", "DE1 2CK"]],
   ["cafe", ["The Copper Kettle", "Bridge Street", "Kendal", "LA9 7DD"]],
-] as const)("a site made from %s for another business (#1556, #1558)", (id, sample) => {
+  ["restaurant", ["Tallow & Quince", "Lantern Lane", "Shrewsbury", "SY1 4ZZ"]],
+] as const)("a site made from %s for another business (#1556–#1558)", (id, sample) => {
   const folder = readTemplate(id);
   const { template, images } = folder;
   const theme = themePreset(template.site.theme.preset) ?? template.site.theme;

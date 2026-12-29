@@ -52,6 +52,30 @@ describe("template placeholders (2.15, Q6 refined)", () => {
     expect(drawn[6]).toBe(drawn[0]);
   });
 
+  it("hangs one lamp in the middle of two tables, or one over each of three (#1557)", () => {
+    // Along the top row, the cords are the only thing on the ground.
+    const cords = (seed: number) => {
+      const width = 640;
+      const top = drawPlaceholder({ ...spec, width, height: 360, motif: "table", seed });
+      const ground = [...top.subarray(0, 3)].join();
+      const columns = Array.from({ length: width }, (_, x) => x).filter(
+        (x) => [...top.subarray(x * 3, x * 3 + 3)].join() !== ground,
+      );
+      return columns.filter((x) => !columns.includes(x - 1)).map((x) => x / width);
+    };
+    const [middle, ...others] = cords(2);
+    expect(middle).toBeCloseTo(0.5, 1);
+    expect(others).toEqual([]);
+    expect(cords(1)).toHaveLength(3);
+  });
+
+  it("draws a different dish on a plate for each of three seeds (#1557)", () => {
+    const dish = (seed: number) =>
+      Buffer.from(drawPlaceholder({ ...spec, motif: "plate", seed })).toString("base64");
+    expect(new Set([0, 1, 2].map(dish)).size).toBe(3);
+    expect(dish(3)).toBe(dish(0));
+  });
+
   it("uses only the colours given, blended at the shapes' edges", () => {
     const pixels = drawPlaceholder({ ...spec, motif: "portrait" });
     // The top-left corner is the background.
