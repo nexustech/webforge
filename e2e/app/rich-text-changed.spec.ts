@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { ACTION_BAR, RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
-import type { NodeDoc } from "@webforge/model";
+import { findNode } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { askAiBridge } from "./ai-bridge.js";
 import { clickOnCanvas } from "./canvas-click.js";
@@ -79,20 +79,11 @@ async function edit(text: Locator): Promise<void> {
 /** Selects the Section, which ends a text's editing session as one step. */
 const leaveText = () => editor(page).selectSection();
 
-/** The props of element `id` in the site as saved. */
-async function saved(id: string): Promise<NodeDoc["props"] | undefined> {
-  const site = await readSite(page);
-  const find = (value: unknown): NodeDoc["props"] | undefined => {
-    if (typeof value !== "object" || value === null) return undefined;
-    const { props } = value as Partial<NodeDoc>;
-    if (props?.id === id) return props;
-    for (const inside of Object.values(value)) {
-      const found = find(inside);
-      if (found !== undefined) return found;
-    }
-    return undefined;
-  };
-  return find(Object.values(site?.pages ?? {}));
+/** The rich text of element `id` in the site as saved. */
+async function saved(id: string): Promise<unknown> {
+  const pages = Object.values((await readSite(page))?.pages ?? {});
+  const nodes = pages.flatMap((each) => each.doc.content);
+  return findNode(nodes, (node) => node.props.id === id)?.props.text;
 }
 
 /** What a person sees of `text`: its words, and which of them start a line. */
@@ -175,11 +166,11 @@ for (const { id, stored, words, kept } of [
     await expect.poll(() => drawn(text)).toEqual({ words: `${words}!`, lines: 1 });
     await leaveText();
     await expect(steps()).toHaveCount(2);
-    await expect.poll(async () => (await saved(id))?.text).toBe(kept);
+    await expect.poll(() => saved(id)).toBe(kept);
 
     // One Undo gives back the text as it was stored.
     await banner().getByRole("button", { name: "Undo", exact: true }).click();
-    await expect.poll(async () => (await saved(id))?.text).toBe(stored);
+    await expect.poll(() => saved(id)).toBe(stored);
     expect(await drawn(text)).toEqual({ words, lines: 1 });
   });
 }
@@ -280,9 +271,7 @@ test("keeps the last letters of a text whose page is left at once (#3077)", asyn
   await shown.selectOption("About");
   await expect(text).toHaveCount(0);
   await expect(buttons()).toHaveCount(0);
-  await expect
-    .poll(async () => (await saved("plain"))?.text)
-    .toBe("<p>Tell visitors what you do today</p>");
+  await expect.poll(() => saved("plain")).toBe("<p>Tell visitors what you do today</p>");
   await shown.selectOption("Home");
   await expect(text).toHaveText("Tell visitors what you do today");
 });
