@@ -58,7 +58,7 @@ export const RING_RULES: readonly string[] = [
   "    outline: 2px solid CanvasText;",
   "    outline-offset: -4px;",
   "  }",
-  "  .menu li > :is(a, summary):not(.btn):focus-visible {",
+  "  .menu :is(li > a, li > details > summary):not(.btn):focus-visible {",
   "    outline: 2px solid currentColor;",
   "    outline-offset: -2px;",
   "  }",

@@ -60,21 +60,38 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         const { left, top, right, bottom } = element.getBoundingClientRect();
         return { left: left - by, top: top - by, right: right + by, bottom: bottom + by };
       };
-      const areOver = (one: Box, other: Box) =>
-        Math.min(one.right, other.right) - Math.max(one.left, other.left) > 0.5 &&
-        Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > 0.5;
+      const areOver = (one: Box, other: Box, by = 0.5) =>
+        Math.min(one.right, other.right) - Math.max(one.left, other.left) > by &&
+        Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > by;
       /** The words of `root`, each with its own box. */
       const wordsIn = (root: Element) => {
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        const found: { readonly node: Node; readonly range: Range }[] = [];
+        const found: { readonly node: Node; readonly box: Box }[] = [];
         for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
           const parent = node.parentElement;
           if (node.textContent?.trim() === "" || parent === null || !seen(parent)) continue;
           if (parent.closest("script, style, option, .sr-only") !== null) continue;
           const range = document.createRange();
           range.selectNodeContents(node);
-          found.push({ node, range });
+          found.push({ node, box: boxOf(range) });
         }
+        return found;
+      };
+      // Read once: a focus moves nothing, which is checked too.
+      // A question, a tab's text and a link of words are only words, which are read as such; a
+      // Carousel's dot is drawn smaller than it's pressed.
+      const boxes = all
+        .filter((element) =>
+          element.matches(".btn, .input, .textarea, .select, .checkbox, :has(img, svg)"),
+        )
+        .map((element) => ({
+          element,
+          box: boxOf(element.querySelector(":scope > .border-current") ?? element),
+        }));
+      const words = new Map<Element, ReturnType<typeof wordsIn>>();
+      const wordsBy = (root: Element) => {
+        const found = words.get(root) ?? wordsIn(root);
+        words.set(root, found);
         return found;
       };
 
@@ -123,8 +140,10 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         probe.remove();
         if (dark === undefined || light === undefined) continue;
         let reach = 0;
-        const words = control.textContent.trim() !== "" && !control.querySelector("img, svg");
-        if (same(outlineColor, dark)) {
+        const isWords = control.textContent.trim() !== "" && !control.querySelector("img, svg");
+        const hasShadow = boxShadow.includes(" 0px 0px 0px ");
+        const inWords = isWords && same(outlineColor, getComputedStyle(control).color);
+        if (same(outlineColor, dark) && !(inWords && !hasShadow)) {
           // The shadow with no blur that isn't part of a Shadow someone chose: its spread.
           const spreads = [
             ...boxShadow.matchAll(/(rgba?\([^)]*\)|\w+\([^)]*\)) 0px 0px 0px ([\d.]+)px/g),
@@ -134,7 +153,7 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
           reach = Math.max(0, ...spreads);
           const isBorder = style.borderTopWidth === "6px" && same(style.borderTopColor, light);
           if (reach < 4 && !isBorder) fail(`has no light line beside its dark one: ${boxShadow}`);
-        } else if (words && same(outlineColor, getComputedStyle(control).color)) {
+        } else if (inWords) {
           reach = Math.max(0, Number.parseFloat(style.outlineOffset) + 2);
         } else {
           fail(`its line is ${outlineColor}`);
@@ -161,22 +180,21 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
             fail(`is cut off by .${at.className}`);
           if (position === "fixed") break;
         }
-        const apart = (other: Element) => !holder.contains(other) && !other.contains(holder);
-        for (const other of all) {
-          if (
-            apart(other) &&
-            areOver(ring, boxOf(other)) &&
-            !areOver(boxOf(holder), boxOf(other))
-          ) {
-            fail(`covers <${other.localName} class="${other.className}">`);
+        // A link among the words of a text has them right beside it, whatever is drawn round it.
+        const box = boxOf(holder);
+        for (const { element, box: other } of inWords ? [] : boxes) {
+          if (holder.contains(element) || element.contains(holder) || areOver(box, other)) continue;
+          if (areOver(ring, other)) {
+            fail(`covers <${element.localName} class="${element.className}">`);
           }
         }
-        for (const { node, range } of wordsIn(
-          control.closest("section, header, footer") ?? document.body,
-        )) {
-          if (holder.contains(node) || areOver(boxOf(holder), boxOf(range))) continue;
-          if (areOver(ring, boxOf(range)))
+        const root = control.closest("section, header, footer") ?? document.body;
+        for (const { node, box: other } of inWords ? [] : wordsBy(root)) {
+          if (holder.contains(node) || areOver(box, other)) continue;
+          // The box of a line of words has that much room above and under the letters.
+          if (areOver(ring, other, 2)) {
             fail(`covers the words "${node.textContent?.trim().slice(0, 30)}"`);
+          }
         }
         control.blur();
       }
