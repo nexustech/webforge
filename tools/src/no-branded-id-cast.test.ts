@@ -3,9 +3,6 @@ import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over every probe, seconds alone and
-// several times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/no-branded-id-cast.grit", import.meta.url));
 
 /** Each probe: a cast, and whether the plugin refuses it (each is returned from a function). */
@@ -44,5 +41,5 @@ describe("the Biome plugin against casts to branded ids (R10, #989)", () => {
     const probes: GritProbes = PROBES.map(([cast, refused]) => [[`return ${cast};`], refused]);
 
     expect(reportedProbes(plugin, probes, [], folder)).toEqual(refusedProbes(probes));
-  }, 30_000);
+  });
 });

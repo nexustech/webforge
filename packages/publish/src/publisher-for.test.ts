@@ -58,7 +58,7 @@ async function run(publishing: AsyncIterable<PublishRunEvent>) {
   return events;
 }
 
-describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
+describe("publisherFor (4.4a, ADR 0018 §2)", () => {
   it("tests and publishes an SFTP destination with its sign-in and trusted host key", async () => {
     const publisher = publisherFor(
       sftp(),
@@ -68,7 +68,7 @@ describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
     );
 
     expect(await publisher.test()).toEqual({ ok: true });
-    const events = await run(publisher.publish(build, target, AbortSignal.timeout(20_000)));
+    const events = await run(publisher.publish(build, target, AbortSignal.timeout(30_000)));
     expect(events).toContainEqual(expect.objectContaining({ type: "published" }));
     expect(readFileSync(join(server.site, "index.html"), "utf8")).toBe("<p>Home</p>");
     // The remote manifest names the project and the destination it was published as (A8).
@@ -86,7 +86,7 @@ describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
       { hostKey: hostKeyFingerprint(server.hostPublicKey) },
       timeout,
     );
-    await run(off.publish(output, target, AbortSignal.timeout(20_000)));
+    await run(off.publish(output, target, AbortSignal.timeout(30_000)));
     expect(() => readFileSync(htaccess, "utf8")).toThrow();
 
     const destination = sftp();
@@ -100,7 +100,7 @@ describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
       { hostKey: hostKeyFingerprint(server.hostPublicKey) },
       timeout,
     );
-    await run(on.publish(output, target, AbortSignal.timeout(20_000)));
+    await run(on.publish(output, target, AbortSignal.timeout(30_000)));
     expect(readFileSync(htaccess, "utf8")).toContain(`${rules}\n# END Webforge redirects`);
   });
 
@@ -121,7 +121,7 @@ describe("publisherFor (4.4a, ADR 0018 §2)", { timeout: 30_000 }, () => {
     ] as const;
     for (const [publisher, code] of refusals) {
       expect(await publisher.test()).toEqual({ ok: false, code });
-      const error = await run(publisher.publish(build, target, AbortSignal.timeout(5_000)));
+      const error = await run(publisher.publish(build, target, AbortSignal.timeout(30_000)));
       expect(error).toMatchObject({ code });
     }
   });

@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -860,7 +859,6 @@ describe("parsing the process lists", () => {
         child.kill();
       }
     },
-    scaledTestTimeout(30_000),
   );
 
   it("reads ps's lines, dating each from its elapsed time", () => {

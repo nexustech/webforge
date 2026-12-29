@@ -6,9 +6,6 @@ import { pluginDiagnostics } from "@webforge/tools/lib/biome-plugin";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/no-fixed-component-list.grit", import.meta.url));
 
 /** Each probe: the lines of a function, and whether the plugin refuses them. */
@@ -56,7 +53,7 @@ const folder = tempDirForFile("no-fixed-component-list-");
 describe("the Biome plugin refusing Webforge's fixed list of components (#2158)", () => {
   it("refuses a dynamic import that takes it, and leaves the rest", () => {
     expect(reportedProbes(plugin, PROBES, [], folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 
   it("refuses a static import or re-export that names it, renamed too, or takes the whole module, and leaves the package's other names", () => {
     reportedProbes(plugin, [], [], folder);
@@ -77,5 +74,5 @@ describe("the Biome plugin refusing Webforge's fixed list of components (#2158)"
       ].join("\n"),
     );
     expect(pluginDiagnostics(["imports.ts"], folder).map(({ line }) => line)).toEqual([1, 3, 5, 6]);
-  }, 30_000);
+  });
 });

@@ -68,7 +68,7 @@ const page: PageDoc = {
   ],
 };
 
-describe("an unpublished element's badge on the canvas (#1512)", { timeout: 15_000 }, () => {
+describe("an unpublished element's badge on the canvas (#1512)", () => {
   let element: HTMLDivElement;
   let engine: CanvasEngine;
   let selected: string | null;

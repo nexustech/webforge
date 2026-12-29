@@ -6,7 +6,6 @@ import type { EditorLevel } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
 import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { type CollectionId, insertPage, type PageId, type SiteDoc } from "@webforge/model";
-import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -15,9 +14,6 @@ import { insertBlog, insertPost } from "./blog-actions.js";
 import { PagesPanel, type PagesPanelActions } from "./PagesPanel.js";
 
 afterEach(cleanup);
-// Menus, sub-menus and dialogs take many user-event steps; under a full parallel run they can take
-// longer than the default 5 s.
-vi.setConfig({ testTimeout: scaledTestTimeout(20_000) });
 
 /** The starter site plus About (hidden from navigation) and Team in a folder, a draft. */
 function siteWithPages(): SiteDoc {

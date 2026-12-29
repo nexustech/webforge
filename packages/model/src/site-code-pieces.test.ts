@@ -1,3 +1,5 @@
+import { scaledTestTimeout } from "@webforge/test-run";
+import { shortLimit } from "@webforge/test-run/limits";
 import { describe, expect, it } from "vitest";
 import type { StoredComponent } from "./components.js";
 import type { NodeDoc } from "./documents.js";
@@ -207,13 +209,19 @@ describe("the site's CSS, when it can load or show something (#975)", () => {
     }
   });
 
-  it("reads 200 KB of property names without a value's end, within the test's timeout", () => {
-    // A pattern that backtracks on it runs past the test's 5 s timeout, which fails it; nothing
-    // reads a clock, which a busy machine stretches (#1052).
-    const css = "list-style:".repeat(20_000);
+  // A pattern that backtracks on it runs past this test's own limit, which fails it; nothing reads a
+  // clock, which a busy machine stretches (#1052).
+  it(
+    "reads 200 KB of property names without a value's end, within its limit",
+    () => {
+      const css = "list-style:".repeat(20_000);
 
-    expect(cssNeedsTrust(css)).toBe(false);
-  });
+      expect(cssNeedsTrust(css)).toBe(false);
+    },
+    scaledTestTimeout(
+      shortLimit(5_000, "a speed check: a pattern that backtracks takes 15 s, this one 5 ms"),
+    ),
+  );
 
   it("never asks about CSS that only changes how the site looks", () => {
     for (const css of [

@@ -15,9 +15,6 @@ import {
 import { testSite } from "./testing.js";
 import { DEFAULT_THEME } from "./theme.js";
 
-// Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
-// several times that on a busy machine, so the property tests set their own timeouts.
-
 const site = testSite();
 
 describe("siteDocuments and siteFromDocuments", () => {
@@ -52,7 +49,7 @@ describe("siteDocuments and siteFromDocuments", () => {
       }),
       { numRuns: 50 },
     );
-  }, 30_000);
+  });
 
   it("ignores unknown documents and leaves missing parts out", () => {
     const documents = siteDocuments(site).filter((document) => document.id !== "menu");

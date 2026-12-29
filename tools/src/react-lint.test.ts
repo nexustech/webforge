@@ -166,7 +166,7 @@ describe("Biome's React rules (#2649)", () => {
         `${NESTED_RULE}: error`,
       ]);
     }
-  }, 60_000);
+  });
 
   it("report the domain's rules only with the domain set by hand, as React's catalog version isn't read", () => {
     const reports = reportsIn(scratchDir(), false);
@@ -178,5 +178,5 @@ describe("Biome's React rules (#2649)", () => {
         `${NESTED_RULE}: error`,
       ]);
     }
-  }, 60_000);
+  });
 });

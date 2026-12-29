@@ -70,7 +70,7 @@ describePublisherContract<FtpDestination>("ftpPublisher, over FTPS where it can"
 
 // Each test talks to a real FTP server over the network stack, several publishes in some: more
 // than a unit test's time, on a loaded CI runner especially.
-describe("ftpPublisher (0.3)", { timeout: 30_000 }, () => {
+describe("ftpPublisher (0.3)", () => {
   it("publishes over plain FTP too", async () => {
     const events = await publish({ "index.html": "<p>Plain</p>" }, "ftp");
 
@@ -104,7 +104,7 @@ describe("ftpPublisher (0.3)", { timeout: 30_000 }, () => {
   );
 });
 
-describe("an FTPS destination on a host without FTPS (4.3)", { timeout: 30_000 }, () => {
+describe("an FTPS destination on a host without FTPS (4.3)", () => {
   let plain: Awaited<ReturnType<typeof startFtpServer>>;
   beforeAll(async () => {
     plain = await startFtpServer({ user: "baker", password: "test-only-password", tls: false });
@@ -126,7 +126,7 @@ describe("an FTPS destination on a host without FTPS (4.3)", { timeout: 30_000 }
   });
 });
 
-describe("one large file sent over FTP (#2850)", { timeout: 30_000 }, () => {
+describe("one large file sent over FTP (#2850)", () => {
   let holding: Awaited<ReturnType<typeof startFtpServer>>;
   /** What the server waits for once it has taken so many bytes of a file. */
   let onTaken: (bytes: number) => Promise<void> = async () => undefined;
@@ -141,7 +141,8 @@ describe("one large file sent over FTP (#2850)", { timeout: 30_000 }, () => {
     await holding?.stop();
   });
 
-  // Quarantined on Windows (#2968): it ran out of its 20 seconds once in a full local run.
+  // Quarantined on Windows (#2968): it ran out of the 20 seconds it had then, once, in a full
+  // local run.
   it.skipIf(process.platform === "win32")(
     "tells that it's moving as its bytes go, and arrives whole",
     async () => {
@@ -177,7 +178,7 @@ describe("one large file sent over FTP (#2850)", { timeout: 30_000 }, () => {
       for await (const event of ftpPublisher(trusted).publish(
         { files: new Map([["large.pdf", large]]) },
         { ...destination(secure), port: holding.port },
-        AbortSignal.timeout(20_000),
+        AbortSignal.timeout(30_000),
         movedOn,
       )) {
         if (event.type === "uploading") count = told;
@@ -204,7 +205,7 @@ describe("one large file sent over FTP (#2850)", { timeout: 30_000 }, () => {
   });
 });
 
-describe("an FTPS host too busy to answer (4.3)", { timeout: 30_000 }, () => {
+describe("an FTPS host too busy to answer (4.3)", () => {
   let busy: Awaited<ReturnType<typeof startFtpServer>>;
   beforeAll(async () => {
     busy = await startFtpServer({

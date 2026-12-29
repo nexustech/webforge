@@ -4,9 +4,6 @@ import { describe, expect, it } from "vitest";
 import { guardCoversAFile, guardsIn, trackedFiles } from "./lib/biome-plugin.js";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const plugin = fileURLToPath(new URL("../biome/no-bare-disabled.grit", import.meta.url));
 
@@ -56,7 +53,7 @@ describe("the Biome plugin against a control off without a reason (#2801, UR-11)
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder, "probe.tsx")).toEqual(
       refusedProbes(PROBES),
     );
-  }, 30_000);
+  });
 
   it("runs on the renderer and the canvas, but not on the fields, whose props carry the reason", () => {
     const guard = guardsIn(root).find((each) => each.plugin.endsWith("/no-bare-disabled.grit"));

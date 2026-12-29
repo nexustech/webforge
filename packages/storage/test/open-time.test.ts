@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import { ProjectStore } from "../src/index.js";
 
@@ -54,45 +54,49 @@ function pageContent(page: number, save: number) {
 }
 
 describe("opening a large project (#295)", () => {
-  it("checks the content of 40 pages and 300 versions within its budget", () => {
-    const path = join(tempDir(), "large.wforge");
-    building.fast = true;
-    const store = ProjectStore.create(path, { name: "Large" });
-    for (let version = 0; version < VERSIONS; version += 1) {
-      // Each save changes one page, as editing does, and keeps a version.
-      store.commit(
-        version === 0
-          ? Array.from({ length: PAGES }, (_, page) => ({
-              type: "put" as const,
-              id: `page:p${page}`,
-              kind: "page",
-              content: pageContent(page, 0),
-            }))
-          : [
-              {
+  it(
+    "checks the content of 40 pages and 300 versions within its budget",
+    () => {
+      const path = join(tempDir(), "large.wforge");
+      building.fast = true;
+      const store = ProjectStore.create(path, { name: "Large" });
+      for (let version = 0; version < VERSIONS; version += 1) {
+        // Each save changes one page, as editing does, and keeps a version.
+        store.commit(
+          version === 0
+            ? Array.from({ length: PAGES }, (_, page) => ({
                 type: "put" as const,
-                id: `page:p${version % PAGES}`,
+                id: `page:p${page}`,
                 kind: "page",
-                content: pageContent(version % PAGES, version),
-              },
-            ],
-      );
-      store.saveVersion(`Version ${version}`, "daily");
-    }
-    store.close();
-    building.fast = false;
+                content: pageContent(page, 0),
+              }))
+            : [
+                {
+                  type: "put" as const,
+                  id: `page:p${version % PAGES}`,
+                  kind: "page",
+                  content: pageContent(version % PAGES, version),
+                },
+              ],
+        );
+        store.saveVersion(`Version ${version}`, "daily");
+      }
+      store.close();
+      building.fast = false;
 
-    const times: number[] = [];
-    for (let run = 0; run < 5; run += 1) {
-      const start = process.threadCpuUsage();
-      ProjectStore.open(path).close();
-      const { user, system } = process.threadCpuUsage(start);
-      times.push((user + system) / 1000);
-    }
-    const median = [...times].sort((a, b) => a - b)[2] ?? Number.POSITIVE_INFINITY;
-    console.info(
-      `Open of ${PAGES} pages and ${VERSIONS} versions: median ${median.toFixed(1)} CPU-ms`,
-    );
-    expect(median).toBeLessThan(OPEN_BUDGET_MS);
-  }, 120_000);
+      const times: number[] = [];
+      for (let run = 0; run < 5; run += 1) {
+        const start = process.threadCpuUsage();
+        ProjectStore.open(path).close();
+        const { user, system } = process.threadCpuUsage(start);
+        times.push((user + system) / 1000);
+      }
+      const median = [...times].sort((a, b) => a - b)[2] ?? Number.POSITIVE_INFINITY;
+      console.info(
+        `Open of ${PAGES} pages and ${VERSIONS} versions: median ${median.toFixed(1)} CPU-ms`,
+      );
+      expect(median).toBeLessThan(OPEN_BUDGET_MS);
+    },
+    scaledTestTimeout(120_000),
+  );
 });

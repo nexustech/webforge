@@ -87,7 +87,7 @@ test.describe("An item this version can't show", () => {
     await expect(standIn).toBeVisible();
 
     // Saved with its values and its slot as they were, and opened again so.
-    await expect(saveStatus(first)).toHaveText("Saved", { timeout: 15_000 });
+    await expect(saveStatus(first)).toHaveText("Saved");
     expect(savedHome().find((node) => node.props.id === UNKNOWN.props.id)).toEqual(UNKNOWN);
     const { app, page } = await relaunch();
     await expect(

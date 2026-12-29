@@ -77,9 +77,7 @@ async function settle(): Promise<void> {
   });
 }
 
-// Each test mounts Puck and clicks through it: a second or two alone, but slower beside the whole
-// suite's other tests (coverage, parallel workers), so the 5 s default isn't always enough.
-describe("selection tools (1.30, F-ED-25, F-ED-27)", { timeout: 15_000 }, () => {
+describe("selection tools (1.30, F-ED-25, F-ED-27)", () => {
   let element: HTMLDivElement;
   let engine: CanvasEngine;
   let selected: string | null;
@@ -257,8 +255,7 @@ describe("selection tools (1.30, F-ED-25, F-ED-27)", { timeout: 15_000 }, () => 
       expect(button("Edit")).not.toBeNull();
       expect(button("Don't publish")).toBeNull();
     }
-    // Loading the Header and a shared section takes Puck a while on a busy machine.
-  }, 20_000);
+  });
 
   it("says Show for a hidden element, and offers no Don't publish in Content mode (M3)", async () => {
     await act(async () =>

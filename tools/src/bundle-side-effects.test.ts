@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { repoPath } from "@webforge/tools/lib/files";
 import { describe, expect, it } from "vitest";
 import {
@@ -69,25 +70,29 @@ describe("the renderer's modules with side effects (#896)", () => {
   });
 
   // Its own timeout (#1052): it reads every module the app is built from, a few thousand files,
-  // which took 3.5–13 s alone and past its 15 s on a busy machine (131 s once).
-  it("lists every module of Webforge's own imported only to load it", () => {
-    const listed = new Set(SIDE_EFFECT_MODULES);
-    const unlisted: string[] = [];
-    for (const file of sources()) {
-      for (const specifier of sideEffectImports(readFileSync(file, "utf8"))) {
-        if (specifier.startsWith("@webforge/")) {
-          unlisted.push(`${relative(repo, file)}: ${specifier}`);
-          continue;
+  // which took 3.5–13 s alone and past the 15 s it had on a busy machine (131 s once).
+  it(
+    "lists every module of Webforge's own imported only to load it",
+    () => {
+      const listed = new Set(SIDE_EFFECT_MODULES);
+      const unlisted: string[] = [];
+      for (const file of sources()) {
+        for (const specifier of sideEffectImports(readFileSync(file, "utf8"))) {
+          if (specifier.startsWith("@webforge/")) {
+            unlisted.push(`${relative(repo, file)}: ${specifier}`);
+            continue;
+          }
+          if (!specifier.startsWith(".") || !/\.jsx?$/.test(specifier)) continue;
+          const target = resolve(dirname(file), specifier.replace(/\.jsx?$/, ""));
+          const module = [".ts", ".tsx"].map((ending) => target + ending).find(existsSync);
+          const path = repoPath(repo, module ?? target);
+          if (!listed.has(path)) unlisted.push(`${relative(repo, file)}: ${specifier}`);
         }
-        if (!specifier.startsWith(".") || !/\.jsx?$/.test(specifier)) continue;
-        const target = resolve(dirname(file), specifier.replace(/\.jsx?$/, ""));
-        const module = [".ts", ".tsx"].map((ending) => target + ending).find(existsSync);
-        const path = repoPath(repo, module ?? target);
-        if (!listed.has(path)) unlisted.push(`${relative(repo, file)}: ${specifier}`);
       }
-    }
-    expect(unlisted).toEqual([]);
-  }, 180_000);
+      expect(unlisted).toEqual([]);
+    },
+    scaledTestTimeout(180_000),
+  );
 
   it("lists only modules that exist", () => {
     for (const module of SIDE_EFFECT_MODULES)

@@ -3,9 +3,6 @@ import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/no-raw-ipc-send.grit", import.meta.url));
 
 /** Each form of a raw send the plugin reports, and the methods it reports on it. */
@@ -84,5 +81,5 @@ const folder = tempDirForFile("no-raw-ipc-send-");
 describe("the Biome plugin against raw IPC messages (#1986)", () => {
   it("reports every written-out raw send in main and raw listener in the preload, and nothing like them", () => {
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 });

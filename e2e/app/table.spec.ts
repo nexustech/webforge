@@ -6,7 +6,7 @@ import {
   COMPONENT_ATTRIBUTE,
   OVERLAY,
 } from "@webforge/engine/puck-dom";
-import { OPEN_WAIT } from "./budget.js";
+import { OPEN_WAIT, TRY_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { drag } from "./drag.js";
 import { editor } from "./editor.js";
@@ -32,8 +32,8 @@ const right = () => editor(page).right;
 /**
  * How long a poll waits for the Table to be laid out, or outlined, as it should be (#1209). The
  * canvas compiles the styles a change needs a moment after it, and the first time on a worker, or
- * on a busy runner, that took longer than a poll's own 5 s: twice in 80 runs here, and in CI on
- * Windows and Linux. The polls still wait for the layout itself, only no longer give up at 5 s.
+ * on a busy runner, that took more than 5 s: twice in 80 runs here, and in CI on Windows and
+ * Linux.
  */
 const LAYOUT_WAIT = { timeout: OPEN_WAIT };
 
@@ -138,7 +138,7 @@ async function selectRow(n: number) {
     await page.mouse.click(edge.x, edge.y);
     // What the panel shows now, without waiting for a heading there may not be.
     const shown = (await right().getByRole("heading").allTextContents()).join(", ") || "nothing";
-    await expect(heading, `the Edit panel shows ${shown}`).toBeVisible({ timeout: 5_000 });
+    await expect(heading, `the Edit panel shows ${shown}`).toBeVisible({ timeout: TRY_WAIT });
   }).toPass(LAYOUT_WAIT);
   return edge;
 }

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import type { MediaId } from "@webforge/model";
 import { blackPng } from "@webforge/test-utils";
+import { TRY_WAIT } from "./budget.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import {
@@ -104,7 +105,7 @@ test("names an image too tall to publish wherever it stops the site, until it's 
   await cropMenu(page);
   await expect(async () => {
     await site.reload();
-    await expect(site.locator("h1")).toHaveText("Our menu", { timeout: 1_000 });
+    await expect(site.locator("h1")).toHaveText("Our menu", { timeout: TRY_WAIT });
   }).toPass({ timeout: 60_000 });
   expect(await exportFromEditor(page, 60_000)).toContain("Saved in the folder “exported”.");
 });

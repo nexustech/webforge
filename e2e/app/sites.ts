@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
 import type { SiteDoc } from "@webforge/model";
-import { timeForRun } from "./budget.js";
+import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
@@ -82,12 +82,12 @@ export async function beginExport(
 /** {@link beginExport}, until the report shows. Gives the report's text, and closes it. */
 export async function exportFromEditor(
   page: Page,
-  timeout = 30_000,
+  longest = OPEN_WAIT,
   code?: "Keep the code" | "Leave it out",
 ): Promise<string> {
   await beginExport(page, code);
   const report = page.getByRole("dialog", { name: "Site exported" });
-  await expect(report).toBeVisible({ timeout });
+  await expect(report).toBeVisible({ timeout: Math.max(OPEN_WAIT, longest) });
   const text = (await report.textContent()) ?? "";
   await report.getByRole("button", { name: "Done" }).click();
   await expect(report).toBeHidden();
@@ -132,18 +132,16 @@ export async function openPreview(site: Page, url: string): ReturnType<Page["got
 }
 
 /**
- * How long File › Close Site may take to show the start screen, on CI: the last save, then the home
- * page's picture for the Recent list, each with its own timeout (5 s and 5 s).
+ * Closes the site open in the editor with File › Close Site, and waits for the start screen: the
+ * last save comes first, then the home page's picture for the Recent list, each of which may take
+ * 5 s.
  */
-const CLOSE_SITE_MS = 15_000;
-
-/** Closes the site open in the editor with File › Close Site, and waits for the start screen. */
 export async function closeSite(app: ElectronApplication, page: Page): Promise<void> {
   await chooseFromMenu(app, page, "File", "Close Site");
   await expect(
     page.getByRole("heading", { name: "Get started" }),
     "File › Close Site shows the start screen, asking nothing",
-  ).toBeVisible({ timeout: timeForRun(CLOSE_SITE_MS) });
+  ).toBeVisible({ timeout: timeForRun(OPEN_WAIT) });
 }
 
 /**

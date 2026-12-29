@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { trackedFiles } from "./lib/biome-plugin.js";
@@ -89,25 +88,17 @@ describe("Vitest files are type-checked (#2401)", () => {
     expect(found).toContain("packages/model/vitest.config.ts");
   });
 
-  it(
-    "has tsconfig.tools.json among the root's references, which pnpm typecheck follows",
-    () => {
-      const { references } = showConfig("tsconfig.json", shownReferences);
-      expect(references.map((each) => fromRoot(each.path))).toContain("tsconfig.tools.json");
-    },
-    scaledTestTimeout(30_000),
-  );
+  it("has tsconfig.tools.json among the root's references, which pnpm typecheck follows", () => {
+    const { references } = showConfig("tsconfig.json", shownReferences);
+    expect(references.map((each) => fromRoot(each.path))).toContain("tsconfig.tools.json");
+  });
 
-  it(
-    "has every top-level one among the files tsc takes in for tsconfig.tools.json",
-    () => {
-      // If this names a file: add a pattern that takes it in to tsconfig.tools.json's `include`,
-      // or take it out of its `exclude`.
-      const { files } = showConfig("tsconfig.tools.json", shownFiles);
-      expect(unchecked(tracked, files.map(fromRoot))).toEqual([]);
-    },
-    scaledTestTimeout(30_000),
-  );
+  it("has every top-level one among the files tsc takes in for tsconfig.tools.json", () => {
+    // If this names a file: add a pattern that takes it in to tsconfig.tools.json's `include`,
+    // or take it out of its `exclude`.
+    const { files } = showConfig("tsconfig.tools.json", shownFiles);
+    expect(unchecked(tracked, files.map(fromRoot))).toEqual([]);
+  });
 
   it("has none deeper than a workspace's top level, where it can't tell what checks one", () => {
     // If this names a file: take it in to tsconfig.tools.json's `include` or to its package's own

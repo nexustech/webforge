@@ -51,13 +51,13 @@ const SITE = {
 
 /**
  * The tests every folder publisher passes, against the server `under` names. Each talks to a real
- * server over the network stack, several publishes in some: 30 seconds, for a loaded CI runner.
+ * server over the network stack, several publishes in some.
  */
 export function describePublisherContract<D extends FolderDestination>(
   name: string,
   under: () => PublisherUnderTest<D>,
 ): void {
-  describe(`${name}: what every folder publisher promises (0.3, #991)`, { timeout: 30_000 }, () => {
+  describe(`${name}: what every folder publisher promises (0.3, #991)`, () => {
     const publish = async (files: Record<string, string>) => {
       const { publisher, destination, password } = under();
       const { events, error } = await run(

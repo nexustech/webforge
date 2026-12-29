@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { expect, test } from "./test.js";
@@ -37,7 +38,9 @@ const titleBarHeights = (page: Page) =>
 async function expectControlsAsTallAsBar(page: Page): Promise<void> {
   if (process.platform !== "win32") return;
   await expect
-    .poll(() => titleBarHeights(page), { timeout: 2_000 })
+    .poll(() => titleBarHeights(page), {
+      timeout: shortLimit(2_000, "controls that follow later are out of step with the title bar"),
+    })
     .toEqual({ bar: 40, controls: 40 });
 }
 

@@ -9,6 +9,7 @@ import {
   withWebpOrientation,
 } from "@webforge/model/testing";
 import { crashReportLines } from "../app-output.js";
+import { DISMISSED_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
@@ -201,7 +202,7 @@ test.fixme("makes each picture a site can't use usable, says so once, and undoes
   }
 
   // It closes by itself, and leaves no report.
-  await expect.poll(() => converters(app), { timeout: 15_000 }).toEqual([]);
+  await expect.poll(() => converters(app)).toEqual([]);
   expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
   await page.keyboard.press("ControlOrMeta+z");
   await expect(panel.getByRole("button", { name: "Banner.jpg" })).toHaveCount(0);
@@ -417,8 +418,8 @@ test("a drop that fails partway says why in front, then that a photo was a HEIC 
 
   // Only the one in front can be read, without pointing at them: each has its turn.
   const front = page.locator('[data-sonner-toast][data-front="true"]');
-  await expect(front).toContainText("couldn't add the files. Try again", { timeout: 15_000 });
-  await expect(front).toContainText("“IMG_1234.heic” is a HEIC photo", { timeout: 15_000 });
+  await expect(front).toContainText("couldn't add the files. Try again");
+  await expect(front).toContainText("“IMG_1234.heic” is a HEIC photo");
   await expect(front.getByRole("button", { name: "Show Me How" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Counter.jpg" })).toBeVisible();
   await expect(panel.getByRole("button", { name: "Door.jpg" })).toHaveCount(0);
@@ -436,12 +437,12 @@ test("a HEIC chosen, put in a file's place or pasted says what it is (#2964)", a
   const panel = page.getByRole("region", { name: "Media" });
   const gone = async () => {
     await oneHeic(page).getByRole("button", { name: "Show Me How" }).click();
-    await expect(oneHeic(page)).toHaveCount(0);
+    await expect(oneHeic(page)).toHaveCount(0, { timeout: DISMISSED_WAIT });
   };
 
   await panel.getByRole("button", { name: "Add Images or Files…" }).click();
   await showMeHow(app, oneHeic(page));
-  await expect(oneHeic(page)).toHaveCount(0);
+  await expect(oneHeic(page)).toHaveCount(0, { timeout: DISMISSED_WAIT });
   await page.bringToFront();
 
   await panel.getByRole("button", { name: "Shop front.jpg" }).click();

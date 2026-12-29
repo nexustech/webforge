@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { OPEN_WAIT } from "./app/budget.js";
 
 /**
  * Retries for Chromium and Edge's exported-site tests: one, which export/test.ts lets run only
@@ -20,6 +21,12 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   timeout: 60_000,
+  // A check waits as long as opening a site may take, not Playwright's 5 s (ADR 0014 §4, #3099):
+  // one step stalls now and then on a runner that is otherwise as quick as ever.
+  expect: { timeout: OPEN_WAIT },
+  // On CI, a part stops after 10 failed tests (#3099): each may now take its whole minute, and a
+  // badly broken pull request would run out of the part's time with most of its report unwritten.
+  maxFailures: process.env.CI ? 10 : 0,
   // On CI, the whole run stops after 26 minutes (30 on macOS) with Playwright's report of the test
   // it was in and the ones it didn't reach: a run held up past the job's limit was cancelled with
   // no report at all (#1161). The E2E jobs allow 35 (40 on macOS, ci.yml), and the 9 minutes

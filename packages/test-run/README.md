@@ -3,6 +3,7 @@
 What a Vitest run provides its tests (ADR 0014, #2467):
 
 - `scaledTestTimeout(ms)`: a test's own timeout, set for CI's runners and scaled to the run's workers. Its package's `vitest.config.ts` provides the scale (`SCALED_TIMEOUTS` from `vitest.load.ts`), and a package that provides none is told so.
+- `shortLimit(ms, reason)`, from `@webforge/test-run/limits`: a limit or a wait shorter than the generous ones every test has, and why (#3099). It imports nothing, so Playwright's tests take it too. `tools/src/short-limits.test.ts` refuses a short one written any other way.
 - `reactCompiled()`: whether the code under test was compiled by the React Compiler (`pnpm test:compiled`, ADR 0010).
 
-It takes nothing of ours (`test-run-is-a-leaf` in `.dependency-cruiser.mjs`), so every package's tests may take it, those below the engine included. `@webforge/test-utils/vitest` re-exports both. Tests and the packages' Vitest files only (`test-run-only-in-tests`).
+It takes nothing of ours (`test-run-is-a-leaf` in `.dependency-cruiser.mjs`), so every package's tests may take it, those below the engine included. `@webforge/test-utils/vitest` re-exports all three. Tests and the packages' Vitest files only (`test-run-only-in-tests`).

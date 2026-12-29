@@ -46,7 +46,7 @@ describe("a component's main heading (#982)", () => {
       }
     }
     // Some 60 components, each in each of its own options: a few hundred renders.
-  }, 60_000);
+  });
 
   it("counts a field's words, its HTML's headings, and nothing while `when` doesn't hold", () => {
     const heading = { field: "text", when: { size: "large" } };

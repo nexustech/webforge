@@ -1,3 +1,4 @@
+import { scaledTestTimeout } from "@webforge/test-run";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { siteDocArbitrary } from "../test/arbitraries.js";
@@ -486,18 +487,22 @@ const migratableSite = siteDocArbitrary.map((site): SiteDoc => {
 
 describe("migrations, down and up (standards §5)", () => {
   // 200 generated sites take 7 to 14 s alone on the shared Windows machine, and took 41.5 s in a
-  // full pnpm check:quick there (#2805, which looks for why): a timeout of its own, as the storage
-  // tests have, with room above that, so load can't fail it.
-  it("brings a site taken down to any format from the floor back to the same site", () => {
-    fc.assert(
-      fc.property(
-        migratableSite,
-        fc.integer({ min: OLDEST_SITE_FORMAT, max: SITE_FORMAT_VERSION }),
-        (site, version) => {
-          expect(migrateSite(downTo(site, version))).toEqual(site);
-        },
-      ),
-      { numRuns: 200 },
-    );
-  }, 90_000);
+  // full pnpm check:quick there (#2805, which looks for why): a timeout of its own, with room
+  // above that, as the storage tests have.
+  it(
+    "brings a site taken down to any format from the floor back to the same site",
+    () => {
+      fc.assert(
+        fc.property(
+          migratableSite,
+          fc.integer({ min: OLDEST_SITE_FORMAT, max: SITE_FORMAT_VERSION }),
+          (site, version) => {
+            expect(migrateSite(downTo(site, version))).toEqual(site);
+          },
+        ),
+        { numRuns: 200 },
+      );
+    },
+    scaledTestTimeout(90_000),
+  );
 });

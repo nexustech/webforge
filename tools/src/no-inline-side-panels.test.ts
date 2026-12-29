@@ -3,9 +3,6 @@ import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/no-inline-side-panels.grit", import.meta.url));
 
 /** Each probe: the lines of a spec, and whether the plugin refuses them. */
@@ -73,5 +70,5 @@ const folder = tempDirForFile("inline-side-panels-");
 describe("the Biome plugin against finding the side panels by name (#2441)", () => {
   it("refuses the panels' names and their constants, and leaves editor(page), other names and one that says why", () => {
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 });

@@ -63,8 +63,7 @@ describe("puckDictionary", () => {
       });
       element.remove();
     }
-    // Mounting Puck (its first import and render) can take seconds on a busy machine.
-  }, 20_000);
+  });
 
   it("shows an element of a component the list lacks in words, never its type (#2158)", async () => {
     const element = document.createElement("div");
@@ -100,5 +99,5 @@ describe("puckDictionary", () => {
       });
       element.remove();
     }
-  }, 20_000);
+  });
 });

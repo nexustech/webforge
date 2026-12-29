@@ -1,9 +1,4 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["src", "src/**/*.json"],
-  "references": [
-    {
-      "path": "../test-run"
-    }
-  ]
+  "include": ["src", "src/**/*.json"]
 }

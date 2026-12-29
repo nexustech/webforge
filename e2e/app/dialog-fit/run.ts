@@ -4,8 +4,9 @@ import { join } from "node:path";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { shortLimit } from "@webforge/test-run/limits";
 import { heroPhoto } from "@webforge/test-utils";
-import { timeForRun } from "../budget.js";
+import { OPEN_WAIT, timeForRun } from "../budget.js";
 import { cutSelects } from "../cut-text.js";
 import {
   columnsFolded,
@@ -168,7 +169,7 @@ export async function showStartScreen(context: Context): Promise<Context> {
   // Saved first: the title bar's step ends on a refused save, which Close Site would try again.
   await pressSave(app);
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", {
-    timeout: timeForRun(15_000),
+    timeout: timeForRun(OPEN_WAIT),
   });
   await closeSite(app, page);
   await asRound(app, page, round);
@@ -182,7 +183,9 @@ export async function showStartScreen(context: Context): Promise<Context> {
 export async function readyForRound(app: WebforgeApp, page: Page, round: Round): Promise<void> {
   // A case that can't find what it clicks gives up in 10 s, not at the test's timeout; locally
   // in three times that, on a machine that may be busy (#1690).
-  page.setDefaultTimeout(timeForRun(10_000));
+  page.setDefaultTimeout(
+    timeForRun(shortLimit(10_000, "five cases that can't be checked have to fit in the round")),
+  );
   await waitForCanvas(page);
   await asRound(app, page, round);
 }
@@ -200,7 +203,7 @@ async function asRound(app: WebforgeApp, page: Page, round: Round): Promise<void
     await expect
       .poll(() => page.evaluate(() => window.devicePixelRatio), {
         message: `${round.name}: the page's devicePixelRatio isn't ${scale}. Did the app ignore --force-device-scale-factor=${round.scale}?`,
-        timeout: timeForRun(10_000),
+        timeout: timeForRun(OPEN_WAIT),
       })
       .toBeCloseTo(scale, 3);
   }

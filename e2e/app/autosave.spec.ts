@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { ProjectStore } from "@webforge/storage";
 import { preparedPowerShell } from "../windows-shell.js";
-import { UNTIL_SAVED } from "./budget.js";
+import { LOOK_WAIT, UNTIL_SAVED } from "./budget.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
 import { type LargeSiteEdits, largeSiteEdits } from "./large-site.js";
@@ -354,7 +354,7 @@ test.describe("autosave", () => {
     // A close that never comes names what the editor last showed (anti-pattern 20).
     const notClosed = await closedByItself(
       app,
-      async () => `the editor showing "${await richText.textContent({ timeout: 400 })}"`,
+      async () => `the editor showing "${await richText.textContent({ timeout: LOOK_WAIT })}"`,
     );
     if (notClosed !== undefined) throw new Error(`the window didn't close: ${notClosed}`);
     await closed;
@@ -391,7 +391,7 @@ test.describe("autosave", () => {
       const notClosed = await closedByItself(
         app,
         async () =>
-          `its save status "${await saveStatus(page).getAttribute("data-status", { timeout: 400 })}"`,
+          `its save status "${await saveStatus(page).getAttribute("data-status", { timeout: LOOK_WAIT })}"`,
       );
       expect(notClosed, "Webforge quit once saved").toBeUndefined();
 
@@ -451,7 +451,7 @@ test.describe("autosave", () => {
     await letGo();
     await failSaves(app);
     // Behind the dialog, which hides the title bar from a screen reader: found by its attribute.
-    await expect(page.locator('[data-status="error"]')).toHaveCount(1, { timeout: 15_000 });
+    await expect(page.locator('[data-status="error"]')).toHaveCount(1);
     expect(await search.boundingBox()).toEqual(before);
     await expect(search.getByRole("combobox")).toHaveValue("pre");
     await expect(search.getByRole("combobox")).toBeFocused();
