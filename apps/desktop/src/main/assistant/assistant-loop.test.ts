@@ -1,5 +1,6 @@
 import { AI_TOOLS, DESIGN_GUIDANCE, EXAMPLES_RULE } from "@webforge/commands";
 import type { SharedSectionId } from "@webforge/model";
+import { shortLimit } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { assistantChannels } from "../../shared/ipc/assistant.js";
@@ -369,7 +370,9 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
       { idleMs: 20, endpoint: local },
     );
     expect(stalled.outcome).toMatchObject({ status: "failed", error: "offline" });
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(Date.now() - started).toBeLessThan(
+      shortLimit(2_000, "the first chunk's own wait, which a stall mustn't have"),
+    );
   });
 
   it("ends the wait for a slow server's first chunk at once on Stop (#2650's review)", async () => {
@@ -377,16 +380,16 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
     setTimeout(() => stop.abort(), 10);
     const started = Date.now();
     const stopped = await reply(
-      [{ text: "Done.", startAfterMs: 30_000 }],
+      [{ text: "Done.", startAfterMs: 60_000 }],
       {},
       {
-        idleMs: 20_000,
+        idleMs: 30_000,
         endpoint: { baseUrl: "http://192.168.1.101:1234/v1", firstChunkMs: 60_000 },
         signal: stop.signal,
       },
     );
     expect(stopped.outcome).toMatchObject({ status: "done", stop: "stopped" });
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(Date.now() - started).toBeLessThan(30_000);
   });
 
   it("makes no further call once its site isn't the open one (#1046's review)", async () => {

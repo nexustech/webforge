@@ -8,6 +8,8 @@ import {
   DROP_ZONE_ATTRIBUTE,
   ENABLED_DROP_ZONE,
 } from "@webforge/engine/puck-dom";
+import { shortLimit } from "@webforge/test-run/limits";
+import { OPEN_WAIT } from "./budget.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { sidePanels } from "./side-panels.js";
 
@@ -39,10 +41,7 @@ const PRESSES = 3;
  * renderer Puck marks the canvas more than 2 s after the press (#1395): letting go then ended a
  * real drag, and the next press met it still ending.
  */
-const START_MS = 6_000;
-
-/** How long a drag dnd-kit has started is given to reach the canvas: never let go of one (#1395). */
-const STARTED_MS = 10_000;
+const START_MS = shortLimit(6_000, "a press that starts no drag is let go and made again");
 
 /** Whether dnd-kit has taken the press: its source marked as dragging, in the editor or the canvas. */
 async function dndTook(page: Page, canvas: FrameLocator): Promise<boolean> {
@@ -104,7 +103,7 @@ export async function drag(
     const y = box.y + box.height * grabHeight;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    const started = (message: string, timeout: number) =>
+    const started = (message: string, ms: number) =>
       expect
         .poll(
           async () => {
@@ -112,7 +111,7 @@ export async function drag(
             await page.mouse.move(x + 10 + (nudge % 3), y + 10, { steps: 5 });
             return canvas.locator(DRAGGING).count();
           },
-          { message, timeout },
+          { message, timeout: shortLimit(ms, "each call gives its own, START_MS with its reason") },
         )
         .toBeGreaterThan(0);
     try {
@@ -121,7 +120,7 @@ export async function drag(
     } catch (error) {
       // A drag dnd-kit started is waited for, never let go of: the press was taken (#1395).
       if (await dndTook(page, canvas)) {
-        await started("The drag dnd-kit started never reached the canvas", STARTED_MS);
+        await started("The drag dnd-kit started never reached the canvas", OPEN_WAIT);
         break;
       }
       // Let go outside the canvas, over the left panels: not the title bar, which moves the window.
@@ -145,7 +144,7 @@ export async function drag(
           await page.mouse.move(at.x, at.y + (nudge % 2), { steps: 6 });
           return (into === undefined ? canvas : into).locator(DROP_PREVIEW).count();
         },
-        { message: "No drop preview where the drag ends", timeout: 10_000 },
+        { message: "No drop preview where the drag ends" },
       )
       .toBeGreaterThan(0);
   } catch (error) {

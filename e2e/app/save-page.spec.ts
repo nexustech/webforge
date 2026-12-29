@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { mainLogPath } from "../app-output.js";
-import { timeForRun } from "./budget.js";
+import { LOOK_WAIT, timeForRun } from "./budget.js";
 import { editor } from "./editor.js";
 import { userDataOf, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -86,7 +86,7 @@ test("writes nothing when the save dialog is cancelled", async ({ app, page, fol
   await chooseFromMenu(app, page, "File", "Save Page as Image");
   // Enabled again once it's done, with nothing said and nothing written.
   await chooseFromMenu(app, page, "File", "Save Page as PDF");
-  await expect(page.getByText(/^Saved /)).toHaveCount(0);
+  await expect(page.getByText(/^Saved /)).toHaveCount(0, { timeout: LOOK_WAIT });
   expect(readdirSync(folder)).toEqual([]);
 });
 

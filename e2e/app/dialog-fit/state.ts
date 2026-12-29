@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import type { FitFault } from "../fits.js";
 import { removeWhenFree } from "../launch.js";
 
@@ -38,7 +39,9 @@ export async function closeAll(page: Page): Promise<boolean> {
     if (await discard.isVisible()) await discard.click();
     else await page.keyboard.press("Escape");
     await expect(overlays(page))
-      .toHaveCount(0, { timeout: 1_500 })
+      .toHaveCount(0, {
+        timeout: shortLimit(1_500, "one press of up to five, which the next follows"),
+      })
       .catch(() => undefined);
   }
   return (await overlays(page).count()) === 0;
@@ -72,7 +75,9 @@ export async function leaveNothingShowing(page: Page): Promise<string | undefine
   });
   if (spot !== undefined) await page.mouse.move(spot.x, spot.y);
   try {
-    await expect(tooltips(page)).toHaveCount(0, { timeout: 2_000 });
+    await expect(tooltips(page)).toHaveCount(0, {
+      timeout: shortLimit(2_000, "a tooltip that stays is an answer, and is waited out"),
+    });
     return undefined;
   } catch {
     return (await tooltips(page).first().textContent())?.trim() || "one with no words";

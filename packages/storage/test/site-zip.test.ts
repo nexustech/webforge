@@ -15,7 +15,7 @@ import {
 } from "@webforge/model";
 import { testHash, testImage, testSite } from "@webforge/model/testing";
 import { copyWforgeFixture, heroPhoto, zipArchive } from "@webforge/test-utils";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import fc from "fast-check";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
@@ -213,30 +213,34 @@ function bakeryWithPhoto(path: string, fileName: string): ProjectStore {
 }
 
 describe("a site's ZIP (4.7)", () => {
-  it("opens again with nothing lost: the site, Media, files, versions and choices", async () => {
-    // Each run writes two site files and a ZIP: slow while the whole suite runs at once.
-    await fc.assert(
-      fc.asyncProperty(planArbitrary, async (plan) => {
-        const store = projectFrom(plan);
-        const copy = await roundTrip(store);
-        try {
-          expect(contents(copy)).toEqual(contents(store));
-          // The file the site's code names, though no Media item holds it.
-          for (const bundled of copy.readSite().code.bundled ?? []) {
-            expect(copy.readBlob(bundled.hash)?.data).toEqual(store.readBlob(bundled.hash)?.data);
+  it(
+    "opens again with nothing lost: the site, Media, files, versions and choices",
+    async () => {
+      // Each run writes two site files and a ZIP: slow while the whole suite runs at once.
+      await fc.assert(
+        fc.asyncProperty(planArbitrary, async (plan) => {
+          const store = projectFrom(plan);
+          const copy = await roundTrip(store);
+          try {
+            expect(contents(copy)).toEqual(contents(store));
+            // The file the site's code names, though no Media item holds it.
+            for (const bundled of copy.readSite().code.bundled ?? []) {
+              expect(copy.readBlob(bundled.hash)?.data).toEqual(store.readBlob(bundled.hash)?.data);
+            }
+            // Each version's documents, as Version History reads them.
+            for (const { id } of store.listVersions()) {
+              expect(copy.readVersion(id)).toEqual(store.readVersion(id));
+            }
+          } finally {
+            store.close();
+            copy.close();
           }
-          // Each version's documents, as Version History reads them.
-          for (const { id } of store.listVersions()) {
-            expect(copy.readVersion(id)).toEqual(store.readVersion(id));
-          }
-        } finally {
-          store.close();
-          copy.close();
-        }
-      }),
-      { numRuns: 25 },
-    );
-  }, 120_000);
+        }),
+        { numRuns: 25 },
+      );
+    },
+    scaledTestTimeout(120_000),
+  );
 
   it("opens the format 1 fixture's site again, leaving out its version from before the floor (5.53)", async () => {
     const store = ProjectStore.open(copyWforgeFixture(1, tempDir()));

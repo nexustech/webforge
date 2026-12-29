@@ -241,11 +241,7 @@ describe("the font field (2.3a)", () => {
     const picker = within(screen.getByRole("dialog", { name: "Choose a Font" }));
     await user.click(picker.getByRole("button", { name: "Browse All Fonts" }));
     expect(picker.queryByText("Listing the fonts there are to download…")).toBeNull();
-    expect(
-      await picker.findByText("Listing the fonts there are to download…", undefined, {
-        timeout: 2000,
-      }),
-    ).toBeTruthy();
+    expect(await picker.findByText("Listing the fonts there are to download…")).toBeTruthy();
   });
 
   it("asks for a font when it has none", () => {

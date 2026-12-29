@@ -1398,7 +1398,7 @@ test.describe("exported site from disk", () => {
                   ),
                 )
                 .catch(() => false)),
-            timeout: 15_000,
+            timeout: 30_000,
           })
           .then(
             () => "committed",

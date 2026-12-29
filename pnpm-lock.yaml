@@ -598,6 +598,9 @@ importers:
       '@webforge/templates':
         specifier: workspace:*
         version: link:../packages/templates
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../packages/test-run
       '@webforge/test-utils':
         specifier: workspace:*
         version: link:../packages/test-utils
@@ -1276,6 +1279,9 @@ importers:
       '@types/sanitize-html':
         specifier: 2.16.2
         version: 2.16.2
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../test-run
       '@webforge/themes':
         specifier: workspace:*
         version: link:../themes
@@ -1412,9 +1418,6 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
-      '@webforge/test-run':
-        specifier: workspace:*
-        version: link:../test-run
       fast-check:
         specifier: 4.10.2
         version: 4.10.2

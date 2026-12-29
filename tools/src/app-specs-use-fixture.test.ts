@@ -3,9 +3,6 @@ import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/app-specs-use-fixture.grit", import.meta.url));
 
 /** Each probe: the lines of a spec, and whether the plugin refuses them. */
@@ -55,5 +52,5 @@ const folder = tempDirForFile("app-specs-use-fixture-");
 describe("the Biome plugin keeping app specs on the fixture (#1979)", () => {
   it("refuses a spec's own launch and a typed canvas selector, and leaves the rest and one that says why", () => {
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 });

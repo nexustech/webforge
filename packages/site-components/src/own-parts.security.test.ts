@@ -1,3 +1,4 @@
+import { shortLimit } from "@webforge/test-run/limits";
 import { describe, expect, it } from "vitest";
 import { classesIn, cleanOwnHtml, reachesOut, reachesPast } from "./own-html.js";
 import { OWN_FRAMES_MAX, OWN_SLIDES_MAX, withPartsReady } from "./own-parts.js";
@@ -159,7 +160,9 @@ describe("a carousel and tabs a component marks (S22, #2164)", () => {
     const html = `${"<b>".repeat(deep)}${mark("tabs", TAB)}${"</b>".repeat(deep)}`;
     const start = performance.now();
     expect(withPartsReady(html)).toEqual({ html });
-    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(performance.now() - start).toBeLessThan(
+      shortLimit(2_000, "a speed check: it takes a fraction of a second"),
+    );
   });
 });
 

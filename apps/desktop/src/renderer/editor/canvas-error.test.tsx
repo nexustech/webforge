@@ -3,7 +3,6 @@ import { type CanvasEngine, createPuckEngine } from "@webforge/engine";
 import type { PageId } from "@webforge/model";
 import { testNode, testSite } from "@webforge/model/testing";
 import type { ComponentLibrary } from "@webforge/site-components";
-import { scaledTestTimeout } from "@webforge/test-utils/renderer";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,9 +20,6 @@ import { createEditorSession, type EditorSession } from "./editor-session.js";
 
 // A page that fails to draw on the canvas (#2841), with the real engine and error boundary: its
 // message goes by itself once what's wrong is undone, mended or left for another page.
-
-// Puck draws each page here, slowly on a busy machine.
-vi.setConfig({ testTimeout: scaledTestTimeout(20_000) });
 
 const BREAKS = "breaks the page";
 const ABOUT = "page-about" as PageId;

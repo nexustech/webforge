@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Locator, Page } from "@playwright/test";
+import { LOOK_WAIT } from "./budget.js";
 import { editor } from "./editor.js";
 import { APP_START_TIMEOUT_MS, userDataOf, type WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
@@ -58,7 +59,7 @@ async function viewMenu(app: WebforgeApp, name: string): Promise<void> {
 const regionSize = async (region: Locator, side: "width" | "height") => {
   if (!(await region.isVisible())) return 0;
   // Hidden just after the check, as a column collapses: don't wait for it to come back.
-  return (await region.boundingBox({ timeout: 250 }).catch(() => null))?.[side] ?? 0;
+  return (await region.boundingBox({ timeout: LOOK_WAIT }).catch(() => null))?.[side] ?? 0;
 };
 
 /** The left column's width; a collapsed one hides its panels (it shows a strip of icons). */

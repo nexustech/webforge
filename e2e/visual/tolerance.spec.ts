@@ -1,5 +1,6 @@
 import { existsSync, rmSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 
 // The screenshot tolerance (#281, tolerance.ts) sees a panel missing from the whole window, though
 // its background nearly matches the one under it: the Window story's Layers pane, hidden, fails
@@ -46,7 +47,9 @@ test("a whole-window screenshot fails with the Layers pane gone, its background 
 
     let difference = "";
     try {
-      await expect(page).toHaveScreenshot(BASELINE, { timeout: 3_000 });
+      await expect(page).toHaveScreenshot(BASELINE, {
+        timeout: shortLimit(3_000, "the pictures differ on purpose, so this is waited out"),
+      });
     } catch (error) {
       difference = String(error);
     }

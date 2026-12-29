@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { ftpPublisher } from "./ftp.js";
 import type { BuildOutput, PublishEvent, Publisher } from "./publisher.js";
@@ -59,7 +60,7 @@ const sftpPort = Number(env.WEBFORGE_SFTP_PORT ?? 0);
 
 describe.skipIf(sftpPort === 0)(
   "publishing over SFTP to OpenSSH (4.3)",
-  { timeout: 120_000 },
+  { timeout: scaledTestTimeout(120_000) },
   () => {
     const dest = async (): Promise<SftpDestination> => ({
       host: "127.0.0.1",
@@ -112,7 +113,7 @@ const ftpsPort = Number(env.WEBFORGE_FTPS_PORT ?? 0);
 
 describe.skipIf(ftpsPort === 0)(
   "publishing over FTPS to pure-ftpd (4.3)",
-  { timeout: 120_000 },
+  { timeout: scaledTestTimeout(120_000) },
   () => {
     const dest = {
       protocol: "ftps",

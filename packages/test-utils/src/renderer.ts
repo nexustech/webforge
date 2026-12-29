@@ -154,5 +154,3 @@ export function createFakeEngine(options: { readonly unstyled?: boolean } = {}):
     rightClick: menus.emit,
   };
 }
-
-export { scaledTestTimeout } from "@webforge/test-run";

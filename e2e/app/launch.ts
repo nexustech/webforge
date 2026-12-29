@@ -24,6 +24,7 @@ import {
   test,
 } from "@playwright/test";
 import { ProjectStore } from "@webforge/storage";
+import { shortLimit } from "@webforge/test-run/limits";
 import { answerWithin, outputTail, runningTest, sayingInError } from "../app-output.js";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
 import { CANVAS_COVER, CANVAS_FRAME } from "./selectors.js";
@@ -196,14 +197,14 @@ async function notCountedAgainstTest<T>(work: () => Promise<T>): Promise<T> {
   if (room <= 0) return work();
   const timeout = info.timeout;
   // All the room first, so the step fails at its own wait rather than at the test's timeout.
-  info.setTimeout(timeout + room);
+  info.setTimeout(shortLimit(timeout + room, "the test's own limit, and more"));
   const started = performance.now();
   try {
     return await work();
   } finally {
     const took = Math.min(room, Math.ceil(performance.now() - started));
     startTimeAdded.set(info, used + took);
-    info.setTimeout(timeout + took);
+    info.setTimeout(shortLimit(timeout + took, "the test's own limit, and more"));
   }
 }
 
@@ -729,7 +730,7 @@ export function closingWithin<App extends Pick<ElectronApplication, "close" | "p
 /**
  * How long the app may take from its window opening to its first screen, the editor or the start
  * screen: the renderer loads and draws. Under a second on the developer's computer, but a cold
- * start on a busy Windows runner went past Playwright's 5 s default (#678). For a test's first wait
+ * start on a busy Windows runner took over 5 s (#678). For a test's first wait
  * after a launch; {@link waitForCanvas} waits for the canvas too.
  */
 export const APP_START_TIMEOUT_MS = 30_000;
@@ -738,7 +739,7 @@ export const APP_START_TIMEOUT_MS = 30_000;
  * How long the app may take from its window opening to a canvas showing the site with its CSS: the
  * renderer loads, the canvas mounts, and the canvas styles worker compiles the site's Tailwind CSS
  * for the first time. That is a few seconds on the developer's computer, but the first compile on a
- * cold, busy CI runner went past Playwright's 5 s default (#296, Windows). The one place to tune it.
+ * cold, busy CI runner took over 5 s (#296, Windows). The one place to tune it.
  */
 export const CANVAS_START_TIMEOUT_MS = 30_000;
 

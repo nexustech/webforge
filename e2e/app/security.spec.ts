@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { launchDesktopApp } from "./launch.js";
 import { expectNoRendererErrors, letThroughOnce, watchRendererErrors } from "./renderer-errors.js";
 
@@ -137,7 +138,7 @@ test.describe("desktop shell", () => {
     const navigated = page
       .waitForEvent("framenavigated", {
         predicate: (frame) => frame === page.mainFrame(),
-        timeout: 2_000,
+        timeout: shortLimit(2_000, "waited out in full: nothing should navigate"),
       })
       .then(() => true)
       .catch(() => false);

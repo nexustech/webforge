@@ -25,6 +25,7 @@
     "@webforge/site-components": "workspace:*",
     "@webforge/storage": "workspace:*",
     "@webforge/templates": "workspace:*",
+    "@webforge/test-run": "workspace:*",
     "@webforge/test-utils": "workspace:*",
     "@webforge/themes": "workspace:*",
     "fflate": "0.8.3",

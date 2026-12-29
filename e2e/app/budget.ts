@@ -1,5 +1,6 @@
 import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { appendStepSummary, workflowCommand } from "../workflow-commands.js";
 
 // Time in tests (ADR 0014, #446, #489). Opening a site in under 3 s (spec/02, F-SITE-1) is the
@@ -21,6 +22,24 @@ import { appendStepSummary, workflowCommand } from "../workflow-commands.js";
 
 /** How long a test waits for what a timed operation shows: far past any budget it checks. */
 export const OPEN_WAIT = 30_000;
+
+/**
+ * How long one try waits in a loop that tries again (`expect(…).toPass`), such as a click made again
+ * until its menu opens. Under `OPEN_WAIT`, which every other check waits, so there's room for more.
+ */
+export const TRY_WAIT = shortLimit(5_000, "one try of several: the next one needs time as well");
+
+/**
+ * How long to look for what shows at this moment, for a failure's message or a sample: what isn't
+ * there now is an answer too, so there's nothing to wait for.
+ */
+export const LOOK_WAIT = shortLimit(400, "asks what shows now, and nothing is an answer");
+
+/**
+ * How long a notice may take to close once something has closed it: under the 6 to 40 s after which
+ * it closes by itself, which would pass for it.
+ */
+export const DISMISSED_WAIT = shortLimit(5_000, "a notice closes by itself soon after");
 
 /**
  * How long a test waits for work the system does in its own time, such as Windows' spell checker

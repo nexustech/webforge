@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
+import { shortLimit } from "@webforge/test-run/limits";
 import { crashReportFiles, crashReportLines } from "../app-output.js";
 import { APP_START_TIMEOUT_MS, type WebforgeApp } from "./launch.js";
 import type { RendererWindow } from "./sites.js";
@@ -64,12 +65,12 @@ function wholeness(text: string): string {
 /** The single report that appears, checked to hold none of the site's text or paths. */
 async function onlyReport(): Promise<{ name: string; report: Record<string, unknown> }> {
   const reports = () => crashReportFiles(userData);
-  await expect.poll(reports, { timeout: 20_000 }).toHaveLength(1);
+  await expect.poll(reports).toHaveLength(1);
   const [path = ""] = reports();
   const name = basename(path);
   // The finished report, not just its file.
   const read = () => readFileSync(path, "utf8");
-  await expect.poll(() => wholeness(read()), { timeout: 20_000 }).toBe("whole");
+  await expect.poll(() => wholeness(read())).toBe("whole");
   const text = read();
   expect(text).not.toContain("4711");
   expect(text).not.toContain("Secret");
@@ -155,7 +156,9 @@ test.describe(() => {
     const started = Date.now();
     const closedAfter = app.saidClosed.then(() => Date.now() - started);
     await app.close();
-    expect(await Promise.race([closedAfter, "never said so"])).toBeLessThan(5_000);
+    expect(await Promise.race([closedAfter, "never said so"])).toBeLessThan(
+      shortLimit(5_000, "a renderer that can't answer is waited for as long as this"),
+    );
   });
 });
 

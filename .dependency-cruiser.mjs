@@ -301,6 +301,9 @@ export default {
           // timeouts, temporary folders), so Playwright's e2e, which imports the root entry, never
           // loads Vitest (#539).
           "^packages/test-utils/src/vitest\\.ts$",
+          // Declared subpath export: @webforge/test-run/limits (why a limit is short, #3099): it
+          // imports nothing, so Playwright's tests take it without loading Vitest.
+          "^packages/test-run/src/limits\\.ts$",
           // Declared subpath export: @webforge/test-utils/electron (Electron's binary unpacked
           // once by a Vitest global setup, without loading Vitest's own helpers, #2390).
           "^packages/test-utils/src/electron\\.ts$",
@@ -499,12 +502,13 @@ export default {
       comment:
         "@webforge/test-run (#2467) holds what a Vitest run provides its tests: tests, the " +
         "packages' Vitest files and test-utils, which re-exports it, may take it, and nothing " +
-        "the app ships.",
+        "the app ships. Playwright's tests take its limits (#3099), which load no Vitest.",
       from: {
         pathNot: [
           "\\.test\\.tsx?$",
           "^packages/test-run/",
           "^packages/test-utils/",
+          "^e2e/",
           "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
         ],
       },

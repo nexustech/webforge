@@ -6,9 +6,6 @@ import { pluginDiagnostics } from "@webforge/tools/lib/biome-plugin";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/no-whole-package-import.grit", import.meta.url));
 
 /** Each probe: the lines of a function, and whether the plugin refuses them. */
@@ -53,7 +50,7 @@ const folder = tempDirForFile("no-whole-package-import-");
 describe("the Biome plugin refusing an import of a whole package (#1994)", () => {
   it("refuses a dynamic import that doesn't name what it takes, and leaves the rest", () => {
     expect(reportedProbes(plugin, PROBES, [], folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 
   it("refuses a namespace import of a package, and leaves named ones and other modules", () => {
     reportedProbes(plugin, [], [], folder);
@@ -69,5 +66,5 @@ describe("the Biome plugin refusing an import of a whole package (#1994)", () =>
       ].join("\n"),
     );
     expect(pluginDiagnostics(["imports.ts"], folder).map(({ line }) => line)).toEqual([1, 4]);
-  }, 30_000);
+  });
 });

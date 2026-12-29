@@ -118,7 +118,7 @@ test.describe("Undo History and Undo toasts", () => {
       "Delete",
     );
     await expect(canvas().getByText(STARTER_TEXT), where).toHaveCount(0);
-    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
 
     // From "Saved", which the first click makes "Saving…" (a change waiting for its save counts):
     // the second lands where the first did.
@@ -147,7 +147,7 @@ test.describe("Undo History and Undo toasts", () => {
       await sizeWindow(app, page, { width: 1366, height: 768 });
       return at;
     };
-    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
     const saved = await places();
 
     const letGo = await holdSaves(app);
@@ -156,11 +156,11 @@ test.describe("Undo History and Undo toasts", () => {
     expect(await places()).toEqual(saved);
     await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
     await letGo();
-    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
 
     const savesAgain = await failSaves(app);
     await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "error");
     expect(await places()).toEqual(saved);
     await savesAgain();
   });

@@ -1,4 +1,5 @@
 import { type CollectionId, siteDocSchema } from "@webforge/model";
+import { scaledTestTimeout, shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import { sessionWith } from "../testing/fixtures.js";
 import { addBlog } from "./blog-actions.js";
@@ -29,23 +30,27 @@ describe("postsFromFiles (6.10b)", () => {
     ]);
   });
 
-  it("takes the first heading as the title, quickly however long its line (#974)", () => {
-    // The pattern that found it took over a minute on a line of a few thousand spaces: a regression
-    // runs past the test's timeout, which fails it, with no clock read here (#1052).
-    const spaces = " ".repeat(200_000);
-    const posts = postsFromFiles([
-      md("long.md", `Intro\n  # New ovens ##  \nThey bake.`),
-      md("spaces.md", `# a${spaces}b\n\nText`),
-    ]);
+  // The pattern that found it took over a minute on a line of a few thousand spaces: a regression
+  // runs past this test's own limit, which fails it, with no clock read here (#1052).
+  it(
+    "takes the first heading as the title, quickly however long its line (#974)",
+    () => {
+      const spaces = " ".repeat(200_000);
+      const posts = postsFromFiles([
+        md("long.md", `Intro\n  # New ovens ##  \nThey bake.`),
+        md("spaces.md", `# a${spaces}b\n\nText`),
+      ]);
 
-    expect(posts[0]).toEqual({
-      title: "New ovens",
-      entry: {},
-      body: "<p>Intro They bake.</p>",
-    });
-    // A heading still, cut to a page title's 200 characters, which leaves its first word.
-    expect(posts[1]?.title).toBe("a");
-  });
+      expect(posts[0]).toEqual({
+        title: "New ovens",
+        entry: {},
+        body: "<p>Intro They bake.</p>",
+      });
+      // A heading still, cut to a page title's 200 characters, which leaves its first word.
+      expect(posts[1]?.title).toBe("a");
+    },
+    scaledTestTimeout(shortLimit(15_000, "a speed check: the pattern before took over a minute")),
+  );
 
   it("reads a CSV a post a row, leaving out rows without a title and dates that aren't", () => {
     const posts = postsFromFiles([

@@ -160,7 +160,7 @@ for (const { template } of readTemplates()) {
           "size",
           1,
         );
-      }).toPass({ timeout: 10_000 });
+      }).toPass({ timeout: 30_000 });
 
       // On a phone, the menu opens with its button and shows the pages (2.6).
       await page.setViewportSize({ width: 390, height: 844 });

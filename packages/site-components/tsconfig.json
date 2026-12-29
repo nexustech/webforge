@@ -19,6 +19,9 @@
       "path": "../model"
     },
     {
+      "path": "../test-run"
+    },
+    {
       "path": "../themes"
     }
   ]

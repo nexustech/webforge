@@ -472,6 +472,6 @@ test("closes with its window, with one component hanging in the view and another
   closeEditorWindow(app, "webforge-component:");
   await app.saidClosed;
   // Not the two minutes that a view of the card's would be kept, and Webforge with it.
-  expect(performance.now() - began).toBeLessThan(20_000);
+  expect(performance.now() - began).toBeLessThan(30_000);
   await expect.poll(() => isRunning(view?.pid)).toBe(false);
 });

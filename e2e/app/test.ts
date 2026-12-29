@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { test as base, expect, type Page, type TestInfo } from "@playwright/test";
 import { createSite, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
+import { shortLimit } from "@webforge/test-run/limits";
+import { OPEN_WAIT } from "./budget.js";
 import {
   closedIfItThrows,
   launchDesktopApp,
@@ -112,7 +114,7 @@ type Session = {
 const removedBySession = new Set<string>();
 
 /** How long a process the test closed may take to be seen to exit. */
-const GONE_WITHIN_MS = 10_000;
+const GONE_WITHIN_MS = OPEN_WAIT;
 
 /** A process a test launched, as Node keeps it: whether it has exited, and its id to name it by. */
 type Launched = Pick<ChildProcess, "pid" | "exitCode" | "signalCode">;
@@ -165,7 +167,10 @@ export async function removeOnceGone(
 }
 
 /** How long a failed test's screenshot of the window may take: a hung renderer never gives one. */
-const SCREENSHOT_TIMEOUT_MS = 5_000;
+const SCREENSHOT_TIMEOUT_MS = shortLimit(
+  5_000,
+  "the test has failed already, and a hung window never gives one",
+);
 
 /**
  * Saves `file`'s site at `path`: a new site named `file.name` ("Site" without one), in `language`

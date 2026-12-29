@@ -46,7 +46,7 @@ test("opens the site in the browser, and every edit reaches it", async ({ app, p
   await editor(page)
     .canvas.locator("body")
     .click({ position: { x: 5, y: 5 } });
-  await expect(site.locator("h1")).toHaveText("Fresh bread daily", { timeout: 15_000 });
+  await expect(site.locator("h1")).toHaveText("Fresh bread daily");
 
   // A colour of the theme: the stylesheet is swapped in place, the page not reloaded.
   await site.evaluate(() => Object.assign(window, { stillHere: true }));
@@ -67,7 +67,7 @@ test("opens the site in the browser, and every edit reaches it", async ({ app, p
   // where Ctrl/Cmd+K could be the field's; the Commands dialog's own search, among the panels' many.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await showPageNotFound(page);
-  await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
+  await expect(site).toHaveURL(/\/404\.html$/);
   await expect(site.locator("h1")).toHaveText("Sorry, this page doesn't exist");
 });
 
@@ -98,7 +98,7 @@ test("a browser still loading goes where the editor went, and Back stays Back (#
   await showPageNotFound(page);
   await expect(editor(page).canvas.locator("h1")).toHaveText("Sorry, this page doesn't exist");
   held.resolve();
-  await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
+  await expect(site).toHaveURL(/\/404\.html$/);
 
   // Back: the home page, where it stays once its stream is open and it has had time to be told.
   const connected = site.waitForResponse(/__webforge\/events\?page=index\.html/);
@@ -119,7 +119,7 @@ test("a browser waiting for the first build goes where the editor went meanwhile
   const loading = site.goto(url, { waitUntil: "commit" });
   await showPageNotFound(page);
   await loading;
-  await expect(site).toHaveURL(/\/404\.html$/, { timeout: 15_000 });
+  await expect(site).toHaveURL(/\/404\.html$/);
 });
 
 test("a page just added is shown in the browser, already open or opened at it (#2881)", async ({
@@ -132,7 +132,7 @@ test("a page just added is shown in the browser, already open or opened at it (#
   await expect(site.locator("h1")).toHaveText("Welcome to our business");
   await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
   await addBlankPage(page, "Catering");
-  await expect(site).toHaveTitle(/^Catering/, { timeout: 15_000 });
+  await expect(site).toHaveTitle(/^Catering/);
   await expect(site).toHaveURL(/\/catering\.html$/);
 
   // With no browser open, Preview pressed straight after a page is added. Where its build ends
@@ -177,14 +177,14 @@ test("a hidden browser is up to date once shown, a page added and the editor bac
   await editor(page).right.getByRole("tab", { name: "Site", exact: true }).click();
   await addBlankPage(page, "Catering");
   // Once a build has the page.
-  await expect.poll(lastTold, { timeout: 15_000 }).toBe("catering.html");
+  await expect.poll(lastTold).toBe("catering.html");
   await page.getByRole("combobox", { name: "Page shown" }).selectOption({ index: 0 });
-  await expect.poll(lastTold, { timeout: 15_000 }).toBe("index.html");
+  await expect.poll(lastTold).toBe("index.html");
   const link = site.getByRole("link", { name: "Catering" });
   await expect(link).toHaveCount(0);
 
   await setHidden(false);
-  await expect(link.first()).toBeVisible({ timeout: 15_000 });
+  await expect(link.first()).toBeVisible();
   await expect(site).toHaveURL(/\/index\.html$/);
 });
 
@@ -305,7 +305,7 @@ test("shows the preview's address on the local network as a QR code a phone read
   await chooseFromMenu(app, page, "File", "Preview on Phone…");
   const dialog = page.getByRole("dialog", { name: "Preview on your phone" });
   const code = dialog.getByRole("img", { name: "QR code of the preview's address" });
-  await expect(code).toBeVisible({ timeout: 15_000 });
+  await expect(code).toBeVisible();
   const drawn = await code.evaluate((svg) => ({
     size: Number(svg.getAttribute("viewBox")?.split(" ")[2]),
     path: svg.querySelector("path")?.getAttribute("d") ?? "",

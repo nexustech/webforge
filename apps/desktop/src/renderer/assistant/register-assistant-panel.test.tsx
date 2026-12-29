@@ -145,7 +145,7 @@ describe("what the assistant is told is selected (#2818)", () => {
       await user.type(box, "Then this{Enter}");
       expect(send).toHaveBeenCalledOnce();
       meanwhile();
-      await waitFor(() => expect(send).toHaveBeenCalledTimes(2), { timeout: 5000 });
+      await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
       const told = send.mock.calls[1]?.[2];
       await waitFor(async () =>
         expect((await api.conversation("site-1")).every((turn) => turn.state === "done")).toBe(

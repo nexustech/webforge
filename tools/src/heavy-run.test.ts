@@ -136,9 +136,7 @@ describe("heavy-run.ts", () => {
         log: (line) => lines.push(line),
         state: async () => `state ${edits}`,
       });
-      await expect
-        .poll(() => lines.some((line) => line.startsWith("Waiting for e2e")), { timeout: 5_000 })
-        .toBe(true);
+      await expect.poll(() => lines.some((line) => line.startsWith("Waiting for e2e"))).toBe(true);
       edits++;
       await held.lock.release();
       expect(await running).toBe(0);
@@ -188,7 +186,7 @@ describe("heavy-run.ts", () => {
       log: (line) => lines.push(line),
     });
     await expect
-      .poll(() => lines, { timeout: 5_000 })
+      .poll(() => lines)
       .toEqual([expect.stringMatching(/^Waiting for bench in w, since \d\d:\d\d\.$/)]);
     await held.lock.release();
     expect(await running).toBe(0);
