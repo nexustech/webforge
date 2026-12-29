@@ -153,7 +153,7 @@ exports[`the photographer template's export > writes the reviewed pages and file
 [
   "404.html",
   "about.html",
-  "assets/css/site.43a2c692c3.css",
+  "assets/css/site.7cd5612b5c.css",
   "assets/fonts/figtree-latin-ext-wght-italic.woff2",
   "assets/fonts/figtree-latin-ext-wght-normal.woff2",
   "assets/fonts/figtree-latin-wght-italic.woff2",
@@ -221,7 +221,7 @@ exports[`the repair template's export > writes the reviewed pages and files 1`] 
 [
   "404.html",
   "about.html",
-  "assets/css/site.ce69ba8fef.css",
+  "assets/css/site.47a42be232.css",
   "assets/fonts/space-grotesk-latin-ext-wght-normal.woff2",
   "assets/fonts/space-grotesk-latin-wght-normal.woff2",
   "assets/fonts/space-mono-latin-400-italic.woff2",
@@ -336,7 +336,7 @@ exports[`the shop template's export > writes the reviewed pages and files 1`] = 
 [
   "404.html",
   "about.html",
-  "assets/css/site.540d60fada.css",
+  "assets/css/site.8895140d49.css",
   "assets/fonts/caveat-latin-ext-wght-normal.woff2",
   "assets/fonts/caveat-latin-wght-normal.woff2",
   "assets/fonts/rubik-latin-ext-wght-italic.woff2",
@@ -399,7 +399,7 @@ exports[`the trades template's export > writes the reviewed pages and files 1`] 
 [
   "404.html",
   "about.html",
-  "assets/css/site.98e4e46e6c.css",
+  "assets/css/site.9fe096ff3d.css",
   "assets/fonts/bebas-neue-latin-400-normal.woff2",
   "assets/fonts/bebas-neue-latin-ext-400-normal.woff2",
   "assets/fonts/roboto-latin-ext-wght-italic.woff2",

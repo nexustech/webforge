@@ -450,7 +450,7 @@
 @utility wf-edge {
   @media not print {
     &:not(.btn-disabled, :disabled) {
-      border-color: var(--wf-edge, var(--btn-border)) !important;
+      border-color: var(--wf-edge, var(--btn-border));
     }
   }
 }

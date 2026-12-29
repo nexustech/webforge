@@ -272,6 +272,17 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       await page.emulateMedia({ media: "print" });
       const paper = await readEdges(page, undefined, { paper: true });
       expect(paper).toMatchObject({ failures: [], lines: [] });
+
+      // A border that the site's own stylesheet gives its buttons, which is in no layer, stays.
+      await page.emulateMedia({ media: "screen" });
+      const gold = "rgb(255, 215, 0)";
+      await page.addStyleTag({
+        content: `* { transition: none !important; } .btn { border-color: ${gold}; }`,
+      });
+      const borders = await page
+        .locator("main .btn[class*='wf-edge']")
+        .evaluateAll((all) => all.map((each) => getComputedStyle(each).borderTopColor));
+      expect([...new Set(borders)]).toEqual([gold]);
     });
 
     test("have it as a section is hovered, and lose it after, with nothing moved (#3015)", async ({

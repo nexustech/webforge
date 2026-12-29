@@ -387,8 +387,9 @@ function edgeOf(
 
 /**
  * The text's colour on each Background of `textsOn` (`textOnName`), as the variables their classes
- * read (#2974), the labels that read on it (`labelOnName`) and buttons' edges (`edgeName`). A name is made of colours only, so it
- * goes into a variable's as it is; one with a colour the theme lacks is left out.
+ * read (#2974), the labels that read on it (`labelOnName`) and buttons' edges (`edgeName`). A name is
+ * made of colours only, so it goes into a variable's as it is; one with a colour the theme lacks is
+ * left out.
  */
 const textOnValues = (
   tokens: ThemeTokens,
@@ -647,13 +648,14 @@ function onGroundRule(tokens: ThemeTokens): string[] {
 /**
  * A filled button's edge ({@link EDGE_CLASS}, #3015): its border, which it always has, in the colour
  * `--wf-edge` gives, or in its own where that gives none. So nothing changes size as it comes and goes.
- * Not on paper, nor on a button that's off.
+ * Not on paper, nor on a button that's off. Not marked to win: as a utility it's over daisyUI's own rule
+ * already, and a border that the site's own stylesheet gives the button stays.
  */
 const EDGE_RULE = [
   `@utility ${EDGE_CLASS} {`,
   "  @media not print {",
   "    &:not(.btn-disabled, :disabled) {",
-  "      border-color: var(--wf-edge, var(--btn-border)) !important;",
+  "      border-color: var(--wf-edge, var(--btn-border));",
   "    }",
   "  }",
   "}",
@@ -662,7 +664,8 @@ const EDGE_RULE = [
 /**
  * The same edge on a main button on a dark band of its component's own (a Call to action's banner), in
  * a theme whose Brand looks like its Neutral: by the stylesheet alone, as nothing on the band says so.
- * No curated theme's does, and a site in one has no such rule.
+ * No curated theme's does, and a site in one has no such rule. Where a Background covers the band, the
+ * button has {@link ON_GROUND_CLASS}, and its edge goes by that Background.
  */
 function bandEdgeRules(tokens: ThemeTokens): string[] {
   const edge = (palette: "colors" | "inverse") =>
@@ -673,9 +676,11 @@ function bandEdgeRules(tokens: ThemeTokens): string[] {
   return [
     `:root, [data-theme="${tokens.preset}"], .${PAGE_PALETTE_CLASS} { --wf-band-edge: ${page}; }`,
     `[data-theme="${INVERSE_THEME}"] { --wf-band-edge: ${inverse}; }`,
-    "@media not print {",
-    `  .bg-neutral .btn-primary${filled}:not(.btn-outline, .btn-ghost, .btn-link, .btn-disabled, :disabled) {`,
-    "    border-color: var(--wf-band-edge, var(--btn-border));",
+    "@layer utilities {",
+    "  @media not print {",
+    `    .bg-neutral .btn-primary${filled}:not(.btn-outline, .btn-ghost, .btn-link, .btn-disabled, :disabled, .${ON_GROUND_CLASS}) {`,
+    "      border-color: var(--wf-band-edge, var(--btn-border));",
+    "    }",
     "  }",
     "}",
   ];

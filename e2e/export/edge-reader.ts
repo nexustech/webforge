@@ -28,9 +28,9 @@ const srgb = (hex: string): Srgb => {
 
 /**
  * What's wrong with the edges of the buttons in what matches `within`, how many were read, and which
- * of those have an edge, by their places among them. On one plain colour, a button has one just where its fill looks like that
- * colour, in the colour of its words. On a gradient, or where a picture shows through, only that it
- * has either that or the border it had. With no edge, and on `paper`, its border is what it has
+ * of those have an edge, by their places among them. On one plain colour, a button has one just where
+ * its fill looks like that colour, in the colour of its words. On a gradient, or where a picture shows
+ * through, only that it has either that or the border it had. With no edge, and on `paper`, its border is what it has
  * without the edge's class; and it's the same size with it and without.
  */
 export async function readEdges(page: Page, within = "main > section", { paper = false } = {}) {
