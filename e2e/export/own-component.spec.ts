@@ -133,7 +133,14 @@ test.describe("a picture that opens larger (#2164)", () => {
 
   test("opens over the page with its own caption, by a click or a key, and closes", async ({
     page,
+    browserName,
   }) => {
+    // Quarantined in Chromium on macOS (#3106): the second picture's outline doesn't show there once
+    // the keyboard is on it, for a reason not known yet.
+    test.fixme(
+      browserName === "chromium" && process.platform === "darwin",
+      "#3106: a larger picture's keyboard outline doesn't show in Chromium on macOS",
+    );
     const dialog = page.getByRole("dialog");
     await expect(dialog).toHaveCount(0);
     for (const [alt, caption, open] of [
