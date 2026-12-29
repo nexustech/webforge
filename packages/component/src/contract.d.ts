@@ -397,8 +397,13 @@ export declare function Link(props: {
  *
  * Webforge draws the arrows, the dots and, for one that moves by itself, the button that stops it.
  * Without JavaScript the strip still scrolls. The editor shows each slide under the last. Only
- * {@link Slide}s go straight in it, up to 100, and with none it isn't shown. It never goes in another
- * carousel, a link or a button. A component can draw up to 100 carousels and tabs in all.
+ * {@link Slide}s go straight in it, and with none it isn't shown. It never goes in another carousel, a
+ * link or a button.
+ *
+ * It can have up to 100 slides, and a component up to 100 carousels and {@link Tabs} in all. With
+ * more, the whole component isn't shown: the editor has a box in its place that says so, and the
+ * website leaves it out, as Site Check says. Draw no more than the first 100 items of a list
+ * (`items.slice(0, 100)`).
  */
 export declare function Carousel(props: {
   /** What a screen reader calls it: "Our work". */
@@ -463,8 +468,9 @@ export declare function CarouselButton(props: {
  * ```
  *
  * Webforge draws the row, from each {@link Tab}'s label. Without JavaScript, and in the editor, every
- * panel shows under its label. Only `Tab`s go straight in it, up to 100, and with none it isn't
- * shown. It never goes in a carousel, a link or a button.
+ * panel shows under its label. Only `Tab`s go straight in it, and with none it isn't shown. It never
+ * goes in a carousel, a link or a button. It can have up to 100 tabs, and with more the component
+ * isn't shown, as for a {@link Carousel}.
  */
 export declare function Tabs(props: {
   readonly className?: string;

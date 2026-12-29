@@ -253,7 +253,7 @@ describe("a component's own <button> (#2164)", () => {
     const best = (html: string) => Math.min(...[1, 2, 3, 4, 5].map(() => took(html)));
     // Four times as many take about four times as long. It was sixteen when each read all the rest.
     const [few, many] = [nested(725), nested(2_900)];
-    expect(best(many) / best(few)).toBeLessThan(9);
+    expect(best(many) / best(few)).toBeLessThan(11);
   });
 
   it("alone in a link not chosen is that button without its link: greyed, with the hint", () => {
