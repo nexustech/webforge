@@ -43,6 +43,8 @@ export const useSpacing = (page: Page, unit: string) =>
       return;
     }
     new MutationObserver((_, seen) => {
+      // The doctype alone, if the browser stopped between the two (#2984).
+      if (document.documentElement === null) return;
       seen.disconnect();
       set();
     }).observe(document, { childList: true });

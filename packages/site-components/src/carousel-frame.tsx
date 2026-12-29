@@ -148,7 +148,7 @@ export function carouselFrame({
           data-wf-carousel-previous=""
           aria-label={siteText("siteText.previousSlide")}
         >
-          <StrokeIcon path={PREVIOUS_ICON} />
+          <StrokeIcon path={PREVIOUS_ICON} turns />
         </IconButton>
         {dots === "above" ? <Dots siteText={siteText} /> : null}
         <IconButton
@@ -156,7 +156,7 @@ export function carouselFrame({
           data-wf-carousel-next=""
           aria-label={siteText("siteText.nextSlide")}
         >
-          <StrokeIcon path={NEXT_ICON} />
+          <StrokeIcon path={NEXT_ICON} turns />
         </IconButton>
       </div>
       {/* Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the

@@ -64,7 +64,7 @@ export function Lightbox({
               aria-label={siteText("siteText.previousImage")}
               data-wf-lightbox-previous=""
             >
-              <StrokeIcon path="m15 18-6-6 6-6" />
+              <StrokeIcon path="m15 18-6-6 6-6" turns />
             </button>
             <p className="text-sm" aria-live="polite" data-wf-lightbox-status="" />
             <button
@@ -73,7 +73,7 @@ export function Lightbox({
               aria-label={siteText("siteText.nextImage")}
               data-wf-lightbox-next=""
             >
-              <StrokeIcon path="m9 18 6-6-6-6" />
+              <StrokeIcon path="m9 18 6-6-6-6" turns />
             </button>
           </div>
         )}
