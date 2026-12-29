@@ -13,6 +13,8 @@ type Amount = {
   readonly end: number;
   /** Whether a letter touches it, as in "A4" or "2nd": part of a word, not a number of its own. */
   readonly inWord: boolean;
+  /** Whether it's written with decimals, as "4.50". */
+  readonly decimals: boolean;
 };
 
 /**
@@ -28,6 +30,9 @@ const CURRENCY_BEFORE = new RegExp(String.raw`${CURRENCY}\s?$`, "u");
 const CURRENCY_AFTER = new RegExp(String.raw`^\s?${CURRENCY}`, "u");
 /** What joins the two ends of a range, "£45–60" and "850 to 1,200", with a currency or without. */
 const RANGE = new RegExp(String.raw`^\s*${CURRENCY}?\s*(?:[-–—]|to)\s*${CURRENCY}?\s*$`, "iu");
+
+/** What joins two prices that share a currency, "3.50 / 4.50 €" and "£3.50 or 4.50". */
+const EITHER = new RegExp(String.raw`^\s*${CURRENCY}?\s*(?:/|or)\s*${CURRENCY}?\s*$`, "iu");
 
 /** The most characters a currency beside a number takes, its space included. */
 const CURRENCY_ROOM = 6;
@@ -57,14 +62,19 @@ function amountsIn(text: string): readonly Amount[] {
       start,
       end,
       inWord: (/\p{L}$/u.test(before) && !signed) || (/^\p{L}/u.test(rest) && !named),
+      decimals: decimals !== undefined,
     });
   }
-  // Both ends of a range with a currency at either.
+  // Both ends of a range with a currency at either. Of two prices, only if both have decimals, as
+  // "£45/60 mins" gives one.
+  const sharesCurrency = (first: Amount, second: Amount) => {
+    const between = text.slice(first.end, second.start);
+    return RANGE.test(between) || (first.decimals && second.decimals && EITHER.test(between));
+  };
   return found.map((amount, at) => {
     const [previous, next] = [found[at - 1], found[at + 1]];
-    const withPrevious =
-      previous?.currency === true && RANGE.test(text.slice(previous.end, amount.start));
-    const withNext = next?.currency === true && RANGE.test(text.slice(amount.end, next.start));
+    const withPrevious = previous?.currency === true && sharesCurrency(previous, amount);
+    const withNext = next?.currency === true && sharesCurrency(amount, next);
     return withPrevious || withNext ? { ...amount, currency: true } : amount;
   });
 }

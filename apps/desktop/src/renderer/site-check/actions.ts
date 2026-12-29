@@ -348,7 +348,8 @@ export function fixFor(
  * *This is correct* for texts marked as holding an example (#1228, WN-3), when the example happens to
  * be right: the marks `finding`'s row is about are cleared (a testimonial's quote, name and role
  * alike, what it names in a list's items, #2942, or a section's prices on each element with one,
- * #3068) as one undo step of its own, and Site Check finds them no more. `undefined` for any other finding, or one whose marks have gone.
+ * #3068) as one undo step of its own, and Site Check finds them no more. `undefined` for any other
+ * finding, or one whose marks have gone.
  */
 export function confirmFor(
   rule: string,

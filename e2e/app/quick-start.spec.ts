@@ -221,11 +221,13 @@ test("lets go of a template's made-up details one at a time, and keeps what's le
   const confirm = row(/^This is correct: /);
   const before = await confirm.count();
 
-  // One figure edited on the canvas: its mark goes with its text.
+  // One figure edited on the canvas: its mark goes with its text, and typing goes on after it.
   await editOnCanvas(canvas.getByText("1,200+", { exact: true }));
   await page.keyboard.press("ControlOrMeta+A");
-  await page.keyboard.type("90");
+  await page.keyboard.type("9");
   await expect(confirm).toHaveCount(before - 1);
+  await page.keyboard.type("0");
+  await expect(canvas.getByText("90", { exact: true })).toBeVisible();
   // Another said to be right.
   await row(/^This is correct: Stat.*“15”/).click();
   await expect(confirm).toHaveCount(before - 2);

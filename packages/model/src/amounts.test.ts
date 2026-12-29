@@ -46,6 +46,11 @@ describe("the amount in a price field (#3069)", () => {
     // Only what's beside a currency, once there is one.
     ["£24, serves 10", [24]],
     ["£100.00 - 250.00", [100, 250]],
+    // Two prices with one sign between them, but not a price and what it's for.
+    ["3.50 / 4.50 €", [3.5, 4.5]],
+    ["£3.50 or 4.50", [3.5, 4.5]],
+    ["£45/60 mins", [45]],
+    ["£3.50 or 3 for £10", [3.5, 10]],
     // No number, nothing to compare.
     ["Free", []],
     ["Ask us", []],

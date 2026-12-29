@@ -1,6 +1,8 @@
+import { EXAMPLE_ATTRIBUTE, RICH_TEXT } from "@webforge/engine/puck-dom";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import { type ModelAnswer, startModelServer } from "@webforge/test-utils/model-server";
-import { sideTab } from "./editor.js";
+import { clickOnCanvas } from "./canvas-click.js";
+import { editor, sideTab } from "./editor.js";
 import { askModelServer, reviewChangesFirst } from "./model-server.js";
 import { answerQuestion } from "./questions.js";
 import { expect, test } from "./test.js";
@@ -80,6 +82,21 @@ test("a price typed to the assistant isn't marked as an example, and one it make
       expect.not.stringContaining("Example"),
       expect.stringContaining("Example"),
     ]);
+
+    // Typed over on the canvas, the made-up one's mark goes, and typing goes on after it (#3062).
+    const { canvas } = editor(page);
+    const outlined = canvas.locator(`[${EXAMPLE_ATTRIBUTE}]`);
+    await expect(outlined).toHaveCount(1);
+    // The editor takes the text's place once it's chosen.
+    await clickOnCanvas(canvas.getByText("The full service is £1,900"));
+    const made = canvas.locator(RICH_TEXT, { hasText: "£1,900" });
+    await clickOnCanvas(made);
+    await expect(made).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("Ask");
+    await expect(outlined).toHaveCount(0);
+    await page.keyboard.type(" us");
+    await expect(canvas.locator(RICH_TEXT).filter({ hasText: /^Ask us$/ })).toBeFocused();
   } finally {
     await server.close();
   }
