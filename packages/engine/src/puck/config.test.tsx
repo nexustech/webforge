@@ -88,7 +88,7 @@ describe("toPuckConfig", () => {
         contentEditable: true,
         options: RICH_TEXT_OPTIONS,
         renderInlineMenu: FormatToolbar,
-        // The editor's name (#465), the theme's highlight and text colour (2.25, ST-3), and
+        // The editor's name (#465), how it reads a stored text (#3056), the theme's highlight and text colour (2.25, ST-3), and
         // Markdown pasted as its formatting (6.10b, BS9-4).
         tiptap: {
           extensions: [
