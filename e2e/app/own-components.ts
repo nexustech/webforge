@@ -8,6 +8,13 @@ import { testComponent } from "@webforge/model/testing";
 /** What `components.draw` answers. */
 type Drawn = { readonly status: string; readonly reason?: string; readonly html?: string };
 
+/** What `components.check` answers. */
+type Checked = {
+  readonly status: string;
+  readonly draft?: { readonly descriptor: object };
+  readonly problems?: readonly object[];
+};
+
 /** The renderer's `window.webforge`, as far as these calls go. */
 type OwnComponentsWindow = {
   readonly webforge: {
@@ -15,12 +22,13 @@ type OwnComponentsWindow = {
     readonly trust: { trust(sessionId: string, texts: readonly string[]): Promise<unknown> };
     readonly components: {
       draw(sessionId: string, component: object, props: object): Promise<Drawn>;
+      check(sessionId: string, source: string): Promise<Checked>;
     };
   };
 };
 
 /** What each test's component says of itself. */
-const DESCRIPTOR = {
+export const DESCRIPTOR = {
   label: "Test card",
   place: "section",
   fields: {
@@ -74,4 +82,12 @@ export function drawOwn(page: Page, source: string, props: object = {}): Promise
     },
     { component: { source, contract: 1, descriptor: DESCRIPTOR }, props },
   );
+}
+
+/** Checks the source of a component, in the open site (C8, #2166). */
+export function checkOwn(page: Page, source: string): Promise<Checked> {
+  return page.evaluate(async (text) => {
+    const { project, components } = (window as unknown as OwnComponentsWindow).webforge;
+    return components.check((await project.getCurrent())?.sessionId ?? "", text);
+  }, source);
 }

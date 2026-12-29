@@ -141,8 +141,8 @@ type Grouped = {
 /** One choice of a `select` or a `slider`: what's stored, and what the person sees. */
 type Choice = { readonly value: string; readonly label: string };
 
-/** Some choices, at least one, each `value` once. */
-type Choices = readonly [Choice, ...Choice[]];
+/** Some choices, at least one, each `value` once. They may be a list the code keeps in a variable. */
+type Choices = readonly Choice[];
 
 /** On or off: `render` gets true or false. */
 type Toggle = Common & { readonly kind: "toggle" };

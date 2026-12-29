@@ -116,7 +116,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "60d08c17d841c1ab" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "2f952cfa940be049" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
@@ -182,6 +182,20 @@ describe("the contract's example, which an AI app copies", () => {
     expect(drawn(draw(drawnValues(definedDescriptorSchema.parse(descriptor), {})))).toBe(
       '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div data-wf-field="blurb"></div><ul><li><img data-wf-field="-" class="h-12 w-12 object-cover"/>Sourdough: £4</li></ul></section>',
     );
+  });
+});
+
+describe("a component the types take", () => {
+  it("has its choices in a list of the code's own, and Webforge takes it (#2167)", () => {
+    const months = ["1", "2"].map((value) => ({ value, label: `Month ${value}` }));
+    const made = defineCustomComponent({
+      label: "Own",
+      place: "element",
+      fields: { month: { kind: "select", label: "Month", options: months } },
+      defaults: { month: "1" },
+      render: ({ month }) => month,
+    });
+    expect(definedDescriptorSchema.safeParse(readOf(made).descriptor).success).toBe(true);
   });
 });
 
