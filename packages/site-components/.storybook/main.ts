@@ -22,6 +22,9 @@ const config: StorybookConfig = {
   },
   viteFinal: (viteConfig) => ({
     ...viteConfig,
+    // The site's CSS as the export writes it: Vite's minifier rewrites `:dir(rtl)` as a list of
+    // languages, so a story set from right to left wouldn't look as its page does (#2984).
+    build: { ...viteConfig.build, cssMinify: false },
     plugins: [...(viteConfig.plugins ?? []), tailwindcss(), themeGallery()],
   }),
 };
