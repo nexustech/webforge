@@ -44,6 +44,17 @@ export type FakeReply = {
   readonly suggestions?: readonly string[];
 };
 
+/** The calls {@link FakeAssistantOptions.fails} can name: those the person makes from a button. */
+type FakeFailure =
+  | "stop"
+  | "newConversation"
+  | "applyHeld"
+  | "discardHeld"
+  | "answer"
+  | "cancelSignIn"
+  | "setKey"
+  | "conversation";
+
 export type FakeAssistantOptions = {
   readonly status?: Partial<AssistantStatus>;
   readonly models?: readonly AssistantModel[];
@@ -57,6 +68,10 @@ export type FakeAssistantOptions = {
   readonly siteConsentFails?: true;
   /** The settings can't be written, as when the disk is full (#2754): each change throws, after a moment. */
   readonly settingsFail?: true;
+  /** Calls main can't answer (#3085): each one throws. */
+  readonly fails?: readonly FakeFailure[];
+  /** A sign-in waits, as it does for the browser or a code, until it's finished or cancelled. */
+  readonly signInWaits?: true;
   /** What each draft is answered with (#873); by default, a text for each one asked. */
   readonly draft?: DraftResult | ((request: DraftRequest) => DraftResult);
   /**
@@ -160,6 +175,9 @@ export const earlierTurn = (message: string, reply: string): ConversationTurn =>
 /** Splits `text` into a few deltas at word boundaries, as a stream would. */
 const deltasOf = (text: string): string[] => text.match(/\S+\s*/g) ?? [];
 
+/** How a sign-in comes out. */
+type SignInResult = Awaited<ReturnType<AssistantApi["signIn"]>>;
+
 /** A fake `AssistantApi` (see the top of this file); `emit` sends any event, for a test. */
 export function createFakeAssistant(options: FakeAssistantOptions = {}) {
   let status: AssistantStatus = { ...FAKE_STATUS, ...options.status };
@@ -202,12 +220,36 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     await pause();
     throw new Error("The settings couldn't be written.");
   };
+  /** Throws for a call the options say fails: at once, however slowly the replies are written. */
+  const mayFail = async (call: FakeFailure) => {
+    if (options.fails?.includes(call) !== true) return;
+    throw new Error(`Main couldn't answer ${call}.`);
+  };
+  /** The sign-in that waits, and what it's told when it ends. */
+  let signingIn: ((result: SignInResult) => void) | undefined;
+  const endSignIn = (result: SignInResult) => {
+    signingIn?.(result);
+    signingIn = undefined;
+  };
+  /** Settles a reply's held changes, as main does, and says so. */
+  const settleHeld = (session: string, replyId: string, state: "applied" | "discarded") => {
+    const turn = turnOf(session, replyId);
+    if (turn?.held === undefined) return false;
+    const steps =
+      state === "applied"
+        ? turn.held.map((change, index) => ({ ...change, entryId: `applied-${index + 1}` }))
+        : [];
+    delete turn.held;
+    turn.steps = [...turn.steps, ...steps];
+    emit({ session, type: "held", replyId, state, steps, refused: [] });
+    return true;
+  };
   const replyTo = (message: string): FakeReply => {
     const reply = options.reply ?? DEFAULT_REPLY;
     return typeof reply === "function" ? reply(message) : reply;
   };
   const turnOf = (session: string, replyId: string) =>
-    conversations.get(session)?.find((turn) => turn.replyId === replyId);
+    conversationOf(session).find((turn) => turn.replyId === replyId);
 
   /** Plays `reply` as main would, and keeps the conversation's turn up to date. */
   const play = async (session: string, replyId: string, reply: FakeReply) => {
@@ -317,16 +359,32 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       });
     },
     signIn: async () => {
+      if (options.signInWaits) {
+        const result = await new Promise<SignInResult>((resolve) => {
+          signingIn = resolve;
+        });
+        if (result.status !== "signed-in") return result;
+      }
       setStatus({ ...status, provider: { kind: "openrouter", signedIn: true } });
       return { status: "signed-in" };
     },
-    finishSignIn: async () => ({ status: "signed-in" }),
-    cancelSignIn: async () => null,
+    finishSignIn: async () => {
+      endSignIn({ status: "signed-in" });
+      return { status: "signed-in" };
+    },
+    cancelSignIn: async () => {
+      await mayFail("cancelSignIn");
+      endSignIn({ status: "cancelled" });
+      return null;
+    },
     // Copilot isn't offered yet (6.37d).
     gitHubCode: async () => ({ status: "not-offered" }),
     gitHubSignedIn: async () => ({ status: "not-offered" }),
     gitHubSignOut: async () => ({ status: "not-offered" }),
-    setKey: async () => ({ status: "signed-in" }),
+    setKey: async () => {
+      await mayFail("setKey");
+      return { status: "signed-in" };
+    },
     models: async () => ({ status: "ok", models: [...(options.models ?? [FAKE_MODEL])] }),
     siteConsent: async (session) =>
       consent.get(session) ?? options.siteConsent ?? { asked: true, allowed: true },
@@ -363,6 +421,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     },
     cancelDraft: async () => null,
     stop: async (replyId) => {
+      await mayFail("stop");
       const live = replying.get(replyId);
       if (live === undefined) return null;
       live.stopped = true;
@@ -370,6 +429,7 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       return null;
     },
     answer: async (session, replyId, callId, answer) => {
+      await mayFail("answer");
       const live = replying.get(replyId);
       if (live?.session !== session || live.waiting?.callId !== callId) {
         return { status: "not-asked" };
@@ -378,14 +438,26 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       return { status: "answered" };
     },
     newConversation: async (session) => {
+      await mayFail("newConversation");
       // Empty, not gone: a conversation it started with doesn't come back.
       conversations.set(session, []);
       return null;
     },
-    conversation: async (session) => structuredClone(conversationOf(session)),
-    // The stand-in holds nothing: its replies apply at once (6.9e's staging is main's).
-    applyHeld: async () => ({ status: "nothing-held" }),
-    discardHeld: async () => null,
+    conversation: async (session) => {
+      await mayFail("conversation");
+      return structuredClone(conversationOf(session));
+    },
+    // Its own replies apply at once (6.9e's staging is main's): it holds only what a conversation
+    // it starts with holds.
+    applyHeld: async (session, replyId) => {
+      await mayFail("applyHeld");
+      return { status: settleHeld(session, replyId, "applied") ? "applied" : "nothing-held" };
+    },
+    discardHeld: async (session, replyId) => {
+      await mayFail("discardHeld");
+      settleHeld(session, replyId, "discarded");
+      return null;
+    },
     openLink: async (session, replyId, href) => {
       const turn = turnOf(session, replyId);
       return {

@@ -1,0 +1,181 @@
+// @vitest-environment happy-dom
+import { render } from "@testing-library/react";
+import { useState } from "react";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import type { IpcEntry } from "../../../shared/ipc-api.js";
+import { button, type CallEntry, judge, type } from "./call-judge.test-helper.js";
+
+// The judge itself (#3100), on a small form that saves a note: right as it stands, and with one
+// thing wrong at a time, which the judge must find and say, and nothing else.
+
+/** What's wrong with the form, or that it says nothing of a save that did nothing. */
+type Wrong =
+  | "says nothing"
+  | "stays off"
+  | "loses the note"
+  | "changes the site"
+  | "takes any answer as saved"
+  | "ignores an empty answer"
+  | "saves twice"
+  | "shows nothing while it saves"
+  | "has no Cancel"
+  | "empties the field late"
+  | "never saves";
+
+type Api = { save: (note: string) => Promise<{ readonly status: string } | null> };
+
+function NoteForm({ api, wrong, site }: { api: Api; wrong?: Wrong; site: { name: string } }) {
+  const [note, setNote] = useState("");
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
+  const saving = state === "saving";
+  const failed = () => {
+    if (wrong === "changes the site") site.name = "Changed";
+    if (wrong === "loses the note") setNote("");
+    setState(wrong === "says nothing" ? "idle" : "failed");
+  };
+  const save = async () => {
+    if ((saving && wrong !== "saves twice") || wrong === "never saves") return;
+    setState("saving");
+    try {
+      const sent = note;
+      const answer = await api.save(sent);
+      if (answer === null && wrong === "ignores an empty answer") return setState("idle");
+      if (answer?.status !== "saved" && wrong !== "takes any answer as saved") return failed();
+      site.name = "Saved";
+      setNote((now) => (now === sent || wrong === "empties the field late" ? "" : now));
+      setState("saved");
+    } catch {
+      failed();
+    }
+  };
+  return (
+    <div>
+      <label>
+        Note
+        <input value={note} onChange={(event) => setNote(event.currentTarget.value)} />
+      </label>
+      <button
+        type="button"
+        disabled={
+          (saving && wrong !== "saves twice" && wrong !== "shows nothing while it saves") ||
+          (state === "failed" && wrong === "stays off")
+        }
+        onClick={() => void save()}
+      >
+        Save
+      </button>
+      {saving && wrong !== "has no Cancel" ? <button type="button">Cancel</button> : null}
+      {saving && wrong === "saves twice" ? <p role="status">Saving…</p> : null}
+      {state === "saved" ? <p role="status">Saved.</p> : null}
+      {state === "failed" ? <p role="alert">Not saved. Try again.</p> : null}
+    </div>
+  );
+}
+
+/** A save that says how it came out; `full` is a failure of its own. */
+const SAVES: IpcEntry = {
+  channel: "notes:save",
+  request: z.tuple([z.string()]),
+  response: z.strictObject({ status: z.enum(["saved", "full"]) }),
+};
+
+/** A save that answers nothing, so can't say that it did nothing. */
+const SAVES_QUIETLY: IpcEntry = { ...SAVES, response: z.null() };
+
+const formWith = (wrong?: Wrong, more: Partial<CallEntry> = {}): CallEntry => ({
+  name: "Save, in the note's form",
+  draw: (give) => {
+    const api: Api = { save: async () => ({ status: "saved" }) };
+    give(api);
+    const site = { name: "Bakery" };
+    render(<NoteForm api={api} site={site} {...(wrong === undefined ? {} : { wrong })} />);
+    return { site: () => site };
+  },
+  before: () => type("Note", "Buy flour"),
+  press: () => button("Save"),
+  typedMeanwhile: { field: "Note", text: "Buy flour and eggs" },
+  long: { stoppedBy: "Cancel" },
+  ...more,
+});
+
+const found = (wrong?: Wrong, contract = SAVES, more?: Partial<CallEntry>) =>
+  judge(formWith(wrong, more), "save", contract);
+
+describe("the judge of the calls check (#3100)", () => {
+  it("finds nothing wrong with a form that says how each save came out", async () => {
+    expect(await found()).toEqual([]);
+    expect(await found(undefined, SAVES_QUIETLY)).toEqual([]);
+  });
+
+  it.each<[Wrong, readonly { readonly when: string; readonly what: string }[]]>([
+    [
+      "says nothing",
+      [
+        { when: "fails", what: "nothing is said" },
+        { when: "answers full", what: "nothing is said" },
+      ],
+    ],
+    [
+      "stays off",
+      [
+        { when: "fails", what: "nothing to press to go on" },
+        { when: "answers full", what: "nothing to press to go on" },
+      ],
+    ],
+    [
+      "loses the note",
+      [
+        { when: "fails", what: "what was typed is gone: Note" },
+        { when: "answers full", what: "what was typed is gone: Note" },
+      ],
+    ],
+    [
+      "changes the site",
+      [
+        { when: "fails", what: "the site changed" },
+        { when: "answers full", what: "the site changed" },
+      ],
+    ],
+    [
+      "takes any answer as saved",
+      [
+        { when: "answers full", what: "nothing is said" },
+        { when: "answers full", what: "what was typed is gone: Note" },
+        { when: "answers full", what: "the site changed" },
+      ],
+    ],
+    ["saves twice", [{ when: "pressed twice", what: "main is asked 2 times" }]],
+    [
+      "shows nothing while it saves",
+      [{ when: "takes a second", what: "nothing shows that it's going" }],
+    ],
+    ["has no Cancel", [{ when: "takes ten seconds", what: "nothing stops it" }]],
+    [
+      "empties the field late",
+      [{ when: "answers late", what: "what was typed meanwhile is gone: Note" }],
+    ],
+    ["never saves", [{ when: "goes well", what: "the call wasn't made" }]],
+  ])("finds a form that %s, and says when", async (wrong, findings) => {
+    expect(await found(wrong)).toEqual(findings);
+  });
+
+  it("finds a call that answers as if it worked and did nothing", async () => {
+    expect(await found("ignores an empty answer", SAVES_QUIETLY)).toEqual([
+      { when: "does nothing", what: "it looks as if the button is broken" },
+    ]);
+  });
+
+  it("leaves out what's excused, and finds an excuse for nothing", async () => {
+    const excused = { "pressed twice": "Saving the same note again changes nothing" };
+    expect(await found("saves twice", SAVES, { excused })).toEqual([]);
+    expect(await found(undefined, SAVES, { excused })).toEqual([
+      { when: "pressed twice", what: "it's excused, and there's nothing to excuse" },
+    ]);
+  });
+
+  it("doesn't check how long a call takes unless its work can be long", async () => {
+    const { long: _, ...quick } = formWith("has no Cancel");
+    expect(await judge(quick, "save", SAVES)).toEqual([]);
+  });
+});

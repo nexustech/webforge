@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantEvent } from "../../shared/ipc/assistant.js";
 import { createAssistantHeld, type Holding } from "./assistant-held.js";
+import { applyHeld } from "./assistant-held-apply.js";
 
 const PROJECT = "3f1b7c9e-0000-4000-8000-000000000001";
 
@@ -66,5 +67,26 @@ describe("the assistant's held changes (6.9e, #2004)", () => {
     await expect(held.applyHeld("first", "reply-1")).resolves.toEqual({ status: "busy" });
     expect(connectTools).not.toHaveBeenCalled();
     expect(held.applying(PROJECT)).toBe(false);
+  });
+
+  it("answers with an error only when none of the changes was made (#3085)", async () => {
+    // The panel says "Try again", which would make again what was made before an error.
+    const { held, events } = setUp();
+    held.hold(PROJECT, holding("reply-1", "first"));
+    await expect(held.applyHeld("first", "reply-1")).rejects.toThrow("connected to the tools");
+    expect(events).toEqual([]);
+    expect(held.applying(PROJECT)).toBe(false);
+
+    // Connected, a tool that throws is a change refused, never an error of the whole.
+    const callTool = vi.fn(async () => {
+      throw new Error("The window didn't answer");
+    });
+    const change = { label: "AI (Assistant): Edited Hero title" };
+    const applied = await applyHeld(
+      { callTool, listTools: vi.fn() },
+      [{ name: "setProps", input: {}, change }],
+      () => true,
+    );
+    expect(applied).toEqual({ steps: [], refused: [change] });
   });
 });

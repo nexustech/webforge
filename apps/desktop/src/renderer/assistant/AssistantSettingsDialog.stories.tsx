@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { takingClicks } from "@webforge/editor-ui/stories";
+import { pressKeepsSizes, takingClicks } from "@webforge/editor-ui/stories";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
+import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import {
   createFakeAssistant,
   FAKE_MODEL,
   FAKE_STATUS,
+  type FakeAssistantOptions,
   NEWER_VERSION_STATUS,
+  serverStatus,
 } from "../testing/fake-assistant.js";
 import { scrollToTop } from "../testing/stories.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
@@ -262,6 +265,115 @@ export const SignedOut: Story = {
       })}
     />
   ),
+};
+
+/** On, not signed in, with `more` of the stand-in's options. */
+const signedOut = (more: FakeAssistantOptions): Pick<Story, "tags" | "render"> => ({
+  tags: ["short-window"],
+  render: () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={createFakeAssistant({
+        status: { ...FAKE_STATUS, provider: { kind: "openrouter", signedIn: false } },
+        ...more,
+      })}
+    />
+  ),
+});
+
+/** Signing in couldn't be cancelled (#3085): said under Cancel, which stays to press again. */
+export const CancelSignInFailed: Story = {
+  ...signedOut({ signInWaits: true, fails: ["cancelSignIn"] }),
+  play: async () => {
+    const { dialog, top } = await openedDialog();
+    await userEvent.click(
+      await takingClicks(screen.findByRole("button", { name: "Sign In with OpenRouter…" })),
+    );
+    const cancel = await screen.findByRole("button", { name: "Cancel" });
+    await userEvent.click(cancel);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't cancel signing in/);
+    expect(cancel).toBeVisible();
+    expect(dialog.getBoundingClientRect().top).toBe(top);
+  },
+};
+
+/** A code sent (#3085): Sign In says Signing In… in the width it had, so nothing moves. */
+export const SigningInWithCode: Story = {
+  tags: ["short-window"],
+  render: () => {
+    const api = createFakeAssistant({
+      status: { ...FAKE_STATUS, provider: { kind: "openrouter", signedIn: false } },
+      signInWaits: true,
+    });
+    // Its answer never comes.
+    const finishSignIn = () => new Promise<never>(() => undefined);
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{ ...api, finishSignIn }}
+      />
+    );
+  },
+  play: async () => {
+    await openedDialog();
+    await userEvent.click(
+      await takingClicks(screen.findByRole("button", { name: "Sign In with a Code…" })),
+    );
+    await userEvent.type(
+      await screen.findByRole("textbox", { name: "The code OpenRouter shows" }),
+      "sample-code",
+    );
+    await pressKeepsSizes(screen.getByRole("button", { name: "Sign In" }), "Signing In…", "form");
+  },
+};
+
+/** Settings on another server, for its key, with `api`'s calls in place of the stand-in's. */
+const keyDialog =
+  (options: FakeAssistantOptions, more: Partial<AssistantApi> = {}) =>
+  () => (
+    <AssistantSettingsDialog
+      opened={OPENING}
+      onOpenChange={() => undefined}
+      api={{
+        ...createFakeAssistant({ status: serverStatus("ai.example.org"), ...options }),
+        ...more,
+      }}
+    />
+  );
+
+/** Types a key in the open dialog; its Save Key button. */
+async function keyTyped() {
+  await openedDialog();
+  await userEvent.type(await takingClicks(screen.findByLabelText(KEY)), "sample-key");
+  return screen.getByRole("button", { name: "Save Key" });
+}
+const KEY = /key for this server/i;
+
+/** A key that couldn't be saved (#3085) stays in its field, hidden, to try again. */
+export const KeyNotSaved: Story = {
+  tags: ["short-window"],
+  render: keyDialog({ fails: ["setKey"] }),
+  play: async () => {
+    const save = await keyTyped();
+    await userEvent.click(save);
+    const said = await screen.findByText(/couldn't save the key/);
+    expect(said).toBeVisible();
+    expect(screen.getByLabelText(KEY)).toHaveValue("sample-key");
+    await scrollToTop(save);
+  },
+};
+
+/** Save Key pressed (#3085): it says Saving… in the width it had, so the field keeps its own. */
+export const SavingKey: Story = {
+  tags: ["short-window"],
+  render: keyDialog({}, { setKey: () => new Promise<never>(() => undefined) }),
+  play: async () => {
+    const save = await keyTyped();
+    await pressKeepsSizes(save, "Saving…", "form");
+    await scrollToTop(save);
+  },
 };
 
 /** On, with Advanced open: review before applying, and models that may keep requests (#2140). */

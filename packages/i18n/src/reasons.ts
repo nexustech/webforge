@@ -105,6 +105,8 @@ export const DISABLED_REASON_KEYS = [
   "assistant.answering.reason",
   "assistant.send.empty",
   "assistant.held.applying.reason",
+  "assistant.provider.saveKey.saving.reason",
+  "assistant.signIn.finishing.reason",
   "ai.away.undoing",
   "editPanel.list.first",
   "editPanel.list.last",

@@ -6,6 +6,7 @@ import { PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { AssistantStatus, ReplyStep } from "../../shared/ipc/assistant.js";
+import { focusIfFallen } from "../focus-fallen.js";
 import { AssistantError } from "./AssistantError.js";
 import { type AssistantPanelModel, questionWaiting, type Selected } from "./assistant-state.js";
 import { AppConsentDialog, reachOf, SiteConsent } from "./Consent.js";
@@ -66,16 +67,63 @@ const PANEL = {};
  * cover (ADR 0026 §4); used on a site only once that site has its own yes.
  */
 export function AssistantPanel(props: AssistantPanelProps) {
-  const { model, history } = props;
+  const { model } = props;
+  const { status, site, loadFailed } = useStore(model.state);
+  const loaded = status !== undefined && site !== undefined;
+  // Try Again goes as the panel is read again: once it's open, or has failed again, the focus
+  // moves to its box or its first button, unless the person has gone on to something else (#3085).
+  const shown = useRef<HTMLDivElement>(null);
+  const [retrying, setRetrying] = useState(false);
+  useEffect(() => {
+    if (!retrying || !(loaded || loadFailed)) return;
+    setRetrying(false);
+    const box = shown.current?.querySelector("textarea");
+    focusIfFallen(shown.current, box == null ? "button" : "textarea");
+  }, [retrying, loaded, loadFailed]);
+  return (
+    <div ref={shown} className="contents">
+      {loaded ? (
+        <OpenPanel {...props} status={status} site={site} />
+      ) : loadFailed ? (
+        <div className="flex flex-col gap-2 p-3">
+          <ErrorText role="alert" message={t("assistant.loadFailed")} />
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            onClick={() => {
+              void model.load();
+              setRetrying(true);
+            }}
+          >
+            {t("assistant.error.action.retry")}
+          </Button>
+        </div>
+      ) : (
+        <Loading className="items-start p-3">{t("assistant.loading")}</Loading>
+      )}
+    </div>
+  );
+}
+
+/** The panel once what it opens with has been read. */
+function OpenPanel(
+  props: AssistantPanelProps & {
+    readonly status: AssistantStatus;
+    readonly site: { readonly asked: boolean; readonly allowed: boolean };
+  },
+) {
+  const { model, history, status, site } = props;
   const {
-    status,
-    site,
     siteFailed,
     turns,
     replying,
+    stopFailed,
+    newFailed,
     refused,
     applying,
     answering,
+    answerFailed,
     waiting,
     returned,
     tried,
@@ -90,7 +138,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
   // Said while the assistant is still off and requests go where they went as it was asked.
   const turnOn = useStatusCall({
     opened: PANEL,
-    about: status === undefined ? null : { enabled: status.enabled, reach: reachOf(status) },
+    about: { enabled: status.enabled, reach: reachOf(status) },
     // The panel's model follows main's `status` events.
     onStatus: () => undefined,
     context: "assistant.enable",
@@ -125,9 +173,6 @@ export function AssistantPanel(props: AssistantPanelProps) {
     }
     setFocusing(false);
   }, [focusing]);
-  if (status === undefined || site === undefined) {
-    return <Loading className="items-start p-3">{t("assistant.loading")}</Loading>;
-  }
   const reach = reachOf(status);
   // One chosen in a newer version (6.37a) is always off: its settings choose another.
   if (reach === null || !status.enabled) {
@@ -164,12 +209,12 @@ export function AssistantPanel(props: AssistantPanelProps) {
     );
   }
   // Said only while the question is the one that was answered (#2749).
-  const answerFailed = siteFailed !== undefined && sameJson(siteFailed, reach);
+  const siteUnkept = siteFailed !== undefined && sameJson(siteFailed, reach);
   if (reach.kind !== "this-computer" && !site.allowed) {
     return site.asked ? (
       <div className="flex flex-col gap-2 p-3 text-sm">
         <p className="m-0">{t("assistant.siteDenied")}</p>
-        {answerFailed ? <ErrorText role="alert" message={t("assistant.site.failed")} /> : null}
+        {siteUnkept ? <ErrorText role="alert" message={t("assistant.site.failed")} /> : null}
         <Button size="sm" className="self-start" onClick={() => void model.answerSite(true)}>
           {t("assistant.site.allow")}
         </Button>
@@ -179,7 +224,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
         site={props.siteName}
         reach={reach}
         onAnswer={(allowed) => void model.answerSite(allowed)}
-        failed={answerFailed}
+        failed={siteUnkept}
       />
     );
   }
@@ -242,10 +287,16 @@ export function AssistantPanel(props: AssistantPanelProps) {
           )}
         </div>
       </div>
-      {/* Stop Using couldn't be kept (#2749): said under the controls, which stay where they are. */}
-      {answerFailed ? (
-        <div className="border-b border-border px-2 py-1.5">
-          <ErrorText role="alert" message={t("assistant.site.stop.failed")} />
+      {/*
+        Stop Using couldn't be kept (#2749), or New Conversation made (#3085): said under the
+        controls, which stay where they are.
+      */}
+      {siteUnkept || newFailed ? (
+        <div className="flex flex-col gap-1 border-b border-border px-2 py-1.5">
+          {newFailed ? (
+            <ErrorText role="alert" message={t("assistant.newConversation.failed")} />
+          ) : null}
+          {siteUnkept ? <ErrorText role="alert" message={t("assistant.site.stop.failed")} /> : null}
         </div>
       ) : null}
       <div
@@ -329,6 +380,7 @@ export function AssistantPanel(props: AssistantPanelProps) {
                     held={shown.held}
                     links={shown.links}
                     outcome={shown.heldOutcome}
+                    problem={shown.heldProblem}
                     applying={applying === turn.replyId}
                     onApply={() => void model.applyHeld(turn.replyId)}
                     onDiscard={() => void model.discardHeld(turn.replyId)}
@@ -385,6 +437,22 @@ export function AssistantPanel(props: AssistantPanelProps) {
           />
         </div>
       )}
+      {/* Stop, or an answer to its question, that didn't reach main (#3085). */}
+      {stopFailed || answerFailed !== undefined ? (
+        <div className="flex flex-col gap-1 px-3 pb-1">
+          {stopFailed ? <ErrorText role="alert" message={t("assistant.stop.failed")} /> : null}
+          {answerFailed === undefined ? null : (
+            <ErrorText
+              role="alert"
+              message={t(
+                answerFailed === "failed"
+                  ? "assistant.question.failed"
+                  : "assistant.question.failed.notAsked",
+              )}
+            />
+          )}
+        </div>
+      ) : null}
       {/*
         Short of room, the waiting message gives way, to a line, and scrolls inside itself, so the
         panel never scrolls (#2648). The box keeps to its three lines meanwhile: below.

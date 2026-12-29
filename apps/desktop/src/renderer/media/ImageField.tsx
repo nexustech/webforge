@@ -21,10 +21,10 @@ import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { ImagePickRequests } from "../editor/image-picks.js";
 import { useDocument } from "../editor/use-document.js";
+import { useRunning } from "../use-running.js";
 import { addedSomeNotice, chooseAndImport } from "./choose-media.js";
 import type { Notify } from "./import-media.js";
 import { addMedia } from "./media-commands.js";
-import { useRunning } from "./use-running.js";
 
 /** What the image field needs besides its field's props. */
 export type ImageFieldContext = {

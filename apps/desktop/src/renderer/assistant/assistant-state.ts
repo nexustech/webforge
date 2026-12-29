@@ -15,7 +15,8 @@ import type {
 import { reportFailure } from "../log.js";
 import { type ConsentReach, reachOf } from "./Consent.js";
 import type { TurnView } from "./ConversationView.js";
-import type { HeldOutcome } from "./HeldCard.js";
+import type { HeldOutcome, HeldProblem } from "./HeldCard.js";
+import { createLatestPress } from "./latest-press.js";
 
 /** What was selected when a message was written (ADR 0026 §6), by the id the canvas shows it by. */
 export type Selected = { readonly pageId?: string; readonly nodeId?: string };
@@ -33,6 +34,8 @@ type PanelTurn = TurnView & {
   readonly held: readonly HeldChange[];
   /** Why it holds none any more, if they were dropped rather than applied. */
   readonly heldOutcome?: HeldOutcome | undefined;
+  /** Why its held changes, still waiting, weren't applied or discarded as the person asked. */
+  readonly heldProblem?: HeldProblem | undefined;
   /** Held changes it couldn't make when they were applied, as the site had changed. */
   readonly refused?: readonly HeldChange[] | undefined;
   /** What the person might ask next (5.17, OL-2): none unless it changed the site. */
@@ -41,6 +44,8 @@ type PanelTurn = TurnView & {
 
 /** What the assistant's panel shows for the site open in the window. */
 type AssistantPanelState = {
+  /** What the panel opens with couldn't be read (#3085): said, with a way to read it again. */
+  readonly loadFailed: boolean;
   /** The app's: on or off, provider, model, the month's spend. Unknown until it has loaded. */
   readonly status: AssistantStatus | undefined;
   /** This site's consent (ADR 0026 §4); unknown until it has loaded. */
@@ -54,6 +59,10 @@ type AssistantPanelState = {
   readonly turns: readonly PanelTurn[];
   /** The reply under way, if any: one at a time per site. */
   readonly replying: string | undefined;
+  /** Stop couldn't reach main (#3085): said until it's pressed again or the reply ends. */
+  readonly stopFailed: boolean;
+  /** New Conversation couldn't be made (#3085): said until it's pressed again or a message goes. */
+  readonly newFailed: boolean;
   /** Why the last message wasn't sent, until the next one is. */
   readonly refused: AssistantErrorCode | undefined;
   /** The version saved before this conversation's first change (S20), for the review card. */
@@ -62,6 +71,11 @@ type AssistantPanelState = {
   readonly applying: string | undefined;
   /** The question whose answer is on its way to main (5.16), by its call's id. */
   readonly answering: string | undefined;
+  /**
+   * Why the last answer to a question wasn't taken (#3085): it can be sent again (`failed`), until
+   * the reply ends, or the reply waits for none any more (`not-asked`), until a message is sent.
+   */
+  readonly answerFailed: "failed" | "not-asked" | undefined;
   /**
    * A message sent while a reply was under way (5.19, OL-4): held, and sent by itself when the
    * reply finishes, with what was selected when it was written.
@@ -118,6 +132,8 @@ export function questionWaiting(
 /** The panel's state, and what changes it. */
 export type AssistantPanelModel = {
   readonly state: StoreApi<AssistantPanelState>;
+  /** Reads what the panel opens with again, after it couldn't be (`loadFailed`). */
+  readonly load: () => Promise<void>;
   /**
    * Sends a message with what's selected; nothing while a reply is under way or a message is on
    * its way. Whether main took it: a refused message stays for the person to send again.
@@ -174,30 +190,35 @@ export function createAssistantPanel(
   contextOf: (selected: Selected) => MessageContext,
 ): AssistantPanelModel {
   const state = createStore<AssistantPanelState>(() => ({
+    loadFailed: false,
     status: undefined,
     site: undefined,
     siteFailed: undefined,
     turns: [],
     replying: undefined,
+    stopFailed: false,
+    newFailed: false,
     refused: undefined,
     safetyVersionId: undefined,
     applying: undefined,
     answering: undefined,
+    answerFailed: undefined,
     waiting: undefined,
     returned: undefined,
     tried: undefined,
   }));
   /** The replies whose held changes the person discarded: others' were dropped for a newer one. */
   const discarding = new Set<string>();
-  /** Logs a call main couldn't answer, without content; the panel stays as it was. */
-  const failed = (context: string) => (error: unknown) => {
-    reportFailure(context, error);
-    return false as const;
-  };
   /** What the person sent, until its reply's first event names it. */
   let sending: string | undefined;
-  /** Counts the site's answers given, so only the latest one's failure is said. */
-  let siteAnswers = 0;
+  // Each control's calls, so only its latest press's failure is said.
+  const loads = createLatestPress();
+  const siteAnswers = createLatestPress();
+  const stops = createLatestPress();
+  const newConversations = createLatestPress();
+  /** Apply Changes and Discard share the card's one place to say it. */
+  const settlings = createLatestPress();
+  const answers = createLatestPress();
   /**
    * Replies loaded while under way: words streamed between main's copy and the panel's may be
    * missing, so each is read again once it ends (#993 review).
@@ -224,6 +245,7 @@ export function createAssistantPanel(
         ? {}
         : {
             replying: replyId,
+            stopFailed: false,
             turns: [
               ...turns,
               {
@@ -241,6 +263,26 @@ export function createAssistantPanel(
               },
             ],
           },
+    );
+  /** Settles the card of held changes that main has none of any more. */
+  const goneFromMain = (replyId: string) => {
+    turn(replyId, (each) =>
+      each.held.length === 0
+        ? each
+        : { ...each, held: [], heldProblem: undefined, heldOutcome: "unavailable" },
+    );
+    if (state.getState().waiting?.afterChanges === true) releaseWaiting(true);
+  };
+  /** The reply under way has ended: what couldn't be done to it meanwhile is said no more. */
+  const ended = (replyId: string) =>
+    state.setState(({ replying, answerFailed }) =>
+      replying === replyId
+        ? {
+            replying: undefined,
+            stopFailed: false,
+            answerFailed: answerFailed === "failed" ? undefined : answerFailed,
+          }
+        : {},
     );
   const onEvent = (event: AssistantEvent) => {
     if (event.type === "status") {
@@ -309,8 +351,8 @@ export function createAssistantPanel(
           suggestions: event.suggestions ?? [],
         }));
         reread(event.replyId);
-        state.setState(({ status, replying }) => ({
-          replying: replying === event.replyId ? undefined : replying,
+        ended(event.replyId);
+        state.setState(({ status }) => ({
           ...(status === undefined
             ? {}
             : { status: { ...status, month: { ...status.month, ...event.month } } }),
@@ -334,6 +376,7 @@ export function createAssistantPanel(
             : {
                 ...each,
                 held: [],
+                heldProblem: undefined,
                 steps: [...each.steps, ...event.steps],
                 ...(event.state === "applied"
                   ? { refused: event.refused }
@@ -354,9 +397,7 @@ export function createAssistantPanel(
           steps: event.steps,
         }));
         reread(event.replyId);
-        state.setState(({ replying }) => ({
-          replying: replying === event.replyId ? undefined : replying,
-        }));
+        ended(event.replyId);
         releaseWaiting(false);
         return;
     }
@@ -370,7 +411,7 @@ export function createAssistantPanel(
       return false;
     }
     sending = text;
-    state.setState({ refused: undefined });
+    state.setState({ refused: undefined, newFailed: false, answerFailed: undefined });
     try {
       const result = await api.send(session, text, contextOf(context));
       if (result.status === "sending") {
@@ -409,24 +450,34 @@ export function createAssistantPanel(
     });
   };
   const unsubscribe = api.onEvent(onEvent);
-  void Promise.all([api.status(), api.siteConsent(session), api.conversation(session)])
-    .then(([status, site, turns]) => {
-      for (const each of turns) if (each.state === "replying") loadedMidStream.add(each.replyId);
-      state.setState((now) => ({
-        status: now.status ?? status,
-        site: now.site ?? site,
-        // Events that came meanwhile are newer than what was loaded.
-        turns: now.turns.length > 0 ? now.turns : turns.map(panelTurn),
-        replying: turns.find((each) => each.state === "replying")?.replyId ?? now.replying,
-        // The safety version a reply saved before this conversation's first change (S20).
-        safetyVersionId:
-          now.safetyVersionId ?? turns.find((each) => each.safetyVersion)?.safetyVersion?.versionId,
-      }));
-    })
-    // Loading failed: the panel stays on Loading…, and the failure is logged without content.
-    .catch((error: unknown) => reportFailure("assistant.load", error));
+  const load = async () => {
+    state.setState({ loadFailed: false });
+    const loaded = await loads("assistant.load", () =>
+      Promise.all([api.status(), api.siteConsent(session), api.conversation(session)]),
+    );
+    if (!loaded.answered) {
+      // Said in place of Loading…, with a way to try again (#3085).
+      if (loaded.latest) state.setState({ loadFailed: true });
+      return;
+    }
+    const [status, site, turns] = loaded.value;
+    for (const each of turns) if (each.state === "replying") loadedMidStream.add(each.replyId);
+    state.setState((now) => ({
+      loadFailed: false,
+      status: now.status ?? status,
+      site: now.site ?? site,
+      // Events that came meanwhile are newer than what was loaded.
+      turns: now.turns.length > 0 ? now.turns : turns.map(panelTurn),
+      replying: turns.find((each) => each.state === "replying")?.replyId ?? now.replying,
+      // The safety version a reply saved before this conversation's first change (S20).
+      safetyVersionId:
+        now.safetyVersionId ?? turns.find((each) => each.safetyVersion)?.safetyVersion?.versionId,
+    }));
+  };
+  void load();
   return {
     state,
+    load,
     send,
     hold: (text, context) => {
       if (text.trim() === "") return;
@@ -445,31 +496,46 @@ export function createAssistantPanel(
     tryTaken: () => state.setState({ tried: undefined }),
     stop: async () => {
       const replyId = state.getState().replying;
-      if (replyId !== undefined) await api.stop(replyId).catch(failed("assistant.stop"));
+      if (replyId === undefined) return;
+      state.setState({ stopFailed: false });
+      const { answered, latest } = await stops("assistant.stop", () => api.stop(replyId));
+      // Only while there's still that reply to stop.
+      if (!answered && latest && state.getState().replying === replyId) {
+        state.setState({ stopFailed: true });
+      }
     },
     newConversation: async () => {
-      if ((await api.newConversation(session).then(() => true, failed("assistant.new"))) !== true) {
+      const old = new Set(state.getState().turns.map((each) => each.replyId));
+      state.setState({ newFailed: false });
+      const { answered, latest } = await newConversations("assistant.new", () =>
+        api.newConversation(session),
+      );
+      if (!answered) {
+        if (latest) state.setState({ newFailed: true });
         return;
       }
-      state.setState({
-        turns: [],
-        replying: undefined,
+      // Only what was there when it was pressed: a message sent since is the new conversation's.
+      state.setState(({ turns, replying }) => ({
+        turns: turns.filter((each) => !old.has(each.replyId)),
+        replying: replying === undefined || old.has(replying) ? undefined : replying,
         refused: undefined,
+        answerFailed: undefined,
         safetyVersionId: undefined,
-      });
+      }));
+      // The changes a message waited on went with their reply, and nothing says so: it goes back to
+      // the box, or it would wait for good.
+      if (state.getState().waiting?.afterChanges === true) releaseWaiting(false);
     },
     answerSite: async (allowed) => {
-      const answer = ++siteAnswers;
       const { status, siteFailed } = state.getState();
       // The question as it was answered, not as it is when main says no.
       const asked = status === undefined ? undefined : reachOf(status);
       if (siteFailed !== undefined) state.setState({ siteFailed: undefined });
       // Recorded only once main has it: a yes the panel shows is one main keeps.
-      const kept =
-        (await api.setSiteConsent(session, allowed).then(() => true, failed("assistant.site"))) ===
-        true;
-      const latest = answer === siteAnswers;
-      if (!kept) {
+      const { answered, latest } = await siteAnswers("assistant.site", () =>
+        api.setSiteConsent(session, allowed),
+      );
+      if (!answered) {
         // Said where the answer was given (#2749), not only logged: it can be given again. An
         // earlier answer's failure, coming after a later answer, is that one's to say.
         if (latest) state.setState({ siteFailed: asked ?? undefined });
@@ -493,32 +559,42 @@ export function createAssistantPanel(
     applyHeld: async (replyId) => {
       if (state.getState().applying !== undefined) return;
       state.setState({ applying: replyId });
-      try {
-        const result = await api.applyHeld(session, replyId);
-        // Applied, the `held` event settles the card. Gone from main (the site was opened again
-        // since), it's settled here, so Apply isn't left doing nothing (#1063's review).
-        if (result.status === "nothing-held") {
-          turn(replyId, (each) => ({ ...each, held: [], heldOutcome: "unavailable" }));
-        }
-        if (result.status !== "applied") state.setState({ applying: undefined });
-      } catch (error) {
-        reportFailure("assistant.apply", error);
-        state.setState({ applying: undefined });
-      }
+      turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
+      const result = await settlings("assistant.apply", () => api.applyHeld(session, replyId));
+      const outcome = result.answered ? result.value.status : "failed";
+      // Applied, the `held` event has settled the card.
+      if (outcome === "applied") return;
+      state.setState({ applying: undefined });
+      // Gone from main (the site was opened again since), it's settled here, so Apply isn't left
+      // doing nothing (#1063's review).
+      if (outcome === "nothing-held") goneFromMain(replyId);
+      // Main answers with an error only when it made none of them (`assistant-held.ts`), so they can
+      // all be applied again.
+      else turn(replyId, (each) => ({ ...each, heldProblem: outcome }));
     },
     discardHeld: async (replyId) => {
       discarding.add(replyId);
-      await api.discardHeld(session, replyId).catch((error: unknown) => {
+      turn(replyId, (each) => ({ ...each, heldProblem: undefined }));
+      const { answered, latest } = await settlings("assistant.discard", () =>
+        api.discardHeld(session, replyId),
+      );
+      if (!answered) {
         discarding.delete(replyId);
-        reportFailure("assistant.discard", error);
-      });
+        if (latest) turn(replyId, (each) => ({ ...each, heldProblem: "not-discarded" }));
+        return;
+      }
+      // Main says nothing when it holds none any more: the `held` event comes before its answer,
+      // so a card still waiting has nothing to discard.
+      if (discarding.delete(replyId)) goneFromMain(replyId);
     },
     answer: async (replyId, callId, answer) => {
       if (state.getState().answering !== undefined) return false;
-      state.setState({ answering: callId });
-      try {
-        const result = await api.answer(session, replyId, callId, answer);
-        if (result.status !== "answered") return false;
+      state.setState({ answering: callId, answerFailed: undefined });
+      const result = await answers("assistant.answer", () =>
+        api.answer(session, replyId, callId, answer),
+      );
+      state.setState({ answering: undefined });
+      if (result.answered && result.value.status === "answered") {
         turn(replyId, (each) => ({
           ...each,
           questions: each.questions.map((asked) =>
@@ -526,12 +602,12 @@ export function createAssistantPanel(
           ),
         }));
         return true;
-      } catch (error) {
-        reportFailure("assistant.answer", error);
-        return false;
-      } finally {
-        state.setState({ answering: undefined });
       }
+      // A call that failed can be made again, but only while the reply still waits for it.
+      const { turns, replying } = state.getState();
+      const again = !result.answered && questionWaiting(turns, replying)?.callId === callId;
+      state.setState({ answerFailed: again ? "failed" : "not-asked" });
+      return false;
     },
     dispose: unsubscribe,
   };

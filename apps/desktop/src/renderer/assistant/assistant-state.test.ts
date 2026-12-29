@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
-import { createFakeAssistant, FAKE_STATUS } from "../testing/fake-assistant.js";
+import { createFakeAssistant, earlierTurn, FAKE_STATUS } from "../testing/fake-assistant.js";
 import { createAssistantPanel, questionWaiting } from "./assistant-state.js";
 
 /** Lets the fake's events, sent a tick apart, all arrive. */
@@ -334,15 +334,19 @@ describe("held changes in the panel (6.9e, Review before applying)", () => {
 
   it("says held changes were discarded, or dropped for a new message", async () => {
     const { api, panel } = await holding(REPLY);
-    await panel.discardHeld(REPLY);
-    api.emit({
-      session: "site-1",
-      type: "held",
-      replyId: REPLY,
-      state: "discarded",
-      steps: [],
-      refused: [],
+    vi.spyOn(api, "discardHeld").mockImplementation(async () => {
+      // As main does: its card is told before it answers.
+      api.emit({
+        session: "site-1",
+        type: "held",
+        replyId: REPLY,
+        state: "discarded",
+        steps: [],
+        refused: [],
+      });
+      return null;
     });
+    await panel.discardHeld(REPLY);
     expect(turnOf(panel, REPLY)).toMatchObject({ held: [], heldOutcome: "discarded" });
 
     // Main drops them itself when a newer reply's held changes replace them.
@@ -403,7 +407,210 @@ describe("held changes in the panel (6.9e, Review before applying)", () => {
     vi.spyOn(api, "applyHeld").mockResolvedValue({ status: "busy" });
     await panel.applyHeld(REPLY);
     expect(panel.state.getState().applying).toBeUndefined();
-    expect(turnOf(panel, REPLY)?.held).toEqual(held);
+    expect(turnOf(panel, REPLY)).toMatchObject({ held, heldProblem: "busy" });
+    panel.dispose();
+  });
+
+  it("settles held changes main no longer has, so Discard doesn't do nothing (#3085)", async () => {
+    const { api, panel } = await holding(REPLY);
+    // Main holds none, so it answers and tells the card nothing.
+    vi.spyOn(api, "discardHeld").mockResolvedValue(null);
+    await panel.discardHeld(REPLY);
+    expect(turnOf(panel, REPLY)).toMatchObject({ held: [], heldOutcome: "unavailable" });
+    panel.dispose();
+  });
+
+  it("says that Discard or Apply failed until either is pressed again (#3085)", async () => {
+    const { api, panel } = await holding(REPLY);
+    vi.spyOn(api, "discardHeld").mockRejectedValueOnce(new Error("IPC failed"));
+    await panel.discardHeld(REPLY);
+    expect(turnOf(panel, REPLY)).toMatchObject({ held, heldProblem: "not-discarded" });
+
+    const apply = Promise.withResolvers<{ status: "applied" }>();
+    vi.spyOn(api, "applyHeld").mockReturnValueOnce(apply.promise);
+    const applying = panel.applyHeld(REPLY);
+    expect(turnOf(panel, REPLY)?.heldProblem).toBeUndefined();
+    apply.reject(new Error("IPC failed"));
+    await applying;
+    expect(turnOf(panel, REPLY)).toMatchObject({ held, heldProblem: "failed" });
+    // A later discard main made itself is dropped for a newer reply, not by the person.
+    api.emit({
+      session: "site-1",
+      type: "held",
+      replyId: REPLY,
+      state: "discarded",
+      steps: [],
+      refused: [],
+    });
+    expect(turnOf(panel, REPLY)).toMatchObject({ held: [], heldOutcome: "replaced" });
+    expect(turnOf(panel, REPLY)?.heldProblem).toBeUndefined();
+    panel.dispose();
+  });
+
+  it("gives a waiting message back when New Conversation takes the changes it waits on (#3085)", async () => {
+    const api = createFakeAssistant({ delayMs: 0 });
+    const send = vi.spyOn(api, "send");
+    const panel = panelOn(api, "site-1");
+    await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
+    api.emit({ session: "site-1", type: "reply-started", replyId: REPLY, model: "m" });
+    panel.hold("And on Sundays", {});
+    api.emit({
+      session: "site-1",
+      type: "reply-done",
+      replyId: REPLY,
+      stop: "end",
+      costUsd: 0.1,
+      month: MONTH,
+      steps: [],
+      links: [],
+      held,
+    });
+    expect(panel.state.getState().waiting?.afterChanges).toBe(true);
+
+    await panel.newConversation();
+    expect(panel.state.getState()).toMatchObject({
+      turns: [],
+      waiting: undefined,
+      returned: "And on Sundays",
+    });
+    expect(send).not.toHaveBeenCalled();
+    panel.dispose();
+  });
+});
+
+describe("a call main couldn't answer (#3085)", () => {
+  const ready = async (api: AssistantApi) => {
+    const panel = panelOn(api, "site-1");
+    await vi.waitFor(() => expect(panel.state.getState().status).toBeDefined());
+    return panel;
+  };
+  /** A panel whose reply asks a question, and waits for the answer. */
+  const asking = async () => {
+    const api = createFakeAssistant({
+      delayMs: 0,
+      reply: { question: { question: "Which look?", answers: ["Calm", "Bold"] } },
+    });
+    const panel = await ready(api);
+    await panel.send("Make it better", {});
+    const waitingFor = () => {
+      const { turns, replying } = panel.state.getState();
+      return questionWaiting(turns, replying);
+    };
+    await vi.waitFor(() => expect(waitingFor()).toBeDefined());
+    const question = waitingFor();
+    if (question === undefined) throw new Error("no question");
+    return { api, panel, question };
+  };
+
+  it("says what it opens with couldn't be read, and reads it again", async () => {
+    const api = createFakeAssistant({ delayMs: 0 });
+    vi.spyOn(api, "conversation").mockRejectedValueOnce(new Error("IPC failed"));
+    const panel = panelOn(api, "site-1");
+    await vi.waitFor(() => expect(panel.state.getState().loadFailed).toBe(true));
+    expect(panel.state.getState().status).toBeUndefined();
+
+    const again = panel.load();
+    expect(panel.state.getState().loadFailed).toBe(false);
+    await again;
+    expect(panel.state.getState()).toMatchObject({ loadFailed: false, site: { allowed: true } });
+    panel.dispose();
+  });
+
+  it("says Stop failed until it's pressed again or the reply ends", async () => {
+    const { api, panel, question } = await asking();
+    const stop = vi.spyOn(api, "stop").mockRejectedValue(new Error("IPC failed"));
+    await panel.stop();
+    expect(panel.state.getState().stopFailed).toBe(true);
+    const pressed = panel.stop();
+    expect(panel.state.getState().stopFailed).toBe(false);
+    await pressed;
+    expect(panel.state.getState().stopFailed).toBe(true);
+    stop.mockRestore();
+    api.emit({
+      session: "site-1",
+      type: "reply-failed",
+      replyId: question.replyId,
+      error: "offline",
+      steps: [],
+    });
+    expect(panel.state.getState().stopFailed).toBe(false);
+    panel.dispose();
+  });
+
+  it("says nothing of a Stop that failed once its reply has ended", async () => {
+    const { api, panel, question } = await asking();
+    const stop = Promise.withResolvers<null>();
+    vi.spyOn(api, "stop").mockReturnValueOnce(stop.promise);
+    const pressed = panel.stop();
+    api.emit({
+      session: "site-1",
+      type: "reply-failed",
+      replyId: question.replyId,
+      error: "offline",
+      steps: [],
+    });
+    stop.reject(new Error("IPC failed"));
+    await pressed;
+    expect(panel.state.getState().stopFailed).toBe(false);
+    panel.dispose();
+  });
+
+  it("says New Conversation failed until a message is sent, and keeps the conversation", async () => {
+    const api = createFakeAssistant({ delayMs: 0, conversation: [earlierTurn("Hi", "Hello.")] });
+    const panel = await ready(api);
+    vi.spyOn(api, "newConversation").mockRejectedValueOnce(new Error("IPC failed"));
+    await panel.newConversation();
+    expect(panel.state.getState()).toMatchObject({ newFailed: true, turns: [{ message: "Hi" }] });
+    await panel.send("Say we open on Saturdays", {});
+    expect(panel.state.getState().newFailed).toBe(false);
+    panel.dispose();
+  });
+
+  it("takes away only the turns there when New Conversation was pressed", async () => {
+    const api = createFakeAssistant({ delayMs: 0, conversation: [earlierTurn("Hi", "Hello.")] });
+    const panel = await ready(api);
+    const made = Promise.withResolvers<null>();
+    vi.spyOn(api, "newConversation").mockReturnValueOnce(made.promise);
+    const pressed = panel.newConversation();
+    await panel.send("Say we open on Saturdays", {});
+    made.resolve(null);
+    await pressed;
+    expect(panel.state.getState().turns.map((each) => each.message)).toEqual([
+      "Say we open on Saturdays",
+    ]);
+    panel.dispose();
+  });
+
+  it("says an answer failed while it can be sent again, and that it can't once the reply ended", async () => {
+    const { api, panel, question } = await asking();
+    const { replyId, callId } = question;
+    vi.spyOn(api, "answer").mockRejectedValueOnce(new Error("IPC failed"));
+    expect(await panel.answer(replyId, callId, { answer: "Calm" })).toBe(false);
+    expect(panel.state.getState().answerFailed).toBe("failed");
+
+    const sent = Promise.withResolvers<{ status: "answered" }>();
+    vi.mocked(api.answer).mockReturnValueOnce(sent.promise);
+    const answering = panel.answer(replyId, callId, { answer: "Calm" });
+    expect(panel.state.getState().answerFailed).toBeUndefined();
+    api.emit({ session: "site-1", type: "reply-failed", replyId, error: "offline", steps: [] });
+    sent.reject(new Error("IPC failed"));
+    expect(await answering).toBe(false);
+    expect(panel.state.getState().answerFailed).toBe("not-asked");
+
+    // It stays until the message is sent, as it says.
+    const typed = panel.send("Calm", {});
+    expect(panel.state.getState().answerFailed).toBeUndefined();
+    await typed;
+    panel.dispose();
+  });
+
+  it("drops an answer that could be sent again once the reply ends", async () => {
+    const { api, panel, question } = await asking();
+    const { replyId, callId } = question;
+    vi.spyOn(api, "answer").mockRejectedValueOnce(new Error("IPC failed"));
+    await panel.answer(replyId, callId, { answer: "Calm" });
+    api.emit({ session: "site-1", type: "reply-failed", replyId, error: "offline", steps: [] });
+    expect(panel.state.getState().answerFailed).toBeUndefined();
     panel.dispose();
   });
 });
