@@ -72,11 +72,11 @@ export function AiAppsStatus({ mcp, onOpen }: AiAppsStatusProps) {
       ? t("aiApps.indicatorUnasked", { names: formatList(unasked) })
       : t("aiApps.indicator", { names: formatList(connected) });
   return (
-    <Button variant="ghost" size="sm" aria-label={label} tooltip={label} onClick={onOpen}>
+    <Button variant="ghost" size="icon" aria-label={label} tooltip={label} onClick={onOpen}>
       {unasked.length > 0 ? (
         <ZapIcon className="text-warning" aria-hidden />
       ) : (
-        <BotIcon className="text-primary" aria-hidden />
+        <BotIcon className="text-info" aria-hidden />
       )}
     </Button>
   );

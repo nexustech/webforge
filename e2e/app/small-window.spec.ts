@@ -2,10 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
 import { editor } from "./editor.js";
-import { sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
+import { LEAST_SPARE, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { userDataOf, waitForCanvas } from "./launch.js";
-import { chooseFromMenu } from "./menus.js";
-import { saveStatus } from "./save-status.js";
+import { chooseFromMenu, hasMenuItem } from "./menus.js";
 import { LEFT_PANELS, RIGHT_PANELS } from "./selectors.js";
 import { stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -93,21 +92,15 @@ test("opens a site at a size to read, the left column a strip, Publish and Site 
   await expect(banner.getByRole("button", { name: /^Site Check: / })).toHaveText(
     /\d+ to fix|tips?|No problems/,
   );
-  // A narrow title bar: the menus' titles folded into one Menu button, which opens them. macOS has
-  // its menus in the system's menu bar, none in the title bar (LF-13).
+  // The menus' titles, as at any width (UR-16). macOS has its menus in the system's menu bar, none
+  // in the title bar (LF-13).
   if (!nativeMenus) {
-    await expect(banner.getByRole("menuitem", { name: "File", exact: true })).toBeHidden();
-    await banner.getByRole("menuitem", { name: "Menu", exact: true }).click();
-    await page.getByRole("menuitem", { name: "File", exact: true }).click();
-    await expect(page.getByRole("menu", { name: "File" })).toBeVisible();
-    await page.keyboard.press("Escape");
-    if ((await page.locator('[role="menu"][data-state="open"]').count()) > 0) {
-      await page.keyboard.press("Escape");
-    }
-    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(
+      banner.getByRole("menubar", { name: "App menu" }).getByRole("menuitem"),
+    ).toHaveText(["File", "Edit", "View", "Site", "Help"]);
   }
 
-  // The search box at its least, 140 px, the site's name in it whole.
+  // The search box at its least, 140 px, or wider, the site's name in it whole.
   const search = banner.getByRole("button", { name: /^Search commands/ });
   expect((await search.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(139);
   expect(
@@ -118,29 +111,9 @@ test("opens a site at a size to read, the left column a strip, Publish and Site 
 
   // With each count Site Check can show there at its widest, all of it in sight, with room to
   // spare.
-  for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
+  for (const count of ["99 to fix", "99 tips", "No problems"]) {
     await expectTitleBarFits(count, 960);
   }
-});
-
-test("shows the menus' titles again in a wide window, all of it fitting (#1166)", async ({
-  app,
-}) => {
-  // Wide enough for the menus' titles; as short as a small laptop's screen allows.
-  await sizeWindow(app, page, { width: 1280, height: 700 });
-  if (!nativeMenus) {
-    const menuBar = page.getByRole("banner").getByRole("menubar", { name: "App menu" });
-    await expect(menuBar.getByRole("menuitem")).toHaveText([
-      "File",
-      "Edit",
-      "View",
-      "Site",
-      "Help",
-    ]);
-  }
-  // Site Check's count without its tips, as this site has nothing to fix beside them: dialog-fit's
-  // 1440-bar round puts both in the bar at this width.
-  await expectTitleBarFits("99 to fix", 1280, 0);
 });
 
 /**
@@ -168,7 +141,7 @@ for (const [zoom, screen] of [
   }) => {
     const css = await atTextSize(app, zoom, screen);
     const banner = page.getByRole("banner");
-    for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
+    for (const count of ["99 to fix", "99 tips", "No problems"]) {
       await expectTitleBarFits(count, css);
     }
     // Their words still: Design | Content, Site Check's count and Publish.
@@ -207,11 +180,9 @@ for (const [width, height, zoom] of [
     // Advanced mode's mark beside Design | Content, at every width (UR-9).
     await chooseFromMenu(app, page, "View", "Use Advanced Mode");
     await expect(banner.getByRole("button", { name: "Advanced", exact: true })).toBeVisible();
-    // Its icon at each of these: its words need a wider bar (dialog-fit's 1440-bar round).
     const icon = banner.getByRole("button", { name: "Phone preview on" });
     await expect(icon).toBeVisible();
-    await expect(banner.getByRole("button", { name: "Stop Phone Preview" })).toBeHidden();
-    for (const count of ["99 to fix", "99 tips", "0 to fix"]) {
+    for (const count of ["99 to fix", "99 tips", "No problems"]) {
       await expectTitleBarFits(count, css);
     }
     await expect(banner.getByRole("button", { name: "Publish" })).toHaveText("Publish");
@@ -227,71 +198,39 @@ for (const [width, height, zoom] of [
   });
 }
 
-// New and Open fold into the Menu's File sooner while Advanced mode's mark takes room in the bar
-// (#1749; title-bar-folds.ts): Simple, the default, keeps them in a 1000 px bar.
-test("keeps New and Open in a 1000 px title bar in Simple mode, and folds them in Advanced (#1749)", async ({
-  app,
-}) => {
-  await sizeWindow(app, page, { width: 1000, height: 700 });
+// What left the title bar, in a menu at every width (UR-16).
+test("has New, Open and the panels in the menus, not in the title bar (UR-16)", async ({ app }) => {
   const banner = page.getByRole("banner");
-  const newSite = banner.getByRole("button", { name: /^New Site/ });
-  const openSite = banner.getByRole("button", { name: /^Open Site/ });
-  const mark = banner.getByRole("button", { name: "Advanced", exact: true });
-  await expect(mark).toHaveCount(0);
-  await expect(newSite).toBeVisible();
-  await expect(openSite).toBeVisible();
-
-  await chooseFromMenu(app, page, "View", "Use Advanced Mode");
-  await expect(mark).toBeVisible();
-  await expect(newSite).toBeHidden();
-  await expect(openSite).toBeHidden();
-
-  await chooseFromMenu(app, page, "View", "Use Simple Mode");
-  await expect(mark).toHaveCount(0);
-  await expect(newSite).toBeVisible();
-});
-
-test("folds the panel buttons into one Panels menu in a narrow title bar, ticked as shown (#1195)", async ({
-  app,
-}) => {
-  await atTextSize(app, 1.5, 1280);
-  const banner = page.getByRole("banner");
-  // New and Open are in the Menu's File only, and the save status is its tick.
-  await expect(banner.getByRole("button", { name: /^New Site/ })).toBeHidden();
-  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
-  await expect(saveStatus(page)).toHaveText("Saved");
-
-  await expect(banner.getByRole("button", { name: "Show or Hide Left Panels" })).toBeHidden();
-  await banner.getByRole("button", { name: "Show or hide panels" }).click();
-  const bottom = page.getByRole("menuitemcheckbox", { name: /^Bottom Panel/ });
-  await expect(bottom).toHaveAttribute("aria-checked", "false");
-  await bottom.click();
+  for (const [menu, item] of [
+    ["File", "New Site…"],
+    ["File", "Open Site…"],
+    ["View", "Show or Hide Left Panels"],
+    ["View", "Show or Hide Bottom Panel"],
+    ["View", "Show or Hide Right Panels"],
+  ] as const) {
+    await expect(banner.getByRole("button", { name: item }), item).toHaveCount(0);
+    expect(await hasMenuItem(app, page, menu, item), item).toBe(true);
+  }
+  await chooseFromMenu(app, page, "View", "Show or Hide Bottom Panel");
   await expect(editor(page).drawer).toBeVisible();
-  await banner.getByRole("button", { name: "Show or hide panels" }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: /^Bottom Panel/ })).toHaveAttribute(
-    "aria-checked",
-    "true",
-  );
-  await page.keyboard.press("Escape");
 });
 
 /**
  * Checks the title bar with Site Check showing `count` ({@link titleBarLayout}): nothing over
- * anything else or cut off, nothing in the window controls' area, and `spare` px or more to spare.
+ * anything else or cut off, nothing in the window controls' area, and {@link LEAST_SPARE} or more to spare.
  */
-async function expectTitleBarFits(count: string, width: number, spare = 4): Promise<void> {
+async function expectTitleBarFits(count: string, width: number): Promise<void> {
   // Measured again until it settles: on Linux, the window controls' overlay reports the title
   // bar's room for the window's size before a resize for a moment after it.
   await expect(async () => {
     const layout = await titleBarLayout(page, count);
     console.log(
-      `[work] ${width} px title bar, "${count}": Publish ends at ${layout.publishRight.toFixed(1)} of ${layout.room} px, ${(layout.searchWidth - 140).toFixed(1)} px to spare`,
+      `[work] ${width} px title bar, "${count}": Publish ends at ${layout.publishRight.toFixed(1)} of ${layout.room} px, ${layout.spare.toFixed(1)} px to spare`,
     );
     expect(titleBarFaults(layout), count).toEqual([]);
     // Half a pixel for the zoom's rounding (#1195).
     expect(layout.publishRight, count).toBeLessThanOrEqual(layout.room + 0.5);
-    // The spare is what the search box has over its least, 140 px.
-    expect(layout.searchWidth - 140, count).toBeGreaterThanOrEqual(spare);
+    expect(layout.spare, count).toBeGreaterThanOrEqual(LEAST_SPARE);
   }).toPass({ timeout: 5_000 });
 }
 

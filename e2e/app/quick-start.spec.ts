@@ -241,7 +241,7 @@ test("marks a template's sample reviews as examples: outlined, opened from their
   await page.keyboard.press("Escape");
 
   // Site Check lists each review once, and This Is Correct takes one off the list.
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
   const examples = editor(page).drawer.locator('[data-rule="sampleDetails"]');
   const confirm = examples.getByRole("button", { name: /^This is correct: / });
   await expect(confirm.first()).toBeVisible();

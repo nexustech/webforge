@@ -48,31 +48,19 @@ const describing = (button: HTMLElement) =>
   document.getElementById(button.getAttribute("aria-describedby") ?? "");
 
 describe("PhonePreviewCue (3.2)", () => {
-  it("says a phone can open the preview while Stop Phone Preview is there, and runs it", async () => {
-    const { stop, turnOn } = renderCue();
+  it("shows only while Stop Phone Preview is there, a status saying so", () => {
+    const { turnOn } = renderCue();
     expect(screen.queryByRole("status")).toBeNull();
 
     const turnOff = turnOn();
-    // One status, around both forms; the title bar's width shows one (#1438), which happy-dom
-    // doesn't. Each says it's on in words a screen reader hears as the status appears.
-    const status = screen.getByRole("status");
-    expect(status.textContent).toContain("Phone preview on");
-    const wide = status.querySelector(".whitespace-nowrap");
-    // Stop says "Stop" and is named for what it stops, described by who can see the preview, for
-    // a screen reader on it (#1011).
-    const button = screen.getByRole("button", { name: "Stop Phone Preview" });
-    expect(button.textContent).toBe("Stop");
-    expect(describing(button)?.textContent).toContain("Anyone on this Wi-Fi");
-    // It never wraps (#1438).
-    expect(wide?.className).toContain("whitespace-nowrap");
-    await userEvent.click(button);
-    expect(stop).toHaveBeenCalledOnce();
+    // In words a screen reader hears as the status appears.
+    expect(screen.getByRole("status").textContent).toContain("Phone preview on");
 
     turnOff();
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("folds to the phone's icon, named as on, which shows the preview as it is (#1438)", async () => {
+  it("is the phone's icon, named as on, which shows the preview as it is (#1438)", async () => {
     const { show, stop, turnOn } = renderCue();
     turnOn();
     const icon = screen.getByRole("button", { name: "Phone preview on" });

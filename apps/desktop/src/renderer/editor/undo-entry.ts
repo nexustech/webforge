@@ -17,10 +17,9 @@ export function isCurrent(history: UndoableHistory, entryId: string): boolean {
 }
 
 /**
- * Undoes the step `entryId`, from its toast (D4) or the title bar's list of steps (UX-16). While
- * it is still the current step, that is a plain Undo. After later edits, it jumps to just before
- * it, undoing those too (they stay redoable in Undo History). If the step was undone, or then discarded by a new edit, nothing
- * happens. Returns whether anything changed (nothing does while a gesture is in progress).
+ * Undoes the step `entryId`, from its toast (D4). While it is still the current step,
+ * that is a plain Undo. After later edits, it jumps to just before it, undoing those too (they stay
+ * redoable in Undo History). If the step was undone, or then discarded by a new edit, nothing happens. Returns whether anything changed (nothing does while a gesture is in progress).
  */
 export function undoEntry(history: UndoableHistory, entryId: string): boolean {
   if (!isApplied(history, entryId)) {

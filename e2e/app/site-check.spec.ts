@@ -10,7 +10,7 @@ let page: Page;
 
 test.beforeEach(async ({ page: window }) => {
   page = window;
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
 });
 
 const drawer = () => editor(page).drawer;
@@ -70,7 +70,7 @@ test("its title-bar button says what it found, and opens it (#1009)", async () =
     .click();
   await expect(button).not.toHaveAccessibleName(before ?? "");
 
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
   await expect(drawer()).toBeHidden();
   await button.click();
   await expect(drawer().getByRole("tab", { name: "Site Check", selected: true })).toBeVisible();
@@ -88,7 +88,7 @@ for (const [width, height] of [
     await expect(rule("placeholders").getByRole("button", { name: /^Show / })).toHaveCount(4);
 
     // The drawer closed, as a new person's is, and the window this size.
-    await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+    await editor(page).togglePanels("Bottom");
     await expect(drawer()).toBeHidden();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.unmaximize());
     await app.evaluate(

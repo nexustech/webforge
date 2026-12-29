@@ -14,17 +14,20 @@ export const RetrySessionContext = createContext<Pick<EditorSession, "history" |
 /**
  * Keeps an error inside a panel or the canvas (R3): `message` and its button show in its place. It's
  * tried again by itself when what's wrong may have been mended (#2841, #2870), as `retry` says, or
- * without one as a panel is, by the window's {@link RetrySessionContext}.
+ * without one as a panel is, by the window's {@link RetrySessionContext}. In a toolbar's place, the
+ * message is one `line`.
  */
 export function RetryingBoundary({
   message,
   actionLabel,
   retry: given,
+  line = false,
   children,
 }: {
   readonly message: string;
   readonly actionLabel: string;
   readonly retry?: ErrorRetry | undefined;
+  readonly line?: boolean;
   readonly children: ReactNode;
 }) {
   const session = useContext(RetrySessionContext);
@@ -34,7 +37,13 @@ export function RetryingBoundary({
   return (
     <ErrorBoundary
       fallback={(reset) => (
-        <RetryingError message={message} actionLabel={actionLabel} reset={reset} retry={retry} />
+        <RetryingError
+          message={message}
+          actionLabel={actionLabel}
+          reset={reset}
+          retry={retry}
+          line={line}
+        />
       )}
     >
       {children}
@@ -47,16 +56,19 @@ function RetryingError({
   actionLabel,
   reset,
   retry,
+  line,
 }: {
   readonly message: string;
   readonly actionLabel: string;
   readonly reset: () => void;
   readonly retry: ErrorRetry | undefined;
+  readonly line: boolean;
 }) {
   // Before anything can change: a change missed here would leave the message up.
   useLayoutEffect(() => retry?.follow(reset), [retry, reset]);
   return (
     <ErrorFallback
+      line={line}
       message={message}
       actionLabel={actionLabel}
       onAction={() => {

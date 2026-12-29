@@ -25,9 +25,7 @@ function Harness({ loaded }: { loaded: LoadedSite | undefined }) {
 
 /** The component the shell mounts, rendered with the test's API. */
 function MountedStatus({ loaded }: { loaded: LoadedSite | undefined }) {
-  return (
-    <AutosaveStatus session={session} loaded={loaded} api={api} words onFailed={() => undefined} />
-  );
+  return <AutosaveStatus session={session} loaded={loaded} api={api} />;
 }
 
 beforeEach(() => {

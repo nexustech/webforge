@@ -27,7 +27,7 @@ export async function createFromTemplate(
   template: Template,
   beforeCreate: () => Promise<void> = async () => undefined,
 ): Promise<void> {
-  // The start screen's own (the welcome offers it too), not the title bar's New Site….
+  // The start screen's own: the welcome offers it too.
   await page
     .getByRole("button", { name: "Choose a Template Yourself…", exact: true })
     .first()

@@ -34,7 +34,6 @@ import {
   withToggled,
 } from "./selection.js";
 import { canvasLayout, designLabel, syncCanvasLayout } from "./shared-layout.js";
-import { undoEntry } from "./undo-entry.js";
 
 export type { EditorSelection } from "./selection.js";
 
@@ -178,12 +177,6 @@ export type EditorSession = {
   sendHeldText(): Promise<void>;
   /** How the canvas sends its held rich text on {@link sendHeldText} ({@link connectEngine}). */
   onSendHeldText(send: () => Promise<void>): Unsubscribe;
-  /**
-   * Undoes back to step `entryId`, that step included, in one jump (UX-16: the title bar's list
-   * of steps), after the canvas's edit in progress; a gesture in progress is dropped first, as
-   * Ctrl/Cmd+Z drops it. False if the step is gone.
-   */
-  undoTo(entryId: string): boolean;
 };
 
 /**
@@ -393,11 +386,6 @@ export function createEditorSession(
       return () => {
         textSenders.delete(send);
       };
-    },
-    undoTo(entryId) {
-      flushCanvas();
-      if (gesture?.active === true) gesture.cancel();
-      return undoEntry(history, entryId);
     },
   };
 }
