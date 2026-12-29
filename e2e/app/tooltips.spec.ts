@@ -11,7 +11,7 @@ import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { focusByKey } from "./focus-by-key.js";
-import { hoverUntilShown } from "./hover.js";
+import { hoverUntilShown, moveOffUntilGone } from "./hover.js";
 import { waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { failSaves, saveStatus } from "./save-status.js";
@@ -50,10 +50,9 @@ test("shows a toolbar's tooltips with their shortcuts, on hover and on the keybo
   await expect(tooltip()).toHaveText(/^Tablet \(.+2\)$/);
   // Off it, onto the left panels: not the title bar's empty part, the window's drag area, which
   // passes the page no pointer events, nor the canvas, whose frame takes them from the editor's.
-  // Twice, as a hand moves: the tooltip closes on a move after the pointer has left it.
-  await left.hover({ position: { x: 20, y: 40 } });
-  await left.hover({ position: { x: 30, y: 50 } });
-  await expect(tooltip()).toHaveCount(0);
+  const panels = await left.boundingBox();
+  if (panels === null) throw new Error("The left panels aren't shown");
+  await moveOffUntilGone(page, tooltip(), { x: panels.x + 40, y: panels.y + 40 });
 
   await focusByKey(toolbar().getByRole("radio", { name: "Mobile" }));
   await expect(tooltip()).toHaveText(/^Mobile \(.+3\)$/);
@@ -109,11 +108,13 @@ for (const { name, ...size } of [
     expect(Math.round(box.width)).toBeLessThanOrEqual(TOOLTIP_WIDEST);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(inner.width);
-    // Off it, near the window's foot: wrapped, it covers the top of the left panels. Then on away
-    // from it, as a tooltip stays while the pointer goes towards it. What's there may show its own.
-    await page.mouse.move(60, inner.height - 60);
-    await page.mouse.move(40, inner.height - 40);
-    await expect(tooltip().filter({ hasText: /^Your changes aren't being saved/ })).toHaveCount(0);
+    // Off it, near the window's foot: wrapped, it covers the top of the left panels. What's there may
+    // show its own.
+    await moveOffUntilGone(
+      page,
+      tooltip().filter({ hasText: /^Your changes aren't being saved/ }),
+      { x: 60, y: inner.height - 60 },
+    );
 
     // One click where the tooltip was opens the tab under it: by its place, as Playwright's own
     // click waits for whatever covers a control to go.
