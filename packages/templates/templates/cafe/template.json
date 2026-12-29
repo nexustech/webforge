@@ -354,6 +354,13 @@
             "siteName": "The Copper Kettle",
             "bindings": {
               "siteName": "general.name"
+            },
+            "button": true,
+            "buttonLabel": "Find us",
+            "buttonLink": {
+              "kind": "page",
+              "pageId": "cafe-home",
+              "anchor": "find-us"
             }
           }
         }
@@ -364,7 +371,7 @@
           "props": {
             "id": "footer",
             "contentWidth": "wide",
-            "text": "The Copper Kettle · Coffee, breakfast and lunch by the river",
+            "text": "The Copper Kettle · Coffee, breakfast and lunch",
             "variant": "columns",
             "columns": [
               {
@@ -399,7 +406,7 @@
                       "props": {
                         "id": "footer-contact-details",
                         "title": "Visit us",
-                        "text": "<p>Pop in for a coffee by the river.</p>",
+                        "text": "<p>Pop in for a coffee.</p>",
                         "showHours": true,
                         "showContact": true
                       }
@@ -436,7 +443,7 @@
                 "colors": "page",
                 "alignment": "left",
                 "title": "Good coffee and proper breakfasts",
-                "text": "A small café by the river in Kendal, open seven days a week.",
+                "text": "Breakfast, lunch and good coffee, in a small and friendly café.",
                 "buttonLabel": "See the menu",
                 "buttonLink": {
                   "kind": "page",
@@ -464,26 +471,26 @@
                     "props": {
                       "id": "feature-0",
                       "icon": "coffee",
-                      "title": "Coffee roasted down the road",
-                      "text": "<p>Our beans come from a roaster two miles away, and change with the seasons.</p>"
+                      "title": "Coffee the way you like it",
+                      "text": "<p>Espresso, flat white or a big mug of something milky.</p>"
                     }
                   },
                   {
                     "type": "Feature",
                     "props": {
                       "id": "feature-1",
-                      "icon": "croissant",
-                      "title": "Baked every morning",
-                      "text": "<p>Bread, scones and cakes from our own oven, ready when we open.</p>"
+                      "icon": "cake-slice",
+                      "title": "Cakes worth stopping for",
+                      "text": "<p>Scones, brownies and a cake of the day.</p>"
                     }
                   },
                   {
                     "type": "Feature",
                     "props": {
                       "id": "feature-2",
-                      "icon": "dog",
-                      "title": "Dogs and muddy boots welcome",
-                      "text": "<p>Water bowls by the door, and biscuits behind the counter.</p>"
+                      "icon": "armchair",
+                      "title": "Come as you are",
+                      "text": "<p>Muddy boots, laptops and small children are all fine by us.</p>"
                     }
                   }
                 ],
@@ -491,54 +498,169 @@
               }
             },
             {
-              "type": "Gallery",
+              "type": "Section",
               "props": {
-                "id": "gallery",
-                "variant": "featured",
+                "id": "taste",
                 "colors": "page",
-                "title": "From the counter",
-                "images": [
+                "contentWidth": "wide",
+                "content": [
                   {
-                    "type": "GalleryImage",
+                    "type": "Heading",
                     "props": {
-                      "id": "image-0",
-                      "image": {
-                        "mediaId": "cafe-breakfast"
-                      },
-                      "caption": "Eggs and seeded toast"
+                      "id": "taste-title",
+                      "text": "A taste of the menu",
+                      "size": "medium"
                     }
                   },
                   {
-                    "type": "GalleryImage",
+                    "type": "Columns",
                     "props": {
-                      "id": "image-1",
-                      "image": {
-                        "mediaId": "cafe-cake"
-                      },
-                      "caption": "Lemon cake, every day"
+                      "id": "taste-dishes",
+                      "columns": [
+                        {
+                          "type": "Column",
+                          "props": {
+                            "id": "taste-eggs",
+                            "content": [
+                              {
+                                "type": "Image",
+                                "props": {
+                                  "id": "taste-eggs-image",
+                                  "image": {
+                                    "mediaId": "cafe-breakfast"
+                                  },
+                                  "shape": "wide",
+                                  "width": "full",
+                                  "rounded": true
+                                }
+                              },
+                              {
+                                "type": "Heading",
+                                "props": {
+                                  "id": "taste-eggs-name",
+                                  "text": "Eggs on toast",
+                                  "size": "small"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "id": "taste-eggs-text",
+                                  "text": "<p>Poached, fried or scrambled.</p>"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "Column",
+                          "props": {
+                            "id": "taste-soup",
+                            "content": [
+                              {
+                                "type": "Image",
+                                "props": {
+                                  "id": "taste-soup-image",
+                                  "image": {
+                                    "mediaId": "cafe-lunch"
+                                  },
+                                  "shape": "wide",
+                                  "width": "full",
+                                  "rounded": true
+                                }
+                              },
+                              {
+                                "type": "Heading",
+                                "props": {
+                                  "id": "taste-soup-name",
+                                  "text": "Soup of the day",
+                                  "size": "small"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "id": "taste-soup-text",
+                                  "text": "<p>Ask what's in the pot today.</p>"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "Column",
+                          "props": {
+                            "id": "taste-cake",
+                            "content": [
+                              {
+                                "type": "Image",
+                                "props": {
+                                  "id": "taste-cake-image",
+                                  "image": {
+                                    "mediaId": "cafe-cake"
+                                  },
+                                  "shape": "wide",
+                                  "width": "full",
+                                  "rounded": true
+                                }
+                              },
+                              {
+                                "type": "Heading",
+                                "props": {
+                                  "id": "taste-cake-name",
+                                  "text": "Lemon drizzle",
+                                  "size": "small"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "id": "taste-cake-text",
+                                  "text": "<p>Sharp, sweet and sticky on top.</p>"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "layout": {
+                        "$responsive": {
+                          "desktop": "equal",
+                          "mobile": "stacked"
+                        }
+                      }
                     }
                   },
                   {
-                    "type": "GalleryImage",
+                    "type": "Button",
                     "props": {
-                      "id": "image-2",
-                      "image": {
-                        "mediaId": "cafe-coffee"
+                      "id": "taste-menu",
+                      "label": "See the full menu",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "cafe-menu",
+                        "newTab": false
                       },
-                      "caption": "A flat white"
-                    }
-                  },
-                  {
-                    "type": "GalleryImage",
-                    "props": {
-                      "id": "image-3",
-                      "image": {
-                        "mediaId": "cafe-lunch"
-                      },
-                      "caption": "Soup of the day"
+                      "style": "outline"
                     }
                   }
                 ]
+              }
+            },
+            {
+              "type": "ContactDetails",
+              "props": {
+                "id": "find-us",
+                "advanced": {
+                  "anchorId": "find-us"
+                },
+                "variant": "split",
+                "colors": "page",
+                "title": "Come and see us",
+                "text": "<p>Drop in for a coffee, breakfast or lunch.</p>",
+                "showHours": true,
+                "showContact": true,
+                "contentWidth": "wide"
               }
             },
             {
@@ -585,8 +707,8 @@
                 "id": "call-to-action",
                 "variant": "banner",
                 "colors": "page",
-                "title": "Coming with six or more?",
-                "text": "Call us the day before and we'll keep a table for you.",
+                "title": "Coming with a group?",
+                "text": "Call us first, and we'll tell you if we can keep a table.",
                 "buttonLabel": "Call us",
                 "buttonLink": {
                   "kind": "phone",
@@ -624,13 +746,13 @@
                 "colors": "page",
                 "contentWidth": "narrow",
                 "title": "What we serve",
-                "text": "<p>Everything is made here each morning, from breakfast to the last slice of cake.</p>",
+                "text": "<p>Breakfast, lunch and cake, with plenty of coffee to go with them.</p>",
                 "items": [
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "breakfast-0",
-                      "heading": "Breakfast, until 11:30",
+                      "heading": "Breakfast",
                       "name": "Full breakfast",
                       "price": "£10.50",
                       "description": "<p>Two eggs, bacon or mushrooms, sausage, beans, tomato and sourdough toast.</p>"
@@ -670,10 +792,10 @@
                     "type": "MenuItem",
                     "props": {
                       "id": "lunch-0",
-                      "heading": "Lunch, from 11:30",
+                      "heading": "Lunch",
                       "name": "Soup of the day",
                       "price": "£6.50",
-                      "description": "<p>Made fresh each morning, with bread and butter.</p>"
+                      "description": "<p>Ask what's in the pot today. With bread and butter.</p>"
                     }
                   },
                   {
@@ -703,7 +825,7 @@
                       "heading": "",
                       "name": "Ploughman's",
                       "price": "£9.50",
-                      "description": "<p>Local cheese, ham, pickle, apple and a crusty roll.</p>"
+                      "description": "<p>Cheese, ham, pickle, apple and a crusty roll.</p>"
                     }
                   },
                   {
@@ -713,7 +835,7 @@
                       "heading": "Cakes and bakes",
                       "name": "Scone with jam and cream",
                       "price": "£4.00",
-                      "description": "<p>Plain or fruit, still warm in the morning.</p>"
+                      "description": "<p>Plain or fruit.</p>"
                     }
                   },
                   {
@@ -723,7 +845,7 @@
                       "heading": "",
                       "name": "Lemon drizzle",
                       "price": "£3.50",
-                      "description": "<p>Our most asked-for cake.</p>"
+                      "description": "<p>Sharp, sweet and sticky on top.</p>"
                     }
                   },
                   {
@@ -733,7 +855,7 @@
                       "heading": "",
                       "name": "Chocolate brownie",
                       "price": "£3.50",
-                      "description": "<p>Gluten-free, and nobody can tell.</p>"
+                      "description": "<p>Dark, soft in the middle, and good with a coffee.</p>"
                     }
                   },
                   {
@@ -753,7 +875,7 @@
                       "heading": "Drinks",
                       "name": "Coffee",
                       "price": "from £2.80",
-                      "description": "<p>Espresso, americano, flat white, latte and cappuccino. Oat milk at no extra cost.</p>"
+                      "description": "<p>Espresso, americano, flat white, latte and cappuccino. Ask if you'd like oat milk.</p>"
                     }
                   },
                   {
@@ -783,7 +905,7 @@
                       "heading": "",
                       "name": "Cold drinks",
                       "price": "from £2.20",
-                      "description": "<p>Fresh orange juice, local apple juice and sparkling water.</p>"
+                      "description": "<p>Orange juice, apple juice and sparkling water.</p>"
                     }
                   }
                 ]
@@ -795,7 +917,7 @@
                 "id": "allergies",
                 "colors": "page",
                 "title": "Allergies",
-                "text": "<p>Please tell us about any allergies when you order. Our kitchen handles nuts, gluten, dairy and eggs, so we can't promise that a dish is free of them.</p>"
+                "text": "<p>Please tell us about any allergies when you order.</p>"
               }
             }
           ]
@@ -823,7 +945,7 @@
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "Our story",
-                "text": "<p>Hannah opened The Copper Kettle in 2016, in what used to be the town's ironmonger. The old copper kettle on the counter came with the building.</p><p>We cook everything here, we buy from farms and bakers nearby, and we try to make every visit feel like coming round to a friend's for breakfast.</p>",
+                "text": "<p>The Copper Kettle is a place for a good breakfast, a quiet coffee or a long lunch.</p><p>We like simple food, cooked well, and we try to make every visit feel like coming round to a friend's for breakfast.</p>",
                 "image": {
                   "mediaId": "cafe-riverside"
                 }
@@ -836,7 +958,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Who you'll meet",
-                "text": "<p>A small team, most mornings.</p>",
+                "text": "<p>The people behind the counter.</p>",
                 "items": [
                   {
                     "type": "TeamMember",
@@ -847,6 +969,11 @@
                       "text": "<p>Makes the coffee, knows everyone's order, and bakes the scones.</p>",
                       "photo": {
                         "mediaId": "cafe-hannah"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   },
@@ -859,6 +986,11 @@
                       "text": "<p>Runs the kitchen, and has opinions about how to fry an egg.</p>",
                       "photo": {
                         "mediaId": "cafe-sam"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   }
@@ -890,7 +1022,7 @@
                 "variant": "split",
                 "colors": "page",
                 "title": "Find us",
-                "text": "<p>On Bridge Street, by the river. There's a car park two minutes' walk away.</p>",
+                "text": "<p>Here's where we are, and when we're open.</p>",
                 "showHours": true,
                 "showContact": true
               }
@@ -908,7 +1040,7 @@
                     "props": {
                       "id": "faq-0",
                       "question": "Do you take bookings?",
-                      "answer": "<p>For six or more, yes: call us the day before. Otherwise just come in, and we'll find you a seat.</p>"
+                      "answer": "<p>Call us first, and we'll tell you if we can keep a table. Or just come in.</p>"
                     }
                   },
                   {
@@ -916,15 +1048,15 @@
                     "props": {
                       "id": "faq-1",
                       "question": "Can I bring my dog?",
-                      "answer": "<p>Of course. Dogs on leads are welcome inside and out.</p>"
+                      "answer": "<p>Ask us before you come, and we'll tell you where there's room.</p>"
                     }
                   },
                   {
                     "type": "FaqItem",
                     "props": {
                       "id": "faq-2",
-                      "question": "Is there step-free access?",
-                      "answer": "<p>Yes, through the front door, and there's an accessible toilet.</p>"
+                      "question": "What if I need step-free access?",
+                      "answer": "<p>Call or send us a message about what you need, and we'll talk it through before you come.</p>"
                     }
                   },
                   {
@@ -932,7 +1064,7 @@
                     "props": {
                       "id": "faq-3",
                       "question": "Do you do vegan food?",
-                      "answer": "<p>Yes. Ask for the vegan breakfast, or the soup, which is usually vegan too.</p>"
+                      "answer": "<p>Ask us what's on today, and tell us what you do and don't eat.</p>"
                     }
                   }
                 ]
@@ -944,7 +1076,7 @@
                 "id": "contact-form",
                 "colors": "inverse",
                 "title": "Send us a message",
-                "text": "<p>Questions about catering, parties or anything else. We reply within a day.</p>",
+                "text": "<p>Questions about your visit, or anything else.</p>",
                 "askPhone": false,
                 "buttonLabel": "Send"
               }

@@ -4,7 +4,7 @@ id: templates
 title: Templates and example sites
 summary: The ready-made starting sites, their pages and their themes.
 related: [getting-started, themes, pages]
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Templates and example sites
@@ -28,6 +28,8 @@ Every site also has a **Page not found** page, which visitors see when they foll
 A site made from a template or an example starts with gentle animations: its sections fade in as visitors scroll to them, as its **Animations** setting is on _Subtle_. A Blank site starts still. The page in the editor stays still while you work, so open **Preview** to see it, and nothing moves for visitors whose device asks for less motion. To keep a section still, set its **Entrance animation** to _None_ (see [Styling](styling.md#entrance-animation)); to turn them off for the whole site, choose _Off_ in the Theme tab's **Animations** (see [Animations](themes.md#animations)).
 
 The templates' images are free to use, and they're copied into your site's [Media](media.md) when you make it. Replace them with your own whenever you like.
+
+In **Café / Restaurant**, the Header's **Find us** button goes to your opening hours and address on the Home page. Both come from [Site Settings](site-settings.md), so fill them in there.
 
 ## Example sites
 

@@ -105,6 +105,73 @@ describe("Opening hours and contact (2.8)", () => {
     expect(html(section({ showHours: false }))).not.toContain("md:grid-cols-2");
   });
 
+  /** The section in a column of the Footer, where it draws without its frame (5.39). */
+  const inFooter = (props: Record<string, unknown> = {}): NodeDoc => ({
+    type: "Footer",
+    props: {
+      id: "footer",
+      ...siteLibrary.components.Footer?.defaults,
+      variant: "columns",
+      columns: [{ type: "FooterColumn", props: { id: "column", content: [section(props)] } }],
+    },
+  });
+  const HOURS_TITLE = t("siteText.openingHours");
+  const CONTACT_TITLE = t("siteText.contactUs");
+  const hours = exported().openingHours;
+  const places = [
+    ["side by side", section(), true],
+    ["one above the other", section({ variant: "stacked" }), false],
+    ["in a Footer column", inFooter(), false],
+  ] as const;
+  // What Site Settings hold, and the parts that have something to say then.
+  const filled = [
+    ["only hours", exported({}, hours), [HOURS_TITLE]],
+    [
+      "only the note on hours",
+      exported({ "contact.openingHoursNote": "Shut." }, []),
+      [HOURS_TITLE],
+    ],
+    [
+      "only contact details",
+      exported({ ...SETTINGS, "contact.openingHoursNote": undefined }, []),
+      [CONTACT_TITLE],
+    ],
+    ["an address alone", exported({ "contact.address": "1 High Street" }, []), [CONTACT_TITLE]],
+    ["a phone number alone", exported({ "contact.phone": "+44 1" }, []), [CONTACT_TITLE]],
+    ["an email address alone", exported({ "contact.email": "a@b.example" }, []), [CONTACT_TITLE]],
+    ["both", exported(), [HOURS_TITLE, CONTACT_TITLE]],
+    ["nothing", exported({}, []), []],
+  ] as const;
+  const drawnTitles = (drawn: string) =>
+    [HOURS_TITLE, CONTACT_TITLE].filter((title) => drawn.includes(`>${title}<`));
+
+  describe.each(places)("%s", (_, node, sideBySide) => {
+    it.each(filled)(
+      "draws only the parts with something to say, given %s (#1558)",
+      (_, context, titles) => {
+        const drawn = html(node, context);
+
+        expect(drawnTitles(drawn)).toEqual([...titles]);
+        // One part takes the whole width, as when the other is off; none leaves no empty box.
+        expect(drawn.includes("md:grid-cols-2")).toBe(sideBySide && titles.length === 2);
+        expect(drawn).not.toMatch(/<(div|address)[^>]*><\/\1>/);
+      },
+    );
+
+    it.each(filled)(
+      "keeps both parts on the canvas, with their hints, given %s (#1558)",
+      (_, context) => {
+        const drawn = html(node, {
+          ...context,
+          emptySetting: (key) => <em>{`hint:${key}`}</em>,
+        });
+
+        expect(drawnTitles(drawn)).toEqual([HOURS_TITLE, CONTACT_TITLE]);
+        expect(drawn.includes("md:grid-cols-2")).toBe(sideBySide);
+      },
+    );
+  });
+
   it("starts with its title, its text and both parts", () => {
     expect(siteLibrary.components.ContactDetails?.defaults).toMatchObject({
       title: t("starter.contactDetailsTitle"),
