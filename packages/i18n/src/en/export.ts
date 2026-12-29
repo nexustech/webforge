@@ -99,6 +99,10 @@ export const exportSite = {
     "On “{page}”, “{name}” was left out: its code asks for something {appName} doesn’t offer.",
   "export.report.itemUnknownBehaviourIn":
     "In the {region}, “{name}” was left out: its code asks for something {appName} doesn’t offer.",
+  "export.report.itemMisplacedPart":
+    "On “{page}”, “{name}” was left out: its code puts a carousel or tabs together in a way that can’t work.",
+  "export.report.itemMisplacedPartIn":
+    "In the {region}, “{name}” was left out: its code puts a carousel or tabs together in a way that can’t work.",
   "export.report.itemNewer":
     "On “{page}”, “{name}” was left out: it needs a newer version of {appName}.",
   "export.report.itemNewerIn":

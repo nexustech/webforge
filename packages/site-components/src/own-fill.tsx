@@ -13,6 +13,7 @@ import type { ComponentDef } from "./component-def.js";
 import { type DrawnFields, drawnFieldValues, valueByPlace } from "./drawn-values.js";
 import { ENLARGE_ATTRIBUTE, EnlargeLink } from "./lightbox.js";
 import { isButton, OWN_FILLED_MAX, replaceDeadButtons } from "./own-cleaned.js";
+import { framesIn } from "./own-frame.js";
 import {
   type Attribute,
   attributeOf,
@@ -118,6 +119,9 @@ const BUTTON_HINT = "mt-2 block text-sm";
 
 /** The classes that make a link look like one, or answer the pointer: `link`, `hover:underline`. */
 const LINK_LOOK = /^(?:link(?:-.*)?|underline|cursor-pointer|(?:.*:)?(?:group-)?hover:.*)$/;
+
+/** A tag in cleaned HTML, opening, as {@link OPENING_TAG} has it, or closing. */
+const TAG = new RegExp(`${OPENING_TAG.source}|</[a-z][a-z0-9]*>`, "gi");
 
 /** `attributes` greyed by the class `look`, which only the canvas shows. */
 function greyed(attributes: readonly Attribute[], look: string): Attribute[] {
@@ -324,7 +328,11 @@ export function fillHoles(
     // A link the component wrote itself has no field in the Edit panel to choose it in.
     return isField ? `${button}${hinted}` : button;
   });
-  return shown.replace(OPENING_TAG, (_, name: string, text: string, end = "") =>
-    fill(name, text, end),
+  const { siteText } = context;
+  const frames = framesIn(shown, { id: elementId, siteText, stacked: hinted !== undefined });
+  return shown.replace(
+    TAG,
+    (whole, name: string | undefined, text: string, end: string | undefined, at: number) =>
+      frames.get(at) ?? (name === undefined ? whole : fill(name, text, end ?? "")),
   );
 }

@@ -15,6 +15,7 @@ export const LEFT_OUT_CODES = {
   "loose-in-table": "item-loose-in-table",
   "too-many-classes": "item-too-many-classes",
   "unknown-behaviour": "item-unknown-behaviour",
+  "misplaced-part": "item-misplaced-part",
   newer: "item-newer",
 } as const satisfies Record<Exclude<LeftOutReason, "unknown">, BuildWarning["code"]>;
 

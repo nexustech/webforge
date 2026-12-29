@@ -98,3 +98,84 @@ export function PlacedLink({
     </a>
   );
 }
+
+/** A mark of the part `name`, with what's asked of it, as `BEHAVIOUR_ATTRIBUTE` is read. */
+const partOf = (...words: readonly (string | false)[]) => ({
+  [BEHAVIOUR]: words.filter((word) => word !== false).join(" "),
+});
+
+/** The contract's `Carousel`. */
+export function PlacedCarousel({
+  label,
+  className,
+  dots,
+  change,
+  autoplay,
+  controls,
+  children,
+}: {
+  readonly label: string;
+  readonly className?: string;
+  readonly dots?: "above" | "under";
+  readonly change?: "slide" | "fade";
+  readonly autoplay?: 5 | 7 | 10;
+  readonly controls?: ReactNode;
+  readonly children?: ReactNode;
+}) {
+  const options = [
+    dots !== undefined && `dots-${dots}`,
+    change === "fade" && "fade",
+    autoplay !== undefined && `autoplay-${autoplay}`,
+  ];
+  const hasControls = controls !== undefined && controls !== null && controls !== false;
+  return (
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: Webforge names its own region by it.
+    <div {...partOf("carousel", ...options)} aria-label={label} className={className}>
+      {hasControls ? <div {...partOf("carousel-controls")}>{controls}</div> : null}
+      {children}
+    </div>
+  );
+}
+
+type PartProps = { readonly className?: string; readonly children?: ReactNode };
+
+/** The contract's `Slide`. */
+export function PlacedSlide({ className, children }: PartProps) {
+  return (
+    <div {...partOf("slide")} className={className}>
+      {children}
+    </div>
+  );
+}
+
+/** The contract's `CarouselButton`. */
+export function PlacedCarouselButton({
+  goes,
+  className,
+  children,
+}: PartProps & { readonly goes: "previous" | "next" }) {
+  return (
+    <button type="button" {...partOf(goes)} className={className}>
+      {children}
+    </button>
+  );
+}
+
+/** The contract's `Tabs`. */
+export function PlacedTabs({ className, children }: PartProps) {
+  return (
+    <div {...partOf("tabs")} className={className}>
+      {children}
+    </div>
+  );
+}
+
+/** The contract's `Tab`. */
+export function PlacedTab({ label, className, children }: PartProps & { readonly label: string }) {
+  return (
+    <div {...partOf("tab")} className={className}>
+      <p {...partOf("tab-label")}>{label}</p>
+      {children}
+    </div>
+  );
+}

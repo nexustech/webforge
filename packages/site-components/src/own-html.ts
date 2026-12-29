@@ -32,18 +32,6 @@ export const HOLE_TAGS = { img: "media", a: "link", div: "richtext" } as const;
  */
 export const BEHAVIOUR_ATTRIBUTE = "data-wf-behaviour";
 
-/**
- * What a component may ask for by {@link BEHAVIOUR_ATTRIBUTE}, and the one tag that may: `lightbox`,
- * a picture that opens larger. The scripts that belong to the page, not to a part of it, aren't here,
- * nor is what loads another site.
- */
-const OWN_BEHAVIOURS = { lightbox: "img" } as const;
-
-/** The name of a script a component may ask for. */
-export type OwnBehaviour = keyof typeof OWN_BEHAVIOURS;
-
-const isOwnBehaviour = (name: string): name is OwnBehaviour => Object.hasOwn(OWN_BEHAVIOURS, name);
-
 /** An attribute's name as one is written: `aria-*` lets others through. */
 const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
 
@@ -143,6 +131,100 @@ export function isOwnClass(name: string): boolean {
   return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
 }
 
+/** Whether `selector`, which starts with the element, `&`, goes on to another: `&_button`, `&~*`. */
+function leavesElement(selector: string): boolean {
+  const steps = selector.replaceAll("_", " ").trim();
+  let depth = 0;
+  let quote: string | undefined;
+  for (const character of steps) {
+    if (quote !== undefined) {
+      if (character === quote) quote = undefined;
+    } else if (character === '"' || character === "'") quote = character;
+    else if (character === "[" || character === "(") depth += 1;
+    else if (character === "]" || character === ")") depth -= 1;
+    else if (depth === 0 && /[\s>+~|]/.test(character)) return true;
+  }
+  return false;
+}
+
+/**
+ * daisyUI's classes that style any tag in what has them, or after it, such as a carousel's buttons:
+ * a test compiles every class there is and fails when the list is out of date.
+ */
+export const REACHING_CLASSES: ReadonlySet<string> = new Set([
+  "aura",
+  "avatar",
+  "avatar-placeholder",
+  "breadcrumbs",
+  "card-side",
+  "countdown",
+  "diff-item-1",
+  "diff-item-2",
+  "dock",
+  "drawer-end",
+  "drawer-side",
+  "dropdown",
+  "dropdown-open",
+  "fab",
+  "fab-close",
+  "fab-flower",
+  "fab-main-action",
+  "filter",
+  "floating-label",
+  "footer",
+  "footer-center",
+  "hover-3d",
+  "hover-gallery",
+  "join",
+  "menu",
+  "menu-paged",
+  "modal-backdrop",
+  "otp",
+  "otp-joined",
+  "rating",
+  "rating-half",
+  "react-day-picker",
+  "stack",
+  "swap",
+  "tab-content",
+  "tabs-border",
+  "tabs-bottom",
+  "tabs-box",
+  "tabs-lg",
+  "tabs-lift",
+  "tabs-md",
+  "tabs-sm",
+  "tabs-top",
+  "tabs-xl",
+  "tabs-xs",
+  "text-rotate",
+  "toast",
+  "toggle",
+  "vc",
+  "wf-wall",
+]);
+
+/** Tailwind's that do: they set what's between the tags in what has them. */
+const BETWEEN = /^-?(?:space|divide)-/;
+
+/**
+ * Whether the class `name`, one a component may have ({@link isOwnClass}), styles other tags than
+ * the one that has it: those in it, or after it.
+ */
+export function reachesOut(name: string): boolean {
+  const parts = partsOf(name, ":") ?? [];
+  const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
+  return (
+    REACHING_CLASSES.has(utility) ||
+    BETWEEN.test(utility) ||
+    parts.slice(0, -1).some((part) => {
+      if (part === "*" || part === "**") return true;
+      if (!part.startsWith("[&") && !part.startsWith("[_")) return false;
+      return partsOf(part.slice(1, -1), ",")?.some(leavesElement) ?? true;
+    })
+  );
+}
+
 /** Where a component's own link may go: anywhere else is a link field's, which Site Check reads. */
 const OWN_LINK = /^(?:mailto:|tel:|#)/i;
 
@@ -169,7 +251,7 @@ const only = (
 const IN_SVG: ReadonlySet<string> = new Set(SVG_TAGS);
 
 /** A tag in cleaned HTML, opening or closing, where a `<` starts a tag and a value is in quotes. */
-const ANY_TAG = /<(\/?)([a-z][a-z0-9]*)(?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
+export const ANY_TAG = /<(\/?)([a-z][a-z0-9]*)(?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
 
 /**
  * `html`, cleaned, with only SVG's own tags left in each `<svg>`, and the text of the others. It's
@@ -265,45 +347,9 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * It keeps one tag more, `<button>`, which can only be pressed: none of what would send a form, open
  * something or take the focus by itself. And two attributes: {@link HOLE_ATTRIBUTE}, on the tags
  * `fillHoles` reads it from, and {@link BEHAVIOUR_ATTRIBUTE}, on any and whatever it asks for, so
- * {@link behaviourFaultIn} can say so. Neither reaches a page.
+ * `withPartsReady` (own-parts.ts) can say so. Neither reaches a page.
  */
 export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));
-
-/** What a picture that opens larger has, as the cleaning leaves it. */
-const ENLARGED = ` ${BEHAVIOUR_ATTRIBUTE}="lightbox"`;
-
-/**
- * `html`, cleaned, whose pictures in a link or a button don't open larger: a click goes where the
- * link does, and one link can't be in another. Told here, once, so the canvas, a page and the list
- * of its scripts all go by the same.
- */
-export function withoutHeldEnlarge(html: string): string {
-  if (!html.includes(ENLARGED)) return html;
-  /** How many links and buttons what's being read is in. */
-  let holders = 0;
-  return html.replace(ANY_TAG, (tag, closing: string, name: string) => {
-    if (name === "a" || name === "button") holders += closing === "" ? 1 : -1;
-    return holders > 0 && name === "img" ? tag.replace(ENLARGED, "") : tag;
-  });
-}
-
-/**
- * What's wrong with what `html`, cleaned, asks for by {@link BEHAVIOUR_ATTRIBUTE}, if anything: a
- * name that isn't offered, or one on another tag than its own, as only code that doesn't use
- * `@webforge/component`'s helpers can have. The check of a component as it's written can use it too.
- */
-export function behaviourFaultIn(html: string): "unknown-behaviour" | undefined {
-  if (!html.includes(BEHAVIOUR_ATTRIBUTE)) return undefined;
-  for (const [, tag = "", text = ""] of html.matchAll(OPENING_TAG)) {
-    const asked = attributesIn(text).find(([name]) => name === BEHAVIOUR_ATTRIBUTE);
-    if (asked === undefined) continue;
-    const [, name = ""] = asked;
-    if (!isOwnBehaviour(name) || OWN_BEHAVIOURS[name] !== tag) {
-      return "unknown-behaviour";
-    }
-  }
-  return undefined;
-}
 
 /** The different classes in `html`, cleaned already. */
 export const classesIn = (html: string): ReadonlySet<string> =>

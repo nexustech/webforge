@@ -13,7 +13,7 @@ import {
   sameJson,
   withoutGonePictures,
 } from "@webforge/model";
-import { cleanedDrawing, OWN_DRAWING_CLASSES } from "@webforge/site-components";
+import { cleanedDrawing, frameClasses, OWN_DRAWING_CLASSES } from "@webforge/site-components";
 import {
   type Catalogue,
   catalogueWith,
@@ -600,7 +600,15 @@ function classesOf(drawing: OwnDrawing): readonly string[] {
   if (known !== undefined) return known;
   const shown = cleanedDrawing(drawing);
   const found =
-    "html" in shown ? [...new Set([...OWN_DRAWING_CLASSES, ...classesOfHtml(shown.html)])] : [];
+    "html" in shown
+      ? [
+          ...new Set([
+            ...OWN_DRAWING_CLASSES,
+            ...classesOfHtml(shown.html),
+            ...frameClasses(shown.html),
+          ]),
+        ]
+      : [];
   classesFound.set(drawing, found);
   return found;
 }

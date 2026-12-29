@@ -42,6 +42,7 @@ export const extraLibrary: ComponentLibrary = withComponents(siteLibrary, {
   }),
 });
 
+export { framesIn } from "./own-frame.js";
 // For the tests that what a component may write (packages/component) is what's read here, and that
 // no class it may have styles the page round it, which takes the site's stylesheet (packages/pipeline).
 export {
@@ -50,6 +51,8 @@ export {
   isOwnClass,
   NO_FIELD,
   PAGE_CLASSES,
+  REACHING_CLASSES,
+  reachesOut,
 } from "./own-html.js";
 // For the test that a site's own components show rich text as these do (packages/component, #2803).
 export { BODY_TEXT_CLASSES } from "./typography.js";

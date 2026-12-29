@@ -651,6 +651,14 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawings.classes.getState()).toContain("btn");
   });
 
+  it("asks for the CSS of what Webforge draws round a carousel's slides too (#2164)", async () => {
+    const { asks, drawings } = setUp([of(card, "a")], { noCss: true });
+    const slide = '<div data-wf-behaviour="slide" class="p-7">One</div>';
+    const html = `<div data-wf-behaviour="carousel" aria-label="A">${slide}</div>`;
+    await asks[0]?.answer(drawn(html));
+    expect(drawings.classes.getState()).toEqual(expect.arrayContaining(["p-7", "flex-col"]));
+  });
+
   it("never shows a drawing that waited for its CSS once it no longer holds, or its source changed", async () => {
     const { asks, shown, setTitle, edit, spoil, drawings } = setUp(
       [of(card, "a", { title: "1" })],

@@ -3,7 +3,13 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Scanner } from "@tailwindcss/oxide";
 import { DEFAULT_THEME } from "@webforge/model";
-import { isOwnClass, PAGE_CLASSES } from "@webforge/site-components/testing";
+import {
+  framesIn,
+  isOwnClass,
+  PAGE_CLASSES,
+  REACHING_CLASSES,
+  reachesOut,
+} from "@webforge/site-components/testing";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ClassCatalogue, loadClassCatalogue } from "../src/class-catalogue.js";
 import { buildSiteCss, siteStylesheetSource, tailwindLoaders } from "../src/css.js";
@@ -70,6 +76,88 @@ const stylesPage = (css: string): boolean =>
     return !prelude.startsWith("@") && picksPage(prelude);
   });
 
+/** What only places something in what it's in, or rounds its corners: it hides and disables nothing. */
+const ONLY_PLACES =
+  /^(?:grid-(?:area|(?:row|column)(?:-\w+)?)|flex(?:-(?:grow|shrink|basis))?|order|(?:align|justify|place)-self|margin[\w-]*|border-[\w-]*radius|--join[\w-]*)\s*:/;
+
+/** The selectors of `css`'s rules that do more than place, one nested in another written in full. */
+function selectorsOf(css: string): string[] {
+  const found: string[] = [];
+  const round: { readonly selector: string; readonly isRule: boolean; does: boolean }[] = [];
+  let text = "";
+  const endDeclaration = () => {
+    const rule = round.at(-1);
+    if (rule !== undefined && text.trim() !== "" && !ONLY_PLACES.test(text.trim()))
+      rule.does = true;
+    text = "";
+  };
+  const pieces = css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/\\.|"[^"]*"|'[^']*'|[\s\S]/g);
+  for (const [piece] of pieces) {
+    if (piece === "{") {
+      const prelude = text.trim();
+      const parent = round.at(-1)?.selector ?? "";
+      const nested = prelude.includes("&") ? prelude : `& ${prelude}`;
+      const isRule = !prelude.startsWith("@");
+      const selector = isRule && parent !== "" ? nested.replaceAll("&", `:is(${parent})`) : prelude;
+      round.push({ selector: isRule ? selector : parent, isRule, does: false });
+      text = "";
+    } else if (piece === "}") {
+      endDeclaration();
+      const rule = round.pop();
+      if (rule?.does !== true) continue;
+      if (rule.isRule) found.push(rule.selector);
+      // In an at-rule in a rule, it's the rule's.
+      else if (rule.selector !== "") found.push(rule.selector);
+    } else if (piece === ";") endDeclaration();
+    else text += piece;
+  }
+  return found;
+}
+
+/** A tag of Webforge's frames: its name, its classes, and its attributes. */
+type FrameTag = { readonly tag: string; readonly attributes: ReadonlyMap<string, string> };
+
+const tagsOf = (html: string): FrameTag[] =>
+  [...html.matchAll(/<([a-z]+)([^>]*)>/g)].map(([, tag = "", text = ""]) => ({
+    tag,
+    attributes: new Map(
+      [...text.matchAll(/ ([a-z-]+)="([^"]*)"/g)].map(([, name = "", value = ""]) => [name, value]),
+    ),
+  }));
+
+/** Whether the compound selector `own`, without its `:not()` and `:has()`, may pick `each`. */
+function mayPick(own: string, { tag, attributes }: FrameTag): boolean {
+  const named = /^[a-z][a-z0-9-]*/.exec(own)?.[0];
+  const classes = attributes.get("class")?.split(" ") ?? [];
+  return (
+    (named === undefined || named === tag) &&
+    [...own.matchAll(/\.((?:\\.|[\w-])+)/g)].every(([, name = ""]) => classes.includes(name)) &&
+    [...own.matchAll(/\[([\w-]+)(?:[~|^$*]?="?([^"\]]*)"?)?\]/g)].every(
+      ([, name = "", value]) =>
+        attributes.has(name) && (value === undefined || attributes.get(name) === value),
+    )
+  );
+}
+
+/** Whether `selector`, of the class `name`, picks one of `tags` by where it is to another tag. */
+function picksFrame(selector: string, name: string, tags: readonly FrameTag[], placed = false) {
+  return split(selector, /^,$/).some((one): boolean => {
+    const compounds = split(one, /^[\s>+~]$/);
+    const last = (compounds.at(-1) ?? "").replace(
+      /:(?:not|has)\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g,
+      "",
+    );
+    const isPlaced = placed || compounds.length > 1 || /^\s*[>+~]/.test(one);
+    const wrapped = /^:(?:is|where)\((.*)\)([^()]*)$/s.exec(last)?.[1];
+    if (wrapped !== undefined) return picksFrame(wrapped, name, tags, isPlaced);
+    if (!isPlaced || /::(?:part|placeholder)/.test(last)) return false;
+    // Its own tag, whatever that's in.
+    if ([...last.matchAll(/\.((?:\\.|[\w-])+)/g)].some(([, each]) => each === name)) return false;
+    const only = last.replace(/:nth-(?:last-)?child\([^()]* of (\.[\w-]+)\)/g, "$1");
+    return tags.some((each) => mayPick(only.replace(/::?[a-z-]+(?:\([^()]*\))?/g, ""), each));
+  });
+}
+
 /** Whether every comment, quote, bracket and block of `css` ends, and none ends that never began. */
 function isClosed(css: string): boolean {
   const rest = css.replace(/\/\*[\s\S]*?\*\/|\\[\s\S]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "");
@@ -127,6 +215,30 @@ describe("a class in a component's drawing (#2163)", () => {
     for (const name of page) {
       for (const each of [name, `md:${name}`, `hover:${name}`, `!${name}`, `${name}!`]) {
         expect(isOwnClass(each), each).toBe(false);
+      }
+    }
+  });
+
+  it("is told when it styles the controls Webforge draws: the list is all that do (#2164)", () => {
+    const tags = tagsOf(
+      [
+        ...framesIn(
+          `<div data-wf-behaviour="carousel dots-above autoplay-5"><div data-wf-behaviour="slide"></div></div><div data-wf-behaviour="tabs"><div data-wf-behaviour="tab"><p data-wf-behaviour="tab-label">A</p></div></div>`,
+          { id: "a", siteText: () => "", stacked: false },
+        ).values(),
+      ].join(""),
+    );
+    expect(tags.filter(({ tag }) => tag === "button")).toHaveLength(5);
+    const css = cssOf(catalogue.classes);
+    const reaching = catalogue.classes.filter((name, index) =>
+      selectorsOf(css[index] ?? "").some((selector) => picksFrame(selector, name, tags)),
+    );
+    expect(
+      reaching.filter((name) => isOwnClass(name) && !/^-?(?:space|divide)-/.test(name)).sort(),
+    ).toEqual([...REACHING_CLASSES].sort());
+    for (const name of reaching) {
+      for (const each of [name, `md:${name}`, `hover:${name}`, `!${name}`, `${name}!`]) {
+        expect(!isOwnClass(each) || reachesOut(each), each).toBe(true);
       }
     }
   });

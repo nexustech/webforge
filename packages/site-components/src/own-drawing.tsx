@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ComponentDef } from "./component-def.js";
 import { cleanedDrawing, isEmpty, nothingIn } from "./own-cleaned.js";
 import { fillHoles, type PlacedElement } from "./own-fill.js";
+import { BEHAVIOUR_ATTRIBUTE } from "./own-html.js";
 import type { StoredData } from "./stored-data.js";
 
 /**
@@ -19,6 +20,10 @@ export const OWN_DRAWING_CLASSES = [
   "overflow-clip",
   "[overflow-clip-margin:40px]",
 ] as const;
+
+/** `html`, cleaned, with no place in it marked for one of Webforge's scripts. */
+const withoutParts = (html: string) =>
+  html.replaceAll(new RegExp(` ${BEHAVIOUR_ATTRIBUTE}="[^"]*"`, "g"), "");
 
 /** A drawing with its pictures, links and rich text, or why there's none, `empty` with nothing to show. */
 export type FilledDrawing =
@@ -45,6 +50,10 @@ export function filledDrawing(
   if (nothing === "values") return { problem: "values" };
   const html = fillHoles(shown.html, def, element);
   if (isEmpty(html)) return { problem: "empty" };
+  // A carousel's strip and buttons show, whatever is in it: with nothing in its slides, there's none.
+  if (nothing === "empty" && isEmpty(fillHoles(withoutParts(shown.html), def, element))) {
+    return { problem: "empty" };
+  }
   return nothing === undefined ? { html } : { html, leftOut: true };
 }
 

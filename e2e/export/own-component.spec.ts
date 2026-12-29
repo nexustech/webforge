@@ -198,3 +198,102 @@ test.describe("a picture that opens larger (#2164)", () => {
     });
   });
 });
+
+test.describe("carousels and tabs (#2164)", () => {
+  test.beforeEach(({ page }) => openSite(page, OWN_COMPONENT_SITE, "moving/index.html"));
+
+  const carousel = (page: Page, name: string) => page.getByRole("region", { name });
+
+  test.describe("with motion", () => {
+    test.use({ motion: true, reducedMotion: "no-preference" });
+
+    test("move by Webforge's arrows, and one that moves by itself can be stopped", async ({
+      page,
+    }) => {
+      const plain = carousel(page, "Plain slides");
+      // No class of the component's hides or covers it.
+      const stop = plain.getByRole("button", { name: "Stop the slides" });
+      await stop.click();
+      await expect(plain.getByRole("button", { name: "Play the slides" })).toBeVisible();
+      await plain.getByRole("button", { name: "Next slide" }).click();
+      await expect(plain.getByText("Plain Two")).toBeInViewport();
+      await expect(plain.getByText("Plain One")).not.toBeInViewport();
+      await plain.getByRole("button", { name: "Slide 3 of 3" }).click();
+      await expect(plain.getByText("Plain Three")).toBeInViewport();
+      // The other carousel on the page is where it was.
+      await expect(carousel(page, "Own slides").getByText("Own One")).toBeInViewport();
+    });
+  });
+
+  test("move by the component's own arrows, over the slides, with a link in one still a link", async ({
+    page,
+  }) => {
+    const own = carousel(page, "Own slides");
+    await expect(own.getByRole("button")).toHaveCount(2);
+    const next = own.getByRole("button", { name: "Next slide" });
+    const [arrow, strip] = [
+      await boxOf(next),
+      await boxOf(own.locator("[data-wf-carousel-track]")),
+    ];
+    expect(arrow.y).toBeGreaterThan(strip.y);
+    expect(arrow.y + arrow.height).toBeLessThan(strip.y + strip.height);
+    await next.click();
+    await expect(own.getByRole("link", { name: "Own link Two" })).toBeVisible();
+
+    // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes buttons by.
+    await page.keyboard.press("Tab");
+    await next.focus();
+    await expect(next).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    const link = own.getByRole("link", { name: "Own link Three" });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page).toHaveURL(/about\.html$/);
+  });
+
+  test("show one panel at a time, by a click or the arrow keys", async ({ page }) => {
+    const [times, prices] = [page.getByText("Seven to three"), page.getByText("Loaves from £4")];
+    await expect(times).toBeVisible();
+    await expect(prices).toBeHidden();
+    await page.getByRole("tab", { name: "Prices" }).click();
+    await expect(prices).toBeVisible();
+    await expect(times).toBeHidden();
+    await page.keyboard.press("ArrowLeft");
+    await expect(page.getByRole("tab", { name: "Times" })).toBeFocused();
+    await expect(times).toBeVisible();
+  });
+
+  test.describe("for a visitor who asked for less motion, on a phone", () => {
+    test.use({
+      viewport: { width: 375, height: 700 },
+      contextOptions: { reducedMotion: "reduce" },
+    });
+
+    test("don't move by themselves, and never push the page sideways", async ({ page }) => {
+      const plain = carousel(page, "Plain slides");
+      await expect(plain.getByRole("button", { name: "Play the slides" })).toBeVisible();
+      await expect(plain.getByText("Plain One")).toBeInViewport();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      for (const button of await page.locator("[data-wf-carousel-controls] button").all()) {
+        const { width, height } = await boxOf(button);
+        expect(Math.min(width, height)).toBeGreaterThanOrEqual(24);
+      }
+    });
+  });
+
+  test.describe("without scripts", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("scroll, with no buttons, and every panel under its label", async ({ page }) => {
+      await expect(page.locator(".wf-own button:visible")).toHaveCount(0);
+      const last = page.getByText("Plain Three");
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      for (const words of ["Times", "Seven to three", "Prices", "Loaves from £4"]) {
+        await expect(page.locator(".wf-own").getByText(words, { exact: true })).toBeVisible();
+      }
+    });
+  });
+});

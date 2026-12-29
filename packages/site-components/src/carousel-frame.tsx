@@ -74,6 +74,19 @@ function Dots({ siteText }: { readonly siteText: SiteText }) {
   );
 }
 
+/** The row of a carousel's own buttons. */
+const ROW_CLASSES = "flex items-center justify-end gap-1";
+
+/**
+ * What lets buttons drawn some other way be over the slides, and the slides' links still be clicked
+ * between them: the strip is under what comes before it, and only the buttons take a click.
+ */
+const OVER_SLIDES = {
+  frame: "relative isolate",
+  strip: "-z-1",
+  controls: "pointer-events-none [&_a]:pointer-events-auto",
+} as const;
+
 /**
  * The markup `webforge.js`'s "carousel" behaviour reads, around any children, each child a slide
  * (#1646): a named region, the buttons' row, the strip that swipes and scrolls by itself without
@@ -93,6 +106,8 @@ export function carouselFrame({
   step,
   dots = "none",
   change = "slide",
+  controls,
+  stacked = false,
   children,
 }: {
   /** What screen readers call it. Never empty: a nameless region is no landmark (axe). */
@@ -112,12 +127,56 @@ export function carouselFrame({
   /** Where its dots go, if it has any. */
   readonly dots?: (typeof CAROUSEL_DOTS)[number];
   readonly change?: (typeof CAROUSEL_CHANGES)[number];
+  /** Its buttons drawn some other way, over the slides if need be, and which arrows are in them. */
+  readonly controls?:
+    | { readonly arrows: ReadonlySet<"previous" | "next">; readonly children: ReactNode }
+    | undefined;
+  /** For a canvas that draws it whole: each slide under the last, as no one can move the strip there. */
+  readonly stacked?: boolean;
   readonly children: ReactNode;
 }) {
+  const pause =
+    autoplayMs === undefined ? null : (
+      <PauseButton
+        group="carousel"
+        attribute="data-wf-carousel-play"
+        stopLabel={siteText("siteText.stopSlides")}
+        startLabel={siteText("siteText.startSlides")}
+      />
+    );
+  const previous =
+    controls?.arrows.has("previous") === true ? null : (
+      <IconButton
+        size="small"
+        data-wf-carousel-previous=""
+        aria-label={siteText("siteText.previousSlide")}
+      >
+        <StrokeIcon path={PREVIOUS_ICON} />
+      </IconButton>
+    );
+  const next =
+    controls?.arrows.has("next") === true ? null : (
+      <IconButton size="small" data-wf-carousel-next="" aria-label={siteText("siteText.nextSlide")}>
+        <StrokeIcon path={NEXT_ICON} />
+      </IconButton>
+    );
+  // The rotation button comes first (APG).
+  const row = (
+    <>
+      {pause}
+      {previous}
+      {dots === "above" ? <Dots siteText={siteText} /> : null}
+      {next}
+    </>
+  );
+  const hasRow = pause !== null || previous !== null || next !== null || dots === "above";
+  const strip = stacked
+    ? "relative flex flex-col gap-4 rounded-box"
+    : "relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto";
   return (
     // A labelled <section> is a region landmark: the carousel's own, named by its label.
     <section
-      className={`site-carousel group/carousel space-y-3${className === "" ? "" : ` ${className}`}`}
+      className={`site-carousel group/carousel space-y-3${controls === undefined ? "" : ` ${OVER_SLIDES.frame}`}${className === "" ? "" : ` ${className}`}`}
       aria-roledescription={siteText("siteText.carousel")}
       aria-label={label}
       data-layout={layout}
@@ -133,37 +192,22 @@ export function carouselFrame({
       data-wf-carousel-step={step}
       data-wf-carousel-fade={change === "fade" ? "" : undefined}
     >
-      {/* Shown by the script, which makes them work; the rotation button comes first (APG). */}
-      <div className="flex items-center justify-end gap-1" data-wf-carousel-controls="" hidden>
-        {autoplayMs === undefined ? null : (
-          <PauseButton
-            group="carousel"
-            attribute="data-wf-carousel-play"
-            stopLabel={siteText("siteText.stopSlides")}
-            startLabel={siteText("siteText.startSlides")}
-          />
-        )}
-        <IconButton
-          size="small"
-          data-wf-carousel-previous=""
-          aria-label={siteText("siteText.previousSlide")}
-        >
-          <StrokeIcon path={PREVIOUS_ICON} />
-        </IconButton>
-        {dots === "above" ? <Dots siteText={siteText} /> : null}
-        <IconButton
-          size="small"
-          data-wf-carousel-next=""
-          aria-label={siteText("siteText.nextSlide")}
-        >
-          <StrokeIcon path={NEXT_ICON} />
-        </IconButton>
-      </div>
+      {/* Shown by the script, which makes them work. */}
+      {controls === undefined ? (
+        <div className={ROW_CLASSES} data-wf-carousel-controls="" hidden>
+          {row}
+        </div>
+      ) : (
+        <div data-wf-carousel-controls="" hidden>
+          {hasRow ? <div className={ROW_CLASSES}>{row}</div> : null}
+          <div className={OVER_SLIDES.controls}>{controls.children}</div>
+        </div>
+      )}
       {/* Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
           names hidden in its slides: they'd widen the page (#2973). */}
       {/* biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls. */}
       <div
-        className={`relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto${change === "fade" ? ` ${FADING_CLASSES}` : ""}`}
+        className={`${strip}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
         data-wf-carousel-track=""
         role="group"
         aria-label={siteText("siteText.slides")}

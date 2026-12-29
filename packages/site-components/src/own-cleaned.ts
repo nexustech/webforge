@@ -5,7 +5,6 @@ import {
   attributeOf,
   attributesIn,
   BEHAVIOUR_ATTRIBUTE,
-  behaviourFaultIn,
   classesIn,
   cleanOwnHtml,
   HOLE_ATTRIBUTE,
@@ -13,9 +12,8 @@ import {
   looseTagIn,
   NO_FIELD,
   OPENING_TAG,
-  type OwnBehaviour,
-  withoutHeldEnlarge,
 } from "./own-html.js";
+import { type OwnBehaviour, ownPartsIn, withPartsReady } from "./own-parts.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned and after: cleaning runs
@@ -61,11 +59,12 @@ export const isButton = (classes: string): boolean => /(?:^|\s)btn(?:\s|$)/.test
 
 /**
  * Whether a tag with `attributes` is a button that goes nowhere: a link that looks like one, with no
- * address nor a place for one, or any `<button>`, which has nothing to do (#2164).
+ * address nor a place for one, or any `<button>` but a carousel's arrow, as it has nothing to do (#2164).
  */
 const isDeadButton = (tag: string, attributes: string): boolean =>
-  tag === "button" ||
-  (isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
+  (tag === "button" && !attributes.includes(` ${BEHAVIOUR_ATTRIBUTE}="`)) ||
+  (tag === "a" &&
+    isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
     !/\shref="/i.test(attributes) &&
     (attributes.includes(NOT_CHOSEN) || !attributes.includes(` ${HOLE_ATTRIBUTE}="`)));
 
@@ -112,15 +111,15 @@ function clean(drawing: OwnDrawing): OwnDrawing {
   if ("problem" in drawing) return drawing;
   // Before it's cleaned, or cleaning it would be what takes too long.
   if (drawing.html.length > OWN_DRAWING_MAX) return { problem: "values" };
-  const html = withoutHeldEnlarge(cleanOwnHtml(drawing.html));
+  const kept = cleanOwnHtml(drawing.html);
   // A bare `&` is written `&amp;`. Said here too, as what's cleaned once is cleaned again by the
   // build: the canvas would show one that the website leaves out.
-  if (html.length > OWN_DRAWING_MAX) return { problem: "values" };
-  const problem =
-    looseTagIn(html) ??
-    behaviourFaultIn(html) ??
-    (classesIn(html).size > OWN_CLASSES_MAX ? "too-many-classes" : undefined);
-  return problem === undefined ? { html } : { problem };
+  if (kept.length > OWN_DRAWING_MAX) return { problem: "values" };
+  const loose = looseTagIn(kept);
+  if (loose !== undefined) return { problem: loose };
+  const ready = withPartsReady(kept);
+  if ("problem" in ready) return ready;
+  return classesIn(ready.html).size > OWN_CLASSES_MAX ? { problem: "too-many-classes" } : ready;
 }
 
 /**
@@ -148,6 +147,18 @@ const PICTURE_LENGTH = 1_000;
 
 /** And one that opens larger, besides its alt text again: the link round it. */
 const ENLARGE_LENGTH = 300;
+
+/** About what Webforge writes for a carousel, with its buttons and dots, or for tabs, and for each in one. */
+const FRAME_LENGTHS: Readonly<
+  Partial<Record<ReturnType<typeof ownPartsIn>[number]["name"], number>>
+> = {
+  carousel: 4_000,
+  slide: 60,
+  tabs: 1_000,
+  tab: 200,
+  next: 300,
+  previous: 300,
+};
 
 /**
  * What gives the value each place in an element's HTML gets, by {@link valueByPlace}: undefined for
@@ -193,6 +204,7 @@ export function nothingIn(
     length += enlarges ? 2 * written + ENLARGE_LENGTH : written;
     if (kind === "media") length += PICTURE_LENGTH;
   }
+  for (const { name } of ownPartsIn(html)) length += FRAME_LENGTHS[name] ?? 0;
   if (length > OWN_FILLED_MAX) return "values";
   if (!isEmpty(shown)) return undefined;
   return isFilled(shown === html ? placed : placedIn(shown)) ? undefined : "empty";
@@ -206,15 +218,20 @@ const isFilled = (placed: ReturnType<ReturnType<typeof placesOf>>): boolean =>
  * Webforge's scripts that a website needs for `html`, what an element of `def` with `props` drew,
  * cleaned (#2164): those of what it shows, not of a picture that isn't chosen.
  */
-export const behavioursIn = (
+export function behavioursIn(
   html: string,
   def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
-): readonly OwnBehaviour[] =>
-  html.includes(BEHAVIOUR_ATTRIBUTE) &&
-  placesOf(def, props)(html).some(({ enlarges, value }) => enlarges && value !== undefined)
-    ? ["lightbox"]
-    : [];
+): readonly OwnBehaviour[] {
+  const asked = new Set(ownPartsIn(html).map(({ name }) => name));
+  const enlarges =
+    asked.has("lightbox") &&
+    placesOf(def, props)(html).some(({ enlarges, value }) => enlarges && value !== undefined);
+  return [
+    ...(enlarges ? (["lightbox"] as const) : []),
+    ...(["carousel", "tabs"] as const).filter((name) => asked.has(name)),
+  ];
+}
 
 /** A main heading in cleaned HTML, and what's in it. */
 const MAIN_HEADING = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/gi;
