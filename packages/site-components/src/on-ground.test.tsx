@@ -430,6 +430,23 @@ describe("a Call to action's banner", () => {
     ]);
   });
 
+  it("says its own edge wherever a Background covers the band, for the theme's rule to give way (#3015)", () => {
+    const marks = (props: Props) => {
+      const page = drawn([node("CallToAction", { buttonLink: LINK, variant: "banner", ...props })]);
+      return classOf(page.querySelector(".btn"))
+        .split(" ")
+        .filter((name) => name.endsWith(EDGE_CLASS));
+    };
+    const onPhone = (mobile: string) => ({
+      lookBackground: perDevice({ mobile, desktop: "default" }),
+    });
+    expect(marks({})).toEqual([]);
+    expect(marks(onPhone("accent"))).toEqual([`max-md:${EDGE_CLASS}`]);
+    // A page surface, which its buttons can be told from, has none to name.
+    expect(marks(onPhone("base-200"))).toEqual([`max-md:${EDGE_CLASS}`]);
+    expect(marks({ lookBackground: "base-200" })).toEqual([EDGE_CLASS]);
+  });
+
   it("does with a note under its button too (#1585)", () => {
     expect(banner({ buttonNote: "Open every day" })).toEqual([]);
     expect(banner({ buttonNote: "Open every day", ...BRAND })).toEqual(ON_BRAND);
@@ -719,6 +736,23 @@ describe("a filled button's edge (#3015)", () => {
         lookGradientTo: "primary",
       }),
     ).toEqual([nameOf("accent--primary--at--primary")]);
+    // A see-through gradient alone lies over the fill its style gives it, not over the section's.
+    const faint = {
+      lookGradientDirection: "toRight",
+      lookGradientFrom: "base-100/10",
+      lookGradientTo: "base-100/20",
+    };
+    const over = (fill: string) => nameOf(`base-100-o10--base-100-o20--over--${fill}--at--accent`);
+    const accent = { lookBackground: "accent" };
+    expect(on(accent, faint)).toEqual([over("primary")]);
+    expect(on(accent, { ...faint, style: "secondary" })).toEqual([over("secondary")]);
+    // An outlined one has none, and its own Background is under it.
+    expect(on(accent, { ...faint, style: "outline" })).toEqual([over("accent")]);
+    expect(on(accent, { ...faint, lookBackground: "neutral" })).toEqual([over("neutral")]);
+    // It stays as its section is hovered.
+    expect(on({ lookHoverColor: "accent" }, faint)).toEqual([
+      `wf-round-hovered:${over("primary")}`,
+    ]);
     // With the pointer on it.
     expect(on(BRAND, { lookHoverColor: "accent" })).toEqual([
       nameOf("main--at--primary"),

@@ -772,9 +772,14 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
             id: "s",
             ...section,
             content: [
-              of === "t"
-                ? { type: "Text", props: { id: "t", text: "<p>Open daily</p>", ...own } }
-                : { type: "Heading", props: { id: "h", text: "Hours", ...own } },
+              of === "i"
+                ? {
+                    type: "Icon",
+                    props: { ...siteLibrary.components.Icon?.defaults, id: "i", ...own },
+                  }
+                : of === "t"
+                  ? { type: "Text", props: { id: "t", text: "<p>Open daily</p>", ...own } }
+                  : { type: "Heading", props: { id: "h", text: "Hours", ...own } },
               questions,
             ],
           },
@@ -796,7 +801,7 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
         />,
         { wrapper: atLevel(level) },
       );
-      const said = screen.queryByText(/hard to read/i)?.textContent;
+      const said = screen.queryByText(/hard to (read|see)/i)?.textContent;
       const codes = level === "simple" ? simpleModeCodesIn(container) : [];
       cleanup();
       expect(codes).toEqual([]);
@@ -814,6 +819,24 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     // In a question's pale box, though it reads on the section.
     expect(says("lookColor", white)).toMatch(
       /^Hard to read in the boxes inside it: contrast 1.*Choose another colour\.$/,
+    );
+    // An Icon that takes the text's colour there is a drawing, which needs less (#3009).
+    const icon = (own: Readonly<Record<string, unknown>>, level: EditorLevel = "advanced") =>
+      ["lookBackground", "lookHoverColor"].map((name) =>
+        says(name, white, own, { of: "i", level }),
+      );
+    expect(icon({ lookBackground: "[#8a8a8a]" })).toEqual([undefined, undefined]);
+    expect(icon({ lookBackground: "[#bbbbbb]" })[0]).toMatch(
+      /^The icon on it is hard to see: contrast 1\.9:1, less than the 3:1 it needs\./,
+    );
+    expect(icon({ lookBackground: "[#bbbbbb]" }, "simple")[0]).toMatch(
+      /^The icon on it is hard to see\. Choose/,
+    );
+    expect(icon({ lookHoverColor: "[#bbbbbb]" })[1]).toMatch(
+      /^The icon is hard to see with the pointer on it: contrast 1\.9:1, less than the 3:1/,
+    );
+    expect(icon({ lookHoverColor: "[#bbbbbb]" }, "simple")[1]).toMatch(
+      /^The icon is hard to see with the pointer on it\. Choose/,
     );
     // A gradient's says which colour to change for the one that reads: not the gradient's (#3017).
     const near = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };

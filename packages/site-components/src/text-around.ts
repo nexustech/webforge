@@ -49,6 +49,11 @@ export type TextAround = {
    * takes the place of the one at rest.
    */
   readonly under: { readonly rest: string; readonly hovered: string };
+  /**
+   * Over an overlay with a Text colour chosen: the colour the text has there if not, one the theme's CSS
+   * works out included, which what keeps the overlay's still has.
+   */
+  readonly overlays?: { readonly rest: string; readonly hovered: string } | undefined;
   readonly rest: TextOn;
   /** With the pointer on the item, and so on what's round it too. */
   readonly hovered: TextOn;
@@ -79,17 +84,18 @@ export const PAGE_TEXT: TextsAround = onEveryDevice(ON_PAGE);
 
 /**
  * What's round an element whose text has a colour of its own, a Button's label (#3017): what it's on
- * decides on a Background of its own, though a Text colour chosen round it doesn't reach it.
+ * decides on a Background of its own, though a Text colour chosen round it doesn't reach it. A Hero's
+ * buttons over its overlay are in the colour that reads there (#3076).
  */
 export const forOwnText = (around: TextsAround): TextsAround =>
   eachDevice((device) => {
-    const { chosen, under, rest, hovered } = around[device];
+    const { chosen, under, overlays = under, rest, hovered } = around[device];
     if (!chosen) return around[device];
     return {
       ...around[device],
       chosen: false,
-      rest: { ...rest, text: under.rest },
-      hovered: { ...hovered, text: under.hovered },
+      rest: { ...rest, text: overlays.rest },
+      hovered: { ...hovered, text: overlays.hovered },
     };
   });
 
@@ -101,7 +107,7 @@ const behindSection = (values: Values): NonNullable<Ground["behind"]> =>
   values.colors === "inverse" ? "otherPalette" : PAGE_GROUND;
 
 /** The ground `colours`, one or a gradient's two, make over `behind`. */
-function groundOf(
+export function groundOf(
   [on, to]: readonly [string, (string | undefined)?],
   behind: Ground["behind"],
 ): Ground {
@@ -270,6 +276,20 @@ export const followsGround = (
   component: { readonly graphic?: boolean | undefined },
   values: Readonly<Record<string, unknown>>,
 ): boolean => component.graphic === true && values.color === THEMES;
+
+/**
+ * Whether a mark with `values` on `device`, with `around` it, is in the theme's main colour, at rest and
+ * with the pointer on it: on the page's surfaces alone, whatever Text colour was chosen round it.
+ * Elsewhere it's in the text's (#2979). What draws one (`useMarkColour`) and what measures one
+ * (`textsByColour`) both ask this. What's round it may be hovered where the mark isn't, which can
+ * show another colour through its Background: the main colour has to do for both.
+ */
+export function isMainMark(values: Values, around: TextAround, device: Breakpoint) {
+  const { inside, beside } = drawnOn(values, around, device);
+  const rest = isSurface(inside.rest) && isSurface(beside);
+  const changes = hoverColourOn(values, device) !== undefined;
+  return { rest, hovered: changes ? isSurface(inside.hovered) : rest };
+}
 
 /** Whether `asks` is a role: the text's colour is the theme's, or the page's again inside it. */
 const isPaired = (asks: Asks | undefined) => typeof asks === "object" && "role" in asks;
@@ -535,7 +555,11 @@ export function drawnInSection(
   };
   // Its Background is under the overlay, so only a Text colour is left to take in.
   const drawn = drawnOn({ ...values, ...NO_BACKGROUND }, given, device);
-  if (drawn.inside.chosen || (rest.text === text && hovered.text === text)) return drawn;
+  if (rest.text === text && hovered.text === text) return drawn;
+  if (drawn.inside.chosen) {
+    const overlays = { rest: rest.text, hovered: hovered.text };
+    return { ...drawn, inside: { ...drawn.inside, overlays } };
+  }
   return {
     ...drawn,
     rest: `${textClass(rest.text)}!`,

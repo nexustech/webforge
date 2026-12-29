@@ -665,7 +665,8 @@ const EDGE_RULE = [
  * The same edge on a main button on a dark band of its component's own (a Call to action's banner), in
  * a theme whose Brand looks like its Neutral: by the stylesheet alone, so that the button's classes, and
  * every site in a curated theme, whose never do, are as they were. Where a Background covers the band, the
- * button has {@link ON_GROUND_CLASS}, and its edge goes by that Background.
+ * button has {@link ON_GROUND_CLASS}, and its edge goes by that Background. On one device alone, its own edge
+ * ({@link EDGE_RULE}) wins there, as this rule weighs nothing (`:where`).
  */
 function bandEdgeRules(tokens: ThemeTokens): string[] {
   const edge = (palette: "colors" | "inverse") =>
@@ -678,7 +679,7 @@ function bandEdgeRules(tokens: ThemeTokens): string[] {
     `[data-theme="${INVERSE_THEME}"] { --wf-band-edge: ${inverse}; }`,
     "@layer utilities {",
     "  @media not print {",
-    `    .bg-neutral .btn-primary${filled}:not(.btn-outline, .btn-ghost, .btn-link, .btn-disabled, :disabled, .${ON_GROUND_CLASS}) {`,
+    `    :where(.bg-neutral .btn-primary${filled}:not(.btn-outline, .btn-ghost, .btn-link, .btn-disabled, :disabled, .${ON_GROUND_CLASS})) {`,
     "      border-color: var(--wf-band-edge, var(--btn-border));",
     "    }",
     "  }",

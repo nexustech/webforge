@@ -384,6 +384,7 @@ export function buttonsAndMarks(
     { lookBackground: "base-200/50" },
     { lookBackground: "base-100", lookHoverColor: "primary" },
   ].map((look) => made("Icon", { lookPadding: "s", ...look }));
+  const onSurfaces = icons.filter(({ props }) => /^base-/.test(String(props.lookBackground)));
   const buttons = ["theme", "outline", "primary", "secondary"].map((style) =>
     made("Button", { label: `Book (${style})`, link: LINK, style }),
   );
@@ -481,6 +482,8 @@ export function buttonsAndMarks(
       ),
       ...["neutral", "base"].map(overAnImage),
       few({ lookBackground: "primary" }, ownFills),
+      // In a Text colour chosen there, which an Icon on a surface of its own isn't in (#3009).
+      few({ lookBackground: "neutral", lookColor: "neutral-content" }, onSurfaces),
     ].map((each) => withProps(each, { colors })),
   );
   const grounds: readonly Props[] = [

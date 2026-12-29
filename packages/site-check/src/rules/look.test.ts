@@ -815,6 +815,21 @@ describe("text on a colour someone chose (#2980)", () => {
     expect(rows([section(near, text("one"))])).toEqual([]);
   });
 
+  it("holds an Icon that follows it to what a drawing needs, and says it's one (#3009)", () => {
+    const white = { lookBackground: "[#000000]", lookColor: "[#ffffff]" };
+    const icon = (lookBackground: string) => testNode("Icon", "icon", { lookBackground });
+    // White on it is 3.45:1.
+    expect(rows([section(white, icon("[#8a8a8a]"))])).toEqual([]);
+    const [row, ...more] = rows([section(white, icon("[#bbbbbb]"))]);
+    expect(more).toEqual([]);
+    expect(row).toMatchObject({
+      place: { nodeId: "icon" },
+      values: { how: "behind", required: 3, drawn: "graphic" },
+    });
+    // On a surface of the page it's in Brand, which reads there, whatever the text's colour is.
+    expect(rows([section(white, icon("base-100"))])).toEqual([]);
+  });
+
   it("measures a gradient that the look of every item of its kind has", () => {
     const [row, ...more] = rows([section({}, text("one"))], {
       ...studio,

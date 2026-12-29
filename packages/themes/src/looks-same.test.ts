@@ -143,7 +143,7 @@ describe("the edges a theme's stylesheet gives (#3015)", () => {
     expect(lines).toHaveLength(2);
     expect(lines.join("\n")).not.toContain("!important");
     // In a layer, as every rule of the site's own stylesheet, in none, wins over that.
-    expect(css).toMatch(/@layer utilities \{\n {2}@media not print \{\n {4}\.bg-neutral/);
+    expect(css).toMatch(/@layer utilities \{\n {2}@media not print \{\n {4}:where\(\.bg-neutral/);
   });
 
   it("are worked out again in the sections a theme stripes", () => {
@@ -170,7 +170,10 @@ describe("the edges a theme's stylesheet gives (#3015)", () => {
     // The shape two themes share has none, as it's their colours that decide.
     expect(themeCss(themeShape(alike))).not.toContain("wf-band-edge");
     // One on a Background over the band goes by that, not the band.
-    expect(themeCss(alike)).toMatch(/\.bg-neutral \.btn-primary:not\([^)]*, \.wf-on-ground\) \{/);
+    // On one device alone, its own edge does (`max-md:wf-edge`), as this weighs nothing.
+    expect(themeCss(alike)).toMatch(
+      / {4}:where\(\.bg-neutral \.btn-primary:not\([^)]*, \.wf-on-ground\)\) \{/,
+    );
     const outlined = { ...alike, buttons: { ...alike.buttons, style: "outline" as const } };
     expect(themeCss(outlined)).toContain(".bg-neutral .btn-primary.wf-filled:not(");
   });

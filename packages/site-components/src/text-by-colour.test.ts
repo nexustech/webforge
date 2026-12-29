@@ -157,6 +157,19 @@ describe("textsByColour (#2980)", () => {
     }
   });
 
+  it("is no Icon in Brand, on a page's surface in a coloured section or in a question's box (#3009)", () => {
+    const icon = (props: Props = {}) => testNode("Icon", "icon", props);
+    const around = section({ lookBackground: "neutral", lookColor: "[#ffffff]" });
+    expect(decided(around, icon({ lookBackground: "base-100" }))).toEqual([]);
+    expect(decided(around, icon({ lookBackground: "accent" }))).toHaveLength(1);
+    const question = [testNode("Accordion", "faq", {}), testNode("AccordionItem", "q", {})];
+    expect(decided(around, ...question, text())).toMatchObject([{ how: "inBox" }]);
+    expect(decided(around, ...question, icon())).toEqual([]);
+    // With the pointer on it alone, it's in the text's colour.
+    const changes = { lookBackground: "base-100", lookHoverColor: "accent" };
+    expect(decided(around, icon(changes))).toMatchObject([{ how: "hovered" }]);
+  });
+
   it("doesn't look for the size of a text its caller has no use for", () => {
     const read: string[] = [];
     const watched = {

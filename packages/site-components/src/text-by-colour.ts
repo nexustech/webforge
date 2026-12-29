@@ -10,6 +10,7 @@ import { hasWords } from "./main-heading.js";
 import { ownSurfaceOf } from "./own-surface.js";
 import {
   followsGround,
+  isMainMark,
   isSurface,
   type PlaceFacts,
   type TextThere,
@@ -154,7 +155,7 @@ function writtenBy(nodes: readonly NodeDoc[], facts: TextFacts): ColourUse | und
   if (node === undefined || component === undefined) return undefined;
   const values = { ...component.defaults, ...facts.valuesOf(node) };
   const own = colourUseOf(component, "lookColor", values);
-  // An Icon that follows its Background is drawn in the text's colour there (#3009).
+  // An Icon that follows its Background is drawn in the text's colour, where it isn't in Brand (#3009).
   if (followsGround(component, values)) return own;
   if (NOT_WRITTEN.has(node.type)) return undefined;
   if (WRITES_ANYWAY.has(node.type)) return own;
@@ -221,7 +222,8 @@ type Chosen = { readonly at: number; readonly field: string };
  * read on a computer: one for the colours at rest and one for those when hovered, where someone chose
  * them. Nothing where:
  *
- * - it writes no text, or draws in the theme's own colours, whose pairs the Theme tab checks;
+ * - it writes no text, or draws in the theme's own colours, whose pairs the Theme tab checks, as an Icon
+ *   that follows its Background does on the page's surfaces, whatever Text colour is round it;
  * - the text's own colour was chosen on what it's on, which that colour's field measures itself.
  *
  * `matters` leaves out one the caller has no use for, before its size is looked for in the element's
@@ -293,9 +295,23 @@ export function textsByColour(
   if (hover !== undefined && changes && (text !== undefined || !isThemes(hovered))) {
     add(hover, "hovered", hovered, { under: behind !== undefined && behind.at > hover.at });
   }
-  const asked = found.filter(matters);
+  const matter = found.filter(matters);
+  const isMain = matter.length === 0 ? undefined : mainMarkOf(nodes, facts);
+  const asked = matter.filter(
+    ({ how }) => isMain?.[how === "hovered" ? "hovered" : "rest"] !== true,
+  );
   const use = asked.length === 0 ? undefined : writtenBy(nodes, facts);
   return use === undefined ? [] : asked.map((each) => ({ ...each, use }));
+}
+
+/** {@link isMainMark} of the last of `nodes` on a computer; `undefined` for one that isn't such a mark. */
+function mainMarkOf(nodes: readonly NodeDoc[], facts: TextFacts) {
+  const node = nodes.at(-1);
+  const component = node && facts.componentOf(node.type);
+  if (node === undefined || component === undefined) return undefined;
+  const values = { ...component.defaults, ...facts.valuesOf(node) };
+  if (!followsGround(component, values)) return undefined;
+  return isMainMark(values, textDownTo(nodes.slice(0, -1), facts), "desktop");
 }
 
 /**

@@ -346,6 +346,25 @@ describe("moveLookToCss (CT-8)", () => {
       expect(rule).toEqual(["text-accent!"]);
     });
 
+    it("leaves a Button's border with it, so no edge shows in its place (#3015)", async () => {
+      const button = {
+        type: "Button",
+        props: {
+          ...siteLibrary.components.Button?.defaults,
+          id: "b",
+          label: "Book",
+          link: { kind: "url", href: "https://example.com/" },
+          lookBorder: "thick",
+        },
+      };
+      // It's on the link in its element, which no rule for the element can style (2.22b).
+      expect(await move("b", section("s", BRAND, button))).toEqual({
+        done: { refused: t("stylesheet.move.inside") },
+        rule: [],
+        left: ["lookBorder"],
+      });
+    });
+
     it("leaves out the text's colour where one was chosen round it", async () => {
       const chosen = section("s", { lookColor: "accent" }, heading("a", BRAND));
       expect((await move("a", chosen)).rule).toEqual(["bg-primary!", "wf-links-as-text"]);

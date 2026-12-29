@@ -233,9 +233,10 @@ export const OnlyTextWarns: Story = {
 
 /** What the text on each colour falls short by, as the Edit panel finds it for the selected section. */
 const HARD_TEXTS: Readonly<Record<string, Omit<HardToRead, "node" | "field">>> = {
-  lookGradientTo: { how: "behind", ratio: 1.9, needed: 4.5, gradient: true },
-  lookHoverColor: { how: "hovered", ratio: 2.3, needed: 4.5, gradient: false },
-  lookColor: { how: "inBox", ratio: 1.2, needed: 4.5, gradient: false },
+  lookGradientTo: { how: "behind", ratio: 1.9, needed: 4.5, graphic: false, gradient: true },
+  lookHoverColor: { how: "hovered", ratio: 2.3, needed: 4.5, graphic: false, gradient: false },
+  lookColor: { how: "inBox", ratio: 1.2, needed: 4.5, graphic: false, gradient: false },
+  lookBackground: { how: "behind", ratio: 1.9, needed: 3, graphic: true, gradient: false },
 };
 const TextOnColours = colourFieldRenderer({
   session,
@@ -249,11 +250,13 @@ const WITH_TEXT = [
   { name: "lookGradientTo", label: "To", value: "base-300" },
   { name: "lookHoverColor", label: "Background when hovered", value: "neutral" },
   { name: "lookColor", label: "Text colour", value: "base-100" },
+  { name: "lookBackground", label: "An Icon's Background", value: "base-300" },
 ];
 
 /**
  * A section's gradient, its colour when hovered and its Text colour, whose text can't be read on one
- * end, with the pointer on it and in the boxes inside it (#2980), in Simple and Advanced mode.
+ * end, with the pointer on it and in the boxes inside it (#2980), and an Icon's Background that
+ * hides it (#3009), in Simple and Advanced mode.
  */
 export const TextOnIt: Story = {
   render: () => (

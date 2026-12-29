@@ -288,7 +288,7 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
     test("have it as a section is hovered, and lose it after, with nothing moved (#3015)", async ({
       page,
     }) => {
-      const atRest: (readonly number[])[] = [];
+      const atRest: string[][] = [];
       for (const title of MARKS_HOVERED) {
         const section = page.locator("main > section").filter({
           has: page.getByRole("heading", { name: title, exact: true }),
@@ -308,7 +308,7 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         expect(during[0].failures, title).toEqual([]);
         // Those like the colour it has then: `readEdges` has compared each with that.
         expect(during[0].lines, title).not.toEqual([]);
-        atRest.push(before[0].lines);
+        atRest.push(before[0].lines.map(({ label }) => label));
         expect(after, title).toEqual(before);
         expect(during[1], title).toEqual(before[1]);
 
@@ -322,9 +322,14 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         await page.mouse.move(0, 0);
         await section.evaluate((each) => each.removeAttribute("data-read"));
       }
-      // The first has no Background until it's hovered. The second's may look like the one it has then,
-      // as Atelier's Second accent looks like its Brand, and the same buttons have an edge on both.
-      expect(atRest[0]).toEqual([]);
+      // The first has no Background until it's hovered, but for the Form's own in Brand, which its Send
+      // button is lost on where the theme fills it. The second's may look like the one it has then, as
+      // Atelier's Second accent looks like its Brand, and the same buttons have an edge on both.
+      const send = page.locator("main form").getByRole("button", { name: "Send", exact: true });
+      const isFilled = await send
+        .last()
+        .evaluate((each) => getComputedStyle(each).backgroundColor !== "rgba(0, 0, 0, 0)");
+      expect(atRest[0]).toEqual(isFilled ? ["Send"] : []);
     });
 
     test("in the Header joined to the section, follow it until the page scrolls", async ({

@@ -5,6 +5,7 @@ import {
   textsByColour,
 } from "@webforge/site-components/catalogue-data";
 import {
+  AA_LARGE,
   AA_TEXT,
   contrastNeeded,
   contrastOn,
@@ -19,6 +20,8 @@ import {
 export type HardToRead = Pick<TextByColour, "node" | "field" | "how"> & {
   readonly ratio: number;
   readonly needed: number;
+  /** An Icon that follows its Background, which needs 3:1 as a drawing does, and not text (#3009). */
+  readonly graphic: boolean;
   /** Measured on the end of a gradient where it's hardest to read. */
   readonly gradient: boolean;
   /** A theme colour that reads on both ends of the gradient, as a colour ref, if one does. */
@@ -75,7 +78,8 @@ export function hardToRead(
   const fallsShort = ({ there }: Pick<TextByColour, "there">) =>
     (measured(there)?.ratio ?? AA_TEXT) < AA_TEXT;
   return textsByColour(nodes, facts, fallsShort).flatMap((text) => {
-    const needed = contrastNeeded(theme, text.use.styles);
+    const { graphic, styles } = text.use;
+    const needed = graphic ? AA_LARGE : contrastNeeded(theme, styles);
     const seen = measured(text.there);
     if (seen === undefined || seen.ratio >= needed) return [];
     // Its field already says that it can't be read where it was chosen: one row for one fault.
@@ -86,8 +90,10 @@ export function hardToRead(
     if (text.under === true && atRest) return [];
     const gradient = seen.behind.colours.length > 1;
     const { node, field, how } = text;
-    const suggested = gradient ? readableTextColour(theme, seen.behind, needed) : undefined;
-    return [{ node, field, how, ratio: seen.ratio, needed, gradient, suggested }];
+    // A text's colour is no help to a drawing's, which has words of its own.
+    const suggested =
+      gradient && !graphic ? readableTextColour(theme, seen.behind, needed) : undefined;
+    return [{ node, field, how, ratio: seen.ratio, needed, graphic, gradient, suggested }];
   });
 }
 
