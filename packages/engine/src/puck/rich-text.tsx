@@ -6,6 +6,7 @@ import { LinkIcon, UnlinkIcon } from "lucide-react";
 import type { RewriteHow } from "../canvas-engine.js";
 import { useEditorState } from "./editor-state.js";
 import { MarkdownPaste } from "./markdown-paste.js";
+import { StoredText } from "./parse-rich-text.js";
 import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { type PickLink, pickLinkInto } from "./text-keys.js";
 import { markRoles, type TextMarkName, ThemeColor, ThemeHighlight } from "./text-marks.js";
@@ -241,7 +242,14 @@ export function richTextField(
     renderInlineMenu: toolbar,
     // Markdown pasted as the formatting it stands for (6.10b, BS9-4).
     tiptap: {
-      extensions: [editorName(label), ThemeHighlight, ThemeColor, MarkdownPaste, ...extensions],
+      extensions: [
+        editorName(label),
+        StoredText,
+        ThemeHighlight,
+        ThemeColor,
+        MarkdownPaste,
+        ...extensions,
+      ],
     },
   };
 }

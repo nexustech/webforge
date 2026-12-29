@@ -4,7 +4,7 @@ id: editing-on-the-page
 title: Editing on the page
 summary: Select, type, move, copy and delete sections and elements right on the page.
 related: [the-editor, edit-panel, layers, styling, links, keyboard-shortcuts]
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Editing on the page
@@ -50,6 +50,8 @@ While you type, a small toolbar offers:
 - **Rewrite…**, while the assistant is on: a friendlier or shorter version of the selected text, or its spelling and grammar fixed, for you to check first (see [Rewriting text](assistant.md#rewriting-text)).
 
 **Link…** and **Rewrite…** work on the words you select, so they're greyed out until you select some. With the caret in a link, **Link…** changes that link.
+
+If something else changes the text, such as _Undo_ at the top of the window or [Find and Replace](find-and-replace.md), the toolbar goes away. Click in the text to bring it back.
 
 Keys while typing:
 

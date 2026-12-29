@@ -1,5 +1,5 @@
 diff --git a/dist/Editor-LJSLIQQP.mjs b/dist/Editor-LJSLIQQP.mjs
-index 104bfbbf3c454dec0a87dda064930fbc9f99114b..1c1e96c8fe7a78c25ba6bbe129d2b9663c778f21 100644
+index 104bfbbf3c454dec0a87dda064930fbc9f99114b..084c2fe42e7b46fac5dffcd4b8e98ec633c2941a 100644
 --- a/dist/Editor-LJSLIQQP.mjs
 +++ b/dist/Editor-LJSLIQQP.mjs
 @@ -46,6 +46,11 @@ function useSyncedEditor({
@@ -77,6 +77,26 @@ index 104bfbbf3c454dec0a87dda064930fbc9f99114b..1c1e96c8fe7a78c25ba6bbe129d2b966
    }, [editor, editable]);
    useEffect(() => {
      var _a;
+@@ -120,6 +156,19 @@ function useSyncedEditor({
+     }
+     syncingRef.current = false;
+   }, [content, editor, appStoreApi]);
++  // Webforge: the format toolbar goes with its editor. A change from outside replaces the editor,
++  // and the store kept the old one, destroyed, so the toolbar's buttons did nothing (#3077). Not
++  // once another editor has the focus: the toolbar is that one's. Nothing is sent from here: the
++  // text would be the old one, written over the change.
++  useEffect(() => {
++    if (!editor) return;
++    return () => {
++      const { currentRichText } = appStoreApi.getState();
++      if (currentRichText && currentRichText.editor === editor) {
++        appStoreApi.setState({ currentRichText: null });
++      }
++    };
++  }, [editor, appStoreApi]);
+   return editor;
+ }
+ 
 diff --git a/dist/chunk-DQXMVPVM.mjs b/dist/chunk-DQXMVPVM.mjs
 index 5f8d0a72dbd8006fe25155b7668b9bd9b23daf29..7230f6d15af371705c61331050f4622eb9a8741f 100644
 --- a/dist/chunk-DQXMVPVM.mjs
