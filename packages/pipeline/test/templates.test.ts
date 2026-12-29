@@ -240,7 +240,7 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
         // its structured data. Its section, not its column form in the Footer, which every page
         // shows (HF-4, 5.39).
         const built = await build();
-        const contactPage = [...built.files.keys()].find(
+        const contactPage = ["index.html", ...built.files.keys()].find(
           (path) =>
             path.endsWith(".html") &&
             /<section class="site-contact[ "]/.test(
@@ -296,10 +296,30 @@ describe("every theme's stylesheet, minified (3.3)", () => {
 describe.each([
   ["repair", ["Circuit Lab Repairs", "Foundry Yard", "Derby", "DE1 2CK"]],
   ["cafe", ["The Copper Kettle", "Bridge Street", "Kendal", "LA9 7DD"]],
-] as const)("a site made from %s for another business (#1556, #1558)", (id, sample) => {
+  ["restaurant", ["Tallow & Quince", "Lantern Lane", "Shrewsbury", "SY1 4ZZ"]],
+] as const)("a site made from %s for another business (#1556–#1558)", (id, sample) => {
   const folder = readTemplate(id);
   const { template, images } = folder;
   const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
+
+  /** What the export of `site` says, an `&` as people read it: pages and structured data escape it. */
+  const wordsOf = async (site: SiteDoc) =>
+    [...(await exportOf(site, folder)).files]
+      .filter(([path]) => !path.startsWith("images/"))
+      .map(([path, data]) => `${path}\n${new TextDecoder().decode(data)}`)
+      .join("\n")
+      .replaceAll("&amp;", "&")
+      .replaceAll("\\u0026", "&");
+
+  it(
+    "says each of the sample's words under its own name, so the search below can find them",
+    async () => {
+      const { name } = template.site.settings.general;
+      const text = await wordsOf(siteFromTemplate(template, images, { name, theme }));
+      expect(sample.filter((words) => !text.includes(words))).toEqual([]);
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it.each([
     ["its own address", { address: "14 Mill Lane, Leeds LS1 4AB" }],
@@ -307,16 +327,9 @@ describe.each([
   ])(
     "exports no trace of the sample's name or town, with %s",
     async (_, given) => {
-      const settings = JSON.stringify(template.site.settings);
-      expect(sample.filter((words) => !settings.includes(words))).toEqual([]);
-
       const business = { businessType: template.category ?? undefined, ...given };
       const site = siteFromTemplate(template, images, { name: "Sam's Fixes", theme, business });
-      const { files } = await exportOf(site, folder);
-      const text = [...files]
-        .filter(([path]) => !path.startsWith("images/"))
-        .map(([path, data]) => `${path}\n${new TextDecoder().decode(data)}`)
-        .join("\n");
+      const text = await wordsOf(site);
       expect(text).toContain("Fixes · ");
       expect(sample.filter((words) => text.includes(words))).toEqual([]);
     },

@@ -67,9 +67,9 @@ If "CI passed" is red straight after, look at which run it is: a push that reach
 - If the review passes before CI does, message again the moment "CI passed" is green. Nothing wakes you on a green run: check your ready PRs' CI at every wake and before going idle (one `gh pr view <n> --json statusCheckRollup`, never a loop).
 - When the plan was approved or corrected in a message, post that on the issue, quoted, before sending.
 
-## 7. After the merge review: tell, wait, then push
+## 7. Once it's sent: tell, wait, then push
 
-Any push after the review, an Auto-fix CI fix included:
+This is for any push after the PR was sent for its merge review, an Auto-fix CI fix included. It holds while the review is still running too, as its reviewer would be reading an old head:
 
 1. Send one message: the failure, its cause, the fix, and that the commit is ready but unpushed.
 2. End the turn. A message sent in the same breath as the push arrives too late to hold the PR (PR 2245).

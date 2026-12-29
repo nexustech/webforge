@@ -343,6 +343,45 @@ describe("the Café template's Home (#1558)", () => {
   });
 });
 
+describe("the Restaurant template (#1557)", () => {
+  const { template } = readTemplate("restaurant");
+
+  it("shows no prices, on its menu or anywhere else", () => {
+    const dishes = elementsOf(template.site).filter(({ type }) => type === "MenuItem");
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.filter(({ props }) => (props.price ?? "") !== "")).toEqual([]);
+    expect(JSON.stringify(template.site)).not.toMatch(/[£€]|\$\d/);
+  });
+
+  it("gives a taste of dishes its menu has", () => {
+    const named = elementsOf(template.site);
+    const taste = named.flatMap(({ type, props }) =>
+      type === "Heading" && /^taste-.*-name$/.test(props.id) ? [String(props.text)] : [],
+    );
+    const dishes = named.flatMap(({ type, props }) =>
+      type === "MenuItem" ? [String(props.name)] : [],
+    );
+    expect(taste).toHaveLength(3);
+    expect(taste.filter((name) => !dishes.includes(name))).toEqual([]);
+  });
+
+  it("goes to Book a table from the Header's button, and keeps the page off the menu", () => {
+    const { layout, menu, pages } = template.site;
+    const header = layout.header.find((node) => node.type === "Header");
+    expect(header?.props).toMatchObject({
+      button: true,
+      buttonLabel: "Book a table",
+      buttonLink: { kind: "page", pageId: "restaurant-book" },
+    });
+    const inside: string[] = [];
+    walkNodes(pages["restaurant-book" as PageId]?.doc.content ?? [], siteLibrary, ({ type }) =>
+      inside.push(type),
+    );
+    expect(inside).toContain("Form");
+    expect(menu.items.filter((item) => item.hidden).map((item) => item.id)).toEqual(["menu-book"]);
+  });
+});
+
 describe("the Repair template's words (#1556)", () => {
   const { pages } = readTemplate("repair").template.site;
   const page = (slug: string) => Object.values(pages).find((each) => each.slug === slug);
@@ -419,10 +458,31 @@ describe("every template's sample contact details (#1254)", () => {
       expect(result?.findings.length ?? 0, template.id).toBe(
         samples.length + testimonials.length + people.length,
       );
-      // Café's Hannah and Sam (#1558): a made-up person is never published as the business's own.
-      if (template.id === "cafe") expect(people).toEqual(["member-0", "member-1"]);
+      // Café's Hannah and Sam (#1558) and Restaurant's Nell and Tomas (#1557): a made-up person is
+      // never published as the business's own.
+      if (template.id === "cafe" || template.id === "restaurant") {
+        expect(people, template.id).toEqual(["member-0", "member-1"]);
+      }
     }
   });
+});
+
+describe("every template's placeholders (#1557)", () => {
+  // A form's "Your name" is also a new team member's starter text: Site Check took it for one.
+  it.each(templates.filter(({ template }) => template.id !== "blank"))(
+    "are none on a new site from $template.id",
+    ({ template, images }) => {
+      const site = siteFromTemplate(template, images, {
+        name: "Rosa's",
+        theme: template.site.theme,
+        business: {},
+      });
+      const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
+      const placeholders = results.find(({ rule }) => rule === "placeholders");
+      expect(placeholders).toBeDefined();
+      expect(placeholders?.findings).toEqual([]);
+    },
+  );
 });
 
 describe("every template's examples to check (#1449)", () => {
@@ -723,7 +783,8 @@ describe("siteFromTemplate (2.14a)", () => {
     ).toBe("shop");
   });
 
-  it("joins the Header to the Hero in Photographer only, where its picture is behind the text (HH-8)", () => {
+  it("joins the Header to the Hero where its picture is behind the text, in Photographer and Restaurant (HH-8, #1557)", () => {
+    const joined = ["photographer", "restaurant"];
     const joinedPages: Record<string, string[]> = {};
     for (const { template, images } of templates) {
       // As New Site and the quick start make it.
@@ -731,7 +792,7 @@ describe("siteFromTemplate (2.14a)", () => {
       const header = site.layout.header.find((node) => node.type === "Header");
       expect(header, template.id).toBeDefined();
       expect(header?.props.background === "section", template.id).toBe(
-        template.id === "photographer",
+        joined.includes(template.id),
       );
       joinedPages[template.id] = site.pageOrder.filter(
         (id) =>
@@ -741,11 +802,12 @@ describe("siteFromTemplate (2.14a)", () => {
           ) !== undefined,
       );
     }
-    // Its other pages open on the page's own colours, so the Header keeps its band there (HH-1).
-    const photographer = templates.find(({ template }) => template.id === "photographer");
+    // Their other pages open on the page's own colours, so the Header keeps its band there (HH-1).
+    const home = (id: string) =>
+      templates.find(({ template }) => template.id === id)?.template.site.homePageId;
     expect(joinedPages).toEqual({
       ...Object.fromEntries(TEMPLATE_IDS.map((id) => [id, []])),
-      photographer: [photographer?.template.site.homePageId],
+      ...Object.fromEntries(joined.map((id) => [id, [home(id)]])),
     });
   });
 

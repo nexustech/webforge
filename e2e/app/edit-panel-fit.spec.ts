@@ -7,7 +7,7 @@ import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";
 
 // The Edit panel fits its fields at the default layout's width (#1007): at 1440, 1024 and 960 px,
-// no tab of it scrolls sideways for anything on the Café / Restaurant template's home page. At
+// no tab of it scrolls sideways for anything on the Café template's home page. At
 // 240 px a Hero's fields needed 278, and two colours to a row cut their names to "Sur…".
 
 // The fixture's app (test.ts), launched for each test without a site, and closed after it.

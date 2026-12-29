@@ -1,4 +1,5 @@
 import {
+  BUSINESS_KINDS,
   COLLECTION_PRESETS,
   type ItemValue,
   type MediaId,
@@ -237,6 +238,39 @@ describe("structured data (3.15, SEO-1)", () => {
       pages: [page("index"), { ...prices, hideFromSearch: true }],
     });
     expect(dataOn(unlisted, "index")[1]).not.toHaveProperty("menu");
+  });
+
+  it("points a food business's menu at its page of dishes, before a page of prices (#3044)", () => {
+    const menuSection = { type: "Menu", props: { id: "m", items: [] } };
+    const prices = page("prices", [{ type: "Pricing", props: { id: "p", items: [] } }]);
+    const menuPage = page("menu", [menuSection]);
+    const menuOf = (business: NonNullable<SiteSnapshot["business"]>, ...pages: SitePage[]) =>
+      (
+        dataOn(site({ business, pages: [page("index"), ...pages] }), "index")[1] as {
+          menu?: string;
+        }
+      ).menu;
+    const dishes = `${ADDRESS}/menu.html`;
+
+    // Every kind of food business, wherever its pages stand in the list.
+    for (const kind of BUSINESS_KINDS.food) {
+      expect(menuOf({ type: "food", kind }, prices, menuPage), kind).toBe(dishes);
+      expect(menuOf({ type: "food", kind }, menuPage, prices), kind).toBe(dishes);
+    }
+    // Prices alone are a restaurant's menu, as they were, and no one else's: a bakery's may be for
+    // its classes.
+    expect(menuOf({ type: "food", kind: "Restaurant" }, prices)).toBe(`${ADDRESS}/prices.html`);
+    expect(menuOf({ type: "food", kind: "Bakery" }, prices)).toBeUndefined();
+    // A business of another type has no menu to search engines.
+    expect(menuOf({ type: "beauty", kind: "HairSalon" }, menuPage)).toBeUndefined();
+    // Never a hidden section, or a page kept from search engines.
+    const hidden = page("menu", [
+      { ...menuSection, props: { ...menuSection.props, hidden: true } },
+    ]);
+    expect(menuOf({ type: "food", kind: "BarOrPub" }, hidden)).toBeUndefined();
+    expect(
+      menuOf({ type: "food", kind: "BarOrPub" }, { ...menuPage, hideFromSearch: true }),
+    ).toBeUndefined();
   });
 
   it("writes none on other pages, or on a page kept from search engines", () => {

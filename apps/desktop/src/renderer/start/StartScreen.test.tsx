@@ -742,7 +742,7 @@ Sites › Rosa's Bakery.wforge`;
     await act(async () => button("Try an Example")?.click());
 
     expect(project.create).toHaveBeenCalledWith({
-      name: "Café / Restaurant",
+      name: "Café",
       theme: "bistro",
       template: "cafe",
     });
