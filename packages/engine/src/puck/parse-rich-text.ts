@@ -75,7 +75,7 @@ function linesOf(body: HTMLElement): readonly (readonly Text[])[] {
  * between two formatted words, joining them, and its `setContent` drops one of two spaces beside
  * formatting, and puts text without any in as it's written, `&amp;` and all.
  */
-export function parseRichText(html: string, schema: Schema): Node {
+function parseRichText(html: string, schema: Schema): Node {
   const { body } = new DOMParser().parseFromString(`<body>${html}</body>`, "text/html");
   const lines = linesOf(body);
   // All found before any is taken out: each is told by what's beside it.
