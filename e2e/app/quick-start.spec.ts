@@ -3,10 +3,10 @@ import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { brandedTheme, brandFromImage, themePreset } from "@webforge/themes";
 import { OPEN_WAIT } from "./budget.js";
-import { clickOnCanvas } from "./canvas-click.js";
-import { editor } from "./editor.js";
+import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
+import { editor, sideTab } from "./editor.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
-import { type RendererWindow, stubFileDialogs } from "./sites.js";
+import { closeSite, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // The quick start (QS-1…QS-4, 3.11b): from the start screen's Start a site, through its four steps,
@@ -189,7 +189,77 @@ test("starts a one-page site: every page a section of the home page, the menu sc
   const contact = canvas.locator(`#${sections.at(-1)?.link?.anchor}`);
   await contact.scrollIntoViewIfNeeded();
   await expect(contact).toBeVisible();
-  await expect(contact.getByText("Get a free quote")).toBeVisible();
+  await expect(contact.getByRole("heading", { name: "Get a quote" })).toBeVisible();
+});
+
+test("lets go of a template's made-up details one at a time, and keeps what's left (#3062, #3068)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+    timeout: APP_START_TIMEOUT_MS,
+  });
+  await stubFileDialogs(app, join(folder, "Sam's Sparks.wforge"));
+  await page.getByRole("button", { name: /^Start a Site…/ }).click();
+  const quickStart = page.getByRole("dialog", { name: "Start a site" });
+  await quickStart.getByRole("radio", { name: "Trades" }).click();
+  await quickStart.getByRole("textbox", { name: "Business or site name" }).fill("Sam's Sparks");
+  const create = quickStart.getByRole("button", { name: "Create site" });
+  while (!(await create.isVisible())) {
+    await quickStart.getByRole("button", { name: "Next" }).click();
+  }
+  await create.click();
+  await waitForCanvas(page);
+  await page.getByRole("button", { name: "Not Now" }).click();
+
+  const { canvas, drawer } = editor(page);
+  const examples = drawer.locator('[data-rule="sampleDetails"]');
+  const row = (name: RegExp) => examples.getByRole("button", { name });
+  await editor(page).togglePanels("Bottom");
+  await expect(examples).toBeVisible();
+  const confirm = row(/^This is correct: /);
+  const before = await confirm.count();
+
+  // One figure edited on the canvas: its mark goes with its text.
+  await editOnCanvas(canvas.getByText("1,200+", { exact: true }));
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("90");
+  await expect(confirm).toHaveCount(before - 1);
+  // Another said to be right.
+  await row(/^This is correct: Stat.*“15”/).click();
+  await expect(confirm).toHaveCount(before - 2);
+
+  // A made-up name changed with Find and Replace, wherever it is.
+  await page.keyboard.press("ControlOrMeta+F");
+  await drawer.getByRole("searchbox", { name: "Find" }).fill("Priya");
+  await drawer.getByRole("textbox", { name: "Replace with" }).fill("Jo");
+  await drawer.getByRole("button", { name: "Replace All" }).click();
+  await expect(drawer.getByRole("status")).toHaveText("Nothing found.");
+
+  // One of three prices edited: the section's row names the other two.
+  const pages = (await sideTab(page, "Right", "Site")).getByRole("list", { name: "Pages" });
+  await pages.getByRole("button", { name: /^Services/ }).click();
+  await editOnCanvas(canvas.getByText("£160", { exact: true }));
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("£140");
+
+  // Saved, closed and opened again, what was dealt with stays so, and the rest is still listed.
+  await closeSite(app, page);
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Sam's Sparks" })
+    .getByRole("button")
+    .first()
+    .click();
+  await waitForCanvas(page);
+  await drawer.getByRole("tab", { name: "Site Check", exact: true }).click();
+  await expect(examples.getByText("£550 and £850 look like examples")).toBeVisible();
+  await expect(confirm).toHaveCount(before - 2);
+  await expect(examples.getByText("“Dan”")).toBeVisible();
+  for (const gone of ["“90”", "“15”", "“1,200+”", "“Priya”", "“Jo”", "£140", "£160"]) {
+    await expect(examples.getByText(gone)).toHaveCount(0);
+  }
 });
 
 test("marks a template's sample reviews as examples: outlined, opened from their chip, and confirmed (#1228)", async ({

@@ -82,6 +82,21 @@ const library: ComponentLibrary = {
       defaults: { text: "Heading" },
       render: ({ values }) => <p className="t-heading">{textValue(values.text)}</p>,
     },
+    // A price and words that may hold one, for #3068.
+    Dish: {
+      label: "Dish",
+      fields: {
+        price: { kind: "text", label: "Price", inline: true },
+        text: { kind: "text", label: "Text", inline: true },
+      },
+      defaults: { price: "", text: "" },
+      prices: ["price"],
+      render: ({ values }) => (
+        <p className="t-dish">
+          {textValue(values.price)} {textValue(values.text)}
+        </p>
+      ),
+    },
     Bound: {
       label: "Bound",
       fields: {
@@ -770,6 +785,31 @@ describe("createPuckEngine", () => {
     );
     expect(marked).toEqual([false, true]);
     expect(headings()).toEqual(before);
+  });
+
+  it("doesn't outline an element whose examples are its prices alone (#3068)", async () => {
+    const dish = (id: string, text: string, examples: Record<string, true>) => ({
+      type: "Dish",
+      props: { id, price: "£4.50", text, examples },
+    });
+    await act(async () =>
+      engine.applyChange({
+        page: {
+          ...page,
+          content: [
+            dish("tea", "Loose leaf", { price: true }),
+            dish("roll", "Add an egg for £1", { price: true, text: true }),
+            dish("cake", "Baked by Nell at 9am", { price: true, text: true }),
+          ],
+        },
+      }),
+    );
+    await settle();
+
+    const marked = [...element.querySelectorAll(".t-dish")].map((each) =>
+      each.hasAttribute("data-webforge-example"),
+    );
+    expect(marked).toEqual([false, false, true]);
   });
 
   it("shows a bound element's Site Settings value, or the hint, as they change (1.17)", async () => {

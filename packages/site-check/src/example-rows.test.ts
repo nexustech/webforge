@@ -1,4 +1,4 @@
-import { clearExample, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { clearExample, findNode, type NodeDoc, type SiteDoc } from "@webforge/model";
 import { teamComponent, testNode, testSite } from "@webforge/model/testing";
 import { catalogueWith } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
@@ -27,8 +27,12 @@ const itemOf = ({ place }: Finding) => (place.kind === "element" ? place.item : 
 
 /** What This Is Correct does of `row` on `node`. */
 function confirmed(node: NodeDoc, row: Finding | undefined): NodeDoc {
-  const next: NodeDoc = { ...node, props: { ...node.props } };
-  for (const mark of row?.examples?.marks ?? []) clearExample(next.props, mark);
+  const next = JSON.parse(JSON.stringify(node)) as NodeDoc;
+  for (const { nodeId, marks } of row?.examples?.elements ?? []) {
+    const found = findNode([next], ({ props }) => props.id === nodeId);
+    if (found === undefined) throw new Error(`no element ${nodeId}`);
+    for (const mark of marks) clearExample(found.props, mark);
+  }
   return next;
 }
 
@@ -111,13 +115,16 @@ describe("a site's own component's items", () => {
     const [, long] = rows(team([{ id: "a", name: "Rosa", bio }]));
     expect(named(row as Finding)).toEqual(["Rosa"]);
     expect(named(long as Finding)).toEqual(PRICES);
-    expect(long?.examples).toMatchObject({ marks: ["members.a.bio"], more: 2 });
+    expect(long?.examples).toMatchObject({
+      elements: [{ nodeId: "team", marks: ["members.a.bio"] }],
+      more: 2,
+    });
   });
 
   it("go by their place with no id of their own", () => {
     const node = team([{ bio: "<p>From £45</p>" }]);
     const [row] = rows(node);
-    expect(row?.examples?.marks).toEqual(["members.0.bio"]);
+    expect(row?.examples?.elements).toEqual([{ nodeId: "team", marks: ["members.0.bio"] }]);
     expect(rows(confirmed(node, row))).toEqual([]);
   });
 
@@ -133,7 +140,7 @@ describe("a site's own component's items", () => {
     expect(row).toMatchObject({
       key: expect.stringMatching(/review\/quote$/),
       values: { exampleText: "Margaret", example: "Saturday" },
-      examples: { marks: ["quote", "name"] },
+      examples: { elements: [{ nodeId: "review", marks: ["quote", "name"] }] },
     });
     expect(confirmed(node, row).props.examples).toEqual({ "members.a.bio": true });
   });
@@ -158,7 +165,7 @@ describe("a form field's choices", () => {
     expect(named(sixth as Finding)).toEqual(["£15"]);
     const edited = confirmed(node, {
       ...(ignored as Finding),
-      examples: { marks: ["options.c2.label"] },
+      examples: { elements: [{ nodeId: "size", marks: ["options.c2.label"] }] },
     });
     const after = rows(edited);
     expect(after.map(named)).toEqual([["£10", "£11", "£13", "£14", "£15"]]);
@@ -188,5 +195,116 @@ describe("a form field's choices", () => {
     const id = "\u{1F370}".repeat(32);
     const [row] = rows(team([{ id, name: "Rosa", bio: "<p>From £45</p>" }]));
     expect(row?.key.length).toBeLessThan(200);
+  });
+});
+
+/** A plan or dish of `type` with the marked texts in `texts`. */
+const priced = (type: string, id: string, texts: Readonly<Record<string, string>>): NodeDoc =>
+  testNode(type, id, {
+    ...texts,
+    examples: Object.fromEntries(Object.keys(texts).map((field) => [field, true])),
+  });
+
+/** A Pricing section "Prices" with a plan at each of `prices`, all marked. */
+const pricing = (prices: readonly string[], id = "prices"): NodeDoc =>
+  testNode("Pricing", id, {
+    title: "Prices",
+    items: prices.map((price, index) => priced("PricingPlan", `${id}-${index}`, { price })),
+  });
+
+describe("a section's prices (#3068)", () => {
+  it("are one row that names the section and each of them, whatever their currency", () => {
+    const node = pricing(["£160", "from £850", "850", "40 kr"]);
+    const [row, ...others] = rows(node);
+    expect(others).toEqual([]);
+    expect(row).toMatchObject({
+      place: { kind: "element", nodeId: "prices" },
+      values: { exampleText: "Prices" },
+    });
+    expect(row?.examples?.named).toEqual([
+      { text: "£160" },
+      { text: "£850" },
+      { text: "850", words: true },
+      { text: "40 kr", words: true },
+    ]);
+    expect(rows(confirmed(node, row))).toEqual([]);
+  });
+
+  it("name the ones left once some are edited, and nothing once all are; ignored, they come back", () => {
+    const node = pricing(["£160", "£550", "£850"]);
+    const [all] = rows(node);
+    const one = { nodeId: "prices-0", marks: ["price"] };
+    const edited = confirmed(node, { ...(all as Finding), examples: { elements: [one] } });
+    const [left, ...others] = rows(edited);
+    expect(others).toEqual([]);
+    expect(named(left as Finding)).toEqual(["£550", "£850"]);
+    expect(left?.key).not.toBe(all?.key);
+    expect(rows(confirmed(edited, left))).toEqual([]);
+  });
+
+  it("are found inside a section laid out by hand, known by its first heading", () => {
+    const node = testNode("Section", "shop", {
+      content: [
+        testNode("Heading", "title", { text: "A few favourites" }),
+        testNode("Columns", "columns", {
+          columns: [
+            testNode("Column", "left", { content: [priced("BuyButton", "a", { price: "£24" })] }),
+            testNode("Column", "right", { content: [priced("BuyButton", "b", { price: "£18" })] }),
+          ],
+        }),
+      ],
+    });
+    const [row, ...others] = rows(node);
+    expect(others).toEqual([]);
+    expect(row).toMatchObject({
+      place: { nodeId: "shop" },
+      values: { exampleText: "A few favourites" },
+    });
+    expect(named(row as Finding)).toEqual(["£24", "£18"]);
+  });
+
+  it("take a dish's description with its price, and its description alone once the price is edited", () => {
+    const roll = priced("MenuItem", "roll", { price: "£4.50", description: "Add an egg for £1" });
+    const menu = testNode("Menu", "menu", {
+      title: "Menu",
+      items: [roll, priced("MenuItem", "tea", { price: "£2.50" })],
+    });
+    const [row, ...others] = rows(menu);
+    expect(others).toEqual([]);
+    expect([...(named(row as Finding) ?? [])].sort()).toEqual(["£1", "£2.50", "£4.50"]);
+    const one = { nodeId: "roll", marks: ["price"] };
+    const edited = confirmed(menu, { ...(row as Finding), examples: { elements: [one] } });
+    expect(rows(edited).map(named)).toEqual([["£1", "£2.50"]]);
+  });
+
+  it("leave a row of its own to what isn't a price, so nothing is confirmed unseen", () => {
+    const node = testNode("Section", "about", {
+      content: [
+        priced("PricingPlan", "plan", { price: "£450", details: "<p>A half-day review</p>" }),
+        priced("Text", "saved", { text: "<p>We've saved local families £200 a year</p>" }),
+        priced("Text", "open", { text: "<p>£5 from 9am</p>" }),
+        priced("PricingPlan", "other", { price: "£600" }),
+      ],
+    });
+    const found = rows(node);
+    expect(found.map(({ place }) => (place.kind === "element" ? place.nodeId : undefined))).toEqual(
+      ["plan", "saved", "open", "about"],
+    );
+    expect(found.map(named)).toEqual([undefined, undefined, undefined, ["£600"]]);
+    // Two sections have a row each.
+    const page = [pricing(["£1"], "one"), pricing(["£2"], "two")];
+    const site = siteOf(page[0] as NodeDoc);
+    site.pages[site.homePageId]?.doc.content.push(page[1] as NodeDoc);
+    expect(findIn(sampleDetailsRule, site).map(named)).toEqual([["£1"], ["£2"]]);
+  });
+
+  it("are named twenty a row, and the rest are still found once those are confirmed", () => {
+    const prices = Array.from({ length: 21 }, (_, index) => `£${index + 10}`);
+    const node = pricing(prices);
+    const [first, second, ...others] = rows(node);
+    expect(others).toEqual([]);
+    expect(named(first as Finding)).toEqual(prices.slice(0, 20));
+    expect(named(second as Finding)).toEqual(["£30"]);
+    expect(rows(confirmed(node, first))).toEqual([second]);
   });
 });

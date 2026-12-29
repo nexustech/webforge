@@ -4,7 +4,7 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check, what-you-get]
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # AI apps
@@ -118,7 +118,7 @@ It can't change publishing, forms, analytics, Custom Code or search engines' ver
 
 ### Examples, never made-up facts
 
-An AI never passes off a made-up fact as yours. If it needs one you didn't give, such as a price, an opening time or a phone number, it writes an example, and {appName} marks that text as one. {appName} also marks any text that holds such a detail it can't find in what you told it, in [Site Settings](site-settings.md) or elsewhere on your site, whether the AI said so or not. A testimonial an AI writes is always an example, and so is a rating it gives, even one you told it: check it and click **This Is Correct**. [Site Check](site-check.md)'s **Examples to check** lists each, and publishing waits until you've edited it or clicked **This Is Correct**. On the page, an example has a dotted violet outline and an **Example** chip (see [Examples](editing-on-the-page.md#examples)).
+An AI never passes off a made-up fact as yours. If it needs one you didn't give, such as a price, an opening time or a phone number, it writes an example, and {appName} marks that text as one. {appName} also marks any text that holds such a detail it can't find in [Site Settings](site-settings.md) or elsewhere on your site, whether the AI said so or not. In a price, any number you didn't give counts, whatever the currency. {appName} can't see what you told an AI app, so a detail you gave it may be marked too: check it and click **This Is Correct**. A testimonial an AI writes is always an example, and so is a rating it gives, even one you told it: check it and click **This Is Correct**. [Site Check](site-check.md)'s **Examples to check** lists each, and publishing waits until you've edited it or clicked **This Is Correct**. What you've checked stays checked until its text or rating changes. On the page, an example has a dotted violet outline and an **Example** chip, but a price has only the chip (see [Examples](editing-on-the-page.md#examples)).
 
 Some changes ask you first, with **Allow**:
 

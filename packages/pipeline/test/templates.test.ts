@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BUSINESS_KINDS, type SiteDoc, siteToSnapshot } from "@webforge/model";
+import { BUSINESS_KINDS, pageId, type SiteDoc, siteToSnapshot } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
-import { siteFromTemplate } from "@webforge/templates";
+import { insertRecipePage, recipesFor, siteFromTemplate } from "@webforge/templates";
 import { readTemplate, readTemplates, type TemplateFolder } from "@webforge/templates/node";
 import { headingSkips, imagesWithoutSrc } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { buildSiteCss, classCandidates } from "../src/css.js";
 import { minifiedCss } from "../src/minify.js";
 import { loadNodeResources } from "../src/node-resources.js";
+import { postalAddressOf } from "../src/postal-address.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
 import { buildSite } from "../src/site-build/run.js";
 import { businessDataSchema, websiteDataSchema } from "../src/structured-data.js";
@@ -293,43 +294,63 @@ describe("every theme's stylesheet, minified (3.3)", () => {
   );
 });
 
-// The sample business's name, and the parts of its address a text could say by themselves.
-describe.each([
-  ["repair", ["Circuit Lab Repairs", "Foundry Yard", "Derby", "DE1 2CK"]],
-  ["cafe", ["The Copper Kettle", "Bridge Street", "Kendal", "LA9 7DD"]],
-  ["restaurant", ["Tallow & Quince", "Lantern Lane", "Shrewsbury", "SY1 4ZZ"]],
-] as const)("a site made from %s for another business (#1556–#1558)", (id, sample) => {
-  const folder = readTemplate(id);
+/** The sample business of `site`, as its texts could give it away: its name, its place, its hours. */
+function sampleOf({ settings: { general, contact } }: SiteDoc): string[] {
+  const words = [general.name, contact.openingHoursNote].filter((each) => each !== undefined);
+  if (contact.address === undefined) return words;
+  const at = postalAddressOf(contact.address, "en-GB");
+  const parts = [at?.streetAddress, at?.addressLocality, at?.postalCode];
+  // Each part there is to look for, so an address read as one line can't pass on nothing.
+  expect(parts.every((part) => part !== undefined && part !== "")).toBe(true);
+  // A street's lines are said by themselves, its number with it or not.
+  const streets = (at?.streetAddress ?? "").split(",").map((line) => line.trim());
+  return [
+    ...words,
+    ...streets,
+    ...streets.map((line) => line.replace(/^\d+\s+/, "")),
+    ...parts.slice(1).filter((part) => part !== undefined),
+  ];
+}
+
+// Every template but Blank, which has no sample business.
+const samples = readTemplates()
+  .filter(({ template }) => template.category !== null)
+  .map((folder) => [folder.template.id, folder] as const);
+
+describe.each(samples)("a site made from %s for another business (#3062)", (_id, folder) => {
   const { template, images } = folder;
   const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
+  const sample = sampleOf(template.site);
 
-  /** What the export of `site` says, an `&` as people read it: pages and structured data escape it. */
+  /** What the export of `site` says, an `&` and a quote as people read them, not escaped. */
   const wordsOf = async (site: SiteDoc) =>
     [...(await exportOf(site, folder)).files]
       .filter(([path]) => !path.startsWith("images/"))
       .map(([path, data]) => `${path}\n${new TextDecoder().decode(data)}`)
       .join("\n")
       .replaceAll("&amp;", "&")
+      .replaceAll("&#x27;", "'")
       .replaceAll("\\u0026", "&");
 
-  it(
-    "says each of the sample's words under its own name, so the search below can find them",
-    async () => {
-      const { name } = template.site.settings.general;
-      const text = await wordsOf(siteFromTemplate(template, images, { name, theme }));
-      expect(sample.filter((words) => !text.includes(words))).toEqual([]);
-    },
-    scaledTestTimeout(60_000),
-  );
+  const answers: [string, { address?: string }][] = [["no address given", {}]];
+  if (template.site.settings.contact.address !== undefined) {
+    answers.push(["its own address", { address: "14 Mill Road, Truro TR1 2AB" }]);
+  }
 
-  it.each([
-    ["its own address", { address: "14 Mill Lane, Leeds LS1 4AB" }],
-    ["no address given", {}],
-  ])(
-    "exports no trace of the sample's name or town, with %s",
+  it.each(answers)(
+    "exports no trace of the sample's name, place or hours, with %s",
     async (_, given) => {
+      const name = template.site.settings.general.name;
+      const example = await wordsOf(siteFromTemplate(template, images, { name, theme }));
+      // The sample's own export says all of it, so the search below can find it.
+      expect(sample.filter((words) => !example.includes(words))).toEqual([]);
+
       const business = { businessType: template.category ?? undefined, ...given };
       const site = siteFromTemplate(template, images, { name: "Sam's Fixes", theme, business });
+      // With every page the quick start suggests for its type.
+      for (const recipe of template.category === null ? [] : recipesFor(template.category)) {
+        insertRecipePage(site, pageId(`suggested-${recipe.id}`), recipe);
+      }
       const text = await wordsOf(site);
       expect(text).toContain("Fixes · ");
       expect(sample.filter((words) => text.includes(words))).toEqual([]);

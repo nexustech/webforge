@@ -23,11 +23,17 @@ function PartTitle({ children }: { readonly children: ReactNode }) {
 const settingOf = (context: RenderContext, key: BindableSetting): string | ReactNode | null =>
   context.setting(key) ?? context.emptySetting?.(key) ?? null;
 
-/** The business's opening hours, one line for each group of days, and the note under them. */
+/**
+ * The business's opening hours, one line for each group of days, and the note under them. The
+ * canvas asks for a note only while there are no hours: with hours, one isn't needed (#3062).
+ */
 function Hours({ context }: { readonly context: RenderContext }) {
   const faded = useFaded();
   const lines = openingHoursLines(context.openingHours ?? [], context.siteText, context.language);
-  const note = settingOf(context, "contact.openingHoursNote");
+  const note =
+    lines.length > 0
+      ? (context.setting("contact.openingHoursNote") ?? null)
+      : settingOf(context, "contact.openingHoursNote");
   return (
     <div className="space-y-3">
       <PartTitle>{context.siteText("siteText.openingHours")}</PartTitle>

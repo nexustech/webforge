@@ -4,6 +4,7 @@ import "@puckeditor/core/no-external.css";
 import { t } from "@webforge/i18n";
 import {
   expandSharedCopies,
+  findNode,
   type NodeDoc,
   SHARED_COPY_TYPE,
   type SharedSectionsDoc,
@@ -393,6 +394,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
         canShow: (id) => canHideIn(page.docs(), id),
         show: (id) => elementRequests.emit({ kind: "toggleHidden", nodeId: id }),
       },
+      (id) => findNode(page.composed().content, (node) => node.props.id === id)?.props,
     );
 
   /** The list `setLibrary` was last given, drawn once the text being typed has been sent. */

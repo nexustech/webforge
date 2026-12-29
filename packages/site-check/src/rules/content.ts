@@ -30,9 +30,17 @@ import {
   kindIn,
   lastDayOf,
   leftOutBy,
+  onlyPricesMarked,
   ratingOf,
 } from "@webforge/site-components/catalogue-data";
-import { EXAMPLE_TEXT_SHOWN, exampleRows, type MarkedInList, markOf } from "../example-rows.js";
+import {
+  EXAMPLE_TEXT_SHOWN,
+  exampleRows,
+  type MarkedInList,
+  type MarkedPrices,
+  markOf,
+  priceRows,
+} from "../example-rows.js";
 import {
   eachFieldValue,
   elementPlace,
@@ -566,16 +574,18 @@ function isSamplePhoneLink(value: unknown): boolean {
  * or a template's sample testimonial, until the person edits it or says it's correct. Each element
  * is found once, however many of its own texts are marked, naming the first detail in them that
  * looks like a fact, and never as a placeholder too. So is a rating a generated change gave (#1532).
- * The marked texts in its lists' items have rows of their own, by {@link exampleRows} (#2942).
+ * The marked texts in its lists' items have rows of their own, by {@link exampleRows} (#2942), and an
+ * element with nothing but prices marked shares its section's, by {@link priceRows} (#3068).
  */
 export const sampleDetailsRule: CheckRule = {
   id: "sampleDetails",
   level: "should",
   strictOnPublish: true,
   check: (input) => {
-    // A list's marked texts keep its place until their rows are made.
-    const found: (Finding | MarkedInList)[] = [];
+    // A list's marked texts, and a section's prices, keep their place until their rows are made.
+    const found: (Finding | MarkedInList | MarkedPrices)[] = [];
     const lists = new Map<string, MarkedInList>();
+    const sections = new Map<string, MarkedPrices>();
     const { contact } = input.site.settings;
     if (contact.email !== undefined && isSampleEmail(contact.email)) {
       found.push({ key: "contact.email", place: { kind: "contact", field: "email" } });
@@ -599,9 +609,14 @@ export const sampleDetailsRule: CheckRule = {
         values,
         // All of the element's own: it has one row for them.
         examples: {
-          marks: exampleFields(placed.node.props).filter(
-            (mark) => itemExampleOf(mark) === undefined,
-          ),
+          elements: [
+            {
+              nodeId: placed.node.props.id,
+              marks: exampleFields(placed.node.props).filter(
+                (mark) => itemExampleOf(mark) === undefined,
+              ),
+            },
+          ],
         },
       });
     };
@@ -656,6 +671,19 @@ export const sampleDetailsRule: CheckRule = {
           list.texts.push({ placed: { ...placed, item }, plain });
           return;
         }
+        const { examples } = node.props;
+        if (onlyPricesMarked(node.type, component, examples, (name) => node.props[name])) {
+          const section = placed.ancestors[0] ?? node;
+          const key = `${placed.on}/${section.props.id}`;
+          let prices = sections.get(key);
+          if (prices === undefined) {
+            prices = { section, prices: [] };
+            sections.set(key, prices);
+            found.push(prices);
+          }
+          prices.prices.push({ placed: { on: placed.on, node, field }, plain });
+          return;
+        }
         const [detail] = factDetailsIn(plain);
         const naming = NAMING_FIELD.test(field);
         const text = shortened(plain, EXAMPLE_TEXT_SHOWN);
@@ -668,7 +696,7 @@ export const sampleDetailsRule: CheckRule = {
           return;
         }
         const first = found[marked.index];
-        if (first === undefined || "texts" in first) return;
+        if (first === undefined || "texts" in first || "prices" in first) return;
         const values = { ...first.values };
         if (detail !== undefined && values.example === undefined) values.example = detail.text;
         if (values.exampleText === undefined || (naming && !marked.named)) {
@@ -685,6 +713,9 @@ export const sampleDetailsRule: CheckRule = {
           : isSamplePhoneLink(value);
       if (sample) found.push({ key: fieldKey(placed), place: elementPlace(placed) });
     });
-    return found.flatMap((each) => ("texts" in each ? exampleRows(each) : [each]));
+    return found.flatMap((each) => {
+      if ("texts" in each) return exampleRows(each);
+      return "prices" in each ? priceRows(each, input.catalogue) : [each];
+    });
   },
 };

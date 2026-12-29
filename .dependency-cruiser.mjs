@@ -429,12 +429,12 @@ export default {
         "load without " +
         "React or the components (4.8).",
       from: {
-        path: "^packages/site-components/src/(background-values|catalogue-data|color-class|component-label|counted-sections|defined-descriptor|custom-code|drawn-values|own-cleaned|own-html|rich-text-html|document-path|field-values|held-once|hidden-fields|left-out|main-heading|collects|component-facts|overlay|own-surface|picture-behind|placed-slots|ratings|responsive-classes|shown-header|stored-data|text-around|text-by-colour|text-colour-fields)\\.ts$",
+        path: "^packages/site-components/src/(background-values|catalogue-data|color-class|component-label|counted-sections|defined-descriptor|custom-code|drawn-values|own-cleaned|own-html|rich-text-html|document-path|field-values|held-once|hidden-fields|left-out|main-heading|collects|component-facts|overlay|own-surface|picture-behind|placed-slots|price-marks|ratings|responsive-classes|shown-header|stored-data|text-around|text-by-colour|text-colour-fields)\\.ts$",
       },
       to: {
         path: [REACT, "^packages/site-components/src/"],
         pathNot:
-          "^packages/site-components/src/(background-values\\.ts|catalogue-data\\.(ts|json)|color-class\\.ts|component-label\\.ts|counted-sections\\.ts|custom-code\\.ts|defined-descriptor\\.ts|own-cleaned\\.ts|own-html\\.ts|drawn-values\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|left-out\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|overlay\\.ts|own-surface\\.ts|picture-behind\\.ts|placed-slots\\.ts|ratings\\.ts|responsive-classes\\.ts|shown-header\\.ts|stored-data\\.ts|text-around\\.ts|text-by-colour\\.ts|text-colour-fields\\.ts)$",
+          "^packages/site-components/src/(background-values\\.ts|catalogue-data\\.(ts|json)|color-class\\.ts|component-label\\.ts|counted-sections\\.ts|custom-code\\.ts|defined-descriptor\\.ts|own-cleaned\\.ts|own-html\\.ts|drawn-values\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|left-out\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|overlay\\.ts|own-surface\\.ts|picture-behind\\.ts|placed-slots\\.ts|price-marks\\.ts|ratings\\.ts|responsive-classes\\.ts|shown-header\\.ts|stored-data\\.ts|text-around\\.ts|text-by-colour\\.ts|text-colour-fields\\.ts)$",
       },
     },
     {

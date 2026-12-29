@@ -105,6 +105,7 @@ export { enlargeClasses, fillClasses } from "./own-fill.js";
 export { withoutClasses } from "./own-html.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
+export { onlyPricesMarked } from "./price-marks.js";
 export { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 export type { RenderedPage } from "./render-static.js";
 export {

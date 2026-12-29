@@ -594,7 +594,12 @@
                       "id": "testimonial-0",
                       "quote": "I thought my phone was finished after I dropped it. New screen, and it’s like nothing happened.",
                       "name": "Leila",
-                      "role": "Phone screen"
+                      "role": "Phone screen",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -603,7 +608,12 @@
                       "id": "testimonial-1",
                       "quote": "They explained what was wrong with my laptop without any jargon, and what my choices were.",
                       "name": "Owen",
-                      "role": "Laptop repair"
+                      "role": "Laptop repair",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -612,7 +622,12 @@
                       "id": "testimonial-2",
                       "quote": "My controller had a mind of its own. It does what I tell it to again.",
                       "name": "Marcus",
-                      "role": "Console repair"
+                      "role": "Console repair",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   }
                 ]
@@ -920,7 +935,7 @@
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "Fix it before you replace it",
-                "text": "<p>Circuit Lab Repairs is a small repair shop run by two people who like finding out how things work, and why they’ve stopped.</p><p>We’d rather fix it than bin it. We’ll tell you what’s wrong in plain English, and when a repair isn’t worth it.</p>",
+                "text": "<p>Circuit Lab Repairs mends phones, laptops and consoles. We like finding out how things work, and why they’ve stopped.</p><p>We’d rather fix it than bin it. We’ll tell you what’s wrong in plain English, and when a repair isn’t worth it.</p>",
                 "image": {
                   "mediaId": "repair-workbench"
                 }
@@ -933,7 +948,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Who you’ll meet",
-                "text": "<p>The two of us at the workbench.</p>",
+                "text": "<p>The people at the workbench.</p>",
                 "items": [
                   {
                     "type": "TeamMember",
@@ -941,7 +956,12 @@
                       "id": "member-0",
                       "name": "Sam",
                       "role": "Phones and tablets",
-                      "text": "<p>Small screws, steady hands and a very bright lamp.</p>"
+                      "text": "<p>Small screws, steady hands and a very bright lamp.</p>",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      }
                     }
                   },
                   {
@@ -950,7 +970,12 @@
                       "id": "member-1",
                       "name": "Asha",
                       "role": "Computers and consoles",
-                      "text": "<p>Fans, drives, and anything that whirrs when it shouldn’t.</p>"
+                      "text": "<p>Fans, drives, and anything that whirrs when it shouldn’t.</p>",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      }
                     }
                   }
                 ]

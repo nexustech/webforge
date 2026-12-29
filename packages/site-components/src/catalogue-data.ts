@@ -68,6 +68,8 @@ export {
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
+// Whether an element's examples are its prices alone (#3068).
+export { onlyPricesMarked } from "./price-marks.js";
 export { ratingOf } from "./ratings.js";
 export { withCleanText } from "./rich-text-html.js";
 export { type DrawingsOf, drawnForBuild } from "./stored-data.js";

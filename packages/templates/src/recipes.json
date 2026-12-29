@@ -12,7 +12,7 @@
           "variant": "cards",
           "colors": "page",
           "title": "What's on",
-          "text": "<p>Something most weeks. Come along, bring a friend.</p>",
+          "text": "<p>Come along, and bring a friend. Ask us for the next dates.</p>",
           "items": [
             {
               "type": "Feature",
@@ -20,7 +20,7 @@
                 "id": "event-0",
                 "icon": "calendar",
                 "title": "Quiz night",
-                "text": "<p>First Thursday of the month, 7pm. Teams of up to six.</p>"
+                "text": "<p>Bring a team, or join one when you get here.</p>"
               }
             },
             {
@@ -29,7 +29,7 @@
                 "id": "event-1",
                 "icon": "mic",
                 "title": "Live music",
-                "text": "<p>Local players on Friday evenings. Free entry.</p>"
+                "text": "<p>Something to listen to while you eat and drink.</p>"
               }
             },
             {
@@ -38,7 +38,7 @@
                 "id": "event-2",
                 "icon": "wine",
                 "title": "Tasting evenings",
-                "text": "<p>A few times a year. Tickets from the counter.</p>"
+                "text": "<p>Try something new, and hear how it's made.</p>"
               }
             }
           ]
@@ -58,7 +58,7 @@
           "id": "private-hire",
           "colors": "page",
           "title": "Have the place to yourselves",
-          "text": "<p>Birthdays, christenings, team breakfasts or a book club: we can close for the evening and cook for up to 30.</p><p>Tell us the date, how many of you there are and what you'd like to eat, and we'll come back with a price.</p>"
+          "text": "<p>Birthdays, christenings, team breakfasts or a book club: tell us what you're planning.</p><p>Give us the date, how many of you there are and what you'd like to eat, and we'll come back with a price.</p>"
         }
       },
       {
@@ -67,7 +67,7 @@
           "id": "hire-form",
           "colors": "inverse",
           "title": "Ask about a date",
-          "text": "<p>We reply within a day.</p>",
+          "text": "<p>A few details are enough to start with.</p>",
           "askPhone": true,
           "buttonLabel": "Send"
         }
@@ -94,7 +94,12 @@
                 "id": "review-0",
                 "quote": "Lovely food and a warm welcome every time.",
                 "name": "Sarah",
-                "role": "A regular"
+                "role": "A regular",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -103,7 +108,12 @@
                 "id": "review-1",
                 "quote": "We came for coffee and stayed for lunch.",
                 "name": "Tom",
-                "role": "First visit"
+                "role": "First visit",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -112,7 +122,12 @@
                 "id": "review-2",
                 "quote": "The staff always remember our order.",
                 "name": "Priya",
-                "role": "Comes in on Fridays"
+                "role": "Comes in on Fridays",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             }
           ]
@@ -133,7 +148,7 @@
           "variant": "cards",
           "colors": "page",
           "title": "Prices",
-          "text": "<p>Every price includes a consultation. Ask us if you're not sure what to book.</p>",
+          "text": "<p>Ask us if you're not sure what to book.</p>",
           "items": [
             {
               "type": "PricingPlan",
@@ -145,7 +160,10 @@
                 "details": "<p>A wash, a cut and a blow-dry.</p>",
                 "buttonLabel": "Book",
                 "featured": false,
-                "badge": ""
+                "badge": "",
+                "examples": {
+                  "price": true
+                }
               }
             },
             {
@@ -158,7 +176,10 @@
                 "details": "<p>Full colour or highlights, with a patch test first.</p>",
                 "buttonLabel": "Book",
                 "featured": true,
-                "badge": "Most booked"
+                "badge": "Patch test first",
+                "examples": {
+                  "price": true
+                }
               }
             },
             {
@@ -171,7 +192,10 @@
                 "details": "<p>Shape, tidy and a long-lasting polish.</p>",
                 "buttonLabel": "Book",
                 "featured": false,
-                "badge": ""
+                "badge": "",
+                "examples": {
+                  "price": true
+                }
               }
             }
           ]
@@ -199,7 +223,12 @@
                 "id": "review-0",
                 "quote": "I always leave feeling like a new person.",
                 "name": "Emma",
-                "role": "Client for three years"
+                "role": "Client for three years",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -208,7 +237,12 @@
                 "id": "review-1",
                 "quote": "They listened to what I wanted, and got it right.",
                 "name": "Jade",
-                "role": "First visit"
+                "role": "First visit",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -217,7 +251,12 @@
                 "id": "review-2",
                 "quote": "Relaxed, friendly and never rushed.",
                 "name": "Laura",
-                "role": "Comes in every month"
+                "role": "Comes in every month",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             }
           ]
@@ -237,7 +276,7 @@
           "id": "vouchers",
           "colors": "page",
           "title": "Give someone a treat",
-          "text": "<p>Our gift vouchers come in any amount and can be spent on any treatment. They last for a year.</p><p>Buy one at the salon, or call us and we'll post it out.</p>"
+          "text": "<p>A gift voucher lets them choose the treatment they'd like.</p><p>Ask for one at the salon, or give us a call.</p>"
         }
       }
     ]
@@ -260,18 +299,27 @@
               "type": "Testimonial",
               "props": {
                 "id": "review-0",
-                "quote": "Turned up when they said they would, and left the place tidy.",
+                "quote": "Told me what was wrong and what it would cost before they started.",
                 "name": "David",
-                "role": "Kitchen job"
+                "role": "",
+                "examples": {
+                  "quote": true,
+                  "name": true
+                }
               }
             },
             {
               "type": "Testimonial",
               "props": {
                 "id": "review-1",
-                "quote": "A fair price, and the work was done in a day.",
+                "quote": "A fair price, and easy to deal with from start to finish.",
                 "name": "Helen",
-                "role": "Repair"
+                "role": "Repair",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -280,7 +328,12 @@
                 "id": "review-2",
                 "quote": "Explained everything clearly. I'd use them again.",
                 "name": "Mark",
-                "role": "Landlord"
+                "role": "Landlord",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             }
           ]
@@ -292,7 +345,7 @@
     "id": "trades-areas",
     "category": "trades",
     "title": "Areas we cover",
-    "description": "The towns and villages we work in.",
+    "description": "Where we work, and how to ask if we can come to you.",
     "content": [
       {
         "type": "TextSection",
@@ -300,7 +353,7 @@
           "id": "areas",
           "colors": "page",
           "title": "Areas we cover",
-          "text": "<p>We work across the town and the villages around it, usually within 20 miles.</p><p>Not sure if we come to you? Give us a call and ask.</p>"
+          "text": "<p>Tell us your postcode and what you need, and we'll let you know if we can come to you.</p><p>Not sure? Give us a call and ask.</p>"
         }
       }
     ]
@@ -323,24 +376,24 @@
               "type": "FaqItem",
               "props": {
                 "id": "faq-0",
-                "question": "Do you give free quotes?",
-                "answer": "<p>Yes. We'll come and look, then send you a written price.</p>"
+                "question": "How do I get a quote?",
+                "answer": "<p>Tell us what you need. Once we've had a look, we'll give you a price.</p>"
               }
             },
             {
               "type": "FaqItem",
               "props": {
                 "id": "faq-1",
-                "question": "Are you insured?",
-                "answer": "<p>Yes, fully insured, and we're happy to show you the certificate.</p>"
+                "question": "When can you start?",
+                "answer": "<p>It depends on the job. Get in touch, and we'll give you a date.</p>"
               }
             },
             {
               "type": "FaqItem",
               "props": {
                 "id": "faq-2",
-                "question": "Is the work guaranteed?",
-                "answer": "<p>Yes. If something we did goes wrong, we'll come back and put it right.</p>"
+                "question": "What if something isn't right afterwards?",
+                "answer": "<p>Tell us, and we'll talk about how to put it right.</p>"
               }
             }
           ]
@@ -369,7 +422,7 @@
                 "id": "step-0",
                 "icon": "phone",
                 "title": "A first call",
-                "text": "<p>Free and with no obligation. Tell us what you need.</p>"
+                "text": "<p>Tell us what you need, and ask us anything.</p>"
               }
             },
             {
@@ -378,7 +431,7 @@
                 "id": "step-1",
                 "icon": "clipboard-check",
                 "title": "A clear proposal",
-                "text": "<p>What we'll do, when, and what it costs, in writing.</p>"
+                "text": "<p>What we'll do, when, and what it costs.</p>"
               }
             },
             {
@@ -387,7 +440,7 @@
                 "id": "step-2",
                 "icon": "handshake",
                 "title": "The work",
-                "text": "<p>Regular updates until it's done, and support afterwards.</p>"
+                "text": "<p>We keep you up to date until it's done.</p>"
               }
             }
           ]
@@ -415,7 +468,12 @@
                 "id": "story-0",
                 "quote": "Practical advice we could act on the same week.",
                 "name": "Claire",
-                "role": "Owner, a local shop"
+                "role": "Owner, a local shop",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -424,7 +482,12 @@
                 "id": "story-1",
                 "quote": "Clear, honest and always on time.",
                 "name": "James",
-                "role": "Director, a small firm"
+                "role": "Director, a small firm",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -433,7 +496,12 @@
                 "id": "story-2",
                 "quote": "Worth every penny. We'd recommend them to anyone.",
                 "name": "Nadia",
-                "role": "Founder"
+                "role": "Founder",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             }
           ]
@@ -459,8 +527,8 @@
               "type": "FaqItem",
               "props": {
                 "id": "faq-0",
-                "question": "How much does a first meeting cost?",
-                "answer": "<p>Nothing. The first conversation is free.</p>"
+                "question": "What happens at a first meeting?",
+                "answer": "<p>We talk about what you need, and whether we're the right people to help.</p>"
               }
             },
             {
@@ -468,7 +536,7 @@
               "props": {
                 "id": "faq-1",
                 "question": "Do you work with small businesses?",
-                "answer": "<p>Yes, most of our clients have fewer than ten people.</p>"
+                "answer": "<p>Yes. Tell us about yours and what you need.</p>"
               }
             },
             {
@@ -476,7 +544,7 @@
               "props": {
                 "id": "faq-2",
                 "question": "Can we meet online?",
-                "answer": "<p>Yes, online or in person, whichever suits you.</p>"
+                "answer": "<p>Yes, if that suits you better.</p>"
               }
             }
           ]
@@ -504,7 +572,12 @@
                 "id": "words-0",
                 "quote": "Made us feel at ease, and the results were beautiful.",
                 "name": "Sophie and Ben",
-                "role": "Couple"
+                "role": "Couple",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -513,7 +586,12 @@
                 "id": "words-1",
                 "quote": "Understood exactly what we wanted.",
                 "name": "Ravi",
-                "role": "Business owner"
+                "role": "Business owner",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -522,7 +600,12 @@
                 "id": "words-2",
                 "quote": "Fast, friendly and a real eye for detail.",
                 "name": "Grace",
-                "role": "Client"
+                "role": "Client",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             }
           ]
@@ -542,7 +625,7 @@
           "id": "workshops",
           "colors": "page",
           "title": "Workshops",
-          "text": "<p>Small groups of up to six, for beginners and anyone who wants to get better.</p><p>Each workshop is half a day, with everything you need provided. Get in touch for the next dates.</p>"
+          "text": "<p>Small groups, for beginners and anyone who wants to get better.</p><p>Get in touch for the next dates, and to ask what to bring.</p>"
         }
       }
     ]
@@ -566,7 +649,7 @@
               "props": {
                 "id": "faq-0",
                 "question": "How far ahead should I book?",
-                "answer": "<p>A month or two is usually enough. Ask anyway if it's sooner.</p>"
+                "answer": "<p>As early as you can. Ask anyway if it's soon.</p>"
               }
             },
             {
@@ -574,7 +657,7 @@
               "props": {
                 "id": "faq-1",
                 "question": "Do you travel?",
-                "answer": "<p>Yes, for a small travel fee outside the local area.</p>"
+                "answer": "<p>Tell me where you have in mind, and I'll let you know.</p>"
               }
             },
             {
@@ -582,7 +665,7 @@
               "props": {
                 "id": "faq-2",
                 "question": "When will I see the results?",
-                "answer": "<p>Usually within two weeks.</p>"
+                "answer": "<p>I'll give you a date when you book.</p>"
               }
             }
           ]
@@ -602,7 +685,7 @@
           "id": "delivery",
           "colors": "page",
           "title": "Delivery",
-          "text": "<p>We post orders within two working days. Delivery in the UK usually takes two to three days more.</p><p>Or collect your order from the shop for free.</p>"
+          "text": "<p>We pack every order carefully. How long it takes depends on what you've ordered and where you are.</p><p>If you need it by a certain date, ask us before you buy.</p>"
         }
       },
       {
@@ -611,7 +694,7 @@
           "id": "returns",
           "colors": "page",
           "title": "Returns",
-          "text": "<p>Changed your mind? Send it back within 30 days, unused, and we'll refund you.</p><p>If something arrives damaged, tell us and we'll replace it.</p>"
+          "text": "<p>Changed your mind? Get in touch, and we'll tell you how to send it back.</p><p>If something arrives damaged, tell us and we'll sort it out.</p>"
         }
       }
     ]
@@ -636,7 +719,12 @@
                 "id": "review-0",
                 "quote": "Beautifully made, and it arrived well packed.",
                 "name": "Lucy",
-                "role": "Customer"
+                "role": "Customer",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -645,7 +733,12 @@
                 "id": "review-1",
                 "quote": "Even better than the photos.",
                 "name": "Sam",
-                "role": "Customer"
+                "role": "Customer",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -654,7 +747,12 @@
                 "id": "review-2",
                 "quote": "My third order, and it won't be my last.",
                 "name": "Anna",
-                "role": "Regular customer"
+                "role": "Regular customer",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             }
           ]
@@ -681,7 +779,7 @@
               "props": {
                 "id": "faq-0",
                 "question": "Do you post abroad?",
-                "answer": "<p>Not yet, sorry. We send to UK addresses only.</p>"
+                "answer": "<p>Ask us before you order, and we'll tell you if we can send it to you.</p>"
               }
             },
             {
@@ -697,7 +795,7 @@
               "props": {
                 "id": "faq-2",
                 "question": "Do you gift-wrap?",
-                "answer": "<p>Yes, for free. Add a note to your order.</p>"
+                "answer": "<p>Ask when you order, and we'll tell you what we can do.</p>"
               }
             }
           ]
@@ -744,7 +842,7 @@
                 "id": "service-2",
                 "icon": "message-circle",
                 "title": "Advice",
-                "text": "<p>An hour to talk through your idea.</p>"
+                "text": "<p>Someone to talk your idea through with.</p>"
               }
             }
           ]
@@ -772,7 +870,12 @@
                 "id": "words-0",
                 "quote": "A pleasure to work with, and the result was spot on.",
                 "name": "Chris",
-                "role": "Client"
+                "role": "Client",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             },
             {
@@ -781,7 +884,12 @@
                 "id": "words-1",
                 "quote": "Quick, thoughtful and easy to talk to.",
                 "name": "Mei",
-                "role": "Client"
+                "role": "Client",
+                "examples": {
+                  "quote": true,
+                  "name": true,
+                  "role": true
+                }
               }
             }
           ]

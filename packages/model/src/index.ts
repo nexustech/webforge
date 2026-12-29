@@ -125,6 +125,7 @@ export { escapeHtml, escapeHtmlText, escapeRegExp, unescapeHtml } from "./escape
 export {
   clearEditedExamples,
   clearExample,
+  type ExampleMarks,
   exampleFields,
   isExample,
   itemExampleKey,

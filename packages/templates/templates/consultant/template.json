@@ -401,7 +401,7 @@
                 "alignment": "left",
                 "title": "Clear advice for growing businesses",
                 "text": "I help owners of small businesses plan, price and grow, with straight answers and no jargon.",
-                "buttonLabel": "Book a free call",
+                "buttonLabel": "Book a call",
                 "buttonLink": {
                   "kind": "page",
                   "pageId": "5pvnZYpDDLeQ1PJz",
@@ -466,9 +466,14 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "Jo helped us raise our prices with confidence. We lost no customers and gained a day a week.",
+                      "quote": "We raised our prices with confidence, lost no customers and gained a day a week.",
                       "name": "Sam Patel",
-                      "role": "Owner, Patel Joinery"
+                      "role": "Owner, Patel Joinery",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -477,7 +482,12 @@
                       "id": "testimonial-1",
                       "quote": "The planning day was the best money we spent all year. We still use the one-page plan.",
                       "name": "Rachel Moore",
-                      "role": "Director, Little Steps Nursery"
+                      "role": "Director, Little Steps Nursery",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -486,7 +496,12 @@
                       "id": "testimonial-2",
                       "quote": "Straight answers, no jargon, and always on the end of the phone when it mattered.",
                       "name": "Owen Price",
-                      "role": "Founder, Price & Daughters"
+                      "role": "Founder, Price & Daughters",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   }
                 ]
@@ -499,8 +514,8 @@
                 "variant": "banner",
                 "colors": "inverse",
                 "title": "Not sure where to start?",
-                "text": "Book a free 30-minute call. We'll talk about your business and I'll tell you honestly whether I can help.",
-                "buttonLabel": "Book a free call",
+                "text": "We'll talk about your business, and I'll tell you honestly whether I can help.",
+                "buttonLabel": "Book a call",
                 "buttonLink": {
                   "kind": "page",
                   "pageId": "5pvnZYpDDLeQ1PJz",
@@ -579,7 +594,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Ways to work together",
-                "text": "<p>Fixed prices, agreed before we start. No hourly surprises.</p>",
+                "text": "<p>We agree the price before we start.</p>",
                 "items": [
                   {
                     "type": "PricingPlan",
@@ -596,7 +611,10 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": ""
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   },
                   {
@@ -614,7 +632,10 @@
                         "newTab": false
                       },
                       "featured": true,
-                      "badge": "Most chosen"
+                      "badge": "Ongoing help",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   },
                   {
@@ -632,7 +653,10 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": ""
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   }
                 ]
@@ -651,9 +675,9 @@
                     "type": "Step",
                     "props": {
                       "id": "how-we-work-step-0",
-                      "title": "Free call",
+                      "title": "First call",
                       "text": "<p>We talk about your business and what's holding it back.</p>",
-                      "date": "Week 1"
+                      "date": "To start"
                     }
                   },
                   {
@@ -662,7 +686,7 @@
                       "id": "how-we-work-step-1",
                       "title": "Deep dive",
                       "text": "<p>I look at your numbers, your customers and how you work.</p>",
-                      "date": "Weeks 2–3"
+                      "date": "Next"
                     }
                   },
                   {
@@ -671,7 +695,7 @@
                       "id": "how-we-work-step-2",
                       "title": "Your plan",
                       "text": "<p>You get a clear, costed plan with the three changes that matter most.</p>",
-                      "date": "Week 4"
+                      "date": "Then"
                     }
                   },
                   {
@@ -699,7 +723,7 @@
                     "props": {
                       "id": "faq-0",
                       "question": "Who do you work with?",
-                      "answer": "<p>Owners of businesses with up to 50 people: shops, trades, nurseries, studios and services.</p>"
+                      "answer": "<p>Owners of small businesses: shops, trades, studios and services.</p>"
                     }
                   },
                   {
@@ -707,15 +731,15 @@
                     "props": {
                       "id": "faq-1",
                       "question": "Do you work remotely?",
-                      "answer": "<p>Yes. Most meetings are by video, and I visit in person when it helps.</p>"
+                      "answer": "<p>We can meet by video or in person, whichever suits you.</p>"
                     }
                   },
                   {
                     "type": "FaqItem",
                     "props": {
                       "id": "faq-2",
-                      "question": "Is the first call really free?",
-                      "answer": "<p>Yes. Thirty minutes, no obligation and no sales pitch.</p>"
+                      "question": "What happens on the first call?",
+                      "answer": "<p>We talk about your business and what you'd like to change. There's nothing to prepare.</p>"
                     }
                   },
                   {
@@ -723,7 +747,7 @@
                     "props": {
                       "id": "faq-3",
                       "question": "How do I pay?",
-                      "answer": "<p>By bank transfer, monthly for the adviser service and on completion for the rest.</p>"
+                      "answer": "<p>I'll send you an invoice. We'll agree when it's due before we start.</p>"
                     }
                   }
                 ]
@@ -754,7 +778,7 @@
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "About me",
-                "text": "<p>I'm Jo Hartley. I ran a family business for twelve years before I started advising others, so I know what it's like to sign the cheques.</p><p>Since 2015 I've helped more than 200 small businesses plan better, price with confidence and grow without losing what makes them good.</p>",
+                "text": "<p>I help owners of small businesses make decisions they can stand behind: what to plan, what to charge and who to hire.</p><p>I'd rather give you a straight answer than a long report. Tell me where you're stuck, and we'll start there.</p>",
                 "image": {
                   "mediaId": "ut1J6IfE4SpnxU8G"
                 }
@@ -767,30 +791,39 @@
                 "variant": "row",
                 "colors": "inverse",
                 "title": "In numbers",
-                "text": "<p>Results from the businesses I've worked with.</p>",
+                "text": "<p>The work so far.</p>",
                 "items": [
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-0",
                       "number": "200+",
-                      "label": "businesses advised"
+                      "label": "businesses advised",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-1",
-                      "number": "18%",
-                      "label": "average rise in profit in year one"
+                      "number": "12",
+                      "label": "years in business",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-2",
-                      "number": "4.9",
-                      "label": "average review"
+                      "number": "9",
+                      "label": "kinds of business",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   }
                 ],
@@ -820,8 +853,8 @@
               "props": {
                 "id": "contactform-9",
                 "colors": "page",
-                "title": "Book a free call",
-                "text": "<p>Tell me a little about your business and what's on your mind. I'll reply within one working day.</p>",
+                "title": "Book a call",
+                "text": "<p>Tell me a little about your business and what's on your mind.</p>",
                 "askPhone": true,
                 "buttonLabel": "Send"
               }
