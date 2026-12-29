@@ -291,6 +291,65 @@ export function hiddenAsIn(names: readonly string[]): string[] {
   );
 }
 
+/** A class that makes what has it larger or smaller, and by how much of a hundred. */
+const SCALE = /^-?(?:scale|zoom)-(?:[xyz]-)?(.+)$/;
+
+/** Those that could hide what has them, or all but a part of it, or make it smaller. */
+const COVERS =
+  /^(?:sr-only|mask(?:-.+)?|(?:transform|filter|clip-path)-[[(].+|\[(?:opacity|scale|zoom|transform|clip|clip-path|mask|filter)\b.+)$/;
+
+/** Whether the class `name` is `!important`, before what it does or after it. */
+export const isImportant = (name: string): boolean => name.endsWith("!") || /(?:^|:)!/.test(name);
+
+/**
+ * Whether the class `name`, on a button or on what's round it, could leave it too small to press or
+ * unseen while the keyboard is on it (WCAG 2.4.7, 2.5.8), whatever Webforge gives it: one that
+ * scales it down, clips it, or sees through it by force. A plain `opacity-0` isn't one, as Webforge's
+ * own class wins over it.
+ */
+export function shrinksOrHides(name: string): boolean {
+  const utility = partsOfClass(name)?.utility ?? "";
+  const scale = SCALE.exec(utility)?.[1];
+  if (scale !== undefined && scale !== "none" && scale !== "3d") return !(Number(scale) >= 100);
+  return COVERS.test(utility) || (isImportant(name) && utility.startsWith("opacity-"));
+}
+
+/** A style that hides what has it. */
+const HIDING_STYLE = /(?:^|;)\s*(?:display:\s*none|visibility:\s*(?:hidden|collapse))/i;
+
+/** Whether the opening tag `tag`, cleaned, could keep what's in it from a screen reader. */
+function isUnheard(tag: string): boolean {
+  const attributes = attributesIn(tag);
+  const names = unescapeHtml(attributeOf(attributes, "class") ?? "").split(" ");
+  return (
+    attributeOf(attributes, "aria-hidden") === "true" ||
+    attributes.some(([name]) => name === "hidden") ||
+    HIDING_STYLE.test(attributeOf(attributes, "style") ?? "") ||
+    names.some((name) => /^(?:hidden|invisible|collapse)$/.test(partsOfClass(name)?.utility ?? ""))
+  );
+}
+
+/** `html`, cleaned, without what a screen reader may not hear: what's hidden from it, on any device. */
+export function heardIn(html: string): string {
+  let heard = "";
+  let from = 0;
+  /** How many tags what's being read is in, from the one that hides it. */
+  let hidden = 0;
+  for (const { 0: tag, 1: closing, index } of html.matchAll(ANY_TAG)) {
+    const end = index + tag.length;
+    if (hidden > 0) {
+      if (closing !== "") hidden -= 1;
+      else if (!tag.endsWith("/>")) hidden += 1;
+      if (hidden === 0) from = end;
+    } else if (closing === "" && isUnheard(tag)) {
+      heard += html.slice(from, index);
+      if (tag.endsWith("/>")) from = end;
+      else hidden = 1;
+    }
+  }
+  return hidden > 0 ? heard : heard + html.slice(from);
+}
+
 /** Where a component's own link may go: anywhere else is a link field's, which Site Check reads. */
 const OWN_LINK = /^(?:mailto:|tel:|#)/i;
 
@@ -352,6 +411,20 @@ export const attributesIn = (text: string): Attribute[] =>
 /** The value of the attribute `wanted`, if it has one. */
 export const attributeOf = (attributes: readonly Attribute[], wanted: string): string | undefined =>
   attributes.find(([name]) => name === wanted)?.[1];
+
+/** `html`, cleaned, or one tag of it, with what `write` gives for the value of each attribute `wanted`. */
+export const withAttribute = (
+  html: string,
+  wanted: string,
+  write: (value: string) => string | undefined,
+): string =>
+  html.replace(ANY_TAG, (tag) =>
+    tag.replace(ATTRIBUTE, (whole, name: string, value = "") => {
+      if (name !== wanted) return whole;
+      const written = write(value);
+      return written === undefined ? "" : ` ${name}="${written}"`;
+    }),
+  );
 
 const OPTIONS: sanitizeHtml.IOptions = {
   ...CUSTOM_CODE_OPTIONS,
@@ -449,18 +522,16 @@ export function pressedAsOne(html: string): string {
 export const classesIn = (html: string): ReadonlySet<string> =>
   new Set(
     [...html.matchAll(ANY_TAG)].flatMap(([tag]) =>
-      (/ class="([^"]*)"/.exec(tag)?.[1] ?? "").split(" ").filter((name) => name !== ""),
+      (attributeOf(attributesIn(tag), "class") ?? "").split(" ").filter((name) => name !== ""),
     ),
   );
 
 /** `html`, cleaned already, or one tag of it, without the classes that are `refused`. */
 export const withoutClasses = (html: string, refused: (name: string) => boolean): string =>
-  html.replace(ANY_TAG, (tag) =>
-    tag.replace(/ class="([^"]*)"/, (_was, names: string) => {
-      const kept = names.split(" ").filter((name) => !refused(unescapeHtml(name)));
-      return kept.length === 0 ? "" : ` class="${kept.join(" ")}"`;
-    }),
-  );
+  withAttribute(html, "class", (names) => {
+    const kept = names.split(" ").filter((name) => !refused(unescapeHtml(name)));
+    return kept.length === 0 ? undefined : kept.join(" ");
+  });
 
 /** A table's parts, which end the cell they're read in when they're in no table of their own. */
 const TABLE_PARTS = new Set([

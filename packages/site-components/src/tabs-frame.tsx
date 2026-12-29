@@ -43,26 +43,30 @@ export const tabsFrame = ({
   </div>
 );
 
-/** One panel of {@link tabsFrame}: its label, which the script makes its tab of, over what's in it. */
+/**
+ * What takes the space off below a panel once the script shows one at a time, by the role it gives
+ * each: one not chosen has no height but would keep its margin, and move the next ones down.
+ */
+const ONE_AT_A_TIME = "[&[role=tabpanel]]:mb-0";
+
+/**
+ * One panel of {@link tabsFrame}: its label, which the script makes its tab of, over what's in it.
+ * No look of its own: what isn't chosen is hidden "until found", which leaves a border or a padding
+ * of the panel's to see. They go on a box in it.
+ */
 export const tabPanel = ({
   id,
   label,
   labelAs: Label = "h3",
-  className = "",
   children,
 }: {
   readonly id: string;
   readonly label: ReactNode;
   /** `p` where a heading might be out of its order on the page. */
   readonly labelAs?: "h3" | "p";
-  readonly className?: string;
   readonly children: ReactNode;
 }) => (
-  <section
-    className={`site-tab space-y-4${className === "" ? "" : ` ${className}`}`}
-    id={id}
-    data-wf-tab=""
-  >
+  <section className={`site-tab space-y-4 ${ONE_AT_A_TIME}`} id={id} data-wf-tab="">
     <Label className={TITLE_CLASSES.small} data-wf-tab-label="">
       {label}
     </Label>

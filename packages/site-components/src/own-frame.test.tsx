@@ -137,6 +137,14 @@ describe("a component's carousel (#2164)", () => {
         context: { ...EDITOR_RENDER_CONTEXT, ...CANVAS, drawing: () => ({ html }) },
       });
     expect(shown(carousel(slides("", "")))).toEqual({ problem: "empty" });
+    // Nor with arrows of its own, whatever is in them, and a picture not chosen.
+    const own = (inside: string) =>
+      mark("carousel-controls", arrow("next", inside, ' class="btn"') + arrow("previous", inside));
+    const picture = '<img data-wf-field="photo" class="h-40">';
+    for (const inside of ["→", "Next", '<svg class="size-6"><path d="M0 0"></path></svg>']) {
+      expect(shown(carousel(own(inside) + slides(picture)))).toEqual({ problem: "empty" });
+      expect(shown(carousel(own(inside) + slides("One")))).toHaveProperty("html");
+    }
     // But a link to choose in one is shown, to be chosen.
     const link = '<a data-wf-field="-" class="btn">More</a>';
     expect(shown(carousel(slides(link)))).toMatchObject({ leftOut: true });
@@ -175,19 +183,33 @@ describe("a component's own arrows (#2164)", () => {
     expect(box?.className).toBe("relative isolate");
     expect(box?.contains(one("[data-wf-carousel-next]"))).toBe(true);
     expect(box?.contains(one("[data-wf-carousel-dots]"))).toBe(false);
-    const round = one("[data-wf-carousel-controls] > div");
+    const round = one("[data-wf-carousel-controls]");
     expect(round.classList.contains("pointer-events-none")).toBe(true);
     expect(one("[data-wf-carousel-next]").classList.contains("pointer-events-auto")).toBe(true);
+  });
+
+  it("are apart from the row that stops the slides, which is over them", () => {
+    const { all, one } = page(
+      filled(carousel(controls(both) + slides("One", "Two"), " dots-above autoplay-5")),
+      "carousel",
+    );
+    const box = one("[data-wf-carousel-track]").parentElement;
+    const row = one("[data-wf-carousel-play]").parentElement;
+    expect(row?.contains(one("[data-wf-carousel-track]"))).toBe(false);
+    expect(row?.contains(one("[data-wf-carousel-dots]"))).toBe(true);
+    expect(row?.nextElementSibling).toBe(box);
+    expect(row?.className).toMatch(/ relative z-1$/);
+    expect(all("[data-wf-carousel-controls]").map(({ hidden }) => hidden)).toEqual([false, false]);
   });
 
   it("leave Webforge to draw the one that isn't there, and no empty row", () => {
     const next = page(filled(carousel(controls(arrow("next", "Go")) + slides("One"))));
     expect(next.one("[data-wf-carousel-previous]").className).toContain("btn");
     const own = page(filled(carousel(controls(both) + slides("One"))));
-    expect(own.one("[data-wf-carousel-controls]").children).toHaveLength(1);
+    expect(own.all("[data-wf-carousel-controls]")).toHaveLength(1);
     const none = page(filled(carousel(controls("<p>Look</p>") + slides("One"))));
     expect(none.all("[data-wf-carousel-controls] button")).toHaveLength(2);
-    expect(none.one("[data-wf-carousel-controls]").textContent).toContain("Look");
+    expect(none.all("[data-wf-carousel-controls]").at(-1)?.textContent).toBe("Look");
   });
 
   it("are named by what they do, unless they have words or a name", () => {
@@ -199,6 +221,20 @@ describe("a component's own arrows (#2164)", () => {
     expect(named("<svg></svg>")).toBe("Next slide");
     expect(named("")).toBe("Next slide");
     expect(named("<b>Weiter</b>")).toBeNull();
+    // Words a screen reader doesn't hear are no name, on a phone alone either.
+    for (const unheard of [
+      '<span aria-hidden="true">Next</span>',
+      '<span aria-hidden="true"><b>N</b><br>ext</span>',
+      '<svg aria-hidden="true"><title>arrow</title><path d="M0 0"></path></svg>',
+      '<span class="hidden md:inline">Next</span>',
+      '<span class="max-md:invisible">Next</span>',
+      '<span style="display: none">Next</span>',
+      '<i aria-hidden="true"></i><i aria-hidden="true">Next</i>→',
+    ]) {
+      expect(named(unheard), unheard).toBe("Next slide");
+    }
+    expect(named('<i aria-hidden="true">x</i>Go')).toBeNull();
+    expect(named('<span class="sr-only">Go on</span>→')).toBeNull();
     expect(named("→", ' aria-label="On to &quot;b&quot;"')).toBe('On to "b"');
   });
 
@@ -216,9 +252,31 @@ describe("a component's own arrows (#2164)", () => {
     );
     const next = one("[data-wf-carousel-next]");
     expect(next.className).toBe(
-      "size-2 hover:p-4 shadow-lg pointer-events-auto min-h-8 min-w-8 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-white focus-visible:shadow-[0_0_0_4px_black]!",
+      "size-2 hover:p-4 shadow-lg pointer-events-auto min-h-8 min-w-8 cursor-pointer focus-visible:opacity-100! focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-white focus-visible:shadow-[0_0_0_4px_black]!",
     );
     expect(next.outerHTML).not.toMatch(/style=|id=|btn-disabled/);
+  });
+
+  it("are seen while the keyboard is on them, shown under the pointer or in a box that is", () => {
+    const hover = "opacity-0 group-hover:opacity-100";
+    const { one } = page(
+      filled(
+        carousel(
+          controls(
+            `<div class="${hover} scale-50">${arrow("next", "Go", ` class="${hover} scale-50"`)}</div>`,
+          ) + slides("One"),
+        ),
+      ),
+    );
+    const next = one("[data-wf-carousel-next]");
+    // Both keep it, less what would make them small, and Webforge's own wins while it's focused.
+    expect(next.className).toMatch(
+      /^opacity-0 group-hover:opacity-100 pointer.* focus-visible:opacity-100! /,
+    );
+    expect(next.parentElement?.className).toBe(hover);
+    expect(next.parentElement?.parentElement?.className).toContain(
+      " [&_:has(:focus-visible)]:opacity-100!",
+    );
   });
 });
 
@@ -235,7 +293,15 @@ describe("a component's tabs (#2164)", () => {
     const { all, one } = page(filled(html));
     expect(one("[data-wf-tabs]").className).toBe("site-tabs mt-8");
     expect(all("[data-wf-tab]").map(({ id }) => id)).toEqual(["tab-one-1", "tab-one-2"]);
-    expect(all("[data-wf-tab]")[0]?.className).toBe("site-tab space-y-4 p-4");
+    // Its classes are on a box in the panel: a panel not chosen would still show them.
+    expect(all("[data-wf-tab] > div").map(({ className }) => className)).toEqual([
+      "space-y-4 p-4",
+      "space-y-4",
+    ]);
+    // Nor does one keep the space below it.
+    for (const { className } of all("[data-wf-tab]")) {
+      expect(className).toBe("site-tab space-y-4 [&[role=tabpanel]]:mb-0");
+    }
     expect(all("p[data-wf-tab-label]").map((label) => label.textContent)).toEqual([
       "Opening & times",
       "Prices",

@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import type { ComponentDef } from "./component-def.js";
 import { cleanedDrawing, isEmpty, nothingIn } from "./own-cleaned.js";
 import { fillHoles, type PlacedElement } from "./own-fill.js";
-import { BEHAVIOUR_ATTRIBUTE } from "./own-html.js";
+import { BEHAVIOUR_ATTRIBUTE, withAttribute } from "./own-html.js";
+import { withoutControls } from "./own-parts.js";
 import type { StoredData } from "./stored-data.js";
 
 /**
@@ -21,9 +22,9 @@ export const OWN_DRAWING_CLASSES = [
   "[overflow-clip-margin:40px]",
 ] as const;
 
-/** `html`, cleaned, with no place in it marked for one of Webforge's scripts. */
-const withoutParts = (html: string) => html.replaceAll(PART_MARK, "");
-const PART_MARK = new RegExp(` ${BEHAVIOUR_ATTRIBUTE}="[^"]*"`, "g");
+/** `html`, cleaned, with no place in it marked for one of Webforge's scripts, nor a carousel's arrows. */
+const withoutParts = (html: string) =>
+  withAttribute(withoutControls(html), BEHAVIOUR_ATTRIBUTE, () => undefined);
 
 /** A drawing with its pictures, links and rich text, or why there's none, `empty` with nothing to show. */
 export type FilledDrawing =

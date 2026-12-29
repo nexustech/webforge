@@ -8,6 +8,7 @@ import {
   pressedAsOne,
   reachesOut,
   reachesPast,
+  shrinksOrHides,
   withoutClasses,
 } from "./own-html.js";
 
@@ -201,6 +202,8 @@ export const ownPartsIn = (html: string): readonly OwnPart[] => readingOf(html).
 /** The parts Webforge draws controls of its own in: a carousel's pause button, the list of tabs. */
 const isFrame = ({ name }: OwnPart): boolean => ruleOf(name).frame === true;
 
+const isArrow = ({ name }: OwnPart): boolean => name === "next" || name === "previous";
+
 /** The most slides one carousel has, or tabs: its script goes through them all at each move. */
 export const OWN_SLIDES_MAX = 100;
 
@@ -211,6 +214,7 @@ export const OWN_FRAMES_MAX = 100;
  * How a class on each of `elements` could reach the controls Webforge draws in a frame, if any could:
  * by styling what's in it, as it's the frame, or something round it, or among a component's own
  * arrows; or only by styling what's after it, as it's before the frame or before what's round that.
+ * On one of those arrows, or round it, one that could keep it from the keyboard's user counts too.
  * In the elements' order.
  */
 function waysToControls(
@@ -218,10 +222,14 @@ function waysToControls(
   end: number,
 ): readonly (((name: string) => boolean) | undefined)[] {
   const frames = parts.filter(isFrame).map(({ start }) => start);
+  const arrows = parts.filter(isArrow).map(({ start }) => start);
   let next = 0;
   return elements.map(({ start, close, part, round, inControls }) => {
     while ((frames[next] ?? end) <= start) next += 1;
     const frame = frames[next] ?? end;
+    if (inControls && arrows.some((arrow) => start <= arrow && arrow < close)) {
+      return (name) => reachesOut(name) || shrinksOrHides(name);
+    }
     if (inControls || frame < close || (part !== undefined && isFrame(part))) return reachesOut;
     return frame < (round?.close ?? end) ? reachesPast : undefined;
   });
@@ -275,6 +283,21 @@ export function withPartsReady(
     out += reach === undefined ? tag : withoutClasses(tag, reach);
   });
   return { html: pressedAsOne(out + html.slice(from)) };
+}
+
+/**
+ * `html`, cleaned, without the arrows its carousels have of their own, and what's with them: no more
+ * to see than Webforge's are, when there's nothing in the slides.
+ */
+export function withoutControls(html: string): string {
+  let out = "";
+  let from = 0;
+  for (const { name, start, close } of ownPartsIn(html)) {
+    if (name !== "carousel-controls") continue;
+    out += html.slice(from, start);
+    from = html.indexOf(">", close) + 1;
+  }
+  return out + html.slice(from);
 }
 
 /** What a part says by the attribute `name`, as the component wrote it. */

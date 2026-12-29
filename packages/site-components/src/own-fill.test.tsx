@@ -241,6 +241,24 @@ describe("a component's own <button> (#2164)", () => {
     expect(filled(card)).toBe(`<a class="card"><p>Hi</p>${span}</a>`);
   });
 
+  it("is one whatever its title says, and its title makes nothing else of it", () => {
+    const typed = (name: string) => `title=" ${name}="`;
+    for (const button of [
+      `<button ${typed("data-wf-behaviour")}>Go</button>`,
+      `<a ${typed("data-wf-field")} class="btn">Go</a>`,
+      `<a ${typed("href")} class="btn">Go</a>`,
+      `<a ${typed("class")} class="btn">Go</a>`,
+    ]) {
+      expect(filled(`<p>Hi</p>${button}`), button).toBe("<p>Hi</p>");
+      // Alone, the canvas greys it, and a website has none of it.
+      const shown = { drawing: () => ({ html: button }), elementHint: () => "Add a link" };
+      expect(
+        filledDrawing(DEF, { id: "one", values: {}, context: { ...PAGE, ...shown } }),
+        button,
+      ).toMatchObject({ leftOut: true });
+    }
+  });
+
   it("is looked for once in each stretch, however deep links are in links", () => {
     // Words after each button, so none is all that's in its link.
     const nested = (deep: number) =>

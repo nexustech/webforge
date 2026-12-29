@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanOwnHtml, reachesOut, reachesPast } from "./own-html.js";
+import { classesIn, cleanOwnHtml, reachesOut, reachesPast } from "./own-html.js";
 import { OWN_FRAMES_MAX, OWN_SLIDES_MAX, withPartsReady } from "./own-parts.js";
 
 const cleaned = (html: string) => cleanOwnHtml(html);
@@ -271,6 +271,38 @@ describe("a class that could reach the controls Webforge draws (S22, #2164)", ()
         expect(ready(html), html).toBe(cleaned(html));
       }
     }
+  });
+
+  it("is taken off an arrow, or what's round it, when it could make it small or hide it", () => {
+    const scaled = ["scale-50", "hover:scale-x-90", "-scale-[.5]", "zoom-50", "[scale:.5]"];
+    const cut = [
+      "sr-only",
+      "mask",
+      "mask-circle",
+      "[clip-path:inset(50%)]",
+      "transform-[scale(0)]",
+    ];
+    const seenThrough = ["opacity-0!", "!opacity-0", "[opacity:0]", "group-hover:opacity-5!"];
+    const inControls = (html: string) =>
+      ready(mark("carousel", mark("carousel-controls", html) + SLIDE));
+    for (const name of [...scaled, ...cut, ...seenThrough]) {
+      for (const html of [classed(name, "div", NEXT), own("next", name, "", "button")]) {
+        expect(inControls(html).match(/class="[^"]*"/)?.[0], name).toBe('class="p-1"');
+      }
+      // Not off what's in the arrow or beside it: words for a screen reader alone would show.
+      const beside = classed(name, "span", "Go");
+      expect(inControls(beside + mark("next", beside, "button")).split(beside)).toHaveLength(3);
+    }
+    for (const name of ["scale-110", "-scale-x-100", "scale-none", "opacity-0", "rotate-180"]) {
+      const html = classed(name, "div", own("next", name, "", "button"));
+      expect(inControls(html).split(name), name).toHaveLength(3);
+    }
+  });
+
+  it("is found, whatever a title says", () => {
+    const html = `<div title=" class=" class="*:hidden p-1">${FRAMES[0]}</div>`;
+    expect(ready(html)).toContain('<div title=" class=" class="p-1">');
+    expect([...classesIn(cleaned(html))]).toEqual(["*:hidden", "p-1"]);
   });
 
   it("stays where it can't get out to them", () => {

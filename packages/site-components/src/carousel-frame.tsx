@@ -80,12 +80,17 @@ const ROW_CLASSES = "flex items-center justify-end gap-1";
 /**
  * What lets buttons drawn some other way be over the slides, and the slides' links still be clicked
  * between them: the strip is under what comes before it, and only the buttons take a click. The two
- * are in a box of their own, so half way down it is half way down the slides, not the dots too.
+ * are in a box of their own, so half way down it is half way down the slides, whatever row or dots
+ * there are. The row is over that box, so none of the others covers the button that stops the slides.
+ *
+ * What's round the button the keyboard is on is seen, whatever its own classes say: arrows that
+ * show only under the pointer are often in a box that does.
  */
 const OVER_SLIDES = {
   box: "relative isolate",
   strip: "-z-1",
-  controls: "pointer-events-none [&_a]:pointer-events-auto",
+  row: "relative z-1",
+  controls: "pointer-events-none [&_a]:pointer-events-auto [&_:has(:focus-visible)]:opacity-100!",
 } as const;
 
 /**
@@ -209,19 +214,22 @@ export function carouselFrame({
       data-wf-carousel-step={step}
       data-wf-carousel-fade={change === "fade" ? "" : undefined}
     >
+      {/* Shown by the script, which makes them work. */}
+      {hasRow ? (
+        <div
+          className={`${ROW_CLASSES}${controls === undefined ? "" : ` ${OVER_SLIDES.row}`}`}
+          data-wf-carousel-controls=""
+          hidden
+        >
+          {row}
+        </div>
+      ) : null}
       {controls === undefined ? (
-        <>
-          {/* Shown by the script, which makes them work. */}
-          <div className={ROW_CLASSES} data-wf-carousel-controls="" hidden>
-            {row}
-          </div>
-          {track}
-        </>
+        track
       ) : (
         <div className={OVER_SLIDES.box}>
-          <div data-wf-carousel-controls="" hidden>
-            {hasRow ? <div className={`mb-3 ${ROW_CLASSES}`}>{row}</div> : null}
-            <div className={OVER_SLIDES.controls}>{controls.children}</div>
+          <div className={OVER_SLIDES.controls} data-wf-carousel-controls="" hidden>
+            {controls.children}
           </div>
           {track}
         </div>

@@ -256,6 +256,87 @@ test.describe("carousels and tabs (#2164)", () => {
     await expect(page).toHaveURL(/about\.html$/);
   });
 
+  for (const [device, viewport] of [
+    ["a small window", { width: 960, height: 600 }],
+    ["a phone", { width: 375, height: 700 }],
+  ] as const) {
+    test.describe(`on ${device}`, () => {
+      test.use({ viewport });
+
+      test("own arrows leave the button that stops the slides clear, half way down them", async ({
+        page,
+      }) => {
+        const own = carousel(page, "Hover slides");
+        const strip = await boxOf(own.locator("[data-wf-carousel-track]"));
+        for (const name of ["Previous slide", "Next slide"]) {
+          const arrow = await boxOf(own.getByRole("button", { name }));
+          expect(arrow.y).toBeCloseTo(strip.y, 0);
+          expect(arrow.height).toBeCloseTo(strip.height, 0);
+          expect(arrow.width).toBe(48);
+        }
+        // Either way round, by a click where it is.
+        const play = own.getByRole("button", { name: "Play the slides" });
+        const stop = own.getByRole("button", { name: "Stop the slides" });
+        const { x, y, width, height } = await boxOf(play);
+        await page.mouse.click(x + width / 2, y + height / 2);
+        await expect(stop).toBeVisible();
+        await page.mouse.click(x + width / 2, y + height / 2);
+        await expect(play).toBeVisible();
+      });
+
+      test("arrows that show under the pointer show to the keyboard", async ({ page }) => {
+        const own = carousel(page, "Hover slides");
+        const opacity = (name: string) =>
+          own.getByRole("button", { name }).evaluate((button) => {
+            let seen = 1;
+            for (let each: Element | null = button; each !== null; each = each.parentElement) {
+              seen *= Number(getComputedStyle(each).opacity);
+            }
+            return seen;
+          });
+        await page.mouse.move(0, 0);
+        for (const name of ["Previous slide", "Next slide"]) {
+          await expect.poll(() => opacity(name)).toBe(0);
+          // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes buttons by.
+          await page.keyboard.press("Tab");
+          await own.getByRole("button", { name }).focus();
+          await expect.poll(() => opacity(name)).toBe(1);
+        }
+      });
+
+      test("a tab not chosen leaves nothing to see, nor moves the next one down", async ({
+        page,
+      }) => {
+        for (const [first, last] of [
+          ["Bread", "Tea"],
+          ["Monday", "Wednesday"],
+        ] as const) {
+          const tabs = page
+            .locator("[data-wf-tabs]")
+            .filter({ has: page.getByRole("tab", { name: first }) });
+          const places: number[] = [];
+          for (const tab of await tabs.getByRole("tab").all()) {
+            await tab.click();
+            const id = await tab.getAttribute("aria-controls");
+            for (const panel of await tabs.locator("[data-wf-tab]").all()) {
+              const box = await panel.boundingBox();
+              if ((await panel.getAttribute("id")) !== id) expect(box?.height ?? 0).toBe(0);
+              else places.push(Math.round((box?.y ?? 0) + (await page.evaluate(() => scrollY))));
+            }
+          }
+          expect(places, `${first} to ${last}`).toEqual(places.map(() => places[0]));
+          // And none leaves a space under the one that shows.
+          await tabs.getByRole("tab", { name: first }).click();
+          const [whole, panel] = [
+            await boxOf(tabs),
+            await boxOf(tabs.locator("[data-wf-tab]").first()),
+          ];
+          expect(whole.y + whole.height).toBeCloseTo(panel.y + panel.height, 0);
+        }
+      });
+    });
+  }
+
   test("show one panel at a time, by a click or the arrow keys", async ({ page }) => {
     const [times, prices] = [page.getByText("Seven to three"), page.getByText("Loaves from £4")];
     await expect(times).toBeVisible();

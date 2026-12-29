@@ -94,11 +94,15 @@
  *   component from showing. A picture opens larger with `<Picture enlarge>`, slides move in a
  *   {@link Carousel} and panels are shown one at a time in {@link Tabs}. For the rest there's CSS:
  *   `hover:`, `group-hover:`, and `<details>` for what opens and closes.
- * - **Nothing styles the controls Webforge draws,** such as the button that stops a carousel. A class
+ * - **No class picks out the controls Webforge draws,** such as the button that stops a carousel. One
  *   that styles other tags than its own (`*:p-4`, `[&_button]:hidden`, `space-y-4`) is taken off a
  *   carousel, off tabs, and off whatever is round them. One that styles what comes after it
  *   (`[&~*]:hidden`) is taken off what's before them too. In a slide, or in a tab with neither in it,
  *   both stay. Elsewhere, give each tag its own classes.
+ * - **Those controls still take what's round them:** the text's colour, and how see-through it is. Set
+ *   a slide's text colour on the {@link Slide}, not on the {@link Carousel} or round it, or white text
+ *   for a dark slide makes the arrows white on a light page too. Put nothing over them either, such
+ *   as a `fixed inset-0` in a slide: Webforge doesn't stop it.
  * - **A `<button>` of its own does nothing,** so the editor shows it greyed and the website leaves it
  *   out, with what's in it. A carousel's arrows are {@link CarouselButton}. For a button that goes
  *   somewhere, use {@link Link} with the class `btn`. A `<button>` in a link is drawn as a `<span>`
@@ -422,8 +426,8 @@ export declare function Carousel(props: {
   /**
    * Its arrows as the component draws them, each a {@link CarouselButton}, with what's round them.
    * They're shown once they work, straight above the slides (`mb-3` leaves a gap). Webforge still
-   * draws the arrow that isn't there, the dots, and the button that stops it. To put them over the
-   * slides, place them, half way down for the middle of the slides:
+   * draws the arrow that isn't there, the dots, and the button that stops it, above them. To put them
+   * over the slides, place them, half way down for the middle of the slides:
    *
    * ```tsx
    * controls={
@@ -450,8 +454,12 @@ export declare function Slide(props: {
 
 /**
  * An arrow of the component's own, only in a {@link Carousel}'s `controls`, once for each way. With no
- * words in it, a screen reader hears "Next slide" or "Previous slide", in the site's language. It's
- * at least 32 pixels each way and shows when the keyboard is on it, whatever its classes say.
+ * words in it that a screen reader hears, it's named "Next slide" or "Previous slide", in the site's
+ * language. It's at least 32 pixels each way, and it shows when the keyboard is on it, so
+ * `opacity-0 group-hover:opacity-100` is fine on it, or on what's round it in `controls`. A class that
+ * makes either smaller or cuts it (`scale-50`, `active:scale-95`, `sr-only`, `mask`) is taken off. One
+ * that's `hidden` or `invisible` can't be reached by the keyboard while it is. A `style` on what's
+ * round it is left as it is.
  */
 export declare function CarouselButton(props: {
   readonly goes: "previous" | "next";
@@ -479,7 +487,10 @@ export declare function Tabs(props: {
   readonly children?: ReactNode;
 }): ReactNode;
 
-/** One panel of {@link Tabs}, and the words on its tab. A {@link Carousel} may go in it. */
+/**
+ * One panel of {@link Tabs}, and the words on its tab. A {@link Carousel} may go in it. Its classes are
+ * on a box round what's in it, under its label where that shows.
+ */
 export declare function Tab(props: {
   readonly label: string;
   readonly className?: string;
