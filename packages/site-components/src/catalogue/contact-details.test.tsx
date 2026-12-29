@@ -123,6 +123,7 @@ describe("Opening hours and contact (2.8)", () => {
     ["one above the other", section({ variant: "stacked" }), false],
     ["in a Footer column", inFooter(), false],
   ] as const;
+  const { "contact.openingHoursNote": _note, ...contactOnly } = SETTINGS;
   // What Site Settings hold, and the parts that have something to say then.
   const filled = [
     ["only hours", exported({}, hours), [HOURS_TITLE]],
@@ -131,11 +132,7 @@ describe("Opening hours and contact (2.8)", () => {
       exported({ "contact.openingHoursNote": "Shut." }, []),
       [HOURS_TITLE],
     ],
-    [
-      "only contact details",
-      exported({ ...SETTINGS, "contact.openingHoursNote": undefined }, []),
-      [CONTACT_TITLE],
-    ],
+    ["only contact details", exported(contactOnly, []), [CONTACT_TITLE]],
     ["an address alone", exported({ "contact.address": "1 High Street" }, []), [CONTACT_TITLE]],
     ["a phone number alone", exported({ "contact.phone": "+44 1" }, []), [CONTACT_TITLE]],
     ["an email address alone", exported({ "contact.email": "a@b.example" }, []), [CONTACT_TITLE]],
