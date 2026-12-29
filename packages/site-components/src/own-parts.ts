@@ -5,6 +5,7 @@ import {
   attributeOf,
   attributesIn,
   BEHAVIOUR_ATTRIBUTE,
+  pressedAsOne,
   reachesOut,
 } from "./own-html.js";
 
@@ -193,9 +194,6 @@ function readingOf(html: string): Reading {
 /** The parts marked in `html`, cleaned, in order. */
 export const ownPartsIn = (html: string): readonly OwnPart[] => readingOf(html).parts;
 
-/** What a picture that opens larger has, as the cleaning leaves it. */
-const ENLARGED = ` ${BEHAVIOUR_ATTRIBUTE}="lightbox"`;
-
 /** The parts Webforge draws controls of its own in: a carousel's pause button, the list of tabs. */
 const isFrame = ({ name }: OwnPart): boolean => name === "carousel" || name === "tabs";
 
@@ -232,7 +230,8 @@ function reachControls({ elements, parts }: Reading, end: number): readonly bool
  *
  * - a name that isn't offered, or a part out of its place, as only code that doesn't use
  *   `@webforge/component`'s helpers as they say can have;
- * - no picture in a link or a button opens larger: a click goes where the link does;
+ * - a link or a button is pressed as one ({@link pressedAsOne}), once what's in it is checked: a
+ *   carousel's arrow in a link is out of its place, not a word of the link's;
  * - a carousel with no slides, or tabs with none, is left out;
  * - no class styles the controls Webforge draws, such as the button that stops a carousel: one that
  *   styles other tags than its own is taken off whatever is round them or before them. In a slide,
@@ -246,7 +245,7 @@ export function withPartsReady(
   const reading = readingOf(html);
   const { elements, parts, fault } = reading;
   if (fault !== undefined) return { problem: fault };
-  if (parts.length === 0) return { html };
+  if (parts.length === 0) return { html: pressedAsOne(html) };
   const items = (part: OwnPart) =>
     part.parts.filter(({ name }) => name === "slide" || name === "tab").length;
   if (parts.some((part) => items(part) > OWN_SLIDES_MAX)) return { problem: "values" };
@@ -255,7 +254,7 @@ export function withPartsReady(
   let out = "";
   let from = 0;
   elements.forEach((element, index) => {
-    const { start, inside, close, part, round } = element;
+    const { start, inside, close, part } = element;
     // In a carousel that was left out.
     if (start < from) return;
     out += html.slice(from, start);
@@ -265,11 +264,9 @@ export function withPartsReady(
       return;
     }
     const tag = html.slice(start, inside);
-    if (part?.name === "lightbox" && round?.inPressed === true) {
-      out += tag.replace(ENLARGED, "");
-    } else out += reaches[index] === true ? keptToItself(tag) : tag;
+    out += reaches[index] === true ? keptToItself(tag) : tag;
   });
-  return { html: out + html.slice(from) };
+  return { html: pressedAsOne(out + html.slice(from)) };
 }
 
 /** What a part says by the attribute `name`, as the component wrote it. */

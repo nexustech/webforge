@@ -101,7 +101,7 @@ export {
   OWN_DRAWING_CLASSES,
   ownDrawingElement,
 } from "./own-drawing.js";
-export { fillClasses } from "./own-fill.js";
+export { enlargeClasses, fillClasses } from "./own-fill.js";
 export { frameClasses } from "./own-frame.js";
 export { withoutClasses } from "./own-html.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";

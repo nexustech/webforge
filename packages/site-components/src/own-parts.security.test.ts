@@ -62,6 +62,10 @@ describe("a script of Webforge's that a component asks for (S22, #2164)", () => 
     const picture = '<img data-wf-behaviour="lightbox" />';
     const deep = `<div><p>${picture}</p></div>`;
     expect(ready(`<a>${deep}</a>${picture}`)).toBe(`<a><div><p><img /></p></div></a>${picture}`);
+    const slide = (inside: string) => mark("carousel", mark("slide", inside));
+    expect(ready(slide('<a><button class="btn">Go</button></a>'))).toBe(
+      slide('<a><span class="btn">Go</span></a>'),
+    );
     expect(ready(`<button>${deep}</button>${picture}`)).toBe(
       `<button type="button"><div><p><img /></p></div></button>${picture}`,
     );

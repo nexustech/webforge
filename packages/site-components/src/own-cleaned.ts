@@ -57,16 +57,36 @@ const NOT_CHOSEN = ` ${HOLE_ATTRIBUTE}="${NO_FIELD}"`;
 /** Whether `classes` make a button of a link: daisyUI's `btn`. */
 export const isButton = (classes: string): boolean => /(?:^|\s)btn(?:\s|$)/.test(classes);
 
+const classesOf = (attributes: string): string => /\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "";
+
+const SPAN_TAG = /<(\/?)span(\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
+
 /**
- * Whether a tag with `attributes` is a button that goes nowhere: a link that looks like one, with no
- * address nor a place for one, or any `<button>` but a carousel's arrow, as it has nothing to do (#2164).
+ * Whether all that's in a link, whose inside is the start of `rest`, is one button, as a `<button>`
+ * in a link is written (`pressedAsOne`): the link is then that button, though it has no `btn` itself.
  */
-const isDeadButton = (tag: string, attributes: string): boolean =>
-  (tag === "button" && !attributes.includes(` ${BEHAVIOUR_ATTRIBUTE}="`)) ||
-  (tag === "a" &&
-    isButton(/\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "") &&
-    !/\shref="/i.test(attributes) &&
-    (attributes.includes(NOT_CHOSEN) || !attributes.includes(` ${HOLE_ATTRIBUTE}="`)));
+function holdsOneButton(rest: string): boolean {
+  if (!/^\s*<span\s/i.test(rest)) return false;
+  let open = 0;
+  for (const { 0: whole, 1: closing, 2: attributes = "", index } of rest.matchAll(SPAN_TAG)) {
+    if (open === 0 && !isButton(classesOf(attributes))) return false;
+    open += closing === "" ? 1 : -1;
+    if (open === 0) return /^\s*<\/a>/i.test(rest.slice(index + whole.length));
+  }
+  return false;
+}
+
+/**
+ * Whether a tag with `attributes`, and `rest` after it, is a button that goes nowhere: a link that
+ * looks like one, with no address nor a place for one, or any `<button>` but a carousel's arrow, as
+ * it has nothing to do (#2164).
+ */
+const isDeadButton = (tag: string, attributes: string, rest: string): boolean =>
+  tag === "button"
+    ? !attributes.includes(` ${BEHAVIOUR_ATTRIBUTE}="`)
+    : !/\shref="/i.test(attributes) &&
+      (attributes.includes(NOT_CHOSEN) || !attributes.includes(` ${HOLE_ATTRIBUTE}="`)) &&
+      (isButton(classesOf(attributes)) || holdsOneButton(rest));
 
 /**
  * `html`, cleaned, with `write` in place of each button that goes nowhere (#2163): a website has
@@ -84,7 +104,8 @@ export function replaceDeadButtons(
   for (const match of html.matchAll(PRESSED_TAG)) {
     const { 0: whole, 1: closing, 2: tag = "", 3: attributes = "", index } = match;
     if (button === undefined) {
-      if (closing !== "" || !isDeadButton(tag, attributes)) continue;
+      if (closing !== "") continue;
+      if (!isDeadButton(tag, attributes, html.slice(index + whole.length))) continue;
       const isField = tag === "a" && attributes.includes(NOT_CHOSEN);
       button = { start: index, isField, open: 1 };
       continue;

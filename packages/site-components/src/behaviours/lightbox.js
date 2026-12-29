@@ -155,9 +155,11 @@
   }
 
   // The page's Images that open larger, each alone in the lightbox they share: a click shows its
-  // own picture and caption, and nothing goes from one to the next.
+  // own picture and caption, and nothing goes from one to the next. The mark is on the link itself
+  // where there's nothing else round the picture to have it.
   const single = document.querySelector("dialog[data-wf-lightbox-single]");
   if (single instanceof HTMLDialogElement) {
-    lightbox(single, linksIn(document, "[data-wf-enlarge] a[data-wf-lightbox-item]"), false);
+    const links = "[data-wf-enlarge] a[data-wf-lightbox-item], a[data-wf-enlarge]";
+    lightbox(single, linksIn(document, links), false);
   }
 })();

@@ -89,8 +89,8 @@ export function Lightbox({
 }
 
 /**
- * The attribute an Image that opens larger has on its figure (3.20): a page with one gets the
- * {@link singleLightboxHtml} its Images share.
+ * The attribute an Image that opens larger has on its figure (3.20), and the link of a component's
+ * own picture that does (#2164): a page with one gets the {@link singleLightboxHtml} they share.
  */
 export const ENLARGE_ATTRIBUTE = "data-wf-enlarge";
 
@@ -103,12 +103,15 @@ export function EnlargeLink({
   name,
   siteText,
   className,
+  alone = false,
   children,
 }: {
   readonly href: string;
   readonly name: string;
   readonly siteText: SiteText;
   readonly className?: string;
+  /** Whether nothing round it says that it opens alone, in the page's one lightbox. */
+  readonly alone?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -121,6 +124,7 @@ export function EnlargeLink({
           : siteText("siteText.openLargerPictureOf", { name })
       }
       data-wf-lightbox-item=""
+      {...(alone ? { [ENLARGE_ATTRIBUTE]: "" } : {})}
     >
       {children}
     </a>

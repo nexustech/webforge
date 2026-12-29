@@ -90,7 +90,8 @@
  * - **What it draws can have up to 400 different classes.** With more, it isn't shown. An ordinary
  *   section has under a hundred.
  * - **It moves only by what this module offers.** A script, or an attribute of one of Webforge's own
- *   (`data-wf-…`), does nothing: a picture opens larger with `<Picture enlarge>`, slides move in a
+ *   (`data-wf-…`), does nothing, and a `data-wf-behaviour` this module didn't write stops the whole
+ *   component from showing. A picture opens larger with `<Picture enlarge>`, slides move in a
  *   {@link Carousel} and panels are shown one at a time in {@link Tabs}. For the rest there's CSS:
  *   `hover:`, `group-hover:`, and `<details>` for what opens and closes.
  * - **Nothing styles the controls Webforge draws,** such as the button that stops a carousel. A class
@@ -99,8 +100,8 @@
  *   neither in it, it stays. Elsewhere, give each tag its own classes.
  * - **A `<button>` of its own does nothing,** so the editor shows it greyed and the website leaves it
  *   out, with what's in it. A carousel's arrows are {@link CarouselButton}. For a button that goes
- *   somewhere, use {@link Link} with the class `btn`,
- *   and put no `<button>` in it.
+ *   somewhere, use {@link Link} with the class `btn`. A `<button>` in a link is drawn as a `<span>`
+ *   with its classes, and goes where the link does.
  * - **An `id` is safe to use,** with what refers to it (`aria-labelledby`, `url(#shade)`,
  *   `href="#more"`): each copy of the component on a page gets ids of its own.
  * - **What it draws can be up to 100,000 characters of HTML,** with the values it's given. An
@@ -365,8 +366,10 @@ export declare function Picture(props: {
 
 /**
  * An `<a>` to where a `link` field goes: `<Link value={button} className="btn btn-primary">{label}</Link>`.
- * While it's empty, a button (one with the class `btn`) isn't on the website, and the editor shows it
- * greyed. What's in any other still shows, without the look of a link (`link`, `underline`, `hover:…`).
+ * While it's empty, a button (one with the class `btn`, or with nothing in it but one that has) isn't
+ * on the website, and the editor shows it greyed. What's in any other still shows, without the look
+ * of a link (`link`, `underline`, `hover:…`): a card's words with those of a button in it, and a
+ * button with an icon beside it, not in it.
  * Leave out what's round a button too, with `{button && <p><Link value={button}>{label}</Link></p>}`.
  * Never put one link in another.
  */
