@@ -290,11 +290,6 @@ describe("the Café template's Home (#1558)", () => {
       theme: DEFAULT_THEME,
       ...(pages === undefined ? {} : { pages }),
     });
-  /** The dishes of `site`'s menu page, by name. */
-  const dishes = () =>
-    elementsOf(template.site).flatMap(({ type, props }) =>
-      type === "MenuItem" ? [String(props.name)] : [],
-    );
 
   it.each<[string, PageChoices | undefined]>([
     ["as it is", undefined],
@@ -331,7 +326,10 @@ describe("the Café template's Home (#1558)", () => {
       type === "Heading" && props.size === "small" ? [String(props.text)] : [],
     );
     expect(names).toHaveLength(3);
-    expect(names.filter((name) => !dishes().includes(name))).toEqual([]);
+    const dishes = elementsOf(template.site).flatMap(({ type, props }) =>
+      type === "MenuItem" ? [String(props.name)] : [],
+    );
+    expect(names.filter((name) => !dishes.includes(name))).toEqual([]);
     // A price here would be a second one to keep up to date.
     expect(JSON.stringify(taste)).not.toMatch(/[£€]|\$\d/);
     expect(inside.find((node) => node.type === "Button")?.props.link).toMatchObject({

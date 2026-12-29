@@ -236,8 +236,9 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
         else expect(data.address, `${id}: address`).toBeUndefined();
 
         // The first page with *Opening hours and contact* carries all of them, Home when it has one
-        // (Café's, #1558): required wherever the template has one, found by what it shows, not by its structured data. Its section, not
-        // its column form in the Footer, which every page shows (HF-4, 5.39).
+        // (Café's, #1558): required wherever the template has one, found by what it shows, not by
+        // its structured data. Its section, not its column form in the Footer, which every page
+        // shows (HF-4, 5.39).
         const built = await build();
         const contactPage = [...built.files.keys()].find(
           (path) =>
@@ -292,22 +293,11 @@ describe("every theme's stylesheet, minified (3.3)", () => {
   );
 });
 
-/**
- * The sample business's name, and its address in the parts a text could say by themselves: "Unit 2,
- * Foundry Yard, Derby DE1 2CK" is its yard, its town and its postcode. A street loses its number.
- */
-function sampleWords({ template }: TemplateFolder): string[] {
-  const { general, contact } = template.site.settings;
-  const parts = (contact.address ?? "").split(", ");
-  const [, town, postcode] = /^(.+?) (\w+ \w+)$/.exec(parts.pop() ?? "") ?? [];
-  const street = parts.pop()?.replace(/^\d+ /, "");
-  return [general.name, street, town, postcode].filter((words) => words !== undefined);
-}
-
+// The sample business's name, and the parts of its address a text could say by themselves.
 describe.each([
   ["repair", ["Circuit Lab Repairs", "Foundry Yard", "Derby", "DE1 2CK"]],
   ["cafe", ["The Copper Kettle", "Bridge Street", "Kendal", "LA9 7DD"]],
-] as const)("a site made from %s for another business (#1556, #1558)", (id, expected) => {
+] as const)("a site made from %s for another business (#1556, #1558)", (id, sample) => {
   const folder = readTemplate(id);
   const { template, images } = folder;
   const theme = themePreset(template.site.theme.preset) ?? template.site.theme;
@@ -318,8 +308,8 @@ describe.each([
   ])(
     "exports no trace of the sample's name or town, with %s",
     async (_, given) => {
-      const sample = sampleWords(folder);
-      expect(sample).toEqual(expected);
+      const settings = JSON.stringify(template.site.settings);
+      expect(sample.filter((words) => !settings.includes(words))).toEqual([]);
 
       const business = { businessType: template.category ?? undefined, ...given };
       const site = siteFromTemplate(template, images, { name: "Sam's Fixes", theme, business });

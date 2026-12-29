@@ -23,14 +23,10 @@ function PartTitle({ children }: { readonly children: ReactNode }) {
 const settingOf = (context: RenderContext, key: BindableSetting): string | ReactNode | null =>
   context.setting(key) ?? context.emptySetting?.(key) ?? null;
 
-/** The business's opening hours, one line for each group of days. */
-const hoursLines = (context: RenderContext) =>
-  openingHoursLines(context.openingHours ?? [], context.siteText, context.language);
-
 /** The business's opening hours, one line for each group of days, and the note under them. */
 function Hours({ context }: { readonly context: RenderContext }) {
   const faded = useFaded();
-  const lines = hoursLines(context);
+  const lines = openingHoursLines(context.openingHours ?? [], context.siteText, context.language);
   const note = settingOf(context, "contact.openingHoursNote");
   return (
     <div className="space-y-3">
@@ -97,9 +93,12 @@ function Detail({
   );
 }
 
+/** The contact details {@link Contact} lists. */
+const CONTACT_KEYS = ["contact.address", "contact.phone", "contact.email"] as const;
+
 /** The business's address, phone number and email address, each a line when it has one. */
 function Contact({ context }: { readonly context: RenderContext }) {
-  const detail = (key: "contact.address" | "contact.phone" | "contact.email") => ({
+  const detail = (key: (typeof CONTACT_KEYS)[number]) => ({
     value: context.setting(key),
     hint: context.emptySetting?.(key),
   });
@@ -127,9 +126,6 @@ function Contact({ context }: { readonly context: RenderContext }) {
   );
 }
 
-/** The contact details {@link Contact} lists. */
-const CONTACT_KEYS = ["contact.address", "contact.phone", "contact.email"] as const;
-
 /**
  * The section's parts that are on and have something to say: a value from Site Settings, or on the
  * canvas its hint. One with neither, as in the export of a site with no details, is left out here,
@@ -141,7 +137,7 @@ function partsOf(
 ): ReactNode[] {
   const has = (key: BindableSetting) => settingOf(context, key) !== null;
   const parts: ReactNode[] = [];
-  if (showHours && (hoursLines(context).length > 0 || has("contact.openingHoursNote"))) {
+  if (showHours && ((context.openingHours ?? []).length > 0 || has("contact.openingHoursNote"))) {
     parts.push(<Hours key="hours" context={context} />);
   }
   if (showContact && CONTACT_KEYS.some(has)) {

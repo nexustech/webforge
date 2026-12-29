@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n/components";
 import type { BindableSetting, NodeDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { siteNode } from "../component-test-kit.test-helper.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
 import { renderNodesToHtml } from "../render-static.js";
 import type { RenderContext } from "../schema.js";
@@ -106,14 +107,9 @@ describe("Opening hours and contact (2.8)", () => {
   });
 
   /** The section in a column of the Footer, where it draws without its frame (5.39). */
-  const inFooter = (props: Record<string, unknown> = {}): NodeDoc => ({
-    type: "Footer",
-    props: {
-      id: "footer",
-      ...siteLibrary.components.Footer?.defaults,
-      variant: "columns",
-      columns: [{ type: "FooterColumn", props: { id: "column", content: [section(props)] } }],
-    },
+  const inFooter = siteNode("Footer", {
+    variant: "columns",
+    columns: [siteNode("FooterColumn", { content: [section()] })],
   });
   const HOURS_TITLE = t("siteText.openingHours");
   const CONTACT_TITLE = t("siteText.contactUs");
@@ -121,7 +117,7 @@ describe("Opening hours and contact (2.8)", () => {
   const places = [
     ["side by side", section(), true],
     ["one above the other", section({ variant: "stacked" }), false],
-    ["in a Footer column", inFooter(), false],
+    ["in a Footer column", inFooter, false],
   ] as const;
   const { "contact.openingHoursNote": _note, ...contactOnly } = SETTINGS;
   // What Site Settings hold, and the parts that have something to say then.
