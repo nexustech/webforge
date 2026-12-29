@@ -1,8 +1,10 @@
-import type { TextOn } from "@webforge/model";
+import type { NodeDoc, TextOn } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import type * as Themes from "@webforge/themes";
 import { contrastRatio, drawnColor, resolveTextColour, themePreset } from "@webforge/themes";
 import { expect, it, vi } from "vitest";
-import { measuredOnce } from "./hard-to-read.js";
+import { hardToRead, measuredOnce } from "./hard-to-read.js";
 
 vi.mock("@webforge/themes", async (original) => {
   const actual = await original<typeof Themes>();
@@ -47,4 +49,31 @@ it("measures each text on each ground once for a check (#3017)", () => {
     on({ text: "primary", on: "primary/20", behind: { on: "base-100" } }),
   ].map((each) => each?.ratio);
   expect(new Set(ratios).size).toBe(4);
+});
+
+const facts = {
+  componentOf: (type: string) => CATALOGUE[type],
+  valuesOf: ({ props }: NodeDoc) => props,
+};
+
+it("holds an Icon that follows its Background to a drawing's 3:1, and says it's one (#3009)", () => {
+  const studio = themePreset("studio");
+  if (studio === undefined) throw new Error("no studio preset");
+  const icon = testNode("Icon", "icon", {});
+  const words = testNode("Text", "text", { text: "<p>Fresh</p>" });
+  const found = (own: Readonly<Record<string, unknown>>, node: NodeDoc) => {
+    const holder = testNode("Columns", "columns", own);
+    return hardToRead(
+      studio,
+      [testNode("Section", "s", { lookColor: "[#ffffff]" }), holder, node],
+      facts,
+    );
+  };
+  // White on the first is 3.45:1, and on the second 1.9:1.
+  const [grey, pale] = ["[#8a8a8a]", "[#bbbbbb]"].map((lookBackground) => ({ lookBackground }));
+  expect(found(grey ?? {}, words)).toMatchObject([{ needed: 4.5, graphic: false }]);
+  expect(found(grey ?? {}, icon)).toEqual([]);
+  expect(found(pale ?? {}, icon)).toMatchObject([
+    { field: "lookBackground", needed: 3, graphic: true, suggested: undefined },
+  ]);
 });

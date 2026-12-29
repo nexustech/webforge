@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Elements
@@ -85,7 +85,7 @@ A line between elements, with optional **Text on the line**, such as "or".
 
 ### Icon
 
-One icon. Choose it with **Choose an Icon…**, then set its **Size**, **Colour** and **Alignment**. If the icon means something on its own, such as a phone icon used as a link, describe it in **Name for screen readers**. If it's only decoration, leave that empty.
+One icon. Choose it with **Choose an Icon…**, then set its **Size**, **Colour** and **Alignment**. Its colour starts as _Same as theme_: Brand, or the text's colour on a Background or an image where Brand could be hard to see. Any other colour you choose stays as it is wherever the icon goes. If the icon means something on its own, such as a phone icon used as a link, describe it in **Name for screen readers**. If it's only decoration, leave that empty.
 
 ### Social links
 
@@ -180,6 +180,8 @@ It's left out of your website when you [preview](preview.md), [export](export.md
 A site can hold sections and elements made for it alone, kept in its file with a name of their own. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other. Your website has it too when you [preview](preview.md), [export](export.md) or [publish](publish.md), as plain HTML.
 
 If it has a button with no link yet, the page shows the button greyed, and your website leaves it out until you choose a link. [Site Check](site-check.md) lists it under **Buttons without a link**. An image you've deleted from Media counts as one you haven't chosen.
+
+A button that its code gives nothing to do, not even a link round it, is greyed too, and your website leaves it out. There's no link to choose for it, so ask whoever made it to give it one. An image in it can open larger when a visitor clicks it: try it in a [preview](preview.md), as it doesn't on the page.
 
 When {appName} can't show one, a box in its place gives its name and says why:
 

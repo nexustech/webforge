@@ -161,5 +161,5 @@ const marksSite = (theme: string): FixtureSite => ({
 /** A theme with outlined buttons and one with filled ones, which every browser reads. */
 export const MARKS_SITES = ["atelier", "studio"].map(marksSite);
 
-/** The other themes with outlined buttons, which Chromium reads. */
-export const MARKS_THEMED_SITES = ["darkroom", "harbour", "linen"].map(marksSite);
+/** The other themes with outlined buttons, and a dark one with filled ones, which Chromium reads. */
+export const MARKS_THEMED_SITES = ["darkroom", "harbour", "linen", "neon"].map(marksSite);

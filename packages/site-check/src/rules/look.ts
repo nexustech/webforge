@@ -177,7 +177,8 @@ export const contrastRule: CheckRule = {
     eachFieldValue(input, ["richtext", "color"], colours, hard.look);
     // Text no one chose a colour for, or that a chosen one goes with into a box (#2980): said once,
     // on what was chosen.
-    for (const { on, node, field, how, ratio, needed, gradient, suggested } of hard.found()) {
+    for (const each of hard.found()) {
+      const { on, node, field, how, ratio, needed, graphic, gradient, suggested } = each;
       found.push({
         key: `${on}/${node.props.id}/${field}/${how}`,
         place: elementPlace({ on, node }),
@@ -185,6 +186,7 @@ export const contrastRule: CheckRule = {
           ratio: Math.floor(ratio * 100) / 100,
           required: needed,
           how,
+          ...(graphic ? { drawn: "graphic" } : {}),
           ...(gradient ? { on: "gradient" } : {}),
           ...(suggested === undefined ? {} : { suggested }),
         },

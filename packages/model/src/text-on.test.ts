@@ -1,9 +1,12 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
+  edgeName,
   type Ground,
   labelledText,
   labelOnName,
+  MAIN_FILL,
+  parseEdge,
   parseTextOn,
   textOnName,
   textOnNamesIn,
@@ -137,6 +140,45 @@ describe("the name of the text's colour on a Background with none in the theme (
     `on-${"primary-o20--over--".repeat(12)}section`,
   ])("isn't %s", (name) => {
     expect(parseTextOn(name)).toBeUndefined();
+  });
+
+  it("names a filled button's edge by its fill and what it's on, and reads it back (#3015)", () => {
+    const over = { on: "primary/80", from: "primary-content", behind: SECTION };
+    const names = {
+      "edge-main--at--primary": edgeName(MAIN_FILL, { on: "primary" }),
+      "edge-secondary--at--primary-300--accent": edgeName(
+        { on: "secondary" },
+        { on: "primary-300", to: "accent" },
+      ),
+      // The text on either has no part in it.
+      "edge-main--at--primary-o80--over--section": edgeName(MAIN_FILL, over),
+      "edge-1f6feb-o50--over--primary--at--primary": edgeName(
+        { on: "[#1f6feb]/50", behind: { on: "primary", from: "primary-content" } },
+        { on: "primary" },
+      ),
+    };
+    for (const [name, made] of Object.entries(names)) {
+      expect(made).toBe(name);
+      const read = parseEdge(name);
+      expect(read && edgeName(read.fill, read.ground)).toBe(name);
+      expect(textOnNamesIn([`[--wf-edge:var(${textOnVariable(name)})]`])).toEqual([name]);
+    }
+    expect(edgeName(MAIN_FILL, { on: "neutral/60", behind: "picture" })).toBeUndefined();
+    expect(edgeName(MAIN_FILL, SECTION)).toBeUndefined();
+    for (const other of [
+      "edge-primary",
+      "edge---at--primary",
+      "edge-main--at",
+      "edge-main--at--main",
+      "edge-main--primary--at--primary",
+      "edge-main--at--primary--at--primary",
+      "edge-main--at--primary--from--primary-content",
+      "edge-red--at--primary",
+      "on-main",
+    ]) {
+      expect(parseEdge(other), other).toBeUndefined();
+      expect(textOnNamesIn([`--wf-${other}`]), other).toEqual([]);
+    }
   });
 
   it("is found in classes and in CSS, once each, whatever else is typed there", () => {

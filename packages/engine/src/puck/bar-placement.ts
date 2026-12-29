@@ -1,6 +1,6 @@
 import { canvasScroller, visibleSideways } from "./canvas-scroll.js";
 import { oncePerTurn } from "./once-per-turn.js";
-import { COMPONENT } from "./puck-dom.js";
+import { ACTIONS, COMPONENT } from "./puck-dom.js";
 
 /** A box in the canvas's view, as `getBoundingClientRect` gives it. */
 export type Box = {
@@ -192,9 +192,9 @@ export function onFrameScrolled(
 
 /**
  * Places the selected element's `bar` with {@link placeBar} and keeps it there: as the canvas
- * scrolls or changes size, as Puck measures the element again (its `overlay`'s style), as the
- * element's text changes (`wrapper`, Puck's wrapper around it) and as the bar changes size (the
- * format menu, while text is edited). Puck draws the bar above its element and keeps it in view by
+ * scrolls or changes size, as Puck measures the element again (its `overlay`'s style) or moves its
+ * own box around the bar (#3090), as the element's text changes (`wrapper`, Puck's wrapper around
+ * it) and as the bar changes size (the format menu, while text is edited). Puck draws the bar above its element and keeps it in view by
  * sticking it inside the element, over its text; this moves it from there by a transform. It keeps
  * the bar no wider than the page, where it wraps (#1849). While a zoom shows the page wider than
  * the canvas, it keeps the bar inside the part the canvas shows and no wider than the narrowest
@@ -332,6 +332,15 @@ export function followPlacement(
   const restyled = new view.MutationObserver(changed);
   restyled.observe(overlay, { attributes: true, attributeFilter: ["style"] });
   observers.push(restyled);
+  // Puck moves its own box around the bar as well, by its style, when it finds the bar above the
+  // view: after the bar was placed, so it's placed again, before the next paint (#3090). The bar's
+  // own move is on the bar, inside that box, so it never starts this.
+  const box = bar.closest(ACTIONS);
+  if (box !== null) {
+    const boxMoved = new view.MutationObserver(schedule);
+    boxMoved.observe(box, { attributes: true, attributeFilter: ["style"] });
+    observers.push(boxMoved);
+  }
   if (wrapper !== null) {
     const retyped = new view.MutationObserver(ownChanged);
     retyped.observe(wrapper, { characterData: true, childList: true, subtree: true });

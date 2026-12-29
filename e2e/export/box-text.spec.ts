@@ -1,4 +1,5 @@
 import { basename } from "node:path";
+import { readEdges } from "./edge-reader.js";
 import {
   BOX_TEXT_SITE,
   BOX_TEXT_THEMED_SITES,
@@ -151,6 +152,7 @@ test("wins over the site's own stylesheet on a chosen Background, !important or 
 /** What's in the main colour on paper: a mark, or an outlined button and its line. */
 const BRAND_MARKS = [
   { selector: "main > section .site-list-item svg", part: "", property: "color" },
+  { selector: "main > section .site-icon svg", part: "", property: "color" },
   { selector: "main > section .site-feature svg", part: "", property: "color" },
   { selector: "main > section .site-pricing-plan svg", part: "", property: "color" },
   { selector: "main > section .wf-ticks ul > li", part: "::before", property: "background-color" },
@@ -173,7 +175,11 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       const read = await readTexts(page, [], { rings: true });
 
       expect(read.read).toBeGreaterThan(300);
-      expect(read.failures).toEqual([]);
+      // Neon's Brand is under 3:1 on its Neutral, so a main button's ring is on a banner's own band.
+      const known = basename(site.dir).endsWith("-neon")
+        ? /"the ring of btn btn-primary[^"]*" in \S.* on section\.site-cta bg-neutral /
+        : undefined;
+      expect(read.failures.filter((each) => known?.test(each) !== true)).toEqual([]);
     });
 
     test("can be read with the pointer on each button", async ({ page }, testInfo) => {
@@ -191,6 +197,26 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         await button.hover();
         const read = await readTexts(page, [], { within: ".btn:hover" });
         expect(read.read, `button ${at}`).toBeGreaterThan(0);
+        failures.push(...read.failures);
+      }
+      expect(failures).toEqual([]);
+    });
+
+    test("can be read with the pointer on an Icon whose Background changes then (#3009)", async ({
+      page,
+    }) => {
+      const icons = page.locator("main > section .site-icon svg[class*='hover:bg-']:visible");
+      const count = await icons.count();
+      expect(count).toBeGreaterThan(20);
+      const failures: string[] = [];
+      for (let at = 0; at < count; at += 1) {
+        const icon = icons.nth(at);
+        const before = await icon.evaluate((each) => getComputedStyle(each).backgroundColor);
+        await icon.hover();
+        const after = await icon.evaluate((each) => getComputedStyle(each).backgroundColor);
+        expect(after, `icon ${at}`).not.toBe(before);
+        const read = await readTexts(page, [], { within: "svg:hover" });
+        expect(read.read, `icon ${at}`).toBeGreaterThan(0);
         failures.push(...read.failures);
       }
       expect(failures).toEqual([]);
@@ -233,6 +259,77 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         return [...new Set(found)];
       }, BRAND_MARKS);
       expect(wrong).toEqual([]);
+    });
+
+    test("have an edge where a button's fill looks like the Background, and nowhere else (#3015)", async ({
+      page,
+    }) => {
+      const read = await readEdges(page);
+      expect(read.read).toBeGreaterThan(100);
+      expect(read.lines.length).toBeGreaterThan(10);
+      expect(read.failures).toEqual([]);
+
+      await page.emulateMedia({ media: "print" });
+      const paper = await readEdges(page, undefined, { paper: true });
+      expect(paper).toMatchObject({ failures: [], lines: [] });
+
+      // A border that the site's own stylesheet gives its buttons, which is in no layer, stays.
+      await page.emulateMedia({ media: "screen" });
+      const gold = "rgb(255, 215, 0)";
+      await page.addStyleTag({
+        content: `.btn { border-color: ${gold}; }`,
+      });
+      const borders = await page
+        .locator("main .btn[class*='wf-edge']")
+        .evaluateAll((all) => all.map((each) => getComputedStyle(each).borderTopColor));
+      expect([...new Set(borders)]).toEqual([gold]);
+    });
+
+    test("have it as a section is hovered, and lose it after, with nothing moved (#3015)", async ({
+      page,
+    }) => {
+      const atRest: string[][] = [];
+      for (const title of MARKS_HOVERED) {
+        const section = page.locator("main > section").filter({
+          has: page.getByRole("heading", { name: title, exact: true }),
+        });
+        await section.evaluate((each) => each.setAttribute("data-read", ""));
+        const read = () => readEdges(page, "[data-read]");
+        const sizes = () =>
+          section
+            .locator(".btn")
+            .evaluateAll((all) => all.map((each) => each.getBoundingClientRect().width));
+        const before = [await read(), await sizes()] as const;
+        await section.locator("h2").hover();
+        const during = [await read(), await sizes()] as const;
+        await page.mouse.move(0, 0);
+        const after = [await read(), await sizes()] as const;
+        expect(before[0].failures, title).toEqual([]);
+        expect(during[0].failures, title).toEqual([]);
+        // Those like the colour it has then: `readEdges` has compared each with that.
+        expect(during[0].lines, title).not.toEqual([]);
+        atRest.push(before[0].lines.map(({ label }) => label));
+        expect(after, title).toEqual(before);
+        expect(during[1], title).toEqual(before[1]);
+
+        // Something whose Background goes by a group round it isn't what's hovered.
+        await section.evaluate((each) => {
+          const classes = each.getAttribute("class") ?? "";
+          each.setAttribute("class", classes.replace("hover:bg-", "md:group-hover:bg-"));
+        });
+        await section.locator("h2").hover();
+        expect((await read()).lines, title).toEqual(before[0].lines);
+        await page.mouse.move(0, 0);
+        await section.evaluate((each) => each.removeAttribute("data-read"));
+      }
+      // The first has no Background until it's hovered, but for the Form's own in Brand, which its Send
+      // button is lost on where the theme fills it. The second's may look like the one it has then, as
+      // Atelier's Second accent looks like its Brand, and the same buttons have an edge on both.
+      const send = page.locator("main form").getByRole("button", { name: "Send", exact: true });
+      const isFilled = await send
+        .last()
+        .evaluate((each) => getComputedStyle(each).backgroundColor !== "rgba(0, 0, 0, 0)");
+      expect(atRest[0]).toEqual(isFilled ? ["Send"] : []);
     });
 
     test("in the Header joined to the section, follow it until the page scrolls", async ({

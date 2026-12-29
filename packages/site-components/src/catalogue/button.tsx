@@ -1,7 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { hasLink } from "@webforge/model";
-import { hasColourOn, whereOwnColour } from "../appearance.js";
-import { hoverColourOn } from "../background-values.js";
+import { whereOwnColour } from "../appearance.js";
 import { linkAttributes } from "../bindings.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent, LOOK_TARGET } from "../define.js";
@@ -123,10 +122,7 @@ const button = defineComponent({
       (device) =>
         `${hoverOn(values, device) === "none" ? ` ${hoverClassesOn(values, "button", device, "darken")}` : ""}${values.style === "outline" ? OUTLINE_HELD : ""}`,
     );
-    const onGround = useOnGround("around", (device) => {
-      if (hasColourOn(values, device)) return "colours";
-      return hoverColourOn(values, device) === undefined ? undefined : "hoverFill";
-    });
+    const onGround = useOnGround("around", values);
     const classes = onGround(
       `${BUTTON_CLASSES[BUTTON_KIND[values.style][values.size]]}${hoverClasses(values, "button")}${own}`,
     );

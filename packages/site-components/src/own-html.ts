@@ -3,6 +3,7 @@ import sanitizeHtml from "sanitize-html";
 import {
   CUSTOM_CODE_ATTRIBUTES,
   CUSTOM_CODE_OPTIONS,
+  CUSTOM_CODE_TAGS,
   CUSTOM_CODE_TRANSFORMS,
   SVG_TAGS,
 } from "./custom-code.js";
@@ -23,6 +24,25 @@ export const NO_FIELD = "-";
 
 /** The tag each kind of field's place is: the attribute is kept on no other. */
 export const HOLE_TAGS = { img: "media", a: "link", div: "richtext" } as const;
+
+/**
+ * The attribute by which a component's HTML asks for one of Webforge's own scripts (#2164):
+ * `@webforge/component`'s helpers write it, and `fillHoles` writes the markup the script reads in
+ * its place. Named in both, as {@link HOLE_ATTRIBUTE} is.
+ */
+export const BEHAVIOUR_ATTRIBUTE = "data-wf-behaviour";
+
+/**
+ * What a component may ask for by {@link BEHAVIOUR_ATTRIBUTE}, and the one tag that may: `lightbox`,
+ * a picture that opens larger. The scripts that belong to the page, not to a part of it, aren't here,
+ * nor is what loads another site.
+ */
+const OWN_BEHAVIOURS = { lightbox: "img" } as const;
+
+/** The name of a script a component may ask for. */
+export type OwnBehaviour = keyof typeof OWN_BEHAVIOURS;
+
+const isOwnBehaviour = (name: string): name is OwnBehaviour => Object.hasOwn(OWN_BEHAVIOURS, name);
 
 /** An attribute's name as one is written: `aria-*` lets others through. */
 const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
@@ -123,6 +143,50 @@ export function isOwnClass(name: string): boolean {
   return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
 }
 
+/** Tailwind's classes that show what has them, each in its own way. */
+const SHOWN =
+  /^(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|flow-root|list-item|(?:inline-)?table(?:-[a-z-]+)?|\[display:.+\])$/;
+const HIDDEN = /^(?:hidden|\[display:_*none_*\])$/;
+/** And those that say whether it's seen, where it is. */
+const SEEN = /^(?:visible|invisible|collapse|\[visibility:.+\])$/;
+
+/** A variant that's as true of what's round a tag as of the tag: the window's, or of what's round both. */
+const OF_THE_PAGE =
+  /^(?:not-)?(?:sm|md|lg|xl|2xl|(?:min|max)-.+|@.+|\[@.+|dark|print|portrait|landscape|rtl|ltr|noscript|forced-colors|(?:(?:any-)?pointer|motion|contrast|supports|group)-.+)$/;
+
+/**
+ * The classes that hide what's round a tag wherever `names`, the tag's own, hide it, so the keyboard
+ * finds nothing there (#2164). Where it shows, it's `inline`, whatever the tag is: a box of its own
+ * would change the size of one as tall as what it's in (`h-full`).
+ *
+ * None if one hides it by something that's true of the tag alone (`first:hidden`), as what's round it
+ * can't tell when it shows; nor if two contradict each other (`hidden inline-block`), as which one wins
+ * is the stylesheet's to say. The keyboard then stops there, but nothing that shows is hidden.
+ */
+export function hiddenAsIn(names: readonly string[]): string[] {
+  const all = names.flatMap((name) => {
+    const parts = partsOf(name, ":") ?? [];
+    const last = parts.at(-1) ?? "";
+    const utility = last.replace(/^!|!$/g, "");
+    const does = HIDDEN.test(utility)
+      ? "hidden"
+      : SHOWN.test(utility)
+        ? "inline"
+        : SEEN.test(utility)
+          ? utility
+          : undefined;
+    if (does === undefined) return [];
+    const variants = parts.slice(0, -1);
+    return [{ variants, when: variants.join(":"), does, made: last.replace(utility, does) }];
+  });
+  const hides = new Set(all.flatMap(({ does, when }) => (does === "hidden" ? [when] : [])));
+  if (all.some(({ does, when }) => does === "inline" && hides.has(when))) return [];
+  if (!all.every(({ variants }) => variants.every((each) => OF_THE_PAGE.test(each)))) return [];
+  return all.flatMap(({ variants, does, made }) =>
+    does === "inline" && hides.size === 0 ? [] : [[...variants, made].join(":")],
+  );
+}
+
 /** Where a component's own link may go: anywhere else is a link field's, which Site Check reads. */
 const OWN_LINK = /^(?:mailto:|tel:|#)/i;
 
@@ -164,10 +228,34 @@ function withPlainSvgs(html: string): string {
   });
 }
 
+/** An attribute as cleaned HTML has it: its name, and its value still escaped. */
+export type Attribute = readonly [name: string, value: string | undefined];
+
+/**
+ * An opening tag in cleaned HTML, where a `<` starts a tag and a value is always in quotes: its name,
+ * its attributes and how it ends.
+ */
+export const OPENING_TAG = /<([a-z][a-z0-9]*)((?: [a-z][a-z0-9:-]*(?:="[^"]*")?)*)( \/)?>/gi;
+const ATTRIBUTE = / ([a-z][a-z0-9:-]*)(?:="([^"]*)")?/gi;
+
+/**
+ * The attributes in `text`, what {@link OPENING_TAG} found of a tag's: read one after another, so what
+ * a person typed into one's value is never taken for another.
+ */
+export const attributesIn = (text: string): Attribute[] =>
+  [...text.matchAll(ATTRIBUTE)].map(([, name = "", value]) => [name, value]);
+
+/** The value of the attribute `wanted`, if it has one. */
+export const attributeOf = (attributes: readonly Attribute[], wanted: string): string | undefined =>
+  attributes.find(([name]) => name === wanted)?.[1];
+
 const OPTIONS: sanitizeHtml.IOptions = {
   ...CUSTOM_CODE_OPTIONS,
+  allowedTags: [...CUSTOM_CODE_TAGS, "button"],
   allowedAttributes: {
     ...CUSTOM_CODE_ATTRIBUTES,
+    "*": [...(CUSTOM_CODE_ATTRIBUTES["*"] ?? []), BEHAVIOUR_ATTRIBUTE],
+    button: ["type"],
     a: [...(CUSTOM_CODE_ATTRIBUTES.a ?? []), HOLE_ATTRIBUTE],
     img: [...(CUSTOM_CODE_ATTRIBUTES.img ?? []), "sizes", HOLE_ATTRIBUTE],
     div: [HOLE_ATTRIBUTE],
@@ -188,6 +276,8 @@ const OPTIONS: sanitizeHtml.IOptions = {
         attribs: classes.length === 0 ? rest : { ...rest, class: classes.join(" ") },
       };
     },
+    // Only ever pressed: it sends no form, whatever the component wrote.
+    button: (tagName, attribs) => ({ tagName, attribs: { ...attribs, type: "button" } }),
     a: (tagName, attribs) =>
       CUSTOM_CODE_TRANSFORMS.a(
         tagName,
@@ -216,9 +306,58 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * - only SVG's own tags in an `<svg>`: a page's parser ends the drawing at any other, and a closing
  *   tag after it would then close the element the component is in.
  *
- * It keeps one attribute more, {@link HOLE_ATTRIBUTE}, on the tags `fillHoles` reads it from.
+ * It keeps one tag more, `<button>`, which can only be pressed: none of what would send a form, open
+ * something or take the focus by itself. And two attributes: {@link HOLE_ATTRIBUTE}, on the tags
+ * `fillHoles` reads it from, and {@link BEHAVIOUR_ATTRIBUTE}, on any and whatever it asks for, so
+ * {@link behaviourFaultIn} can say so. Neither reaches a page.
  */
 export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));
+
+/** What a picture that opens larger has, as the cleaning leaves it. */
+const ENLARGED = ` ${BEHAVIOUR_ATTRIBUTE}="lightbox"`;
+
+/**
+ * `html`, cleaned, in which a link or a button is pressed as one, whatever is in it: a click goes
+ * where it does.
+ *
+ * - No picture in one opens larger, as one link can't be in another.
+ * - A `<button>` in a link is a `<span>`, with all it had: no page may have one there, and it does
+ *   what the link's own words do, whether or not the link goes anywhere.
+ *
+ * Told here, once, so the canvas, a page and the list of its scripts all go by the same.
+ */
+export function pressedAsOne(html: string): string {
+  if (!html.includes(ENLARGED) && !html.includes("<button")) return html;
+  /** How many links, and links and buttons, what's being read is in. */
+  let links = 0;
+  let holders = 0;
+  return html.replace(ANY_TAG, (tag, closing: string, name: string) => {
+    if (name === "a") links += closing === "" ? 1 : -1;
+    if (name === "a" || name === "button") holders += closing === "" ? 1 : -1;
+    if (name === "button" && links > 0) {
+      return tag.replace(name, "span").replace(' type="button"', "");
+    }
+    return holders > 0 && name === "img" ? tag.replace(ENLARGED, "") : tag;
+  });
+}
+
+/**
+ * What's wrong with what `html`, cleaned, asks for by {@link BEHAVIOUR_ATTRIBUTE}, if anything: a
+ * name that isn't offered, or one on another tag than its own, as only code that doesn't use
+ * `@webforge/component`'s helpers can have. The check of a component as it's written can use it too.
+ */
+export function behaviourFaultIn(html: string): "unknown-behaviour" | undefined {
+  if (!html.includes(BEHAVIOUR_ATTRIBUTE)) return undefined;
+  for (const [, tag = "", text = ""] of html.matchAll(OPENING_TAG)) {
+    const asked = attributesIn(text).find(([name]) => name === BEHAVIOUR_ATTRIBUTE);
+    if (asked === undefined) continue;
+    const [, name = ""] = asked;
+    if (!isOwnBehaviour(name) || OWN_BEHAVIOURS[name] !== tag) {
+      return "unknown-behaviour";
+    }
+  }
+  return undefined;
+}
 
 /** The different classes in `html`, cleaned already. */
 export const classesIn = (html: string): ReadonlySet<string> =>

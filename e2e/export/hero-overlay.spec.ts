@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { HERO_OVERLAY_SITE } from "./sites/hero-overlay.js";
-import { expect, openSite, test } from "./test.js";
+import { colourOf, expect, openSite, test } from "./test.js";
 
 // The Hero's Overlay (HH-3) on an exported site, opened from disk: over its picture at the strength
 // and in the colour chosen, its text in the colour that suits it, and a Hero saved before at the
@@ -38,6 +38,32 @@ test("draws each Hero's Overlay at its strength, in its colour, with readable te
   const before = await drawn(page, 1);
   expect(before.alpha).toBeCloseTo(0.7, 2);
   expect(before.text).not.toBe(before.body);
+});
+
+test("draws a Hero's words in the Text colour chosen on it, and its buttons in the overlay's (#3076)", async ({
+  page,
+}) => {
+  await openSite(page, HERO_OVERLAY_SITE, "index.html");
+  const hero = (name: string) =>
+    page.locator(".site-hero").filter({ has: page.getByRole("heading", { name, exact: true }) });
+  const coloured = hero("Hero coloured");
+  const accent = await colourOf(coloured, "var(--color-accent)");
+  const overlays = await colourOf(coloured, "var(--color-neutral-content)");
+  expect(accent).not.toBe(overlays);
+
+  for (const words of ["Hero coloured", "Fresh bread.", "No booking needed"]) {
+    await expect(coloured.getByText(words, { exact: true })).toHaveCSS("color", accent);
+  }
+  await expect(coloured.getByRole("link", { name: "Book a table" })).toHaveCSS("color", overlays);
+
+  const titled = hero("Hero titled");
+  await expect(titled.getByRole("heading")).toHaveCSS(
+    "color",
+    await colourOf(titled, "var(--color-secondary)"),
+  );
+  await expect(titled.getByText("Fresh bread.")).toHaveCSS("color", accent);
+  // One saved before, with none chosen, as it was.
+  await expect(hero("Hero before").getByText("Fresh bread.")).toHaveCSS("color", overlays);
 });
 
 test("sets a Hero's text at the bottom of its picture, inside its padding (HH-6)", async ({

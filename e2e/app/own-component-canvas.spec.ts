@@ -214,10 +214,11 @@ fixture.describe("What a component has only a place for", () => {
     "Photo card",
     `return (
       <div className="p-4">
-        <Picture value={photo} className="h-40 w-full object-cover" sizes="50vw" />
+        <Picture value={photo} className="h-40 w-full object-cover" sizes="50vw" enlarge />
         <h2>{title}</h2>
         {blurb && <RichText value={blurb} />}
         <Link value={more} className="btn">Read more</Link>
+        <button className="btn">Order now</button>
       </div>
     );`,
   );
@@ -283,6 +284,27 @@ fixture.describe("What a component has only a place for", () => {
       // The other has the same component, and nothing in those fields yet.
       await expect(card("Second").getByText("No image yet")).toBeVisible();
       await expect(card("Second").getByText("Read more")).not.toHaveAttribute("href", /./);
+
+      // One that opens larger doesn't here, and a button of its own is greyed: a click on either
+      // selects the component (#2164).
+      const button = card("First").getByText("Order now");
+      await expect(button).toHaveAttribute("aria-disabled", "true");
+      const [grey, plain] = await Promise.all(
+        [button, card("First").getByText("Read more")].map((each) =>
+          each.evaluate((element) => getComputedStyle(element).backgroundColor),
+        ),
+      );
+      expect(grey).not.toBe(plain);
+      await clickOnCanvas(picture);
+      await expect(right.getByLabel("Title")).toHaveValue("First");
+      await expect(canvas.getByRole("dialog")).toHaveCount(0);
+      await expect(picture).toBeVisible();
+      // By the mouse: `clickOnCanvas` waits for what it clicks to be enabled.
+      const other = card("Second").getByText("Order now");
+      await other.scrollIntoViewIfNeeded();
+      const box = await boxOf(other, "the greyed button");
+      await again.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(right.getByLabel("Title")).toHaveValue("Second");
 
       // A change to another of its fields draws it again, with its picture still in its place.
       await clickOnCanvas(card("First").getByRole("heading"));

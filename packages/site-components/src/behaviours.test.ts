@@ -18,4 +18,11 @@ describe("the behaviours (R7)", () => {
     expect(BEHAVIOUR_SCRIPTS).toEqual(files);
     expect(Object.keys(BEHAVIOUR_SCRIPTS)).toContain("menu");
   });
+
+  // A tab's label, a caption or an id is a person's text, or a site's own component's (S22, #2164).
+  it.each(Object.entries(BEHAVIOUR_SCRIPTS))("write text only as text: %s", (_name, script) => {
+    expect(script).not.toMatch(
+      /\b(?:innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|createContextualFragment|DOMParser|eval)\b|new Function|document\.write/,
+    );
+  });
 });
