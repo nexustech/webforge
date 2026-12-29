@@ -179,6 +179,7 @@ export {
   THANKS_PATH,
 } from "./forms.js";
 export { SHA256_HEX, sha256HexSchema } from "./hashes.js";
+export { looksLikeHeic } from "./heic.js";
 export type {
   CollectionId,
   ComponentId,

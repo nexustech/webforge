@@ -1077,6 +1077,7 @@ describe("EditPanelHost", () => {
         image: imageFieldRenderer({
           session,
           media: chooserForTest({ status: "canceled" }).media,
+          notify: () => undefined,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1110,6 +1111,7 @@ describe("EditPanelHost", () => {
         image: imageFieldRenderer({
           session,
           media: chooser.media,
+          notify: () => undefined,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1146,6 +1148,7 @@ describe("EditPanelHost", () => {
         image: imageFieldRenderer({
           session,
           media: chooserForTest({ status: "canceled" }).media,
+          notify: () => undefined,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1181,6 +1184,7 @@ describe("EditPanelHost", () => {
         image: imageFieldRenderer({
           session,
           media: chooserForTest({ status: "canceled" }).media,
+          notify: () => undefined,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1224,6 +1228,7 @@ describe("EditPanelHost", () => {
         image: imageFieldRenderer({
           session,
           media: chooserForTest({ status: "canceled" }).media,
+          notify: () => undefined,
           imageUrl: (item) => `test://${item.name}`,
         }),
       }));
@@ -1257,6 +1262,7 @@ describe("EditPanelHost with a layout that leaves fields out (#311)", () => {
       image: imageFieldRenderer({
         session,
         media: chooserForTest({ status: "canceled" }).media,
+        notify: () => undefined,
         imageUrl: (item) => `test://${item.name}`,
       }),
     }));

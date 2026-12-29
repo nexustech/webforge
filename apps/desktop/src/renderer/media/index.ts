@@ -14,5 +14,6 @@ export {
 } from "./choose-media.js";
 export { ImageField, imageFieldRenderer } from "./ImageField.js";
 export { type Notify, tellImport } from "./import-media.js";
+export { importNotices } from "./import-notices.js";
 export { addMedia, putInMedia } from "./media-commands.js";
 export { filesPlacedIn } from "./media-usage.js";

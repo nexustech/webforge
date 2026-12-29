@@ -90,7 +90,8 @@ describe("createNativeDialogs", () => {
   });
 
   it("asks for the files Media wants: how many, and of which kind (#2752)", async () => {
-    const images = ["jpg", "jpeg", "png", "webp"];
+    // HEIC too, so Media can say what to do with one (#2964).
+    const images = ["jpg", "jpeg", "png", "webp", "heic", "heif", "hif"];
     const documents = Object.values(DOCUMENT_EXTENSIONS);
     for (const [wanted, title, properties, extensions] of [
       [

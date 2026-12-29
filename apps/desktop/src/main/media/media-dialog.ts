@@ -3,7 +3,8 @@ import { DOCUMENT_EXTENSIONS } from "@webforge/model";
 import type { OpenDialogOptions } from "electron";
 import type { MediaWanted } from "../../shared/ipc/media.js";
 
-const IMAGES = ["jpg", "jpeg", "png", "webp"];
+/** HEIC is listed so it can be chosen, and Media says how to save it as a JPEG (#2964). */
+const IMAGES = ["jpg", "jpeg", "png", "webp", "heic", "heif", "hif"];
 const DOCUMENTS = Object.values(DOCUMENT_EXTENSIONS);
 
 /**

@@ -125,6 +125,8 @@ export const help = {
   "diagnostics.name.failure.unreadable": "An image that couldn't be read",
   "diagnostics.name.failure.too-heavy": "An image over 50 MB once converted",
   "diagnostics.name.failure.not-converted": "An image that couldn't be converted",
+  // words: a real photograph from a phone, by the name of its format
+  "diagnostics.name.failure.heic": "A HEIC photo",
   "diagnostics.name.tool.outline": "Looking at the site",
   "diagnostics.name.tool.pageTree": "Looking at a page",
   "diagnostics.name.tool.fields": "Reading an element's options",
