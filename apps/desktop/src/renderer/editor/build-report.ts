@@ -23,6 +23,7 @@ const WARNING_TEXTS = {
   "item-loose-in-table": "export.report.itemLooseInTable",
   "item-too-many-classes": "export.report.itemTooManyClasses",
   "item-unknown-behaviour": "export.report.itemUnknownBehaviour",
+  "item-misplaced-part": "export.report.itemMisplacedPart",
   "item-newer": "export.report.itemNewer",
 } as const;
 
@@ -38,6 +39,7 @@ const REGION_TEXTS = {
   "item-loose-in-table": "export.report.itemLooseInTableIn",
   "item-too-many-classes": "export.report.itemTooManyClassesIn",
   "item-unknown-behaviour": "export.report.itemUnknownBehaviourIn",
+  "item-misplaced-part": "export.report.itemMisplacedPartIn",
   "item-newer": "export.report.itemNewerIn",
 } as const satisfies Partial<Record<keyof typeof WARNING_TEXTS, string>>;
 

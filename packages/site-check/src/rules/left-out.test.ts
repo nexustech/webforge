@@ -37,6 +37,7 @@ describe("leftOut (#2937)", () => {
     "loose-in-table",
     "too-many-classes",
     "unknown-behaviour",
+    "misplaced-part",
     "newer",
   ])("lists one left out for %s", (problem) => {
     const site = testSite([own("a")]);
@@ -49,6 +50,20 @@ describe("leftOut (#2937)", () => {
       [site.homePageId, "a", "empty"],
       [site.homePageId, "new", "unknown"],
     ]);
+  });
+
+  it("lists one that draws more slides, or more carousels and tabs, than one can have (#2164)", () => {
+    const mark = (part: string, inside: string) =>
+      `<div data-wf-behaviour="${part}">${inside}</div>`;
+    const slide = mark("slide", "Cakes");
+    const site = testSite([own("a")]);
+    for (const drawn of [
+      (count: number) => mark("carousel", slide.repeat(count)),
+      (count: number) => mark("carousel", slide).repeat(count),
+    ]) {
+      expect(found(site, drew({ html: drawn(100) }))).toEqual([]);
+      expect(found(site, drew({ html: drawn(101) }))).toEqual([[site.homePageId, "a", "values"]]);
+    }
   });
 
   it("says nothing of one that's shown, isn't drawn yet, or whose code isn't kept yet", () => {

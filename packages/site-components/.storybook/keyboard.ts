@@ -11,6 +11,19 @@ const FOCUSABLE = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(", ");
 
+/**
+ * Whether `element` is a tab that isn't chosen, in a row with one that is and that Tab reaches: the
+ * row is one stop, and the arrow keys move along it. In a row with none, Tab must reach each.
+ */
+function isOtherTab(element: HTMLElement): boolean {
+  if (!element.matches("[role='tab'][aria-selected='false'][tabindex='-1']")) return false;
+  const row = element.closest("[role='tablist']");
+  const chosen = [
+    ...(row?.querySelectorAll<HTMLElement>("[role='tab'][aria-selected='true']") ?? []),
+  ];
+  return chosen.length === 1 && chosen[0]?.tabIndex === 0;
+}
+
 /** What can show the focus: an outline or ring, or a change of colour or underline. */
 const FOCUS_STYLES = [
   "outline-style",
@@ -55,7 +68,7 @@ const STILL = "*, *::before, *::after { transition: none !important; animation: 
  * The keyboard check every site component's story ends with (2.16, standards §5), the way a
  * visitor without a mouse meets the export, before its script runs:
  * - Tab reaches every control on the page, in the page's order, and nothing hidden (a closed
- *   menu's links);
+ *   menu's links), nor a tab that isn't chosen;
  * - each control shows that it has the focus;
  * - a `<details>` (an FAQ question, a dropdown, the phone menu) opens and closes from its summary,
  *   which browsers do with Enter and Space as with a click. Synthetic key presses can't do that,
@@ -67,7 +80,9 @@ export async function checkKeyboard(root: HTMLElement): Promise<void> {
   const controls = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     // Not hidden: a closed menu's links, or the lightbox, which daisyUI hides by its visibility.
     (element) =>
-      element.checkVisibility({ visibilityProperty: true }) && element.closest("[inert]") === null,
+      element.checkVisibility({ visibilityProperty: true }) &&
+      element.closest("[inert]") === null &&
+      !isOtherTab(element),
   );
   // A browser's Tab skips what a closed `<details>` hides (the phone menu's links); the simulated
   // one doesn't know it is hidden and stops there, so it is out of its way while checking: the

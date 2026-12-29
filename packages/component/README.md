@@ -14,7 +14,7 @@ Rich text, a picture and a link need the site's files or pages, so a component g
 
 ## Webforge's scripts
 
-A component can't bring a script, nor write the attributes one of Webforge's reads (#2164). A helper asks for one instead (`<Picture enlarge>`): it draws `data-wf-behaviour`, and Webforge writes the markup the script reads after the draw. ADR 0028's amendment of 29 Dec 2026 says which are offered.
+A component can't bring a script, nor write the attributes one of Webforge's reads (#2164). A helper asks for one instead (`<Picture enlarge>`, `<Carousel>` with its `<Slide>`s, `<Tabs>` with its `<Tab>`s): it draws `data-wf-behaviour`, and Webforge writes the markup the script reads after the draw. ADR 0028's amendment of 29 Dec 2026 says which are offered.
 
 ## Boundaries
 

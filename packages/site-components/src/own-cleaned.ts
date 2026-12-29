@@ -5,7 +5,6 @@ import {
   attributeOf,
   attributesIn,
   BEHAVIOUR_ATTRIBUTE,
-  behaviourFaultIn,
   classesIn,
   cleanOwnHtml,
   HOLE_ATTRIBUTE,
@@ -13,9 +12,15 @@ import {
   looseTagIn,
   NO_FIELD,
   OPENING_TAG,
-  type OwnBehaviour,
   pressedAsOne,
 } from "./own-html.js";
+import {
+  type OwnBehaviour,
+  type OwnPart,
+  ownPartsIn,
+  withoutControls,
+  withPartsReady,
+} from "./own-parts.js";
 
 /**
  * The longest HTML shown of one element, in characters, before it's cleaned and after: cleaning runs
@@ -59,7 +64,8 @@ const NOT_CHOSEN = ` ${HOLE_ATTRIBUTE}="${NO_FIELD}"`;
 /** Whether `classes` make a button of a link: daisyUI's `btn`. */
 export const isButton = (classes: string): boolean => /(?:^|\s)btn(?:\s|$)/.test(classes);
 
-const classesOf = (attributes: string): string => /\sclass="([^"]*)"/i.exec(attributes)?.[1] ?? "";
+const classesOf = (attributes: string): string =>
+  attributeOf(attributesIn(attributes), "class") ?? "";
 
 const SPAN_TAG = /<(\/?)span(\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
 
@@ -85,14 +91,19 @@ function holdsOneButton(rest: string): boolean {
 
 /**
  * Whether a tag with `attributes`, and `rest` after it, is a button that goes nowhere: a link that
- * looks like one, with no address nor a place for one, or any `<button>`, which has nothing to do
- * (#2164).
+ * looks like one, with no address nor a place for one, or any `<button>` but a carousel's arrow, as
+ * it has nothing to do (#2164).
  */
-const isDeadButton = (tag: string, attributes: string, rest: string): boolean =>
-  tag === "button" ||
-  (!/\shref="/i.test(attributes) &&
-    (attributes.includes(NOT_CHOSEN) || !attributes.includes(` ${HOLE_ATTRIBUTE}="`)) &&
-    (isButton(classesOf(attributes)) || holdsOneButton(rest)));
+function isDeadButton(tag: string, attributes: string, rest: string): boolean {
+  // Read one after another: what's typed into one's value can look like another.
+  const all = attributesIn(attributes);
+  if (tag === "button") return attributeOf(all, BEHAVIOUR_ATTRIBUTE) === undefined;
+  return (
+    attributeOf(all, "href") === undefined &&
+    (attributeOf(all, HOLE_ATTRIBUTE) ?? NO_FIELD) === NO_FIELD &&
+    (isButton(attributeOf(all, "class") ?? "") || holdsOneButton(rest))
+  );
+}
 
 /**
  * `html`, cleaned, with `write` in place of each button that goes nowhere (#2163): a website has
@@ -138,15 +149,18 @@ function clean(drawing: OwnDrawing): OwnDrawing {
   if ("problem" in drawing) return drawing;
   // Before it's cleaned, or cleaning it would be what takes too long.
   if (drawing.html.length > OWN_DRAWING_MAX) return { problem: "values" };
-  const html = pressedAsOne(cleanOwnHtml(drawing.html));
+  const kept = cleanOwnHtml(drawing.html);
+  // As it's shown: a list's item in a button can be in no place of its own once the button is a word
+  // of the link round it.
+  const pressed = pressedAsOne(kept);
   // A bare `&` is written `&amp;`. Said here too, as what's cleaned once is cleaned again by the
   // build: the canvas would show one that the website leaves out.
-  if (html.length > OWN_DRAWING_MAX) return { problem: "values" };
-  const problem =
-    looseTagIn(html) ??
-    behaviourFaultIn(html) ??
-    (classesIn(html).size > OWN_CLASSES_MAX ? "too-many-classes" : undefined);
-  return problem === undefined ? { html } : { problem };
+  if (pressed.length > OWN_DRAWING_MAX) return { problem: "values" };
+  const loose = looseTagIn(pressed);
+  if (loose !== undefined) return { problem: loose };
+  const ready = withPartsReady(kept);
+  if ("problem" in ready) return ready;
+  return classesIn(ready.html).size > OWN_CLASSES_MAX ? { problem: "too-many-classes" } : ready;
 }
 
 /**
@@ -174,6 +188,16 @@ const PICTURE_LENGTH = 1_000;
 
 /** And one that opens larger, besides its alt text again: the link round it. */
 const ENLARGE_LENGTH = 300;
+
+/** About what Webforge writes for a carousel, with its buttons and dots, or for tabs, and for each in one. */
+const FRAME_LENGTHS: Readonly<Partial<Record<OwnPart["name"], number>>> = {
+  carousel: 4_000,
+  slide: 60,
+  tabs: 1_000,
+  tab: 250,
+  next: 300,
+  previous: 300,
+};
 
 /**
  * What gives the value each place in an element's HTML gets, by {@link valueByPlace}: undefined for
@@ -210,8 +234,9 @@ export function nothingIn(
 ): "values" | "empty" | undefined {
   const placedIn = placesOf(def, props);
   const placed = placedIn(html);
-  // What a website has of it: neither what's in a button that goes nowhere, nor a place in one.
-  const shown = withoutDeadButtons(html);
+  // What a website has of it: neither what's in a button that goes nowhere, nor a place in one. And
+  // no carousel's arrows, which are nothing to show by themselves.
+  const shown = withoutDeadButtons(withoutControls(html));
   let length = html.length;
   for (const { kind, value, enlarges } of placed) {
     if (value === undefined) continue;
@@ -219,6 +244,7 @@ export function nothingIn(
     length += enlarges ? 2 * written + ENLARGE_LENGTH : written;
     if (kind === "media") length += PICTURE_LENGTH;
   }
+  for (const { name } of ownPartsIn(html)) length += FRAME_LENGTHS[name] ?? 0;
   if (length > OWN_FILLED_MAX) return "values";
   if (!isEmpty(shown)) return undefined;
   return isFilled(shown === html ? placed : placedIn(shown)) ? undefined : "empty";
@@ -232,15 +258,20 @@ const isFilled = (placed: ReturnType<ReturnType<typeof placesOf>>): boolean =>
  * Webforge's scripts that a website needs for `html`, what an element of `def` with `props` drew,
  * cleaned (#2164): those of what it shows, not of a picture that isn't chosen.
  */
-export const behavioursIn = (
+export function behavioursIn(
   html: string,
   def: DrawnFields,
   props: Readonly<Record<string, unknown>>,
-): readonly OwnBehaviour[] =>
-  html.includes(BEHAVIOUR_ATTRIBUTE) &&
-  placesOf(def, props)(html).some(({ enlarges, value }) => enlarges && value !== undefined)
-    ? ["lightbox"]
-    : [];
+): readonly OwnBehaviour[] {
+  const asked = new Set(ownPartsIn(html).map(({ name }) => name));
+  const enlarges =
+    asked.has("lightbox") &&
+    placesOf(def, props)(html).some(({ enlarges, value }) => enlarges && value !== undefined);
+  return [
+    ...(enlarges ? (["lightbox"] as const) : []),
+    ...(["carousel", "tabs"] as const).filter((name) => asked.has(name)),
+  ];
+}
 
 /** A main heading in cleaned HTML, and what's in it. */
 const MAIN_HEADING = /<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/gi;

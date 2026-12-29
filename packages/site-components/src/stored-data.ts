@@ -21,7 +21,7 @@ import {
   headingsShownIn,
   nothingShownBy,
 } from "./own-cleaned.js";
-import type { OwnBehaviour } from "./own-html.js";
+import type { OwnBehaviour } from "./own-parts.js";
 import { withCleanText } from "./rich-text-html.js";
 
 /**

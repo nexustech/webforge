@@ -366,6 +366,8 @@ export const siteCheck = {
   "siteCheck.detail.leftOut.tooManyClasses": "Its code has more than 400 different classes",
   "siteCheck.detail.leftOut.unknownBehaviour":
     "Its code asks for something {appName} doesn't offer",
+  "siteCheck.detail.leftOut.misplacedPart":
+    "Its code puts a carousel or tabs together in a way that can't work",
   "siteCheck.detail.leftOut.newer":
     "It needs a newer version of {appName}. Update {appName}, or remove it",
   "siteCheck.detail.leftOut.unknown":
