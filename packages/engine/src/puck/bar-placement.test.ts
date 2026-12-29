@@ -203,11 +203,14 @@ describe("followPlacement (#1177)", () => {
   /** The canvas's view, 800 × 600, and its element, under a 200 × 30 bar Puck puts above it. */
   function canvas(element: DOMRect, text: DOMRect[] = []) {
     document.body.innerHTML =
-      "<div data-puck-overlay><div class='bar'>Bar</div></div><div data-puck-component='a'><p>A</p></div>";
+      "<div data-puck-overlay><div class='_DraggableComponent-actions_1' style='top: -34px'><div class='bar'>Bar</div></div></div><div data-puck-component='a'><p>A</p></div>";
     const overlay = document.querySelector("[data-puck-overlay]");
     const bar = document.querySelector<HTMLElement>(".bar");
+    const box = bar?.parentElement ?? null;
     const wrapper = document.querySelector("[data-puck-component]");
-    if (overlay === null || bar === null || wrapper === null) throw new Error("no canvas");
+    if (overlay === null || bar === null || box === null || wrapper === null) {
+      throw new Error("no canvas");
+    }
     const placed = { element };
     overlay.getBoundingClientRect = () => placed.element;
     wrapper.getBoundingClientRect = () => placed.element;
@@ -224,13 +227,14 @@ describe("followPlacement (#1177)", () => {
     // Where Puck puts the bar, moved by its transform, as a browser measures it.
     const measured = vi.fn(() => {
       const { x, y } = movedBy(bar);
-      return new DOMRect(placed.element.left + x, placed.element.top - 34 + y, 200, 30);
+      const top = Number.parseFloat(box.style.top);
+      return new DOMRect(placed.element.left + x, placed.element.top + top + y, 200, 30);
     });
     bar.getBoundingClientRect = measured;
     vi.spyOn(Range.prototype, "getClientRects").mockImplementation(
       () => text as unknown as DOMRectList,
     );
-    return { overlay, bar, wrapper, placed, measured };
+    return { overlay, bar, box, wrapper, placed, measured };
   }
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -468,6 +472,33 @@ describe("followPlacement (#1177)", () => {
     for (let scroll = 0; scroll < 5; scroll += 1) window.dispatchEvent(new Event("scroll"));
     await settled();
     expect(measured).toHaveBeenCalledTimes(1);
+  });
+
+  it("places the bar again when Puck moves its box, once, until it's stopped (#3090)", async () => {
+    // An element at the view's top: no room above, so below it.
+    const { overlay, bar, box, wrapper, measured } = canvas(new DOMRect(0, 0, 800, 60));
+    const top = () => bar.getBoundingClientRect().top;
+    const stop = followPlacement(bar, overlay, wrapper);
+    await settled();
+    const meant = top();
+    measured.mockClear();
+
+    // As Puck does for a bar it finds above the view, after this has placed it.
+    box.style.top = "12px";
+    await settled();
+    expect(measured).toHaveBeenCalledTimes(1);
+    expect(top()).toBe(meant);
+    // Its own move doesn't start it again.
+    measured.mockClear();
+    await settled();
+    await settled();
+    expect(measured).not.toHaveBeenCalled();
+
+    stop();
+    box.style.top = "-34px";
+    await settled();
+    expect(measured).not.toHaveBeenCalled();
+    expect(bar.style.transform).toBe("");
   });
 
   it("leaves the bar of an element out of view where Puck puts it, taking its move away", async () => {
