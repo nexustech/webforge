@@ -63,7 +63,7 @@ export async function settledFit(page: Page): Promise<string> {
           ? last[0]
           : `still changing: ${last.join(" | ")}`;
       },
-      { intervals: [250], message: "the canvas settled at Fit", timeout: timeForRun(OPEN_WAIT) },
+      { intervals: [250], message: "the canvas settled at Fit", timeout: OPEN_WAIT },
     )
     .toMatch(/^fit, \d+ × \d+ @ \d+%, \{/);
   return /^fit, (.*?), \{/.exec(seen.at(-1) ?? "")?.[1] ?? "";

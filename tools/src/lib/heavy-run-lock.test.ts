@@ -2,7 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { shortLimit, tempDirFactory } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   type Claimant,
@@ -95,9 +95,6 @@ const answer = (holder: Holder, checking: boolean) =>
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
 
-/** Why three checks below keep the time they had. */
-const AT_ONCE = "it says at once; what to compare it with instead is #2626's to settle";
-
 describe("claim, across processes", () => {
   it("lets exactly one of two claimers at the same moment hold the machine", async () => {
     const port = await freePort();
@@ -155,11 +152,15 @@ describe("claim, across processes", () => {
     const exited = new Promise((done) => holder.once("exit", done));
     holder.kill("SIGKILL");
     await exited;
-    const started = Date.now();
-    const result = await claim(claimant("check:quick"), [port]);
+    // The first thing the claim finds: not a holder, nor a port that doesn't answer, asked again
+    // after a wait (#2626).
+    const found: string[] = [];
+    const result = await claim(claimant("check:quick"), [port], {
+      observe: (_, { kind }) => found.push(kind),
+    });
     if (result.kind === "claimed") locks.push(result.lock);
     expect(result.kind).toBe("claimed");
-    expect(Date.now() - started).toBeLessThan(shortLimit(1_000, AT_ONCE));
+    expect(found).toEqual(["free"]);
   });
 });
 
@@ -201,12 +202,15 @@ describe("holderOf", () => {
   it("calls a server that answers nothing in time unknown, never a stranger", async () => {
     const port = await freePort();
     await server(port, undefined);
-    const started = Date.now();
-    expect(await holderOf(port, { answerMs: 200 })).toEqual({
-      kind: "unknown",
-      why: "it didn't answer in time",
-    });
-    expect(Date.now() - started).toBeLessThan(shortLimit(2_000, AT_ONCE));
+    // In the time it's given, not the 2 seconds a port has by default: before one asked first, with
+    // those. Load holds both up alike, where a time of its own would run out (#2626).
+    const gaveUp: string[] = [];
+    const byDefault = holderOf(port).then(() => gaveUp.push("after 2 s"));
+    const holding = await holderOf(port, { answerMs: 200 });
+    gaveUp.push("after 200 ms");
+    await byDefault;
+    expect(holding).toEqual({ kind: "unknown", why: "it didn't answer in time" });
+    expect(gaveUp).toEqual(["after 200 ms", "after 2 s"]);
   });
 
   it("calls a server that closes without a word unknown, never a stranger", async () => {
@@ -852,8 +856,6 @@ describe("runClaimed", () => {
   it("refuses what cmd.exe would change at once, before waiting for the machine", async () => {
     const port = await freePort();
     await claimed("visual", port);
-    const lines: string[] = [];
-    const started = Date.now();
     await expect(
       runClaimed({
         run: "e2e",
@@ -862,12 +864,13 @@ describe("runClaimed", () => {
         args: ["playwright", 'say "hi"'],
         env: claimingEnv(port),
         platform: "win32",
-        log: (line) => lines.push(line),
+        // The machine is held here, and a run says so as it starts to wait: that fails this (#2626).
+        log: (line) => {
+          throw new Error(`it logged: ${line}`);
+        },
         pollMs: 20,
       }),
     ).rejects.toThrow(/can't pass through cmd\.exe/);
-    expect(lines).toEqual([]);
-    expect(Date.now() - started).toBeLessThan(shortLimit(1_000, AT_ONCE));
   });
 
   it.each([

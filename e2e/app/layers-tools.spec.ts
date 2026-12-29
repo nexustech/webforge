@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, componentSelector } from "@webforge/engine/puck-dom";
 import { cutOffIn } from "@webforge/test-utils/cut-off";
-import { OPEN_WAIT, TRY_WAIT, timeForRun } from "./budget.js";
+import { OPEN_WAIT, TRY_WAIT } from "./budget.js";
 import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { narrowestColumn, openBothColumns, sizeWindow } from "./fits.js";
@@ -545,7 +545,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
     return drawn === null ? 0 : drawn.y + drawn.height;
   };
   await expect
-    .poll(foot, { timeout: timeForRun(OPEN_WAIT) })
+    .poll(foot, { timeout: OPEN_WAIT })
     .toBeGreaterThan(600)
     .catch(async (error: unknown) => {
       // What the canvas showed instead, for #1800: its zoom, its frame and the Section's box.

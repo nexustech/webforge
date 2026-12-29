@@ -1,6 +1,6 @@
 import { errors, expect, type Locator } from "@playwright/test";
 import { shortLimit } from "@webforge/test-run/limits";
-import { OPEN_WAIT, timeForRun } from "./budget.js";
+import { OPEN_WAIT } from "./budget.js";
 
 /** What a dialog or popover still in the page looked like, read there in one moment (#1671). */
 export type Kept = {
@@ -85,12 +85,11 @@ export function describeKept(kept: Kept | undefined): string {
 
 /**
  * Waits for a dialog or popover to leave the page, as `expect(target).toHaveCount(0)` does, within
- * {@link OPEN_WAIT} on CI (a local run's limit times its factor, {@link timeForRun}). If it's still there, the
- * failure says what kept it ({@link whatKeeps}): never closed, an exit animation that didn't end, or
+ * {@link OPEN_WAIT}. If it's still there, the failure says what kept it ({@link whatKeeps}): never closed, an exit animation that didn't end, or
  * a window that stopped drawing (#1671, #1463). Use it for any such wait that has flaked.
  */
 export async function expectGone(target: Locator, what: string): Promise<void> {
-  const limit = timeForRun(OPEN_WAIT);
+  const limit = OPEN_WAIT;
   try {
     await expect(target).toHaveCount(0, { timeout: limit });
   } catch (error) {

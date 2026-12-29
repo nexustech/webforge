@@ -145,7 +145,7 @@ describe("limits it leaves alone", () => {
 
 // The least a limit may be, and the few files left out (ADR 0014 §6).
 describe("the repository's tests (#3099)", () => {
-  // Some 1,600 files read and 800 parsed: 15 s alone, more with coverage.
+  // Some 1,600 files read and 500 parsed: seconds alone, a minute on a busy computer.
   const READ = scaledTestTimeout(180_000);
   const found = (suite: Suite, pathspecs: readonly string[]) => {
     const files = sourcesMatching(root, ".", pathspecs);
@@ -222,31 +222,22 @@ describe("the limits every test has (#3099)", () => {
   });
 
   it("are Playwright's in the app and the exported site, and CI stops a part after 10 failures", () => {
-    const read = (config: string, env: NodeJS.ProcessEnv) => {
-      const script = `import(${JSON.stringify(config)}).then(({ default: c }) => console.log(JSON.stringify({ timeout: c.timeout, wait: c.expect?.timeout, maxFailures: c.maxFailures })))`;
-      return JSON.parse(
-        execFileSync(
-          process.execPath,
-          [
-            "--import",
-            new URL("./ts-imports.ts", import.meta.url).href,
-            "--input-type=module",
-            "-e",
-            script,
-          ],
-          {
-            cwd: join(root, "e2e"),
-            env,
-            encoding: "utf8",
-          },
-        ),
+    const configs = ["./playwright.config.ts", "./playwright.packaged.config.ts"];
+    const script = `Promise.all(${JSON.stringify(configs)}.map((c) => import(c))).then((all) => console.log(JSON.stringify(all.map(({ default: c }) => [c.expect?.timeout, c.maxFailures]))))`;
+    const hook = new URL("./ts-imports.ts", import.meta.url).href;
+    const read = (env: NodeJS.ProcessEnv) =>
+      JSON.parse(
+        execFileSync(process.execPath, ["--import", hook, "--input-type=module", "-e", script], {
+          cwd: join(root, "e2e"),
+          env,
+          encoding: "utf8",
+        }),
       );
-    };
     const { CI: _, ...here } = process.env;
-    expect(read("./playwright.config.ts", { ...here, CI: "true" }).maxFailures).toBe(10);
-    expect(read("./playwright.config.ts", here).maxFailures).toBe(0);
-    for (const config of ["./playwright.config.ts", "./playwright.packaged.config.ts"]) {
-      expect(read(config, here).wait, config).toBe(LEAST.wait);
-    }
+    expect(read(here)).toEqual([
+      [LEAST.wait, 0],
+      [LEAST.wait, null],
+    ]);
+    expect(read({ ...here, CI: "true" })[0]).toEqual([LEAST.wait, 10]);
   });
 });

@@ -1,6 +1,6 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
 import type { SiteDoc } from "@webforge/model";
-import { OPEN_WAIT, timeForRun } from "./budget.js";
+import { OPEN_WAIT } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
@@ -141,7 +141,7 @@ export async function closeSite(app: ElectronApplication, page: Page): Promise<v
   await expect(
     page.getByRole("heading", { name: "Get started" }),
     "File › Close Site shows the start screen, asking nothing",
-  ).toBeVisible({ timeout: timeForRun(OPEN_WAIT) });
+  ).toBeVisible({ timeout: OPEN_WAIT });
 }
 
 /**

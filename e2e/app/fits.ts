@@ -65,7 +65,7 @@ export async function sizeWindow(
       held = heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
       expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
-    }).toPass({ timeout: timeForRun(OPEN_WAIT) });
+    }).toPass({ timeout: OPEN_WAIT });
   } catch (error) {
     if (held !== undefined) throw new Error(held, { cause: error });
     throw error;
@@ -145,7 +145,7 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     await expect
       .poll(() => interfaceZoomOf(page), {
         message: `Zoom ${direction === "in" ? "In" : "Out"} Interface from ${before.zoom}: no step. Is a menu or dialog open (no command runs then), or the zoom at its last level?`,
-        timeout: timeForRun(OPEN_WAIT),
+        timeout: OPEN_WAIT,
       })
       .not.toBe(before.zoom);
     now = await interfaceZoomOf(page);
@@ -158,7 +158,7 @@ async function zoomInterface(page: Page, zoom: number): Promise<void> {
     const scale = (before.scale * now) / before.zoom;
     await expect
       .poll(() => page.evaluate(() => window.devicePixelRatio), {
-        timeout: timeForRun(OPEN_WAIT),
+        timeout: OPEN_WAIT,
       })
       .toBeCloseTo(scale, 2);
   }

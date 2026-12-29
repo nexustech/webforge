@@ -43,10 +43,22 @@ const HOOKS = new Set(["beforeEach", "beforeAll", "afterEach", "afterAll"]);
 /** What waits in a unit test: Vitest's, and Testing Library's. */
 const UNIT_WAIT = /^(?:waitFor|waitForElementToBeRemoved|waitUntil|poll|find(?:All)?By\w+)$/;
 /**
- * What a file with a limit in it has somewhere: the word itself, a bound, or a number or a constant
- * given as an argument. The others aren't parsed: they're most of 1,600 files.
+ * Whether `text` can hold a limit, by its words alone. The others aren't parsed, as they're most of
+ * 1,600 files and parsing is nearly all the time this takes. A limit is a `timeout` of some kind, a
+ * bound beside a clock, or a number or a constant beside a function: after one that's written out
+ * or named, or before one, as a test's options are.
  */
-const MAY_LIMIT = /[tT]imeout|toBeLessThan|,\s*(?:\d[\d_]{2,}|[A-Z][A-Z\d_]+)\s*[,)]/;
+function mayHoldLimit(text: string, suite: Suite): boolean {
+  if (suite === "e2e") return /timeout|toBeLessThan/i.test(text);
+  return (
+    /timeout|(?<!set|clear)Timeout/.test(text) ||
+    (/toBeLessThan/.test(text) && /\bnow\(\)/.test(text)) ||
+    /(?:[)}]|["'`]\s*,\s*\w+|\b(?:before|after|wait)\w+\(\s*\w+)\s*,\s*(?:\d[\d_]{2,}|[A-Z][A-Z\d_]+)\s*,?\s*\)/.test(
+      text,
+    ) ||
+    /["'`]\s*,\s*[A-Z][A-Z\d_]+\s*,/.test(text)
+  );
+}
 const ELAPSED_BOUND = new Set(["toBeLessThan", "toBeLessThanOrEqual"]);
 
 /** What a limit is known to be: at least `ms`; `reason` once `shortLimit` gave one. */
@@ -150,7 +162,7 @@ export class LimitReader {
 
   /** The limits in `text`, the file at `path` under the root, that are too short and don't say why. */
   shortLimits(path: string, text: string, suite: Suite): ShortLimit[] {
-    if (!MAY_LIMIT.test(text)) return [];
+    if (!mayHoldLimit(text, suite)) return [];
     const source = this.parse(path, text);
     const found: ShortLimit[] = [];
     const check = (at: AstNode, where: string, value: AstNode | undefined, least: number) => {
