@@ -44,7 +44,7 @@ test("starts a site from the quick start's answers: the business, a look, pages,
   await quickStart.getByRole("button", { name: "Next" }).click();
 
   // A look: the type's template, in its theme.
-  await expect(quickStart.getByRole("radio", { name: /^Café \/ Restaurant/ })).toBeChecked();
+  await expect(quickStart.getByRole("radio", { name: /^Café/ })).toBeChecked();
   await expect(quickStart.getByRole("radio", { name: "Bistro", exact: true })).toBeChecked();
   await quickStart.getByRole("button", { name: "Next" }).click();
 

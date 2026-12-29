@@ -35,7 +35,8 @@ edit, preview and publish a professional, accessible, self-contained static
 site without writing code.
 
 Use the product vocabulary **Site → Page → Section → Element**. Consult
-`README.md`, `spec/02-mvp-spec.md`, `research/product/01-terminology.md`, and
+`README.md`, `spec/02-mvp-spec.md` (its §1 and §2, and a search for the area
+reviewed: it's too long to read whole), `research/product/01-terminology.md`, and
 `docs/testing/usability-5.4a.md` for context. The prior review at
 `docs/reviews/2026-11-14-ui-ux-audit.md` is a historical reference, not evidence
 of current behaviour: independently verify relevant findings and identify

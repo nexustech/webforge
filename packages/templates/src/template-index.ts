@@ -7,6 +7,7 @@ import consultantImages from "../templates/consultant/images.json" with { type: 
 import personalImages from "../templates/personal/images.json" with { type: "json" };
 import photographerImages from "../templates/photographer/images.json" with { type: "json" };
 import repairImages from "../templates/repair/images.json" with { type: "json" };
+import restaurantImages from "../templates/restaurant/images.json" with { type: "json" };
 import salonImages from "../templates/salon/images.json" with { type: "json" };
 import shopImages from "../templates/shop/images.json" with { type: "json" };
 import tradesImages from "../templates/trades/images.json" with { type: "json" };
@@ -19,6 +20,7 @@ import tradesImages from "../templates/trades/images.json" with { type: "json" }
  */
 export const TEMPLATE_IDS = [
   "cafe",
+  "restaurant",
   "salon",
   "trades",
   "repair",
@@ -37,6 +39,7 @@ export const TEMPLATE_MANIFESTS = {
   personal: personalImages,
   photographer: photographerImages,
   repair: repairImages,
+  restaurant: restaurantImages,
   salon: salonImages,
   shop: shopImages,
   trades: tradesImages,

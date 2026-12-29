@@ -542,6 +542,7 @@ describe("curated themes (2.13)", () => {
     expect(Object.fromEntries(characters)).toEqual({
       atelier: "dark and muted",
       darkroom: "dark and muted",
+      ember: "dark and muted",
       harbour: "dark and muted",
       neon: "dark and vivid",
     });

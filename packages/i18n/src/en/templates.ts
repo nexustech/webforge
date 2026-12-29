@@ -233,7 +233,7 @@ export const templates = {
   "template.personal.name": "Personal / CV",
   "template.personal.description":
     "A freelancer's site: a portrait, what they do and what clients say, their experience, a gallery of work and a contact form.",
-  "template.cafe.name": "Café / Restaurant",
+  "template.cafe.name": "Café",
   "template.cafe.description":
     "A café's site: an image, why people come back, food from the counter, what regulars say, the menu with prices, its story and how to find it.",
   "template.salon.name": "Salon / Beauty",
@@ -245,6 +245,9 @@ export const templates = {
   "template.repair.name": "Repair",
   "template.repair.description":
     "A tech repair shop's site: what they fix, how a repair works, prices given once they've seen it, questions answered and a form to book.",
+  "template.restaurant.name": "Restaurant",
+  "template.restaurant.description":
+    "An evening restaurant's site: a full-width image, a taste of the menu, what guests say, the menu, its story and a form to ask for a table.",
   "template.blank.name": "Blank site",
   "template.blank.description":
     "Home, About and Contact pages, each a heading and a line of text to replace.",
@@ -265,6 +268,7 @@ export const templates = {
   "theme.preset.studio": "Studio",
   "theme.preset.playground": "Playground",
   "theme.preset.neon": "Neon",
+  "theme.preset.ember": "Ember",
   // What each is like and who it suits (#2109), at most 70 characters: under its name where a person
   // chooses it, on the help page word for word, and what an AI chooses by.
   "theme.preset.light.about": "Plain and bright, a neutral start for any business",
@@ -287,4 +291,5 @@ export const templates = {
   "theme.preset.playground.about":
     "Bright and friendly, for nurseries, children's clubs and parties",
   "theme.preset.neon.about": "Dark and electric, for repair shops, games cafés and DJs",
+  "theme.preset.ember.about": "Dark and warm, for evening restaurants, wine bars and supper clubs",
 } as const;
