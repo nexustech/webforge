@@ -547,10 +547,10 @@ export const LEAST_SPARE = 20;
  * It says whether any two of its controls are over each other or anything is cut off, where the
  * controls end against the window's own buttons on the right (Windows, Linux) and start against
  * them on the left (macOS's traffic lights, #1549), and how wide the search box is, which takes
- * what's left (#1166): `spare` over its least. Only the first row is beside the window's own
- * buttons. `tools` names the canvas toolbar's controls that show, in order. `area` says whether the window controls' area was measured at all. It throws
- * when it can't have the counts shown. The start screen's bar has no Site Check: it's measured as it
- * is, given no `count`.
+ * what's left (#1166): `spare` over its least. Only the second row isn't beside the window's own
+ * buttons. `tools` names the canvas toolbar's controls that show, in order. `area` says whether the
+ * window controls' area was measured at all. It throws when it can't have the counts shown. The start
+ * screen's bar has no Site Check: it's measured as it is, given no `count`.
  */
 export function titleBarLayout(page: Page, count?: string, whole = count) {
   return page.getByRole("banner").evaluate(
@@ -609,7 +609,9 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
       ]
         .filter((each) => each.getBoundingClientRect().width > 0)
         .filter((each) => each.querySelector("button, [role='menuitem'], [role='radio']") === null);
-      const inBar = controls.filter((each) => each.closest('[data-slot="title-bar"]') !== null);
+      const rowOf = (each: HTMLElement) => each.closest('[data-slot="tool-row"]');
+      // All but the second row's: one added outside both rows is held to the window's buttons too.
+      const inBar = controls.filter((each) => rowOf(each) === null);
       const nameOf = (each: HTMLElement) =>
         each.getAttribute("aria-label") ??
         (each instanceof HTMLSelectElement ? each.labels[0]?.textContent : each.textContent) ??
@@ -621,8 +623,8 @@ export function titleBarLayout(page: Page, count?: string, whole = count) {
           if (
             ra.left < rb.right - 0.5 &&
             rb.left < ra.right - 0.5 &&
-            ra.top < rb.bottom - 0.5 &&
-            rb.top < ra.bottom - 0.5
+            // In one row, side by side: one put on a line of its own below another is a fault too.
+            (rowOf(a) === rowOf(b) || (ra.top < rb.bottom - 0.5 && rb.top < ra.bottom - 0.5))
           ) {
             overlaps.push(`${nameOf(a)} × ${nameOf(b)}`);
           }

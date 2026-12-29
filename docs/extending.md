@@ -97,7 +97,7 @@ export const pageCommandsArea: Area<WindowContext> = {
 
 - **The Help menu's own items** ({appName} Help and the help pages, About, Open-Source Licences, Keyboard Shortcuts and Diagnostics) are `shellArea` (`shell/shell-area.ts`), a `ShellArea` on `ShellContext` alone. A new Help-menu dialog is one more `register…` call there. Nothing it imports may reach the editor (`renderer-shell-area-no-editor`), so the start screen can take it (#896); an area that needs the preferences, as Report a Problem does (`reportProblemArea`), goes beside it in `shell/area.ts`.
 - **View's toggles** (`viewTogglesArea`) are registered once and relabelled with `commands.update` as the preferences change, never registered again from an effect.
-- **The panel toggles and Reset Panels** (`panelCommandsArea`) ask the layout through `PanelControls`, a service: `ShellLayout` attaches what it does with `controls.attach(actions)` and says what it shows with `controls.show(state)`, which ticks the commands.
+- **The panel toggles and Reset Panels** (`panelCommandsArea`) ask the layout through `PanelControls`, a service: `ShellLayout` attaches what it does with `controls.attach(actions)` and says which columns have panels with `controls.fill(columns)`, which turns off the command of one with none.
 
 ### Boundaries
 
