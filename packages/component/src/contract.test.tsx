@@ -68,7 +68,17 @@ describe("the contract's types and the module's code (#2803)", () => {
     );
 
     expect(Object.keys(component).sort()).toEqual(declared.sort());
-    expect(declared).toEqual(["Link", "Picture", "RichText", "defineCustomComponent"]);
+    expect(declared).toEqual([
+      "Carousel",
+      "CarouselButton",
+      "Link",
+      "Picture",
+      "RichText",
+      "Slide",
+      "Tab",
+      "Tabs",
+      "defineCustomComponent",
+    ]);
     expect([...code.matchAll(/export (?:type|interface) (\w+)/g)].map(([, name]) => name)).toEqual([
       "RichTextValue",
       "PictureValue",
@@ -83,7 +93,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "93fc81f89791c42f" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "6ba30150f7eb5c91" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),

@@ -135,6 +135,7 @@ const LEFT_OUT_WORDS = {
   "loose-in-table": "siteCheck.detail.leftOut.looseInTable",
   "too-many-classes": "siteCheck.detail.leftOut.tooManyClasses",
   "unknown-behaviour": "siteCheck.detail.leftOut.unknownBehaviour",
+  "misplaced-part": "siteCheck.detail.leftOut.misplacedPart",
   newer: "siteCheck.detail.leftOut.newer",
   unknown: "siteCheck.detail.leftOut.unknown",
 } as const satisfies Record<Exclude<LeftOutReason, "untrusted">, string>;
