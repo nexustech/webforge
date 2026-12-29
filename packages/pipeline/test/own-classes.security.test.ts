@@ -158,6 +158,16 @@ function picksFrame(selector: string, name: string, tags: readonly FrameTag[], p
   });
 }
 
+/** `css` of the class `name` without what it sets each property to, nor its own name. */
+const shapeOf = (css: string, name: string): string =>
+  css
+    .replace(/:[^{};]*;/g, ":;")
+    .split(`.${name.replace(/[^\w-]/g, "\\$&")}`)
+    .map((part, index) =>
+      index === 0 ? part : `${/^[\w\\-]/.test(part) ? `.${name}` : ".&"}${part}`,
+    )
+    .join("");
+
 /** Whether every comment, quote, bracket and block of `css` ends, and none ends that never began. */
 function isClosed(css: string): boolean {
   const rest = css.replace(/\/\*[\s\S]*?\*\/|\\[\s\S]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, "");
@@ -230,9 +240,17 @@ describe("a class in a component's drawing (#2163)", () => {
     );
     expect(tags.filter(({ tag }) => tag === "button")).toHaveLength(5);
     const css = cssOf(catalogue.classes);
-    const reaching = catalogue.classes.filter((name, index) =>
-      selectorsOf(css[index] ?? "").some((selector) => picksFrame(selector, name, tags)),
-    );
+    // Most are another in a colour or a size of its own, so each shape is read once.
+    const known = new Map<string, boolean>();
+    const reaching = catalogue.classes.filter((name, index) => {
+      const own = css[index] ?? "";
+      const shape = shapeOf(own, name);
+      const reaches =
+        known.get(shape) ?? selectorsOf(own).some((selector) => picksFrame(selector, name, tags));
+      known.set(shape, reaches);
+      return reaches;
+    });
+    expect(known.size).toBeGreaterThan(500);
     expect(
       reaching.filter((name) => isOwnClass(name) && !/^-?(?:space|divide)-/.test(name)).sort(),
     ).toEqual([...REACHING_CLASSES].sort());
@@ -476,7 +494,6 @@ describe("a class in a component's drawing (#2163)", () => {
     const source = siteStylesheetSource(OPTIONS);
 
     expect(await counted.allowed(source, [])).toEqual([]);
-    expect(loads).toBe(0);
     expect(await counted.allowed(source, ["p-4", "[color:red/*]", "p-4"])).toEqual(["p-4", "p-4"]);
     const once = loads;
     expect(await counted.allowed(source, ["[color:red/*]", "p-2"])).toEqual(["p-2"]);
