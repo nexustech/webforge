@@ -12,9 +12,9 @@ import { elementPlace, type PlacedValue } from "./fields.js";
 import type { ConfirmedExamples, Finding } from "./types.js";
 
 // The rows Site Check has for the texts in a list's items that are marked as holding an example
-// (#2942), and for a section's marked prices (#3068). A row names each made-up detail in its texts, and a text with none by its start; *This Is
-// Correct* clears those texts' marks and no others. A text with a detail isn't shown whole, so its
-// other words are confirmed with it.
+// (#2942), and for a section's marked prices (#3068). A row names each made-up detail in its texts,
+// and a text with none by its start; *This Is Correct* clears those texts' marks and no others. A
+// text with a detail isn't shown whole, so its other words are confirmed with it.
 
 /** The most characters of an example's text a Site Check row shows (#1449). */
 export const EXAMPLE_TEXT_SHOWN = 40;

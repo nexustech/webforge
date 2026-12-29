@@ -541,13 +541,13 @@ export const placeholdersRule: CheckRule = {
 };
 
 /**
- * Whether `html`, a text or rich text field's value, holds a made-up email address or phone
- * number. With an email link to an example domain, which is {@link placeholdersRule}'s, only a
+ * The first made-up email address or phone number in `html`, a text or rich text field's value, if
+ * it holds one. With an email link to an example domain, which is {@link placeholdersRule}'s, only a
  * sample phone beside it counts: never one finding twice, and never one hidden by the other.
  */
-function holdsSampleDetail(html: string): boolean {
+function sampleDetailOf(html: string): string | undefined {
   const found = sampleDetailsIn(plainText(html));
-  return linksToExample(html) ? found.some((detail) => !detail.includes("@")) : found.length > 0;
+  return linksToExample(html) ? found.find((detail) => !detail.includes("@")) : found[0];
 }
 
 /** A field that names its element, a testimonial's `name` or a card's `title`, in a list too. */
@@ -556,11 +556,12 @@ const NAMING_FIELD = /(^|\.)(name|title)$/;
 /** Whether the value `placed` is marked as an example. */
 const isMarked = (placed: PlacedValue) => isExample(placed.node.props, markOf(placed));
 
-/** Whether `value`, a link field's value, rings a phone number kept for drama and examples. */
-function isSamplePhoneLink(value: unknown): boolean {
-  if (typeof value !== "object" || value === null) return false;
+/** The number `value`, a link field's value, rings, if it's one kept for drama and examples. */
+function samplePhoneOf(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
   const link = linkValueSchema.safeParse(value);
-  return link.success && link.data.kind === "phone" && isSamplePhone(link.data.number);
+  if (!link.success || link.data.kind !== "phone") return undefined;
+  return isSamplePhone(link.data.number) ? link.data.number : undefined;
 }
 
 /**
@@ -588,10 +589,18 @@ export const sampleDetailsRule: CheckRule = {
     const sections = new Map<string, MarkedPrices>();
     const { contact } = input.site.settings;
     if (contact.email !== undefined && isSampleEmail(contact.email)) {
-      found.push({ key: "contact.email", place: { kind: "contact", field: "email" } });
+      found.push({
+        key: "contact.email",
+        place: { kind: "contact", field: "email" },
+        values: { example: contact.email },
+      });
     }
     if (contact.phone !== undefined && isSamplePhone(contact.phone)) {
-      found.push({ key: "contact.phone", place: { kind: "contact", field: "phone" } });
+      found.push({
+        key: "contact.phone",
+        place: { kind: "contact", field: "phone" },
+        values: { example: contact.phone },
+      });
     }
     // The finding of each element with a text marked as an example, by its place and id, and
     // whether its text is named by a name or title field yet.
@@ -709,9 +718,17 @@ export const sampleDetailsRule: CheckRule = {
       // Most text has no `@` and no digits: passed over before it's made plain (ADR 0016).
       const sample =
         typeof value === "string"
-          ? mayHoldSampleDetail(value) && holdsSampleDetail(value)
-          : isSamplePhoneLink(value);
-      if (sample) found.push({ key: fieldKey(placed), place: elementPlace(placed) });
+          ? mayHoldSampleDetail(value)
+            ? sampleDetailOf(value)
+            : undefined
+          : samplePhoneOf(value);
+      if (sample === undefined) return;
+      // Named, so the row says what's wrong: a button that rings it shows no number.
+      found.push({
+        key: fieldKey(placed),
+        place: elementPlace(placed),
+        values: { example: sample },
+      });
     });
     return found.flatMap((each) => {
       if ("texts" in each) return exampleRows(each);

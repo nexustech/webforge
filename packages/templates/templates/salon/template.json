@@ -800,7 +800,8 @@
                     "props": {
                       "id": "beauty-title",
                       "text": "Nails, brows and lashes",
-                      "size": "medium"
+                      "size": "medium",
+                      "lookAlign": "centre"
                     }
                   },
                   {

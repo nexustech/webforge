@@ -103,7 +103,10 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
     place: "Testimonial “Owen” on “Home”",
     detail: "Marked as an example until you check it",
   },
-  phone: { place: "Button on “Home”" },
+  phone: {
+    place: "Button on “Home”",
+    detail: "+44 1632 960 123 looks like an example",
+  },
 };
 
 /** Links to sections the website doesn't have, as the panel words them. */
