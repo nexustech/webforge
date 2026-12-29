@@ -151,12 +151,15 @@ export function leftOutOf(
   };
 }
 
-/** The scripts an element of the component whose data is `data` drew a use of (#2164): none left out. */
+/**
+ * The scripts an element of the component whose data is `data` drew a use of (#2164). One left out of
+ * a website is never asked: `walkNodes` skips it.
+ */
 export const drawnBehavioursOf =
   (data: StoredData, drawingOf: DrawingOf) =>
   (props: Readonly<Record<string, unknown>>): readonly BehaviourName[] => {
     const drawing = drawingOf(props);
-    if (drawing === undefined || nothingShownBy(data, drawing, props) !== undefined) return [];
+    if (drawing === undefined) return [];
     const shown = cleanedDrawing(drawing);
     return "html" in shown ? behavioursIn(shown.html, data, props) : [];
   };
