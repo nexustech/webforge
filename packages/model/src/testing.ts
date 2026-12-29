@@ -278,7 +278,7 @@ export function pngChunk(type: string, data: Uint8Array = new Uint8Array()): Uin
   const chunk = new Uint8Array(12 + data.length);
   const view = new DataView(chunk.buffer);
   view.setUint32(0, data.length);
-  for (let index = 0; index < 4; index += 1) chunk[4 + index] = type.charCodeAt(index);
+  chunk.set(ascii(type), 4);
   chunk.set(data, 8);
   view.setUint32(8 + data.length, crc32(chunk, 4, 8 + data.length));
   return chunk;
@@ -295,10 +295,59 @@ export const withPngChunks = (png: Uint8Array, ...chunks: readonly Uint8Array[])
 export const withPngOrientation = (png: Uint8Array, orientation: number, littleEndian = false) =>
   withPngChunks(png, pngChunk("eXIf", orientationExif(orientation, littleEndian)));
 
+/** `letters`, each as its one byte. */
+export const ascii = (letters: string): Uint8Array<ArrayBuffer> =>
+  Uint8Array.from(letters, (letter) => letter.charCodeAt(0));
+
+/** A box of a HEIF file: its size and `type` (four letters), then `data`. */
+export function heifBox(type: string, ...data: readonly Uint8Array[]): Uint8Array {
+  const box = withInserted(new Uint8Array(8), 8, ...data);
+  new DataView(box.buffer).setUint32(0, box.length);
+  box.set(ascii(type), 4);
+  return box;
+}
+
+/** A HEIF file's first box: its main brand, then the others it lists. */
+export const heifBrands = (main: string, ...others: readonly string[]): Uint8Array =>
+  heifBox("ftyp", ascii(main), new Uint8Array(4), ...others.map(ascii));
+
+/**
+ * A HEIF file's `meta` box: its pictures' `types`, by ids from 1, and the id of its `main` one. As a
+ * phone writes it, or `wide`, with the four-byte ids and counts of the boxes' later version.
+ */
+export function heifItems(
+  types: readonly string[],
+  { main = 1, wide = false }: { readonly main?: number; readonly wide?: boolean } = {},
+): Uint8Array {
+  const number = (value: number) =>
+    wide
+      ? new Uint8Array([value >>> 24, value >>> 16, value >>> 8, value])
+      : new Uint8Array([value >>> 8, value]);
+  const versioned = (version: number) => new Uint8Array([version, 0, 0, 0]);
+  const items = types.map((type, index) =>
+    heifBox("infe", versioned(wide ? 3 : 2), number(index + 1), new Uint8Array(2), ascii(type)),
+  );
+  return heifBox(
+    "meta",
+    versioned(0),
+    heifBox("pitm", versioned(wide ? 1 : 0), number(main)),
+    heifBox("iinf", versioned(wide ? 1 : 0), number(types.length), ...items),
+  );
+}
+
+/**
+ * The start of a HEIC as an iPhone saves one (#2964): its brands, and a main picture that's a grid of
+ * HEVC tiles. Enough to be told apart, not to be decoded: no real photo is in the repository.
+ */
+export function heicHeader(): Uint8Array {
+  const brands = heifBrands("heic", "mif1", "MiHE", "miaf", "MiHB", "heic");
+  return withInserted(brands, brands.length, heifItems(["grid", "hvc1", "hvc1"]));
+}
+
 /** A WebP chunk of `type` (four letters) holding `data`, with the byte that evens it out. */
 export function webpChunk(type: string, data: Uint8Array): Uint8Array {
   const chunk = new Uint8Array(8 + data.length + (data.length % 2));
-  for (let index = 0; index < 4; index += 1) chunk[index] = type.charCodeAt(index);
+  chunk.set(ascii(type));
   new DataView(chunk.buffer).setUint32(4, data.length, true);
   chunk.set(data, 8);
   return chunk;
@@ -306,7 +355,7 @@ export function webpChunk(type: string, data: Uint8Array): Uint8Array {
 
 /** A WebP file of `chunks`: its RIFF header, then each. */
 export function webpOf(...chunks: readonly Uint8Array[]): Uint8Array {
-  const data = withInserted(new Uint8Array([0x57, 0x45, 0x42, 0x50]), 4, ...chunks);
+  const data = withInserted(ascii("WEBP"), 4, ...chunks);
   return webpChunk("RIFF", data);
 }
 

@@ -26,7 +26,8 @@ export type SniffedImage = {
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
-const u16 = (bytes: Uint8Array, at: number) => ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
+export const u16 = (bytes: Uint8Array, at: number) =>
+  ((bytes[at] ?? 0) << 8) | (bytes[at + 1] ?? 0);
 export const u32 = (bytes: Uint8Array, at: number) => u16(bytes, at) * 0x10000 + u16(bytes, at + 2);
 
 /** Two bytes, and four, the lowest first: a WebP's, a ZIP's and an old Office file's. */

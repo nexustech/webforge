@@ -10,6 +10,7 @@ import {
   type RejectedFile,
 } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
+import type { HelpTopic } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { siteSession } from "../storage/index.js";
 
@@ -265,7 +266,7 @@ export async function importDrop(
   return { status: "imported", ...brought(sum) };
 }
 
-/** What a file that wasn't added says, by why. */
+/** What a file that wasn't added says, by why; the HEIC ones are said together ({@link heicNotice}). */
 const REJECTED_MESSAGE = {
   "too-large": "site.media.rejected.tooLarge",
   "too-thin": "site.media.rejected.tooThin",
@@ -276,7 +277,7 @@ const REJECTED_MESSAGE = {
   unreadable: "site.media.rejected.unreadable",
   "too-heavy": "site.media.rejected.tooHeavy",
   "not-converted": "site.media.rejected.notConverted",
-} as const;
+} as const satisfies Partial<Record<RejectedFile["reason"], string>>;
 
 /** The same for one Media can't take, by the kind wanted: each names only what can go there. */
 const UNSUPPORTED_MESSAGE = {
@@ -289,25 +290,52 @@ const UNSUPPORTED_MESSAGE = {
 const failureMessage = (reason: Failure) =>
   reason === "read-only" ? refusal("site.media.failed.readOnly") : t("site.media.failed.unknown");
 
+/** A notice of something left out: what it says, and its button that opens Help, if it has one. */
+type LeftOutNotice = { readonly message: string; readonly action?: NoticeAction };
+
 /**
- * What the user is told about files that weren't added, or about an import that failed. `kind` is
- * what was asked for: a drop and a paste take any.
+ * What the person is told of the HEIC files an import left out (#2964), all in one notice, as a
+ * phone's photos come many at a time; nothing when there were none.
  */
-function importMessages(result: DropImportResult, kind: MediaWanted["kind"] = "any"): string[] {
+function heicNotice(rejected: readonly RejectedFile[]): LeftOutNotice[] {
+  const [first, ...more] = rejected.filter(({ reason }) => reason === "heic");
+  if (first === undefined) return [];
+  const message =
+    more.length === 0
+      ? t("site.media.rejected.heic", { name: first.fileName })
+      : plural("site.media.rejected.heic.several", more.length + 1);
+  return [{ message, action: { label: t("site.media.showHeicHelp"), help: "media.heic" } }];
+}
+
+/**
+ * What the user is told about files that weren't added, and about an import that failed: in groups,
+ * each lying behind the next. Other files are behind the HEIC ones, and why the rest didn't come in is
+ * in front. `kind` is what was asked for: a drop and a paste take any.
+ */
+function leftOutNotices(
+  result: DropImportResult,
+  kind: MediaWanted["kind"] = "any",
+): LeftOutNotice[][] {
   switch (result.status) {
     case "canceled":
       return [];
     case "failed":
-      return [failureMessage(result.reason)];
+      return [[{ message: failureMessage(result.reason) }]];
     case "imported":
     case "partly":
       return [
-        ...result.rejected.map(({ fileName, reason }) =>
-          t(reason === "unsupported" ? UNSUPPORTED_MESSAGE[kind] : REJECTED_MESSAGE[reason], {
-            name: fileName,
-          }),
+        result.rejected.flatMap(({ fileName, reason }) =>
+          reason === "heic"
+            ? []
+            : {
+                message: t(
+                  reason === "unsupported" ? UNSUPPORTED_MESSAGE[kind] : REJECTED_MESSAGE[reason],
+                  { name: fileName },
+                ),
+              },
         ),
-        ...(result.status === "partly" ? [failureMessage(result.reason)] : []),
+        heicNotice(result.rejected),
+        result.status === "partly" ? [{ message: failureMessage(result.reason) }] : [],
       ];
   }
 }
@@ -354,28 +382,45 @@ export function changedMessage(changed: readonly ChangedImage[] = []): string | 
   ].join(" ");
 }
 
-/** How long each notice of an import stays: they name files, and say what to do. */
+/** How long a notice of an import is in front: they name files, and say what to do. */
 const IMPORT_NOTICE_MS = 10_000;
 
-/** Shows the person a message; `toast`, or a stand-in for it in a test. */
-export type Notify = (message: string, options?: { readonly duration: number }) => void;
+/** A notice's button, which opens Help at a topic. */
+type NoticeAction = { readonly label: string; readonly help: HelpTopic };
 
 /**
- * Tells the person what an import left out, why it failed, and which pictures it changed. Notices
- * lie on one another with the last in front, so what was left out comes last, and what was changed
- * stays as long again once that has gone.
+ * Shows the person a message: `importNotices`, or a stand-in for it in a test. `action`
+ * names a Help topic, not what to run, so plain `toast` doesn't fit here: it would drop the button and
+ * say nothing (#2964).
+ */
+export type Notify = (
+  message: string,
+  options?: {
+    readonly duration: number;
+    readonly action?: NoticeAction;
+  },
+) => void;
+
+/**
+ * Tells the person what an import left out, why it failed, and which pictures it changed. Notices lie
+ * on one another with the last in front, which alone can be read, and their times run together. So
+ * what was changed comes first, then each group of {@link leftOutNotices}, and each stays
+ * {@link IMPORT_NOTICE_MS} longer than the group in front of it.
  */
 export function tellImport(
   result: DropImportResult,
   notify: Notify,
   kind?: MediaWanted["kind"],
 ): void {
-  const leftOut = importMessages(result, kind);
   const changed = "changed" in result ? changedMessage(result.changed) : undefined;
-  if (changed !== undefined) {
-    notify(changed, { duration: leftOut.length === 0 ? IMPORT_NOTICE_MS : 2 * IMPORT_NOTICE_MS });
+  const groups = [
+    changed === undefined ? [] : [{ message: changed }],
+    ...leftOutNotices(result, kind),
+  ].filter((group) => group.length > 0);
+  for (const [behind, group] of groups.entries()) {
+    const duration = (groups.length - behind) * IMPORT_NOTICE_MS;
+    for (const { message, ...action } of group) notify(message, { duration, ...action });
   }
-  for (const message of leftOut) notify(message, { duration: IMPORT_NOTICE_MS });
 }
 
 /** What an import brought: its items, which of them were changed, and whether it brought them all. */

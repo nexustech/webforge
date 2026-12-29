@@ -3,7 +3,7 @@ import type { CallsFeature } from "./app-feature.js";
 import type { ElementClipboard } from "./clipboard.js";
 import type { ImportsUnderWay } from "./imports-under-way.js";
 import { registerDomain } from "./ipc.js";
-import { mediaImporter } from "./media/media-ipc.js";
+import { counted, mediaImporter } from "./media/media-ipc.js";
 import type { ProjectSession } from "./project-session.js";
 import { staleFailure, withSite } from "./with-site.js";
 
@@ -43,9 +43,9 @@ export function clipboardFeature(deps: ClipboardDeps): CallsFeature {
                 const site = session.forSession(sessionId);
                 return clipboard.read(site, {
                   files: async (paths) =>
-                    (await mediaImporter()).importFilesAt(site, paths, options),
+                    counted((await mediaImporter()).importFilesAt(site, paths, options)),
                   image: async (file) =>
-                    (await mediaImporter()).importMediaFiles(site, [file], options),
+                    counted((await mediaImporter()).importMediaFiles(site, [file], options)),
                 });
               },
             ),

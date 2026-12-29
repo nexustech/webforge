@@ -8,8 +8,8 @@ import type { OneOffToOwn } from "./color/ColourField.js";
 
 /** What the app's field renderers draw from (2.20, B5). */
 export type FieldRendererContext = {
-  /** The main process: Media's file picker, the canvas worker's classes (#668). */
-  readonly api: Pick<WebforgeApi, "media" | "canvas">;
+  /** The main process: Media's file picker, the canvas worker's classes (#668), Help (#2964). */
+  readonly api: Pick<WebforgeApi, "media" | "canvas" | "help">;
   readonly session: EditorSession;
   /** The person's preferences: the colour field follows the editor level (R9). */
   readonly preferences: PreferencesStore;

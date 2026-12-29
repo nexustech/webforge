@@ -198,7 +198,9 @@ export type ComponentDef = {
   readonly expires?: { readonly lastDayField: string };
   /** Which of Site Settings' business facts it shows (#1995), which structured data reads. */
   readonly showsBusiness?: ShowsBusiness;
-  /** It lists prices: a restaurant's menu, which its structured data links to (#1995). */
+  /** It lists dishes: a food business's menu, which its structured data links to (#3044). */
+  readonly listsDishes?: true;
+  /** It lists prices: a restaurant's menu to its structured data, with no dishes listed (#1995). */
   readonly listsPrices?: true;
   /**
    * It's made to open a page (a Hero): as its page's first section, its settings lead to the

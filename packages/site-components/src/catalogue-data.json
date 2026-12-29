@@ -11808,7 +11808,8 @@
         }
       ],
       "titleField": "title",
-      "subtitleField": "text"
+      "subtitleField": "text",
+      "listsDishes": true
     },
     "MenuItem": {
       "label": "Dish or drink",

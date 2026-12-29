@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Sections
@@ -173,7 +173,7 @@ A map of your address. **Layouts:** _Text above_ or _Text beside_. Type the addr
 Your opening hours, address, phone number and email, taken from [Site Settings](site-settings.md#contact-details-and-opening-hours). Change them there, once, and every page that shows them updates.
 
 - Turn **Show opening hours** and **Show contact details** on or off.
-- Anything left empty in Site Settings is left out.
+- Anything left empty in Site Settings is left out of your website. With no opening hours, or no contact details, that part's heading is left out too, and the other takes the whole width.
 - **Layouts:** _Side by side_ or _One above the other_.
 - It can go in a column of the [Footer](header-and-footer.md#header-and-footer) too, where it shows without its background and spacing, its title as the column's. There, its **Style** tab offers only what shows in the column: **Show opening hours** and **Show contact details**.
 

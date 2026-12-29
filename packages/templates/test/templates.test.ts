@@ -35,6 +35,7 @@ import {
   TEMPLATES_DIR,
   upgradeTemplates,
 } from "../src/node.js";
+import type { PageChoices } from "../src/page-choices.js";
 import { insertRecipePage, PAGE_RECIPES, recipesFor } from "../src/recipes.js";
 import {
   BLANK_TEMPLATE_ID,
@@ -280,6 +281,107 @@ describe("the templates' styling (2.29, ST-8)", () => {
   });
 });
 
+describe("the Café template's Home (#1558)", () => {
+  const { template, images } = readTemplate("cafe");
+  const sections = (site: SiteDoc) => site.pages[site.homePageId]?.doc.content ?? [];
+  const withPages = (pages?: PageChoices) =>
+    siteFromTemplate(template, images, {
+      name: "Rosa's",
+      theme: DEFAULT_THEME,
+      ...(pages === undefined ? {} : { pages }),
+    });
+
+  it.each<[string, PageChoices | undefined]>([
+    ["as it is", undefined],
+    [
+      "with every other page left out",
+      {
+        leaveOut: ["cafe-menu", "cafe-about", "cafe-visit"] as PageId[],
+        recipes: [],
+        onePage: false,
+      },
+    ],
+    ["as one page", { leaveOut: [], recipes: [], onePage: true }],
+  ])("shows the hours and address where the Header's Find us button goes, %s", (_, pages) => {
+    const site = withPages(pages);
+    const header = site.layout.header.find((node) => node.type === "Header");
+    expect(header?.props).toMatchObject({
+      button: true,
+      buttonLabel: "Find us",
+      buttonLink: { kind: "page", pageId: site.homePageId, anchor: "find-us" },
+    });
+    // Once on Home, as one page too, where Visit us would show them again.
+    const target = sections(site).filter((node) => node.type === "ContactDetails");
+    expect(target).toHaveLength(1);
+    expect(target[0]).toMatchObject({
+      props: { advanced: { anchorId: "find-us" }, showHours: true, showContact: true },
+    });
+  });
+
+  it("gives a taste of dishes the menu has, with no price of their own and a button to the menu", () => {
+    const taste = sections(withPages()).find((node) => node.props.id === "taste");
+    const inside: NodeDoc[] = [];
+    walkNodes(taste === undefined ? [] : [taste], siteLibrary, (node) => inside.push(node));
+    const names = inside.flatMap(({ type, props }) =>
+      type === "Heading" && props.size === "small" ? [String(props.text)] : [],
+    );
+    expect(names).toHaveLength(3);
+    const dishes = elementsOf(template.site).flatMap(({ type, props }) =>
+      type === "MenuItem" ? [String(props.name)] : [],
+    );
+    expect(names.filter((name) => !dishes.includes(name))).toEqual([]);
+    // A price here would be a second one to keep up to date.
+    expect(JSON.stringify(taste)).not.toMatch(/[£€]|\$\d/);
+    expect(inside.find((node) => node.type === "Button")?.props.link).toMatchObject({
+      kind: "page",
+      pageId: "cafe-menu",
+    });
+    // One under another on a phone, where three abreast squeezed each photo to a stamp.
+    expect(inside.find((node) => node.type === "Columns")?.props.layout).toEqual({
+      $responsive: { desktop: "equal", mobile: "stacked" },
+    });
+  });
+});
+
+describe("the Restaurant template (#1557)", () => {
+  const { template } = readTemplate("restaurant");
+
+  it("shows no prices, on its menu or anywhere else", () => {
+    const dishes = elementsOf(template.site).filter(({ type }) => type === "MenuItem");
+    expect(dishes.length).toBeGreaterThan(0);
+    expect(dishes.filter(({ props }) => (props.price ?? "") !== "")).toEqual([]);
+    expect(JSON.stringify(template.site)).not.toMatch(/[£€]|\$\d/);
+  });
+
+  it("gives a taste of dishes its menu has", () => {
+    const named = elementsOf(template.site);
+    const taste = named.flatMap(({ type, props }) =>
+      type === "Heading" && /^taste-.*-name$/.test(props.id) ? [String(props.text)] : [],
+    );
+    const dishes = named.flatMap(({ type, props }) =>
+      type === "MenuItem" ? [String(props.name)] : [],
+    );
+    expect(taste).toHaveLength(3);
+    expect(taste.filter((name) => !dishes.includes(name))).toEqual([]);
+  });
+
+  it("goes to Book a table from the Header's button, and keeps the page off the menu", () => {
+    const { layout, menu, pages } = template.site;
+    const header = layout.header.find((node) => node.type === "Header");
+    expect(header?.props).toMatchObject({
+      button: true,
+      buttonLabel: "Book a table",
+      buttonLink: { kind: "page", pageId: "restaurant-book" },
+    });
+    const inside: string[] = [];
+    walkNodes(pages["restaurant-book" as PageId]?.doc.content ?? [], siteLibrary, ({ type }) =>
+      inside.push(type),
+    );
+    expect(inside).toContain("Form");
+    expect(menu.items.filter((item) => item.hidden).map((item) => item.id)).toEqual(["menu-book"]);
+  });
+});
+
 describe("the Repair template's words (#1556)", () => {
   const { pages } = readTemplate("repair").template.site;
   const page = (slug: string) => Object.values(pages).find((each) => each.slug === slug);
@@ -308,7 +410,7 @@ describe("the Repair template's words (#1556)", () => {
 });
 
 describe("every template's sample contact details (#1254)", () => {
-  it("never reach Site Settings when skipped, and Site Check finds any left in a page, and every sample testimonial", () => {
+  it("never reach Site Settings when skipped, and Site Check finds any left in a page, and every sample testimonial and person", () => {
     for (const { template, images } of templates) {
       // Started with nothing given, as the quick start and an AI app's brief can.
       const site = siteFromTemplate(template, images, {
@@ -325,15 +427,22 @@ describe("every template's sample contact details (#1254)", () => {
       expect(contact.openingHours, template.id).toEqual([]);
 
       // Every sample email or phone still written in the site has a finding, and so has each
-      // sample testimonial, marked as an example on each of its texts and found once (#1228).
+      // sample testimonial, marked as an example on each of its texts and found once (#1228), and
+      // each sample person the template marks itself (#1558).
       const samples = sampleDetailsIn(
         JSON.stringify([site.pages, site.layout, site.sharedSections]),
       );
       const testimonials: string[] = [];
+      const people: string[] = [];
       eachElement(site, (node) => {
         // No made-up rating (#1532): a sample business can't have been given one.
         for (const name of CATALOGUE[node.type]?.ratings ?? []) {
           expect(["none", undefined], `${template.id}: ${name}`).toContain(node.props[name]);
+        }
+        if (node.type === "TeamMember" && exampleFields(node.props).length > 0) {
+          // All of what's made up about them: a role alone would go unnoticed once the name is theirs.
+          expect(exampleFields(node.props), template.id).toEqual(["name", "role", "text"]);
+          people.push(node.props.id);
         }
         if (node.type !== "Testimonial") return;
         expect(exampleFields(node.props), template.id).toEqual(
@@ -346,9 +455,34 @@ describe("every template's sample contact details (#1254)", () => {
       const result = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
         (each) => each.rule === "sampleDetails",
       );
-      expect(result?.findings.length ?? 0, template.id).toBe(samples.length + testimonials.length);
+      expect(result?.findings.length ?? 0, template.id).toBe(
+        samples.length + testimonials.length + people.length,
+      );
+      // Café's Hannah and Sam (#1558) and Restaurant's Nell and Tomas (#1557): a made-up person is
+      // never published as the business's own.
+      if (template.id === "cafe" || template.id === "restaurant") {
+        expect(people, template.id).toEqual(["member-0", "member-1"]);
+      }
     }
   });
+});
+
+describe("every template's placeholders (#1557)", () => {
+  // A form's "Your name" is also a new team member's starter text: Site Check took it for one.
+  it.each(templates.filter(({ template }) => template.id !== "blank"))(
+    "are none on a new site from $template.id",
+    ({ template, images }) => {
+      const site = siteFromTemplate(template, images, {
+        name: "Rosa's",
+        theme: template.site.theme,
+        business: {},
+      });
+      const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
+      const placeholders = results.find(({ rule }) => rule === "placeholders");
+      expect(placeholders).toBeDefined();
+      expect(placeholders?.findings).toEqual([]);
+    },
+  );
 });
 
 describe("every template's examples to check (#1449)", () => {
@@ -649,7 +783,8 @@ describe("siteFromTemplate (2.14a)", () => {
     ).toBe("shop");
   });
 
-  it("joins the Header to the Hero in Photographer only, where its picture is behind the text (HH-8)", () => {
+  it("joins the Header to the Hero where its picture is behind the text, in Photographer and Restaurant (HH-8, #1557)", () => {
+    const joined = ["photographer", "restaurant"];
     const joinedPages: Record<string, string[]> = {};
     for (const { template, images } of templates) {
       // As New Site and the quick start make it.
@@ -657,7 +792,7 @@ describe("siteFromTemplate (2.14a)", () => {
       const header = site.layout.header.find((node) => node.type === "Header");
       expect(header, template.id).toBeDefined();
       expect(header?.props.background === "section", template.id).toBe(
-        template.id === "photographer",
+        joined.includes(template.id),
       );
       joinedPages[template.id] = site.pageOrder.filter(
         (id) =>
@@ -667,11 +802,12 @@ describe("siteFromTemplate (2.14a)", () => {
           ) !== undefined,
       );
     }
-    // Its other pages open on the page's own colours, so the Header keeps its band there (HH-1).
-    const photographer = templates.find(({ template }) => template.id === "photographer");
+    // Their other pages open on the page's own colours, so the Header keeps its band there (HH-1).
+    const home = (id: string) =>
+      templates.find(({ template }) => template.id === id)?.template.site.homePageId;
     expect(joinedPages).toEqual({
       ...Object.fromEntries(TEMPLATE_IDS.map((id) => [id, []])),
-      photographer: [photographer?.template.site.homePageId],
+      ...Object.fromEntries(joined.map((id) => [id, [home(id)]])),
     });
   });
 
@@ -759,7 +895,9 @@ describe("siteFromTemplate with the person's business (QS-2, 3.11)", () => {
       business: {},
     });
     const line = plain.pages[plain.homePageId]?.doc.content.find((node) => node.type === "Hero");
-    expect(line?.props.text).toBe("A small café by the river in Kendal, open seven days a week.");
+    expect(line?.props.text).toBe(
+      "Breakfast, lunch and good coffee, in a small and friendly café.",
+    );
   });
 
   it("writes the name into the Footer's text and the pages' own, escaped in rich text", () => {

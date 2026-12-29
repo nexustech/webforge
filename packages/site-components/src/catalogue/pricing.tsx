@@ -92,7 +92,7 @@ const STARTER_PLANS = [
 const pricing = defineSection({
   label: t("section.pricing"),
   icon: "coins",
-  // A price list: a restaurant's menu, which its structured data links to (#1995).
+  // A price list: a restaurant's menu to its structured data, where it lists no dishes (#1995).
   listsPrices: true,
   name: "pricing",
   category: t("category.pricing"),

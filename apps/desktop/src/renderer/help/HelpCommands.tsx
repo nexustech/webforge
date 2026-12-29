@@ -5,6 +5,7 @@ import { openThroughMain } from "../call-main.js";
 import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
+import { type HelpTopic, helpLinkOf } from "./HelpButton.js";
 import { bundledHelpLibrary, type HelpLibrary } from "./help-library.js";
 
 /**
@@ -34,6 +35,10 @@ export function openHelpWith(help: Pick<HelpApi, "open">, target: HelpTarget): v
     { context: "help.open", failed: t("help.openFailed") },
   );
 }
+
+/** {@link openHelpWith} at `topic`'s page and heading, for what isn't drawn by React: a notice. */
+export const openHelpAt = (help: Pick<HelpApi, "open">, topic: HelpTopic): void =>
+  openHelpWith(help, helpLinkOf(topic));
 
 /**
  * Help's commands (5.4b, HP-6): **Help › {appName} Help** (F1), which opens the Help window at its

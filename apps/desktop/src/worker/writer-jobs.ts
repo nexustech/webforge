@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { type FileHandle, open, stat } from "node:fs/promises";
 import type { MessagePort } from "node:worker_threads";
 import { errorCode } from "@webforge/errors";
-import { addedImage } from "@webforge/model";
+import { addedImage, looksLikeHeic } from "@webforge/model";
 import {
   type BlobAsset,
   buildSiteFile,
@@ -59,8 +59,12 @@ export async function readAtMost(
 /** A file over the size limit: how it starts, which says whether it's an image, and no more. */
 type TooLarge = { readonly start: Uint8Array };
 
-/** How many bytes say whether a file is an image. */
-const START_BYTES = 16;
+/**
+ * How many bytes say whether a file is an image, and a HEIC: enough for the first 12 of the brands a
+ * HEIC lists. Its list may go on past them: `looksLikeHeic` stops at the bytes it's given, or at the
+ * size its first box claims, whichever comes first.
+ */
+const START_BYTES = 64;
 
 /**
  * The bytes of the file at `path`, read through one open handle: its size is checked on that
@@ -244,10 +248,12 @@ export function createWriterJobs(
       }
       if ("start" in data || data.byteLength > MAX_MEDIA_BYTES) {
         // One of the other kind is said to be that: made smaller, it still couldn't go there.
-        const isImage = looksLikeImage("start" in data ? data.start : data);
+        const start = "start" in data ? data.start : data;
+        const isImage = looksLikeImage(start);
         if (kind === "image" && !isImage) return { status: "rejected", reason: "not-image" };
         if (kind === "file" && isImage) return { status: "rejected", reason: "not-file" };
-        return { status: "rejected", reason: "too-large" };
+        // Made smaller, a HEIC would only be refused again, for what it is (#2964).
+        return { status: "rejected", reason: looksLikeHeic(start) ? "heic" : "too-large" };
       }
       const added = addedImage(data);
       // One the caller can't use isn't converted first.

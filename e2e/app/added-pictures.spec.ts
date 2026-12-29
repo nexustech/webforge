@@ -1,13 +1,19 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ElectronApplication, Page } from "@playwright/test";
+import type { ElectronApplication, Locator, Page } from "@playwright/test";
 import type { ImageMeta } from "@webforge/model";
-import { withOrientation, withPngOrientation, withWebpOrientation } from "@webforge/model/testing";
+import {
+  heicHeader,
+  withOrientation,
+  withPngOrientation,
+  withWebpOrientation,
+} from "@webforge/model/testing";
 import { crashReportLines } from "../app-output.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { copyFile } from "./copied-file.js";
 import { editor } from "./editor.js";
 import { closeEditorWindow, hiddenWindows, watchHiddenWindows } from "./hidden-windows.js";
+import { answerInMain } from "./main-answers.js";
 import { shopFront } from "./shop-front.js";
 import { exportFromEditor, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -257,6 +263,24 @@ test("Replace… takes a WebP and a very tall picture, and the site exports with
   }
 });
 
+/** Drops `files` on `panel`, as from a web page: with no paths, so their bytes are sent. */
+const dropOnto = (
+  panel: Locator,
+  files: readonly { readonly name: string; readonly type?: string; readonly bytes: Uint8Array }[],
+) =>
+  panel.evaluate(
+    (element, dropped) => {
+      const dataTransfer = new DataTransfer();
+      for (const { name, type, bytes } of dropped) {
+        dataTransfer.items.add(new File([new Uint8Array(bytes)], name, { type }));
+      }
+      element.dispatchEvent(
+        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
+      );
+    },
+    files.map(({ name, type = "", bytes }) => ({ name, type, bytes: [...bytes] })),
+  );
+
 test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, page, folder }) => {
   const size = { width: 600, height: 400 };
   // Stored on its side: shown, its left edge is its top.
@@ -265,18 +289,7 @@ test("takes a WebP dropped or pasted, the way up it was taken", async ({ app, pa
   const panel = page.getByRole("region", { name: "Media" });
 
   // From a web page: with no path, so its bytes are sent.
-  await panel.evaluate(
-    (element, bytes) => {
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(
-        new File([new Uint8Array(bytes)], "Oven.webp", { type: "image/webp" }),
-      );
-      element.dispatchEvent(
-        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
-      );
-    },
-    [...turned],
-  );
+  await dropOnto(panel, [{ name: "Oven.webp", type: "image/webp", bytes: turned }]);
   await expect(
     notice(page).filter({ hasText: "“Oven.webp” was converted to a JPEG." }),
   ).toBeVisible({ timeout: 30_000 });
@@ -338,6 +351,126 @@ test("keeps a turned photo and a turned screenshot the way up, made smaller", as
     const shown = await quarters(page, await stored(app, made));
     expect(named(shown), name).toEqual(["blue", "red", "white", "green"]);
   }
+});
+
+/** The notice of one HEIC left out (#2964). */
+const oneHeic = (page: Page) =>
+  notice(page).filter({
+    hasText:
+      "“IMG_1234.heic” is a HEIC photo, and Media can't use it. Save it as a JPEG, then add that.",
+  });
+
+/** Presses the notice's *Show Me How*, and checks Help opens at what to do with a HEIC. */
+async function showMeHow(app: ElectronApplication, shown: Locator) {
+  const opened = app.waitForEvent("window");
+  await shown.getByRole("button", { name: "Show Me How" }).click();
+  const help = await opened;
+  const heading = help.getByRole("heading", { level: 3, name: "iPhone photos (HEIC)" });
+  await expect(heading).toBeInViewport();
+}
+
+test("a drop of iPhone photos says once what they are, adds the rest, and shows how (#2964)", async ({
+  app,
+  page,
+}) => {
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  const small = { type: "image/jpeg", width: 60, height: 40 };
+  const jpegs = [await picture(page, small), await picture(page, { ...small, width: 80 })];
+  await dropOnto(panel, [
+    ...Array.from({ length: 10 }, (_, index) => ({
+      name: `IMG_${index}.heic`,
+      bytes: heicHeader(),
+    })),
+    ...jpegs.map((bytes, index) => ({ name: `Oven ${index}.jpg`, bytes })),
+  ]);
+
+  const told = notice(page).filter({ hasText: "HEIC" });
+  await expect(told).toHaveCount(1);
+  await expect(told).toContainText(
+    "10 HEIC photos weren't added, as Media can't use them. Save them as JPEGs, then add those.",
+  );
+  await saved(page, "Oven 0.jpg");
+  await saved(page, "Oven 1.jpg");
+  await expect(panel.getByRole("button", { name: /heic/i })).toHaveCount(0);
+  await showMeHow(app, told);
+});
+
+test("a drop that fails partway says why in front, then that a photo was a HEIC (#2964)", async ({
+  app,
+  page,
+}) => {
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  const jpeg = await picture(page, { type: "image/jpeg", width: 60, height: 40 });
+  // A few files are sent one at a time: the fourth isn't taken.
+  await answerInMain(app, "media:import", {
+    after: 3,
+    answer: { status: "failed", reason: "unknown" },
+  });
+  await dropOnto(panel, [
+    { name: "Oven.jpg", bytes: jpeg },
+    { name: "IMG_1234.heic", bytes: heicHeader() },
+    { name: "Counter.jpg", bytes: jpeg },
+    { name: "Door.jpg", bytes: jpeg },
+  ]);
+
+  // Only the one in front can be read, without pointing at them: each has its turn.
+  const front = page.locator('[data-sonner-toast][data-front="true"]');
+  await expect(front).toContainText("couldn't add the files. Try again", { timeout: 15_000 });
+  await expect(front).toContainText("“IMG_1234.heic” is a HEIC photo", { timeout: 15_000 });
+  await expect(front.getByRole("button", { name: "Show Me How" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Counter.jpg" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Door.jpg" })).toHaveCount(0);
+});
+
+test("a HEIC chosen, put in a file's place or pasted says what it is (#2964)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const path = join(folder, "IMG_1234.heic");
+  writeFileSync(path, heicHeader());
+  await stubFileDialogs(app, path);
+  await page.getByRole("tab", { name: "Media" }).click();
+  const panel = page.getByRole("region", { name: "Media" });
+  const gone = async () => {
+    await oneHeic(page).getByRole("button", { name: "Show Me How" }).click();
+    await expect(oneHeic(page)).toHaveCount(0);
+  };
+
+  await panel.getByRole("button", { name: "Add Images or Files…" }).click();
+  await showMeHow(app, oneHeic(page));
+  await expect(oneHeic(page)).toHaveCount(0);
+  await page.bringToFront();
+
+  await panel.getByRole("button", { name: "Shop front.jpg" }).click();
+  await panel.getByRole("button", { name: "Replace…" }).click();
+  await gone();
+  await expect(panel.getByRole("button", { name: "Shop front.jpg" })).toBeVisible();
+
+  await clickOnCanvas(editor(page).canvas.locator(".site-hero"), { position: { x: 6, y: 6 } });
+  await copyFile(app, path);
+  await page.keyboard.press("ControlOrMeta+v");
+  await gone();
+});
+
+test("Add a New Image… says so in front of its dialog, where the button works (#2964)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const path = join(folder, "IMG_1234.heic");
+  writeFileSync(path, heicHeader());
+  await stubFileDialogs(app, path);
+  await editor(page).canvas.locator("h1").click();
+  await page.getByRole("button", { name: "Image Change image…" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose an image" });
+  await picker.getByRole("button", { name: "Add a new image…" }).click();
+
+  await expect(oneHeic(page)).toBeVisible();
+  await showMeHow(app, oneHeic(page));
+  await expect(picker).toBeVisible();
 });
 
 test("closes with the editor's window while a picture is being converted", async ({

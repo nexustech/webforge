@@ -97,7 +97,14 @@ describe("MediaPanel", () => {
   it("draws without calling Media's API, which only its actions use (Storybook, 2.16)", async () => {
     const api = { import: vi.fn(), importFiles: vi.fn(), ...chooserForTest().media };
     await act(async () =>
-      root.render(<MediaPanel session={session} askFirst={askFirstForTest()} media={api} />),
+      root.render(
+        <MediaPanel
+          session={session}
+          askFirst={askFirstForTest()}
+          media={api}
+          notify={() => undefined}
+        />,
+      ),
     );
 
     expect(container.textContent).toContain("No images or files yet.");

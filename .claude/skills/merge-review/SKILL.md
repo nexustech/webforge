@@ -20,7 +20,7 @@ gh pr view <n> --json number,title,isDraft,baseRefName,headRefOid,files,closingI
 - **Draft:** not reviewed yet. Tell its author.
 - **Base isn't `main` (a stacked PR):** the review can run, but it gets no auto-merge until the lower PR has merged and GitHub has retargeted it. Armed now, it merges into the other branch and its `Closes` never fires (PR 541). After the retarget, have its body saved again, then check `closingIssuesReferences`.
 - **Closing keywords:** only the PR that finishes an item may close it. A `Closes #N` in "what's next" closes #N too.
-- **Does `/ui-review` apply?** Yes when it touches `packages/editor-ui`, `apps/desktop/src/renderer`, `packages/i18n`, `docs/help/`, or a string main shows.
+- **Does `/ui-review` apply?** Yes when it touches `packages/editor-ui`, `apps/desktop/src/renderer`, `packages/i18n`, `docs/help/`, a string main shows, or `packages/engine` when it changes what the editor draws on the canvas.
 
 ## 2. Brief a fresh reviewer
 
@@ -40,7 +40,7 @@ The brief never carries the plan you critiqued or the author's reasoning.
 ## 3. Send the findings to the author
 
 - Send them to the PR's session as they came, with the head they were made on.
-- **A deferred finding (PH6-16)** isn't a fix for the PR: you file it as an issue (milestone _Phase 5: Beta hardening_, labels `accessibility` and `found-by/review`, planned after the beta has started and before v1.0), and the review can still pass.
+- **A deferred finding (PH6-16)** isn't a fix for the PR: you file it as an issue (milestone _Phase 5b: Beta and v1.0_, labels `accessibility` and `found-by/review`, planned after the beta has started and before v1.0), and the review can still pass.
 - **A claim about something outside the PR** ("this is already broken on `main`") is checked with one render or test before it's filed as a bug (#2289 was filed unchecked and was unreachable).
 - When a finding changes what the PR claims, ask for the title to be fixed as well as the description: the squash commit takes the title (PR 2248).
 - An approval or correction you gave the plan in a message is posted on the issue, quoted, so the next reviewer can find it.

@@ -55,6 +55,9 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       "Dark and electric, for repair shops, games cafés and DJs",
       "A theme of your own, which began as “Neon”",
       "Began as “Neon”, with changes since",
+      "Dark and warm, for evening restaurants, wine bars and supper clubs",
+      "A theme of your own, which began as “Ember”",
+      "Began as “Ember”, with changes since",
     ],
     "kind": "select",
     "label": "Theme",
@@ -131,6 +134,10 @@ exports[`the Theme tab's fields (5.57) > draws a built-in theme 1`] = `
       {
         "label": "Neon",
         "value": "neon",
+      },
+      {
+        "label": "Ember",
+        "value": "ember",
       },
     ],
     "value": "light",
@@ -2689,6 +2696,10 @@ exports[`the Theme tab's fields (5.57) > draws a theme made its own way 1`] = `
         "label": "Neon",
         "value": "neon",
       },
+      {
+        "label": "Ember",
+        "value": "ember",
+      },
     ],
     "value": "from-a-newer-version",
   },
@@ -5228,6 +5239,9 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       "Dark and electric, for repair shops, games cafés and DJs",
       "A theme of your own, which began as “Neon”",
       "Began as “Neon”, with changes since",
+      "Dark and warm, for evening restaurants, wine bars and supper clubs",
+      "A theme of your own, which began as “Ember”",
+      "Began as “Ember”, with changes since",
     ],
     "kind": "select",
     "label": "Theme",
@@ -5304,6 +5318,10 @@ exports[`the Theme tab's fields (5.57) > draws one of the person's own themes as
       {
         "label": "Neon",
         "value": "neon",
+      },
+      {
+        "label": "Ember",
+        "value": "ember",
       },
     ],
     "value": "own:th-0000000001",

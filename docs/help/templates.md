@@ -4,7 +4,7 @@ id: templates
 title: Templates and example sites
 summary: The ready-made starting sites, their pages and their themes.
 related: [getting-started, themes, pages]
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Templates and example sites
@@ -13,7 +13,8 @@ A **template** is a ready-made starting site: its pages, sections, sample text, 
 
 | Template                 | Business type  | Theme    | Pages                                                        |
 | ------------------------ | -------------- | -------- | ------------------------------------------------------------ |
-| Café / Restaurant        | Food and drink | Bistro   | Home, Menu, About us, Visit us                               |
+| Café                     | Food and drink | Bistro   | Home, Menu, About us, Visit us                               |
+| Restaurant               | Food and drink | Ember    | Home, Menu, About us, Book a table                           |
 | Salon / Beauty           | Beauty         | Atelier  | Home, Treatments, About us, Book                             |
 | Trades                   | Trades         | Workshop | Home, Services, Our work, About us, Contact                  |
 | Repair                   | Trades         | Neon     | Home, Repairs & prices, What we fix, About us, Book a repair |
@@ -29,9 +30,13 @@ A site made from a template or an example starts with gentle animations: its sec
 
 The templates' images are free to use, and they're copied into your site's [Media](media.md) when you make it. Replace them with your own whenever you like.
 
+In **Café**, the Header's **Find us** button goes to your opening hours and address on the Home page. Both come from [Site Settings](site-settings.md), so fill them in there.
+
+In **Restaurant**, the Header's **Book a table** button goes to a page with a form. The form asks for a table: it doesn't book one, so reply to each person who fills it in. The menu shows no prices, and you can add one to any dish.
+
 ## Example sites
 
-**Café / Restaurant** and **Trades** also come as finished examples, with complete sample content. **Try an Example** on the start screen (or **Help › Try an Example** there) opens the Café / Restaurant one. In the quick start, choosing Food and drink or Trades offers that business's example. Open one to look around and try things. It's a site of your own, so nothing you change affects anything else.
+**Café** and **Trades** also come as finished examples, with complete sample content. **Try an Example** on the start screen (or **Help › Try an Example** there) opens the Café one. In the quick start, choosing Food and drink or Trades offers that business's example. Open one to look around and try things. It's a site of your own, so nothing you change affects anything else.
 
 ## Suggested pages
 
