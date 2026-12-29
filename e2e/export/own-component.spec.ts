@@ -198,3 +198,53 @@ test.describe("a picture that opens larger (#2164)", () => {
     });
   });
 });
+
+test.describe("pictures that open larger in a row, and swapped by width (#2164)", () => {
+  test.beforeEach(({ page }) => openSite(page, OWN_COMPONENT_SITE, "row/index.html"));
+
+  test("are spaced and lined as ones that don't", async ({ page }) => {
+    const placed = (row: string) =>
+      page.locator(`.${row} img`).evaluateAll((images) => {
+        const start = images[0]?.closest("div")?.getBoundingClientRect().x ?? 0;
+        return images.map((image) => {
+          const { x, width, height } = image.getBoundingClientRect();
+          return [Math.round(x - start), width, height];
+        });
+      });
+    const larger = await placed("larger-row");
+    expect(larger).toEqual(await placed("plain-row"));
+    // They overlap: each starts before the one before it ends.
+    const [[first = 0, width = 0] = [], [second = 0] = []] = larger;
+    expect(second).toBeLessThan(first + width);
+    await expect(page.locator(".larger-row > a")).toHaveCount(3);
+  });
+
+  for (const [device, width, shown, size] of [
+    ["a phone", 375, "on-phone", 96],
+    ["a computer", 1280, "on-computer", 192],
+  ] as const) {
+    test.describe(`on ${device}`, () => {
+      test.use({ viewport: { width, height: 700 } });
+
+      test("the keyboard stops only on the one that shows", async ({ page, browserName }) => {
+        const box = page.locator(".swap-box");
+        const picture = box.locator(`img.${shown}`);
+        // As tall as what it's in, whose height a link with a box of its own would lose.
+        expect(await boxOf(picture)).toMatchObject({ width: size, height: 96 });
+        await expect(box.locator("a:visible")).toHaveCount(1);
+        await page.locator(".larger-row a").last().focus();
+        // WebKit's Tab passes links by, unless it's pressed with Alt.
+        const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+        await page.keyboard.press(tab);
+        await expect(box.locator("a", { has: picture })).toBeFocused();
+        await page.keyboard.press(tab);
+        await expect(page.getByRole("link", { name: "Read more" })).toBeFocused();
+      });
+    });
+  }
+
+  test("beside a button in a link, which goes where the link does", async ({ page }) => {
+    await page.getByRole("link", { name: "Read more" }).getByText("Read more").click();
+    await expect(page).toHaveURL(/about\.html$/);
+  });
+});

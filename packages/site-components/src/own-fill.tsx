@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { linkAttributes } from "./bindings.js";
 import type { ComponentDef } from "./component-def.js";
 import { type DrawnFields, drawnFieldValues, valueByPlace } from "./drawn-values.js";
-import { ENLARGE_ATTRIBUTE, EnlargeLink } from "./lightbox.js";
+import { EnlargeLink } from "./lightbox.js";
 import { isButton, OWN_FILLED_MAX, replaceDeadButtons } from "./own-cleaned.js";
 import {
   type Attribute,
@@ -20,6 +20,7 @@ import {
   BEHAVIOUR_ATTRIBUTE,
   HOLE_ATTRIBUTE,
   HOLE_TAGS,
+  hiddenAsIn,
   OPENING_TAG,
 } from "./own-html.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureToDraw, placedImage } from "./picture.js";
@@ -99,7 +100,7 @@ export function fillClasses(
   });
   return [
     ...(hasPicture
-      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${ENLARGED_CLASS} ${ENLARGE_LINK_CLASSES} size-6 sr-only`.split(
+      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${ENLARGE_LINK_CLASSES} size-6 sr-only`.split(
           " ",
         )
       : []),
@@ -151,12 +152,6 @@ function deadLink(attributes: readonly Attribute[]): Attribute[] {
 }
 
 /**
- * What's round a picture that opens larger: no box of its own, so the picture is laid out as it would
- * be without it.
- */
-const ENLARGED_CLASS = "contents";
-
-/**
  * The link round that picture shows the keyboard's focus on the picture itself, inside its edge: a
  * component can place it apart from its link (`absolute`), or in a box that cuts off what's outside.
  * The browser's own ring, which reads on any picture.
@@ -164,11 +159,37 @@ const ENLARGED_CLASS = "contents";
 const ENLARGE_LINK_CLASSES =
   "outline-none [&:focus-visible_img]:-outline-offset-4 [&:focus-visible_img]:[outline-style:auto]";
 
+const classesOf = (names = ""): string[] => names.split(/\s+/).filter((name) => name !== "");
+
+/**
+ * The classes {@link fillHoles} gives the link round each picture in `html`, cleaned, that opens
+ * larger, by the picture's own: the canvas's styles are compiled for them with the drawing's.
+ */
+export const enlargeClasses = (html: string): string[] =>
+  [...html.matchAll(OPENING_TAG)].flatMap(([, , text = ""]) => {
+    if (!text.includes(BEHAVIOUR_ATTRIBUTE)) return [];
+    const attributes = attributesIn(text);
+    if (attributeOf(attributes, BEHAVIOUR_ATTRIBUTE) !== "lightbox") return [];
+    return hiddenAsIn(classesOf(unescapeHtml(attributeOf(attributes, "class") ?? "")));
+  });
+
 /** The attributes of a `<button>` that does nothing (#2164), greyed: only the canvas shows one. */
 const deadButton = (attributes: readonly Attribute[]): Attribute[] =>
   greyed(
     attributes,
     isButton(attributeOf(attributes, "class") ?? "") ? DISABLED_BUTTON : FADED_BUTTON,
+  );
+
+/** `button`, one that goes nowhere, greyed if it's a link round one, not the link itself. */
+const greyedInside = (button: string): string =>
+  button.replace(
+    /^(<a(?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>\s*<span)((?: [a-z][a-z0-9:-]*(?:="[^"]*")?)*)>/i,
+    (whole, before: string, text: string) => {
+      const attributes = attributesIn(text);
+      return isButton(attributeOf(attributes, "class") ?? "")
+        ? `${before}${written(greyed(attributes, DISABLED_BUTTON))}>`
+        : whole;
+    },
   );
 
 /** What a component's empty picture has besides: its hint may be more than the size it's given. */
@@ -298,18 +319,18 @@ export function fillHoles(
       />
     );
     if (attributeOf(all, BEHAVIOUR_ATTRIBUTE) !== "lightbox") return renderToStaticMarkup(drawn);
-    // As an Image that opens larger: the page gets one lightbox for them all.
+    // As an Image that opens larger: the page gets one lightbox for them all. The link takes the
+    // `<picture>`'s place in what's round it, whose classes may style what's straight in it.
     return renderToStaticMarkup(
-      <span className={ENLARGED_CLASS} {...{ [ENLARGE_ATTRIBUTE]: "" }}>
-        <EnlargeLink
-          href={picture.image.src}
-          name={picture.alt.trim()}
-          siteText={context.siteText}
-          className={ENLARGE_LINK_CLASSES}
-        >
-          {drawn}
-        </EnlargeLink>
-      </span>,
+      <EnlargeLink
+        href={picture.image.src}
+        name={picture.alt.trim()}
+        siteText={context.siteText}
+        className={[ENLARGE_LINK_CLASSES, ...hiddenAsIn(classesOf(className))].join(" ")}
+        alone
+      >
+        {drawn}
+      </EnlargeLink>,
     );
   };
 
@@ -322,7 +343,8 @@ export function fillHoles(
   const shown = replaceDeadButtons(html, (button, isField) => {
     if (hinted === undefined) return "";
     // A link the component wrote itself has no field in the Edit panel to choose it in.
-    return isField ? `${button}${hinted}` : button;
+    const shown = greyedInside(button);
+    return isField ? `${shown}${hinted}` : shown;
   });
   return shown.replace(OPENING_TAG, (_, name: string, text: string, end = "") =>
     fill(name, text, end),

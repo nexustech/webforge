@@ -143,6 +143,48 @@ export function isOwnClass(name: string): boolean {
   return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
 }
 
+/** Tailwind's classes that show what has them, each in its own way. */
+const SHOWN =
+  /^(?:block|inline|inline-block|flex|inline-flex|grid|inline-grid|contents|flow-root|list-item|(?:inline-)?table(?:-[a-z-]+)?|\[display:.+\])$/;
+const HIDDEN = /^(?:hidden|\[display:_*none_*\])$/;
+/** And those that say whether it's seen, where it is. */
+const SEEN = /^(?:visible|invisible|collapse|\[visibility:.+\])$/;
+
+/** A variant that's as true of what's round a tag as of the tag: the window's, or of what's round both. */
+const OF_THE_PAGE =
+  /^(?:not-)?(?:sm|md|lg|xl|2xl|(?:min|max)-.+|@.+|\[@.+|dark|print|portrait|landscape|rtl|ltr|noscript|forced-colors|(?:(?:any-)?pointer|motion|contrast|supports|group)-.+)$/;
+
+/**
+ * The classes that hide what's round a tag wherever `names`, the tag's own, hide it, so the keyboard
+ * finds nothing there (#2164). Where it shows, it's `inline`, whatever the tag is: a box of its own
+ * would change the size of one as tall as what it's in (`h-full`). None if one hides it by something
+ * that's true of the tag alone (`first:hidden`), as what's round it can't tell when it shows.
+ */
+export function hiddenAsIn(names: readonly string[]): string[] {
+  const all = names.flatMap((name) => {
+    const parts = partsOf(name, ":") ?? [];
+    const last = parts.at(-1) ?? "";
+    const utility = last.replace(/^!|!$/g, "");
+    const does = HIDDEN.test(utility)
+      ? "hidden"
+      : SHOWN.test(utility)
+        ? "inline"
+        : SEEN.test(utility)
+          ? utility
+          : undefined;
+    if (does === undefined) return [];
+    const variants = parts.slice(0, -1);
+    return [{ variants, when: variants.join(":"), does, made: last.replace(utility, does) }];
+  });
+  const hides = new Set(all.flatMap(({ does, when }) => (does === "hidden" ? [when] : [])));
+  if (!all.every(({ variants }) => variants.every((each) => OF_THE_PAGE.test(each)))) return [];
+  return all.flatMap(({ variants, when, does, made }) =>
+    does === "inline" && (hides.size === 0 || hides.has(when))
+      ? []
+      : [[...variants, made].join(":")],
+  );
+}
+
 /** Where a component's own link may go: anywhere else is a link field's, which Site Check reads. */
 const OWN_LINK = /^(?:mailto:|tel:|#)/i;
 
@@ -273,16 +315,26 @@ export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml
 const ENLARGED = ` ${BEHAVIOUR_ATTRIBUTE}="lightbox"`;
 
 /**
- * `html`, cleaned, whose pictures in a link or a button don't open larger: a click goes where the
- * link does, and one link can't be in another. Told here, once, so the canvas, a page and the list
- * of its scripts all go by the same.
+ * `html`, cleaned, in which a link or a button is pressed as one, whatever is in it: a click goes
+ * where it does.
+ *
+ * - No picture in one opens larger, as one link can't be in another.
+ * - A `<button>` in a link is a `<span>`, with all it had: no page may have one there, and it does
+ *   what the link's own words do, whether or not the link goes anywhere.
+ *
+ * Told here, once, so the canvas, a page and the list of its scripts all go by the same.
  */
-export function withoutHeldEnlarge(html: string): string {
-  if (!html.includes(ENLARGED)) return html;
-  /** How many links and buttons what's being read is in. */
+export function pressedAsOne(html: string): string {
+  if (!html.includes(ENLARGED) && !html.includes("<button")) return html;
+  /** How many links, and links and buttons, what's being read is in. */
+  let links = 0;
   let holders = 0;
   return html.replace(ANY_TAG, (tag, closing: string, name: string) => {
+    if (name === "a") links += closing === "" ? 1 : -1;
     if (name === "a" || name === "button") holders += closing === "" ? 1 : -1;
+    if (name === "button" && links > 0) {
+      return tag.replace(name, "span").replace(' type="button"', "");
+    }
     return holders > 0 && name === "img" ? tag.replace(ENLARGED, "") : tag;
   });
 }

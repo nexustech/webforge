@@ -50,3 +50,17 @@ export const ButtonsThatDoNothing: Story = {
     </div>`,
   },
 };
+
+/**
+ * One in a link does what the link does (#2164): here a link that works, one with no page chosen for
+ * it yet, and a card, whose words stay.
+ */
+export const ButtonsInALink: Story = {
+  args: {
+    html: `<div class="flex flex-wrap items-start gap-6 p-8">
+      <div><a href="mailto:rosa@example.com"><button class="btn btn-primary">Write to us</button></a></div>
+      <div><a data-wf-field="-"><button class="btn btn-primary">See the menu</button></a></div>
+      <a data-wf-field="-" class="card border border-current p-4"><p>Our bread</p><button class="font-bold">Read more</button></a>
+    </div>`,
+  },
+};

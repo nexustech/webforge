@@ -179,7 +179,7 @@ A site can hold sections and elements made for it alone, kept in its file with a
 
 If it has a button with no link yet, the page shows the button greyed, and your website leaves it out until you choose a link. [Site Check](site-check.md) lists it under **Buttons without a link**. An image you've deleted from Media counts as one you haven't chosen.
 
-A button that its code gives nothing to do is greyed too, and your website leaves it out. There's no link to choose for it, so ask whoever made it to give it one. An image in it can open larger when a visitor clicks it: try it in a [preview](preview.md), as it doesn't on the page.
+A button that its code gives nothing to do, not even a link round it, is greyed too, and your website leaves it out. There's no link to choose for it, so ask whoever made it to give it one. An image in it can open larger when a visitor clicks it: try it in a [preview](preview.md), as it doesn't on the page.
 
 When {appName} can't show one, a box in its place gives its name and says why:
 

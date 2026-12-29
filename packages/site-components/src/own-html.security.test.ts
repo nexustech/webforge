@@ -2,9 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   behaviourFaultIn,
   cleanOwnHtml,
+  hiddenAsIn,
   isOwnClass,
   looseTagIn,
-  withoutHeldEnlarge,
+  pressedAsOne,
 } from "./own-html.js";
 
 // What a site's own component drew reaches visitors with this cleaning alone (S22, ADR 0028 point
@@ -288,10 +289,10 @@ describe("a script of Webforge's that a component asks for (S22, #2164)", () => 
   it("opens no picture larger in a link or a button, however deep", () => {
     const picture = '<img data-wf-behaviour="lightbox" />';
     const deep = `<div><p>${picture}</p></div>`;
-    expect(withoutHeldEnlarge(`<a>${deep}</a>${picture}`)).toBe(
+    expect(pressedAsOne(`<a>${deep}</a>${picture}`)).toBe(
       `<a><div><p><img /></p></div></a>${picture}`,
     );
-    expect(withoutHeldEnlarge(`<button>${deep}</button>${picture}`)).toBe(
+    expect(pressedAsOne(`<button>${deep}</button>${picture}`)).toBe(
       `<button><div><p><img /></p></div></button>${picture}`,
     );
   });
@@ -317,5 +318,40 @@ describe("a tag out of its place, which would end the page's own list or table (
     "",
   ])("isn't seen in: %s", (html) => {
     expect(looseTagIn(html)).toBeUndefined();
+  });
+
+  it("writes a button in a link as a span with all it had, and no other", () => {
+    const button = '<button class="btn" title="Go" type="button"><b>Go</b></button>';
+    const span = '<span class="btn" title="Go"><b>Go</b></span>';
+    expect(pressedAsOne(`${button}<a><i>${button}</i>${button}</a>${button}`)).toBe(
+      `${button}<a><i>${span}</i>${span}</a>${button}`,
+    );
+    expect(pressedAsOne(`<button type="button"><a>${button}</a></button>`)).toBe(
+      `<button type="button"><a>${span}</a></button>`,
+    );
+  });
+});
+
+describe("the classes that hide what's round a tag as it is (#2164)", () => {
+  it.each([
+    ["h-48 w-full object-cover", ""],
+    ["block w-full", ""],
+    ["hidden", "hidden"],
+    ["md:hidden h-4", "md:hidden"],
+    ["hidden md:block", "hidden md:inline"],
+    ["max-md:hidden lg:inline-block!", "max-md:hidden lg:inline!"],
+    ["!hidden md:[display:table]", "!hidden md:inline"],
+    ["[display:none] dark:group-hover:flex", "hidden dark:group-hover:inline"],
+    ["[@media(width>50rem)]:hidden", "[@media(width>50rem)]:hidden"],
+    ["invisible md:visible", "invisible md:visible"],
+    // As one tag can't be both, it's what hides it that counts.
+    ["block hidden", "hidden"],
+    // What's round it isn't first where it is, nor what a class of its own is for.
+    ["hidden first:block", ""],
+    ["hidden peer-checked:block", ""],
+    ["*:hidden", ""],
+    ["[&_b]:hidden", ""],
+  ])("are, for %s: %s", (own, round) => {
+    expect(hiddenAsIn(own.split(" ")).join(" ")).toBe(round);
   });
 });

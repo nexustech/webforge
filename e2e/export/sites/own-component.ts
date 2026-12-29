@@ -147,11 +147,30 @@ const largerDrawing = (title: string) => ({
   </div>`,
 });
 
+/** A card whose pictures sit in a row, swap by the window's width, and whose link has a button. */
+const ROW = card("row", {
+  title: "Row",
+  photo: { mediaId: "photo", alt: "Our shop" },
+  more: { kind: "page", pageId: "about" },
+});
+
+/** Three pictures that overlap, in a flex row, with a line between them: larger or not, the same. */
+const rowOf = (name: string, more: string) =>
+  `<div class="${name} flex -space-x-4 divide-x-4 divide-primary p-4">${`<img data-wf-field="photo"${more} class="size-16 rounded-full object-cover">`.repeat(3)}</div>`;
+
+const ROW_DRAWING = {
+  html: `<div class="p-4"><h2>Row</h2>
+    ${rowOf("larger-row", ' data-wf-behaviour="lightbox"')}${rowOf("plain-row", "")}
+    <div class="swap-box h-24"><img data-wf-field="photo" data-wf-behaviour="lightbox" class="on-phone h-full w-24 object-cover md:hidden"><img data-wf-field="photo" data-wf-behaviour="lightbox" class="on-computer hidden h-full w-48 object-cover md:block"></div>
+    <a data-wf-field="more"><button class="btn btn-primary">Read more</button></a>
+  </div>`,
+};
+
 /**
  * A page with two of a component of the site's own, each with a picture, a text and a link of its
  * own (C5, #2163), one that can't be drawn, and one whose list's items have theirs (#2942). What they drew is written here, as the app's hidden
  * view would send it: `app/own-component-canvas.spec.ts` exports one the app drew. In `short/`, {@link SHORT}; in
- * `larger/`, two cards whose pictures open larger ({@link largerDrawing}).
+ * `larger/`, two cards whose pictures open larger ({@link largerDrawing}). In `row/`, {@link ROW}.
  */
 export const OWN_COMPONENT_SITE: FixtureSite = {
   title: "export a page with components of the site's own (C5)",
@@ -223,6 +242,16 @@ export const OWN_COMPONENT_SITE: FixtureSite = {
         pages: [{ ...home, doc: { root: { props: {} }, content: [...LARGER] } }, ...others],
       },
       join(dir, "larger"),
+    );
+    await exportThroughPipeline(
+      {
+        ...sample,
+        media: [{ id: "photo", name: "photo", mimeType: "image/png", data: blackPng(1200, 800) }],
+        components: { [id]: { id, type, contract, descriptor } },
+        drawings: { [ownDrawingKey(CARD, ROW.props)]: ROW_DRAWING },
+        pages: [{ ...home, doc: { root: { props: {} }, content: [ROW] } }, ...others],
+      },
+      join(dir, "row"),
     );
   },
 };
