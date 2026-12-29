@@ -6,6 +6,8 @@ import {
   OVERLAY,
   SELECTED_COMPONENT,
 } from "@webforge/engine/puck-dom";
+import type { MediaId, NodeDoc } from "@webforge/model";
+import { blackPng } from "@webforge/test-utils";
 import { editor } from "./editor.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { CANVAS_FRAME } from "./selectors.js";
@@ -14,30 +16,16 @@ import { stubFileDialogs } from "./sites.js";
 import { createFromTemplate, TEMPLATES } from "./templates.js";
 import { expect, test } from "./test.js";
 
-// The selected element's bar (#1177, the UX/UI review's F5): wherever an element on the Café's
-// home page is, at Desktop and Mobile widths and at any scroll, its bar stays inside the canvas and
-// off the element's own text.
+// The selected element's bar (#1177, the UX/UI review's F5): wherever an element is, on the Café's
+// home page and on a page of columns (#3090), at Desktop and Mobile widths and at any scroll, its
+// bar stays inside the canvas, where it was placed and off the element's own text.
 
 // The folder the Café is saved in.
 let dir: string;
 let page: Page;
 
-// The fixture's app starts with no site, at Get started (test.ts).
-test.use({ launch: { site: false } });
-
-// The fixture's window, the Café made in it from its template.
-test.beforeEach(async ({ app, page: window, folder }) => {
-  // The fixture's folder (test.ts), removed once the app has closed (#2342).
-  dir = folder;
-  page = window;
-  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
-    timeout: APP_START_TIMEOUT_MS,
-  });
-  await stubFileDialogs(app, join(dir, "Café.wforge"));
-  await createFromTemplate(page, TEMPLATES[0]);
-  await waitForCanvas(page);
-  await expect(canvas().locator("h1")).toHaveText(TEMPLATES[0].heading);
-});
+/** The picture of the page of columns. */
+const PICTURE = "dish" as MediaId;
 
 const canvas = () => page.frameLocator(CANVAS_FRAME);
 
@@ -161,8 +149,10 @@ const barProblem = () =>
         const page = doc.documentElement;
         const scale = barBox.height / (barElement?.offsetHeight || barBox.height);
         const gap = 4 * scale;
-        const width = barBox.width;
-        const tall = barBox.height;
+        // The box the rule places holds the bar, and is taller than one of few buttons (the Footer's).
+        const placed = barElement?.parentElement?.getBoundingClientRect() ?? barBox;
+        const width = placed.width;
+        const tall = placed.height;
         const across = (x: number) => Math.max(0, Math.min(x, page.clientWidth - width));
         const tops = [
           element.top - gap - tall,
@@ -181,6 +171,13 @@ const barProblem = () =>
           )
           .filter((place) => place.top >= 0 && place.top + tall <= page.clientHeight)
           .map((place) => ({ ...place, right: place.left + width, bottom: place.top + tall }));
+        // At one of them, and not only somewhere in view: a bar Puck had moved after it was placed
+        // stayed 56 px too low (#3090).
+        const meant = places.some(
+          (place) =>
+            Math.abs(place.left - placed.left) <= 1.5 && Math.abs(place.top - placed.top) <= 1.5,
+        );
+        if (places.length > 0 && !meant) return `not at a place it may take: ${where_}`;
         // A place counts as clear only with half a pixel to spare, the bar's own as covering only
         // by more than that: rounding never makes a problem.
         const clear = places.map((place) => textUnder(place, -0.5));
@@ -214,75 +211,178 @@ async function layers() {
   return rows;
 }
 
-test("leaves the bar of an element scrolled out of view with it", async () => {
+/** Checks every element's bar at `device`'s width, at each of the four scrolls. */
+async function checkEveryBar(device: "Desktop" | "Mobile") {
+  // Every element on the page, at four scrolls each.
+  test.setTimeout(600_000);
+  await page.getByRole("toolbar", { name: "Canvas" }).getByRole("radio", { name: device }).click();
   const rows = await layers();
-  // The Header, then the page scrolled down to the Footer.
-  await rows.first().click();
-  await canvas()
-    .locator("body")
-    .evaluate((body) => body.ownerDocument.defaultView?.scrollTo(0, body.scrollHeight));
-  await expect
-    .poll(() =>
-      canvas()
-        .locator(`${SELECTED_COMPONENT} ${ACTION_BAR}`)
-        .evaluate((element) => element.getBoundingClientRect().bottom),
-    )
-    .toBeLessThanOrEqual(0);
-  await expect.poll(barProblem).toBe("");
-});
 
-test("acts on the element from its bar where it has moved", async () => {
-  const rows = await layers();
-  // After its animated mark's words: a template's site starts on Subtle (5.47), and Layers marks the
-  // sections that follow it (5.46).
-  const heroes = rows.filter({ hasText: /^(?:Animated )?Hero/ });
-  await expect(heroes).toHaveCount(1);
-  await heroes.first().click();
-  await scrollSelected("top above the view");
-  // Moved from where Puck puts it, below the Hero.
-  const moved = canvas().locator(SELECTED_COMPONENT).locator(ACTION_BAR).locator("xpath=..");
-  await expect(moved).toHaveAttribute("style", /translate/);
-  await expect.poll(barProblem).toBe("");
-
-  // Once the bar has settled where it was moved to (#1462).
-  const where = await clickSettled(
-    canvas().locator(SELECTED_COMPONENT).getByRole("button", { name: "Duplicate" }),
-    "Duplicate",
-  );
-  await expect(heroes, where).toHaveCount(2);
-});
-
-for (const device of ["Desktop", "Mobile"] as const) {
-  test(`keeps the selected element's bar off its text, at ${device}`, async () => {
-    // Every element on the page (17), at four scrolls each.
-    test.setTimeout(600_000);
-    await page
-      .getByRole("toolbar", { name: "Canvas" })
-      .getByRole("radio", { name: device })
-      .click();
-    const rows = await layers();
-
-    const problems: string[] = [];
-    for (let row = 0; row < (await rows.count()); row += 1) {
-      const item = rows.nth(row);
-      const name = `${row}: ${(await item.textContent())?.trim()}`;
-      // Selected from Layers, which shows it (#1176), then scrolled each way in turn.
-      await item.click();
-      await expect(item).toHaveAttribute("aria-selected", "true");
-      for (const where of SCROLLS) {
-        await scrollSelected(where);
-        // Checked again for a moment: in a window behind others, the scroll's event and Puck's
-        // measuring come late.
-        let problem = "";
-        await expect
-          .poll(async () => {
-            problem = await barProblem();
-            return problem;
-          })
-          .toBe("")
-          .catch(() => problems.push(`${name}, ${where}: ${problem}`));
-      }
+  const problems: string[] = [];
+  for (let row = 0; row < (await rows.count()); row += 1) {
+    const item = rows.nth(row);
+    const name = `${row}: ${(await item.textContent())?.trim()}`;
+    // Selected from Layers, which shows it (#1176), then scrolled each way in turn.
+    await item.click();
+    await expect(item).toHaveAttribute("aria-selected", "true");
+    for (const where of SCROLLS) {
+      await scrollSelected(where);
+      // Checked again for a moment: in a window behind others, the scroll's event and Puck's
+      // measuring come late.
+      let problem = "";
+      await expect
+        .poll(async () => {
+          problem = await barProblem();
+          return problem;
+        })
+        .toBe("")
+        .catch(() => problems.push(`${name}, ${where}: ${problem}`));
     }
-    expect(problems).toEqual([]);
-  });
+  }
+  expect(problems).toEqual([]);
 }
+
+test.describe("on the Café's home page", () => {
+  // The fixture's app starts with no site, at Get started (test.ts).
+  test.use({ launch: { site: false } });
+
+  // The fixture's window, the Café made in it from its template.
+  test.beforeEach(async ({ app, page: window, folder }) => {
+    // The fixture's folder (test.ts), removed once the app has closed (#2342).
+    dir = folder;
+    page = window;
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+      timeout: APP_START_TIMEOUT_MS,
+    });
+    await stubFileDialogs(app, join(dir, "Café.wforge"));
+    await createFromTemplate(page, TEMPLATES[0]);
+    await waitForCanvas(page);
+    await expect(canvas().locator("h1")).toHaveText(TEMPLATES[0].heading);
+  });
+
+  test("leaves the bar of an element scrolled out of view with it", async () => {
+    const rows = await layers();
+    // The Header, then the page scrolled down to the Footer.
+    await rows.first().click();
+    await canvas()
+      .locator("body")
+      .evaluate((body) => body.ownerDocument.defaultView?.scrollTo(0, body.scrollHeight));
+    await expect
+      .poll(() =>
+        canvas()
+          .locator(`${SELECTED_COMPONENT} ${ACTION_BAR}`)
+          .evaluate((element) => element.getBoundingClientRect().bottom),
+      )
+      .toBeLessThanOrEqual(0);
+    await expect.poll(barProblem).toBe("");
+  });
+
+  test("acts on the element from its bar where it has moved", async () => {
+    const rows = await layers();
+    // After its animated mark's words: a template's site starts on Subtle (5.47), and Layers marks the
+    // sections that follow it (5.46).
+    const heroes = rows.filter({ hasText: /^(?:Animated )?Hero/ });
+    await expect(heroes).toHaveCount(1);
+    await heroes.first().click();
+    await scrollSelected("top above the view");
+    // Moved from where Puck puts it, below the Hero.
+    const moved = canvas().locator(SELECTED_COMPONENT).locator(ACTION_BAR).locator("xpath=..");
+    await expect(moved).toHaveAttribute("style", /translate/);
+    await expect.poll(barProblem).toBe("");
+
+    // Once the bar has settled where it was moved to (#1462).
+    const where = await clickSettled(
+      canvas().locator(SELECTED_COMPONENT).getByRole("button", { name: "Duplicate" }),
+      "Duplicate",
+    );
+    await expect(heroes, where).toHaveCount(2);
+  });
+
+  for (const device of ["Desktop", "Mobile"] as const) {
+    test(`keeps the selected element's bar off its text, at ${device}`, () =>
+      checkEveryBar(device));
+  }
+});
+
+/** One of three columns: a picture, a short Heading under it and a Text under that. */
+const column = (name: string, text: string): NodeDoc => ({
+  type: "Column",
+  props: {
+    id: `column-${name}`,
+    content: [
+      { type: "Image", props: { id: `image-${name}`, image: { mediaId: PICTURE }, width: "full" } },
+      { type: "Heading", props: { id: `heading-${name}`, text: name, size: "small" } },
+      { type: "Text", props: { id: `text-${name}`, text: `<p>${text}</p>` } },
+    ],
+  },
+});
+
+// A Heading between a picture and a text (#3090): at the view's top, only the bottom edge is clear.
+test.describe("on a page of pictures, Headings and texts in columns", () => {
+  test.use({
+    siteFile: {
+      build: (site, store) => {
+        const size = { width: 800, height: 450 };
+        const { hash } = store.putAsset({
+          mediaId: PICTURE,
+          data: blackPng(size.width, size.height),
+          mime: "image/png",
+          originalName: "Dish.png",
+          ...size,
+        });
+        site.media = {
+          [PICTURE]: {
+            id: PICTURE,
+            hash,
+            name: "dish",
+            fileName: "Dish.png",
+            kind: "image",
+            mimeType: "image/png",
+            alt: "A dish",
+            ...size,
+          },
+        };
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("no home page");
+        home.doc.content = [
+          {
+            type: "Section",
+            props: {
+              id: "dishes",
+              contentWidth: "wide",
+              content: [
+                {
+                  type: "Columns",
+                  props: {
+                    id: "columns",
+                    columns: [
+                      column("Eggs", "Poached, fried or scrambled."),
+                      column("Soup", "Ask what's in the pot today."),
+                      column("Cake", "Sharp, sweet and sticky on top."),
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+          // Enough below to scroll each Heading to the view's top.
+          {
+            type: "TextSection",
+            props: { id: "more", title: "More", text: "<p>More to read.</p>".repeat(40) },
+          },
+        ];
+      },
+    },
+  });
+
+  test.beforeEach(async ({ page: window }) => {
+    page = window;
+    await waitForCanvas(page);
+    await expect(canvas().getByRole("heading", { name: "Eggs" })).toBeVisible();
+  });
+
+  for (const device of ["Desktop", "Mobile"] as const) {
+    test(`keeps the selected element's bar off its text, at ${device}`, () =>
+      checkEveryBar(device));
+  }
+});
