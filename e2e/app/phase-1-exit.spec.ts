@@ -242,9 +242,7 @@ test("a five-page site built from blank comes back as it was, page by page", asy
     .fill("hello@rosas.example");
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(settings).toHaveCount(0);
-  await expect(saveStatus(page)).toHaveText("Saved", {
-    timeout: 10_000,
-  });
+  await expect(saveStatus(page)).toHaveText("Saved");
   const done = built(await readSite(page));
   expect(Object.keys(done.pages as object)).toHaveLength(
     Object.keys(blank.pages as object).length + 2,

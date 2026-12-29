@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, componentSelector } from "@webforge/engine/puck-dom";
 import { cutOffIn } from "@webforge/test-utils/cut-off";
-import { OPEN_WAIT, timeForRun } from "./budget.js";
+import { OPEN_WAIT, TRY_WAIT, timeForRun } from "./budget.js";
 import { clickOnCanvas, settledFit } from "./canvas-click.js";
 import { editor } from "./editor.js";
 import { narrowestColumn, openBothColumns, sizeWindow } from "./fits.js";
@@ -202,9 +202,9 @@ test("Select similar selects every element of the kind on the page, from the men
   // it was gone before the click): open it again until Select similar takes the click.
   await expect(async () => {
     await page.keyboard.press("Escape");
-    await clickOnCanvas(canvas().locator("h1").last(), { button: "right", timeout: 2_000 });
-    await menu().getByRole("menuitem", { name: "Select Similar" }).click({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+    await clickOnCanvas(canvas().locator("h1").last(), { button: "right", timeout: TRY_WAIT });
+    await menu().getByRole("menuitem", { name: "Select Similar" }).click({ timeout: TRY_WAIT });
+  }).toPass({ timeout: OPEN_WAIT });
 
   await expect(page.getByRole("status").filter({ hasText: "2 elements selected" })).toBeVisible();
   await expect(tree().getByRole("treeitem", { selected: true })).toHaveCount(2);
@@ -545,7 +545,7 @@ test("opens the keyboard's menu inside the window for an element whose foot is b
     return drawn === null ? 0 : drawn.y + drawn.height;
   };
   await expect
-    .poll(foot, { timeout: timeForRun(10_000) })
+    .poll(foot, { timeout: timeForRun(OPEN_WAIT) })
     .toBeGreaterThan(600)
     .catch(async (error: unknown) => {
       // What the canvas showed instead, for #1800: its zoom, its frame and the Section's box.

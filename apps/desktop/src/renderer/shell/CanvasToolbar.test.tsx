@@ -857,7 +857,7 @@ describe("the page picker's width (#1769)", () => {
     expect(select.style.minWidth).toBe("196px");
     expect(select.className).toContain("text-ellipsis");
     await userEvent.hover(select);
-    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(title);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(title);
   });
 
   it("measures the page it shows when the one asked for isn't listed: the first (#2150)", async () => {
@@ -869,7 +869,7 @@ describe("the page picker's width (#1769)", () => {
     // The first page's title, measured and cut as the select shows it, with its tooltip.
     expect(select.style.minWidth).toBe("196px");
     await userEvent.hover(select);
-    expect((await screen.findByRole("tooltip", {}, { timeout: 2000 })).textContent).toBe(title);
+    expect((await screen.findByRole("tooltip")).textContent).toBe(title);
   });
 
   it("draws an empty picker with no tooltip while the site has no pages (#2150)", async () => {

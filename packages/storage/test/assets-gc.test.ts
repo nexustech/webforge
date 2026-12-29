@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -132,45 +132,49 @@ describe("garbage collection (blob-reach's collectGarbage, run by SiteFileWriter
   // computer and on CI's Linux and macOS runners, but about 15–28 s on its Windows runners, whose
   // disks are slow and uneven, and past the 30 s default on a busy one. Three times the slowest
   // seen still catches a collector that has become many times slower.
-  it("never removes a blob the working copy or a version refers to", () => {
-    fc.assert(
-      fc.property(
-        fc.array(fc.uint8Array({ minLength: 1, maxLength: 4 }), { minLength: 1, maxLength: 8 }),
-        fc.array(fc.array(fc.nat(), { maxLength: 4 }), { maxLength: 4 }),
-        fc.array(fc.nat(), { maxLength: 4 }),
-        (files, versions, current) => {
-          const { store, path } = newStore();
-          const hashes = files.map(
-            (data, index) =>
-              store.putAsset({
-                mediaId: `m${index}`,
-                data,
-                mime: "image/png",
-                originalName: "x.png",
-              }).hash,
-          );
-          const pick = (indexes: readonly number[]) =>
-            indexes.map((index) => hashes[index % hashes.length] ?? "");
-          const referenced = new Set(pick(current));
-          for (const version of versions) {
-            store.commit([mediaDocument(pick(version))]);
-            store.saveVersion("auto", "daily");
-            for (const hash of pick(version)) referenced.add(hash);
-          }
-          store.commit([mediaDocument(pick(current))]);
+  it(
+    "never removes a blob the working copy or a version refers to",
+    () => {
+      fc.assert(
+        fc.property(
+          fc.array(fc.uint8Array({ minLength: 1, maxLength: 4 }), { minLength: 1, maxLength: 8 }),
+          fc.array(fc.array(fc.nat(), { maxLength: 4 }), { maxLength: 4 }),
+          fc.array(fc.nat(), { maxLength: 4 }),
+          (files, versions, current) => {
+            const { store, path } = newStore();
+            const hashes = files.map(
+              (data, index) =>
+                store.putAsset({
+                  mediaId: `m${index}`,
+                  data,
+                  mime: "image/png",
+                  originalName: "x.png",
+                }).hash,
+            );
+            const pick = (indexes: readonly number[]) =>
+              indexes.map((index) => hashes[index % hashes.length] ?? "");
+            const referenced = new Set(pick(current));
+            for (const version of versions) {
+              store.commit([mediaDocument(pick(version))]);
+              store.saveVersion("auto", "daily");
+              for (const hash of pick(version)) referenced.add(hash);
+            }
+            store.commit([mediaDocument(pick(current))]);
 
-          collectGarbageAt(path);
+            collectGarbageAt(path);
 
-          for (const hash of new Set(hashes)) {
-            expect(store.readBlob(hash) !== undefined).toBe(referenced.has(hash));
-          }
-          expect(store.listAssets().every((asset) => referenced.has(asset.hash))).toBe(true);
-          store.close();
-        },
-      ),
-      { numRuns: 25 },
-    );
-  }, 90_000);
+            for (const hash of new Set(hashes)) {
+              expect(store.readBlob(hash) !== undefined).toBe(referenced.has(hash));
+            }
+            expect(store.listAssets().every((asset) => referenced.has(asset.hash))).toBe(true);
+            store.close();
+          },
+        ),
+        { numRuns: 25 },
+      );
+    },
+    scaledTestTimeout(90_000),
+  );
 
   it("keeps a blob a document names in any spelling: escaped, or as a key", () => {
     const { store, path } = newStore();

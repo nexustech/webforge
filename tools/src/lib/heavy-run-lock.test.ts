@@ -2,7 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { shortLimit, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import {
   type Claimant,
@@ -95,6 +95,9 @@ const answer = (holder: Holder, checking: boolean) =>
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 9, minute));
 
+/** Why three checks below keep the time they had. */
+const AT_ONCE = "it says at once; what to compare it with instead is #2626's to settle";
+
 describe("claim, across processes", () => {
   it("lets exactly one of two claimers at the same moment hold the machine", async () => {
     const port = await freePort();
@@ -116,9 +119,7 @@ describe("claim, across processes", () => {
     });
   });
 
-  it("lets exactly one of two claimers over two ports at the same moment run, and the other names it", {
-    timeout: 30_000,
-  }, async () => {
+  it("lets exactly one of two claimers over two ports at the same moment run, and the other names it", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     const goAt = Date.now() + 1_500;
     // Each starts on a different port, as a passing stranger could send them.
@@ -126,7 +127,7 @@ describe("claim, across processes", () => {
     const other = waiter([second, first], "e2e", { goAt });
     const running = () =>
       [one, other].filter((each) => each.lines.some((l) => l.kind === "claimed"));
-    await expect.poll(() => running().length, { timeout: 20_000 }).toBe(1);
+    await expect.poll(() => running().length, { timeout: 30_000 }).toBe(1);
     const [winner] = running();
     if (winner === undefined) throw new Error("no winner");
     const loser = winner === one ? other : one;
@@ -134,9 +135,7 @@ describe("claim, across processes", () => {
     expect(holder).toMatchObject({ pid: winner.child.pid });
     // The other waits, naming the one that runs.
     await expect
-      .poll(() => loser.lines.filter((line) => line.kind === "waiting").at(-1)?.holder, {
-        timeout: 5_000,
-      })
+      .poll(() => loser.lines.filter((line) => line.kind === "waiting").at(-1)?.holder, {})
       .toEqual(holder);
     await new Promise((done) => setTimeout(done, 500));
     expect(running()).toEqual([winner]);
@@ -160,7 +159,7 @@ describe("claim, across processes", () => {
     const result = await claim(claimant("check:quick"), [port]);
     if (result.kind === "claimed") locks.push(result.lock);
     expect(result.kind).toBe("claimed");
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(Date.now() - started).toBeLessThan(shortLimit(1_000, AT_ONCE));
   });
 });
 
@@ -207,7 +206,7 @@ describe("holderOf", () => {
       kind: "unknown",
       why: "it didn't answer in time",
     });
-    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(Date.now() - started).toBeLessThan(shortLimit(2_000, AT_ONCE));
   });
 
   it("calls a server that closes without a word unknown, never a stranger", async () => {
@@ -287,7 +286,7 @@ describe("claim and waitAndClaim, in this process", () => {
       pollMs: 20,
       remindMs: 150,
     });
-    await expect.poll(() => told.length, { timeout: 5_000 }).toBeGreaterThanOrEqual(2);
+    await expect.poll(() => told.length).toBeGreaterThanOrEqual(2);
     expect(told[0]).toEqual({ kind: "held", holder: holding.holder });
     await holding.release();
     const lock = await waiting;
@@ -312,7 +311,7 @@ describe("claim and waitAndClaim, in this process", () => {
       pollMs: 20,
       answerMs: 100,
     });
-    await expect.poll(() => told.length, { timeout: 5_000 }).toBe(1);
+    await expect.poll(() => told.length).toBe(1);
     expect(told[0]).toEqual({ kind: "unanswered", port });
     silent.close();
     const lock = await waiting;
@@ -400,7 +399,7 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     await server(second, undefined);
     const claiming = claim(claimant("check"), [first, second], { answerMs: 1_000 });
     await expect
-      .poll(() => holderOf(first), { timeout: 5_000 })
+      .poll(() => holderOf(first))
       .toMatchObject({ kind: "held", holder: { run: "check" }, checking: true });
     expect(await claiming).toEqual({
       kind: "unknown",
@@ -466,9 +465,7 @@ describe("claim, holderOfAny and waitAndClaim, over several ports", () => {
     }
   });
 
-  it("lets one of two claimers started together run at a time, then the other, round after round", {
-    timeout: 60_000,
-  }, async () => {
+  it("lets one of two claimers started together run at a time, then the other, round after round", async () => {
     let holding = 0;
     let most = 0;
     for (let round = 0; round < 30; round++) {
@@ -561,8 +558,6 @@ describe("a port that accepts connections but never answers", () => {
   const other: HeavyRun = { run: "e2e", worktree: "/home/sam/stream-a", started: undefined };
   // Longer than a claim's three tries at a silent port (about half a second here).
   const GRACE = 1_500;
-  // Each wait below runs past the grace, claim by claim, so its time grows with the machine's load.
-  const LONG = { timeout: scaledTestTimeout(30_000) };
 
   /**
    * What a wait tells, each with how long after `started` (#2620). Whether "it hasn't answered"
@@ -583,7 +578,7 @@ describe("a port that accepts connections but never answers", () => {
     expect(UNKNOWN_PORT_GRACE_MS).toBe(60_000);
   });
 
-  it("is skipped once it has been silent past the grace and the scan is clear", LONG, async () => {
+  it("is skipped once it has been silent past the grace and the scan is clear", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     const told = notices();
@@ -602,7 +597,7 @@ describe("a port that accepts connections but never answers", () => {
     expect(told.past()[0]?.after).toBeGreaterThanOrEqual(GRACE);
   });
 
-  it("is skipped past the grace with no scan, as nothing shows a run", LONG, async () => {
+  it("is skipped past the grace with no scan, as nothing shows a run", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     const lock = await waitAndClaim(claimant("check"), {
@@ -617,7 +612,7 @@ describe("a port that accepts connections but never answers", () => {
     expect(lock.port).toBe(second);
   });
 
-  it("is waited on, past the grace too, while the scan finds a heavy run", LONG, async () => {
+  it("is waited on, past the grace too, while the scan finds a heavy run", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(first, undefined);
     let busy = true;
@@ -646,7 +641,7 @@ describe("a port that accepts connections but never answers", () => {
     // tries take longer than the half second they take here (#2620).
     // Waited on, not skipped: a timeout says what it was told instead (anti-pattern 20).
     await expect
-      .poll(() => told.past().map((each) => each.waiting), { timeout: 20_000 })
+      .poll(() => told.past().map((each) => each.waiting), { timeout: 30_000 })
       .toEqual([{ kind: "running", runs: [other] }]);
     // And only once the grace was past.
     expect(told.past()[0]?.after).toBeGreaterThanOrEqual(GRACE);
@@ -656,7 +651,7 @@ describe("a port that accepts connections but never answers", () => {
     expect(told.last()).toEqual({ kind: "skipping", port: first });
   });
 
-  it("makes a claimer that holds another port let go only within the grace", LONG, async () => {
+  it("makes a claimer that holds another port let go only within the grace", async () => {
     const [first = 0, second = 0] = await freePorts(2);
     await server(second, undefined);
     // Within the grace, a claim that gets the first port lets go of it.
@@ -699,7 +694,7 @@ describe("a port that accepts connections but never answers", () => {
     ]);
   });
 
-  it("stops the claim when it's the only port: every port is unusable", LONG, async () => {
+  it("stops the claim when it's the only port: every port is unusable", async () => {
     const port = await freePort();
     await server(port, undefined);
     const waiting = waitAndClaim(claimant("check"), {
@@ -762,22 +757,19 @@ describe("waiting on the process scan", () => {
       scanPollMs: 100,
       scan: async () => (busy ? [other] : []),
     });
-    await expect.poll(() => told.length, { timeout: 5_000 }).toBe(1);
+    await expect.poll(() => told.length).toBe(1);
     expect(told[0]).toEqual({ kind: "running", runs: [other] });
     // It holds the port only while it scans: a claim in between gets it.
     let mine: Lock | undefined;
     await expect
-      .poll(
-        async () => {
-          const result = await claim(claimant("e2e"), [port]);
-          if (result.kind === "claimed") mine = result.lock;
-          return result.kind;
-        },
-        { timeout: 5_000 },
-      )
+      .poll(async () => {
+        const result = await claim(claimant("e2e"), [port]);
+        if (result.kind === "claimed") mine = result.lock;
+        return result.kind;
+      })
       .toBe("claimed");
     if (mine === undefined) throw new Error("not claimed");
-    await expect.poll(() => told.length, { timeout: 5_000 }).toBe(2);
+    await expect.poll(() => told.length).toBe(2);
     expect(told[1]).toEqual({ kind: "held", holder: mine.holder });
     busy = false;
     await mine.release();
@@ -850,7 +842,7 @@ describe("runClaimed", () => {
       log: (line) => lines.push(line),
       pollMs: 20,
     });
-    await expect.poll(() => lines.length, { timeout: 5_000 }).toBe(1);
+    await expect.poll(() => lines.length).toBe(1);
     expect(lines[0]).toBe(waitingLine({ kind: "held", holder: holding.holder }));
     await holding.release();
     expect(await running).toBe(0);
@@ -875,7 +867,7 @@ describe("runClaimed", () => {
       }),
     ).rejects.toThrow(/can't pass through cmd\.exe/);
     expect(lines).toEqual([]);
-    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(Date.now() - started).toBeLessThan(shortLimit(1_000, AT_ONCE));
   });
 
   it.each([
@@ -1084,47 +1076,44 @@ describe("worktreeState (#2722)", () => {
   });
 
   // Most of its time is 640 files written and removed, the work a loaded machine slows most.
-  const NESTED = { timeout: scaledTestTimeout(30_000) };
-  it(
-    "never matches itself with an untracked nested repository, which git can't hash",
-    NESTED,
-    async ({ signal }) => {
-      // Its own folder, removed with more retries than a test's: a run that timed out leaves a
-      // git child holding it for a moment, and the timeout must fail as itself, not as EPERM
-      // (#2775).
-      const cwd = mkdtempSync(join(tmpdir(), "webforge-worktree-state-"));
-      onTestFinished(() => {
-        rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-      });
-      git(cwd, "init", "-q");
-      // Sorted first, it fails git at once, with more names than a pipe holds still to write
-      // (#2726): 640 of 120 characters, a third of the files 1,500 short names took (#2775).
-      git(cwd, "init", "-q", "a-nested");
-      for (let index = 0; index < 640 && !signal.aborted; index++) {
-        writeFileSync(join(cwd, `z-${String(index).padStart(4, "0")}-${"x".repeat(110)}.ts`), "");
-      }
-      signal.throwIfAborted();
-      // What worktreeState writes to git's stdin: the untracked names, a line each.
-      const names = spawnSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], {
-        cwd,
-        encoding: "utf8",
-      })
-        .stdout.split("\0")
-        .filter(Boolean);
-      expect(
-        Buffer.byteLength(names.join("\n")),
-        "no more than a pipe holds: git reads every name, and git's stdin never fails",
-      ).toBeGreaterThan(PIPE_BYTES);
-      expect(
-        Math.max(...names.map((name) => join(cwd, name).length)),
-        "a path past Windows' 260 characters, which git there fails on before the nested repository",
-      ).toBeLessThan(WINDOWS_MAX_PATH);
+  it("never matches itself with an untracked nested repository, which git can't hash", async ({
+    signal,
+  }) => {
+    // Its own folder, removed with more retries than a test's: a run that timed out leaves a
+    // git child holding it for a moment, and the timeout must fail as itself, not as EPERM
+    // (#2775).
+    const cwd = mkdtempSync(join(tmpdir(), "webforge-worktree-state-"));
+    onTestFinished(() => {
+      rmSync(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    });
+    git(cwd, "init", "-q");
+    // Sorted first, it fails git at once, with more names than a pipe holds still to write
+    // (#2726): 640 of 120 characters, a third of the files 1,500 short names took (#2775).
+    git(cwd, "init", "-q", "a-nested");
+    for (let index = 0; index < 640 && !signal.aborted; index++) {
+      writeFileSync(join(cwd, `z-${String(index).padStart(4, "0")}-${"x".repeat(110)}.ts`), "");
+    }
+    signal.throwIfAborted();
+    // What worktreeState writes to git's stdin: the untracked names, a line each.
+    const names = spawnSync("git", ["ls-files", "--others", "--exclude-standard", "-z"], {
+      cwd,
+      encoding: "utf8",
+    })
+      .stdout.split("\0")
+      .filter(Boolean);
+    expect(
+      Buffer.byteLength(names.join("\n")),
+      "no more than a pipe holds: git reads every name, and git's stdin never fails",
+    ).toBeGreaterThan(PIPE_BYTES);
+    expect(
+      Math.max(...names.map((name) => join(cwd, name).length)),
+      "a path past Windows' 260 characters, which git there fails on before the nested repository",
+    ).toBeLessThan(WINDOWS_MAX_PATH);
 
-      const first = await worktreeState(cwd);
-      expect(first).toMatch(/^unread /);
-      expect(await worktreeState(cwd)).not.toBe(first);
-    },
-  );
+    const first = await worktreeState(cwd);
+    expect(first).toMatch(/^unread /);
+    expect(await worktreeState(cwd)).not.toBe(first);
+  });
 });
 
 describe("the settings", () => {

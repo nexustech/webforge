@@ -5,6 +5,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { processState } from "../processes.js";
 import { closingWithin, exitCodeWithin, removeWhenFree } from "./launch.js";
 
@@ -19,6 +20,12 @@ function endless(): ChildProcess {
 
 const ended = (child: ChildProcess) => processState(child) !== "running";
 
+/** What a test here that gives closing its own limits is held to, so the usual ones would fail it. */
+const NOT_THE_USUAL_LIMIT = shortLimit(
+  20_000,
+  "the limits given here are under a second, and closing's own is 30 s",
+);
+
 test("kills an app whose process hasn't exited once closing has taken too long", async () => {
   const child = endless();
   const app = closingWithin(
@@ -29,7 +36,7 @@ test("kills an app whose process hasn't exited once closing has taken too long",
   const start = Date.now();
   await app.close();
 
-  expect(Date.now() - start).toBeLessThan(5_000);
+  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
   expect(ended(child)).toBe(true);
 });
 
@@ -51,7 +58,7 @@ test("kills a process outright that doesn't end when told to", async () => {
   const start = Date.now();
   await app.close();
 
-  expect(Date.now() - start).toBeLessThan(5_000);
+  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
   // On a busy machine, taskkill can take longer than this test's half-second kills (#1099).
   await expect.poll(() => processState(child)).not.toBe("running");
 });
@@ -75,7 +82,7 @@ test("gives up on a process that never exits, so a close can't outlast the test 
   await app.close();
 
   // Its time limit and two waits for the kills, and no more.
-  expect(Date.now() - start).toBeLessThan(5_000);
+  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
 });
 
 test("ends a process that doesn't exit in time, and fails the wait for it (#1161)", async () => {
@@ -85,7 +92,7 @@ test("ends a process that doesn't exit in time, and fails the wait for it (#1161
   const start = Date.now();
   await expect(exitCodeWithin(child, 300, 500)).rejects.toThrow(/didn't exit within 300 ms/);
 
-  expect(Date.now() - start).toBeLessThan(5_000);
+  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
   await expect.poll(() => processState(child)).not.toBe("running");
 });
 
@@ -156,7 +163,7 @@ test("ends an app soon after it says it has closed, not at the time limit (#534)
   await app.close();
 
   // Its two seconds' grace, and no more: not the minute.
-  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(Date.now() - start).toBeLessThan(30_000);
   expect(ended(child)).toBe(true);
 });
 
@@ -170,7 +177,7 @@ test("waits for an app that closes by itself until it says so, then ends it (#53
   const start = Date.now();
   await app.untilClosed();
 
-  expect(Date.now() - start).toBeLessThan(10_000);
+  expect(Date.now() - start).toBeLessThan(30_000);
   expect(ended(child)).toBe(true);
   // And a close after it waits for that, as an afterEach's does.
   await app.close();

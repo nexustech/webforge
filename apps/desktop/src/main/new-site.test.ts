@@ -70,61 +70,56 @@ const writer = (jobs = createWriterJobs()) => {
 
 describe("makeNewSite (2.14a)", () => {
   // Its eight photos through the storage writer: 0.3–1.8 s on CI's Windows runners, and twice 3–4.2 s,
-  // in 95 runs of 26–28 Oct 2026. One runner stalled for 18.3 s with no more work (#561), past the
-  // 15 s default; the E2E test that makes the same site stalled for 21.5 s that hour.
-  it(
-    "writes a template's site, named and in the chosen theme, its images in Media",
-    async () => {
-      const into = writer();
+  // in 95 runs of 26–28 Oct 2026. One runner stalled for 18.3 s with no more work (#561); the E2E test that makes the same site stalled for 21.5 s that hour.
+  it("writes a template's site, named and in the chosen theme, its images in Media", async () => {
+    const into = writer();
 
-      await makeNewSite(
-        into,
-        sitePath,
-        { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
-        shipped,
-      );
+    await makeNewSite(
+      into,
+      sitePath,
+      { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
+      shipped,
+    );
 
-      const store = made();
-      const site = store.readSite();
-      const [{ template, images, imagesDir }] = templates as [TemplateFolder];
-      expect(site.settings.general.name).toBe("Rosa's Bakery");
-      // No paragraph, as with the assistant off: no style brief (AS-1, 5.54).
-      expect(site.settings.general).not.toHaveProperty("styleBrief");
-      // Every template but Blank starts with Animations on Subtle (MO-2).
-      expect(site.theme).toEqual({ ...themePreset("atelier"), animations: NEW_SITE_ANIMATIONS });
-      expect(site.pageOrder).toHaveLength(template.site.pageOrder.length);
-      expect(site.layout).toEqual(template.site.layout);
-      expect(Object.keys(site.media).toSorted()).toEqual(
-        images.map((image) => image.mediaId).toSorted(),
-      );
-      // Each read through the storage writer, by path, off the main thread (R13b); then the whole
-      // file built by it, the images in the manifest's order, in one transaction (#1852, #2614).
-      expect(into.prepare.mock.calls).toEqual(
-        images.map((image) => [image.file, join(imagesDir, image.file)]),
-      );
-      expect(into.build).toHaveBeenCalledOnce();
-      expect(into.build.mock.calls[0]?.slice(0, 2)).toEqual([sitePath, "Rosa's Bakery"]);
-      expect(
-        into.build.mock.calls[0]?.[3].map((item) => [
-          item.mediaId,
-          item.originalName,
-          item.prepared.hash,
-        ]),
-      ).toEqual(images.map((image) => [image.mediaId, image.file, image.hash]));
-      for (const image of images) {
-        expect(store.readAsset(image.mediaId), image.file).toMatchObject({
-          hash: image.hash,
-          mime: image.mimeType,
-          width: image.width,
-          height: image.height,
-          originalName: image.file,
-        });
-        const bytes = store.readBlob(image.hash)?.data ?? new Uint8Array();
-        expect(createHash("sha256").update(bytes).digest("hex")).toBe(image.hash);
-      }
-    },
-    scaledTestTimeout(30_000),
-  );
+    const store = made();
+    const site = store.readSite();
+    const [{ template, images, imagesDir }] = templates as [TemplateFolder];
+    expect(site.settings.general.name).toBe("Rosa's Bakery");
+    // No paragraph, as with the assistant off: no style brief (AS-1, 5.54).
+    expect(site.settings.general).not.toHaveProperty("styleBrief");
+    // Every template but Blank starts with Animations on Subtle (MO-2).
+    expect(site.theme).toEqual({ ...themePreset("atelier"), animations: NEW_SITE_ANIMATIONS });
+    expect(site.pageOrder).toHaveLength(template.site.pageOrder.length);
+    expect(site.layout).toEqual(template.site.layout);
+    expect(Object.keys(site.media).toSorted()).toEqual(
+      images.map((image) => image.mediaId).toSorted(),
+    );
+    // Each read through the storage writer, by path, off the main thread (R13b); then the whole
+    // file built by it, the images in the manifest's order, in one transaction (#1852, #2614).
+    expect(into.prepare.mock.calls).toEqual(
+      images.map((image) => [image.file, join(imagesDir, image.file)]),
+    );
+    expect(into.build).toHaveBeenCalledOnce();
+    expect(into.build.mock.calls[0]?.slice(0, 2)).toEqual([sitePath, "Rosa's Bakery"]);
+    expect(
+      into.build.mock.calls[0]?.[3].map((item) => [
+        item.mediaId,
+        item.originalName,
+        item.prepared.hash,
+      ]),
+    ).toEqual(images.map((image) => [image.mediaId, image.file, image.hash]));
+    for (const image of images) {
+      expect(store.readAsset(image.mediaId), image.file).toMatchObject({
+        hash: image.hash,
+        mime: image.mimeType,
+        width: image.width,
+        height: image.height,
+        originalName: image.file,
+      });
+      const bytes = store.readBlob(image.hash)?.data ?? new Uint8Array();
+      expect(createHash("sha256").update(bytes).digest("hex")).toBe(image.hash);
+    }
+  });
 
   it("makes the site in the quick start's own colours, on the preset it names (3.11b)", async () => {
     const preset = themePreset("atelier");

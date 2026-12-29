@@ -3,9 +3,6 @@ import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/no-optional-site-wide.grit", import.meta.url));
 
 /**
@@ -147,5 +144,5 @@ const folder = tempDirForFile("optional-site-wide-");
 describe("the Biome plugin against an optional siteWide in the renderer (#2011)", () => {
   it("refuses siteWide made optional, tested for, or created outside the window's own", () => {
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 });

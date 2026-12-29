@@ -61,12 +61,21 @@ Re-running a failed job hides all three, and each makes the next failure harder 
 4. **Waits are generous, so a slow run fails on its budget, never on a wait.**
    - What a timed operation shows is waited for up to `OPEN_WAIT` (30 s).
    - Work the system does in its own time, such as the spell checker, is waited for up to `BACKGROUND_WAIT` (45 s), in tests marked `test.slow()`.
+   - **Every other check waits `OPEN_WAIT` too** (#3099, 29 Dec 2026), set once as `expect.timeout` in the Playwright configs, where it was Playwright's 5 s. A step stalls now and then on a runner that is otherwise as quick as ever. A stories' check waits 15 s: a story opens no window and saves nothing.
    - Closing with nothing to save was timed against the save request's 5 s timeout. Under load, closing can also wait on the store gate (ADR 0013), behind a backup on a busy disk, and took 6–13 s with the request answered at once. The unit tests check that the start screen answers and that the window closes on the answer, so the E2E test no longer times the close.
 5. **Unit test timeouts scale to the run's workers** (`vitest.load.ts`).
-   - They were set for CI's runners, where `pnpm test` runs 2 workers (4 vCPUs, `maxWorkers: "50%"`). A run with more workers gives each test as much more time: `workers / 2`, never less than 1. So CI's timeouts are as they were, and on a 12-thread machine (6 workers) they are three times as long.
-   - **Where it applies:** every workspace, each in its own `vitest.config.ts`, which spreads `SCALED_TIMEOUTS` from `vitest.load.ts`: Vitest's defaults (5 s, hooks 10 s), scaled, and the scale for a test that sets its own. The renderer's and editor-ui's tests take 15 s, scaled, after it; storage's take 30 s.
+   - **A test or a hook has 60 s, and a wait in one 10 s** (`HUNG_MS` and `WAIT_MS`; #3099, 29 Dec 2026). Until then a test had Vitest's 5 s, or 15 s in the app and the editor UI and 30 s in storage. One that takes 0.1 s once took 17 s on CI with nothing wrong in it (#1546): a limit says a test has hung, not how fast it should be.
+   - They're set for CI's runners, where `pnpm test` runs 2 workers (4 vCPUs, `maxWorkers: "50%"`). A run with more workers gives each test as much more time: `workers / 2`, never less than 1. So on a 12-thread machine (6 workers) they are three times as long as on CI.
+   - **Where it applies:** every workspace, each in its own `vitest.config.ts`, which spreads `SCALED_TIMEOUTS` from `vitest.load.ts`: the limits above, scaled, and the scale for a test that sets its own.
    - **Everywhere since #1505 (6 Dec 2026):** until then a package without a config of its own kept Vitest's unscaled 5 s, and model's property test timed out in a loaded `pnpm check`. Vitest won't run an inline project beside directory projects with different `maxWorkers`, so the root config can't set them: each workspace's config does.
    - **A test that sets a longer timeout** scales it with `scaledTestTimeout()`, from `@webforge/test-run`, which `@webforge/test-utils/vitest` re-exports (#2467). It's a package of its own that takes nothing of ours, so that a package below the engine can take it: `@webforge/test-utils` builds on the engine, and themes, model or engine taking it makes a loop turbo refuses (PR 2465). A dependency rule (`test-run-is-a-leaf`) keeps it that way.
+6. **A shorter limit says why** (#3099, 29 Dec 2026; the product owner agreed it, from #3027's investigation of the tests that fail now and then).
+   - `shortLimit(ms, reason)`, from `@webforge/test-run/limits` (which imports nothing, so Playwright's tests take it) or `@webforge/test-utils/vitest`, is the one way to write a limit under 60 s for a test, a group or a hook, 30 s for a wait in the app's and the exported site's tests, or 10 s for one in a unit test. Checks that share a reason share a named wait: `TRY_WAIT`, one try in a loop that tries again, and `LOOK_WAIT`, a look at what shows now (`e2e/app/budget.ts`).
+   - **Good reasons:** the wait must end before something else does (the test's own limit, a notice that closes by itself), nothing happening is an answer and is waited out, or the speed is what's checked.
+   - `tools/src/short-limits.test.ts` holds it: it reads every test's syntax and refuses a short limit without a reason, one it can't work out, and a unit test's own limit that isn't scaled. It can't see a loop written by hand with a deadline, a fixed pause followed by one look, or a small number passed to a helper that has given its reason.
+   - **A check that something happens at once compares with the wait it should have skipped,** not with a small number: a reply cancelled "at once" is one that ends before the 30 s it would otherwise have waited.
+   - **Left out:** `e2e/perf` and `bench`. A budget there is what's measured, not a wait.
+7. **A part of CI's E2E stops after 10 failed tests** (`maxFailures`, #3099): with a minute for each, a badly broken pull request would run out of the part's time with most of its report unwritten.
 
 ## Consequences
 
@@ -106,5 +115,5 @@ Re-running a failed job hides all three, and each makes the next failure harder 
   - On CI the median may take 6 s (`CI_OPEN_MEDIAN_MS`), twice the 3 s target as Linux's and macOS's backstops. Locally it is the local backstop.
   - One stall doesn't move a median. Windows' usual median was 1.36 s, and its slowest 3.85 s, in a job whose every opening was slow (69 jobs, 26–28 Oct 2026).
   - It catches a wait of about 5 s added to every opening. A shorter one still needs code review.
-- **Out of scope:** storage's 30 s and the publish tests' timeouts cover slow disks and servers, not load, and stay as they are.
+- **A hang takes longer to fail** (#3099): a minute for a unit test on CI rather than 5 to 30 s, and 30 s for a wait rather than 5 s. Only a failing test waits that long.
 - **A new check of time picks one of these:** measure the work (best), a CPU budget with a wall-clock backstop, a unit test of the logic a time stood in for, or a generous wait. A bare `expect(Date.now() - started).toBeLessThan(…)` with a target from the spec is what this replaces.

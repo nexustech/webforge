@@ -2,6 +2,7 @@ import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { shortLimit } from "@webforge/test-run/limits";
 import {
   browserProcesses,
   type CloseWithinTools,
@@ -137,7 +138,9 @@ test("ends each recorded process still running as itself when the close doesn't 
     "export-webkit's browser didn't close within 0.05 s (#2329): ended WebKitWebProcess.exe (201); gone, or their ids taken since: Playwright.exe (200), WebKitNetworkProcess.exe (202).",
   ]);
   // The limit and the wait after it, not the close's own time, which never comes.
-  expect(Date.now() - started).toBeLessThan(5_000);
+  expect(Date.now() - started).toBeLessThan(
+    shortLimit(20_000, "its limits here are a fraction of a second, and usually 30 s or more"),
+  );
 });
 
 test("ends nothing and says nothing when the browser closes in time", async () => {

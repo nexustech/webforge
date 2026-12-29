@@ -5,6 +5,7 @@ import { SELECTED_OUTLINE } from "@webforge/engine/puck-dom";
 import type { MediaId, NodeDoc, SiteDoc, StoredComponent } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { heroPhoto } from "@webforge/test-utils";
+import { TRY_WAIT } from "./budget.js";
 import { clickOnCanvas, showDevice } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
 import { editor } from "./editor.js";
@@ -161,7 +162,7 @@ test("keeps what it draws inside its place on the page", async ({ page, relaunch
     await expect(async () => {
       const box = await place.boundingBox();
       expect(box?.height).toBeGreaterThan(20);
-      await expect(part).toHaveCSS("inset", "0px");
+      await expect(part).toHaveCSS("inset", "0px", { timeout: TRY_WAIT });
       await expectInside(part, place);
     }).toPass();
   }

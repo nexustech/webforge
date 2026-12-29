@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import { TRY_WAIT } from "./budget.js";
 import { APP_START_TIMEOUT_MS } from "./launch.js";
 
 // The editor's menus (File, Edit, View, Site, Help): in the title bar on Windows and Linux, in the
@@ -52,9 +53,6 @@ function inMenuBar(
   );
 }
 
-/** How long one try of {@link openTitleBarMenu} waits for each thing it looks for. */
-const TRY_MS = 2_000;
-
 /**
  * Opens the editor's menu `menu` ("File"…) from its title in the title bar, which shows at every
  * width (UR-16). It may take as long as the app may to start, since it can be a test's first wait
@@ -69,8 +67,8 @@ export async function openTitleBarMenu(page: Page, menu: string): Promise<void> 
     .and(page.getByRole("menu", { name: menu, exact: true }));
   await expect(async () => {
     if (await opened.isVisible()) return;
-    await title.click({ timeout: TRY_MS });
-    await expect(opened).toBeVisible({ timeout: TRY_MS });
+    await title.click({ timeout: TRY_WAIT });
+    await expect(opened).toBeVisible({ timeout: TRY_WAIT });
   }).toPass({ timeout: APP_START_TIMEOUT_MS });
 }
 

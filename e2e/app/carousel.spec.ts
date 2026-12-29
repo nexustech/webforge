@@ -121,7 +121,7 @@ test("sets where its dots go and how it changes, each one undo step, and keeps a
     "Opened page",
   ]);
 
-  await expect(saveStatus(page)).toHaveText("Saved", { timeout: 10_000 });
+  await expect(saveStatus(page)).toHaveText("Saved");
   const site = await readSite(page);
   const saved = JSON.stringify(site?.pages[site.homePageId]?.doc.content);
   expect(saved).toContain('"dots":"above"');

@@ -226,78 +226,74 @@ describe("Claude Desktop's extension (ADR 0021)", () => {
     expect(existsSync(join(dir, "ai-apps"))).toBe(false);
   });
 
-  it(
-    "connects Claude to Webforge once installed, with no key, however long after it was added (AIA-19)",
-    async () => {
-      // AI apps as main keeps them, at a time the test moves on.
-      const folder = appsDir();
-      let time = PAIRED_AT;
-      const store = createJsonStore(join(folder, "ai-apps.json"), aiAppsFileSchema, {
-        empty: NO_AI_APPS,
-        onDamaged: "move-aside",
-      });
-      const apps = createAiApps(
-        store,
-        createCredentialStore(join(folder, "credentials.json"), reversingCipher()),
-        () => time,
-      );
-      const pairing = await apps.add("Claude Desktop", "claude");
-      if (pairing.status !== "paired" || pairing.proof === null) throw new Error("not paired");
-      const listener: McpListener = await startMcpListener({
-        // A port the MCP client's fetch reaches: never one it refuses (#1492).
-        port: await usablePort(),
-        appOf: (id) => apps.find(id),
-        unlisted: { id: "unlisted", name: "Unlisted AI app" },
-        proofOf: (id) => apps.proofOf(id),
-        connected: (app) => {
-          void apps.connected(app.id);
-        },
-        notPaired: "Not paired",
-        serverFor: (app) =>
-          createMcpServer({ name: "Webforge", version: "1" }, app, async () => ({
-            status: "done",
-            data: {},
-          })),
-      });
-      // Nothing waits for the write a connection starts, and the apps list has it before the file
-      // does: its folder isn't removed under it (#2767). Runs once the client and listener close.
-      cleanups.push(() => store.idle());
-      cleanups.push(() => listener.close());
+  it("connects Claude to Webforge once installed, with no key, however long after it was added (AIA-19)", async () => {
+    // AI apps as main keeps them, at a time the test moves on.
+    const folder = appsDir();
+    let time = PAIRED_AT;
+    const store = createJsonStore(join(folder, "ai-apps.json"), aiAppsFileSchema, {
+      empty: NO_AI_APPS,
+      onDamaged: "move-aside",
+    });
+    const apps = createAiApps(
+      store,
+      createCredentialStore(join(folder, "credentials.json"), reversingCipher()),
+      () => time,
+    );
+    const pairing = await apps.add("Claude Desktop", "claude");
+    if (pairing.status !== "paired" || pairing.proof === null) throw new Error("not paired");
+    const listener: McpListener = await startMcpListener({
+      // A port the MCP client's fetch reaches: never one it refuses (#1492).
+      port: await usablePort(),
+      appOf: (id) => apps.find(id),
+      unlisted: { id: "unlisted", name: "Unlisted AI app" },
+      proofOf: (id) => apps.proofOf(id),
+      connected: (app) => {
+        void apps.connected(app.id);
+      },
+      notPaired: "Not paired",
+      serverFor: (app) =>
+        createMcpServer({ name: "Webforge", version: "1" }, app, async () => ({
+          status: "done",
+          data: {},
+        })),
+    });
+    // Nothing waits for the write a connection starts, and the apps list has it before the file
+    // does: its folder isn't removed under it (#2767). Runs once the client and listener close.
+    cleanups.push(() => store.idle());
+    cleanups.push(() => listener.close());
 
-      // Installed 6 minutes after it was added: once past the time a key waited (#2651).
-      time += 6 * 60_000;
-      const { extensions: written } = extensions();
-      const { file } = await written.install({
-        appId: pairing.app.id,
-        address: `http://${MCP_HOST}:${listener.port}${MCP_PATH}`,
-        proof: pairing.proof,
-        pairedAt: pairing.app.pairedAt,
-      });
-      const { target, manifest } = unpack(file);
+    // Installed 6 minutes after it was added: once past the time a key waited (#2651).
+    time += 6 * 60_000;
+    const { extensions: written } = extensions();
+    const { file } = await written.install({
+      appId: pairing.app.id,
+      address: `http://${MCP_HOST}:${listener.port}${MCP_PATH}`,
+      proof: pairing.proof,
+      pairedAt: pairing.app.pairedAt,
+    });
+    const { target, manifest } = unpack(file);
 
-      // What Claude Desktop runs: the manifest's command, its variables filled in.
-      const config = commandOf(manifest, target);
-      expect(config.command).toBe("node");
-      expect(config.args).toEqual([`${target}/server/index.mjs`]);
-      const client = new Client({ name: "Claude", version: "1" });
-      await client.connect(
-        new StdioClientTransport({
-          // Claude Desktop's own Node.js; here, the one running the tests.
-          command: process.execPath,
-          args: config.args,
-          env: config.env,
-        }),
-      );
-      cleanups.push(() => client.close());
+    // What Claude Desktop runs: the manifest's command, its variables filled in.
+    const config = commandOf(manifest, target);
+    expect(config.command).toBe("node");
+    expect(config.args).toEqual([`${target}/server/index.mjs`]);
+    const client = new Client({ name: "Claude", version: "1" });
+    await client.connect(
+      new StdioClientTransport({
+        // Claude Desktop's own Node.js; here, the one running the tests.
+        command: process.execPath,
+        args: config.args,
+        env: config.env,
+      }),
+    );
+    cleanups.push(() => client.close());
 
-      expect((await client.listTools()).tools.length).toBeGreaterThan(0);
-      // Named by the challenge its bridge answered, not as an unlisted app.
-      expect(listener.connectedApps()).toEqual([pairing.app.id]);
-      await vi.waitFor(async () =>
-        expect((await apps.list())[0]?.claimedAt).toBe(PAIRED_AT + 6 * 60_000),
-      );
-      // Starting Node takes a few seconds when the run is busy.
-    },
-    scaledTestTimeout(30_000),
-  );
+    expect((await client.listTools()).tools.length).toBeGreaterThan(0);
+    // Named by the challenge its bridge answered, not as an unlisted app.
+    expect(listener.connectedApps()).toEqual([pairing.app.id]);
+    await vi.waitFor(async () =>
+      expect((await apps.list())[0]?.claimedAt).toBe(PAIRED_AT + 6 * 60_000),
+    );
+    // Starting Node takes a few seconds when the run is busy.
+  });
 });

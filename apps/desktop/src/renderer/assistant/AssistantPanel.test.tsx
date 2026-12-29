@@ -407,7 +407,7 @@ describe("a message typed while a reply runs (5.19, OL-4)", () => {
 
     // Held again, and sent by itself once the reply has finished.
     await user.click(screen.getByRole("button", { name: "Send After This Reply" }));
-    await waitFor(() => expect(send).toHaveBeenCalledTimes(2), { timeout: 3000 });
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
     expect(send).toHaveBeenLastCalledWith("site-1", "And on Sundays", expect.anything());
   });
 });

@@ -106,9 +106,7 @@ test.describe(() => {
       .toBeGreaterThan(0);
     await page.getByRole("tab", { name: "Undo History" }).click();
     await expect(editor(page).undoSteps.first()).toHaveText("Pasted Hero");
-    await expect(saveStatus(page)).toHaveText("Saved", {
-      timeout: 10_000,
-    });
+    await expect(saveStatus(page)).toHaveText("Saved");
     const media = await page.evaluate(async () => {
       const read = await (window as unknown as RendererWindow).webforge.project.readSite();
       return (read as { site?: { media: Record<string, { fileName: string }> } }).site?.media;
@@ -199,9 +197,7 @@ test.describe(() => {
 
     await page.getByRole("tab", { name: "Undo History" }).click();
     await expect(editor(page).undoSteps.first()).toHaveText("Pasted image “Pasted image.png”");
-    await expect(saveStatus(page)).toHaveText("Saved", {
-      timeout: 10_000,
-    });
+    await expect(saveStatus(page)).toHaveText("Saved");
     const site = await page.evaluate(async () => {
       const read = await (window as unknown as RendererWindow).webforge.project.readSite();
       return (read as { site?: SiteDoc }).site;
@@ -263,9 +259,7 @@ test.describe(() => {
     await expect(video).toHaveCount(1);
     await page.getByRole("tab", { name: "Undo History" }).click();
     await expect(editor(page).undoSteps.first()).toHaveText("Added Embed video");
-    await expect(saveStatus(page)).toHaveText("Saved", {
-      timeout: 10_000,
-    });
+    await expect(saveStatus(page)).toHaveText("Saved");
     const site = await page.evaluate(async () => {
       const read = await (window as unknown as RendererWindow).webforge.project.readSite();
       return (read as { site?: SiteDoc }).site;

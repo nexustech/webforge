@@ -85,7 +85,7 @@ const upload = async (
   return client.uploadFile("deploy-1", "menu.pdf", data, given.signal, given.movedOn);
 };
 
-describe("a file sent to Netlify (#2850)", { timeout: 30_000 }, () => {
+describe("a file sent to Netlify (#2850)", () => {
   it("arrives whole, with its length, though it takes longer than fetch waits for an answer", async () => {
     // About 5 seconds, against a wait of 2.
     const { apiBase, received, asked } = await serverOf(takes(2_000));

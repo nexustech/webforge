@@ -3,7 +3,7 @@ import { PassThrough } from "node:stream";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { usablePort } from "@webforge/publish/ports";
-import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it } from "vitest";
 import { runBridge } from "./bridge.js";
 import { buildBridge } from "./build.js";
@@ -84,50 +84,46 @@ const initialized = { jsonrpc: "2.0", method: "notifications/initialized" };
 const listTools = (id: number) => ({ jsonrpc: "2.0", id, method: "tools/list" });
 
 describe("the bridge (ADR 0021)", () => {
-  it(
-    "relays a stdio client's MCP to Webforge, with no key, once bundled (AIA-19)",
-    async () => {
-      const server = await serve();
-      const dir = tempDir();
-      const file = join(dir, "index.mjs");
-      await buildBridge(file);
+  it("relays a stdio client's MCP to Webforge, with no key, once bundled (AIA-19)", async () => {
+    const server = await serve();
+    const dir = tempDir();
+    const file = join(dir, "index.mjs");
+    await buildBridge(file);
 
-      const client = new Client({ name: "Claude", version: "1.0.0" });
-      const transport = new StdioClientTransport({
-        command: process.execPath,
-        args: [file],
-        env: {
-          [BRIDGE_ENV.address]: server.address,
-          [BRIDGE_ENV.app]: APP,
-          [BRIDGE_ENV.proof]: PROOF,
-          [BRIDGE_ENV.messages]: JSON.stringify(MESSAGES),
-        },
-        stderr: "pipe",
-      });
-      let stderr = "";
-      transport.stderr?.on("data", (chunk: Buffer) => {
-        stderr += chunk.toString("utf8");
-      });
-      await client.connect(transport);
-      cleanups.push(() => client.close());
+    const client = new Client({ name: "Claude", version: "1.0.0" });
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: [file],
+      env: {
+        [BRIDGE_ENV.address]: server.address,
+        [BRIDGE_ENV.app]: APP,
+        [BRIDGE_ENV.proof]: PROOF,
+        [BRIDGE_ENV.messages]: JSON.stringify(MESSAGES),
+      },
+      stderr: "pipe",
+    });
+    let stderr = "";
+    transport.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString("utf8");
+    });
+    await client.connect(transport);
+    cleanups.push(() => client.close());
 
-      // The server's instructions reach the app as they are: the design guidance (DG-1, 5.49).
-      expect(client.getInstructions()).toBe(TEST_INSTRUCTIONS);
-      expect((await client.listTools()).tools.map(({ name }) => name)).toEqual(["echo"]);
-      const called = await client.callTool({ name: "echo", arguments: { text: "Hello" } });
-      expect(called.content).toEqual([{ type: "text", text: '{"text":"Hello"}' }]);
-      // Every message went after a challenge, and nothing went with a key.
-      const sent = server.seen.filter(({ path }) => path === "/mcp");
-      expect(sent.length).toBeGreaterThanOrEqual(3);
-      const challenges = server.seen.filter(({ path }) => path === "/mcp/proof");
-      expect(challenges).toHaveLength(sent.length);
-      expect(server.seen.every(({ authorization }) => authorization === undefined)).toBe(true);
-      // It logs nothing.
-      expect(stderr).toBe("");
-      // Bundling the bridge and starting Node take a few seconds when the run is busy.
-    },
-    scaledTestTimeout(30_000),
-  );
+    // The server's instructions reach the app as they are: the design guidance (DG-1, 5.49).
+    expect(client.getInstructions()).toBe(TEST_INSTRUCTIONS);
+    expect((await client.listTools()).tools.map(({ name }) => name)).toEqual(["echo"]);
+    const called = await client.callTool({ name: "echo", arguments: { text: "Hello" } });
+    expect(called.content).toEqual([{ type: "text", text: '{"text":"Hello"}' }]);
+    // Every message went after a challenge, and nothing went with a key.
+    const sent = server.seen.filter(({ path }) => path === "/mcp");
+    expect(sent.length).toBeGreaterThanOrEqual(3);
+    const challenges = server.seen.filter(({ path }) => path === "/mcp/proof");
+    expect(challenges).toHaveLength(sent.length);
+    expect(server.seen.every(({ authorization }) => authorization === undefined)).toBe(true);
+    // It logs nothing.
+    expect(stderr).toBe("");
+    // Bundling the bridge and starting Node take a few seconds when the run is busy.
+  });
 
   it("sends no Authorization header, on a challenge or a message (AIA-19)", async () => {
     const server = await serve();

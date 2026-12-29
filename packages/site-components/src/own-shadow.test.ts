@@ -1,3 +1,4 @@
+import { scaledTestTimeout } from "@webforge/test-run";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { renderComponent } from "./component-test-kit.test-helper.js";
@@ -58,50 +59,54 @@ const FILLED: Readonly<Partial<Record<FieldDef["kind"], unknown>>> = {
 };
 
 describe("an element the Appearance styles (#2289)", () => {
-  it("carries no outer shadow of its own under the inner one, for any component's choices", () => {
-    const both: string[] = [];
-    const withInner = new Set<string>();
-    const types = Object.entries(siteLibrary.components).filter(
-      ([, component]) => "lookShadowInner" in component.fields,
-    );
-    for (const [type, component] of types) {
-      // Its defaults, then each choice of each select and toggle field, one at a time.
-      const filled = Object.fromEntries(
-        Object.entries(component.fields).flatMap(([name, field]) =>
-          FILLED[field.kind] === undefined ? [] : [[name, FILLED[field.kind]] as const],
-        ),
+  it(
+    "carries no outer shadow of its own under the inner one, for any component's choices",
+    () => {
+      const both: string[] = [];
+      const withInner = new Set<string>();
+      const types = Object.entries(siteLibrary.components).filter(
+        ([, component]) => "lookShadowInner" in component.fields,
       );
-      const settings: Record<string, unknown>[] = [{}];
-      for (const [name, field] of Object.entries(component.fields)) {
-        if (name.startsWith("look")) continue;
-        const values =
-          field.kind === "select"
-            ? field.options.map((option) => option.value)
-            : field.kind === "toggle"
-              ? [true, false]
-              : [];
-        for (const value of values) settings.push({ [name]: value });
-      }
-      for (const setting of settings) {
-        const html = renderComponent(
-          type,
-          { ...filled, ...setting, lookShadow: "large", lookShadowInner: true },
-          context,
+      for (const [type, component] of types) {
+        // Its defaults, then each choice of each select and toggle field, one at a time.
+        const filled = Object.fromEntries(
+          Object.entries(component.fields).flatMap(([name, field]) =>
+            FILLED[field.kind] === undefined ? [] : [[name, FILLED[field.kind]] as const],
+          ),
         );
-        for (const [, list = ""] of html.matchAll(/class="([^"]*)"/g)) {
-          const classes = list.split(" ");
-          if (!classes.some((name) => INNER_SHADOW.test(name))) continue;
-          withInner.add(type);
-          const own = classes.filter(
-            (name) => OWN_SHADOW.test(name) && !name.includes(APPEARANCE_HOVER),
+        const settings: Record<string, unknown>[] = [{}];
+        for (const [name, field] of Object.entries(component.fields)) {
+          if (name.startsWith("look")) continue;
+          const values =
+            field.kind === "select"
+              ? field.options.map((option) => option.value)
+              : field.kind === "toggle"
+                ? [true, false]
+                : [];
+          for (const value of values) settings.push({ [name]: value });
+        }
+        for (const setting of settings) {
+          const html = renderComponent(
+            type,
+            { ...filled, ...setting, lookShadow: "large", lookShadowInner: true },
+            context,
           );
-          if (own.length > 0) both.push(`${type} ${JSON.stringify(setting)}: ${own.join(" ")}`);
+          for (const [, list = ""] of html.matchAll(/class="([^"]*)"/g)) {
+            const classes = list.split(" ");
+            if (!classes.some((name) => INNER_SHADOW.test(name))) continue;
+            withInner.add(type);
+            const own = classes.filter(
+              (name) => OWN_SHADOW.test(name) && !name.includes(APPEARANCE_HOVER),
+            );
+            if (own.length > 0) both.push(`${type} ${JSON.stringify(setting)}: ${own.join(" ")}`);
+          }
         }
       }
-    }
-    // Every component with the inner shadow drew it on some element, or there was nothing to check.
-    expect(types.length).toBeGreaterThan(0);
-    expect(types.map(([type]) => type).filter((type) => !withInner.has(type))).toEqual([]);
-    expect(both).toEqual([]);
-  }, 120_000);
+      // Every component with the inner shadow drew it on some element, or there was nothing to check.
+      expect(types.length).toBeGreaterThan(0);
+      expect(types.map(([type]) => type).filter((type) => !withInner.has(type))).toEqual([]);
+      expect(both).toEqual([]);
+    },
+    scaledTestTimeout(120_000),
+  );
 });

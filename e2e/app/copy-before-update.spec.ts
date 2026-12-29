@@ -39,7 +39,7 @@ test("keeps a site from an older Webforge as it was at its first change, and sav
   // A change: a section added, which autosave saves.
   await editor(page).left.getByRole("button", { name: "Hero", exact: true }).click();
   const kept = toasts.filter({ hasText: /kept a copy of this site as it was/ });
-  await expect(kept).toBeVisible({ timeout: 15_000 });
+  await expect(kept).toBeVisible();
 
   // Saved out, byte for byte: the site as the older version wrote it.
   const saved = join(folder, "For the older version.wforge");

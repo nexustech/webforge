@@ -12,7 +12,7 @@ import {
 } from "@webforge/model/testing";
 import { ProjectStore, VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
-import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { createWriterJobs, type WriterHandlers, writerHandlers } from "./writer-jobs.js";
@@ -348,7 +348,6 @@ describe("createWriterJobs", () => {
       // Opening it to read would wait for a writer that never comes.
       expect(await jobs.prepare(1, "photo.jpg", { path: pipe })).toEqual({ status: "skipped" });
     },
-    scaledTestTimeout(5_000),
   );
 
   it("does each job of the protocol through its handler, by kind (#1989)", async () => {

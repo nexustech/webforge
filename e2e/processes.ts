@@ -1,5 +1,6 @@
 import { type ChildProcess, execFile } from "node:child_process";
 import type { Browser, Page } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { appendStepSummary, workflowCommand } from "./workflow-commands.js";
 
 /** How `child` stands: "running", or how it ended, as far as Node has seen. */
@@ -38,7 +39,7 @@ export function commandOutput(
       file,
       args,
       {
-        timeout: limitMs,
+        timeout: shortLimit(limitMs, "a caller's own, COMMAND_LIMIT_MS without one"),
         killSignal: "SIGKILL",
         windowsHide: true,
         // The C locale's dates and names, which `ps`' `lstart` is read as.

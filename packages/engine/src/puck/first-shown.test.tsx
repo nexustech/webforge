@@ -20,7 +20,7 @@ const page = (...items: readonly NodeDoc[]): PageDoc => ({
   content: [{ type: "Faq", props: { id: "faq", title: "Questions", openFirst: "first", items } }],
 });
 
-describe("the first item shown on the canvas (#1542)", { timeout: 15_000 }, () => {
+describe("the first item shown on the canvas (#1542)", () => {
   let element: HTMLDivElement;
   let engine: CanvasEngine;
 

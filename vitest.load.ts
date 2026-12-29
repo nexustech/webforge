@@ -12,31 +12,33 @@ export const WORKERS = Math.max(1, Math.floor(availableParallelism() / 2));
 export const TIMEOUT_SCALE = Math.max(1, WORKERS / 2);
 
 /** A timeout set for CI, for this run. */
-export const scaledTimeout = (ms: number): number => Math.round(ms * TIMEOUT_SCALE);
+const scaledTimeout = (ms: number): number => Math.round(ms * TIMEOUT_SCALE);
 
 /**
- * Every project's timeouts (ADR 0014, #1505): Vitest's defaults (5 s a test, 10 s a hook) scaled
- * to the run's workers, and the scale itself for a test that sets its own (`scaledTestTimeout()`
- * reads it). Each `vitest.config.ts` spreads it, so a number changes in one place; a project whose
- * tests need longer sets its own `testTimeout` after it, scaled too.
+ * How long a test or a hook may take before it counts as hung (#3099). It's there to end one that
+ * would never finish, not to say how fast a test should be: one that takes 0.1 s once took 17 s on
+ * CI, with nothing wrong in it (#1546).
  */
-export const SCALED_TIMEOUTS = {
-  testTimeout: scaledTimeout(5_000),
-  hookTimeout: scaledTimeout(10_000),
-  provide: { timeoutScale: TIMEOUT_SCALE },
-};
+const HUNG_MS = 60_000;
 
 /**
  * How long a test waits for what it waits for, by default (ADR 0014 §4, #1052): Testing Library's
  * `waitFor` and `findBy…`, `vi.waitFor` and `expect.poll`, whose own default of one second ran out
  * on a busy machine before React had drawn. A wait ends as soon as what it waits for happens, so a
- * generous one costs nothing; it stays under the tests' 15 s, so a test that never gets there fails
+ * generous one costs nothing; it stays well under `HUNG_MS`, so a test that never gets there fails
  * on its wait, which says what it was waiting for.
  */
 export const WAIT_MS = scaledTimeout(10_000);
 
 /**
- * `WAIT_MS` for a project whose tests keep Vitest's 5 s (`SCALED_TIMEOUTS`), which `WAIT_MS` would
- * outlast (#2700): under it, so a test that never gets there still fails on its wait.
+ * Every project's limits (ADR 0014, #1505, #3099): `HUNG_MS` for a test and a hook, and `WAIT_MS`
+ * for an `expect.poll`, scaled to the run's workers, and the scale itself for a test that sets its
+ * own (`scaledTestTimeout()` reads it). Each `vitest.config.ts` spreads it, so a number changes in
+ * one place. A shorter limit needs a written reason: `shortLimit()`.
  */
-export const SHORT_WAIT_MS = scaledTimeout(4_000);
+export const SCALED_TIMEOUTS = {
+  testTimeout: scaledTimeout(HUNG_MS),
+  hookTimeout: scaledTimeout(HUNG_MS),
+  expect: { poll: { timeout: WAIT_MS } },
+  provide: { timeoutScale: TIMEOUT_SCALE },
+};
