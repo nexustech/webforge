@@ -346,7 +346,7 @@ export function sweep(): Placed[] {
         { overlayColor: "neutral" },
         { overlayColor: "base", overlay: "80" },
       ]) {
-        // A Text colour chosen on it doesn't reach the words on its overlay.
+        // A Text colour chosen on it doesn't reach the words on its overlay, as before (#3076).
         for (const color of [{}, { lookColor: "primary-600" }]) {
           const { root, text } = heroOf({ colors, ...hero, ...overlay, ...color });
           const on = overlay.overlayColor === "neutral" ? "neutral/60" : "base-100/80";
