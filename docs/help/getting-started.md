@@ -4,7 +4,7 @@ id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
 related: [the-editor, templates, pages, themes, preview, publish, export, what-you-get, moving-from-another-builder]
-updated: 2026-12-25
+updated: 2026-12-29
 ---
 
 # Getting started
@@ -26,7 +26,7 @@ When no site is open, you see the start screen. On the left are {appName}'s icon
 - **Start a Site…** asks a few questions about your business and makes a site that's already yours. This is the quickest way to begin.
 - **Choose a Template Yourself…** lets you pick a starting design from the full list.
 - **Open a Site…** opens a site you've saved on this computer.
-- **Try an Example** opens the finished Café / Restaurant site to look around and change. {appName} asks where to save your copy.
+- **Try an Example** opens the finished Café site to look around and change. {appName} asks where to save your copy.
 
 The first time, above the cards, a few sentences say what you get with {appName}, and **What you get with {appName}** opens [the page that says more](what-you-get.md).
 

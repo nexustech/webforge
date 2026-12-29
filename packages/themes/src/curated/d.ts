@@ -53,9 +53,59 @@ const neon: ThemeTokens = {
 };
 
 /**
+ * Ember: dark and warm, for an evening restaurant, a wine bar or a supper club. Deep wine pages,
+ * cream text, a brass brand colour with clay and sage, and Fraunces headings over Inter (the
+ * "editorial" pairing). Small corners, outlined cards, rounded filled buttons and every second
+ * section a shade lighter. Its reversed sections are cream, where the brass becomes a dark gold.
+ */
+const ember: ThemeTokens = {
+  preset: "ember",
+  scheme: "dark",
+  colors: colors(
+    {
+      surfaces: [ok(0.2, 0.045, 15), ok(0.24, 0.05, 15), ok(0.29, 0.055, 15)],
+      text: ok(0.95, 0.015, 75),
+      primary: [ok(0.8, 0.11, 85), ok(0.2, 0.045, 15)],
+      secondary: [ok(0.78, 0.09, 40), ok(0.2, 0.045, 15)],
+      accent: [ok(0.8, 0.06, 130), ok(0.2, 0.045, 15)],
+      neutral: [ok(0.94, 0.02, 75), ok(0.2, 0.045, 15)],
+    },
+    "dark",
+  ),
+  inverse: colors(
+    {
+      surfaces: [ok(0.97, 0.012, 75), ok(0.94, 0.018, 75), ok(0.9, 0.024, 75)],
+      text: ok(0.27, 0.05, 15),
+      primary: [ok(0.46, 0.09, 75), WHITE],
+      secondary: [ok(0.46, 0.13, 25), WHITE],
+      accent: [ok(0.45, 0.06, 140), WHITE],
+      neutral: [ok(0.27, 0.05, 15), ok(0.97, 0.012, 75)],
+    },
+    "light",
+  ),
+  fonts: {
+    heading: { family: "Fraunces", fallback: "serif" },
+    body: { family: "Inter", fallback: "sans-serif" },
+    accent: { family: "Fraunces", fallback: "serif" },
+  },
+  radius: { box: "s", field: "s", selector: "s" },
+  border: "thin",
+  effects: { depth: false, noise: false },
+  spacing: "normal",
+  typeScale: typeScale(500, "5xl"),
+  links: { underline: "always" },
+  buttons: { shape: "rounded", size: "m", style: "filled" },
+  shadow: "none",
+  headings: { case: "normal", tracking: "tight" },
+  cards: { style: "outlined" },
+  images: { corners: "square" },
+  sections: { rhythm: "alternating" },
+};
+
+/**
  * The curated themes after the first twelve (#1556): bolder ones, each drawn for a template of its
- * own (Repair: Neon). Still no two with the same heading font style or colour character, where a
+ * own (Repair: Neon, Restaurant: Ember). Still no two with the same heading font style or colour character, where a
  * dark theme with a vivid brand colour counts apart from a dark and muted one (PH2-15, amended
  * 27 Dec 2026).
  */
-export const CURATED_THEMES_D: readonly ThemeTokens[] = [neon];
+export const CURATED_THEMES_D: readonly ThemeTokens[] = [neon, ember];

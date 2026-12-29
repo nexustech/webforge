@@ -1,0 +1,93 @@
+[
+  {
+    "file": "dining-room.png",
+    "mediaId": "restaurant-dining-room",
+    "name": "dining-room",
+    "mimeType": "image/png",
+    "hash": "6806865bcf5f2df932adcc7abaedcedc954817841589797a1bd1aaa46226e096",
+    "width": 2560,
+    "height": 1440,
+    "alt": "Placeholder: a dining room laid for the evening",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (table, seed 2)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "tables.png",
+    "mediaId": "restaurant-tables",
+    "name": "tables",
+    "mimeType": "image/png",
+    "hash": "2be8757d1e73365c9edf77f3c0de8c43491b95649050788d276445b8b9342078",
+    "width": 1200,
+    "height": 900,
+    "alt": "Placeholder: tables under hanging lamps",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (table, seed 1)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "soup.png",
+    "mediaId": "restaurant-soup",
+    "name": "soup",
+    "mimeType": "image/png",
+    "hash": "3339663c4fcca7c4a613ae35fdfa41a720d7e01469104178f8868749c2767583",
+    "width": 1000,
+    "height": 750,
+    "alt": "Placeholder: a bowl of soup",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (plate, seed 0)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "lamb.png",
+    "mediaId": "restaurant-lamb",
+    "name": "lamb",
+    "mimeType": "image/png",
+    "hash": "65cacc5ed528ce41eab969f9ade1defb6d6c1e3481b106dab46832e128a2598d",
+    "width": 1000,
+    "height": 750,
+    "alt": "Placeholder: a main course on a plate",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (plate, seed 1)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "tart.png",
+    "mediaId": "restaurant-tart",
+    "name": "tart",
+    "mimeType": "image/png",
+    "hash": "d5e38c4eb59637598c742bfda811eea398eaaa06a2df8f1da99f8d5c6b8e78b9",
+    "width": 1000,
+    "height": 750,
+    "alt": "Placeholder: a slice of tart",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (plate, seed 2)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "nell.png",
+    "mediaId": "restaurant-nell",
+    "name": "nell",
+    "mimeType": "image/png",
+    "hash": "9e70cfb000898899eaa93f7385c2a2476a7f366c6add7f932c2009d8071e8107",
+    "width": 800,
+    "height": 800,
+    "alt": "Placeholder: a portrait of the chef",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (portrait, seed 1)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "tomas.png",
+    "mediaId": "restaurant-tomas",
+    "name": "tomas",
+    "mimeType": "image/png",
+    "hash": "c475fac743829bc77b0a0701cee24e3f33173750e41bc30a1188d63b09e0fb18",
+    "width": 800,
+    "height": 800,
+    "alt": "Placeholder: a portrait of the front of house",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (portrait, seed 2)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  }
+]

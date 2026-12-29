@@ -4,7 +4,7 @@ id: site-settings
 title: Site Settings
 summary: Your site's name, web address, business details, social profiles, search engine and analytics settings, and form service.
 related: [settings, forms, pages, site-check, custom-code, moving-from-another-builder]
-updated: 2026-12-24
+updated: 2026-12-29
 ---
 
 # Site Settings
@@ -54,7 +54,7 @@ Shown under **Contact & hours**.
 
 The **Opening hours and contact** section and the **Map** show these details, and so can headings and text. When a detail is empty, the editor shows a reminder to add it here.
 
-{appName} also writes these details into your home page in a form search engines read, so they can show your hours and address. It only writes the details your pages show.
+{appName} also writes these details into your home page in a form search engines read, so they can show your hours and address. It only writes the details your pages show. If your business type is _Food and drink_ and you've filled in your **Web address**, it also tells them which page has your **Food and drink menu**. For a restaurant without one, it's the page with your **Pricing** section.
 
 ## Search engines
 
