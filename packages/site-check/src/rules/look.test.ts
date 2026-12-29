@@ -5,8 +5,12 @@ import {
   type SharedSectionId,
   type ThemeTokens,
 } from "@webforge/model";
-import { testNode, testSite } from "@webforge/model/testing";
-import { CATALOGUE, type CatalogueComponent } from "@webforge/site-components/catalogue-data";
+import { teamComponent, testNode, testSite } from "@webforge/model/testing";
+import {
+  CATALOGUE,
+  type CatalogueComponent,
+  catalogueWith,
+} from "@webforge/site-components/catalogue-data";
 import {
   contrastRatio,
   hexOf,
@@ -40,6 +44,26 @@ describe("contrast", () => {
     );
 
     expect(findIn(contrastRule, site)).toEqual([]);
+  });
+
+  it("lists the item whose rich text is hard to read, and no other (#2942)", () => {
+    const { passing, light } = themeWithLightAccent();
+    const team = teamComponent();
+    const bio = '<p><span class="text-secondary">Baker</span></p>';
+    const node = testNode(team.type, "team", {
+      members: [
+        { id: "a", bio: "<p>Baker</p>" },
+        { id: "b", bio },
+      ],
+    });
+    const find = (theme: typeof passing) =>
+      findIn(contrastRule, testSite([node], { theme }), {
+        catalogue: catalogueWith([team]),
+      }).filter(({ place }) => place.kind === "element");
+    expect(find(light).map(({ place }) => place)).toEqual([
+      expect.objectContaining({ item: { list: "members", index: 1, id: "b", field: "bio" } }),
+    ]);
+    expect(find(passing)).toEqual([]);
   });
 
   it("lists text coloured with one of the person's own colours that fails, not the colour itself (TC-1a)", () => {

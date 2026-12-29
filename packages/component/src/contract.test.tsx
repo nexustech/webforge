@@ -83,7 +83,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "0b6da81e189bffb8" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "7db9126bd24cf942" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
@@ -129,7 +129,7 @@ describe("the contract's types and the check main makes (#2803)", () => {
     const parsed = definedDescriptorSchema.parse(descriptor);
     expect(parsed).toEqual(descriptor);
     expect(drawn(draw(drawnValues(parsed, {})))).toBe(
-      '<div class="sm lg">HELLO 2026-12-24<div data-wf-field="blurb"></div><img data-wf-field="-"/><a data-wf-field="-">More</a><p class="sm">One</p></div>',
+      '<div class="sm lg">HELLO 2026-12-24<div data-wf-field="blurb"></div><img data-wf-field="-"/><a data-wf-field="-">More</a><div class="sm">One<div data-wf-field="rows/1/about"></div><img data-wf-field="-"/><a data-wf-field="-">Page</a></div></div>',
     );
   });
 });
@@ -147,7 +147,7 @@ describe("the contract's example, which an AI app copies", () => {
     // The same component as the one whose types are checked.
     expect(descriptor).toEqual(readOf(typedExample).descriptor);
     expect(drawn(draw(drawnValues(definedDescriptorSchema.parse(descriptor), {})))).toBe(
-      '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div data-wf-field="blurb"></div><ul><li>Sourdough: £4</li></ul></section>',
+      '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div data-wf-field="blurb"></div><ul><li><img data-wf-field="-" class="h-12 w-12 object-cover"/>Sourdough: £4</li></ul></section>',
     );
   });
 });
@@ -218,6 +218,32 @@ describe("a component the types refuse", () => {
       fields: {
         // @ts-expect-error A list's defaults have a value for each of its items' fields.
         rows: { kind: "list", label: "R", itemLabel: "I", fields: { title }, defaults: {} },
+      },
+      defaults: { rows: [] },
+      render: () => null,
+    });
+    const photos = {
+      kind: "list",
+      label: "R",
+      itemLabel: "I",
+      fields: { title, photo: { kind: "media", label: "Photo" } },
+      defaults: { title: "New" },
+    } as const;
+    defineCustomComponent({
+      ...about,
+      fields: { rows: photos },
+      // @ts-expect-error A picture in a list's item has no default either, in the list's own items.
+      defaults: { rows: [{ id: "1", title: "x", photo: "y" }] },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        rows: {
+          ...photos,
+          // @ts-expect-error Nor in what a new item starts with.
+          defaults: { title: "New", photo: "y" },
+        },
       },
       defaults: { rows: [] },
       render: () => null,
@@ -363,6 +389,27 @@ describe("a component the types refuse", () => {
           <Picture value={photo} alt="A cake" />
         </>
       ),
+    });
+    defineCustomComponent({
+      ...about,
+      fields: {
+        rows: {
+          kind: "list",
+          label: "R",
+          itemLabel: "I",
+          fields: { photo: { kind: "media", label: "P" }, bio: { kind: "richtext", label: "B" } },
+          defaults: { bio: "" },
+        },
+      },
+      defaults: { rows: [{ id: "1", bio: "<p>Hi</p>" }] },
+      render: ({ rows }) =>
+        rows.map(({ id, photo, bio }) => (
+          <div key={id}>
+            <Picture value={photo} />
+            {/* @ts-expect-error In a list's item too, rich text isn't a picture. */}
+            <Picture value={bio} />
+          </div>
+        )),
     });
     const printed = defineCustomComponent({
       ...about,

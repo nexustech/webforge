@@ -1,4 +1,4 @@
-import { testComponent, testImage, testNode } from "@webforge/model/testing";
+import { teamComponent, testImage, testNode } from "@webforge/model/testing";
 import { CATALOGUE, type Catalogue } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { createCommandApi } from "./api.js";
@@ -117,24 +117,7 @@ describe("a list of a site's own component's, with pictures, links and rich text
       doc.media[TOM.id] = TOM;
       doc.pages[doc.homePageId]?.doc.content.push(testNode(TEAM, "team", { members }));
     });
-    const { type, descriptor } = testComponent("teamcards0000000", {
-      place: "section",
-      fields: {
-        members: {
-          kind: "list",
-          label: "Members",
-          itemLabel: "Member",
-          fields: {
-            name: { kind: "text", label: "Name" },
-            photo: { kind: "media", label: "Photo" },
-            more: { kind: "link", label: "More" },
-            bio: { kind: "richtext", label: "Bio" },
-          },
-          defaults: {},
-        },
-      },
-      defaults: {},
-    });
+    const { type, descriptor } = teamComponent();
     host.catalogue.mockReturnValue({ ...CATALOGUE, [type]: { ...descriptor, icon: "star" } });
     const api = createCommandApi(host);
     const set = (values: readonly unknown[]) =>

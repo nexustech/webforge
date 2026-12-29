@@ -26,8 +26,10 @@ import {
   elementPlace,
   exportedPlaces,
   fieldKey,
+  itemKey,
   notDrawnIn,
   type PlacedValue,
+  placeInItem,
 } from "../fields.js";
 import { textThereIn } from "../text-there.js";
 import type { CheckInput, CheckRule, Finding } from "../types.js";
@@ -211,15 +213,14 @@ export const underlinedTextRule: CheckRule = {
     const { site, catalogue } = input;
     const found = new Map<string, Finding>();
     const exported = exportedPlaces(site);
-    for (const { on, nodeId } of findUnderlinedText(site, {
+    for (const { on, nodeId, item } of findUnderlinedText(site, {
       skipHidden: true,
       notDrawn: notDrawnIn(input),
     })) {
       if (!exported(on)) continue;
-      found.set(`${on}/${nodeId}`, {
-        key: `${on}/${nodeId}`,
-        place: { kind: "element", on, nodeId },
-      });
+      // An item's own finding, by its id, beside its element's (#2942).
+      const key = item === undefined ? `${on}/${nodeId}` : `${on}/${nodeId}/${itemKey(item)}`;
+      found.set(key, { key, place: { kind: "element", on, nodeId, ...placeInItem(item) } });
     }
     eachFieldValue(input, ["toggle"], (placed) => {
       if (placed.field !== "lookUnderline" || !onForAnyDevice(placed.value)) return;

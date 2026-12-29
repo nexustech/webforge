@@ -41,6 +41,9 @@ export const DEFINED_ITEM_OPTIONS = {
   toggle: [],
   select: ["options"],
   slider: ["steps"],
+  richtext: [],
+  media: [],
+  link: [],
 } as const;
 
 type Fields = Readonly<Record<string, FieldData | ListItemFieldData>>;
@@ -96,15 +99,20 @@ function checkValues(fields: Fields, values: Values, path: Path, refuse: Refuse)
 
 /**
  * Checks what a list's value may lack and still be one its field holds: each of `items` has an id
- * of its own, and a value for each of the list's `fields`.
+ * of its own, and a value for each of the list's `fields` but a picture or a link, which start empty.
  */
 function checkItems(fields: Fields, items: readonly Values[], path: Path, refuse: Refuse): void {
   const ids = new Set<unknown>();
   items.forEach((item, index) => {
     if (ids.has(item.id)) refuse("Each item has an id of its own", [...path, index, "id"]);
     ids.add(item.id);
-    for (const name of Object.keys(fields)) {
-      if (!has(item, name)) refuse("An item has each of its list's fields", [...path, index, name]);
+    for (const [name, field] of Object.entries(fields)) {
+      const given = has(item, name);
+      if (WITHOUT_DEFAULT.has(field.kind)) {
+        if (given) refuse("A picture or a link has no default", [...path, index, name]);
+      } else if (!given) {
+        refuse("An item has each of its list's fields", [...path, index, name]);
+      }
     }
   });
 }

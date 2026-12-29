@@ -45,6 +45,52 @@ describe("what a component has only a place for (#2163)", () => {
     );
   });
 
+  it("is drawn in a list's item too, its place naming the item by its id, encoded (#2942)", () => {
+    const team = defineCustomComponent({
+      label: "Team",
+      place: "element",
+      fields: {
+        people: {
+          kind: "list",
+          label: "People",
+          itemLabel: "Person",
+          fields: {
+            name: { kind: "text", label: "Name" },
+            bio: { kind: "richtext", label: "Bio" },
+            photo: { kind: "media", label: "Photo" },
+            page: { kind: "link", label: "Page" },
+          },
+          defaults: { name: "", bio: "" },
+        },
+      },
+      defaults: { people: [] },
+      render: ({ people }) =>
+        people.map(({ id, name, bio, photo, page }) => (
+          <Link key={id} value={page}>
+            {name}
+            <Picture value={photo} />
+            {bio && <RichText value={bio} />}
+          </Link>
+        )),
+    });
+    const full = { bio: true, photo: true, page: true };
+    const people = [
+      { id: "a/b.1", name: "Ana", ...full },
+      { id: "b", name: "Ben", bio: false, photo: false, page: false },
+    ];
+
+    const html = renderToStaticMarkup(readComponent(team)?.draw({ people }));
+
+    expect(html.replace(/ class="contents [^"]*"/, "")).toBe(
+      [
+        `<a ${HOLE_ATTRIBUTE}="people/a%2Fb.1/page">Ana`,
+        `<img ${HOLE_ATTRIBUTE}="people/a%2Fb.1/photo"/>`,
+        `<div ${HOLE_ATTRIBUTE}="people/a%2Fb.1/bio"></div></a>`,
+        `<a ${HOLE_ATTRIBUTE}="${NO_FIELD}">Ben<img ${HOLE_ATTRIBUTE}="${NO_FIELD}"/></a>`,
+      ].join(""),
+    );
+  });
+
   it("shows rich text with running text's gaps and markers, its links in the colour round them", () => {
     const [, classes = ""] = /class="contents ([^"]*)"/.exec(drawn({ blurb: true })) ?? [];
     const lists = (all: string) => all.split(" ").filter((name) => !/_a[\]:]|text-body/.test(name));

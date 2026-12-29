@@ -28,8 +28,11 @@ export const everyKind = defineCustomComponent({
         bold: { kind: "toggle", label: "Bold" },
         tone: { kind: "select", label: "Colour", options: SIZES },
         size: { kind: "slider", label: "Size", steps: SIZES },
+        about: { kind: "richtext", label: "About" },
+        face: { kind: "media", label: "Photo", help: "Of them" },
+        page: { kind: "link", label: "Page" },
       },
-      defaults: { caption: "New row", bold: false, tone: "sm", size: "lg" },
+      defaults: { caption: "New row", bold: false, tone: "sm", size: "lg", about: "" },
     },
   },
   defaults: {
@@ -39,7 +42,7 @@ export const everyKind = defineCustomComponent({
     tone: "sm",
     size: "lg",
     blurb: "<p>Some <b>bold</b> text</p>",
-    rows: [{ id: "1", caption: "One", bold: true, tone: "lg", size: "sm" }],
+    rows: [{ id: "1", caption: "One", bold: true, tone: "lg", size: "sm", about: "<p>Hi</p>" }],
   },
   render: ({ title, day, shown, tone, size, blurb, photo, more, rows }) => {
     // Each is typed as what its field may hold, not only as text.
@@ -53,9 +56,12 @@ export const everyKind = defineCustomComponent({
         <Picture value={photo} />
         <Link value={more}>More</Link>
         {rows.map((row) => (
-          <p key={row.id} className={row.bold ? row.size : row.tone}>
+          <div key={row.id} className={row.bold ? row.size : row.tone}>
             {row.caption.trim()}
-          </p>
+            <RichText value={row.about} />
+            <Picture value={row.face} />
+            <Link value={row.page}>Page</Link>
+          </div>
         ))}
       </div>
     );

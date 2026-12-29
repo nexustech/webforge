@@ -1,6 +1,7 @@
 import { hasBuiltInRenderer } from "@webforge/editor-ui";
 import { createTextEditor } from "@webforge/engine";
 import { describe, expect, it } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { preferencesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { FIELD_KINDS } from "./field-kinds.js";
@@ -30,6 +31,7 @@ describe("field kinds (2.20, B5)", () => {
     preferences: preferencesForTest(),
     createTextEditor,
     imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
+    itemToShow: createStore(() => ({})),
   });
 
   it("has a renderer for every kind the Edit panel draws", () => {

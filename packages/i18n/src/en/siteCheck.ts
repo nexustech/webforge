@@ -295,6 +295,10 @@ export const siteCheck = {
   "siteCheck.place.someElement": "An element",
   // An example to check, told apart from others of its kind by its text (#1449).
   "siteCheck.place.named": "{element} “{text}”",
+  // An item of a list (#2942): "Member “Rosa” in Team cards", or by its number, "Member 2 in Team
+  // cards", when it has no text.
+  "siteCheck.place.item": "{item} in {element}",
+  "siteCheck.place.itemNumber": "{item} {number}",
   "siteCheck.place.design": "{element} in the design of “{name}”",
   "siteCheck.place.menu": "Menu item “{name}”",
   "siteCheck.place.address": "Site Settings › Web address",
@@ -367,6 +371,11 @@ export const siteCheck = {
   "siteCheck.detail.unpublishedSection": "Goes to “{section}”, which isn't published",
   // The first detail in a text marked as an example (#1228): "01632 960123 looks like an example".
   "siteCheck.detail.example": "{detail} looks like an example",
+  // Every made-up detail in a list's item, or in up to five of a form field's choices (#2942), which
+  // This Is Correct confirms: "£45, 9am and “Our best baker” look like examples".
+  "siteCheck.detail.examples.one": "{details} looks like an example",
+  "siteCheck.detail.examples.other": "{details} look like examples",
+  "siteCheck.detail.examples.words": "“{text}”",
   // A text marked as an example with no detail that looks like a fact (#1449). Templates, the
   // assistant and AI apps all mark text, and an AI app's may be a real customer's words: so it
   // says what the mark is, not who wrote it.

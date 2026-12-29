@@ -66,6 +66,31 @@ describe("a site's own component as it's defined (#2803)", () => {
     ]);
   });
 
+  it("takes them in a list's items too, with rich text's default, and no picture's or link's (#2942)", () => {
+    const people = listOf({
+      fields: {
+        bio: { kind: "richtext", label: "Bio" },
+        photo: { kind: "media", label: "Photo" },
+        page: { kind: "link", label: "Page" },
+      },
+      defaults: { bio: "<p>New</p>" },
+    });
+    const photo = { mediaId: "ana" };
+    const page = { kind: "url", href: "https://example.com" };
+
+    expect(refusedAt(component({ people }, { people: [{ id: "1", bio: "<p>Hi</p>" }] }))).toEqual(
+      [],
+    );
+    expect(refusedAt(component({ people }, { people: [{ id: "1", photo, page }] }))).toEqual([
+      "defaults.people.0.bio",
+      "defaults.people.0.photo",
+      "defaults.people.0.page",
+    ]);
+    expect(
+      refusedAt(component({ people: { ...people, defaults: { photo } } }, { people: [] })),
+    ).toEqual(["fields.people.defaults.bio", "fields.people.defaults.photo"]);
+  });
+
   it("refuses what the site's file refuses, a kind there's no such field of among it", () => {
     expect(refusedAt(component({ own: { ...text, kind: "number" } }, { own: 1 }))).toEqual([
       "fields.own.kind",

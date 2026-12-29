@@ -2061,6 +2061,54 @@ describe("Reset's reason and menu (#2251)", () => {
   });
 });
 
+describe("a field asked for (#2942)", () => {
+  const some: EditPanelField[] = [
+    ...fields,
+    { name: "more", kind: "text", label: "More", group: "content", value: "Here" },
+  ];
+  const nothing = { heading: "Card", kind: "Card", onChange: vi.fn(), onCommit: vi.fn() };
+  const tab = (name: string) => screen.getByRole("tab", { name });
+
+  it("is brought into view from another tab, which can be gone back to", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<EditPanel {...nothing} fields={some} />);
+    await user.click(tab("Style"));
+    rerender(<EditPanel {...nothing} fields={some} reveal="more" />);
+    expect(screen.getByLabelText("More")).toBeTruthy();
+    await user.click(tab("Style"));
+    expect(tab("Style").getAttribute("aria-selected")).toBe("true");
+    rerender(<EditPanel {...nothing} fields={some} />);
+    expect(tab("Style").getAttribute("aria-selected")).toBe("true");
+    rerender(<EditPanel {...nothing} fields={some} reveal="size" />);
+    rerender(<EditPanel {...nothing} fields={some} reveal="more" />);
+    expect(tab("Content").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("has its closed group opened, and no other, and the search cleared", async () => {
+    const user = userEvent.setup();
+    const onClosedGroupsChange = vi.fn();
+    const props = {
+      ...nothing,
+      fields: some,
+      closedGroups: ["content:text", "style:options"],
+      onClosedGroupsChange,
+    };
+    const { rerender } = render(<EditPanel {...props} />);
+    await user.type(screen.getByRole("searchbox"), "size");
+    rerender(<EditPanel {...props} reveal="more" />);
+    expect(onClosedGroupsChange).toHaveBeenCalledExactlyOnceWith(["style:options"]);
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("");
+  });
+
+  it("changes nothing when the panel has no such field", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<EditPanel {...nothing} fields={some} />);
+    await user.type(screen.getByRole("searchbox"), "size");
+    rerender(<EditPanel {...nothing} fields={some} reveal="gone" />);
+    expect(screen.getByRole<HTMLInputElement>("searchbox").value).toBe("size");
+  });
+});
+
 describe("hasBuiltInRenderer (2.20, B5)", () => {
   it("says which kinds every Edit panel draws, and which the app must give it", () => {
     expect(hasBuiltInRenderer("text")).toBe(true);

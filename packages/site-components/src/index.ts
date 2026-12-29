@@ -52,7 +52,7 @@ export { componentIcon, componentLabel } from "./component-label.js";
 export { consentBannerHtml } from "./consent-banner.js";
 export { isEvenSection } from "./counted-sections.js";
 export { videoEmbed } from "./embed.js";
-export { acceptsFieldValue, MAX_TEXT_LENGTH } from "./field-values.js";
+export { acceptsFieldValue, LIST_ITEMS_MAX, MAX_TEXT_LENGTH } from "./field-values.js";
 export {
   boxFieldClasses,
   marginClasses,

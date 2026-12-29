@@ -10,7 +10,9 @@ import { testNode } from "@webforge/model/testing";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
+import type { ItemRequests } from "../editor/window-services.js";
 import { insertBlog, insertPost } from "../site/index.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { confirmFor, fixFor, jumpTo, type SiteCheckActions } from "./actions.js";
@@ -32,10 +34,70 @@ function setUp() {
     settings: { show: vi.fn() },
     commands: { run: vi.fn() },
     pageSettings: { show: vi.fn() },
+    itemToShow: { setState: vi.fn() },
     openGuide: vi.fn(),
   };
   return { session, title, panels, actions };
 }
+
+describe("a finding in a list's item (#2942)", () => {
+  /** A site shown, its first element, and what the Edit panel is asked for. */
+  function withRequests() {
+    const { session, panels, actions } = setUp();
+    const on = session.history.document.getState().homePageId;
+    const nodeId = session.history.document.getState().pages[on]?.doc.content[0]?.props.id ?? "";
+    const itemToShow: ItemRequests = createStore(() => ({}));
+    const jump = (place: { on?: PageId; id?: string }) =>
+      jumpTo(
+        {
+          kind: "element",
+          on: place.on ?? on,
+          nodeId,
+          item: {
+            list: "members",
+            index: 0,
+            field: "bio",
+            ...(place.id === undefined ? {} : { id: place.id }),
+          },
+        },
+        { ...actions, itemToShow },
+      );
+    return { session, panels, actions: { ...actions, itemToShow }, itemToShow, on, nodeId, jump };
+  }
+
+  it("asks for the item's row once its element is selected, with the Edit panel in front", () => {
+    const { session, panels, itemToShow, nodeId, jump } = withRequests();
+    const selected: (string | null)[] = [];
+    itemToShow.subscribe(({ item }) => {
+      if (item !== undefined) selected.push(session.ui.getState().nodeId);
+    });
+    jump({ id: "rosa" });
+    expect(itemToShow.getState().item).toEqual({ nodeId, list: "members", id: "rosa" });
+    expect(selected).toEqual([nodeId]);
+    // In front of Media, say, where the row would open unseen.
+    expect(panels.show).toHaveBeenCalledExactlyOnceWith("edit");
+  });
+
+  it("asks for none when the item has no id, or its page has gone", () => {
+    const { session, panels, itemToShow, nodeId, jump } = withRequests();
+    jump({});
+    // Its page has gone, and another element is still selected.
+    session.select(nodeId);
+    jump({ on: "gone" as PageId, id: "rosa" });
+    expect(itemToShow.getState().item).toBeUndefined();
+    expect(panels.show).not.toHaveBeenCalled();
+  });
+
+  it("drops one asked for before and never shown, whatever is clicked next", () => {
+    const { actions, itemToShow, on, nodeId, jump } = withRequests();
+    jump({ id: "rosa" });
+    jumpTo({ kind: "element", on, nodeId }, actions);
+    expect(itemToShow.getState().item).toBeUndefined();
+    jump({ id: "rosa" });
+    jumpTo({ kind: "pages" }, actions);
+    expect(itemToShow.getState().item).toBeUndefined();
+  });
+});
 
 describe("a finding in a Blog's design (#936)", () => {
   it("is named by the Blog", () => {
@@ -87,51 +149,49 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
       const target = draft.pages[pageId]?.doc.content[0];
       if (target !== undefined) target.props.examples = { [field]: true, text: true };
     });
-    const finding = (named = field): Finding => ({
-      key: `${pageId}/${nodeId}/${named}`,
+    const finding = (...marks: string[]): Finding => ({
+      key: `${pageId}/${nodeId}/${field}`,
       place: { kind: "element", on: pageId, nodeId },
+      examples: { marks },
     });
-    expect(confirmFor("placeholders", finding(), actions)).toBeUndefined();
+    const both = finding(field, "text");
+    expect(confirmFor("placeholders", both, actions)).toBeUndefined();
     expect(confirmFor("sampleDetails", finding("label"), actions)).toBeUndefined();
 
-    const confirm = confirmFor("sampleDetails", finding(), actions);
+    const confirm = confirmFor("sampleDetails", both, actions);
     confirm?.();
     const marked = () =>
       session.history.document.getState().pages[pageId]?.doc.content[0]?.props ?? {};
-    // Every mark of the element, as Site Check lists it once.
     expect(marked()).not.toHaveProperty("examples");
     expect(session.history.entries().at(-1)?.label).toMatch(/example as correct/);
     // Gone, nothing more is offered; undone, it's marked again.
-    expect(confirmFor("sampleDetails", finding(), actions)).toBeUndefined();
+    expect(confirmFor("sampleDetails", both, actions)).toBeUndefined();
     session.history.undo();
     expect(isExample(marked(), field)).toBe(true);
   });
 
-  it("finds a list item's mark by the item the finding names, whatever its key is (#2942)", () => {
+  it("clears the marks its row is about and no other (#2942)", () => {
     const { session, actions } = setUp();
     const site = session.history.document.getState();
     const pageId = site.pageOrder[0] as PageId;
     const nodeId = site.pages[pageId]?.doc.content[0]?.props.id ?? "";
     session.edit("props", "Marked an example", (draft) => {
       const target = draft.pages[pageId]?.doc.content[0];
-      if (target === undefined) return;
-      // An id that's a number is an id still, not an item's place.
-      target.props.members = [{ id: "1" }, { id: "b" }];
-      target.props.examples = { "members.1.bio": true };
+      if (target !== undefined) {
+        target.props.examples = { title: true, "members.1.bio": true, "members.b.bio": true };
+      }
     });
-    const finding = (id: string): Finding => ({
-      key: `${pageId}/${nodeId}/members/${id}/bio`,
-      place: {
-        kind: "element",
-        on: pageId,
-        nodeId,
-        item: { list: "members", id, field: "bio" },
-      },
-    });
-    expect(confirmFor("sampleDetails", finding("b"), actions)).toBeUndefined();
-    confirmFor("sampleDetails", finding("1"), actions)?.();
+    const finding: Finding = {
+      key: `${pageId}/${nodeId}/members#x`,
+      place: { kind: "element", on: pageId, nodeId },
+      examples: { marks: ["members.1.bio"] },
+    };
+    confirmFor("sampleDetails", finding, actions)?.();
     const props = session.history.document.getState().pages[pageId]?.doc.content[0]?.props;
-    expect(props).not.toHaveProperty("examples");
+    expect(props?.examples).toEqual({ title: true, "members.b.bio": true });
+    // A made-up phone number is no mark: there's nothing to confirm.
+    const { examples: _, ...sample } = finding;
+    expect(confirmFor("sampleDetails", sample, actions)).toBeUndefined();
   });
 });
 

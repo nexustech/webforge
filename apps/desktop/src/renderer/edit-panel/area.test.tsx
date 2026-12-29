@@ -1,0 +1,90 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { t } from "@webforge/i18n";
+import { teamComponent, testNode } from "@webforge/model/testing";
+import { afterEach, describe, expect, it } from "vitest";
+import { createStore } from "zustand/vanilla";
+import { starterSite } from "../../shared/starter-site.js";
+import {
+  type ItemRequests,
+  ItemToShow,
+  OwnDrawings,
+  OwnThemes,
+  SiteWide,
+} from "../editor/window-services.js";
+import { CommandRegistryProvider } from "../shell/command-context.js";
+import { editorContextForTest } from "../testing/editor-context.js";
+import { ownDrawingsForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
+import { servicesForTest } from "../testing/services.js";
+import { ownThemesForTest } from "../testing/theme-fixtures.js";
+import { editPanelArea } from "./area.js";
+
+afterEach(cleanup);
+
+describe("editPanelArea (#668)", () => {
+  it("registers the Edit panel in the right column's top, and removes it", () => {
+    const registries = registriesForTest();
+    const ctx = editorContextForTest({
+      ...registries,
+      ...servicesForTest(
+        [SiteWide, registries.siteWide],
+        [OwnThemes, ownThemesForTest()],
+        [OwnDrawings, ownDrawingsForTest(sessionWith())],
+        [ItemToShow, createStore(() => ({}))],
+      ),
+    });
+
+    const remove = editPanelArea.register(ctx);
+
+    expect(registries.panels.list()).toEqual([
+      expect.objectContaining({ id: "edit", slot: "right.top", title: t("editPanel.title") }),
+    ]);
+
+    remove();
+    expect(registries.panels.list()).toEqual([]);
+  });
+
+  it("opens the item asked for, its group unfolded for good and out from under a search (#2942)", async () => {
+    const team = teamComponent();
+    const site = starterSite();
+    site.components[team.id] = team;
+    site.pages[site.homePageId]?.doc.content.push(
+      testNode(team.type, "team", { members: [{ id: "a", name: "Rosa" }] }),
+    );
+    const session = sessionWith(site);
+    const registries = registriesForTest();
+    const itemToShow: ItemRequests = createStore(() => ({}));
+    editPanelArea.register(
+      editorContextForTest({
+        ...registries,
+        session,
+        ...servicesForTest(
+          [SiteWide, registries.siteWide],
+          [OwnThemes, ownThemesForTest()],
+          [OwnDrawings, ownDrawingsForTest(session)],
+          [ItemToShow, itemToShow],
+        ),
+      }),
+    );
+    session.select("team");
+    const Edit = registries.panels.list()[0]?.component;
+    if (Edit === undefined) throw new Error("no panel");
+    render(
+      <CommandRegistryProvider registry={registries.commands}>
+        <Edit />
+      </CommandRegistryProvider>,
+    );
+    const user = userEvent.setup();
+    const closed = () => registries.preferences.getState().preferences.editPanel.closedGroups;
+    await user.click(screen.getByRole("button", { name: "Items" }));
+    expect(closed()).toEqual({ [team.type]: ["content:items"] });
+    expect(screen.queryByRole("button", { name: "Rosa" })).toBeNull();
+
+    act(() => itemToShow.setState({ item: { nodeId: "team", list: "members", id: "a" } }));
+
+    const row = await screen.findByRole("button", { name: "Rosa" });
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    expect(closed()).toEqual({});
+  });
+});

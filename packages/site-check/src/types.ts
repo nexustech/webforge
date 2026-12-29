@@ -18,8 +18,16 @@ export type FindingPlace =
       readonly kind: "element";
       readonly on: ElementPlace;
       readonly nodeId: string;
-      /** The list's item it's in, by its id, and the item's field (#2942). */
-      readonly item?: { readonly list: string; readonly id: string; readonly field: string };
+      /**
+       * The list's item it's in, by its place and its id, and the item's field (#2942). No id for an
+       * item that has none to find it by.
+       */
+      readonly item?: {
+        readonly list: string;
+        readonly index: number;
+        readonly id?: string;
+        readonly field: string;
+      };
     }
   /** An item of the navigation menu. */
   | { readonly kind: "menu"; readonly itemId: string }
@@ -64,6 +72,24 @@ export type Finding = {
   readonly place: FindingPlace;
   /** What the panel's line needs besides the place: a ratio, a size, a name. */
   readonly values?: Readonly<Record<string, string | number>>;
+  /** For texts marked as holding an example (#1228): what *This Is Correct* confirms. */
+  readonly examples?: ConfirmedExamples;
+};
+
+/**
+ * What a finding about texts marked as holding an example (#1228) is about. The rule says it all, so
+ * *This Is Correct* clears what the row shows and nothing else (#2942).
+ */
+export type ConfirmedExamples = {
+  /** The marks it clears, by their names. */
+  readonly marks: readonly string[];
+  /**
+   * For texts in a list's items, what each says that's made up: a detail that looks like a fact, or
+   * the start of the text for one with none (`words`).
+   */
+  readonly named?: readonly { readonly text: string; readonly words?: true }[];
+  /** How many more details there are than `named` has: only for one text with more than fit. */
+  readonly more?: number;
 };
 
 /** What every rule reads: the site, and the components it is built from as data. */

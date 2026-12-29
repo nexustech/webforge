@@ -7,6 +7,7 @@ import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { provide } from "../editor/services.js";
 import {
+  ItemToShow,
   OnNetlify,
   OwnDrawings,
   PageSettings,
@@ -65,7 +66,7 @@ export const siteCheckArea: Area<WindowContext> = {
     // What the latest check lists to fix, for the export's and Publish's reports (#1171).
     provide(SiteCheckToFix, () => createStore<number>()(() => 0)),
   ],
-  uses: [PublishedYear, OnNetlify, TrustedCode, TipPlaces, PageSettings, OwnDrawings],
+  uses: [PublishedYear, OnNetlify, TrustedCode, TipPlaces, PageSettings, OwnDrawings, ItemToShow],
   register: ({ api, panels, session, settings, commands, windowDialogs, use }) => {
     const siteCheckIgnored = use(SiteCheckIgnored);
     const codeTrust = use(TrustedCode);
@@ -85,6 +86,7 @@ export const siteCheckArea: Area<WindowContext> = {
       settings,
       commands,
       pageSettings: use(PageSettings),
+      itemToShow: use(ItemToShow),
       titleBar: commands,
       // A guide's page (3.17), by its name: main knows the address.
       openGuide: (guide) => {

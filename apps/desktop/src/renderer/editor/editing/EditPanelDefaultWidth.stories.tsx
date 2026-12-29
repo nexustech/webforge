@@ -5,6 +5,7 @@ import type { SiteDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
+import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { fieldRenderers } from "../../fields/index.js";
 import { preferencesForTest } from "../../testing/fixtures.js";
@@ -40,6 +41,7 @@ function Panel({ session }: { readonly session: Parameters<typeof fieldRenderers
       preferences: preferencesForTest(),
       // No image picker asked for from the canvas in a story.
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
+      itemToShow: createStore(() => ({})),
       createTextEditor,
     });
   });

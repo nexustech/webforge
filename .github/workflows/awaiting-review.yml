@@ -46,6 +46,12 @@ concurrency:
   group: awaiting-review
   cancel-in-progress: false
 
+# A download of the code that stands still for a minute is given up and tried again, as in ci.yml,
+# which says why (#3063; tools/src/workflow-downloads.test.ts).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "60"
+
 jobs:
   flag:
     name: Flag the green pull requests with auto-merge off
