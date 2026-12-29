@@ -345,6 +345,31 @@ test.describe("carousels and tabs (#2164)", () => {
     });
   }
 
+  test("show what the component's own link goes to, each time it's followed", async ({ page }) => {
+    // As a browser older than "until-found" reads it, as in carousel.spec.ts: others show the tab.
+    await page.addInitScript(() => {
+      const set = Element.prototype.setAttribute;
+      Element.prototype.setAttribute = function (name, value) {
+        set.call(this, name, name === "hidden" ? "" : value);
+      };
+    });
+    await page.reload();
+    const own = carousel(page, "Own slides");
+    const prices = page.getByText("Loaves from £4");
+    for (const time of ["first", "second"]) {
+      await page.getByRole("link", { name: "Go to the third" }).click();
+      await expect(own.getByRole("link", { name: "Own link Three" }), time).toBeVisible();
+      await own.getByRole("button", { name: "Next slide" }).click();
+      await expect(own.getByRole("link", { name: "Own link One" }), time).toBeVisible();
+    }
+    for (const time of ["first", "second"]) {
+      await page.getByRole("link", { name: "See the prices" }).click();
+      await expect(prices, time).toBeVisible();
+      await page.getByRole("tab", { name: "Times" }).click();
+      await expect(prices, time).toBeHidden();
+    }
+  });
+
   test("show one panel at a time, by a click or the arrow keys", async ({ page }) => {
     const [times, prices] = [page.getByText("Seven to three"), page.getByText("Loaves from £4")];
     await expect(times).toBeVisible();
