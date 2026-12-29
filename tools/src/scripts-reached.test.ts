@@ -1,6 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { workspacesIn } from "./check-quick.js";
 
@@ -123,7 +122,7 @@ describe("the scripts in tools/src (#2686)", () => {
   let left: string[] = [];
   beforeAll(() => {
     left = unreached(topLevelFiles(), commands(), importedFiles(), subpathFiles());
-  }, scaledTestTimeout(30_000));
+  });
 
   it("are each run by a package.json script, a workflow or lefthook, or imported", () => {
     expect(

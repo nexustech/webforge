@@ -183,18 +183,14 @@ describe("the bundled font packages", () => {
     }
   });
 
-  it(
-    "hold every file the catalogue lists, byte for byte",
-    () => {
-      for (const font of FONT_CATALOGUE) {
-        for (const file of font.files) {
-          const data = readFileSync(require.resolve(`${font.package}/files/${file.file}`));
-          expect(data.byteLength, file.file).toBe(file.bytes);
-          expect(sha256(data), file.file).toBe(file.sha256);
-        }
+  it("hold every file the catalogue lists, byte for byte", () => {
+    for (const font of FONT_CATALOGUE) {
+      for (const file of font.files) {
+        const data = readFileSync(require.resolve(`${font.package}/files/${file.file}`));
+        expect(data.byteLength, file.file).toBe(file.bytes);
+        expect(sha256(data), file.file).toBe(file.sha256);
       }
-      // Reads and hashes all 206 files.
-    },
-    scaledTestTimeout(30_000),
-  );
+    }
+    // Reads and hashes all 206 files.
+  });
 });

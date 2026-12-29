@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import type { FitFault } from "../fits.js";
 
 // Rules 7 and 8 of dialog-fit's rounds (#1650, #1672): Tab and Shift+Tab leave a dialog at its
@@ -98,7 +99,10 @@ export async function keyboardFaults(page: Page, dialog: Locator): Promise<FitFa
 }
 
 /** How long rule 8 gives a tooltip to open on the control the focus reached: its delay and more. */
-const TOOLTIP_OPENS_MS = 800;
+const TOOLTIP_OPENS_MS = shortLimit(
+  800,
+  "a control whose text isn't cut short opens none, and each such control waits this out",
+);
 
 /** How long rule 8 gives a dialog's last control to throw the focus, once Tab has come round. */
 const THROWN_LATE_MS = 600;

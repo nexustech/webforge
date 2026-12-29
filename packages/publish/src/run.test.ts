@@ -132,23 +132,19 @@ const harnesses: Record<string, () => Promise<Harness>> = {
 
 // Real servers over the network stack, several publishes per test.
 describe.each(Object.entries(harnesses))("publishSite with %s (4.1)", (_name, harness) => {
-  it("publishes, then finds the new home page at the live address", {
-    timeout: 30_000,
-  }, async () => {
+  it("publishes, then finds the new home page at the live address", async () => {
     const destination = await harness();
 
-    const events = await run(destination, version(1), AbortSignal.timeout(20_000));
+    const events = await run(destination, version(1), AbortSignal.timeout(30_000));
 
     const types = events.map((event) => event.type);
     expect(types.slice(-3)).toEqual(["published", "verifying", "verified"]);
     expect(events.at(-1)).toMatchObject({ type: "verified", result: { status: "live" } });
   });
 
-  it("keeps the previous site usable when cancelled part-way, and checks nothing", {
-    timeout: 30_000,
-  }, async () => {
+  it("keeps the previous site usable when cancelled part-way, and checks nothing", async () => {
     const destination = await harness();
-    await run(destination, version(1), AbortSignal.timeout(20_000));
+    await run(destination, version(1), AbortSignal.timeout(30_000));
     const controller = new AbortController();
 
     let caught: unknown;

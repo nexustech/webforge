@@ -805,7 +805,7 @@ export const CASES: readonly FitCase[] = [
       const dialog = await shown(page.getByRole("dialog", { name: "Preview on your phone" }));
       await expect(
         dialog.getByRole("img", { name: "QR code of the preview's address" }),
-      ).toBeVisible({ timeout: 15_000 });
+      ).toBeVisible();
       return dialog;
     },
   },
@@ -1305,7 +1305,7 @@ export const CASES: readonly FitCase[] = [
     open: async ({ app, page }) => {
       await failSaves(app, "read-only");
       await page.getByRole("banner").getByRole("button", { name: "Undo", exact: true }).click();
-      await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
+      await expect(saveStatus(page)).toHaveAttribute("data-status", "error");
       await page
         .getByRole("banner")
         .getByRole("button", { name: "Not saved", exact: true })
@@ -1395,11 +1395,11 @@ export async function connectAiApp({ app, page }: Context): Promise<{ remove(): 
     await client.listTools();
     // Connected, as AI apps says, before it closes: the title bar's status follows that (a 5 s
     // wait for the status alone, the dialog closed at once, missed it once on macOS).
-    await expect(dialog.getByText("Connected", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByText("Connected", { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     await expect(
       page.getByRole("button", { name: "Connected AI apps: Test client. Open AI apps." }),
-    ).toBeVisible({ timeout: 15_000 });
+    ).toBeVisible();
   } catch (error) {
     await remove().catch(() => undefined);
     throw error;

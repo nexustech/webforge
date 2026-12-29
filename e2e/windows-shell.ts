@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 
 // A PowerShell script made ready before a test needs it, then told to act with one line (#2433,
 // #2432). Starting PowerShell and compiling a script's calls takes seconds on Windows, longer than
@@ -83,7 +84,7 @@ export async function preparedPowerShell(
     await expect
       .poll(() => /^ready\r?$/m.test(output) || !running() || failure !== undefined, {
         message: `PowerShell, ready to ${word}`,
-        timeout: readyWithinMs,
+        timeout: shortLimit(readyWithinMs, "it has to end inside its caller's own limit"),
       })
       .toBe(true);
   } catch (error) {

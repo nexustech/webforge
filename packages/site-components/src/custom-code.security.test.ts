@@ -1,4 +1,5 @@
 // Security review S22 (docs/reviews/2026-10-30-security-review.md), restored by #659.
+import { shortLimit } from "@webforge/test-run/limits";
 import { describe, expect, it } from "vitest";
 import { isWhole, sanitizeCustomCode } from "./custom-code.js";
 
@@ -139,7 +140,9 @@ describe("url(#id) in a style, only where it loads nothing (#2892)", () => {
       "<svg><rect></rect></svg>",
     );
     // A few milliseconds; were every split of it tried, many seconds.
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(performance.now() - started).toBeLessThan(
+      shortLimit(2_000, "a speed check: it takes a few milliseconds"),
+    );
   });
 
   it("drops src() in an SVG attribute too", () => {

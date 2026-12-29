@@ -191,7 +191,7 @@ async function zoomStays(value: string): Promise<void> {
         seen.push(await zoom.inputValue());
         return seen.slice(-5);
       },
-      { intervals: [250], timeout: 5_000 },
+      { intervals: [250] },
     )
     .toEqual(Array.from({ length: 5 }, () => value));
 }
@@ -343,7 +343,7 @@ test("starts Mobile at 150% from the canvas's left edge only once it's too wide 
           samples.push(await anchoredLeft());
           return samples.length >= 4 && samples.slice(-4).every((each) => each === samples.at(-1));
         },
-        { intervals: [250], timeout: 5_000 },
+        { intervals: [250] },
       )
       .toBe(true);
     seen.push(samples.at(-1) === true);

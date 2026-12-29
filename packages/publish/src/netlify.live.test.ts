@@ -1,3 +1,4 @@
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { netlifyClient, netlifyPublisher } from "./netlify.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
@@ -53,7 +54,7 @@ async function servedPage(url: string, expected: string): Promise<string> {
 
 describe.skipIf(token === "" || siteId === "")("Netlify live check", () => {
   it("deploys, re-deploys only the changed file, restores, and lists forms", {
-    timeout: 300_000,
+    timeout: scaledTestTimeout(300_000),
   }, async () => {
     // A fresh run id, so the first deploy has files Netlify doesn't have yet.
     const run = Date.now().toString(36);

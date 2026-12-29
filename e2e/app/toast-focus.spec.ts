@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { ACTION_BAR_ACTION, ACTION_BAR_LABEL, SELECTED_COMPONENT } from "@webforge/engine/puck-dom";
-import { UNTIL_SAVED } from "./budget.js";
+import { DISMISSED_WAIT, UNTIL_SAVED } from "./budget.js";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { clickSettled } from "./settled.js";
@@ -80,7 +80,7 @@ test("reaches a notice's Undo from Theme Studio by keyboard, and Escape there ke
   await expect(features).not.toHaveClass(/bg-secondary!/);
   // Theme Studio shows what the undo left, and has the focus again.
   await expect(accent).toHaveAttribute("aria-checked", "false");
-  await expect(notice).toHaveCount(0);
+  await expect(notice).toHaveCount(0, { timeout: DISMISSED_WAIT });
   await expect
     .poll(() => studio(page).evaluate((dialog) => dialog.contains(document.activeElement)))
     .toBe(true);

@@ -15,9 +15,6 @@ import {
 import { testHash } from "./testing.js";
 import { DEFAULT_THEME } from "./theme.js";
 
-// Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
-// several times that on a busy machine, so the property tests set their own timeouts.
-
 const options = {
   name: "Rosa's Bakery",
   language: "en-GB",
@@ -119,7 +116,7 @@ describe("siteDocSchema", () => {
       }),
       { numRuns: 100 },
     );
-  }, 30_000);
+  });
 
   it("reads a file from before the back-to-top button unchanged, and keeps the button's options (2.9)", () => {
     const before = JSON.stringify(site);

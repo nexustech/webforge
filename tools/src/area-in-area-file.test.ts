@@ -3,9 +3,6 @@ import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/area-in-area-file.grit", import.meta.url));
 
 /**
@@ -56,5 +53,5 @@ const folder = tempDirForFile("area-in-area-file-");
 describe("the Biome plugin against an area declared outside area.ts (#2012)", () => {
   it("refuses an Area declared or checked with satisfies, and leaves other values alone", () => {
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 });

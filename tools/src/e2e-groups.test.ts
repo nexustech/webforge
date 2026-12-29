@@ -190,7 +190,7 @@ describe("ci.yml", () => {
     expect(ci).toContain(`local win_groups=${GROUPS.windows} mac_groups=${GROUPS.macos} `);
   });
 
-  it.each(["e2e-linux", "e2e-linux-export"])(
+  it.each(["e2e-linux", "e2e-linux-export", "export-browsers"])(
     "gives Linux's %s job Playwright's limit and 9 minutes for the rest",
     (name) => {
       expect(ciJobs(ci).get(name)).toContain(`\n    timeout-minutes: ${SUITE_MINUTES.linux + 9}\n`);

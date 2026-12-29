@@ -1,5 +1,6 @@
 import { basename } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { timeForRun } from "../budget.js";
 import { sideTab } from "../editor.js";
 import { type FitFault, LEAST_SPARE, sizeWindow, titleBarFaults, titleBarLayout } from "../fits.js";
@@ -173,14 +174,13 @@ export function fitRound(file: string): readonly [title: string, check: () => Pr
     );
     // About eighty cases in the two windows, each opened, measured and closed: 50 s to 3.5 minutes a
     // round in CI, the rounds that drive each case's changes of state the longest, and 960 × 600 in
-    // Dark, on macOS, the longest of them (204 s of the 4 minutes it had, 24 Dec 2026, #2370). A
-    // window whose cases can't be checked stops after GIVE_UP_AFTER of them, each given up in 10 s:
-    // within this for one window, but maybe not for both, with the app started again after each, so
-    // what couldn't be checked is logged as it happens (`note`). Add Page › Blog's case gives its
-    // click, its post's check and the switch back to Home 30 s each on CI, beyond the 10 s every
-    // other step has (#2481). Locally, three times as long: a machine busy with other worktrees'
-    // checks ran rounds 4–10 times slower than CI (#1690).
-    test.setTimeout(timeForRun(5 * 60_000));
+    // Dark, on macOS, the longest of them: 204, 228, then 258 s on the nights of 27 to 29 Dec 2026,
+    // of the 5 minutes it had (#3099). A window whose cases can't be checked stops after
+    // GIVE_UP_AFTER of them, each given up once a click has waited 10 s or a check 30: within this,
+    // but only just when both windows do, so what couldn't be checked is logged as it happens
+    // (`note`). Locally, three times as long: a machine busy with other worktrees' checks ran rounds
+    // 4–10 times slower than CI (#1690).
+    test.setTimeout(timeForRun(10 * 60_000));
     if (round.titleBarOnly === true) {
       const context = await start(round);
       try {
@@ -257,17 +257,20 @@ async function expectTitleBarFits(name: string, context: Context): Promise<numbe
     let faults: FitFault[] = [{ rule: 6, says: "the title bar wasn't measured in time" }];
     let spare = Number.NaN;
     await expect
-      .poll(async () => {
-        try {
-          const layout = await titleBarLayout(page, short, whole);
-          spare = layout.spare;
-          faults = titleBarFaults(layout);
-        } catch (error) {
-          spare = Number.NaN;
-          faults = [{ rule: 6, says: `the title bar wasn't measured: ${String(error)}` }];
-        }
-        return faults.length;
-      })
+      .poll(
+        async () => {
+          try {
+            const layout = await titleBarLayout(page, short, whole);
+            spare = layout.spare;
+            faults = titleBarFaults(layout);
+          } catch (error) {
+            spare = Number.NaN;
+            faults = [{ rule: 6, says: `the title bar wasn't measured: ${String(error)}` }];
+          }
+          return faults.length;
+        },
+        { timeout: timeForRun(shortLimit(10_000, "a fault waits this out at each width")) },
+      )
       .toBe(0)
       .catch(() => undefined);
     const shown = whole === undefined ? "" : `with “${whole}”, `;
@@ -292,9 +295,7 @@ async function checkTitleBar(context: Context): Promise<void> {
   let connected: { remove(): Promise<void> } | undefined;
   try {
     await addStep(page);
-    await expect(saveStatus(page)).toHaveAttribute("data-status", "error", {
-      timeout: 15_000,
-    });
+    await expect(saveStatus(page)).toHaveAttribute("data-status", "error");
     connected = await connectAiApp(context);
     // In each mode, as Advanced has a mark (#1749). The px popover's case, last, leaves Advanced on; a round that skips it doesn't.
     for (const level of LEVELS) {
@@ -317,9 +318,9 @@ async function phonePreviewOn({ app, page }: Context): Promise<void> {
   ) {
     await chooseFromMenu(app, page, "File", "Preview on Phone…");
     const dialog = page.getByRole("dialog", { name: "Preview on your phone" });
-    await expect(dialog.getByRole("img", { name: "QR code of the preview's address" })).toBeVisible(
-      { timeout: 15_000 },
-    );
+    await expect(
+      dialog.getByRole("img", { name: "QR code of the preview's address" }),
+    ).toBeVisible();
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     // Until it has faded out, the rest of the window is hidden from `getByRole`, and an open side
     // column is taken for a folded one.
@@ -388,7 +389,7 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   await phonePreviewOn(context);
   const failing = await failSaves(app);
   await addStep(page);
-  await expect(saveStatus(page)).toHaveAttribute("data-status", "error", { timeout: 15_000 });
+  await expect(saveStatus(page)).toHaveAttribute("data-status", "error");
   await connectAiApp(context);
 
   const beside = await page.locator('[data-slot="title-bar"]').evaluate((bar) => {
@@ -436,7 +437,7 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   // Let go, tried again at once, and saved.
   await failing();
   await pressSave(app);
-  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
   await sweep("Saved");
 
   const holding = await holdSaves(app);
@@ -445,5 +446,5 @@ async function checkTitleBarWidths(context: Context): Promise<void> {
   await expect(saveStatus(page)).toHaveAttribute("data-status", "saving");
   await sweep("Saving…");
   await holding();
-  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved", { timeout: 15_000 });
+  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
 }

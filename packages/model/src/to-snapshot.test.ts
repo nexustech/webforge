@@ -12,9 +12,6 @@ import { testHash } from "./testing.js";
 import { DEFAULT_THEME } from "./theme.js";
 import { siteToSnapshot } from "./to-snapshot.js";
 
-// Timeouts (#1052): fast-check makes and checks a hundred whole sites here, seconds alone and
-// several times that on a busy machine, so the property tests set their own timeouts.
-
 const HASH = testHash("c");
 
 function bakery(): SiteDoc {
@@ -358,5 +355,5 @@ describe("siteToSnapshot", () => {
       }),
       { numRuns: 100 },
     );
-  }, 30_000);
+  });
 });

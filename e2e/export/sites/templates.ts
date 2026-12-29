@@ -13,7 +13,7 @@ export const TEMPLATES_SITE: FixtureSite = {
     const folders = readTemplates();
     // Each template's photos are encoded in each size and format: up to a minute apiece on a loaded
     // CI runner.
-    test.setTimeout(folders.length * 60_000);
+    test.setTimeout(Math.max(1, folders.length) * 60_000);
     for (const folder of folders) {
       const pages = await exportTemplateThroughPipeline(folder, join(dir, folder.template.id));
       expect(pages, folder.template.id).toContain("index.html");

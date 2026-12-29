@@ -7,7 +7,7 @@ import { pngHeader, testSite } from "@webforge/model/testing";
 import { ProjectStore } from "@webforge/storage";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto, TYPESCRIPT_HOOK } from "@webforge/test-utils";
-import { scaledTestTimeout, tempDirFactory } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, shortLimit, tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
@@ -509,7 +509,9 @@ describe("the storage writer thread (R13b)", () => {
         expect(made.status).toBe("opened");
         // The stall happened, inside the time measured.
         expect(took).toBeGreaterThanOrEqual(STALL_MS);
-        expect(longestGap).toBeLessThan(STALL_MS);
+        expect(longestGap).toBeLessThan(
+          shortLimit(STALL_MS, "the writer's stall, which this thread mustn't wait for"),
+        );
         for (const write of writes) expect(write).not.toHaveBeenCalled();
       } finally {
         clearInterval(heartbeat);

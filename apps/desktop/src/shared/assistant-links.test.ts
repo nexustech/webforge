@@ -1,3 +1,4 @@
+import { scaledTestTimeout, shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { linkToOpen, webAddress } from "./assistant-links.js";
 import type { ConversationTurn } from "./ipc/assistant.js";
@@ -42,12 +43,18 @@ describe("a reply's links (ADR 0026 §7, openLink)", () => {
     expect(linkToOpen(turn("file:///etc/passwd"), "file:///etc/passwd")).toBeUndefined();
   });
 
-  it("answers at once for a reply built to stall a pattern (#1001's review)", () => {
-    // 200k characters of unclosed Markdown links, the longest reply, against the longest href. A
-    // pattern that backtracks on them runs past the test's timeout, which fails it; nothing reads a
-    // clock, which a busy machine stretches (#1052).
-    const stalling = turn("](a".repeat(66_667));
-    expect(linkToOpen(stalling, `https://a.example/${"a".repeat(1_970)}`)).toBeUndefined();
-    expect(linkToOpen(stalling, "http://www.a.example/")).toBeUndefined();
-  });
+  // 200k characters of unclosed Markdown links, the longest reply, against the longest href. A
+  // pattern that backtracks on them runs past this test's own limit, which fails it; nothing reads a
+  // clock, which a busy machine stretches (#1052).
+  it(
+    "answers at once for a reply built to stall a pattern (#1001's review)",
+    () => {
+      const stalling = turn("](a".repeat(66_667));
+      expect(linkToOpen(stalling, `https://a.example/${"a".repeat(1_970)}`)).toBeUndefined();
+      expect(linkToOpen(stalling, "http://www.a.example/")).toBeUndefined();
+    },
+    scaledTestTimeout(
+      shortLimit(15_000, "a speed check: a pattern for Markdown's links takes 50 s, this 2 ms"),
+    ),
+  );
 });

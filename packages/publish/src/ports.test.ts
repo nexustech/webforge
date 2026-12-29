@@ -5,7 +5,7 @@ import { listenOnUsablePort, onUsablePort, REFUSED_PORTS, usablePort } from "./p
 /** Why `fetch` refused to reach `port`, or nothing if it tried. */
 async function refusal(port: number): Promise<string | undefined> {
   try {
-    await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(2_000) });
+    await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(30_000) });
     return undefined;
   } catch (error) {
     const cause = (error as { cause?: unknown }).cause;

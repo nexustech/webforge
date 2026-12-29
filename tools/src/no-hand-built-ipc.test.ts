@@ -3,9 +3,6 @@ import { tempDirForFile } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { type GritProbes, refusedProbes, reportedProbes } from "./lib/grit-probes.test-helper.js";
 
-// Timeouts (#1052): the test runs Biome with the plugin over its probes, seconds alone and several
-// times that on a busy machine, so it sets its own timeout.
-
 const plugin = fileURLToPath(new URL("../biome/no-hand-built-ipc.grit", import.meta.url));
 
 /** Each probe: the lines of a main test, and whether the plugin reports them (#1981). */
@@ -81,5 +78,5 @@ const folder = tempDirForFile("hand-built-ipc-");
 describe("the Biome plugin against hand-built fakes of ipcMain (#1981)", () => {
   it("reports a fake's handle function, and leaves a handle that holds a value", () => {
     expect(reportedProbes(plugin, PROBES, DECLARATIONS, folder)).toEqual(refusedProbes(PROBES));
-  }, 30_000);
+  });
 });

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ElectronApplication, Page } from "@playwright/test";
+import { OPEN_WAIT } from "./budget.js";
 import { editor } from "./editor.js";
 import { LEAST_SPARE, sizeWindow, titleBarFaults, titleBarLayout } from "./fits.js";
 import { userDataOf, waitForCanvas } from "./launch.js";
@@ -169,9 +170,9 @@ for (const [width, height, zoom] of [
     // On, its dialog closed: the cue stays in the title bar.
     await chooseFromMenu(app, page, "File", "Preview on Phone…");
     const dialog = page.getByRole("dialog", { name: "Preview on your phone" });
-    await expect(dialog.getByRole("img", { name: "QR code of the preview's address" })).toBeVisible(
-      { timeout: 15_000 },
-    );
+    await expect(
+      dialog.getByRole("img", { name: "QR code of the preview's address" }),
+    ).toBeVisible();
     // Its close button: Escape would first close the tooltip of Help, which has the focus.
     await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
     await expect(dialog).toHaveCount(0);
@@ -231,7 +232,7 @@ async function expectTitleBarFits(count: string, width: number): Promise<void> {
     // Half a pixel for the zoom's rounding (#1195).
     expect(layout.publishRight, count).toBeLessThanOrEqual(layout.room + 0.5);
     expect(layout.spare, count).toBeGreaterThanOrEqual(LEAST_SPARE);
-  }).toPass({ timeout: 5_000 });
+  }).toPass({ timeout: OPEN_WAIT });
 }
 
 const leftStrip = () => editor(page).leftStrip;

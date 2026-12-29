@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { SCREENSHOT_TOLERANCE } from "./visual/tolerance.js";
 
 // The editor UI's and the site components' stories (packages/editor-ui, packages/site-components):
@@ -31,7 +32,8 @@ export default defineConfig({
   expect: {
     // Likewise, a tall page's full-page screenshot, taken until two in a row match, took over the
     // default 5 s under a full local run's load (Themes › Atelier, #754).
-    timeout: 15_000,
+    // Under the app's 30 s: a story opens no window and saves nothing.
+    timeout: shortLimit(15_000, "a story has a minute in all, for its checks in both themes"),
     toHaveScreenshot: { animations: "disabled", caret: "hide", ...SCREENSHOT_TOLERANCE },
   },
   use: {
