@@ -310,11 +310,11 @@ describe("the Café template's Home (#1558)", () => {
       buttonLabel: "Find us",
       buttonLink: { kind: "page", pageId: site.homePageId, anchor: "find-us" },
     });
-    const target = sections(site).filter((node) => node.props.advanced?.anchorId === "find-us");
+    // Once on Home, as one page too, where Visit us would show them again.
+    const target = sections(site).filter((node) => node.type === "ContactDetails");
     expect(target).toHaveLength(1);
     expect(target[0]).toMatchObject({
-      type: "ContactDetails",
-      props: { showHours: true, showContact: true },
+      props: { advanced: { anchorId: "find-us" }, showHours: true, showContact: true },
     });
   });
 
@@ -401,6 +401,8 @@ describe("every template's sample contact details (#1254)", () => {
           expect(["none", undefined], `${template.id}: ${name}`).toContain(node.props[name]);
         }
         if (node.type === "TeamMember" && exampleFields(node.props).length > 0) {
+          // All of what's made up about them: a role alone would go unnoticed once the name is theirs.
+          expect(exampleFields(node.props), template.id).toEqual(["name", "role", "text"]);
           people.push(node.props.id);
         }
         if (node.type !== "Testimonial") return;

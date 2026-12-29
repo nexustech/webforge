@@ -58,6 +58,11 @@ describe("a one-page site from every template", () => {
       const home = site.pages[site.homePageId]?.doc.content ?? [];
       // One Hero at most, and every element with an id of its own.
       expect(home.filter((node) => node.type === "Hero").length).toBeLessThanOrEqual(1);
+      // The hours and contact details once at most, too (#1558).
+      expect(
+        home.filter((node) => node.type === "ContactDetails").length,
+        template.id,
+      ).toBeLessThanOrEqual(1);
       const ids = idsIn(home);
       expect(new Set(ids).size).toBe(ids.length);
       // A section link for each page that was merged, in page order, to an anchor on the page.
@@ -78,6 +83,53 @@ describe("a one-page site from every template", () => {
       expect(brokenLinks(site)).toEqual([]);
     });
   }
+});
+
+describe("mergeIntoHome on the Café template (#1558)", () => {
+  it("shows the hours and contact details once, where a page that starts with them is linked", () => {
+    const { template, images } = readTemplate("cafe");
+    const site = siteFromTemplate(template, images, {
+      name: "Rosa's",
+      theme: DEFAULT_THEME,
+      pages: { leaveOut: [], recipes: [], onePage: true },
+    });
+    const home = site.pages[site.homePageId]?.doc.content ?? [];
+    expect(home.filter((node) => node.type === "ContactDetails")).toHaveLength(1);
+    expect(
+      site.menu.items.find((item) => item.kind === "section" && item.label === "Visit us"),
+    ).toMatchObject({ link: { pageId: site.homePageId, anchor: "find-us" } });
+    // The rest of Visit us still comes along.
+    expect(home.slice(-2).map((node) => node.type)).toEqual(["Faq", "ContactForm"]);
+  });
+
+  it("gives a page with nothing else no menu item, and sends its links to Home's details", () => {
+    const { template } = readTemplate("cafe");
+    const site = structuredClone(template.site);
+    const visit = site.pages["cafe-visit" as PageId];
+    if (visit !== undefined) visit.doc.content = visit.doc.content.slice(0, 1);
+    const hero = site.pages[site.homePageId]?.doc.content[0];
+    if (hero !== undefined) hero.props.buttonLink = { kind: "page", pageId: "cafe-visit" };
+    mergeIntoHome(site);
+    expect(
+      site.menu.items.flatMap((item) => (item.kind === "section" ? [item.label] : [])),
+    ).not.toContain("Visit us");
+    expect(site.pages[site.homePageId]?.doc.content[0]?.props.buttonLink).toMatchObject({
+      pageId: site.homePageId,
+      anchor: "find-us",
+    });
+  });
+
+  it("keeps a page's contact details when Home's show only the hours", () => {
+    const { template } = readTemplate("cafe");
+    const site = structuredClone(template.site);
+    const details = site.pages[site.homePageId]?.doc.content.find(
+      (node) => node.type === "ContactDetails",
+    );
+    if (details !== undefined) details.props.showContact = false;
+    mergeIntoHome(site);
+    const home = site.pages[site.homePageId]?.doc.content ?? [];
+    expect(home.filter((node) => node.type === "ContactDetails")).toHaveLength(2);
+  });
 });
 
 describe("mergeIntoHome on the Trades template", () => {

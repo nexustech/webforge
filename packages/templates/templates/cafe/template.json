@@ -1021,8 +1021,8 @@
                 "id": "contact-details",
                 "variant": "split",
                 "colors": "page",
-                "title": "Find us",
-                "text": "<p>Here's where we are, and when we're open.</p>",
+                "title": "Plan your visit",
+                "text": "<p>A few things to know before you come.</p>",
                 "showHours": true,
                 "showContact": true
               }
