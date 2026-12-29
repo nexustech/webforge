@@ -114,15 +114,9 @@ const TABS = (ground: string) =>
     )
     .join("")}</div></div>`;
 
-/** Panels a visitor chooses from. */
+/** Panels a visitor chooses from, on a light and a dark ground. */
 export const OwnTabs: Story = {
-  args: { site: true, html: TABS("bg-base-100") },
-  play: () => runBehaviours("tabs"),
-};
-
-/** The same on a dark ground, whose text the row takes the colour of. */
-export const OwnTabsOnADarkGround: Story = {
-  args: { site: true, html: TABS(DARK) },
+  args: { site: true, html: TABS("bg-base-100") + TABS(DARK) },
   play: () => runBehaviours("tabs"),
 };
 
