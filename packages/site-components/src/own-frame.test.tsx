@@ -164,6 +164,15 @@ describe("a component's own arrows (#2164)", () => {
     expect(one("[data-wf-carousel-status]").textContent).toBe("2 of 2");
   });
 
+  it("can be over the slides, whose links are still clicked between them", () => {
+    const { one } = page(filled(carousel(controls(both) + slides("One"))));
+    expect(one("[data-wf-carousel]").classList.contains("isolate")).toBe(true);
+    expect(one("[data-wf-carousel-track]").classList.contains("-z-1")).toBe(true);
+    const round = one("[data-wf-carousel-controls] > div");
+    expect(round.classList.contains("pointer-events-none")).toBe(true);
+    expect(one("[data-wf-carousel-next]").classList.contains("pointer-events-auto")).toBe(true);
+  });
+
   it("leave Webforge to draw the one that isn't there, and no empty row", () => {
     const next = page(filled(carousel(controls(arrow("next", "Go")) + slides("One"))));
     expect(next.one("[data-wf-carousel-previous]").className).toContain("btn");
@@ -263,6 +272,18 @@ describe("what's put in a component's carousels and tabs (#2164)", () => {
       expect(one("[data-wf-carousel-track] [href]").textContent).toBe("More");
       expect(one("[data-wf-carousel-track]").nextElementSibling?.tagName).toBe("P");
     }
+  });
+});
+
+describe("the text of what Webforge draws round a component's own (#2164)", () => {
+  it("is in the colour of the text round it, which only the component knows", () => {
+    const tab = mark("tab", mark("tab-label", "A", "", "p"));
+    const html = filled(carousel(slides("One"), " dots-under autoplay-5") + mark("tabs", tab));
+    const { all } = page(html);
+    const buttons = all("[data-wf-carousel] button");
+    expect(buttons).toHaveLength(4);
+    for (const button of buttons) expect(button.className).toContain(SURROUNDING);
+    expect(html).toMatch(/role="tab" class="[^"]*\btext-inherit\b/);
   });
 });
 
