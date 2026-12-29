@@ -32,7 +32,7 @@ import { labelFor } from "../editor/labels.js";
 import { breakpointOf } from "../editor/responsive-value.js";
 import { useDocument, useUi } from "../editor/use-document.js";
 import type { ContextualToolbar } from "../shell/contextual-toolbars.js";
-import { TOOLBAR_NAME_CLASS, useFitLevel } from "../shell/toolbar-fit.js";
+import { TOOLBAR_CHOICE_CLASS, TOOLBAR_NAME_CLASS, useFitLevel } from "../shell/toolbar-fit.js";
 import { holderOf } from "./element-holder.js";
 
 /** The width and height of a layout's icon, and the gap between its columns. */
@@ -199,7 +199,11 @@ export function ColumnsTools({
           {layouts.map((each) => (
             <Tooltip key={each}>
               <TooltipTrigger asChild>
-                <ToggleGroupItem value={each} aria-label={t(`field.columnLayout.${each}`)}>
+                <ToggleGroupItem
+                  value={each}
+                  aria-label={t(`field.columnLayout.${each}`)}
+                  className={TOOLBAR_CHOICE_CLASS}
+                >
                   <LayoutIcon layout={each} count={count} />
                 </ToggleGroupItem>
               </TooltipTrigger>
@@ -240,7 +244,10 @@ export function ColumnsTools({
           value={outlines ? [OUTLINES] : []}
           onValueChange={(next) => onOutlines(next.includes(OUTLINES))}
         >
-          <ToggleGroupItem value={OUTLINES} className="whitespace-nowrap">
+          <ToggleGroupItem
+            value={OUTLINES}
+            className={cn("whitespace-nowrap", TOOLBAR_CHOICE_CLASS)}
+          >
             {t("columnsToolbar.showOutlines")}
           </ToggleGroupItem>
         </ToggleGroup>

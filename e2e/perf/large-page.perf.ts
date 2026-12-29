@@ -419,8 +419,8 @@ test("a page with 200+ elements against the editing budgets", async () => {
     await expect(page.locator(".undo-history__step")).toHaveCount(before + HISTORY_STEPS);
 
     // The title bar's Undo and Redo (#110), each run fewer times than there are steps.
-    const undo = await timeClicks('[data-slot="title-bar"] button[aria-label="Undo"]', UNDO_RUNS);
-    const redo = await timeClicks('[data-slot="title-bar"] button[aria-label="Redo"]', UNDO_RUNS);
+    const undo = await timeClicks('[data-slot="tool-row"] button[aria-label="Undo"]', UNDO_RUNS);
+    const redo = await timeClicks('[data-slot="tool-row"] button[aria-label="Redo"]', UNDO_RUNS);
     // Each jump goes to the other end, so each one changes the canvas: start, end, start, end…
     const jumpToStart: number[] = [];
     const jumpToEnd: number[] = [];

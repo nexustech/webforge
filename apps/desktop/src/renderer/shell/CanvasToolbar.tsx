@@ -95,7 +95,7 @@ const TITLE_CHARACTERS = 20;
 const percent = (zoom: number) => Math.round(zoom * 100);
 
 /**
- * The canvas toolbar (F-ED-8, UI1, LF-4): on the left, zoom in and out, Rotate, the zoom (Fit
+ * The canvas toolbar (F-ED-8, UI1, LF-4), in the title bar's second row (UR-16): on the left, zoom in and out, Rotate, the zoom (Fit
  * first), the View menu (F-ED-25), a custom width and the page's size and scale ("1280 × 879 @
  * 64%"), which opens the device list, the person's own devices and *Add device…* included; on the
  * right, which page the canvas shows and Desktop · Tablet · Mobile. Changing any of them is never
@@ -148,9 +148,10 @@ export function CanvasToolbar({
       ref={toolbar}
       role="toolbar"
       aria-label={t("canvasToolbar.label")}
-      // Text in the toolbar's own colour: muted text is under 4.5:1 on the toolbar. Its overflow is
-      // hidden for a moment only, until the View menu takes what doesn't fit.
-      className="flex h-9 shrink-0 items-center gap-2 overflow-hidden border-b border-border-strong bg-toolbar px-2 text-foreground"
+      // Its height, line and fill are the title bar's second row's, and its text the row's colour:
+      // muted text is under 4.5:1 there. Its overflow is hidden for a moment only, until the View
+      // menu takes what doesn't fit.
+      className="flex h-full items-center gap-2 overflow-hidden px-2"
     >
       {/* LF-4: the zoom, Rotate, Fit, View and the size on the left; page and device on the right. */}
       {fit < FIT.zoom && (

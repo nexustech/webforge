@@ -526,17 +526,13 @@ describe("StartScreen", () => {
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
-  it("opens nothing else while a site opens, from the title bar, Ctrl+O or Open… (#1745)", async () => {
+  it("opens nothing else while a site opens, from File, Ctrl+O or Open… (#1745)", async () => {
     const sites = api([bakery, florist]);
     sites.openRecent.mockImplementation(() => new Promise<ProjectResult>(() => undefined));
     await render(sites);
 
     await act(async () => button("Rosa's Bakery")?.click());
-    const titleBarOpen = [...container.querySelectorAll("button")].find((each) =>
-      each.getAttribute("aria-label")?.startsWith("Open Site…"),
-    );
-    expect(titleBarOpen).toBeDefined();
-    await act(async () => titleBarOpen?.click());
+    // Ctrl+O is File › Open Site… too: one command.
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "o", ctrlKey: true }));
     });

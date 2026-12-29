@@ -1,25 +1,23 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button, type EditorLevel, EditorLevelProvider, MenuClearance } from "@webforge/editor-ui";
-import type { HistoryState } from "@webforge/history";
 import { reason } from "@webforge/i18n";
-import { BotIcon, PanelBottomIcon, PanelLeftIcon, PanelRightIcon } from "lucide-react";
+import { BotIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
 import type { AutosaveState } from "../storage/autosave.js";
 import { SaveStatus } from "../storage/SaveStatus.js";
-import { LONG_NAMES, longStepLabel } from "../testing/fixtures.js";
+import { CANVAS_TOOLBAR } from "../testing/canvas-toolbar-props.js";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { AdvancedModeMark } from "./AdvancedModeMark.js";
-import { CommandButton } from "./CommandButton.js";
+import { CanvasToolbar } from "./CanvasToolbar.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandSpec, createCommandRegistry } from "./commands.js";
 import { ModeToggle } from "./ModeToggle.js";
-import { PanelsMenu } from "./PanelsMenu.js";
-import { TitleBar, type TitleBarProps } from "./TitleBar.js";
-import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
-import { UndoStepsMenu } from "./UndoStepsMenu.js";
+import { TitleBar } from "./TitleBar.js";
+import { ToolRow } from "./ToolRow.js";
 
 const noop = () => undefined;
 
@@ -64,18 +62,16 @@ const COMMANDS: readonly CommandSpec[] = [
 
 function WithCommands({
   commands,
-  undoSteps,
   width,
   siteName = "Bloom Bakery",
   searchHelp,
   level = "simple",
-  tools,
+  start = false,
   saveStatus = savedAs({ status: "saved" }),
   aiStatus,
   textZoom = 1,
 }: {
   readonly commands: readonly CommandSpec[];
-  readonly undoSteps?: ReactNode;
   /** The window's width, in pixels: the story's own otherwise. */
   readonly width?: number;
   /** The site's name in the command box. */
@@ -84,10 +80,10 @@ function WithCommands({
   readonly searchHelp?: (query: string) => void;
   /** The editor's level, Simple unless given (#1749). */
   readonly level?: EditorLevel;
-  /** Design | Content and what App puts beside it: nothing unless given. */
-  readonly tools?: ReactNode;
+  /** The start screen's: no second row. */
+  readonly start?: boolean;
   /** The save status: "Saved" unless given. */
-  readonly saveStatus?: TitleBarProps["saveStatus"];
+  readonly saveStatus?: ReactNode;
   /** The AI apps' status: nothing unless given. */
   readonly aiStatus?: ReactNode;
   /**
@@ -107,11 +103,17 @@ function WithCommands({
         <div style={width === undefined ? undefined : { width: width / textZoom, zoom: textZoom }}>
           <TitleBar
             siteName={siteName}
-            undoSteps={undoSteps}
             searchHelp={searchHelp}
-            tools={tools}
-            saveStatus={saveStatus}
-            aiStatus={aiStatus}
+            tools={
+              start ? undefined : (
+                <ToolRow
+                  saveStatus={saveStatus}
+                  modes={MODES}
+                  aiStatus={aiStatus}
+                  canvasTools={<CanvasToolbar {...CANVAS_TOOLBAR} />}
+                />
+              )
+            }
           />
         </div>
       </EditorLevelProvider>
@@ -136,14 +138,16 @@ export const Complete: Story = {
 
 const START = new Set<string>([COMMAND_IDS.newSite, COMMAND_IDS.openSite]);
 
-/** The start screen: no site open, so no Undo, Redo, Site Check, Preview, Export or Publish (#1009). */
+/** The start screen: no site open, so one row, its menus and Search Commands only (#1009, UR-16). */
 export const StartScreen: Story = {
-  render: () => <WithCommands commands={COMMANDS.filter((command) => START.has(command.id))} />,
+  render: () => (
+    <WithCommands start commands={COMMANDS.filter((command) => START.has(command.id))} />
+  ),
 };
 
 /**
- * A 960 px window: the menus in one Menu button, Site Check's count only what most needs doing,
- * Preview and Export icons, nothing cut off or over anything else (#1009, #1166).
+ * A 960 px window: the menus' titles and the buttons' words as at any width, nothing cut off or
+ * over anything else (UR-16).
  */
 export const At960: Story = {
   tags: ["wide-window"],
@@ -151,8 +155,8 @@ export const At960: Story = {
 };
 
 /**
- * A 1280 px window: Site Check shows what it found, and Preview, Export and Publish their names,
- * Publish filled (#1009).
+ * A 1280 px window, the size the app opens at: Site Check shows what most needs doing, and Preview,
+ * Export and Publish their names, Publish filled (#1009).
  */
 export const At1280: Story = {
   tags: ["wide-window"],
@@ -165,23 +169,18 @@ export const At1440: Story = {
   render: () => <WithCommands commands={COMMANDS} width={1440} />,
 };
 
-/** Site Check found nothing to fix and no tips (#1009): "0 to fix" in a 960 px window (#2475). */
+/** Site Check found nothing to fix and no tips (#1009), in a 960 px window. */
 export const NoProblems: Story = {
   tags: ["wide-window"],
   render: () => (
-    <div className="flex flex-col gap-2">
-      {[1280, 960].map((width) => (
-        <WithCommands
-          key={width}
-          commands={COMMANDS.map((command) =>
-            command.id === COMMAND_IDS.siteCheck
-              ? { ...command, status: "No problems", shortStatus: "0 to fix" }
-              : command,
-          )}
-          width={width}
-        />
-      ))}
-    </div>
+    <WithCommands
+      commands={COMMANDS.map((command) =>
+        command.id === COMMAND_IDS.siteCheck
+          ? { ...command, status: "No problems", shortStatus: "No problems" }
+          : command,
+      )}
+      width={960}
+    />
   ),
 };
 
@@ -193,24 +192,9 @@ const PHONE_ON: readonly CommandSpec[] = [
 ];
 
 /**
- * A phone can open the preview (3.2): in a wide window the cue says so, with Stop beside it,
- * never wrapping (#1438).
+ * A phone can open the preview (3.2), in a 960 px window: the phone's icon, tagged as on, after
+ * Design | Content (#1438).
  */
-export const PhonePreviewOn: Story = {
-  tags: ["wide-window"],
-  render: () => <WithCommands commands={PHONE_ON} width={1440} />,
-};
-
-/**
- * The phone preview on in a 1366 px window: the cue is the phone's icon, tagged as on, and
- * Publish clear of the window's buttons (#1438).
- */
-export const PhonePreviewOnAt1366: Story = {
-  tags: ["wide-window"],
-  render: () => <WithCommands commands={PHONE_ON} width={1366} />,
-};
-
-/** The phone preview on in a 960 px window: the icon, everything else as at 960 (#1438). */
 export const PhonePreviewOnAt960: Story = {
   tags: ["wide-window"],
   render: () => <WithCommands commands={PHONE_ON} width={960} />,
@@ -232,26 +216,19 @@ const MODES = (
   <>
     <ModeToggle mode="design" onModeChange={noop} />
     <AdvancedModeMark />
-    <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
   </>
 );
 
-/** Advanced mode on in a wide window: the mark says "Advanced" (UR-9, #1749). */
-export const AdvancedOn: Story = {
-  tags: ["wide-window"],
-  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" tools={MODES} width={1366} />,
-};
-
-/** Advanced mode on in a 960 px window: the mark is its icon, still shown (UR-9, #1749). */
+/** Advanced mode on in a 960 px window: its mark, always shown (UR-9, #1749). */
 export const AdvancedOnAt960: Story = {
   tags: ["wide-window"],
-  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" tools={MODES} width={960} />,
+  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" width={960} />,
 };
 
 /** The mark pressed: its menu offers Use Simple Mode (#1749). */
 export const AdvancedMenu: Story = {
   tags: ["wide-window"],
-  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" tools={MODES} width={1366} />,
+  render: () => <WithCommands commands={ADVANCED_ON} level="advanced" width={1366} />,
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole("button", { name: "Advanced" }));
     // In a portal on the body. Found, not checked as visible: it fades in (as Open Recent's).
@@ -261,87 +238,58 @@ export const AdvancedMenu: Story = {
   },
 };
 
-/**
- * A 960 px window with every mark and optional control on: Advanced, the phone preview, and Undo
- * with steps, each whole, none over another (#1749, #1438).
- */
-export const EveryMarkAt960: Story = {
-  tags: ["wide-window"],
-  render: () => (
-    <WithCommands
-      commands={[...PHONE_ON, USE_SIMPLE]}
-      level="advanced"
-      tools={MODES}
-      width={960}
-      undoSteps={<UndoStepsMenu state={STEPS} undoTo={() => true} />}
-    />
-  ),
-};
-
-/**
- * Every optional control's commands, the panel buttons' too (each in a menu of its own, so all five
- * have a title), with Site Check's longest count.
- */
+/** Every optional control's commands, with Site Check's longest count. */
 const EVERYTHING: readonly CommandSpec[] = [
   ...PHONE_ON.map((command) =>
     command.id === COMMAND_IDS.siteCheck
       ? { ...command, status: "99 to fix · 99 tips", shortStatus: "99 to fix" }
       : command,
   ),
-  { id: COMMAND_IDS.toggleLeftPanels, label: "Show or Hide Left Panels", menu: "view", run: noop },
-  { id: COMMAND_IDS.toggleDrawer, label: "Show or Hide Bottom Panel", menu: "site", run: noop },
-  {
-    id: COMMAND_IDS.toggleRightPanels,
-    label: "Show or Hide Right Panels",
-    menu: "help",
-    run: noop,
-  },
+  USE_SIMPLE,
+  // One in each of the menus the rest leave empty, so all five have a title.
+  { id: COMMAND_IDS.theme, label: "Show Theme Tab", menu: "site", run: noop },
+  { id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: noop },
 ];
-
-/** What App puts between the search box and Site Check, in `level`'s folds. */
-const panelTools = (level: EditorLevel) => (
-  <>
-    {MODES}
-    <div className={TITLE_BAR_FOLDS[level].panelButtons.whole}>
-      <CommandButton commandId={COMMAND_IDS.toggleLeftPanels} icon={<PanelLeftIcon />} />
-      <CommandButton commandId={COMMAND_IDS.toggleDrawer} icon={<PanelBottomIcon />} />
-      <CommandButton commandId={COMMAND_IDS.toggleRightPanels} icon={<PanelRightIcon />} />
-    </div>
-    <div className={TITLE_BAR_FOLDS[level].panelsMenu.whole}>
-      <PanelsMenu />
-    </div>
-    <div className="mx-0.5 h-5 w-px bg-border" aria-hidden />
-  </>
-);
 
 /** An AI app's sign, as AiAppsStatus draws it while one is connected. */
 const AI_APP = (
-  <Button variant="ghost" size="sm" aria-label="Connected: Claude">
-    <BotIcon className="text-primary" aria-hidden />
+  <Button variant="ghost" size="icon" aria-label="Connected: Claude">
+    <BotIcon className="text-info" aria-hidden />
   </Button>
 );
 
+/** Every optional control on, with the longest site name. */
+const EVERY_MARK = {
+  commands: EVERYTHING,
+  level: "advanced",
+  aiStatus: AI_APP,
+  siteName: LONG_NAMES.site,
+} as const;
+
 /**
- * Advanced mode with every optional control on, at 1280 px (the size the app opens at) and 1440 px,
- * where the bar ran under the window's own buttons (#2475). The story has none of those: each bar is
+ * Every mark and optional control on, with the longest words, at 960, 1280 and 1440 px and on a
+ * 1024 px screen with the interface's text at 125%, the least room there is (#2475, UR-16): the same
+ * controls at each, none over another. The story has none of the window's own buttons: each bar is
  * drawn as wide as the room between them.
  */
-export const EveryMarkInAdvanced: Story = {
+export const EveryMark: Story = {
   tags: ["wide-window"],
   render: () => (
     <div className="flex flex-col gap-2">
-      {[1280, 1440].map((width) => (
+      {[960, 1280, 1440].map((width) => (
         <WithCommands
           key={width}
-          commands={[...EVERYTHING, USE_SIMPLE]}
-          level="advanced"
-          tools={panelTools("advanced")}
-          aiStatus={AI_APP}
+          {...EVERY_MARK}
           width={width - WINDOW_CONTROLS_PX}
-          undoSteps={<UndoStepsMenu state={STEPS} undoTo={() => true} />}
           saveStatus={savedAs({ status: "error", failure: "unknown" })}
         />
       ))}
+      <WithCommands
+        {...EVERY_MARK}
+        width={1024 - WINDOW_CONTROLS_PX}
+        textZoom={1.25}
+        saveStatus={savedAs({ status: "error", failure: "unknown" })}
+      />
     </div>
   ),
 };
@@ -387,17 +335,11 @@ export const SplitButtonTooltip: Story = {
   },
 };
 
-/**
- * Opens Menu › File › Open Recent, from the keyboard as the arrow key opens a submenu: the story's
- * 800 px title bar folds the menus' titles into one Menu button (#1166).
- */
+/** Opens File › Open Recent, from the keyboard as the arrow key opens a submenu. */
 const openRecent = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-  const canvas = within(canvasElement);
-  await userEvent.click(canvas.getByRole("menuitem", { name: "Menu" }));
+  await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "File" }));
   // The menus are in a portal on the body; the arrow key opens a submenu.
   const page = within(canvasElement.ownerDocument.body);
-  (await page.findByRole("menuitem", { name: "File" })).focus();
-  await userEvent.keyboard("{ArrowRight}");
   (await page.findByRole("menuitem", { name: "Open Recent" })).focus();
   await userEvent.keyboard("{ArrowRight}");
   await page.findByRole("menu", { name: "Open Recent" });
@@ -451,67 +393,6 @@ export const OpenRecentEmpty: Story = {
     />
   ),
   play: openRecent,
-};
-
-/** A site's steps so far, the newest a long one (#2708); the last was undone. */
-const STEPS = createStore<HistoryState<unknown>>()(() => ({
-  entries: [
-    "Opened page",
-    "Added Hero",
-    "Edited Hero title",
-    "Changed Hero padding",
-    "Added Text",
-    longStepLabel(),
-    "Deleted Heading",
-  ].map((label, index) => ({
-    id: `step-${index}`,
-    label,
-    forward: [],
-    inverse: [],
-    coalesceKey: null,
-    selectionBefore: null,
-    selectionAfter: null,
-    createdAt: 0,
-    updatedAt: 0,
-  })),
-  cursor: 6,
-  canUndo: true,
-  canRedo: true,
-  transaction: null,
-}));
-
-/** Opens the arrow beside Undo; the long step is the newest, so first. */
-const openUndoSteps = async (canvasElement: HTMLElement) => {
-  await userEvent.click(within(canvasElement).getByRole("button", { name: "Undo several steps" }));
-  return within(canvasElement.ownerDocument.body).findByRole("menuitem", {
-    name: /^Changed Site Settings/,
-  });
-};
-
-/** The arrow beside Undo open: the latest steps to undo back to (UX-16). */
-export const UndoSteps: Story = {
-  render: () => (
-    <WithCommands
-      commands={COMMANDS}
-      undoSteps={<UndoStepsMenu state={STEPS} undoTo={() => true} />}
-    />
-  ),
-  play: async ({ canvasElement }) => {
-    await openUndoSteps(canvasElement);
-  },
-};
-
-/**
- * The long step pointed at (#2708): cut at the menu's width, which can't grow, it shows whole in
- * a tooltip beside the menu, clear of the steps above and below it.
- */
-export const UndoStepsLongStep: Story = {
-  ...UndoSteps,
-  play: async ({ canvasElement }) => {
-    await userEvent.hover(await openUndoSteps(canvasElement));
-    const tooltip = await within(canvasElement.ownerDocument.body).findByRole("tooltip");
-    await expect(tooltip).toHaveTextContent(longStepLabel());
-  },
 };
 
 /** The palette open (Ctrl/Cmd+P): commands, pages to go to and things to add (UX-11). */
@@ -589,12 +470,9 @@ export const EditMenuUndoNamesStep: Story = {
     />
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("menuitem", { name: "Menu" }));
-    // The menus are in a portal on the body; the arrow key opens a submenu.
+    await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "Edit" }));
+    // The menus are in a portal on the body.
     const page = within(canvasElement.ownerDocument.body);
-    (await page.findByRole("menuitem", { name: "Edit" })).focus();
-    await userEvent.keyboard("{ArrowRight}");
     await page.findByRole("menuitem", { name: /^Undo Renamed page/ });
   },
 };
@@ -623,11 +501,9 @@ export const EditMenuNothingSelected: Story = {
     />
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole("menuitem", { name: "Menu" }));
+    await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "Edit" }));
+    // The menus are in a portal on the body.
     const page = within(canvasElement.ownerDocument.body);
-    (await page.findByRole("menuitem", { name: "Edit" })).focus();
-    await userEvent.keyboard("{ArrowRight}");
     // Each item is described by the reason, shown under the run's last only.
     const cut = await page.findByRole("menuitem", { name: /^Cut/ });
     await expect(cut).toHaveAttribute(
@@ -642,82 +518,29 @@ export const EditMenuNothingSelected: Story = {
  * The title bar's save status as autosave left it: the real SaveStatus, from a store, below the
  * title bar's clearance as the window sets it.
  */
-function savedAs(state: AutosaveState): TitleBarProps["saveStatus"] {
+function savedAs(state: AutosaveState): ReactNode {
   const status = createStore<AutosaveState>()(() => state);
-  return (fit) => (
+  return (
     <MenuClearance top={TITLE_BAR_HEIGHT}>
-      <SaveStatus status={status} {...fit} />
+      <SaveStatus status={status} />
     </MenuClearance>
   );
 }
 
-/** Saved, Saving… and Not saved, one bar under another. */
-function EachStatus(props: Omit<Parameters<typeof WithCommands>[0], "saveStatus">) {
-  return (
+/**
+ * Saved, Saving… and Not saved, one bar under another at 960 px: in words, all three as wide, so
+ * Design | Content is at one place (#2515, #2846, UR-16).
+ */
+export const SaveStatuses: Story = {
+  tags: ["wide-window"],
+  render: () => (
     <div className="flex flex-col gap-2">
       {(["saved", "saving", "error"] as const).map((status) => (
-        <WithCommands key={status} {...props} saveStatus={savedAs({ status })} />
-      ))}
-    </div>
-  );
-}
-
-/**
- * Each save status in a 1366 px window: in words, "Not saved" with its mark, after Redo so none
- * moves Undo (#2514, #2515, #2846).
- */
-export const SaveStatusesAt1366: Story = {
-  tags: ["wide-window"],
-  render: () => <EachStatus commands={COMMANDS} width={1366} />,
-};
-
-/**
- * Each in a 960 px window with Design | Content and the panel buttons: still in words, the site's
- * name whole beside them (#2515). Drawn as wide as the room between the window's own buttons.
- */
-export const SaveStatusesAt960: Story = {
-  tags: ["wide-window"],
-  render: () => (
-    <EachStatus
-      commands={EVERYTHING}
-      tools={panelTools("simple")}
-      width={960 - WINDOW_CONTROLS_PX}
-    />
-  ),
-};
-
-/**
- * Each on a 1024 px screen with the interface's text at 125%, the least room there is, and a long
- * site name: its mark, all three as wide (#2515).
- */
-export const SaveStatusesAt1024Text125: Story = {
-  tags: ["wide-window"],
-  render: () => (
-    <EachStatus
-      commands={EVERYTHING}
-      tools={panelTools("simple")}
-      width={1024 - WINDOW_CONTROLS_PX}
-      siteName={LONG_NAMES.site}
-      textZoom={1.25}
-    />
-  ),
-};
-
-/**
- * The words while the site's name shows whole, and the mark where a longer one needs their room
- * (#2514): the one bar's site renamed.
- */
-export const SaveStatusRenamed: Story = {
-  tags: ["wide-window"],
-  render: () => (
-    <div className="flex flex-col gap-2">
-      {["Rosa's", LONG_NAMES.site].map((siteName) => (
         <WithCommands
-          key={siteName}
-          commands={EVERYTHING}
-          tools={panelTools("simple")}
-          width={960}
-          siteName={siteName}
+          key={status}
+          commands={COMMANDS}
+          width={960 - WINDOW_CONTROLS_PX}
+          saveStatus={savedAs({ status })}
         />
       ))}
     </div>

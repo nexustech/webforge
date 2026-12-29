@@ -133,7 +133,7 @@ const selectedInView = () =>
     );
 
 test("shows the element a Site Check finding selects, from the bottom of a long page", async () => {
-  await page.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editor(page).togglePanels("Bottom");
   await scrollTo("bottom");
   await drawer()
     .locator('[data-rule="placeholders"]')

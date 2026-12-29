@@ -16,14 +16,14 @@ const zoomFactor = (app: ElectronApplication) =>
 /** The canvas toolbar's zoom in `page`: "fit", or a scale. */
 const canvasZoom = (page: Page) => editor(page).toolbar.getByRole("combobox", { name: "Zoom" });
 
-/** The title bar's height and the window controls', in `page`'s px, the controls' rounded. */
+/** The title bar's height (its first row's, UR-16) and the window controls', in `page`'s px, the controls' rounded. */
 const titleBarHeights = (page: Page) =>
   page.evaluate(() => {
     const overlay = (
       navigator as { windowControlsOverlay?: { getTitlebarAreaRect(): DOMRect } }
     ).windowControlsOverlay?.getTitlebarAreaRect();
     return {
-      bar: document.querySelector("header")?.getBoundingClientRect().height,
+      bar: document.querySelector('[data-slot="title-bar"]')?.getBoundingClientRect().height,
       controls: overlay === undefined ? undefined : Math.round(overlay.height),
     };
   });

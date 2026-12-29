@@ -185,7 +185,7 @@ export function ShellLayout({
     left: leftStartsCollapsed || savedCollapsed(layout[PANEL_GROUPS.columns]?.left),
     right: savedCollapsed(layout[PANEL_GROUPS.columns]?.right),
   }));
-  // Whether the bottom panel is shown, for the Panels menu's checkbox (#1195) and its bar (#1412):
+  // Whether the bottom panel is shown, for its bar (#1412):
   // as it was left, so a window opened with it open doesn't draw the bar for a frame.
   const [drawerShown, setDrawerShown] = useState(
     () => (layout[PANEL_GROUPS.center]?.["drawer"] ?? 0) > 0,
@@ -276,14 +276,10 @@ export function ShellLayout({
     [controls, folds],
   );
 
-  // What the Panels menu ticks, each column and the bottom panel shown or not (#1195), and which
-  // columns have panels to show.
+  // Which columns have panels to show: the command of one with none is off (#2187).
   useEffect(() => {
-    controls.show({
-      shown: { left: !collapsed.left, right: !collapsed.right, drawer: drawerShown },
-      filled: { left: showLeft, right: showRight },
-    });
-  }, [controls, collapsed, drawerShown, showLeft, showRight]);
+    controls.fill({ left: showLeft, right: showRight });
+  }, [controls, showLeft, showRight]);
 
   // A panel asked for is shown even if its column is collapsed.
   useEffect(

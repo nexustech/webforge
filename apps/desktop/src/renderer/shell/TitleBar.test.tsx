@@ -2,18 +2,18 @@
 
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { type EditorLevel, EditorLevelProvider, TooltipProvider } from "@webforge/editor-ui";
+import { TooltipProvider } from "@webforge/editor-ui";
 import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TITLE_BAR_HEIGHT } from "../../shared/title-bar.js";
-import { fakeResizeObservers } from "../testing/resize-observers.test-helper.js";
 import { registerAbout } from "./AboutDialog.js";
 import { CommandRegistryProvider } from "./command-context.js";
 import { COMMAND_IDS } from "./command-ids.js";
 import { availability, type CommandRegistry, createCommandRegistry } from "./commands.js";
+import { REGION_ATTRIBUTE } from "./regions.js";
 import { TitleBar } from "./TitleBar.js";
-import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
+import { ToolRow } from "./ToolRow.js";
 import { createWindowDialogs, WindowDialogs } from "./window-dialogs.js";
 
 /** About {appName}, as the window's shell registers it (#2008). */
@@ -37,7 +37,7 @@ function renderTitleBar(
       <TooltipProvider>
         <TitleBar
           siteName="Bloom Bakery"
-          saveStatus={() => <span>Saved</span>}
+          tools={<ToolRow saveStatus={<span>Saved</span>} />}
           searchHelp={searchHelp}
         />
         <WindowDialogs registry={aboutDialog(registry)} />
@@ -53,7 +53,7 @@ describe("TitleBar", () => {
     render(
       <CommandRegistryProvider registry={createCommandRegistry()}>
         <TooltipProvider delayDuration={0}>
-          <TitleBar siteName={name} saveStatus={() => <span>Saved</span>} />
+          <TitleBar siteName={name} />
         </TooltipProvider>
       </CommandRegistryProvider>,
     );
@@ -69,9 +69,11 @@ describe("TitleBar", () => {
   it("is as tall as the native window controls, in pixels, whatever the type scale (#484)", () => {
     renderTitleBar();
     expect(TITLE_BAR_HEIGHT).toBe(40);
-    expect(screen.getByRole("banner").style.height).toBe(`${TITLE_BAR_HEIGHT}px`);
+    // Its first row, which the window's controls are over; dialogs open below it.
+    const row = screen.getByRole("banner").querySelector<HTMLElement>('[data-slot="title-bar"]');
+    expect(row?.style.height).toBe(`${TITLE_BAR_HEIGHT}px`);
     // Not a rem class, which the editor's 14 px rem would shrink to 35 px.
-    expect(screen.getByRole("banner").className).not.toMatch(/(^| )h-\d/);
+    expect(row?.className).not.toMatch(/(^| )h-\d/);
   });
 
   it("leaves its menus to the system's menu bar when it has one (macOS, LF-13)", () => {
@@ -95,66 +97,17 @@ describe("TitleBar", () => {
     );
   });
 
-  it("folds its menus' titles into one Menu button while narrow, the menus in order (#1166)", async () => {
+  it("shows its menus' titles once, in order, with no Menu button (UR-16)", () => {
     const registry = createCommandRegistry();
     registry.register({ id: COMMAND_IDS.help, label: "Help Topics", menu: "help", run: vi.fn() });
-    const settings = vi.fn();
-    registry.register({
-      id: "site.settings",
-      label: "Site Settings…",
-      menu: "file",
-      run: settings,
-    });
+    registry.register({ id: "site.settings", label: "Settings…", menu: "file", run: vi.fn() });
     renderTitleBar(registry);
 
-    // Two menu bars, one shown at a time by the title bar's room.
-    const [wide, narrow] = screen.getAllByRole("menubar", { name: "App menu" });
-    expect(wide?.className).toContain(TITLE_BAR_FOLDS.simple.menus.whole);
-    expect(narrow?.className).toContain(TITLE_BAR_FOLDS.simple.menus.folded);
-    expect(
-      within(wide as HTMLElement)
-        .getAllByRole("menuitem")
-        .map((title) => title.textContent),
-    ).toEqual(["File", "View", "Help"]);
-
-    await userEvent.click(within(narrow as HTMLElement).getByRole("menuitem", { name: "Menu" }));
-    const menu = screen.getByRole("menu");
-    expect(
-      within(menu)
-        .getAllByRole("menuitem")
-        .map((title) => title.textContent),
-    ).toEqual(["File", "View", "Help"]);
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "File" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
-    expect(settings).toHaveBeenCalledOnce();
+    const titles = within(screen.getByRole("menubar", { name: "App menu" })).getAllByRole(
+      "menuitem",
+    );
+    expect(titles.map((title) => title.textContent)).toEqual(["File", "View", "Help"]);
   });
-
-  it.each([
-    [1, "Menu"],
-    [0, "File"],
-  ])(
-    "closes an open menu as bar %i, with its title %s, stops showing (#3011)",
-    async (at, name) => {
-      const observers = fakeResizeObservers();
-      const registry = createCommandRegistry();
-      registry.register({ id: "site.settings", label: "Settings", menu: "file", run: vi.fn() });
-      renderTitleBar(registry);
-      const bar = screen.getAllByRole("menubar", { name: "App menu" })[at];
-      if (bar === undefined) throw new Error("No such bar");
-
-      await userEvent.click(within(bar).getByRole("menuitem", { name }));
-      // Resized while it shows, as when a title changes: it stays.
-      bar.checkVisibility = () => true;
-      observers.resize(bar);
-      expect(screen.queryByRole("menu")).not.toBeNull();
-
-      // As the title bar's room folds it away, or its other form.
-      bar.checkVisibility = () => false;
-      observers.resize(bar);
-      expect(screen.queryByRole("menu")).toBeNull();
-      expect(observers.watching(bar)).toBe(false);
-    },
-  );
 
   it("is the window's banner, with the app name as its heading and the save status", () => {
     renderTitleBar();
@@ -164,83 +117,89 @@ describe("TitleBar", () => {
     expect(within(banner).getByText("Saved")).toBeTruthy();
   });
 
-  it("folds New and Open, then Undo's steps, as each mode's list says (#1749, #2475)", () => {
-    // The widths are the bar's container queries, which happy-dom doesn't apply: the classes say.
-    const folds = (level: EditorLevel) => {
-      const registry = createCommandRegistry();
-      registry.register({ id: COMMAND_IDS.newSite, label: "New Site…", run: vi.fn() });
-      render(
-        <CommandRegistryProvider registry={registry}>
-          <TooltipProvider>
-            <EditorLevelProvider level={level}>
-              <TitleBar siteName="Bloom Bakery" undoSteps={<button type="button">Steps</button>} />
-            </EditorLevelProvider>
-          </TooltipProvider>
-        </CommandRegistryProvider>,
-      );
-      const newAndOpen = screen.getByRole("button", { name: "New Site…" }).closest("div.hidden");
-      const steps = screen.getByRole("button", { name: "Steps" }).parentElement;
-      const found = { newAndOpen: newAndOpen?.className, undoSteps: steps?.className };
-      cleanup();
-      return found;
-    };
-    for (const level of ["simple", "advanced"] as const) {
-      const { newAndOpen, undoSteps } = TITLE_BAR_FOLDS[level];
-      expect(folds(level)).toEqual({ newAndOpen: newAndOpen.whole, undoSteps: undoSteps.whole });
-    }
-  });
-
-  it("has the save status and the AI apps after Redo, so neither moves Undo (#2846)", () => {
+  it("has what comes and goes by itself after Undo, Redo and the modes, the AI apps last (#2846)", () => {
     const registry = createCommandRegistry();
     registry.register({ id: COMMAND_IDS.undo, label: "Undo", run: vi.fn() });
     registry.register({ id: COMMAND_IDS.redo, label: "Redo", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.publish, label: "Publish…", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.stopPhonePreview, label: "Stop", run: vi.fn() });
+    registry.register({ id: COMMAND_IDS.showPhonePreview, label: "Show", run: vi.fn() });
     render(
       <CommandRegistryProvider registry={registry}>
         <TooltipProvider>
           <TitleBar
             siteName="Bloom Bakery"
-            undoSteps={<button type="button">Steps</button>}
-            saveStatus={() => <button type="button">Status</button>}
-            aiStatus={<button type="button">AI</button>}
+            tools={
+              <ToolRow
+                saveStatus={<button type="button">Status</button>}
+                modes={<button type="button">Modes</button>}
+                aiStatus={<button type="button">AI</button>}
+                canvasTools={<button type="button">Canvas</button>}
+              />
+            }
           />
         </TooltipProvider>
       </CommandRegistryProvider>,
     );
-    const names = within(screen.getByRole("banner"))
+    // One part of the window, both rows in it (F6, 5.5).
+    const banner = screen.getByRole("banner");
+    expect(banner.hasAttribute(REGION_ATTRIBUTE)).toBe(true);
+    const names = within(banner)
       .getAllByRole("button")
       .map((button) => button.getAttribute("aria-label") ?? button.textContent);
-    expect(names.slice(0, 5)).toEqual(["Undo", "Steps", "Redo", "Status", "AI"]);
+    expect(names.slice(names.indexOf("Publish"))).toEqual([
+      "Publish",
+      "Undo",
+      "Redo",
+      "Status",
+      "Modes",
+      "Phone preview on",
+      "AI",
+      "Canvas",
+    ]);
+    const editing = within(screen.getByRole("group", { name: "Editing" }));
+    expect(editing.queryByRole("button", { name: "AI" })).not.toBeNull();
+    expect(editing.queryByRole("button", { name: "Canvas" })).toBeNull();
   });
 
-  it("shows no button for a command nobody has registered, as on the start screen (#1009)", () => {
+  it("is one row on the start screen, with New and Open in File only (#1009, UR-16)", async () => {
     const registry = createCommandRegistry();
-    registry.register({ id: COMMAND_IDS.newSite, label: "New Site…", run: vi.fn() });
-    registry.register({ id: COMMAND_IDS.openSite, label: "Open Site…", run: vi.fn() });
-    renderTitleBar(registry);
+    registry.register({ id: COMMAND_IDS.newSite, label: "New Site…", menu: "file", run: vi.fn() });
+    registry.register({
+      id: COMMAND_IDS.openSite,
+      label: "Open Site…",
+      menu: "file",
+      run: vi.fn(),
+    });
+    render(
+      <CommandRegistryProvider registry={registry}>
+        <TooltipProvider>
+          <TitleBar siteName="" />
+        </TooltipProvider>
+      </CommandRegistryProvider>,
+    );
 
-    expect(screen.getByRole("button", { name: "New Site…" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Open Site…" })).toBeTruthy();
-    for (const name of ["Undo", "Redo", "Preview", "Export", "Publish"]) {
-      expect(screen.queryByRole("button", { name })).toBeNull();
-    }
+    const banner = screen.getByRole("banner");
+    expect(banner.querySelector('[data-slot="tool-row"]')).toBeNull();
+    // Search Commands only: no button for a command nobody has registered.
+    expect(within(banner).getAllByRole("button")).toHaveLength(1);
+    await userEvent.click(within(banner).getByRole("menuitem", { name: "File" }));
+    expect(screen.getByRole("menuitem", { name: /^New Site…/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Open Site…/ })).toBeTruthy();
   });
 
-  it("names Preview, Export and Publish while it's wide, Publish filled (#1009)", () => {
+  it("names Preview, Export and Publish at every width, Publish filled (#1009, UR-16)", () => {
     const registry = createCommandRegistry();
     registry.register({ id: COMMAND_IDS.preview, label: "Preview", run: vi.fn() });
     registry.register({ id: COMMAND_IDS.exportSite, label: "Export Site…", run: vi.fn() });
     registry.register({ id: COMMAND_IDS.publish, label: "Publish…", run: vi.fn() });
     renderTitleBar(registry);
 
-    // Itself the container, so what folds goes by its room between the window's controls (#2475).
-    expect(screen.getByRole("banner").className).toContain("@container/title-bar");
     for (const name of ["Preview", "Export", "Publish"]) {
       const button = screen.getByRole("button", { name });
       expect(button.textContent).toBe(name);
-      // Publish's at every width; Preview's and Export's while it's wide (#1166).
-      expect(within(button).getByText(name).className).toBe(
-        name === "Publish" ? "" : TITLE_BAR_FOLDS.simple.words.whole,
-      );
+      // No class of its own, so nothing hides it at any width.
+      expect(within(button).getByText(name).className).toBe("");
       expect(button.className.includes("bg-primary")).toBe(name === "Publish");
     }
   });
@@ -268,7 +227,7 @@ describe("TitleBar", () => {
     );
   });
 
-  it("shows only what most needs doing while narrow, named by the whole count (#1166)", () => {
+  it("shows only what most needs doing, named by the whole count (#1166)", () => {
     const registry = createCommandRegistry();
     registry.register({
       id: COMMAND_IDS.siteCheck,
@@ -280,24 +239,7 @@ describe("TitleBar", () => {
     renderTitleBar(registry);
 
     const button = screen.getByRole("button", { name: "Site Check: 12 to fix · 23 tips" });
-    expect(within(button).getByText("12 to fix").className).toBe(
-      TITLE_BAR_FOLDS.simple.words.folded,
-    );
-    expect(within(button).getByText("12 to fix · 23 tips").className).toBe(
-      TITLE_BAR_FOLDS.simple.words.whole,
-    );
-
-    // A short text that isn't in the whole one is in the button's name too (#2475).
-    act(() =>
-      registry.update(COMMAND_IDS.siteCheck, { status: "No problems", shortStatus: "0 to fix" }),
-    );
-    expect(button.getAttribute("aria-label")).toBe("Site Check: No problems · 0 to fix");
-
-    // Nothing shorter to say: the one count, at every width.
-    act(() =>
-      registry.update(COMMAND_IDS.siteCheck, { status: "13 tips", shortStatus: "13 tips" }),
-    );
-    expect(within(button).getByText("13 tips").className).toBe("");
+    expect(button.textContent).toBe("12 to fix");
   });
 
   it("gives a button a caret once commands go with it, and none before (LF-13)", async () => {
@@ -837,28 +779,26 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
         </TooltipProvider>
       </CommandRegistryProvider>,
     );
-    const [wide, narrow] = screen.getAllByRole("menubar", { name: "App menu" });
     return {
       ran,
-      wide: wide as HTMLElement,
-      narrow: narrow as HTMLElement,
+      bar: screen.getByRole("menubar", { name: "App menu" }),
       preview: screen.getByRole("button", { name: "Preview" }),
     };
   }
 
   it("runs it with the menu closed and the focus back where it was, from the pointer", async () => {
-    const { ran, wide, preview } = drawWithPreview();
+    const { ran, bar, preview } = drawWithPreview();
     preview.focus();
 
-    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
 
     expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
   });
 
   it("gives the focus back to the menu's title when the menu was opened from it by the keyboard", async () => {
-    const { ran, wide } = drawWithPreview();
-    const file = within(wide).getByRole("menuitem", { name: "File" });
+    const { ran, bar } = drawWithPreview();
+    const file = within(bar).getByRole("menuitem", { name: "File" });
     file.focus();
 
     await userEvent.keyboard("{Enter}");
@@ -870,10 +810,10 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
   });
 
   it("keeps where the focus was as the person moves from one menu to the next", async () => {
-    const { ran, wide, preview } = drawWithPreview();
+    const { ran, bar, preview } = drawWithPreview();
     preview.focus();
 
-    await userEvent.click(within(wide).getByRole("menuitem", { name: "Help" }));
+    await userEvent.click(within(bar).getByRole("menuitem", { name: "Help" }));
     await screen.findByRole("menu", { name: "Help" });
     await userEvent.keyboard("{ArrowRight}");
     await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
@@ -881,26 +821,15 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
     expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
   });
 
-  it("does the same from the folded Menu button", async () => {
-    const { ran, narrow, preview } = drawWithPreview();
-    preview.focus();
-
-    await userEvent.click(within(narrow).getByRole("menuitem", { name: "Menu" }));
-    await userEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "File" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
-
-    expect(ran).toEqual([{ focused: "Preview", menuOpen: false }]);
-  });
-
   it("never gives a later opening an earlier one's place: with nothing focused, the title", async () => {
-    const { ran, wide, preview } = drawWithPreview();
+    const { ran, bar, preview } = drawWithPreview();
     preview.focus();
-    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
 
     // The second opening begins with the focus on nothing.
     preview.blur();
-    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
 
     expect(ran).toEqual([
@@ -910,12 +839,12 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
   });
 
   it("runs a chosen command once: a menu closed after it without a choice runs nothing", async () => {
-    const { ran, wide, preview } = drawWithPreview();
+    const { ran, bar, preview } = drawWithPreview();
     preview.focus();
-    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Site Settings…" }));
 
-    await userEvent.click(within(wide).getByRole("menuitem", { name: "File" }));
+    await userEvent.click(within(bar).getByRole("menuitem", { name: "File" }));
     await screen.findByRole("menuitem", { name: "Site Settings…" });
     await userEvent.keyboard("{Escape}");
 
@@ -924,10 +853,10 @@ describe("the title bar's menus run a chosen command once the menu has closed (#
   });
 
   it("gives the focus back to where it was as a dialog opened from a menu closes", async () => {
-    const { wide, preview } = drawWithPreview();
+    const { bar, preview } = drawWithPreview();
     preview.focus();
 
-    await userEvent.click(within(wide).getByRole("menuitem", { name: "Help" }));
+    await userEvent.click(within(bar).getByRole("menuitem", { name: "Help" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "About Webforge" }));
     await screen.findByRole("dialog");
     await userEvent.keyboard("{Escape}");
@@ -976,8 +905,7 @@ describe("the title bar's menus while a closed menu fades out (#2385, #689)", ()
         </TooltipProvider>
       </CommandRegistryProvider>,
     );
-    const [wide] = screen.getAllByRole("menubar", { name: "App menu" });
-    const bar = wide as HTMLElement;
+    const bar = screen.getByRole("menubar", { name: "App menu" });
     return {
       ran,
       title: (name: string) => within(bar).getByRole("menuitem", { name }),

@@ -88,15 +88,10 @@ type CommandFields = {
    */
   readonly status?: string | undefined;
   /**
-   * The part of {@link status} that most needs doing, for a narrow title bar to show in its place
+   * The part of {@link status} that most needs doing, which the title bar shows in its place
    * (#1166): Site Check's "5 to fix". Its tooltip and name keep the whole status.
    */
   readonly shortStatus?: string | undefined;
-  /**
-   * Whether what the command shows or hides is shown, for a menu that lists it as a checkbox: the
-   * title bar's Panels menu, its columns and bottom panel (#1195).
-   */
-  readonly checked?: boolean | undefined;
   /**
    * Left out of the menus and the command box while there's nothing it could do, its keys still
    * running it: Reset Interface Zoom at 100% (#2187; product owner, 9 Dec 2026, "Hide Reset at
@@ -180,7 +175,7 @@ export type CommandSpec = Omit<
 
 /** What a registered command's owner may change later, such as Undo becoming available. */
 type CommandChanges = Partial<
-  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "checked" | "hidden">
+  Pick<CommandFields, "label" | "fullLabel" | "status" | "shortStatus" | "hidden">
 > &
   Availability;
 
@@ -330,7 +325,6 @@ export function createCommandRegistry({
         next.fullLabel === command.fullLabel &&
         next.status === command.status &&
         next.shortStatus === command.shortStatus &&
-        next.checked === command.checked &&
         next.hidden === command.hidden
       ) {
         return;

@@ -75,7 +75,7 @@ test.describe("desktop shell", () => {
 
     test("is exactly as tall as the native window controls (#484)", async ({ page }) => {
       const heights = await page.evaluate(() => ({
-        bar: document.querySelector("header")?.getBoundingClientRect().height,
+        bar: document.querySelector('[data-slot="title-bar"]')?.getBoundingClientRect().height,
         controls: (
           navigator as { windowControlsOverlay?: { getTitlebarAreaRect(): DOMRect } }
         ).windowControlsOverlay?.getTitlebarAreaRect().height,

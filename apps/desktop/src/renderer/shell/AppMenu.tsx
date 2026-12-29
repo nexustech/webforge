@@ -12,18 +12,14 @@ import {
   MenubarSubTrigger,
   MenubarTrigger,
   reasonsShown,
-  useEditorLevel,
   useMenuDialog,
-  WithTooltip,
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { MenuIcon } from "lucide-react";
 import { Fragment, type KeyboardEvent, type PointerEvent, type ReactNode, useRef } from "react";
 import { CommandLabel, commandItemProps, reasonOf } from "./CommandLabel.js";
 import { useCommandRegistry, useCommands } from "./command-context.js";
 import { type Command, type MenuId, menuEntries } from "./commands.js";
 import { entryId, inGroups, isOwnSubmenu } from "./menu-groups.js";
-import { TITLE_BAR_FOLDS } from "./title-bar-folds.js";
 
 const MENUS: readonly MenuId[] = ["file", "edit", "view", "site", "help"];
 
@@ -57,9 +53,7 @@ const MENU_LABELS = {
  * The title bar's app menu (File, Edit, View, Site, Help), listing the registered commands in
  * their groups, a separator between (#1016); an item can open a submenu (File › Open Recent,
  * 3.18), which the arrow keys open and leave. A disabled item says why under its name, when its
- * command does (#1010). While the title bar is narrow ({@link TITLE_BAR_FOLDS}) the menus' titles fold into
- * one Menu button, whose menu has them as submenus, in the same order and groups (#1166): there,
- * the words would leave no room for the search box, Site Check's count and Publish.
+ * command does (#1010).
  *
  * A chosen item's command runs once its menu has closed, with the focus given back to what had it
  * as the menu opened (#2385): a dialog it opens then gives the focus back there as it closes, as it
@@ -69,7 +63,6 @@ const MENU_LABELS = {
 export function AppMenu() {
   const registry = useCommandRegistry();
   const commands = useCommands();
-  const { menus: menusFold } = TITLE_BAR_FOLDS[useEditorLevel()];
 
   // What had the focus as this opening of the menus began, and the title pressed to begin it
   // (#2385).
@@ -141,11 +134,6 @@ export function AppMenu() {
     }
     open.current = value !== "";
   };
-  const menubarProps = {
-    onPointerDownCapture: remember,
-    onKeyDownCapture: remember,
-    onValueChange: changed,
-  };
 
   // `shown`: whether it shows its reason, or the last of its run does (#2187).
   const item = (command: Command, shown: boolean) => (
@@ -210,35 +198,18 @@ export function AppMenu() {
   });
 
   return (
-    <>
-      <Menubar {...menubarProps} aria-label={t("shell.menu")} className={menusFold.whole}>
-        {menus.map(({ menu, title, content }) => (
-          <MenubarMenu key={menu} value={menu}>
-            <MenubarTrigger>{title}</MenubarTrigger>
-            <MenubarContent onCloseAutoFocus={closed}>{content}</MenubarContent>
-          </MenubarMenu>
-        ))}
-      </Menubar>
-      <Menubar {...menubarProps} aria-label={t("shell.menu")} className={menusFold.folded}>
-        <MenubarMenu value="menu">
-          <WithTooltip tooltip={t("shell.menu.folded.tooltip")}>
-            <MenubarTrigger
-              aria-label={t("shell.menu.folded")}
-              className="size-7 justify-center px-0"
-            >
-              <MenuIcon aria-hidden className="size-4" />
-            </MenubarTrigger>
-          </WithTooltip>
-          <MenubarContent onCloseAutoFocus={closed}>
-            {menus.map(({ menu, title, content }) => (
-              <MenubarSub key={menu}>
-                <MenubarSubTrigger>{title}</MenubarSubTrigger>
-                <MenubarSubContent>{content}</MenubarSubContent>
-              </MenubarSub>
-            ))}
-          </MenubarContent>
+    <Menubar
+      onPointerDownCapture={remember}
+      onKeyDownCapture={remember}
+      onValueChange={changed}
+      aria-label={t("shell.menu")}
+    >
+      {menus.map(({ menu, title, content }) => (
+        <MenubarMenu key={menu} value={menu}>
+          <MenubarTrigger>{title}</MenubarTrigger>
+          <MenubarContent onCloseAutoFocus={closed}>{content}</MenubarContent>
         </MenubarMenu>
-      </Menubar>
-    </>
+      ))}
+    </Menubar>
   );
 }

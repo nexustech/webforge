@@ -1,5 +1,6 @@
 import { TriangleAlertIcon } from "lucide-react";
 import { Component, type ReactNode } from "react";
+import { cn } from "../../lib/cn.js";
 import { Button } from "./button.js";
 
 /** Props of {@link ErrorBoundary}. */
@@ -38,18 +39,40 @@ export type ErrorFallbackProps = {
   /** The button that tries again, such as "Reload panel". */
   readonly actionLabel: string;
   readonly onAction: () => void;
+  /** On one line, in a toolbar's place; else in a column, in the middle of a panel's. */
+  readonly line?: boolean;
 };
 
 /** What a part of the editor shows instead of itself after an error ({@link ErrorBoundary}). */
-export function ErrorFallback({ message, actionLabel, onAction }: ErrorFallbackProps) {
+export function ErrorFallback({
+  message,
+  actionLabel,
+  onAction,
+  line = false,
+}: ErrorFallbackProps) {
   return (
     <div
       role="alert"
-      className="flex h-full flex-col items-center justify-center gap-3 bg-panel p-4 text-center text-xs text-muted-foreground"
+      className={cn(
+        "flex h-full items-center text-xs",
+        // On whatever the toolbar sits on, in its text colour: muted text isn't readable on it.
+        line
+          ? "gap-2 px-2 whitespace-nowrap"
+          : "flex-col justify-center gap-3 bg-panel p-4 text-center text-muted-foreground",
+      )}
     >
-      <TriangleAlertIcon aria-hidden className="size-5 text-warning" />
-      <p className="max-w-64">{message}</p>
-      <Button size="sm" variant="outline" onClick={onAction}>
+      <TriangleAlertIcon
+        aria-hidden
+        className={cn("shrink-0 text-warning", line ? "size-4" : "size-5")}
+      />
+      <p className={line ? "m-0" : "max-w-64"}>{message}</p>
+      {/* On a toolbar, a control's edge: a panel's quiet one hardly shows there (UI rules §3). */}
+      <Button
+        size="sm"
+        variant="outline"
+        className={line ? "border-control-edge" : undefined}
+        onClick={onAction}
+      >
         {actionLabel}
       </Button>
     </div>
