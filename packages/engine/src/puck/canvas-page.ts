@@ -16,6 +16,7 @@ import { pageActions, type SlotsOf } from "./page-actions.js";
 import { type CanvasDocs, type RoutedEdit, routeEdit, routeLinkedCopy } from "./route-edit.js";
 import { composePage, EMPTY_LAYOUT, sameOrder } from "./shared-layout.js";
 import { focusedRichTextId } from "./stale-rich-text.js";
+import { findNode } from "./tree.js";
 import type { TypingPauses } from "./typing-pauses.js";
 
 /** What {@link createCanvasPage} works with. */
@@ -76,14 +77,23 @@ export type CanvasPage = {
  */
 const CHECK_ECHOES = import.meta.env.DEV;
 
+/** Whether the element `id` has the same marks as examples in both pages (or is in neither). */
+const sameMarks = (shown: PageDoc, wanted: PageDoc, id: string): boolean =>
+  sameJson(findNode(shown, id)?.props.examples, findNode(wanted, id)?.props.examples);
+
+/** `docs` without its elements' marks as examples, which editing a marked text clears (#1228). */
+const withoutMarks = (docs: unknown): unknown =>
+  JSON.parse(JSON.stringify(docs, (key, value) => (key === "examples" ? undefined : value)));
+
 /**
  * Throws unless `next`, the docs the app handed back while an edit was being reported, are `shown`,
  * the docs that edit left the canvas with: the app must take an edit over unchanged and at once
- * (`CanvasEngine.onUserEdit`, A24), as the canvas shows nothing new for its echo. Names no content.
+ * (`CanvasEngine.onUserEdit`, A24), as the canvas shows nothing new for its echo, but for the marks
+ * an edit clears (see `putBack`). Names no content.
  */
 function checkEcho(shown: CanvasDocs, next: CanvasDocs): void {
   const differs = (["page", "layout", "shared"] as const).filter(
-    (part) => !sameJson(shown[part], next[part]),
+    (part) => !sameJson(withoutMarks(shown[part]), withoutMarks(next[part])),
   );
   if (differs.length > 0) {
     // pieces: a developer's error, in English, never shown in the app
@@ -119,12 +129,16 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
   /**
    * Puts Puck's view back in step with the docs, from `shown`, what Puck shows now: the Header and
    * Footer in their places, the page's content between them (F-ED-7). With `whenOutOfOrder`, only
-   * if their top-level order differs. Runs after Puck's own update, where a dispatch would be lost.
+   * if their top-level order differs, or the edit of `edited` cleared its marks as examples, which
+   * Puck would go on showing, and give back with the page's next edit (#3062). Runs after Puck's own
+   * update, where a dispatch would be lost.
    */
-  const putBack = (shown: PageDoc, whenOutOfOrder = false) => {
+  const putBack = (shown: PageDoc, whenOutOfOrder = false, edited: string | null = null) => {
     queueMicrotask(() => {
       const wanted = composed();
-      if (puck() === null || (whenOutOfOrder && sameOrder(shown, wanted))) return;
+      const inStep = () =>
+        sameOrder(shown, wanted) && (edited === null || sameMarks(shown, wanted, edited));
+      if (puck() === null || (whenOutOfOrder && inStep())) return;
       const actions = pageActions(shown, wanted, slotsOf);
       if (actions === null) {
         show();
@@ -148,7 +162,7 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
   const follow = (routed: RoutedEdit, shown: PageDoc): string | null => {
     setDocs(routed.next);
     if (routed.emit !== undefined) emitEdit(routed.emit);
-    putBack(shown, routed.putBack === "whenOutOfOrder");
+    putBack(shown, routed.putBack === "whenOutOfOrder", routed.emit?.nodeId);
     return routed.emit?.selection ?? null;
   };
 

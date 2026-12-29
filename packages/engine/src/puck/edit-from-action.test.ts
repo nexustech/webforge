@@ -145,6 +145,26 @@ describe("editFromAction", () => {
     ).toMatchObject({ field: "text", patch: { nodeId: "e", field: "text", value: "b" } });
   });
 
+  it("reports a marked text's edit as the text's when Puck copies the marks before it (#3062)", () => {
+    // The marks come first, as in the templates' files.
+    const stat = (text: string): NodeDoc => ({
+      type: "Heading",
+      props: { id: "a", examples: { text: true }, text },
+    });
+    const edit = editFromAction(
+      { type: "replace", destinationIndex: 0, destinationZone: ROOT, data: stat("90") },
+      state([stat("90")]),
+      state([stat("1,200+")]),
+      library,
+    );
+
+    expect(edit).toMatchObject({
+      kind: "text",
+      field: "text",
+      patch: { nodeId: "a", field: "text", value: "90" },
+    });
+  });
+
   it("reports the field edited after a list whose elements Puck copied, and a list that did change (#1598)", () => {
     const section = (text: string, item: string): NodeDoc => ({
       // The text comes last, as in a section saved before it had one.

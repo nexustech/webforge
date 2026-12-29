@@ -4,6 +4,7 @@ import { siteTextFor } from "@webforge/i18n/site-text";
 import {
   copiedNodeId,
   DEFAULT_THEME,
+  type NodeDoc,
   type PageDoc,
   SHARED_COPY_TYPE,
   type SharedSectionId,
@@ -1468,6 +1469,38 @@ describe("createPuckEngine with a shared Header and Footer (F-ED-7)", () => {
 
     expect(edits[0]?.shared).toBeUndefined();
     expect(edits[0]?.page.content.map((node) => node.props.text)).toEqual(["Changed", "Second"]);
+  });
+
+  it("lets go of a mark the app cleared as its text was typed over, and never gives it back (#3062)", async () => {
+    const [first, second] = page.content;
+    if (first === undefined || second === undefined) throw new Error("unexpected page");
+    const marked: NodeDoc = { ...first, props: { ...first.props, examples: { text: true } } };
+    await act(async () => engine.applyChange({ page: { ...page, content: [marked, second] } }));
+    await settle();
+    const outlined = () =>
+      [...element.querySelectorAll(".t-heading")].map((heading) =>
+        heading.hasAttribute("data-webforge-example"),
+      );
+    expect(outlined()).toEqual([false, true, false, false]);
+    // As the app takes an edit over: the edited text's mark goes with it.
+    const edits: EngineEdit[] = [];
+    engine.onUserEdit((edit) => {
+      edits.push(edit);
+      const content = edit.page.content.map((node) => {
+        const { examples: _cleared, ...props } = node.props;
+        return node.props.id === edit.nodeId ? { ...node, props } : node;
+      });
+      engine.applyChange({ page: { ...edit.page, content } });
+    });
+
+    await typeInto(1, "Mine");
+
+    expect(edits[0]).toMatchObject({ nodeId: "a", field: "text" });
+    expect(headings()).toEqual(["Shop", "Mine", "Second", "Thanks"]);
+    expect(outlined()).toEqual([false, false, false, false]);
+    // The next edit's page, which the app may record whole, hasn't got it either.
+    await typeInto(2, "Next");
+    expect(edits[1]?.page.content[0]?.props.examples).toBeUndefined();
   });
 
   it("doesn't let the Footer itself be deleted, and keeps showing it", async () => {
