@@ -90,7 +90,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
     });
     session.select("hero");
 
-    await user.click(await field().findByRole("button", { name: "Add Link…" }));
+    await user.click(await field().findByRole("button", { name: "Button link Add Link…" }));
     const dialog = within(screen.getByRole("dialog", { name: "Link" }));
     await user.selectOptions(dialog.getByRole("combobox", { name: "Page" }), "Blog (all posts)");
     expect(dialog.queryByRole("combobox", { name: "Section" })).toBeNull();
@@ -104,7 +104,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
     const { session, node, labels, home, user, field } = setUp();
     expect(field().getByText("No link")).toBeTruthy();
 
-    await user.click(field().getByRole("button", { name: "Add Link…" }));
+    await user.click(field().getByRole("button", { name: "Button link Add Link…" }));
     const dialog = within(screen.getByRole("dialog", { name: "Link" }));
     await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
     await user.click(dialog.getByRole("checkbox", { name: "Open in a new tab" }));
@@ -129,7 +129,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
     // with nothing said, since no field showed the anchor's problem (#435 review).
     const { node, user, field } = setUp(undefined, { advanced: { anchorId: "Opening Times!" } });
 
-    await user.click(field().getByRole("button", { name: "Add Link…" }));
+    await user.click(field().getByRole("button", { name: "Button link Add Link…" }));
     const dialog = within(screen.getByRole("dialog", { name: "Link" }));
     const section = dialog.getByRole("combobox", { name: "Section" });
     await user.selectOptions(section, "Opening times");
@@ -151,7 +151,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
   it("checks addresses before saving, and adds https:// to a bare web address", async () => {
     const { node, user, field } = setUp();
 
-    await user.click(field().getByRole("button", { name: "Add Link…" }));
+    await user.click(field().getByRole("button", { name: "Button link Add Link…" }));
     const dialog = within(screen.getByRole("dialog"));
     await user.click(dialog.getByRole("radio", { name: "Email" }));
     await user.click(dialog.getByRole("textbox", { name: "Email address" }));
@@ -182,13 +182,13 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
     const { node, labels, user, field } = setUp({ kind: "phone", number: "01234 567890" });
     expect(screen.getByText("01234 567890")).toBeTruthy();
 
-    await user.click(field().getByRole("button", { name: "Change Link…" }));
+    await user.click(field().getByRole("button", { name: "Button link Change Link…" }));
     const number = within(screen.getByRole("dialog")).getByRole("textbox", {
       name: "Phone number",
     });
     expect((number as HTMLInputElement).value).toBe("01234 567890");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
-    await user.click(field().getByRole("button", { name: "Remove Link" }));
+    await user.click(field().getByRole("button", { name: "Button link Remove Link" }));
 
     expect(node("hero")?.buttonLink).toBeUndefined();
     expect(labels()).toEqual(["Changed Hero button link"]);
@@ -205,7 +205,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
       session.select("shared-hero");
     });
 
-    await user.click(field().getByRole("button", { name: "Add Link…" }));
+    await user.click(field().getByRole("button", { name: "Button link Add Link…" }));
     const dialog = within(screen.getByRole("dialog"));
     await user.click(dialog.getByRole("radio", { name: "Web address" }));
     await user.click(dialog.getByRole("textbox", { name: "Web address" }));
@@ -221,7 +221,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
     const { field } = setUp("about");
 
     expect(screen.getByText("about")).toBeTruthy();
-    expect(field().getByRole("button", { name: "Change Link…" })).toBeTruthy();
+    expect(field().getByRole("button", { name: "Button link Change Link…" })).toBeTruthy();
   });
 
   describe("links to documents in Media (1.28)", () => {
@@ -242,7 +242,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
       const { session, node, user, field } = setUp();
       act(() => addPrices(session));
 
-      await user.click(field().getByRole("button", { name: "Add Link…" }));
+      await user.click(field().getByRole("button", { name: "Button link Add Link…" }));
       const dialog = within(screen.getByRole("dialog", { name: "Link" }));
       await user.click(dialog.getByRole("radio", { name: "File" }));
       expect(
@@ -265,7 +265,7 @@ describe("LinkField and LinkDialog (F-ED-18)", () => {
     it("asks for a document in Media first when there is none", async () => {
       const { user, field } = setUp();
 
-      await user.click(field().getByRole("button", { name: "Add Link…" }));
+      await user.click(field().getByRole("button", { name: "Button link Add Link…" }));
       const dialog = within(screen.getByRole("dialog", { name: "Link" }));
       await user.click(dialog.getByRole("radio", { name: "File" }));
 

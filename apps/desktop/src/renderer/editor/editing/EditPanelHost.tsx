@@ -3,9 +3,12 @@ import { plural, t } from "@webforge/i18n";
 import { menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { SquareDashedIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import type { EditorSession } from "../editor-session.js";
 import { breakpointOf, DEVICES } from "../responsive-value.js";
 import { useComponents, useDocument, useUi } from "../use-document.js";
+import type { ItemRequests } from "../window-services.js";
 import { createEditPanelController } from "./edit-panel-controller.js";
 import { type DialogGroups, fieldsFor, panelSlice, sameSlice } from "./edit-panel-fields.js";
 import { headerBackgroundField, headerBackgroundLine, sameLine } from "./header-background-line.js";
@@ -51,7 +54,15 @@ export type EditPanelHostProps = {
   readonly itemCss?: ItemCssServices | undefined;
   /** Each group's heading kept in view while its fields are: a panel in a dialog (H3). */
   readonly stickyHeadings?: boolean | undefined;
+  /**
+   * The item whose row is asked for (#2942): its list is brought into view, whichever tab, closed
+   * group or search hides it, so the list can open the row. None in a dialog.
+   */
+  readonly itemToShow?: ItemRequests | undefined;
 };
+
+/** What asks for no item. */
+const NO_ITEM: ItemRequests = createStore(() => ({}));
 
 /**
  * The Edit panel for the element selected on the canvas (1.14): the fields `fieldsFor` draws for
@@ -71,7 +82,9 @@ export function EditPanelHost({
   headingAside,
   itemCss,
   stickyHeadings = false,
+  itemToShow = NO_ITEM,
 }: EditPanelHostProps) {
+  const asked = useStore(itemToShow, ({ item }) => item);
   // Drawn again when the site's list of components is another (#2158).
   const library = useComponents(session);
   // The Advanced tab: classes, attributes and the anchor (Advanced mode, F-ED-11).
@@ -177,6 +190,7 @@ export function EditPanelHost({
       contentOnly={contentOnly}
       single={appearanceOnly}
       itemKey={id}
+      reveal={asked?.nodeId === id ? asked.list : undefined}
       stickyHeadings={stickyHeadings}
       styleAction={styleAction}
       advancedFooter={

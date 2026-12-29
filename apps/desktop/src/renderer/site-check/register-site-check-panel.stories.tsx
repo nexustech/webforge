@@ -18,6 +18,7 @@ export const SiteCheck: Story = panelStory((panels, session) =>
     settings: createSettingsRegistry(),
     commands: { run: () => false },
     pageSettings: { show: () => undefined },
+    itemToShow: { setState: () => undefined },
     openGuide: () => undefined,
     ignored: createStore<ReadonlySet<string>>(() => new Set()),
     saveIgnored: async () => true,

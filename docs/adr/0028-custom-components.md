@@ -408,7 +408,7 @@ Point 7 as built. It says how a value that needs the site's files or pages gets 
   - ids, and what refers to them, start with the element's id, so two copies of a component don't share them.
 - **Clips aren't supported.** `<clipPath>` stays out of the cleaning, as clips that clip each other keep Chromium drawing without end and no rule against that holds (PR 2962). A clipped shape shows uncut on the canvas and on the website, which the contract says and #2166's check names.
 - **`<button>` and the behaviours' `data-wf-*`** come with those behaviours (C6, #2164).
-- **A field in a list's item** will be named `list/item/field` (#2942), which no field's name can be, so today's names stay as they are.
+- **A field in a list's item** is named `list/item/field`, the item by its id, encoded as part of an address is (#2942). No field's name can be that, so an element's own fields keep theirs. An item's `richtext`, `media` and `link` are drawn as a field's own are: the component is told only whether there is one, and gives its place. The contract has them from version 1.
 
 ## Amendment, 27 Dec 2026 (6.25, #2163): a drawing in an export, a preview and a publish
 

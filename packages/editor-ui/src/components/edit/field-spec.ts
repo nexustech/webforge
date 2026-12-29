@@ -84,6 +84,8 @@ type FieldSpecs = {
     readonly itemFields: readonly ListItemFieldSpec[];
     /** The order of the items means nothing (attributes), so they can't be moved. */
     readonly orderless?: boolean;
+    /** Why nothing more can be added, while it can't: it holds as many items as it may. */
+    readonly addOff?: DisabledReasonText;
     /** Its add button ("Add a profile"), already translated; "Add {item}" when left out. */
     readonly addLabel?: string;
     /**
@@ -173,7 +175,7 @@ type FieldSpecs = {
 /** A kind of field: the renderer that draws it. */
 export type FieldKind = keyof FieldSpecs;
 
-/** The kinds an item of a list can have: plain values (a form's lists: times and days too). */
+/** The kinds that hold a plain value, which the package draws itself (a form's times and days too). */
 export type PlainFieldKind =
   | "text"
   | "select"
@@ -206,8 +208,14 @@ export type FieldSpec<K extends FieldKind = FieldKind> = {
   } & FieldSpecs[P];
 }[K];
 
+/**
+ * The kinds an item of a list can have: plain values, and what the app draws in a row of a site's
+ * own component's list, a picture, a link and rich text (#2942).
+ */
+export type ItemFieldKind = PlainFieldKind | "image" | "link" | "richtext";
+
 /** One field of a list item. */
-export type ListItemFieldSpec = FieldSpec<PlainFieldKind> & {
+export type ListItemFieldSpec = FieldSpec<ItemFieldKind> & {
   readonly name: string;
 };
 
@@ -280,6 +288,11 @@ export type FieldRendererProps<K extends FieldKind = FieldKind> = FieldAvailabil
    * it (a colour field, whose text colours are checked on a gradient's two ends, CT-13).
    */
   readonly name?: string;
+  /**
+   * It's drawn in a list item's row (#2942): what's asked of the selected element's own field, as
+   * the canvas's *Edit* asks for its picture's picker, isn't asked of it.
+   */
+  readonly inItem?: true;
   readonly field: FieldSpec<K>;
   readonly value: unknown;
   /**

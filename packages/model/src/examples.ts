@@ -64,16 +64,18 @@ export const itemExampleKey = (list: string, id: string, field: string): string 
   [list, id, field].join(".");
 
 /**
- * The mark's name for `field` of the node with `props`, a field named as Site Check names it: a
- * field's own name, or a list item's path by its place (`items.2.text`), which becomes the item's
- * id (`items.k3f.text`). An item without an id keeps its place.
+ * What {@link itemExampleKey} was given to make `mark`, or undefined for a mark on a field of the
+ * node's own. A field's name never has a dot (`fieldNameSchema`), and an id may: it's all that's
+ * between the first and the last.
  */
-export function exampleKey(props: Readonly<Record<string, unknown>>, field: string): string {
-  const [list, index, ...rest] = field.split(".");
-  if (list === undefined || index === undefined || rest.length === 0) return field;
-  const items = props[list];
-  const id = Array.isArray(items) ? itemId(items[Number(index)]) : undefined;
-  return id === undefined ? field : itemExampleKey(list, id, rest.join("."));
+export function itemExampleOf(
+  mark: string,
+): { readonly list: string; readonly id: string; readonly field: string } | undefined {
+  const first = mark.indexOf(".");
+  const last = mark.lastIndexOf(".");
+  return first === last
+    ? undefined
+    : { list: mark.slice(0, first), id: mark.slice(first + 1, last), field: mark.slice(last + 1) };
 }
 
 /**
@@ -93,11 +95,10 @@ export function clearEditedExamples(
       clearExample(props, key);
       continue;
     }
-    if (!key.startsWith(`${field}.`)) continue;
-    const [id = "", ...path] = key.slice(field.length + 1).split(".");
-    const name = path.join(".");
-    const now = itemWithId(after, id);
-    if (now === undefined || itemWithId(before, id)?.[name] !== now[name]) {
+    const marked = itemExampleOf(key);
+    if (marked?.list !== field) continue;
+    const now = itemWithId(after, marked.id);
+    if (now === undefined || itemWithId(before, marked.id)?.[marked.field] !== now[marked.field]) {
       clearExample(props, key);
     }
   }

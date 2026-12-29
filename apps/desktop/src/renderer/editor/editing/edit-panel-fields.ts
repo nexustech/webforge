@@ -2,9 +2,10 @@ import {
   type EditPanelField,
   type FieldSpec,
   fieldOff,
+  type ItemFieldKind,
   type OptionGroup,
-  type PlainFieldKind,
 } from "@webforge/editor-ui";
+import { reason } from "@webforge/i18n";
 import { optionsOf, t } from "@webforge/i18n/components";
 import {
   BOX_PX_MAX,
@@ -24,6 +25,7 @@ import {
   type FieldParent,
   type FieldSite,
   fieldsHiddenBy,
+  LIST_ITEMS_MAX,
   MAX_TEXT_LENGTH,
   shownValueOf,
   textStylesOf,
@@ -45,7 +47,7 @@ import { anchorsTakenInSection } from "../shared-sections.js";
 import { advancedFields } from "./advanced-fields.js";
 import { withBindingChoice } from "./binding-fields.js";
 import { arranged, gradientSource } from "./dialog-fields.js";
-import { type EditableList, editableList, listItems } from "./list-edit.js";
+import { type EditableList, editableList, isFull, listItems } from "./list-edit.js";
 
 /**
  * The Edit panel's spec for a field (R11): its kind with everything its renderer needs, or undefined
@@ -108,8 +110,11 @@ export function specOf(field: FieldDef): FieldSpec | undefined {
   }
 }
 
-/** The spec of a field an item of a list can have: a plain value. */
-function itemSpecOf(field: FieldDef): FieldSpec<PlainFieldKind> | undefined {
+/**
+ * The spec of a field an item of a list can have: a plain value, and in a `list` field a picture, a
+ * link or rich text (#2942).
+ */
+function itemSpecOf(field: FieldDef): FieldSpec<ItemFieldKind> | undefined {
   const spec = specOf(field);
   switch (spec?.kind) {
     case "text":
@@ -118,6 +123,9 @@ function itemSpecOf(field: FieldDef): FieldSpec<PlainFieldKind> | undefined {
     case "slider":
     case "color":
     case "spacing":
+    case "image":
+    case "link":
+    case "richtext":
       return spec;
     default:
       return undefined;
@@ -149,12 +157,16 @@ function listField(
   stored: unknown,
   hidden: ReadonlySet<string> = new Set(),
 ): EditPanelField {
+  const items = listItems(stored, list);
   return {
     name,
     kind: "list",
     label: field.label,
     group: field.group ?? "content",
-    value: listItems(stored, list),
+    value: items,
+    ...(isFull(list, items.length)
+      ? { addOff: reason("editPanel.list.full", { max: LIST_ITEMS_MAX }) }
+      : {}),
     itemLabel: list.itemLabel,
     itemFields: Object.entries(list.fields).flatMap(([itemName, def]) => {
       if (hidden.has(itemName)) return [];

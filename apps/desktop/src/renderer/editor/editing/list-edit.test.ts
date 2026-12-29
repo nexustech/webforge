@@ -152,19 +152,25 @@ describe("list items and changes", () => {
   });
 
   it("takes from the panel only a change the list takes (#667)", () => {
-    expect(acceptedListChange({ type: "add", extra: 1 }, plain)).toEqual({ type: "add" });
-    expect(acceptedListChange({ type: "move", id: "a", to: 1 }, plain)).toEqual({
-      type: "move",
-      id: "a",
-      to: 1,
+    expect(acceptedListChange({ type: "add", extra: 1 }, plain, [])).toEqual({
+      change: { type: "add" },
     });
-    expect(acceptedListChange({ type: "remove", id: "a" }, plain)).toEqual({
-      type: "remove",
-      id: "a",
+    expect(acceptedListChange({ type: "move", id: "a", to: 1 }, plain, [])).toEqual({
+      change: {
+        type: "move",
+        id: "a",
+        to: 1,
+      },
+    });
+    expect(acceptedListChange({ type: "remove", id: "a" }, plain, [])).toEqual({
+      change: {
+        type: "remove",
+        id: "a",
+      },
     });
     expect(
-      acceptedListChange({ type: "edit", id: "a", name: "quote", value: "Yes" }, plain),
-    ).toEqual({ type: "edit", id: "a", name: "quote", value: "Yes" });
+      acceptedListChange({ type: "edit", id: "a", name: "quote", value: "Yes" }, plain, []),
+    ).toEqual({ change: { type: "edit", id: "a", name: "quote", value: "Yes" } });
 
     for (const refused of [
       "add",
@@ -177,7 +183,7 @@ describe("list items and changes", () => {
       { type: "edit", id: "a", name: "rating", value: "9" },
       { type: "edit", name: "quote", value: "Yes" },
     ]) {
-      expect(acceptedListChange(refused, plain)).toBeUndefined();
+      expect(acceptedListChange(refused, plain, [])).toBeUndefined();
     }
   });
 

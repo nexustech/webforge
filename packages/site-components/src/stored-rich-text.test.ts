@@ -1,5 +1,5 @@
 import { createSite, type NodeDoc, type SiteDoc } from "@webforge/model";
-import { testComponent } from "@webforge/model/testing";
+import { teamComponent } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { withStoredComponents } from "./stored-component.js";
@@ -59,18 +59,7 @@ describe("withCleanRichText (S23)", () => {
 });
 
 describe("rich text in a list's items (#2942)", () => {
-  const TEAM = testComponent("teamcards0000000", {
-    fields: {
-      members: {
-        kind: "list",
-        label: "Members",
-        itemLabel: "Member",
-        fields: { bio: { kind: "richtext", label: "Bio" }, name: { kind: "text", label: "Name" } },
-        defaults: {},
-      },
-    },
-    defaults: {},
-  });
+  const TEAM = teamComponent();
   const library = withStoredComponents(siteLibrary, [TEAM]);
   const team = (members: readonly unknown[]): NodeDoc => ({
     type: TEAM.type,

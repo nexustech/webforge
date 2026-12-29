@@ -4,14 +4,11 @@ import {
   designAt,
   type ElementPlace,
   elementsAt,
-  exampleFields,
-  exampleKey,
   findNode,
   isChildList,
   isDeviceName,
   isExample,
   isPageIn,
-  itemExampleKey,
   type NodeDoc,
   type PageEntry,
   type PageId,
@@ -26,7 +23,7 @@ import { quotedElementName } from "../editor/labels.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { showElement } from "../editor/show-element.js";
 import { themeFieldOf } from "../editor/theme-field-name.js";
-import type { PageSettingsOpener } from "../editor/window-services.js";
+import type { ItemRequests, PageSettingsOpener } from "../editor/window-services.js";
 import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
@@ -47,6 +44,8 @@ export type SiteCheckActions = {
   readonly commands: Pick<CommandRegistry, "run">;
   /** Page Settings for the page shown, on the tab a fix needs (3.17, #1443). */
   readonly pageSettings: PageSettingsOpener;
+  /** Asks the Edit panel for the list's item a finding is in (#2942). */
+  readonly itemToShow: Pick<ItemRequests, "setState">;
   /** Opens a guide's page on another website in the browser (3.17). */
   readonly openGuide: (guide: SearchGuide) => void;
   /** Download and bundle (3.9), where the window offers it. */
@@ -85,24 +84,35 @@ function showCode(settings: SiteCheckActions["settings"]): void {
 
 /**
  * Shows where `place` is (F-CHK-1, click to jump): an element selected on its page (the Header's
- * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post),
- * a page in the Pages panel,
- * Media, a setting in the Theme panel, Site Settings at the web address, Contact or Search engines, or Settings'
- * Custom Code. A guide opens its page in the browser.
+ * and Footer's on the page shown, a shared section's in a copy of it, a Blog design's on a post,
+ * and for one in a list's item its row in the Edit panel, brought to the front), a page in the
+ * Pages panel, Media, a setting in the Theme panel, Site Settings at the web address, Contact or
+ * Search engines, or Settings' Custom Code. A guide opens its page in the browser.
  */
 export function jumpTo(
   place: FindingPlace,
-  // A jump never opens Page Settings: only a fix does.
-  actions: Omit<SiteCheckActions, "pageSettings">,
+  // A jump never opens Page Settings: only a fix does. Only a finding is in a list's item.
+  actions: Omit<SiteCheckActions, "pageSettings" | "itemToShow"> &
+    Partial<Pick<SiteCheckActions, "itemToShow">>,
 ): void {
   const { session, panels, settings } = actions;
   const site = session.history.document.getState();
+  // An item asked for before and never shown isn't to open later, out of the blue.
+  actions.itemToShow?.setState({ item: undefined });
   switch (place.kind) {
     case "element": {
-      const { on, nodeId } = place;
+      const { on, nodeId, item } = place;
       // A design with no posts to show it on: the Site panel, where its collection is.
-      if (!showElement(session, on, nodeId) && designAt(site, on) !== undefined) {
-        panels.show(SITE_PANEL_ID);
+      if (!showElement(session, on, nodeId)) {
+        if (designAt(site, on) !== undefined) panels.show(SITE_PANEL_ID);
+        return;
+      }
+      // The element shown may be a copy of a shared section's, with an id of its own.
+      const shown = session.ui.getState().nodeId;
+      if (item?.id !== undefined && shown !== null) {
+        // Its row is only there: the canvas shows the whole list.
+        panels.show("edit");
+        actions.itemToShow?.setState({ item: { nodeId: shown, list: item.list, id: item.id } });
       }
       return;
     }
@@ -335,37 +345,31 @@ export function fixFor(
 }
 
 /**
- * *This is correct* for an element with a text marked as holding an example (#1228, WN-3), when the
- * example happens to be right: every mark it has is cleared (a testimonial's quote, name and role
- * alike, as Site Check lists the element once) as one undo step of its own, and Site Check finds it
- * no more. `undefined` for any other finding, or one whose marks have gone.
+ * *This is correct* for texts marked as holding an example (#1228, WN-3), when the example happens to
+ * be right: the marks `finding`'s row is about are cleared (a testimonial's quote, name and role
+ * alike, or what it names in a list's items, #2942) as one undo step of its own, and Site Check finds
+ * them no more. `undefined` for any other finding, or one whose marks have gone.
  */
 export function confirmFor(
   rule: string,
-  finding: Finding,
+  { place, examples }: Finding,
   { session }: SiteCheckActions,
 ): (() => void) | undefined {
-  const { place, key } = finding;
-  if (rule !== "sampleDetails" || place.kind !== "element") return undefined;
+  if (rule !== "sampleDetails" || place.kind !== "element" || examples === undefined) {
+    return undefined;
+  }
   const site = session.history.document.getState();
   const marked = (nodes: readonly NodeDoc[]) =>
     findNode(nodes, (node) => node.props.id === place.nodeId);
   const node = marked(elementsAt(site, place.on));
-  if (node === undefined) return undefined;
-  // The mark is by the id of the item the place names (`items.k3f.text`), as it is: an id may be a
-  // number, which `exampleKey` reads as an item's place. Without an item, it's the field that ends
-  // the finding's key: `<place>/<node id>/<field>`.
-  const { item: placedItem } = place;
-  const mark =
-    placedItem === undefined
-      ? exampleKey(node.props, key.slice(key.lastIndexOf("/") + 1))
-      : itemExampleKey(placedItem.list, placedItem.id, placedItem.field);
-  if (!isExample(node.props, mark)) return undefined;
+  if (node === undefined || !examples.marks.some((mark) => isExample(node.props, mark))) {
+    return undefined;
+  }
   const item = quotedElementName(node, session.library, site.sharedSections);
   return () =>
     session.edit("props", t("siteCheck.history.confirmedExample", { item }), (draft) => {
       const found = marked(elementsAt(draft, place.on));
       if (found === undefined) return;
-      for (const each of exampleFields(found.props)) clearExample(found.props, each);
+      for (const mark of examples.marks) clearExample(found.props, mark);
     });
 }

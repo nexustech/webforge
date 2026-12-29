@@ -5,13 +5,16 @@ import {
   isChildList,
   isImageMeta,
   isPageIn,
+  itemFieldsOfKind,
   languageTagSchema,
+  listItemValues,
   type MediaId,
   mediaItem,
   type NodeDoc,
   PAGE_DESCRIPTION_MAX,
   type PageId,
   type SiteDoc,
+  TEXTS,
 } from "@webforge/model";
 import type { Finding } from "@webforge/site-check";
 import { type ComponentLibrary, undrawnFields } from "@webforge/site-components";
@@ -64,13 +67,17 @@ function textOf(nodes: readonly NodeDoc[], library: ComponentLibrary, max: numbe
       for (const [name, field] of Object.entries(fields)) {
         if (hidden.has(name)) continue;
         const value = node.props[name];
-        if ((field.kind !== "text" && field.kind !== "richtext") || typeof value !== "string") {
-          continue;
+        // A list's items' texts, item by item (#2942).
+        const texts = TEXTS.has(field.kind)
+          ? [value]
+          : [...listItemValues(value, itemFieldsOfKind(field, TEXTS))].map((each) => each.value);
+        for (const text of texts) {
+          if (typeof text !== "string") continue;
+          const line = plain(text);
+          if (line === "") continue;
+          lines.push(line);
+          length += line.length + 1;
         }
-        const line = plain(value);
-        if (line === "") continue;
-        lines.push(line);
-        length += line.length + 1;
       }
       for (const value of Object.values(node.props)) {
         if (isChildList(value)) walk(value);

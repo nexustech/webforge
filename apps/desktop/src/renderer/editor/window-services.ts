@@ -36,6 +36,15 @@ export type PageSettingsOpener = { readonly show: (tab?: PageSettingsTab) => voi
 /** The window's {@link PageSettingsOpener}, which the Site area provides. */
 export const PageSettings = defineService<PageSettingsOpener>("pageSettings");
 
+/** An item of the list field `list` of the selected element `nodeId`, by its id. */
+type ItemAsked = { readonly nodeId: string; readonly list: string; readonly id: string };
+
+/** The item whose row the Edit panel is to open, until its list takes it: the last one asked for. */
+export type ItemRequests = StoreApi<{ readonly item?: ItemAsked | undefined }>;
+
+/** Where Site Check asks for the item a finding is in (#2942), which the Edit panel provides. */
+export const ItemToShow = defineService<ItemRequests>("itemToShow");
+
 /**
  * Between the panel commands and the layout that draws the panels (#2007): the layout attaches
  * what it does and says what it shows. The shell's panel commands provide it; App gives it to the

@@ -284,11 +284,20 @@ export const elementPlace = ({
   ...placeInItem(item),
 });
 
-/** The item of a place in the list's item `item`: none for one without an id to find it by. */
+/** The item of a place in the list's item `item`, with no id for one that has none to find it by. */
 export const placeInItem = (
   item: ItemPlace | undefined,
 ): Pick<Extract<FindingPlace, { kind: "element" }>, "item"> =>
-  item?.id === undefined ? {} : { item: { list: item.list, id: item.id, field: item.field } };
+  item === undefined
+    ? {}
+    : {
+        item: {
+          list: item.list,
+          index: item.index,
+          ...(item.id === undefined ? {} : { id: item.id }),
+          field: item.field,
+        },
+      };
 
 /** The text of rich text's `html`, as a visitor reads it: the model's, which commands share. */
 export { plainText } from "@webforge/model";

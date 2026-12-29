@@ -248,6 +248,31 @@ export function testComponent(
   });
 }
 
+/**
+ * One of a site's own components with a list, "Team cards": each member has a name, and a picture, a
+ * link and a rich text of their own (#2942). `defaults` are a new member's.
+ */
+export const teamComponent = (defaults: Readonly<Record<string, string>> = {}): StoredComponent =>
+  testComponent("teamcards0000000", {
+    label: "Team cards",
+    place: "section",
+    fields: {
+      members: {
+        kind: "list",
+        label: "Members",
+        itemLabel: "Member",
+        fields: {
+          name: { kind: "text", label: "Name" },
+          photo: { kind: "media", label: "Photo" },
+          more: { kind: "link", label: "More" },
+          bio: { kind: "richtext", label: "Bio" },
+        },
+        defaults,
+      },
+    },
+    defaults: {},
+  });
+
 /** A PNG chunk of `type` holding `data`: its length, its type, `data` and its checksum. */
 export function pngChunk(type: string, data: Uint8Array = new Uint8Array()): Uint8Array {
   const chunk = new Uint8Array(12 + data.length);

@@ -1,5 +1,5 @@
 import type { NodeDoc, SiteDoc } from "@webforge/model";
-import { testComponent, testNode } from "@webforge/model/testing";
+import { teamComponent, testComponent, testNode } from "@webforge/model/testing";
 import { MAX_TEXT_LENGTH, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
@@ -99,6 +99,38 @@ describe("copyStyle and pasteStyle (UX-14)", () => {
     session.select("to");
     expect(pasteStyle(session, copied)).toBe(true);
     expect(currentPage(session)?.doc.content[1]?.props).toMatchObject({ blurb: long, sale: true });
+  });
+
+  it("leaves a list, with the pictures, links and text in it (#2942)", () => {
+    const team = teamComponent();
+    const { fields } = team.descriptor;
+    const own = {
+      ...team,
+      descriptor: {
+        ...team.descriptor,
+        fields: {
+          members: { ...fields.members, group: "style" },
+          wide: { kind: "toggle", label: "Wide", group: "style" },
+        },
+      },
+    } as typeof team;
+    const site = starterSite();
+    site.components[own.id] = own;
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    const tom = [{ id: "tom", name: "Tom", photo: { mediaId: "tom" } }];
+    home.doc.content = [
+      testNode(own.type, "from", { members: [{ id: "rosa", name: "Rosa" }], wide: true }),
+      testNode(own.type, "to", { members: tom, wide: false }),
+    ];
+    const session = sessionWith(site);
+    session.select("from");
+    const copied = copyStyle(session);
+    if (copied === undefined) throw new Error("nothing copied");
+    expect(copied.values).toEqual({ wide: true });
+    session.select("to");
+    expect(pasteStyle(session, copied)).toBe(true);
+    expect(currentPage(session)?.doc.content[1]?.props).toMatchObject({ members: tom, wide: true });
   });
 
   it("gives a Heading another Heading's style as one step, its text kept, undone in one go", () => {

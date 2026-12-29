@@ -1,13 +1,6 @@
-import type { ListChange } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { Breakpoint, NodeAdvanced, SiteDoc } from "@webforge/model";
-import {
-  acceptsFieldValue,
-  type FieldDef,
-  isIconName,
-  partnersOf,
-  withLook,
-} from "@webforge/site-components";
+import { type FieldDef, partnersOf, withLook } from "@webforge/site-components";
 import type { EditorSession } from "../editor-session.js";
 import { fieldTarget } from "../field-target.js";
 import { changedLabel, labelFor, pasteGroupLabel, resetGroupLabel, resetLabel } from "../labels.js";
@@ -22,7 +15,9 @@ import {
   type EditableList,
   editableList,
   listChangeLabel,
+  storedInItem,
 } from "./list-edit.js";
+import { panelTakes } from "./panel-takes.js";
 import { resetValue } from "./reset-value.js";
 
 /** A run of edits still open: typing in a text field, or a slider drag. */
@@ -42,24 +37,6 @@ type Run = {
   /** Puts back what the run changed (a drag); undefined for runs that are kept as they are. */
   readonly cancel?: () => void;
 };
-
-/**
- * Whether the panel may set `value` in `field`: what the field takes (#667), and for an icon one of
- * Lucide's, or none to take it away, as its picker offers.
- */
-const panelTakes = (field: FieldDef, value: unknown) =>
-  acceptsFieldValue(field, value, { responsive: false }) &&
-  (field.kind !== "icon" || value === undefined || isIconName(value));
-
-/**
- * Whether `value` is a rich text longer than a site takes, but shorter than `stored`, the one the
- * site has: its editor allows that one to be shortened (`lengthLimit`, #2853).
- */
-const shortensRichText = (field: FieldDef, value: unknown, stored: unknown) =>
-  field.kind === "richtext" &&
-  typeof value === "string" &&
-  typeof stored === "string" &&
-  value.length < stored.length;
 
 /** What the Edit panel does to the document, which {@link createEditPanelController} makes. */
 export type EditPanelController = {
@@ -187,14 +164,20 @@ export function createEditPanelController(
   };
 
   /**
-   * One change to a list (F-ED-6), as one step: "Added Question". Typing in an item's text field
-   * is one step per visit, like any text field, and so is a drag of an item's slider.
+   * One change to a list (F-ED-6), as one step: "Added Question". Typing in an item's text, rich
+   * text or a picture's alt text is one step per visit, like any text field, and so is a drag of an
+   * item's slider. A link in an item brings its section's `anchor`, as {@link changeLink}'s does.
    */
-  const changeList = (where: Where, name: string, list: EditableList, change: ListChange) => {
+  const changeList = (
+    where: Where,
+    name: string,
+    list: EditableList,
+    { change, anchor }: NonNullable<ReturnType<typeof acceptedListChange>>,
+  ) => {
     const { live, pageId, breakpoint, selectionAfter } = where;
     const itemKind = change.type === "edit" ? list.fields[change.name]?.kind : undefined;
-    const text = itemKind === "text";
-    const merged = text || itemKind === "slider";
+    const text = itemKind === "text" || itemKind === "richtext";
+    const merged = text || itemKind === "slider" || itemKind === "media";
     const runKey = change.type === "edit" ? `${name}:${change.id}:${change.name}` : name;
     if (open?.key !== runKey) {
       endRun();
@@ -210,10 +193,14 @@ export function createEditPanelController(
         },
         session.library,
       );
+    const before =
+      change.type === "edit"
+        ? storedInItem(live.storedOr(name, live.node.props[name]), list, change)
+        : undefined;
     session.edit(
       text ? "text" : "props",
-      live.copyLabel ?? listChangeLabel(change, list, textLabel),
-      (draft) =>
+      live.copyLabel ?? listChangeLabel(change, list, textLabel, before),
+      (draft) => {
         live.write(draft, name, (stored) => {
           // A list never set starts from (a copy of) the component's default.
           const items = Array.isArray(stored)
@@ -221,7 +208,9 @@ export function createEditPanelController(
             : structuredClone(live.component.defaults[name] ?? []);
           applyListChange(Array.isArray(items) ? items : [], change, list);
           return items;
-        }),
+        });
+        if (anchor !== undefined) applyAnchor(draft, history.document.getState(), anchor);
+      },
       { selectionAfter, ...(merged ? { coalesceKey: textKey } : {}) },
     );
     if (merged) {
@@ -284,7 +273,11 @@ export function createEditPanelController(
     const field = component.fields[name];
     const list = field === undefined ? undefined : editableList(field, session.library);
     if (list !== undefined) {
-      const accepted = acceptedListChange(reported, list);
+      const accepted = acceptedListChange(
+        reported,
+        list,
+        live.storedOr(name, live.node.props[name]),
+      );
       if (accepted !== undefined) changeList(where, name, list, accepted);
       return;
     }
@@ -299,7 +292,7 @@ export function createEditPanelController(
     const { text: value, anchor } =
       field.kind === "richtext" ? richTextChange(reported) : { text: reported };
     const stored = live.storedOr(name, live.node.props[name]);
-    if (!panelTakes(field, value) && !shortensRichText(field, value, stored)) {
+    if (!panelTakes(field, value, stored)) {
       return;
     }
     const next = (stored: unknown) =>

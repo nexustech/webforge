@@ -155,6 +155,11 @@ export type EditPanelProps = {
    */
   readonly itemKey?: string | undefined;
   /**
+   * The name of a field to bring into view, while something in it is asked for (#2942): the panel
+   * goes to its tab, opens its option group and clears the search. The person can move on from there.
+   */
+  readonly reveal?: string | undefined;
+  /**
    * A button at the top of the Style tab that opens the element's fuller styling: *Style this
    * Feature…* (3.13a). None without it.
    */

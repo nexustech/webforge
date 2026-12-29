@@ -24,6 +24,8 @@ export const history = {
   // What a change to an image field set (#1370): "Changed Hero alt text", and for a field named
   // like its element, "Changed Image picture" rather than "Changed Image image".
   "history.part.alt": "alt text",
+  // The same of a picture in a list's item, which may have two: "Changed Member photo alt text".
+  "history.part.altOf": "{field} alt text",
   // words: an Image's own picture: "Changed Image picture", not "Changed Image image"
   "history.part.picture": "picture",
   "history.pastedStyle": "Pasted style on {item}",

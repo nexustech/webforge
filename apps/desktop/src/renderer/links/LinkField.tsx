@@ -1,9 +1,9 @@
-import { Button, type FieldRenderer, type FieldRendererProps } from "@webforge/editor-ui";
+import { Button, CutText, type FieldRenderer, type FieldRendererProps } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { linkValue } from "@webforge/site-components";
 import { LinkIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { LinkFieldChange } from "../editor/link-change.js";
 import { useDocument } from "../editor/use-document.js";
@@ -26,6 +26,7 @@ type LinkFieldContext = {
  */
 function LinkField({
   id,
+  labelId,
   value,
   onChange,
   onCommit,
@@ -33,6 +34,9 @@ function LinkField({
   media,
   currentSite,
 }: FieldRendererProps<"link"> & LinkFieldContext) {
+  // "Button link, Add link": the field's label, then what the button does (UI rules §8.3).
+  const addId = useId();
+  const removeId = useId();
   // The dialog, and the site as it was when it opened: it reads the site then, not as it draws.
   const [dialog, setDialog] = useState(() => ({ open: false, site: currentSite() }));
   const close = () => setDialog((shown) => ({ ...shown, open: false }));
@@ -52,8 +56,8 @@ function LinkField({
     <div className="grid gap-1.5">
       <div className="flex min-w-0 items-center gap-1.5 text-sm">
         <LinkIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-        <span id={id} className="truncate">
-          {summary}
+        <span id={id} className="flex min-w-0">
+          <CutText text={summary} className="min-w-0" />
         </span>
       </div>
       {/* Wraps, so the two buttons never widen the panel (#1007). */}
@@ -61,13 +65,21 @@ function LinkField({
         <Button
           size="sm"
           variant="secondary"
+          aria-labelledby={`${labelId} ${addId}`}
           onClick={() => setDialog({ open: true, site: currentSite() })}
         >
-          {link === undefined && text === "" ? t("link.add") : t("link.edit")}
+          <span id={addId}>
+            {link === undefined && text === "" ? t("link.add") : t("link.edit")}
+          </span>
         </Button>
         {(link !== undefined || text !== "") && (
-          <Button size="sm" variant="ghost" onClick={() => report({ link: undefined })}>
-            {t("link.remove")}
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-labelledby={`${labelId} ${removeId}`}
+            onClick={() => report({ link: undefined })}
+          >
+            <span id={removeId}>{t("link.remove")}</span>
           </Button>
         )}
       </div>
