@@ -306,6 +306,32 @@ describe("siteClasses", () => {
     expect(collected()).toContain("text-primary");
   });
 
+  it("collects a Hero's words anew as its Text colour is chosen and cleared (#3076)", () => {
+    const site = structuredClone(starterSite());
+    const page = site.pages[site.homePageId];
+    if (page === undefined) throw new Error("No page");
+    page.doc.content = [
+      testNode("Hero", "hero", {
+        ...siteLibrary.components.Hero?.defaults,
+        variant: "background",
+      }),
+    ];
+    site.layout = { ...site.layout, header: [], footer: [] };
+    const session = sessionWith(site);
+    const collected = () => siteClasses(session.history.document.getState(), session);
+    const choose = (lookColor: string) =>
+      session.history.run("test", (draft) => {
+        const [hero] = draft.pages[site.homePageId]?.doc.content ?? [];
+        if (hero !== undefined) hero.props.lookColor = lookColor;
+      });
+    expect(collected()).toContain("text-neutral-content");
+    choose("accent");
+    expect(collected()).toContain("text-accent!");
+    expect(collected()).not.toContain("text-neutral-content");
+    choose("default");
+    expect(collected()).toContain("text-neutral-content");
+  });
+
   it("collects the classes the canvas puts in one of the site's own components (#2163)", () => {
     const card = testComponent("photocard0000000", {
       place: "section",

@@ -334,6 +334,18 @@ describe("moveLookToCss (CT-8)", () => {
       expect((await move("s", section("s", BRAND, plain))).done).toEqual(STAYS);
     });
 
+    it("leaves a Hero's Text colour over its overlay, which its words take from it (#3076)", async () => {
+      const hero = (props: object): NodeDoc => ({
+        type: "Hero",
+        props: { ...siteLibrary.components.Hero?.defaults, id: "h", lookColor: "accent", ...props },
+      });
+      // A rule on the section alone would leave its words in the overlay's colour.
+      expect((await move("h", hero({ variant: "background" }))).done).toEqual(STAYS);
+      // Beside its picture, they take whatever the section has.
+      const { rule } = await move("h", hero({ variant: "split" }));
+      expect(rule).toEqual(["text-accent!"]);
+    });
+
     it("leaves out the text's colour where one was chosen round it", async () => {
       const chosen = section("s", { lookColor: "accent" }, heading("a", BRAND));
       expect((await move("a", chosen)).rule).toEqual(["bg-primary!", "wf-links-as-text"]);

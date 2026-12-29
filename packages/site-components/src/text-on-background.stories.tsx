@@ -197,6 +197,30 @@ export const OverAPicture: Story = {
   },
 };
 
+/** A Hero's words in the Text colour chosen on it, over its picture under each overlay (#3076). */
+export const HeroInAChosenColour: Story = {
+  args: {
+    nodes: [
+      { overlayColor: "neutral", lookColor: "[#ffe08a]" },
+      { overlayColor: "neutral", lookColor: "[#ffe08a]", lookTitleColor: "neutral-content" },
+      { overlayColor: "base", overlay: "80", lookColor: "primary" },
+    ].map((look, at) =>
+      node("Hero", `hero-chosen-${at}`, {
+        variant: "background",
+        image: { mediaId: "photo" },
+        title: "Fresh bread every day",
+        text: "Baked before seven, and gone by noon.",
+        buttonLabel: "See the menu",
+        buttonLink: { kind: "url", href: "https://example.com/" },
+        secondButtonLabel: "Book a table",
+        secondButtonLink: { kind: "url", href: "https://example.com/" },
+        buttonNote: "No booking needed",
+        ...look,
+      }),
+    ),
+  },
+};
+
 /** What wins over it: a Text colour of the element's, and one of its section's. */
 export const ChosenTextColour: Story = {
   args: {

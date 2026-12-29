@@ -39,7 +39,9 @@ const ELEMENTS: readonly Look[] = [
 const ELEMENTS_HOVERED = [undefined, "primary/10"];
 
 /** Text colours chosen on a section, each of which a Button in it doesn't have. */
-const CHOSEN = [undefined, "primary-600", "[#ffffff]"];
+const NOT_PAIRED = "primary-600";
+const CHOSEN = [undefined, NOT_PAIRED, "[#ffffff]"];
+const CHOSEN_CLASS = `text-${NOT_PAIRED}!`;
 
 /** A Hero with **Image behind the text** and no image: what its overlay is over. */
 const HEROES: readonly Look[] = [
@@ -61,8 +63,6 @@ type Placed = {
   /** What's combined, for the stored list and a failure's message. */
   readonly name: string;
   readonly palette: "colors" | "inverse";
-  /** A Text colour was chosen on it, so it may not read, but is as it was. */
-  readonly chosen?: boolean;
   /** The text's colour in each state: a role, or a `textOnName`. */
   readonly text: Readonly<Record<State, string>>;
   /** What's behind it in each. */
@@ -97,7 +97,8 @@ function onDevice(names: readonly string[], device: Breakpoint): string[] {
 
 /**
  * The colour `element`'s text has in `state` on `device`, by its classes and those of what it's in;
- * `none` where they give it none.
+ * `none` where they give it none, or give it the one chosen ({@link CHOSEN_CLASS}), which wins over a
+ * layout's own on the same element.
  */
 function shownText(
   element: Element,
@@ -114,6 +115,7 @@ function shownText(
     }
     // The strongest first, as the theme's stylesheet has them.
     const before = [...(hovered ? ["hover:"] : []), ...(round ? ["wf-round-hovered:"] : []), ""];
+    if (each.classList.contains(CHOSEN_CLASS)) return none;
     // One that's marked to win does, over a layout's own.
     const names = onDevice(each.className.split(/\s+/), device).sort(
       (one, other) => Number(other.endsWith("!")) - Number(one.endsWith("!")),
@@ -225,10 +227,12 @@ export function sameTexts(): { readonly name: string; readonly text: Placed["tex
 
 /**
  * What gives a text another colour than the one chosen on its section, which nothing may: straight in
- * it, and in Columns with no colours.
+ * it, in Columns with no colours, and on a band or an overlay of its layout's own (#3076): a Hero's,
+ * with a picture edge to edge, inset or none, an Announcement bar's, a Call to action's and any
+ * section's over its picture.
  */
 export function notAsChosen(): string[] {
-  const COLOR = { lookColor: "primary-600" };
+  const COLOR = { lookColor: NOT_PAIRED };
   const wrong: string[] = [];
   const read = (where: string, label: Element, item: Element) => {
     const text = inEach((state) => shownText(label, item, state, "desktop", "chosen"));
@@ -250,21 +254,45 @@ export function notAsChosen(): string[] {
         }
       }
     }
+    for (const overlay of [{ overlayColor: "neutral" }, { overlayColor: "base", overlay: "80" }]) {
+      for (const hero of HEROES.flatMap((look) => [look, { ...look, lookHoverColor: "accent" }])) {
+        for (const picture of [{}, IMAGE, { ...IMAGE, imageFit: "inset" }]) {
+          const { root, text } = heroOf({ colors, ...hero, ...overlay, ...picture, ...COLOR });
+          read(`${palette}, Hero ${named({ ...hero, ...overlay, ...picture })}`, text, root);
+        }
+      }
+      const pictured = { backgroundImage: { mediaId: "photo" }, ...overlay };
+      for (const [type, props] of [
+        ["AnnouncementBar", {}],
+        ["AnnouncementBar", pictured],
+        ["CallToAction", { variant: "banner" }],
+        ["CallToAction", { variant: "banner", ...pictured }],
+        ["TextSection", pictured],
+      ] as const) {
+        const { root, text } = lineIn(type, { colors, ...props, ...COLOR });
+        read(`${palette}, ${type} ${JSON.stringify(props)}`, text, root);
+      }
+    }
     return [];
   });
   return wrong;
 }
 
-/** A Hero with **Image behind the text** and no image, and its line of text. */
-function heroOf(props: Look) {
-  const page = drawnPage([
-    siteNode("Hero", { id: "h", variant: "background", text: "Hero text", ...props }),
-  ]);
+const IMAGE = { image: { mediaId: "photo" } } as const;
+
+/** A Hero with **Image behind the text**, with no image unless it's given, and its line of text. */
+const heroOf = (props: Props) => lineIn("Hero", { variant: "background", ...props });
+
+type Props = Readonly<Record<string, unknown>>;
+
+/** A section of `type`, and its line of text. */
+function lineIn(type: string, props: Props) {
+  const page = drawnPage([siteNode(type, { id: "h", text: "A line of text", ...props })]);
   const root = page.querySelector("section");
   const text = [...page.querySelectorAll("*")].find(
-    (each) => each.children.length === 0 && each.textContent === "Hero text",
+    (each) => each.children.length === 0 && each.textContent === "A line of text",
   );
-  if (root === null || text === undefined) throw new Error("No text in the Hero");
+  if (root === null || text === undefined) throw new Error(`No text in the ${type}`);
   return { root, text };
 }
 
@@ -346,18 +374,14 @@ export function sweep(): Placed[] {
         { overlayColor: "neutral" },
         { overlayColor: "base", overlay: "80" },
       ]) {
-        // A Text colour chosen on it doesn't reach the words on its overlay, as before (#3076).
-        for (const color of [{}, { lookColor: "primary-600" }]) {
-          const { root, text } = heroOf({ colors, ...hero, ...overlay, ...color });
-          const on = overlay.overlayColor === "neutral" ? "neutral/60" : "base-100/80";
-          found.push({
-            name: `${palette}, Hero ${named({ ...hero, ...color })} under ${on}`,
-            palette,
-            chosen: "lookColor" in color,
-            text: inEach((state) => shownText(text, root, state)),
-            ground: inEach(() => ({ on, behind: laid(hero, under, false) })),
-          });
-        }
+        const { root, text } = heroOf({ colors, ...hero, ...overlay });
+        const on = overlay.overlayColor === "neutral" ? "neutral/60" : "base-100/80";
+        found.push({
+          name: `${palette}, Hero ${named(hero)} under ${on}`,
+          palette,
+          text: inEach((state) => shownText(text, root, state)),
+          ground: inEach(() => ({ on, behind: laid(hero, under, false) })),
+        });
       }
     }
   }

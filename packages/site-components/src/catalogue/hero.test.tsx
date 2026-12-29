@@ -1,10 +1,16 @@
+import {
+  expandSharedCopies,
+  type NodeDoc,
+  SHARED_COPY_TYPE,
+  type SharedSectionId,
+} from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { boxPxRules } from "../box-classes.js";
 import { fieldsHiddenBy } from "../component-def.js";
 import { pageOf, renderComponent } from "../component-test-kit.test-helper.js";
 import { hiddenFieldsOf } from "../hidden-fields.js";
 import { EDITOR_RENDER_CONTEXT } from "../render-context.js";
-import { behavioursUsedBy } from "../render-static.js";
+import { behavioursUsedBy, renderNodesToHtml } from "../render-static.js";
 import type { RenderContext, ResolvedImage } from "../schema.js";
 import { heroImageFit } from "./hero.js";
 import { siteLibrary } from "./index.js";
@@ -349,5 +355,85 @@ describe("a Hero's email sign-up (#1637)", () => {
       }
     }
     expect(mark({ variant: "minimal" })).toBe("text-error");
+  });
+});
+
+describe("a Text colour chosen on a Hero over its overlay (#3076)", () => {
+  const LINK = { kind: "url", href: "https://example.com/" };
+  const over = {
+    variant: "background",
+    overlayColor: "neutral",
+    title: "Fresh bread",
+    text: "Daily",
+    buttonNote: "No booking needed",
+    buttonLink: LINK,
+    secondButtonLabel: "More",
+    secondButtonLink: LINK,
+  };
+  const classesOf = (props: Record<string, unknown>, selector: string, shown = photo) => {
+    const found = drawn({ ...over, ...props }, shown).querySelector(selector);
+    if (found === null) throw new Error(`Nothing is ${selector}`);
+    return found.className.split(" ");
+  };
+  const words = (props: Record<string, unknown>) =>
+    classesOf(props, ".hero-content").filter((name) => /text-.*-content/.test(name));
+
+  it("is its words', on each device it's chosen for, and the overlay's stays where none is", () => {
+    expect(words({})).toEqual(["text-neutral-content"]);
+    expect(words({ overlayColor: "base" })).toEqual(["text-base-content"]);
+    for (const imageFit of ["edge", "inset"]) {
+      expect(words({ imageFit, lookColor: "accent" })).toEqual([]);
+      expect(classesOf({ imageFit, lookColor: "accent" }, "section")).toContain("text-accent!");
+    }
+    const onPhone = { $responsive: { mobile: "accent", desktop: "default" } };
+    expect(words({ lookColor: onPhone })).toEqual(["md:text-neutral-content"]);
+  });
+
+  it("gives way to the title's and the subtitle's own", () => {
+    const own = { lookColor: "accent", lookTitleColor: "secondary", lookSubtitleColor: "primary" };
+    expect(classesOf(own, "h1")).toContain("text-secondary!");
+    expect(classesOf(own, "p.py-6")).toContain("text-primary!");
+    expect(classesOf({ lookColor: "accent" }, "h1").join(" ")).not.toMatch(/text-\w+(-content)?!/);
+  });
+
+  it("leaves the buttons in the overlay's, at rest and hovered", () => {
+    for (const [overlayColor, text, fill] of [
+      ["neutral", "neutral-content", "neutral"],
+      ["base", "base-content", "base-100"],
+    ]) {
+      for (const lookColor of [undefined, "accent"]) {
+        const second = classesOf({ overlayColor, lookColor }, ".btn-outline");
+        expect(second).toContain(`[--wf-ink:var(--color-${text})]`);
+        expect(second).toContain(`[--wf-paper:var(--color-${fill})]`);
+        // At rest one takes the colour of the text round it, which isn't its own any more.
+        const rest = second.filter((name) => name.includes("--wf-rest"));
+        expect(rest).toEqual(lookColor === undefined ? [] : [`[--wf-rest:var(--color-${text})]`]);
+      }
+    }
+  });
+
+  it("holds at rest and hovered on one whose Background changes then, shared or not", () => {
+    const props = {
+      ...hero.defaults,
+      ...over,
+      id: "hero",
+      lookBackground: "primary-100",
+      lookHoverColor: "primary",
+      lookColor: "accent",
+    };
+    const id = "shared-hero" as SharedSectionId;
+    const node: NodeDoc = { type: "Hero", props };
+    const copy: NodeDoc = { type: SHARED_COPY_TYPE, props: { id: "copy", sharedSectionId: id } };
+    const shared = expandSharedCopies([copy], { [id]: { id, name: "Top", section: node } });
+    for (const nodes of [[node], shared]) {
+      const page = pageOf(renderNodesToHtml(nodes, siteLibrary, drawing(null)));
+      const section = page.querySelector("section")?.className.split(" ") ?? [];
+      const copyClasses = page.querySelector(".hero-content")?.className ?? "";
+      // One text colour, the chosen one, with none for when it's hovered.
+      expect(section.filter((name) => /text-(?:\(|\w+(?:-content)?!)/.test(name))).toEqual([
+        "text-accent!",
+      ]);
+      expect(copyClasses).not.toMatch(/text-\S*-content(?:\s|$)|--wf-on/);
+    }
   });
 });

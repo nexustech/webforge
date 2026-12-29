@@ -238,8 +238,9 @@ const HERO_CONTENT_WIDTH_CLASS: Readonly<Record<ContentWidth, string>> = {
 };
 
 /**
- * What a Hero says over its picture, in the overlay's text `colour`; not where the theme works the
- * text out (#3017), with no picture there: that one is on the section, as it's hovered as a whole.
+ * What a Hero says over its picture, in the overlay's text `colour`; not where a Text colour is
+ * chosen on the Hero, which the words take (#3076), nor where the theme works the text out (#3017),
+ * with no picture there: both are on the section, as it's hovered as a whole.
  */
 function OverlayText({
   colour,
@@ -252,8 +253,8 @@ function OverlayText({
   readonly after: string;
   readonly children: ReactNode;
 }) {
-  const text = useByText(({ rest, hovered }) =>
-    isWorkedOut(rest.text) || isWorkedOut(hovered.text) ? "" : colour,
+  const text = useByText(({ chosen, rest, hovered }) =>
+    chosen || isWorkedOut(rest.text) || isWorkedOut(hovered.text) ? "" : colour,
   );
   return <div className={`${before}${text === "" ? "" : `${text} `}${after}`}>{children}</div>;
 }

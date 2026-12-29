@@ -652,6 +652,18 @@ describe("contrast on a ground a section's layout draws (#2935)", () => {
     ).toEqual(["bar/lookColor", "waiting/lookTitleColor"]);
   });
 
+  it("measures a Hero's Text colour on its overlay's own colour, but not over a picture (#3076)", () => {
+    const hero = (id: string, props: object = {}) =>
+      testNode("Hero", id, { variant: "background", lookColor: "neutral", ...props });
+    expect(
+      found(
+        hero("waiting"),
+        hero("read", { lookColor: "neutral-content" }),
+        hero("pictured", { image: { mediaId: "loaves" } }),
+      ),
+    ).toEqual(["waiting/lookColor"]);
+  });
+
   it("measures text in a Footer column on the Footer's surface", () => {
     const { passing } = themeWithLightAccent();
     // The second surface as dark as text on the page: only what's on it can't be read.
