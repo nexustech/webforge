@@ -5,7 +5,8 @@
  *
  * `turns`, for an arrow to what's before or after: it points the other way where text runs from
  * right to left (#2984). By `:dir()`, not Tailwind's `rtl:`, which also turns one set from left to
- * right inside a page set from right to left.
+ * right inside a page set from right to left. A browser without `:dir()` (Chrome before 120, Safari
+ * before 16.4) draws it as it is.
  */
 export function StrokeIcon({
   path,

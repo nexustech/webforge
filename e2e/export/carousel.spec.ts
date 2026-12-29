@@ -427,6 +427,9 @@ test("shows a link's slide, and its tab, each time it's followed (#2984)", async
   await lunch.click();
   await expect(soup).toBeVisible();
   await expect(eggs).toBeHidden();
+  // Back goes to the Carousel's link, one entry before, which shows its slide.
+  await button("Next slide").click();
+  await expect(marked).toHaveAccessibleName("Slide 5 of 5");
   await page.goBack();
   await expect(marked).toHaveAccessibleName("Slide 4 of 5");
 });
