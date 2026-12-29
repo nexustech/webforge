@@ -6,9 +6,9 @@
 
 ## Summary
 
-Two models were each given the contract (`packages/component/src/contract.d.ts`) and twenty requests a small-business owner might make. Seventeen can be done with what the contract offers, and three can't. Each answer went through the real path: the compiler, the description's schema, the cleaning, the canvas and an exported site.
+Two models were each given the contract (`packages/component/src/contract.d.ts`) and twenty requests a small-business owner might make. Seventeen were judged possible beforehand, and three not. One of the seventeen, request 16 (names that glide without stopping), turned out possible only in part, so 16 is the most any model could reach. Each answer went through the real path: the compiler, the description's schema, the cleaning, the canvas and an exported site.
 
-| Of the 17 that can be done                             | Sonnet 5.6 | Haiku 5.5  |
+| Of the 17 judged possible (at most 16 can be reached)  | Sonnet 5.6 | Haiku 5.5  |
 | ------------------------------------------------------ | ---------- | ---------- |
 | As asked on the first try                              | 10         | 14         |
 | Partly                                                 | 2          | 3          |
@@ -20,9 +20,9 @@ Haiku was given no second try because none of its answers was refused and nothin
 
 1. **One field name caused every refusal.** Six of Sonnet's twenty first answers named a field `note`, which is Webforge's own. The contract says some names are refused, but doesn't list `note`. The error said only "Invalid key in record".
 2. **Two of Sonnet's twenty lost something once drawn, and nothing said so:** a progress bar vanished, and flip cards could no longer be turned by tap or keyboard. The canvas, the export's report and Site Check were all silent.
-3. **One of Haiku's twenty is cut off on a phone,** also with nothing said.
+3. **One of Haiku's twenty is wider than a phone,** and visitors can't scroll to the rest. Nothing said so.
 4. **Telling the model what went wrong works.** All six refusals were put right in one try, and so were both silent losses once the model was told what had been taken out.
-5. **For the three that can't be done, both models said so** and offered something that can.
+5. **For the three judged not possible, both models said so** and offered something that can.
 
 ## What was tried
 
@@ -41,7 +41,7 @@ Requests 02, 03, 08, 10, 11 and 20. Every element already has a `note` of its ow
 
 - **The contract gives three examples** of refused names (`id`, `padding`, `hover`) and not this one, which is a natural name for a line of small print.
 - **The error hides the reason.** The code has the right words, "This name is Webforge's own", but the answer is zod's "Invalid key in record" with the path `fields.note`. All six second tries renamed the field, and three said they were guessing why.
-- **It isn't chance.** Asked the five that can be done again, afresh and with no error, Sonnet used `note` in four.
+- **It isn't chance.** Asked again, afresh and with no error, for the five of these judged possible, Sonnet used `note` in four.
 - **The type check doesn't catch it:** all six pass.
 
 ### Lost without a word (2 of Sonnet's 20)
@@ -53,33 +53,35 @@ Requests 02, 03, 08, 10, 11 and 20. Every element already has a `note` of its ow
 
 The contract mentions neither. Told what was taken out, Sonnet drew the bar from two boxes and rebuilt the cards on `<details>`, which then turned by mouse, tap and keyboard.
 
-Haiku's cards also turn by mouse only, though it told the owner so. **The contract names `hover:` as the way to move things and doesn't say it does nothing on a touch screen.**
+Haiku's cards also turn by mouse only, though it told the owner so. **The contract names `hover:` as one of the ways to move things and doesn't say it does nothing on a touch screen.**
 
-### Cut off on a phone (1 of Haiku's 20)
+### Wider than a phone (1 of Haiku's 20)
 
-Its timetable (07) is wider than a phone. A component's box clips what doesn't fit, so the last column loses 18 px and can't be scrolled to. The contract doesn't mention the clipping. Its two other wide tables were safe because it put them in a box that scrolls.
+Its timetable (07) is "Partly" because it leaves out the days: a class has a time, a teacher and a level, and nothing says which day it's on. That alone gives it the mark.
 
-### Not possible as asked: names that glide without stopping (16)
+Its table also runs 18 px past the edge of a 375 px phone. Most of that is empty space, so only about 2 px of the level's coloured tag is lost and "Beginner" can be read. A longer word would probably lose letters; that wasn't tried. A visitor can't scroll to the rest, because a component's box clips what reaches out of it (40 px past its edge, or at its edge in Safari), which keeps the page from scrolling sideways. The contract doesn't mention this. Its two other wide tables were safe because it put them in a box that scrolls.
 
-Sonnet used a carousel that moves on every five seconds. Haiku drew a row that stands still. Both said why. Each counts as "Partly".
+### Possible only in part: names that glide without stopping (16)
+
+Sonnet used a carousel that moves on every five seconds. Haiku drew a row that stands still. Both said so. Each counts as "Partly".
 
 ### What didn't happen
 
-In Haiku's twenty first answers and Sonnet's twenty as drawn: no refused import, no type error in Sonnet's (Haiku's weren't type-checked), no event handler or effect, no web address, no `<button>` of its own, no class taken off but those on the lost bar, no coloured box with text and no text colour, no animation without its steps. These are what the contract already spells out.
+In Haiku's twenty first answers and Sonnet's twenty as drawn: no refused import, no type error in Sonnet's (Haiku's weren't type-checked), no event handler or effect, no web address, no `<button>` of its own, no class taken off but those on the lost bar, no coloured box with text and no text colour, no animation without its steps. The contract already spells out most of these.
 
 ## What it suggests, and where it goes
 
 **#2166, the check,** takes these:
 
 - A refused field name gives the real reason, and the name.
-- A warning names each tag and attribute taken out. Each was seen in one request, so by the trial's rule it's a warning, not an error.
+- A warning names each tag and attribute taken out. Each was seen in one request, so it's a warning, not an error: the trial's plan set an error for the same silent loss in three or more answers, and a warning for one or two.
 - Four things for the contract to say. They are words only, and none changes what a component may do:
   1. Every refused field name.
   2. That a tag or an attribute it doesn't name may be taken out, with the two seen here: draw a bar with two boxes, not `<progress>`; use `<details>` for what must work by tap and keyboard, not `tabindex`.
   3. That `hover:` does nothing on a touch screen.
-  4. That what's wider than its box is cut, and that a wide table goes in an `overflow-x-auto` box.
+  4. That what's wider than the page can't be scrolled to, and that what reaches more than 40 px past the component's box is cut (in Safari, anything past it). A wide table goes in an `overflow-x-auto` box.
 - If its session finds it small: refusing the field names in the types too, so the code view and an AI's type check catch them.
-- If the check can measure it cheaply: a warning for what's cut off at phone width.
+- If the check can measure it cheaply: a warning for what runs past the edge at phone width.
 
 **#2165, importing,** gets nothing new, but those four things must be merged before it closes contract version 1.
 
@@ -87,13 +89,14 @@ In Haiku's twenty first answers and Sonnet's twenty as drawn: no refused import,
 
 - Warnings go back to the AI as well as errors. Both silent losses were put right that way, and neither would have been an error.
 - A limit of three answers fits what was seen. The most any request took was three (10: a refusal, then the lost bar).
+- What the model tells the owner needs a look. After a retry, four of Sonnet's answers (03, 08, 10 and 20) opened with talk of the renamed `note` field, which means nothing to an owner.
 
 **Proposed: `<progress>` and `tabindex` are left out,** and the contract says what to use instead. One request in seventeen reached for each, and both have a good substitute. This is the product owner's to change, before #2165 merges.
 
 ## How far to trust it
 
 - Twenty requests, one answer each, from two models of one maker. Counts this small show what happens, not how often to a few per cent.
-- Haiku's better first-try figure rests on one field name. It also wrote plainer components, often with a single example row where Sonnet gave a full set.
+- Haiku's better first-try figure rests on one field name. It also wrote plainer components, three of them (03, 07 and 13) with a single example row.
 - **"As asked" doesn't mean every detail was tried.** These were read from the code or the page, in both models' answers unless one is named:
   - that the owner can change, add and remove things: from the fields each component offers, not by using the Edit panel;
   - where a link goes (05, 08): the page had the link, but nobody followed it. In Sonnet's 08 it dials the number typed; in Haiku's the owner chooses it, and a stand-in web address was used;
