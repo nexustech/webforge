@@ -124,7 +124,11 @@ describe("looksLikeHeic (#2964)", () => {
     // One that says it's longer than the file is read as far as the file goes.
     expect(looksLikeHeic(file(heifBrands("mif1"), claiming(meta, 0xffff_ffff)))).toBe(true);
     // One too small to be a box ends the look.
-    expect(looksLikeHeic(file(heifBrands("mif1"), claiming(meta, 4)))).toBe(false);
+    expect(looksLikeHeic(file(heifBrands("mif1"), new Uint8Array([0, 0, 0, 4]), meta))).toBe(false);
+    // One can't reach past the box it's in: here the HEVC picture is outside `meta`.
+    const items = heifItems(["jpeg", "hvc1"], { main: 2 });
+    expect(looksLikeHeic(file(heifBrands("mif1"), items))).toBe(true);
+    expect(looksLikeHeic(file(heifBrands("mif1"), claiming(items, items.length - 20)))).toBe(false);
   });
 
   it("knows it cut short anywhere once its main brand is there", () => {
