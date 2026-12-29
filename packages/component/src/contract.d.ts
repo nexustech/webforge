@@ -354,6 +354,10 @@ export declare function Picture(props: {
   /**
    * Whether a click opens it larger, over the page, as the _Open larger_ of an Image does. Without
    * JavaScript the click opens its file. In a link or a button it does nothing.
+   *
+   * To hide one, use the window's width (`hidden md:block`) or hide what's round it. With a class that
+   * goes by the picture's own place or state (`first:hidden`, `peer-checked:hidden`), or two that
+   * contradict each other (`hidden block`), the keyboard still stops where the hidden picture is.
    */
   readonly enlarge?: boolean;
 }): ReactNode;

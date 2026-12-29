@@ -66,14 +66,18 @@ const SPAN_TAG = /<(\/?)span(\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
 /**
  * Whether all that's in a link, whose inside is the start of `rest`, is one button, as a `<button>`
  * in a link is written (`pressedAsOne`): the link is then that button, though it has no `btn` itself.
+ * It's read only as far as the next link's tag, or links deep in links would each read all the rest.
  */
 function holdsOneButton(rest: string): boolean {
   if (!/^\s*<span\s/i.test(rest)) return false;
+  const end = rest.search(/<\/?a[\s>]/i);
+  if (!rest.startsWith("</", end)) return false;
+  const inside = rest.slice(0, end);
   let open = 0;
-  for (const { 0: whole, 1: closing, 2: attributes = "", index } of rest.matchAll(SPAN_TAG)) {
+  for (const { 0: whole, 1: closing, 2: attributes = "", index } of inside.matchAll(SPAN_TAG)) {
     if (open === 0 && !isButton(classesOf(attributes))) return false;
     open += closing === "" ? 1 : -1;
-    if (open === 0) return /^\s*<\/a>/i.test(rest.slice(index + whole.length));
+    if (open === 0) return inside.slice(index + whole.length).trim() === "";
   }
   return false;
 }

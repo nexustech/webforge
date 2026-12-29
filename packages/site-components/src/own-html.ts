@@ -157,8 +157,11 @@ const OF_THE_PAGE =
 /**
  * The classes that hide what's round a tag wherever `names`, the tag's own, hide it, so the keyboard
  * finds nothing there (#2164). Where it shows, it's `inline`, whatever the tag is: a box of its own
- * would change the size of one as tall as what it's in (`h-full`). None if one hides it by something
- * that's true of the tag alone (`first:hidden`), as what's round it can't tell when it shows.
+ * would change the size of one as tall as what it's in (`h-full`).
+ *
+ * None if one hides it by something that's true of the tag alone (`first:hidden`), as what's round it
+ * can't tell when it shows; nor if two contradict each other (`hidden inline-block`), as which one wins
+ * is the stylesheet's to say. The keyboard then stops there, but nothing that shows is hidden.
  */
 export function hiddenAsIn(names: readonly string[]): string[] {
   const all = names.flatMap((name) => {
@@ -177,11 +180,10 @@ export function hiddenAsIn(names: readonly string[]): string[] {
     return [{ variants, when: variants.join(":"), does, made: last.replace(utility, does) }];
   });
   const hides = new Set(all.flatMap(({ does, when }) => (does === "hidden" ? [when] : [])));
+  if (all.some(({ does, when }) => does === "inline" && hides.has(when))) return [];
   if (!all.every(({ variants }) => variants.every((each) => OF_THE_PAGE.test(each)))) return [];
-  return all.flatMap(({ variants, when, does, made }) =>
-    does === "inline" && (hides.size === 0 || hides.has(when))
-      ? []
-      : [[...variants, made].join(":")],
+  return all.flatMap(({ variants, does, made }) =>
+    does === "inline" && hides.size === 0 ? [] : [[...variants, made].join(":")],
   );
 }
 
