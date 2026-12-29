@@ -183,6 +183,8 @@ If it has a button with no link yet, the page shows the button greyed, and your 
 
 A button that its code gives nothing to do, not even a link round it, is greyed too, and your website leaves it out. There's no link to choose for it, so ask whoever made it to give it one. An image in it can open larger when a visitor clicks it: try it in a [preview](preview.md), as it doesn't on the page.
 
+It can have slides or tabs, as a **Carousel** or **Tabs** do. The page shows every slide, one under another, and every tab's content under its label, so you can edit them all. A preview and your website show them as visitors get them.
+
 When {appName} can't show one, a box in its place gives its name and says why:
 
 - **It isn't ready to show yet.** {appName} is still drawing it, or couldn't just then. It tries again after a minute, and as you change the page.

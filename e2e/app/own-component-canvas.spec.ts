@@ -219,6 +219,22 @@ fixture.describe("What a component has only a place for", () => {
         {blurb && <RichText value={blurb} />}
         <Link value={more} className="btn">Read more</Link>
         <button className="btn">Order now</button>
+        {title === "Second" && (
+          <>
+            <Carousel
+              label="Cakes"
+              controls={<CarouselButton goes="next" className="btn">On</CarouselButton>}
+            >
+              {["Lemon", "Ginger", "Plum"].map((cake) => (
+                <Slide key={cake} className="basis-80">{cake}</Slide>
+              ))}
+            </Carousel>
+            <Tabs>
+              <Tab label="Times">Seven to three</Tab>
+              <Tab label="Prices">From four pounds</Tab>
+            </Tabs>
+          </>
+        )}
       </div>
     );`,
   );
@@ -305,6 +321,19 @@ fixture.describe("What a component has only a place for", () => {
       const box = await boxOf(other, "the greyed button");
       await again.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await expect(right.getByLabel("Title")).toHaveValue("Second");
+
+      // Every slide and every panel shows, as no script runs here to bring one into view (#2164).
+      const [lemon, plum] = [card("Second").getByText("Lemon"), card("Second").getByText("Plum")];
+      await expect(async () => {
+        const [first, last] = [await boxOf(lemon, "a slide"), await boxOf(plum, "the last slide")];
+        expect(last.x).toBe(first.x);
+        // Its own width is no height.
+        expect(first.height).toBeLessThan(100);
+        expect(last.y).toBeGreaterThan(first.y + first.height);
+      }).toPass();
+      for (const words of ["Times", "Seven to three", "Prices", "From four pounds"]) {
+        await expect(card("Second").getByText(words)).toBeVisible();
+      }
 
       // A change to another of its fields draws it again, with its picture still in its place.
       await clickOnCanvas(card("First").getByRole("heading"));

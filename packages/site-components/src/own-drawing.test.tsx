@@ -53,6 +53,14 @@ describe("a drawing of a site's own component, as it may be shown (C4, ADR 0028 
     });
   });
 
+  it("has a list's item in no place of it once the button round it is a word of a link", () => {
+    const button = "<button><li>x</li></button>";
+    expect(htmlOf(`<p>Hi</p>${button}`)).toHaveProperty("html");
+    for (const html of [`<a href="#x">${button}</a>`, `<a><p>Hi</p><i>${button}</i></a>`]) {
+      expect(htmlOf(html), html).toEqual({ problem: "loose-list-item" });
+    }
+  });
+
   it.each([
     "",
     " \n ",

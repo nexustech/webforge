@@ -198,7 +198,7 @@
 
   for (const root of document.querySelectorAll("[data-wf-carousel]")) {
     const track = root.querySelector("[data-wf-carousel-track]");
-    const controls = root.querySelector("[data-wf-carousel-controls]");
+    const controls = root.querySelectorAll("[data-wf-carousel-controls]");
     const status = root.querySelector("[data-wf-carousel-status]");
     const dots = root.querySelector("[data-wf-carousel-dots]");
     const fades = root.hasAttribute("data-wf-carousel-fade");
@@ -245,8 +245,9 @@
     if (total < 2) {
       continue;
     }
-    if (controls instanceof HTMLElement) {
-      controls.hidden = false;
+    // Its row, and a component's own arrows, which can be over the slides.
+    for (const each of controls) {
+      if (each instanceof HTMLElement) each.hidden = false;
     }
 
     /** How far the strip can scroll. */

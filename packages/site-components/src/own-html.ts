@@ -32,18 +32,6 @@ export const HOLE_TAGS = { img: "media", a: "link", div: "richtext" } as const;
  */
 export const BEHAVIOUR_ATTRIBUTE = "data-wf-behaviour";
 
-/**
- * What a component may ask for by {@link BEHAVIOUR_ATTRIBUTE}, and the one tag that may: `lightbox`,
- * a picture that opens larger. The scripts that belong to the page, not to a part of it, aren't here,
- * nor is what loads another site.
- */
-const OWN_BEHAVIOURS = { lightbox: "img" } as const;
-
-/** The name of a script a component may ask for. */
-export type OwnBehaviour = keyof typeof OWN_BEHAVIOURS;
-
-const isOwnBehaviour = (name: string): name is OwnBehaviour => Object.hasOwn(OWN_BEHAVIOURS, name);
-
 /** An attribute's name as one is written: `aria-*` lets others through. */
 const PLAIN_NAME = /^[a-z][a-z0-9:-]*$/;
 
@@ -88,16 +76,17 @@ export const PAGE_CLASSES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The parts of a class between its colons, or of a selector between its commas (`separator`), but
- * those inside brackets or quotes, as Tailwind and CSS read them: `md:[&_a]:p-4`'s three. Undefined
- * when its brackets or quotes don't pair, which either may read some other way.
+ * The parts of a class between its colons, or of a selector between its commas or its steps
+ * (`separator`, for one character), but those inside brackets or quotes, as Tailwind and CSS read
+ * them: `md:[&_a]:p-4`'s three. Undefined when its brackets or quotes don't pair, which either may
+ * read some other way.
  */
-function partsOf(name: string, separator: ":" | ","): string[] | undefined {
+function partsOf(name: string, separator: RegExp): string[] | undefined {
   const parts = [""];
   const open: string[] = [];
   let quote: string | undefined;
   for (const character of name) {
-    if (character === separator && open.length === 0 && quote === undefined) {
+    if (open.length === 0 && quote === undefined && separator.test(character)) {
       parts.push("");
       continue;
     }
@@ -112,6 +101,15 @@ function partsOf(name: string, separator: ":" | ","): string[] | undefined {
   return open.length === 0 && quote === undefined ? parts : undefined;
 }
 
+/** The class `name` as its variants and what it does with each, without its `!`: `md:p-4!`'s `p-4`. */
+export function partsOfClass(
+  name: string,
+): { readonly variants: readonly string[]; readonly utility: string } | undefined {
+  const parts = partsOf(name, /:/);
+  const utility = parts?.pop()?.replace(/^!|!$/g, "");
+  return parts === undefined || utility === undefined ? undefined : { variants: parts, utility };
+}
+
 /**
  * Whether a class's variant `part` picks only the element or what's in it. One in brackets is a list
  * of selectors, each of which has to start with the element, `&`, or it's a condition, such as `@media`:
@@ -122,7 +120,7 @@ function isOwnVariant(part: string): boolean {
   if (/["']/.test(attribute) && !QUOTED_VALUE.test(attribute)) return false;
   if (!part.startsWith("[")) return true;
   if (part.startsWith("[@")) return CONDITION.test(part);
-  const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), ",") : undefined;
+  const selectors = part.endsWith("]") ? partsOf(part.slice(1, -1), /,/) : undefined;
   // Tailwind writes a `_` as a space.
   return selectors?.every((selector) => /^_*&/.test(selector)) ?? false;
 }
@@ -136,12 +134,113 @@ function isOwnVariant(part: string): boolean {
 export function isOwnClass(name: string): boolean {
   const parts =
     CLASS_TEXT.test(name) && !LOADING_CLASS.test(name) && !MADE_UP.test(name)
-      ? partsOf(name, ":")
+      ? partsOfClass(name)
       : undefined;
-  if (parts === undefined) return false;
-  const utility = parts.at(-1)?.replace(/^!|!$/g, "") ?? "";
-  return !PAGE_CLASSES.has(utility) && parts.slice(0, -1).every(isOwnVariant);
+  return (
+    parts !== undefined && !PAGE_CLASSES.has(parts.utility) && parts.variants.every(isOwnVariant)
+  );
 }
+
+/**
+ * Whether a variant of a class, `part`, has a selector of its own that goes on from the element to
+ * another tag, by a step that `takes`: a space in `[&_button]`, `~` in `[&~*]`. One whose brackets
+ * don't pair may.
+ */
+function goesOn(part: string, takes: RegExp): boolean {
+  if (!part.startsWith("[&") && !part.startsWith("[_")) return false;
+  const selectors = partsOf(part.slice(1, -1), /,/);
+  if (selectors === undefined) return true;
+  return selectors.some((selector) => {
+    const all = selector.replaceAll("_", " ").trim();
+    const [element, ...others] = partsOf(all, STEP) ?? [];
+    if (element === undefined) return true;
+    if (others.length === 0) return false;
+    return takes.test(/^[\s>+~|]+/.exec(all.slice(element.length))?.[0] ?? "");
+  });
+}
+
+/** What goes between two tags of a selector. */
+const STEP = /[\s>+~|]/;
+
+/**
+ * daisyUI's classes that style any tag in what has them, or after it, such as a carousel's buttons:
+ * a test compiles every class there is and fails when the list is out of date.
+ */
+export const REACHING_CLASSES: ReadonlySet<string> = new Set([
+  "aura",
+  "avatar",
+  "avatar-placeholder",
+  "breadcrumbs",
+  "card-side",
+  "countdown",
+  "diff-item-1",
+  "diff-item-2",
+  "dock",
+  "drawer-end",
+  "drawer-side",
+  "dropdown",
+  "dropdown-open",
+  "fab",
+  "fab-close",
+  "fab-flower",
+  "fab-main-action",
+  "filter",
+  "floating-label",
+  "footer",
+  "footer-center",
+  "hover-3d",
+  "hover-gallery",
+  "join",
+  "menu",
+  "menu-paged",
+  "modal-backdrop",
+  "otp",
+  "otp-joined",
+  "rating",
+  "rating-half",
+  "react-day-picker",
+  "stack",
+  "swap",
+  "tab-content",
+  "tabs-border",
+  "tabs-bottom",
+  "tabs-box",
+  "tabs-lg",
+  "tabs-lift",
+  "tabs-md",
+  "tabs-sm",
+  "tabs-top",
+  "tabs-xl",
+  "tabs-xs",
+  "text-rotate",
+  "toast",
+  "toggle",
+  "vc",
+  "wf-wall",
+]);
+
+/** Tailwind's that do: they set what's between the tags in what has them. */
+const BETWEEN = /^-?(?:space|divide)-/;
+
+/**
+ * Whether the class `name`, one a component may have ({@link isOwnClass}), styles other tags than
+ * the one that has it: those in it, or after it.
+ */
+export function reachesOut(name: string): boolean {
+  const { variants = [], utility = "" } = partsOfClass(name) ?? {};
+  return (
+    REACHING_CLASSES.has(utility) ||
+    BETWEEN.test(utility) ||
+    variants.some((part) => part === "*" || part === "**" || goesOn(part, STEP))
+  );
+}
+
+/**
+ * Whether the class `name`, one a component may have, styles tags after the one that has it, or in
+ * those: `[&~*]:hidden`. None of {@link REACHING_CLASSES} does, by the same test.
+ */
+export const reachesPast = (name: string): boolean =>
+  partsOfClass(name)?.variants.some((part) => goesOn(part, /[~+|]/)) ?? false;
 
 /** Tailwind's classes that show what has them, each in its own way. */
 const SHOWN =
@@ -165,9 +264,7 @@ const OF_THE_PAGE =
  */
 export function hiddenAsIn(names: readonly string[]): string[] {
   const all = names.flatMap((name) => {
-    const parts = partsOf(name, ":") ?? [];
-    const last = parts.at(-1) ?? "";
-    const utility = last.replace(/^!|!$/g, "");
+    const { variants = [], utility = "" } = partsOfClass(name) ?? {};
     const does = HIDDEN.test(utility)
       ? "hidden"
       : SHOWN.test(utility)
@@ -176,8 +273,15 @@ export function hiddenAsIn(names: readonly string[]): string[] {
           ? utility
           : undefined;
     if (does === undefined) return [];
-    const variants = parts.slice(0, -1);
-    return [{ variants, when: variants.join(":"), does, made: last.replace(utility, does) }];
+    const when = variants.join(":");
+    return [
+      {
+        variants,
+        when,
+        does,
+        made: name.slice(when === "" ? 0 : when.length + 1).replace(utility, does),
+      },
+    ];
   });
   const hides = new Set(all.flatMap(({ does, when }) => (does === "hidden" ? [when] : [])));
   if (all.some(({ does, when }) => does === "inline" && hides.has(when))) return [];
@@ -185,6 +289,65 @@ export function hiddenAsIn(names: readonly string[]): string[] {
   return all.flatMap(({ variants, does, made }) =>
     does === "inline" && hides.size === 0 ? [] : [[...variants, made].join(":")],
   );
+}
+
+/** A class that makes what has it larger or smaller, and by how much of a hundred. */
+const SCALE = /^-?(?:scale|zoom)-(?:[xyz]-)?(.+)$/;
+
+/** Those that could hide what has them, or all but a part of it, or make it smaller. */
+const COVERS =
+  /^(?:sr-only|mask(?:-.+)?|(?:transform|filter|clip-path)-[[(].+|\[(?:all|opacity|scale|zoom|transform|clip|clip-path|mask|filter)\b.+)$/;
+
+/** Whether the class `name` is `!important`, before what it does or after it. */
+export const isImportant = (name: string): boolean => name.endsWith("!") || /(?:^|:)!/.test(name);
+
+/**
+ * Whether the class `name`, on a button or on what's round it, could leave it too small to press or
+ * unseen while the keyboard is on it (WCAG 2.4.7, 2.5.8), whatever Webforge gives it: one that
+ * scales it down, clips it, or sees through it by force. A plain `opacity-0` isn't one, as Webforge's
+ * own class wins over it.
+ */
+export function shrinksOrHides(name: string): boolean {
+  const utility = partsOfClass(name)?.utility ?? "";
+  const scale = SCALE.exec(utility)?.[1];
+  if (scale !== undefined && scale !== "none" && scale !== "3d") return !(Number(scale) >= 100);
+  return COVERS.test(utility) || (isImportant(name) && utility.startsWith("opacity-"));
+}
+
+/** A style that hides what has it. */
+const HIDING_STYLE = /(?:^|;)\s*(?:display:\s*none|visibility:\s*(?:hidden|collapse))/i;
+
+/** Whether the opening tag `tag`, cleaned, could keep what's in it from a screen reader. */
+function isUnheard(tag: string): boolean {
+  const attributes = attributesIn(tag);
+  const names = unescapeHtml(attributeOf(attributes, "class") ?? "").split(" ");
+  return (
+    attributeOf(attributes, "aria-hidden") === "true" ||
+    attributes.some(([name]) => name === "hidden") ||
+    HIDING_STYLE.test(attributeOf(attributes, "style") ?? "") ||
+    names.some((name) => /^(?:hidden|invisible|collapse)$/.test(partsOfClass(name)?.utility ?? ""))
+  );
+}
+
+/** `html`, cleaned, without what a screen reader may not hear: what's hidden from it, on any device. */
+export function heardIn(html: string): string {
+  let heard = "";
+  let from = 0;
+  /** How many tags what's being read is in, from the one that hides it. */
+  let hidden = 0;
+  for (const { 0: tag, 1: closing, index } of html.matchAll(ANY_TAG)) {
+    const end = index + tag.length;
+    if (hidden > 0) {
+      if (closing !== "") hidden -= 1;
+      else if (!tag.endsWith("/>")) hidden += 1;
+      if (hidden === 0) from = end;
+    } else if (closing === "" && isUnheard(tag)) {
+      heard += html.slice(from, index);
+      if (tag.endsWith("/>")) from = end;
+      else hidden = 1;
+    }
+  }
+  return hidden > 0 ? heard : heard + html.slice(from);
 }
 
 /** Where a component's own link may go: anywhere else is a link field's, which Site Check reads. */
@@ -213,7 +376,7 @@ const only = (
 const IN_SVG: ReadonlySet<string> = new Set(SVG_TAGS);
 
 /** A tag in cleaned HTML, opening or closing, where a `<` starts a tag and a value is in quotes. */
-const ANY_TAG = /<(\/?)([a-z][a-z0-9]*)(?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
+export const ANY_TAG = /<(\/?)([a-z][a-z0-9]*)(?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?>/gi;
 
 /**
  * `html`, cleaned, with only SVG's own tags left in each `<svg>`, and the text of the others. It's
@@ -248,6 +411,20 @@ export const attributesIn = (text: string): Attribute[] =>
 /** The value of the attribute `wanted`, if it has one. */
 export const attributeOf = (attributes: readonly Attribute[], wanted: string): string | undefined =>
   attributes.find(([name]) => name === wanted)?.[1];
+
+/** `html`, cleaned, or one tag of it, with what `write` gives for the value of each attribute `wanted`. */
+export const withAttribute = (
+  html: string,
+  wanted: string,
+  write: (value: string) => string | undefined,
+): string =>
+  html.replace(ANY_TAG, (tag) =>
+    tag.replace(ATTRIBUTE, (whole, name: string, value = "") => {
+      if (name !== wanted) return whole;
+      const written = write(value);
+      return written === undefined ? "" : ` ${name}="${written}"`;
+    }),
+  );
 
 const OPTIONS: sanitizeHtml.IOptions = {
   ...CUSTOM_CODE_OPTIONS,
@@ -309,7 +486,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
  * It keeps one tag more, `<button>`, which can only be pressed: none of what would send a form, open
  * something or take the focus by itself. And two attributes: {@link HOLE_ATTRIBUTE}, on the tags
  * `fillHoles` reads it from, and {@link BEHAVIOUR_ATTRIBUTE}, on any and whatever it asks for, so
- * {@link behaviourFaultIn} can say so. Neither reaches a page.
+ * `withPartsReady` (own-parts.ts) can say so. Neither reaches a page.
  */
 export const cleanOwnHtml = (html: string): string => withPlainSvgs(sanitizeHtml(html, OPTIONS));
 
@@ -341,40 +518,20 @@ export function pressedAsOne(html: string): string {
   });
 }
 
-/**
- * What's wrong with what `html`, cleaned, asks for by {@link BEHAVIOUR_ATTRIBUTE}, if anything: a
- * name that isn't offered, or one on another tag than its own, as only code that doesn't use
- * `@webforge/component`'s helpers can have. The check of a component as it's written can use it too.
- */
-export function behaviourFaultIn(html: string): "unknown-behaviour" | undefined {
-  if (!html.includes(BEHAVIOUR_ATTRIBUTE)) return undefined;
-  for (const [, tag = "", text = ""] of html.matchAll(OPENING_TAG)) {
-    const asked = attributesIn(text).find(([name]) => name === BEHAVIOUR_ATTRIBUTE);
-    if (asked === undefined) continue;
-    const [, name = ""] = asked;
-    if (!isOwnBehaviour(name) || OWN_BEHAVIOURS[name] !== tag) {
-      return "unknown-behaviour";
-    }
-  }
-  return undefined;
-}
-
 /** The different classes in `html`, cleaned already. */
 export const classesIn = (html: string): ReadonlySet<string> =>
   new Set(
     [...html.matchAll(ANY_TAG)].flatMap(([tag]) =>
-      (/ class="([^"]*)"/.exec(tag)?.[1] ?? "").split(" ").filter((name) => name !== ""),
+      (attributeOf(attributesIn(tag), "class") ?? "").split(" ").filter((name) => name !== ""),
     ),
   );
 
-/** `html`, cleaned already, without the classes `refused`: a build's second check of them (#2163). */
-export const withoutClasses = (html: string, refused: ReadonlySet<string>): string =>
-  html.replace(ANY_TAG, (tag) =>
-    tag.replace(/ class="([^"]*)"/, (_was, names: string) => {
-      const kept = names.split(" ").filter((name) => !refused.has(unescapeHtml(name)));
-      return kept.length === 0 ? "" : ` class="${kept.join(" ")}"`;
-    }),
-  );
+/** `html`, cleaned already, or one tag of it, without the classes that are `refused`. */
+export const withoutClasses = (html: string, refused: (name: string) => boolean): string =>
+  withAttribute(html, "class", (names) => {
+    const kept = names.split(" ").filter((name) => !refused(unescapeHtml(name)));
+    return kept.length === 0 ? undefined : kept.join(" ");
+  });
 
 /** A table's parts, which end the cell they're read in when they're in no table of their own. */
 const TABLE_PARTS = new Set([

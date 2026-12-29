@@ -1,4 +1,15 @@
-import { defineCustomComponent, Link, Picture, RichText } from "@webforge/component";
+import {
+  Carousel,
+  CarouselButton,
+  defineCustomComponent,
+  Link,
+  Picture,
+  RichText,
+  Slide,
+  Tab,
+  Tabs,
+} from "@webforge/component";
+import { cleanedDrawing } from "@webforge/site-components";
 import {
   BEHAVIOUR_ATTRIBUTE,
   BODY_TEXT_CLASSES,
@@ -112,6 +123,71 @@ describe("what a component has only a place for (#2163)", () => {
 
     expect(renderToStaticMarkup(readComponent(pictures)?.draw({ photo: true }))).toBe(
       `<img ${HOLE_ATTRIBUTE}="photo" ${BEHAVIOUR_ATTRIBUTE}="lightbox" class="w-full"/><img ${HOLE_ATTRIBUTE}="photo"/>`,
+    );
+  });
+
+  it("marks a carousel and tabs so that Webforge takes every way of writing them (#2164)", () => {
+    const own = (inside: React.ReactNode) => {
+      const html = renderToStaticMarkup(inside);
+      const shown = cleanedDrawing({ html });
+      return "problem" in shown ? shown.problem : html;
+    };
+    const arrows = (
+      <p>
+        <CarouselButton goes="previous" className="btn">
+          Back
+        </CarouselButton>
+        <CarouselButton goes="next" />
+      </p>
+    );
+    expect(
+      own(
+        <Carousel label="Work" dots="under" change="fade" autoplay={7} controls={arrows}>
+          <Slide className="p-4">One</Slide>
+        </Carousel>,
+      ),
+    ).toBe(
+      [
+        `<div ${BEHAVIOUR_ATTRIBUTE}="carousel dots-under fade autoplay-7" aria-label="Work">`,
+        `<div ${BEHAVIOUR_ATTRIBUTE}="carousel-controls"><p>`,
+        `<button type="button" ${BEHAVIOUR_ATTRIBUTE}="previous" class="btn">Back</button>`,
+        `<button type="button" ${BEHAVIOUR_ATTRIBUTE}="next"></button></p></div>`,
+        `<div ${BEHAVIOUR_ATTRIBUTE}="slide" class="p-4">One</div></div>`,
+      ].join(""),
+    );
+    const none = false;
+    expect(
+      own(
+        <Carousel label="Work" className="p-4" change="slide" controls={none && arrows}>
+          {["One", "Two"].map((each) => (
+            <Slide key={each}>{each}</Slide>
+          ))}
+          {none && <Slide>Three</Slide>}
+        </Carousel>,
+      ),
+    ).toBe(
+      `<div ${BEHAVIOUR_ATTRIBUTE}="carousel" aria-label="Work" class="p-4"><div ${BEHAVIOUR_ATTRIBUTE}="slide">One</div><div ${BEHAVIOUR_ATTRIBUTE}="slide">Two</div></div>`,
+    );
+    for (const autoplay of [5, 7, 10] as const) {
+      for (const dots of ["above", "under"] as const) {
+        const carousel = (
+          <Carousel label="Work" dots={dots} autoplay={autoplay}>
+            <Slide>One</Slide>
+          </Carousel>
+        );
+        expect(own(carousel)).toContain(`carousel dots-${dots} autoplay-${autoplay}`);
+      }
+    }
+    expect(
+      own(
+        <Tabs className="mt-4">
+          <Tab label="Prices" className="p-4">
+            £4
+          </Tab>
+        </Tabs>,
+      ),
+    ).toBe(
+      `<div ${BEHAVIOUR_ATTRIBUTE}="tabs" class="mt-4"><div ${BEHAVIOUR_ATTRIBUTE}="tab" class="p-4"><p ${BEHAVIOUR_ATTRIBUTE}="tab-label">Prices</p>£4</div></div>`,
     );
   });
 
