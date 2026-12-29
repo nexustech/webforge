@@ -228,16 +228,20 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
       return kinds[spec.seed % kinds.length] ?? [];
     }
     case "table": {
-      // Tables laid for dinner under hanging lamps, placed by the seed: a dining room in the evening.
-      const lamps = 2 + (spec.seed % 2);
-      return Array.from({ length: lamps }, (_, at): Shape[] => {
-        const x = (aspect * (at + 0.5)) / lamps;
-        const half = Math.min(0.34, (aspect / lamps) * 0.42);
-        const drop = 0.2 + ((at + spec.seed) % 2) * 0.08;
+      // Tables laid for dinner, a dining room in the evening: by the seed, three with a lamp over
+      // each, or two with one lamp hanging between them, in the middle, so its cord passes behind
+      // neither the name nor the menu of a Header over the picture.
+      const tables = 2 + (spec.seed % 2);
+      const lamp = (x: number, drop: number, size: number): Shape[] => [
+        { kind: "circle", x, y: drop + 0.1 * size, r: 0.2 * size, colour: d },
+        { kind: "rect", x: x - 0.004, y: 0, w: 0.008, h: drop, colour: b },
+        { kind: "ellipse", x, y: drop + 0.05 * size, rx: 0.1 * size, ry: 0.05 * size, colour: b },
+      ];
+      const laid = Array.from({ length: tables }, (_, at): Shape[] => {
+        const x = (aspect * (at + 0.5)) / tables;
+        const half = Math.min(0.34, (aspect / tables) * 0.42);
         return [
-          { kind: "circle", x, y: drop + 0.1, r: 0.2, colour: d },
-          { kind: "rect", x: x - 0.004, y: 0, w: 0.008, h: drop, colour: b },
-          { kind: "ellipse", x, y: drop + 0.05, rx: 0.1, ry: 0.05, colour: b },
+          ...(tables === 2 ? [] : lamp(x, 0.2 + ((at + spec.seed) % 2) * 0.08, 1)),
           { kind: "rect", x: x - 0.02, y: 0.78, w: 0.04, h: 0.22, colour: a },
           { kind: "ellipse", x, y: 0.78, rx: half, ry: 0.07, colour: a },
           { kind: "ellipse", x: x - half * 0.55, y: 0.77, rx: half * 0.3, ry: 0.018, colour: c },
@@ -246,6 +250,7 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
           { kind: "ellipse", x, y: 0.645, rx: 0.009, ry: 0.018, colour: b },
         ];
       }).flat();
+      return tables === 2 ? [...lamp(middle, 0.19, 1.2), ...laid] : laid;
     }
     case "plate": {
       // A plate from above with a knife and fork, and by the seed a soup, a main or a slice of tart.
