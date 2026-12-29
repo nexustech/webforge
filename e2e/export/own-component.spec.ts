@@ -277,6 +277,7 @@ test.describe("carousels and tabs (#2164)", () => {
         // Either way round, by a click where it is.
         const play = own.getByRole("button", { name: "Play the slides" });
         const stop = own.getByRole("button", { name: "Stop the slides" });
+        await play.scrollIntoViewIfNeeded();
         const { x, y, width, height } = await boxOf(play);
         await page.mouse.click(x + width / 2, y + height / 2);
         await expect(stop).toBeVisible();
