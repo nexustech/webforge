@@ -159,6 +159,29 @@ describe("the lightbox behaviour (2.7a)", () => {
     expect(text("[data-wf-lightbox-status]")).toBe("1 of 3");
   });
 
+  it("follows the arrow keys and a swipe where text runs from right to left (#2984)", () => {
+    const { items, text, dialog, window } = page();
+    if (dialog !== null) dialog.style.direction = "rtl";
+    items[0]?.click();
+    const press = (key: string) =>
+      dialog?.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
+    const swipe = (from: number, to: number) => {
+      const pointerType = "touch";
+      dialog?.dispatchEvent(new window.PointerEvent("pointerdown", { clientX: from, pointerType }));
+      dialog?.dispatchEvent(new window.PointerEvent("pointerup", { clientX: to, pointerType }));
+    };
+
+    // The next image is on the left, so a swipe to the right brings it in.
+    press("ArrowLeft");
+    expect(text("[data-wf-lightbox-status]")).toBe("2 of 3");
+    press("ArrowRight");
+    expect(text("[data-wf-lightbox-status]")).toBe("1 of 3");
+    swipe(100, 300);
+    expect(text("[data-wf-lightbox-status]")).toBe("2 of 3");
+    swipe(300, 100);
+    expect(text("[data-wf-lightbox-status]")).toBe("1 of 3");
+  });
+
   it("has no image in its picture until one is opened, nor once it closes (#1924)", () => {
     const { items, dialog, document, shown } = page();
     const picture = document.querySelector("[data-wf-lightbox-picture]");

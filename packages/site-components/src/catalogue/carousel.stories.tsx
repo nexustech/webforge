@@ -151,3 +151,15 @@ export const Fading: Story = {
     await fireEvent.click(within(canvasElement).getByRole("button", { name: "Next slide" }));
   },
 };
+
+/** Set from right to left: the next slide is on the left, and the arrows point to theirs (#2984). */
+export const RightToLeft: Story = {
+  args: {
+    nodes: carousel("images", "Our bakery", CAKES, {
+      id: "carousel-right-to-left",
+      dots: "above",
+      advanced: { attributes: { dir: "rtl" } },
+    }),
+  },
+  play: () => runBehaviours("carousel"),
+};

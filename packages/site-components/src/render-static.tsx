@@ -13,6 +13,7 @@ import {
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { withAdvanced } from "./advanced.js";
+import { NEED_SAME_LINK } from "./behaviours.js";
 import { stringValue } from "./bindings.js";
 import { TextAroundIs, useTextAroundKey } from "./box-text.js";
 import { LATEST_POSTS, postsListed } from "./catalogue/latest-posts.js";
@@ -170,6 +171,7 @@ export function behavioursUsedBy(
     const needed = def.behaviours(values);
     for (const name of needed) names.add(name);
   });
+  if (NEED_SAME_LINK.some((name) => names.has(name))) names.add("same-link");
   return [...names].sort();
 }
 

@@ -32,6 +32,8 @@ const slides = (count: number, mediaId?: string) =>
     }),
   );
 
+const text = (html: string) => node("Text", { text: html });
+
 /** A page's content: a Carousel in a Section, with a paragraph straight after it. */
 const page = (
   count: number,
@@ -43,7 +45,7 @@ const page = (
     ...section,
     content: [
       node("Carousel", { label: "Our work", slides: slides(count), ...props }),
-      node("Text", { text: "<p>After the slides</p>" }),
+      text("<p>After the slides</p>"),
     ],
   }),
 ];
@@ -55,6 +57,20 @@ const wideLogos = (count: number, contentWidth = "wide") =>
     { variant: "logos", dots: "above", slides: slides(count, WIDE_LOGO) },
     { contentWidth },
   );
+
+/** Two Tabs, the second at #lunch. */
+const tabs = (props: Readonly<Record<string, unknown>> = {}) =>
+  node("Tabs", {
+    tabs: [
+      node("Tab", { label: "Breakfast", content: [text("<p>Eggs</p>")] }),
+      node("Tab", {
+        label: "Lunch",
+        content: [text("<p>Soup</p>")],
+        advanced: { anchorId: "lunch" },
+      }),
+    ],
+    ...props,
+  });
 
 /** Each page's file, without `.html`, and what's on it. The first is the site's home page. */
 const PAGES: Readonly<Record<string, NodeDoc[]>> = {
@@ -79,6 +95,34 @@ const PAGES: Readonly<Record<string, NodeDoc[]>> = {
     dots: "above",
     advanced: { attributes: { dir: "rtl" } },
   }),
+  // The next slide on the left, and one from left to right inside a section that isn't (#2984).
+  "fading-right-to-left": page(5, {
+    dots: "above",
+    change: "fade",
+    advanced: { attributes: { dir: "rtl" } },
+  }),
+  "left-to-right-inside": page(
+    5,
+    { dots: "above", change: "fade", advanced: { attributes: { dir: "ltr" } } },
+    { advanced: { attributes: { dir: "rtl" } } },
+  ),
+  // Links to a slide of a Carousel that fades, and to something in a tab, on the page itself (#2984).
+  "same-link": [
+    text('<p><a href="#fourth">See the fourth</a> <a href="#lunch">See lunch</a></p>'),
+    tabs(),
+    ...page(5, { dots: "above", change: "fade" }),
+  ],
+  "others-right-to-left": [
+    tabs({ advanced: { attributes: { dir: "rtl" } } }),
+    node("Gallery", {
+      images: Array.from({ length: 3 }, (_, index) =>
+        node("GalleryImage", {
+          image: { mediaId: `photo-${index}`, alt: `Picture ${index + 1}` },
+        }),
+      ),
+      advanced: { attributes: { dir: "rtl" } },
+    }),
+  ],
   "many-above": page(12, { variant: "testimonials", dots: "above" }),
   "many-under": page(12, { variant: "testimonials", dots: "under" }),
   full: page(3, { dots: "above" }, { contentWidth: "full" }),
