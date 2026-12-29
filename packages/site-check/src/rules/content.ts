@@ -27,10 +27,10 @@ import {
 } from "@webforge/model";
 import {
   type Catalogue,
+  isPriceMark,
   kindIn,
   lastDayOf,
   leftOutBy,
-  onlyPricesMarked,
   ratingOf,
 } from "@webforge/site-components/catalogue-data";
 import {
@@ -575,8 +575,8 @@ function samplePhoneOf(value: unknown): string | undefined {
  * or a template's sample testimonial, until the person edits it or says it's correct. Each element
  * is found once, however many of its own texts are marked, naming the first detail in them that
  * looks like a fact, and never as a placeholder too. So is a rating a generated change gave (#1532).
- * The marked texts in its lists' items have rows of their own, by {@link exampleRows} (#2942), and an
- * element with nothing but prices marked shares its section's, by {@link priceRows} (#3068).
+ * The marked texts in its lists' items have rows of their own, by {@link exampleRows} (#2942), and its
+ * prices share its section's, by {@link priceRows} (#3068).
  */
 export const sampleDetailsRule: CheckRule = {
   id: "sampleDetails",
@@ -616,13 +616,20 @@ export const sampleDetailsRule: CheckRule = {
         key: fieldKey(placed),
         place: elementPlace(placed),
         values,
-        // All of the element's own: it has one row for them.
+        // All of the element's own but its prices, which are in its section's row.
         examples: {
           elements: [
             {
               nodeId: placed.node.props.id,
               marks: exampleFields(placed.node.props).filter(
-                (mark) => itemExampleOf(mark) === undefined,
+                (mark) =>
+                  itemExampleOf(mark) === undefined &&
+                  !isPriceMark(
+                    placed.node.type,
+                    input.catalogue[placed.node.type],
+                    mark,
+                    placed.node.props[mark],
+                  ),
               ),
             },
           ],
@@ -680,8 +687,7 @@ export const sampleDetailsRule: CheckRule = {
           list.texts.push({ placed: { ...placed, item }, plain });
           return;
         }
-        const { examples } = node.props;
-        if (onlyPricesMarked(node.type, component, examples, (name) => node.props[name])) {
+        if (isPriceMark(node.type, component, field, value)) {
           const section = placed.ancestors[0] ?? node;
           const key = `${placed.on}/${section.props.id}`;
           let prices = sections.get(key);

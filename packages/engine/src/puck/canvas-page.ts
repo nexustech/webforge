@@ -81,19 +81,25 @@ const CHECK_ECHOES = import.meta.env.DEV;
 const sameMarks = (shown: PageDoc, wanted: PageDoc, id: string): boolean =>
   sameJson(findNode(shown, id)?.props.examples, findNode(wanted, id)?.props.examples);
 
-/** `docs` without its elements' marks as examples, which editing a marked text clears (#1228). */
-const withoutMarks = (docs: unknown): unknown =>
-  JSON.parse(JSON.stringify(docs, (key, value) => (key === "examples" ? undefined : value)));
+/** `docs` without the marks as examples of the element `id`: editing its text clears one (#1228). */
+const withoutMarksOf = (id: string | null, docs: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(docs, (_, value) =>
+      typeof value === "object" && value !== null && "examples" in value && value.id === id
+        ? { ...value, examples: undefined }
+        : value,
+    ),
+  );
 
 /**
  * Throws unless `next`, the docs the app handed back while an edit was being reported, are `shown`,
  * the docs that edit left the canvas with: the app must take an edit over unchanged and at once
  * (`CanvasEngine.onUserEdit`, A24), as the canvas shows nothing new for its echo, but for the marks
- * an edit clears (see `putBack`). Names no content.
+ * of `edited`, the element it edited, which an edit clears (see `putBack`). Names no content.
  */
-function checkEcho(shown: CanvasDocs, next: CanvasDocs): void {
+function checkEcho(shown: CanvasDocs, next: CanvasDocs, edited: string | null): void {
   const differs = (["page", "layout", "shared"] as const).filter(
-    (part) => !sameJson(withoutMarks(shown[part]), withoutMarks(next[part])),
+    (part) => !sameJson(withoutMarksOf(edited, shown[part]), withoutMarksOf(edited, next[part])),
   );
   if (differs.length > 0) {
     // pieces: a developer's error, in English, never shown in the app
@@ -108,6 +114,8 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
   const { sync, puck, dispatch, library, slotsOf, selection, commands, pauses, dragKeys } = options;
   let docs: CanvasDocs = { page: EMPTY_PAGE, layout: EMPTY_LAYOUT, shared: {} };
   const edits = emitter<EngineEdit>();
+  /** The element of the edit last reported, for {@link checkEcho}. */
+  let reporting: string | null = null;
   const composed = () => composePage(docs.page, docs.layout, docs.shared);
   const setDocs = (next: CanvasDocs) => {
     docs = next;
@@ -149,11 +157,13 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
   };
 
   /** Reports `edit` to the app, as the document store will take it over. */
-  const emitEdit = (edit: EngineEdit) =>
+  const emitEdit = (edit: EngineEdit) => {
+    reporting = edit.nodeId;
     sync.report(() => {
       const typingPauseMs = edit.kind === "text" ? pauses.take() : undefined;
       edits.emit(typingPauseMs === undefined ? edit : { ...edit, typingPauseMs });
     });
+  };
 
   /**
    * Takes over `routed`, where an edit goes (see `routeEdit`): the docs with it, the edit reported to
@@ -285,7 +295,7 @@ export function createCanvasPage(options: CanvasPageOptions): CanvasPage {
     apply(next) {
       if (sync.isReporting()) {
         // The document store just took over the edit Puck reported: same content, nothing to show.
-        if (CHECK_ECHOES) checkEcho(docs, next);
+        if (CHECK_ECHOES) checkEcho(docs, next, reporting);
         setDocs(next);
         return;
       }

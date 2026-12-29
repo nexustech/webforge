@@ -84,7 +84,7 @@ describe("the marks of a list's items (#2942)", () => {
             examples,
           }),
         ]),
-        {},
+        { [teamComponent().type]: teamComponent().descriptor },
       );
     const given = [...facts({})].filter((key) => key.includes("45"));
     expect(given).toEqual(["price:45.00", "amount:45.00"]);

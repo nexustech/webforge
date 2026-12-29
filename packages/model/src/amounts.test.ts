@@ -51,6 +51,17 @@ describe("the amount in a price field (#3069)", () => {
     ["£3.50 or 4.50", [3.5, 4.5]],
     ["£45/60 mins", [45]],
     ["£3.50 or 3 for £10", [3.5, 10]],
+    ["85 pence", [0.85]],
+    // What it's for: a time or a count, with a currency beside the price or none.
+    ["£85 – 60 mins", [85]],
+    ["85 for 60 minutes", [85]],
+    ["£40 - 2 hrs", [40]],
+    ["12 for 10 people", [12]],
+    // An amount is read before a phone number beside it, or a list of them that looks like one.
+    ["Service is £850. 0113 496 0071", [850]],
+    ["£45. 07700 900123", [45]],
+    ["Prices: 45 - 60 - 85 - 120", [45, 60, 85, 120]],
+    ["Prices 1200 1500 1800", [1200, 1500, 1800]],
     // No number, nothing to compare.
     ["Free", []],
     ["Ask us", []],
@@ -77,6 +88,14 @@ describe("the amounts someone's words give (#3069)", () => {
     ["12 kinds of bread", [12]],
     // There for another reason.
     ["Ring 01632 960 123 or 020 7946 0000", []],
+    ["+44 1632 960123, (0113) 496 0071, 07700900123 or (212) 555-0123", []],
+    // But a price beside one, or a list of prices, isn't part of it.
+    ["Service is £850. 0113 496 0071", [850]],
+    ["£45. 07700 900123", [45]],
+    ["Prices: 45 - 60 - 85 - 120", [45, 60, 85, 120]],
+    ["Prices 1200 1500 1800", [1200, 1500, 1800]],
+    ["A facial is £85 for 60 minutes", [85]],
+    ["60 mins, 2 hrs", []],
     ["hello45@example.com, www.rosas45.co.uk/850", []],
     ["Leeds LS1 4AB", []],
     ["Open 10:30 to 4pm, or 10.30am", []],
@@ -90,32 +109,34 @@ describe("the amounts someone's words give (#3069)", () => {
     expect(gives(text)).toEqual(expected);
   });
 
-  it("are looked for in the site's texts and unmarked price fields, never in its other settings", () => {
+  it("are looked for on the site in any price, and in a text only where one's written as a price", () => {
     const text = { kind: "text" };
     const components = {
       Plan: { fields: { price: text, name: text }, prices: ["price"] },
-      Grid: { fields: { columns: { kind: "select" }, title: text } },
+      Grid: { fields: { columns: { kind: "select" }, title: text, alt: { kind: "image" } } },
       Faq: { fields: { items: { kind: "list", fields: { answer: { kind: "richtext" } } } } },
     };
     const site = testSite([
       testNode("Plan", "a", { price: "from 850", name: "Repair" }),
       testNode("Plan", "b", { price: "£99", examples: { price: true } }),
-      testNode("Grid", "c", { columns: "4", title: "Dry cut 45" }),
+      testNode("Grid", "c", { columns: "4", title: "Dry cut 45, or £46", alt: "Only £47" }),
       testNode("Faq", "d", {
         items: [
-          { id: "x", answer: "<p>Visits are 60</p>" },
-          { id: "y", answer: "<p>Visits are 61</p>" },
+          { id: "x", answer: "<p>Visits are 60, tea is 4.50</p>" },
+          { id: "y", answer: "<p>Visits are £61</p>" },
         ],
         examples: { "items.y.answer": true },
       }),
     ]);
     const page = site.pages[site.homePageId];
-    if (page !== undefined) page.title = "Haircuts from 38";
+    if (page !== undefined) page.title = "Haircuts from 38, or £39";
     site.settings.contact.address = "7 Mill Lane, off the A65";
     const known = siteFactKeys(site, components);
     const has = (amount: string) => known.has(`amount:${amount}`);
-    expect(["850.00", "45.00", "60.00", "38.00"].filter((amount) => !has(amount))).toEqual([]);
-    expect(["99.00", "4.00", "61.00", "7.00", "65.00"].filter(has)).toEqual([]);
+    expect(["850.00", "46.00", "4.50", "39.00"].filter((amount) => !has(amount))).toEqual([]);
+    // A bare whole number counts something as often as not, and a marked text gives nothing.
+    expect(["45.00", "60.00", "38.00"].filter(has)).toEqual([]);
+    expect(["99.00", "4.00", "47.00", "61.00", "7.00", "65.00"].filter(has)).toEqual([]);
   });
 
   it("count in Site Settings and a name only with a currency", () => {
@@ -162,15 +183,23 @@ const isMarked = (written: string, given: string, price: boolean) => {
 /** Whether a text's amount had a sign `main` knew. */
 const signed = (text: string) => factDetailsIn(text).some(({ kind }) => kind === "price");
 
+/** The forms of {@link FORMS} a text that isn't a price field is now asked about. */
+const NEWLY_READ = ["1.200,00", "1200 kr", "CHF 1200", "10,50"];
+
 describe("every form of an amount against every other (#3069)", () => {
   const all = Object.entries(FORMS).flatMap(([amount, forms]) =>
     forms.map((text) => ({ amount, text })),
   );
 
-  it("changes nothing in a field that isn't a price", () => {
+  it("changes one thing in a field that isn't a price: one written as a price is looked for", () => {
+    /** Written with a currency `main` didn't know, or with two decimals it took for nothing. */
+    const newlyRead = (text: string) =>
+      !signed(text) && detailKeysOf(text, false).some((key) => key.startsWith("amount:"));
+    expect(all.filter(({ text }) => newlyRead(text)).map(({ text }) => text)).toEqual(NEWLY_READ);
     const changed = all.flatMap((written) =>
       [...all.map(({ text }) => text), "Nothing said"].flatMap((given) =>
-        wasMarked(written.text, given) === isMarked(written.text, given, false)
+        wasMarked(written.text, given) === isMarked(written.text, given, false) ||
+        (newlyRead(written.text) && !wasMarked(written.text, given))
           ? []
           : [`${written.text} / ${given}`],
       ),

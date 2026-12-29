@@ -13,8 +13,10 @@ type Amount = {
   readonly end: number;
   /** Whether a letter touches it, as in "A4" or "2nd": part of a word, not a number of its own. */
   readonly inWord: boolean;
-  /** Whether it's written with decimals, as "4.50". */
-  readonly decimals: boolean;
+  /** How many decimals it's written with: two in "4.50". */
+  readonly decimals: number;
+  /** Whether what's after it says it's no price ({@link COUNTS}), with no currency to settle it. */
+  readonly counts: boolean;
 };
 
 /**
@@ -34,6 +36,15 @@ const RANGE = new RegExp(String.raw`^\s*${CURRENCY}?\s*(?:[-–—]|to)\s*${CURR
 /** What joins two prices that share a currency, "3.50 / 4.50 €" and "£3.50 or 4.50". */
 const EITHER = new RegExp(String.raw`^\s*${CURRENCY}?\s*(?:/|or)\s*${CURRENCY}?\s*$`, "iu");
 
+/** "85p" and "85 pence", but not the "p" of "9 p.m." or "9pm". */
+const PENCE = /^(?:p(?!\p{L}|\.?m)|\s?pence\b)/u;
+/**
+ * What comes after a number that counts something or says how long it takes, so it's no price.
+ * English only, and short on purpose: a number it lets through is taken for an amount.
+ */
+const COUNTS =
+  /^\+?[\s-]?(?:%|(?:years?|months?|weeks?|days?|nights?|hours?|hrs?|h|minutes?|mins?|miles?|people|staff|seats?|rooms?|customers?|reviews?)\b)/i;
+
 /** The most characters a currency beside a number takes, its space included. */
 const CURRENCY_ROOM = 6;
 
@@ -46,32 +57,36 @@ function amountsIn(text: string): readonly Amount[] {
     let end = start + match[0].length;
     let value = Number(`${(grouped ?? whole ?? "").replace(/\D/g, "")}.${decimals ?? "0"}`);
     const after = text.slice(end, end + CURRENCY_ROOM);
-    // "£2k" and "85p", but not the "p" of "9 p.m." or "9pm".
     const thousands = /^k(?!\p{L})/iu.test(after);
-    const pence = /^p(?!\p{L}|\.?m)/u.test(after);
+    const pence = PENCE.exec(after)?.[0];
     if (thousands) value *= 1000;
-    if (pence) value /= 100;
-    if (thousands || pence) end += 1;
+    if (pence !== undefined) value /= 100;
+    end += thousands ? 1 : (pence?.length ?? 0);
     const rest = text.slice(end, end + CURRENCY_ROOM);
     const before = text.slice(Math.max(0, start - CURRENCY_ROOM), start);
     const signed = CURRENCY_BEFORE.test(before);
     const named = CURRENCY_AFTER.test(rest);
+    const currency = pence !== undefined || signed || named;
     found.push({
       value,
-      currency: pence || signed || named,
+      currency,
       start,
       end,
       inWord: (/\p{L}$/u.test(before) && !signed) || (/^\p{L}/u.test(rest) && !named),
-      decimals: decimals !== undefined,
+      decimals: decimals?.length ?? 0,
+      counts: !currency && COUNTS.test(text.slice(end)),
     });
   }
   // Both ends of a range with a currency at either. Of two prices, only if both have decimals, as
   // "£45/60 mins" gives one.
   const sharesCurrency = (first: Amount, second: Amount) => {
     const between = text.slice(first.end, second.start);
-    return RANGE.test(between) || (first.decimals && second.decimals && EITHER.test(between));
+    return (
+      RANGE.test(between) || (first.decimals > 0 && second.decimals > 0 && EITHER.test(between))
+    );
   };
   return found.map((amount, at) => {
+    if (amount.counts) return amount;
     const [previous, next] = [found[at - 1], found[at + 1]];
     const withPrevious = previous?.currency === true && sharesCurrency(previous, amount);
     const withNext = next?.currency === true && sharesCurrency(amount, next);
@@ -90,12 +105,13 @@ export const currencyAmountKeys = (text: string): readonly string[] =>
 
 /**
  * The keys of the amounts in `text`, a price field's: those beside a currency, so that "£24, serves
- * 10" is about 24, or every one in a price written without any.
+ * 10" is about 24, or every one in a price written without any, but what it's for: the 60 minutes
+ * of "85 for 60 minutes".
  */
 export function priceAmountKeys(text: string): readonly string[] {
   const amounts = amountsIn(text);
   const priced = amounts.filter(({ currency }) => currency);
-  return (priced.length > 0 ? priced : amounts).map(amountKey);
+  return (priced.length > 0 ? priced : amounts.filter(({ counts }) => !counts)).map(amountKey);
 }
 
 const MONTH =
@@ -109,26 +125,31 @@ const DATE = new RegExp(
 const YEAR_AFTER = /(?:\b(?:since|in|until|established|est\.?)|©)\s*$/i;
 const YEAR = /^(?:19|20)\d{2}$/;
 /**
- * What comes after a number that counts something, so it's no price. English only, and short on
- * purpose: a number it lets through is taken as given, which only matters to a made-up price that
- * comes to exactly the same.
+ * The amounts `text` states: those with a currency, and every other number, unless what's round it
+ * says it's something else (a date, a year, a count, part of a word).
  */
-const COUNTS =
-  /^\+?[\s-]?(?:%|(?:years?|weeks?|days?|hours?|minutes?|miles?|people|staff|seats?|rooms?|customers?|reviews?)\b)/i;
-
-/**
- * The keys of the amounts `text`, someone's own words, gives: those with a currency, and every
- * other number, unless what's round it says it's something else (a date, a year, a count). When in
- * doubt it counts: a price the person gave is never marked as made up.
- */
-export function givenAmountKeys(text: string): readonly string[] {
+function amountsSaid(text: string): readonly Amount[] {
   const said = text.replace(DATE, " · ");
-  return amountsIn(said).flatMap((amount) => {
-    if (!amount.currency) {
-      const written = said.slice(amount.start, amount.end);
-      const year = YEAR.test(written) && YEAR_AFTER.test(said.slice(0, amount.start));
-      if (amount.inWord || year || COUNTS.test(said.slice(amount.end))) return [];
-    }
-    return [amountKey(amount)];
+  return amountsIn(said).filter(({ currency, counts, inWord, start, end }) => {
+    if (currency) return true;
+    const year = YEAR.test(said.slice(start, end)) && YEAR_AFTER.test(said.slice(0, start));
+    return !(inWord || year || counts);
   });
 }
+
+/**
+ * The keys of the amounts `text`, someone's own words, gives. When in doubt a number counts: a price
+ * the person gave is never marked as made up.
+ */
+export const givenAmountKeys = (text: string): readonly string[] =>
+  amountsSaid(text).map(amountKey);
+
+/**
+ * The keys of the amounts in `text` that are written as a price is: with a currency, or with two
+ * decimals, "Flat white 4.50". A bare whole number in a sentence, a list or a title counts something
+ * as often as not ("60 edited photos"), so it's none (PR 3107's review).
+ */
+export const writtenPriceKeys = (text: string): readonly string[] =>
+  amountsSaid(text)
+    .filter(({ currency, decimals }) => currency || decimals === 2)
+    .map(amountKey);

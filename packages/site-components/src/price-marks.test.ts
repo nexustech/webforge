@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATALOGUE } from "./catalogue-data.js";
-import { onlyPricesMarked } from "./price-marks.js";
+import { isPriceMark, onlyPricesMarked } from "./price-marks.js";
 
 /** Whether prices are all that's marked on an element of `type` with `texts`, all of them marked. */
 const only = (type: string, texts: Readonly<Record<string, string>>) =>
@@ -20,12 +20,20 @@ describe("onlyPricesMarked (#3068)", () => {
     }
   });
 
-  it("takes a priced element's other texts only when each holds a price and nothing else", () => {
-    const description = "Dry-cured, on a soft white roll. Add an egg for £1";
+  it("takes a priced element's other text only when it's a price alone, never with words by it", () => {
+    const description = "£1 each";
     expect(only("MenuItem", { price: "£4.50", description })).toBe(true);
-    // Its price edited, and the pound for an egg left.
+    // Its price edited, and the other left.
     expect(only("MenuItem", { description })).toBe(true);
-    expect(only("MenuItem", { price: "£4.50", description: "£1 off before 9am" })).toBe(false);
+    for (const claim of [
+      "£1 off before 9am",
+      "Add an egg for £1",
+      "Voted best breakfast in Kendal 2025. Add bacon for £3.",
+    ]) {
+      expect(only("MenuItem", { price: "£4.50", description: claim }), claim).toBe(false);
+      expect(isPriceMark("MenuItem", CATALOGUE.MenuItem, "description", claim), claim).toBe(false);
+      expect(isPriceMark("MenuItem", CATALOGUE.MenuItem, "price", "£4.50")).toBe(true);
+    }
     expect(only("PricingPlan", { price: "£450", details: "<p>A half-day review</p>" })).toBe(false);
   });
 

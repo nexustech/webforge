@@ -263,18 +263,28 @@ describe("a section's prices (#3068)", () => {
     expect(named(row as Finding)).toEqual(["£24", "£18"]);
   });
 
-  it("take a dish's description with its price, and its description alone once the price is edited", () => {
-    const roll = priced("MenuItem", "roll", { price: "£4.50", description: "Add an egg for £1" });
+  it("leave a row of its own to a claim beside a price, which they never clear", () => {
+    const claim = "Eggs from Low Farm, voted best breakfast in Kendal 2025. Add bacon for £3.";
+    const roll = priced("MenuItem", "roll", { price: "£4.50", description: claim });
     const menu = testNode("Menu", "menu", {
       title: "Menu",
       items: [roll, priced("MenuItem", "tea", { price: "£2.50" })],
     });
-    const [row, ...others] = rows(menu);
-    expect(others).toEqual([]);
-    expect([...(named(row as Finding) ?? [])].sort()).toEqual(["£1", "£2.50", "£4.50"]);
-    const one = { nodeId: "roll", marks: ["price"] };
-    const edited = confirmed(menu, { ...(row as Finding), examples: { elements: [one] } });
-    expect(rows(edited).map(named)).toEqual([["£1", "£2.50"]]);
+    const found = rows(menu);
+    const row = found.find((each) => named(each) !== undefined);
+    const own = found.find((each) => named(each) === undefined);
+    expect(found).toHaveLength(2);
+    expect([...(named(row as Finding) ?? [])].sort()).toEqual(["£2.50", "£4.50"]);
+    expect(own).toMatchObject({ place: { nodeId: "roll" }, values: { example: "£3" } });
+    expect(own?.values?.exampleText).toMatch(/^Eggs from Low Farm, voted best/);
+    // This Is Correct on either leaves the other.
+    expect(rows(confirmed(menu, row))).toEqual([own]);
+    expect(rows(confirmed(menu, own))).toEqual([row]);
+  });
+
+  it("name an amount once, however it's written each time", () => {
+    const [row] = rows(pricing(["£4", "£4.00", "£5", "40 kr", "40 kr"]));
+    expect(named(row as Finding)).toEqual(["£4", "£5", "40 kr"]);
   });
 
   it("leave a row of its own to what isn't a price, so nothing is confirmed unseen", () => {
@@ -288,9 +298,10 @@ describe("a section's prices (#3068)", () => {
     });
     const found = rows(node);
     expect(found.map(({ place }) => (place.kind === "element" ? place.nodeId : undefined))).toEqual(
-      ["plan", "saved", "open", "about"],
+      ["about", "plan", "saved", "open"],
     );
-    expect(found.map(named)).toEqual([undefined, undefined, undefined, ["£600"]]);
+    expect(found.map(named)).toEqual([["£450", "£600"], undefined, undefined, undefined]);
+    expect(found[1]?.examples?.elements).toEqual([{ nodeId: "plan", marks: ["details"] }]);
     // Two sections have a row each.
     const page = [pricing(["£1"], "one"), pricing(["£2"], "two")];
     const site = siteOf(page[0] as NodeDoc);

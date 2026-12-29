@@ -1,10 +1,8 @@
-import { type CommandHost, createCommandApi } from "@webforge/commands";
-import { createHistoryManager } from "@webforge/history";
 import { itemFieldsOfKind, type NodeDoc, type SiteDoc, TEXTS } from "@webforge/model";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
-import { siteFromTemplate } from "@webforge/templates";
 import { readTemplates } from "@webforge/templates/node";
 import { describe, expect, it } from "vitest";
+import { onTemplate } from "./on-template.test-helper.js";
 
 /** Where an element is, as the commands name it. */
 type Location =
@@ -47,23 +45,8 @@ describe("a template's texts sent back by an AI app as it reads them (#3081)", (
   const app = { app: "Claude" };
   it.each(readTemplates().map((each) => [each.template.id, each] as const))(
     "%s: no example is added or lost",
-    async (_, { template, images }) => {
-      const site = siteFromTemplate(template, images, {
-        name: "Rosa's",
-        theme: template.site.theme,
-        business: {},
-      });
-      const history = createHistoryManager<SiteDoc>({ initial: site });
-      const host: CommandHost = {
-        history,
-        run: (label, recipe) => history.run(label, recipe),
-        editing: () => false,
-        mode: () => "design",
-        published: () => false,
-        catalogue: () => CATALOGUE,
-        confirm: async () => true,
-      };
-      const api = createCommandApi(host);
+    async (_, folder) => {
+      const { history, api, site } = onTemplate(folder);
       const before = marksOf(history.document.getState());
       let sent = 0;
       for (const { location, node } of placedIn(site)) {

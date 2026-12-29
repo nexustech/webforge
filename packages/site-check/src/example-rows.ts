@@ -57,11 +57,21 @@ function namesOf(plain: string): Named[] {
     : [{ text: shortened(plain, EXAMPLE_TEXT_SHOWN), words: true }];
 }
 
+/** What a detail says, however it's written: "£4" and "£4.00" are one. */
+const meaningOf = ({ text }: Named) => factDetailsIn(text)[0]?.key ?? text;
+
 /** `named` with those of `more` it doesn't have. */
-const together = (named: readonly Named[], more: readonly Named[]): readonly Named[] => [
-  ...named,
-  ...more.filter((each) => !named.some(({ text }) => text === each.text)),
-];
+function together(named: readonly Named[], more: readonly Named[]): readonly Named[] {
+  const had = new Set(named.map(meaningOf));
+  return [
+    ...named,
+    ...more.filter((each) =>
+      each.words === true
+        ? !named.some(({ text }) => text === each.text)
+        : !had.has(meaningOf(each)),
+    ),
+  ];
+}
 
 /** One row as it's filled: its texts, the items they're in, and what they're named by. */
 type Row = {
@@ -118,7 +128,7 @@ export function exampleRows({ texts, byItem, known }: MarkedInList): Finding[] {
   });
 }
 
-/** A marked text of an element whose examples are its prices alone (`onlyPricesMarked`). */
+/** A marked text that's a price (`isPriceMark`). */
 type MarkedPrice = {
   readonly placed: Pick<PlacedValue, "on" | "node" | "field">;
   readonly plain: string;

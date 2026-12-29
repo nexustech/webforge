@@ -17,6 +17,7 @@ import {
   type SiteDoc,
   sampleDetailsIn,
   siteDocSchema,
+  siteFactKeys,
   type ThemeTokens,
 } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
@@ -569,6 +570,32 @@ describe("what every template and suggested page makes up (#3062, #3068)", () =>
         expect(examples?.more, id).toBeUndefined();
         expect(values?.exampleText, id).toBeTruthy();
       }
+    }
+  });
+});
+
+describe("what a new site gives before anyone has written on it (#3069)", () => {
+  /** The amounts from 1 to 200 that `site` would vouch for. */
+  const vouchedBy = (site: SiteDoc) => {
+    const keys = siteFactKeys(site, CATALOGUE);
+    return Array.from({ length: 200 }, (_, index) => index + 1).filter(
+      (amount) => keys.has(`amount:${amount}.00`) || keys.has(`price:${amount}.00`),
+    );
+  };
+
+  it("is no price: a template's counts and marked prices don't make one up for it", () => {
+    for (const { id, site } of everySite) expect(vouchedBy(site), id).toEqual([]);
+  });
+
+  it("is a price once the person has said it", () => {
+    for (const { template, images } of templates) {
+      const site = siteFromTemplate(template, images, {
+        name: "Rosa's",
+        theme: template.site.theme,
+        business: {},
+      });
+      site.settings.contact.openingHoursNote = "Late visits are £45";
+      expect(vouchedBy(site), template.id).toEqual([45]);
     }
   });
 });

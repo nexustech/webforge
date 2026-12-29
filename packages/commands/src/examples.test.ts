@@ -377,10 +377,10 @@ describe("a made-up price, whatever its currency (#3069)", () => {
   it("doesn't mark a price the site gives in another form, in a text, a table or a price field", async () => {
     const { marks, write } = withPrices((top) => {
       top.push(
-        testNode("Text", "words", { text: "<p>The full service is 850. Flat white 4.50</p>" }),
+        testNode("Text", "words", { text: "<p>The full service is £850. Flat white 4.50</p>" }),
         testNode("Table", "table", {
           columns: 2,
-          rows: [testNode("TableRow", "row", { cell1: "Dry cut", cell2: "45" })],
+          rows: [testNode("TableRow", "row", { cell1: "Dry cut", cell2: "from £45" })],
         }),
         testNode("BuyButton", "own", { price: "£1,200" }),
       );
@@ -393,7 +393,29 @@ describe("a made-up price, whatever its currency (#3069)", () => {
     expect(marks("dish")).toEqual([]);
   });
 
-  it("marks a bare number in no other field, as before", async () => {
+  it("marks a price the site has only as a bare whole number, in a text or a title", async () => {
+    const { marks, write, history } = withPrices((top) => {
+      top.push(
+        testNode("Text", "words", { text: "<p>Boiler swaps from 850, and 60 edited photos</p>" }),
+        testNode("Table", "table", {
+          columns: 2,
+          rows: [testNode("TableRow", "row", { cell1: "Dry cut", cell2: "45" })],
+        }),
+      );
+    });
+    history.run("Describe", (draft) => {
+      const page = draft.pages[draft.homePageId];
+      if (page !== undefined) page.settings.description = "Full service from 900";
+    });
+    await write("plan", { price: "£850" });
+    await write("dish", { price: "£60" });
+    await write("buy", { price: "45" });
+    expect([marks("plan"), marks("dish"), marks("buy")]).toEqual([["price"], ["price"], ["price"]]);
+    await write("plan", { price: "£900" });
+    expect(marks("plan")).toEqual(["price"]);
+  });
+
+  it("marks a bare whole number in no other field, as before", async () => {
     const { marks, write } = withPrices();
     await write("hero", { title: "Boiler swaps from 850" });
     expect(marks("hero")).toEqual([]);
@@ -412,7 +434,20 @@ describe("a made-up price, whatever its currency (#3069)", () => {
     await planned.plan(["hero", said], ["dish", { price: "£4.50" }]);
     expect([planned.marks("dish"), planned.marks("hero")]).toEqual([["price"], ["title"]]);
 
-    // A bare number isn't marked in a sentence, and in the same plan it gives nothing either.
+    // A currency `main` didn't know, and a price with no sign, are marked in a sentence too.
+    for (const price of ["40 kr", "45.50"]) {
+      const next = withPrices();
+      await next.write("hero", { title: `Haircuts are ${price}` });
+      await next.write("plan", { price });
+      expect([next.marks("hero"), next.marks("plan")], price).toEqual([["title"], ["price"]]);
+    }
+
+    // A bare whole number isn't marked in a sentence, and gives nothing there: the next command or
+    // the next step of a plan.
+    const separate = withPrices();
+    await separate.write("hero", { title: "Boiler swaps from 850" });
+    await separate.write("plan", { price: "£850" });
+    expect([separate.marks("hero"), separate.marks("plan")]).toEqual([[], ["price"]]);
     const bare = withPrices();
     await bare.plan(["hero", { title: "Boiler swaps from 850" }], ["plan", { price: "850" }]);
     expect(bare.marks("plan")).toEqual(["price"]);

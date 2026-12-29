@@ -707,7 +707,7 @@
                 "id": "gallery-18",
                 "variant": "grid",
                 "colors": "page",
-                "title": "Selected work",
+                "title": "The kind of work I do",
                 "images": [
                   {
                     "type": "GalleryImage",
@@ -716,7 +716,7 @@
                       "image": {
                         "mediaId": "SLqPEjnXOIzLLY7j"
                       },
-                      "caption": "A logo and shop sign for a family bakery"
+                      "caption": "Logos and shop signs"
                     }
                   },
                   {
@@ -726,7 +726,7 @@
                       "image": {
                         "mediaId": "RImyEa70oVxyd4ij"
                       },
-                      "caption": "Posters for a summer music festival"
+                      "caption": "Posters"
                     }
                   },
                   {
@@ -736,7 +736,7 @@
                       "image": {
                         "mediaId": "kzLdkWcxV5Ks0X9T"
                       },
-                      "caption": "A website for a local architect"
+                      "caption": "Websites"
                     }
                   },
                   {
@@ -746,7 +746,7 @@
                       "image": {
                         "mediaId": "kzggx8wEt5Vc8lo2"
                       },
-                      "caption": "Illustrations for a children's book"
+                      "caption": "Illustrations for books"
                     }
                   },
                   {
@@ -756,7 +756,7 @@
                       "image": {
                         "mediaId": "gs3WoUl1g9HJ2QRZ"
                       },
-                      "caption": "Packaging for a small tea company"
+                      "caption": "Packaging"
                     }
                   },
                   {
@@ -766,7 +766,7 @@
                       "image": {
                         "mediaId": "l9DXDYHm0wsKA8y4"
                       },
-                      "caption": "A menu and branding for a neighbourhood café"
+                      "caption": "Menus and branding"
                     }
                   }
                 ]
