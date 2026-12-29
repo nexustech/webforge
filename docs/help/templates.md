@@ -21,6 +21,7 @@ A **template** is a ready-made starting site: its pages, sections, sample text, 
 | Photographer / Portfolio | Creative       | Darkroom | Home, Portfolio, About, Sessions, Contact                    |
 | Shop                     | Shop           | Market   | Home, Shop, About, Visit us                                  |
 | Personal / CV            | Personal       | Studio   | Home, About me, Work, Contact                                |
+| Restaurant               | Food and drink | Light    | Home, About, Contact                                         |
 | Blank site               |                | Light    | Home, About, Contact                                         |
 
 Every site also has a **Page not found** page, which visitors see when they follow a broken link.

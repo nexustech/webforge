@@ -273,6 +273,57 @@ exports[`the repair template's export > writes the reviewed pages and files 1`] 
 ]
 `;
 
+exports[`the restaurant template's export > writes the reviewed pages and files 1`] = `
+[
+  "404.html",
+  "about.html",
+  "assets/css/site.b639b613a3.css",
+  "assets/fonts/fraunces-latin-ext-wght-normal.woff2",
+  "assets/fonts/fraunces-latin-wght-normal.woff2",
+  "assets/fonts/inter-latin-ext-wght-italic.woff2",
+  "assets/fonts/inter-latin-ext-wght-normal.woff2",
+  "assets/fonts/inter-latin-wght-italic.woff2",
+  "assets/fonts/inter-latin-wght-normal.woff2",
+  "assets/img/dining-room-1280.jpg",
+  "assets/img/dining-room-1280.webp",
+  "assets/img/dining-room-1920.jpg",
+  "assets/img/dining-room-1920.webp",
+  "assets/img/dining-room-2560.jpg",
+  "assets/img/dining-room-2560.webp",
+  "assets/img/dining-room-640.jpg",
+  "assets/img/dining-room-640.webp",
+  "assets/img/lamb-1000.jpg",
+  "assets/img/lamb-1000.webp",
+  "assets/img/lamb-640.jpg",
+  "assets/img/lamb-640.webp",
+  "assets/img/nell-640.jpg",
+  "assets/img/nell-640.webp",
+  "assets/img/nell-800.jpg",
+  "assets/img/nell-800.webp",
+  "assets/img/soup-1000.jpg",
+  "assets/img/soup-1000.webp",
+  "assets/img/soup-640.jpg",
+  "assets/img/soup-640.webp",
+  "assets/img/tables-1200.jpg",
+  "assets/img/tables-1200.webp",
+  "assets/img/tables-640.jpg",
+  "assets/img/tables-640.webp",
+  "assets/img/tart-1000.jpg",
+  "assets/img/tart-1000.webp",
+  "assets/img/tart-640.jpg",
+  "assets/img/tart-640.webp",
+  "assets/img/tomas-640.jpg",
+  "assets/img/tomas-640.webp",
+  "assets/img/tomas-800.jpg",
+  "assets/img/tomas-800.webp",
+  "assets/js/webforge.d98c92c507.js",
+  "book-a-table.html",
+  "index.html",
+  "menu.html",
+  "robots.txt",
+]
+`;
+
 exports[`the salon template's export > writes the reviewed pages and files 1`] = `
 [
   "404.html",

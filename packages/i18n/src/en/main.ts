@@ -199,6 +199,7 @@ export const main = {
   "template.personal.name": "Personal / CV",
   "template.photographer.name": "Photographer / Portfolio",
   "template.repair.name": "Repair",
+  "template.restaurant.name": "Restaurant",
   "template.salon.name": "Salon / Beauty",
   "template.shop.name": "Shop",
   "template.trades.name": "Trades",
@@ -212,6 +213,8 @@ export const main = {
   "theme.preset.dark.about": "Plain and dark, a neutral start for any business",
   "theme.preset.darkroom": "Darkroom",
   "theme.preset.darkroom.about": "Quiet and dark, for photographers, filmmakers and portfolios",
+  "theme.preset.ember": "Ember",
+  "theme.preset.ember.about": "Dark and warm, for evening restaurants, wine bars and supper clubs",
   "theme.preset.gazette": "Gazette",
   "theme.preset.gazette.about":
     "Bold and editorial, for boutiques, jewellers, bookshops and magazines",

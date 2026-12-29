@@ -1,10 +1,11 @@
 // Draws a placeholder photo for a template (2.15, Q6 refined 26 Oct 2026): flat shapes in a few
 // colours, made here, never downloaded, so every template can ship before its real CC0 photos are
-// chosen. The picture says what kind of photo goes there (a portrait, a landscape, a desk, work, a device),
-// and is the same every time for the same arguments.
+// chosen. The picture says what kind of photo goes there (a portrait, a landscape, a desk, work, a device, a
+// table, a dish), and is the same every time for the same arguments.
 //
 // Usage: node tools/src/template-placeholder.ts <out.png> <width>x<height> <motif> <seed> <colours…>
-//   motif: portrait | landscape | desk | shapes | product | device; colours: hex, background first (#e8eef2 …)
+//   motif: portrait | landscape | desk | shapes | product | device | table |
+//   plate; colours: hex, background first (#e8eef2 …)
 //
 // Its images.json entry: source "Generated for Webforge by tools/src/template-placeholder.ts
 // (<motif>, seed <seed>)", author "Webforge", licence "CC0-1.0".
@@ -13,7 +14,16 @@ import { writeFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 
 /** What a placeholder shows. */
-export const MOTIFS = ["portrait", "landscape", "desk", "shapes", "product", "device"] as const;
+export const MOTIFS = [
+  "portrait",
+  "landscape",
+  "desk",
+  "shapes",
+  "product",
+  "device",
+  "table",
+  "plate",
+] as const;
 type Motif = (typeof MOTIFS)[number];
 
 type Rgb = readonly [number, number, number];
@@ -216,6 +226,68 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
         ],
       ];
       return kinds[spec.seed % kinds.length] ?? [];
+    }
+    case "table": {
+      // Tables laid for dinner under hanging lamps, placed by the seed: a dining room in the evening.
+      const lamps = 2 + (spec.seed % 2);
+      return Array.from({ length: lamps }, (_, at): Shape[] => {
+        const x = (aspect * (at + 0.5)) / lamps;
+        const half = Math.min(0.34, (aspect / lamps) * 0.42);
+        const drop = 0.2 + ((at + spec.seed) % 2) * 0.08;
+        return [
+          { kind: "circle", x, y: drop + 0.1, r: 0.2, colour: d },
+          { kind: "rect", x: x - 0.004, y: 0, w: 0.008, h: drop, colour: b },
+          { kind: "ellipse", x, y: drop + 0.05, rx: 0.1, ry: 0.05, colour: b },
+          { kind: "rect", x: x - 0.02, y: 0.78, w: 0.04, h: 0.22, colour: a },
+          { kind: "ellipse", x, y: 0.78, rx: half, ry: 0.07, colour: a },
+          { kind: "ellipse", x: x - half * 0.55, y: 0.77, rx: half * 0.3, ry: 0.018, colour: c },
+          { kind: "ellipse", x: x + half * 0.55, y: 0.77, rx: half * 0.3, ry: 0.018, colour: c },
+          { kind: "rect", x: x - 0.012, y: 0.66, w: 0.024, h: 0.1, colour: c },
+          { kind: "ellipse", x, y: 0.645, rx: 0.009, ry: 0.018, colour: b },
+        ];
+      }).flat();
+    }
+    case "plate": {
+      // A plate from above with a knife and fork, and by the seed a soup, a main or a slice of tart.
+      const at = (x: number, y: number, r: number, colour: Rgb): Shape => ({
+        kind: "circle",
+        x: middle + x,
+        y: 0.5 + y,
+        r,
+        colour,
+      });
+      const bar = (x: number, y: number, w: number, h: number, colour: Rgb): Shape => ({
+        kind: "rect",
+        x: middle + x,
+        y: 0.5 + y,
+        w,
+        h,
+        colour,
+      });
+      const dishes: readonly Shape[][] = [
+        [
+          at(0, 0, 0.21, a),
+          at(-0.05, -0.04, 0.02, d),
+          at(0.06, 0.03, 0.02, d),
+          at(0, 0.08, 0.02, d),
+        ],
+        [
+          { kind: "ellipse", x: middle - 0.04, y: 0.47, rx: 0.13, ry: 0.08, colour: a },
+          at(0.1, 0.05, 0.04, d),
+          at(0.04, 0.11, 0.04, d),
+          at(0.13, -0.04, 0.03, b),
+        ],
+        [bar(-0.14, -0.04, 0.24, 0.1, a), bar(-0.14, 0.06, 0.24, 0.03, b), at(0.14, 0.04, 0.04, d)],
+      ];
+      return [
+        at(0, 0, 0.36, b),
+        at(0, 0, 0.35, c),
+        at(0, 0, 0.26, spec.colours[0] ?? c),
+        at(0, 0, 0.25, c),
+        bar(-0.5, -0.3, 0.03, 0.6, b),
+        bar(0.47, -0.3, 0.03, 0.6, b),
+        ...(dishes[spec.seed % dishes.length] ?? []),
+      ];
     }
     case "desk":
       // A table, a laptop, a cup and a plant: a workplace.
