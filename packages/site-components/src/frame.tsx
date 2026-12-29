@@ -31,7 +31,6 @@ import {
   sectionEntrance,
 } from "./motion.js";
 import { BACKGROUND_DEFAULTS } from "./overlay.js";
-import { coversBackground } from "./picture-behind.js";
 import { DEVICES } from "./responsive-classes.js";
 import type {
   DefaultsOf,
@@ -48,7 +47,7 @@ import {
   type TextsAround,
   textInSection,
 } from "./text-around.js";
-import { textOnBackgroundClasses } from "./text-on-background.js";
+import { sectionTextClasses } from "./text-on-background.js";
 import {
   PageHeadingHere,
   SectionSubtitleAppearance,
@@ -550,14 +549,14 @@ export function defineSection<const F extends Fields, const Variant extends stri
           : {};
       const ownFrame = frame(values, place);
       const drawing = { pictureBehind, defaults: rest.defaults };
-      // Its Background is under a picture's overlay, which its text goes with (#2974).
-      const covered = coversBackground(drawing, stored);
+      // What its frame fills it with, and the text colour that gives.
+      const filled = { ground: frameGround(ownFrame), text: frameText(ownFrame) };
       const classes = [
         `site-${name}`,
         ownFrame,
         `${paddedColumn?.(values) === true ? (underHeader ? UNDER_HEADER : "") : sectionPadding(stored.padding, underHeader)}${marginClasses(stored.margin)}${entranceClasses(moving)}`.trim(),
         appearanceBoxClasses(stored),
-        covered ? "" : textOnBackgroundClasses(stored),
+        sectionTextClasses(drawing, stored, filled),
         backgroundClasses(stored),
         // It takes the height left over on a page shorter than the window (#2809).
         props.context.spareHeight?.section === props.id
@@ -565,7 +564,6 @@ export function defineSection<const F extends Fields, const Variant extends stri
           : "",
       ].filter((part) => part !== "");
       // The text straight in it, and what that's on (#2965, #2974, #3026).
-      const filled = { ground: frameGround(ownFrame), text: frameText(ownFrame) };
       const texts = eachDevice((device) => textInSection(drawing, stored, filled, device));
       const theme = stored.colors === "inverse" ? { "data-theme": INVERSE_THEME } : {};
       const framed = (

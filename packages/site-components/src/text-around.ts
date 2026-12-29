@@ -1,10 +1,12 @@
 import {
   type Breakpoint,
-  type ColorRef,
   type ColorRole,
   type Ground,
+  isFaint,
   type NodeDoc,
   parseColorRef,
+  ROUND_HOVERED_VARIANT,
+  sameJson,
   type TextOn,
   textOnName,
   textOnVariable,
@@ -43,9 +45,10 @@ export type TextAround = {
   readonly chosen: boolean;
   /**
    * The text's colour without the ones the theme's CSS works out, as a colour ref: what it is on a
-   * see-through colour the theme pairs no text with.
+   * see-through colour the theme pairs no text with. One for each state, as a hovered Background
+   * takes the place of the one at rest.
    */
-  readonly under: string;
+  readonly under: { readonly rest: string; readonly hovered: string };
   readonly rest: TextOn;
   /** With the pointer on the item, and so on what's round it too. */
   readonly hovered: TextOn;
@@ -65,7 +68,7 @@ export const onEveryDevice = (around: TextAround): TextsAround => ({
 export const givenText = (rest: TextOn, hovered = rest): TextAround => ({
   colour: rest.text === "base-content" ? "page" : "set",
   chosen: false,
-  under: rest.text,
+  under: { rest: rest.text, hovered: hovered.text },
   rest,
   hovered,
 });
@@ -73,6 +76,22 @@ export const givenText = (rest: TextOn, hovered = rest): TextAround => ({
 /** The page's own text, on the page. */
 const ON_PAGE = givenText({ text: "base-content", on: "base-100", by: "frame" });
 export const PAGE_TEXT: TextsAround = onEveryDevice(ON_PAGE);
+
+/**
+ * What's round an element whose text has a colour of its own, a Button's label (#3017): what it's on
+ * decides on a Background of its own, though a Text colour chosen round it doesn't reach it.
+ */
+export const forOwnText = (around: TextsAround): TextsAround =>
+  eachDevice((device) => {
+    const { chosen, under, rest, hovered } = around[device];
+    if (!chosen) return around[device];
+    return {
+      ...around[device],
+      chosen: false,
+      rest: { ...rest, text: under.rest },
+      hovered: { ...hovered, text: under.hovered },
+    };
+  });
 
 /** What's behind a section in the page's own colours: the page. */
 const PAGE_GROUND: Ground = { on: "base-100" };
@@ -115,47 +134,40 @@ const PAIRED: Readonly<Partial<Record<ColorRole, ColorRole>>> = {
 };
 
 /**
- * The least opacity, in percent, at which a Background decides its text's colour. Below it, what
- * shows through decides more: Brand at 50% on the page is a pale tint, on which the page's text
- * reads and Brand's doesn't. Measured on every curated theme (#2974).
- */
-const FOLLOWED_FROM = 70;
-
-/**
  * What a colour asks of the text on it: the role the theme pairs with it; the name of the one its
  * CSS works out; `seeThrough`, for a colour with no pair that isn't solid; or `faint`, too
  * see-through to decide.
  */
-export type Asks =
-  | { readonly role: ColorRole }
-  | { readonly name: string }
-  | "seeThrough"
-  | "faint";
+type Asks = { readonly role: ColorRole } | { readonly name: string } | "seeThrough" | "faint";
 
-/** Whether `colour` is too see-through to decide its text's colour. */
-export const isFaint = (colour: ColorRef) => (colour.opacity ?? 100) < FOLLOWED_FROM;
+/** What `ground`, a solid one, asks of the text on it. */
+const nameOr = (ground: Ground): Asks => {
+  const name = textOnName(ground);
+  return name === undefined ? "seeThrough" : { name };
+};
 
 /** What colour ref `ref` asks of the text on it, or `undefined` for no colour. */
-export function askedBy(ref: string | undefined): Asks | undefined {
+function askedBy(ref: string | undefined): Asks | undefined {
   const colour = ref === undefined ? undefined : parseColorRef(ref);
   if (colour === undefined) return undefined;
   if (isFaint(colour)) return "faint";
   const paired =
     "role" in colour.base && colour.shade === undefined ? PAIRED[colour.base.role] : undefined;
   if (paired !== undefined) return { role: paired };
-  return colour.opacity === undefined ? { name: textOnName([colour]) } : "seeThrough";
+  return colour.opacity === undefined ? nameOr({ on: ref ?? "" }) : "seeThrough";
 }
 
 export type Values = Readonly<Record<string, unknown>>;
 
 /** What an item's Background on `device`, or its gradient, drawn over it, asks of its text. */
-export function askedAtRest(values: Values, device: Breakpoint): Asks | undefined {
+function askedAtRest(values: Values, device: Breakpoint): Asks | undefined {
   const ends = gradientEndsOn(values, device);
   const colours = ends?.flatMap((end) => parseColorRef(end) ?? []) ?? [];
   // One see-through end shows the Background under it, which then decides as it would alone.
   if (colours.length > 0 && !colours.some(isFaint)) {
     const solid = colours.every(({ opacity }) => opacity === undefined);
-    return solid ? { name: textOnName(colours) } : "seeThrough";
+    const [on, to] = ends ?? [];
+    return solid && on !== undefined && to !== undefined ? nameOr({ on, to }) : "seeThrough";
   }
   return askedBy(backgroundColourOn(values, device));
 }
@@ -180,11 +192,19 @@ function groundAtRest(
 const groundUnder = ({ text: _text, by: _by, ...ground }: TextOn): Ground => ground;
 
 /** What an item draws its text in on one device, and what's in it finds around it. */
-type Drawn = {
-  /** Its text's class at rest, "" for none. */
+export type Drawn = {
+  /**
+   * Its text's class at rest, "" for none; with the one it has while what's round it is hovered, where
+   * that changes what's seen through its Background (`ROUND_HOVERED_VARIANT`).
+   */
   readonly rest: string;
   /** Its text's class when hovered, "" for none. */
   readonly hovered: string;
+  /**
+   * Whether a Background of its own gives the text a colour the page's isn't, at rest and hovered:
+   * the links in it take it too, as Brand can't be read for sure there.
+   */
+  readonly links: { readonly rest: boolean; readonly hovered: boolean };
   /** The text in it. */
   readonly inside: TextAround;
 };
@@ -192,18 +212,46 @@ type Drawn = {
 /** A colour of text, and which kind it is. */
 type Ink = { readonly text: string; readonly colour: TextColour };
 
-/**
- * The text on a colour that asks `asks`, where the text round it is `colour`; `undefined` where it
- * keeps that one. On a see-through colour with no pair, it goes back from a Background's.
- */
-export function inkOf(asks: Asks | undefined, colour: TextColour, under: string): Ink | undefined {
-  if (asks === undefined || asks === "faint") return undefined;
+/** The text on a ground, which is `ground` as its name has it. */
+type Inked = Ink & { readonly ground: Ground };
+
+/** What's behind an item's own Background: the text it has there, and the ground, if known. */
+type Backdrop = Ink & { readonly under: string };
+
+/** The text on a colour that asks `asks`, over `behind`, as it is without {@link readable}. */
+function inkOf(asks: Asks, { text, colour, under }: Backdrop): Ink {
+  const kindOf = (role: string): TextColour => (role === "base-content" ? "page" : "background");
+  if (asks === "faint") return { text, colour };
+  // It goes back from a Background's: that one is chosen for a colour that's covered.
   if (asks === "seeThrough") {
-    if (colour !== "background") return undefined;
-    return { text: under, colour: under === "base-content" ? "page" : "set" };
+    return colour === "background"
+      ? { text: under, colour: under === "base-content" ? "page" : "set" }
+      : { text, colour };
   }
-  if ("name" in asks) return { text: asks.name, colour: "background" };
-  return { text: asks.role, colour: asks.role === "base-content" ? "page" : "background" };
+  return "name" in asks
+    ? { text: asks.name, colour: "background" }
+    : { text: asks.role, colour: kindOf(asks.role) };
+}
+
+/**
+ * `ink` on `ground` (#3017): where that's see-through and all that's seen of it is known, the name
+ * of the colour the theme works out there, which is `ink` wherever that can be read. The page's own
+ * text on its own surfaces always can.
+ */
+function readable(ink: Ink, ground: Ground): Inked {
+  const kept = { ...ink, ground };
+  const colours = [ground.on, ...(ground.to === undefined ? [] : [ground.to])];
+  const solid = colours.every((colour) => parseColorRef(colour)?.opacity === undefined);
+  if (solid || (ink.text === "base-content" && isSurface(ground))) return kept;
+  return named(ink.text, ground) ?? kept;
+}
+
+/** `text` as the colour the theme works out on `ground`; `undefined` where that can't be known. */
+function named(text: string, ground: Ground): Inked | undefined {
+  // A name is the text of what's behind it, which the theme works out in the same way.
+  const over = parseColorRef(text) === undefined ? ground : { ...ground, from: text };
+  const name = textOnName(over);
+  return name === undefined ? undefined : { text: name, colour: "background", ground: over };
 }
 
 /** Whether `asks` is a role: the text's colour is the theme's, or the page's again inside it. */
@@ -213,6 +261,15 @@ const isPaired = (asks: Asks | undefined) => typeof asks === "object" && "role" 
 const textClass = (text: string) =>
   text.startsWith("on-") ? `text-(${textOnVariable(text)})` : `text-${text}`;
 
+/**
+ * The {@link textOnName} in `className`, a class the app draws a text's colour with, and what's before
+ * it there (`hover:`, `md:`); `undefined` for any other class.
+ */
+export function textNameIn(className: string) {
+  const [, before = "", name] = /^(.*)text-\(--wf-(on-[\w-]+)\)!$/.exec(className) ?? [];
+  return name === undefined ? undefined : { before, name };
+}
+
 /** The one of two colours that is further from the page's: a box in it has to allow for either. */
 const further = (one: TextColour, other: TextColour): TextColour =>
   one === "background" || other === "background"
@@ -221,10 +278,15 @@ const further = (one: TextColour, other: TextColour): TextColour =>
       ? "set"
       : "page";
 
+const NO_LINKS = { rest: false, hovered: false } as const;
+
+/** Whether two grounds are the same, to the last colour that shows through. */
+const isSame = (one: Ground, other: Ground) => sameJson(one, other);
+
 /**
- * What an item with `values` draws its text in on `device`, with `around` it. `behind` is what its
- * own Background shows where it's see-through, when that isn't what `around` says it's on: a
- * section's covers its frame's colour.
+ * What an item with `values` draws its text in on `device`, with `around` it. `behind` is what a
+ * section's own Background shows where it's see-through: that covers its frame's colour, so the text
+ * on it starts from the page's, not from the one the frame gives.
  */
 export function drawnOn(
   values: Values,
@@ -232,50 +294,121 @@ export function drawnOn(
   device: Breakpoint,
   behind?: Ground["behind"],
 ): Drawn {
-  const asked = askedAtRest(values, device);
-  const rest = inkOf(asked, around.colour, around.under);
-  const atRest = rest?.colour ?? around.colour;
-  const hoverOn = hoverColourOn(values, device);
-  const hoverAsks = askedBy(hoverOn);
-  const under = isPaired(asked) ? "base-content" : around.under;
-  const hovered = inkOf(hoverAsks, atRest, under);
-  // Hovered, a faint colour shows what's behind the item, not its own Background: the text goes
-  // back to the colour around it.
-  const back = hoverAsks === "faint" && rest !== undefined;
-  const whenHovered = hovered?.colour ?? (back ? around.colour : atRest);
   const own = textColourOn(values, device);
-  const chosen = around.chosen || own !== undefined;
-  /** What's in it finds: its own colours, else what's round it in the same state. */
-  const told = (round: TextOn, ink: Ink | undefined, ground: Ground | undefined): TextOn => {
-    const text = own ?? (around.chosen ? round.text : (ink?.text ?? round.text));
-    return ground === undefined ? { ...round, text } : { text, ...ground, by: "background" };
-  };
-  const atRestOver = (round: Ground) => groundAtRest(values, device, behind ?? round, round);
+  const hoverOn = hoverColourOn(values, device);
+  const covers = backgroundColourOn(values, device) !== undefined;
+  // Most items have no colour of their own.
+  if (
+    own === undefined &&
+    hoverOn === undefined &&
+    !covers &&
+    gradientEndsOn(values, device) === undefined
+  ) {
+    return { rest: "", hovered: "", links: NO_LINKS, inside: around };
+  }
+  const section = behind !== undefined;
   const [restRound, hoveredRound] = [groundUnder(around.rest), groundUnder(around.hovered)];
-  return {
-    rest: chosen || rest === undefined ? "" : `${textClass(rest.text)}!`,
-    hovered: chosen
+  const backdrop = (covered: boolean, text: string, under: string): Backdrop =>
+    covered
+      ? { text: "base-content", colour: "page", under: "base-content" }
+      : { text, colour: around.colour, under };
+  const atRestOver = (round: Ground) => groundAtRest(values, device, behind ?? round, round);
+
+  const asked = askedAtRest(values, device);
+  // A gradient alone is over the frame's colour, whose text it keeps.
+  const restOver = backdrop(section && covers, around.rest.text, around.under.rest);
+  const rest = inked(asked, atRestOver(restRound), restOver);
+  // What's round it may be hovered where the item isn't, which changes what shows through it.
+  const steady = section || isSame(restRound, hoveredRound);
+  const roundHovered = steady
+    ? rest
+    : inked(
+        asked,
+        atRestOver(hoveredRound),
+        backdrop(false, around.hovered.text, around.under.hovered),
+      );
+
+  const hoverAsks = askedBy(hoverOn);
+  // Hovered, its colour takes the place of the Background and the gradient.
+  const hoverGround =
+    hoverOn === undefined ? undefined : groundOf([hoverOn], behind ?? hoveredRound);
+  const hovered = inked(
+    hoverAsks,
+    hoverGround,
+    backdrop(section, around.hovered.text, around.under.hovered),
+  );
+
+  const chosen = around.chosen || own !== undefined;
+  // It has the text around it anyway, where that's the one for it in both states.
+  const isAround =
+    !isGiven(asked) &&
+    rest?.text === around.rest.text &&
+    roundHovered?.text === (steady ? around.rest : around.hovered).text;
+  const restClass = rest === undefined || isAround ? "" : `${textClass(rest.text)}!`;
+  const roundClass =
+    restClass === "" || roundHovered === undefined || roundHovered.text === rest?.text
       ? ""
-      : hovered !== undefined
-        ? `hover:${textClass(hovered.text)}!`
-        : back
-          ? "hover:text-inherit!"
-          : "",
+      : ` ${ROUND_HOVERED_VARIANT}:${textClass(roundHovered.text)}!`;
+  /** The text's class when hovered; with none of its own it goes back to the one around it. */
+  const hoverClass = () => {
+    if (hovered === undefined) return "";
+    if (isGiven(hoverAsks)) return `hover:${textClass(hovered.text)}!`;
+    const has = restClass === "" ? around.hovered.text : roundHovered?.text;
+    if (hovered.text === has) return "";
+    return !section && hovered.text === around.hovered.text
+      ? "hover:text-inherit!"
+      : `hover:${textClass(hovered.text)}!`;
+  };
+  const atRest = rest?.colour ?? around.colour;
+  /** Its text with the pointer on it, and so on what's round it. */
+  const pointedAt = hovered ?? roundHovered;
+  const whenHovered = pointedAt?.colour ?? atRest;
+  /** What's in it finds: its own colours, else what's round it in the same state. */
+  const told = (round: TextOn, ink: Inked | undefined): TextOn => {
+    const text = own ?? (around.chosen ? round.text : (ink?.text ?? round.text));
+    return ink === undefined ? { ...round, text } : { text, ...ink.ground, by: "background" };
+  };
+  return {
+    rest: chosen ? "" : `${restClass}${roundClass}`,
+    hovered: chosen ? "" : hoverClass(),
+    links: {
+      rest: isBand(asked, rest),
+      hovered: isBand(hoverAsks, hovered),
+    },
     inside: {
       colour: further(atRest, whenHovered),
       chosen,
-      under: isPaired(hoverAsks) ? "base-content" : under,
-      rest: told(around.rest, rest, atRestOver(restRound)),
-      hovered: told(
-        around.hovered,
-        hovered ?? (back ? undefined : rest),
-        // It takes the place of the Background and the gradient.
-        hoverOn === undefined
-          ? atRestOver(hoveredRound)
-          : groundOf([hoverOn], behind ?? hoveredRound),
-      ),
+      under: {
+        rest: isPaired(asked) ? "base-content" : around.under.rest,
+        hovered: isPaired(hoverAsks ?? asked) ? "base-content" : around.under.hovered,
+      },
+      rest: told(around.rest, rest),
+      hovered: told(around.hovered, pointedAt),
     },
   };
+}
+
+/** Whether what a colour asks for is a text of its own, and not the one it has already. */
+const isGiven = (asks: Asks | undefined) => typeof asks === "object";
+
+/**
+ * Whether `ink`, on a colour that asks `asks`, goes with that colour and isn't the page's text: not on
+ * a page surface, nor on one too faint to decide.
+ */
+const isBand = (asks: Asks | undefined, ink: Ink | undefined) =>
+  asks === "seeThrough"
+    ? ink?.colour === "background"
+    : typeof asks === "object" && !("role" in asks && asks.role === "base-content");
+
+/** The text on `ground`, which asks `asks`, over `backdrop`; `undefined` for no Background. */
+function inked(
+  asks: Asks | undefined,
+  ground: Ground | undefined,
+  backdrop: Backdrop,
+): Inked | undefined {
+  if (ground === undefined) return undefined;
+  // A faint gradient alone asks for nothing, as a faint Background does.
+  return readable(inkOf(asks ?? "faint", backdrop), ground);
 }
 
 /**
@@ -285,6 +418,16 @@ export function drawnOn(
 export function textInside(values: Values, around: TextsAround): TextsAround {
   return eachDevice((device) => drawnOn(values, around[device], device).inside);
 }
+
+/**
+ * Whether an item with `values` leaves its text to what's round it at rest: with no Background, or one
+ * too faint to decide. A faint gradient over a stronger Background doesn't.
+ */
+export const takesTextAround = (values: Values): boolean =>
+  DEVICES.every((device) => {
+    const asked = askedAtRest(values, device);
+    return asked === undefined || asked === "faint";
+  });
 
 /** What `on` gives for each device. */
 export const eachDevice = (on: (device: Breakpoint) => TextAround): TextsAround => ({
@@ -322,13 +465,17 @@ type SectionPlace = {
  * layout for a picture without one (a Hero's), over the section's own Background. A layout's dark
  * band keeps its text's colour over a picture, whatever the overlay's.
  */
-export function textInSection(
+export const textInSection = (...section: Parameters<typeof drawnInSection>): TextAround =>
+  drawnInSection(...section).inside;
+
+/** {@link textInSection}, with the classes that draw it: "" for a text its frame gives it. */
+export function drawnInSection(
   component: Drawing,
   values: Values,
   frame: SectionFrame,
   device: Breakpoint,
   { atEdge = false, even = false }: SectionPlace = {},
-): TextAround {
+): Drawn {
   const picture = drawsPictureBehind(component, values);
   const inset = picture && !picturePastEdges(component, values);
   const covered = coversBackground(component, values) && !(atEdge && inset);
@@ -336,24 +483,40 @@ export function textInSection(
   const text = frame.text ?? (covered && picture && neutral ? "neutral-content" : "base-content");
   const behind = behindSection(values);
   const own = frame.ground ?? "base-100";
-  const striped = even && own === "base-100" && values.colors !== "inverse";
-  const framed: Ground = { on: own, ...(striped ? { surface: "stripe" } : {}) };
+  const maybeStriped = own === "base-100" && values.colors !== "inverse";
+  const framed: Ground = {
+    on: own,
+    ...(maybeStriped ? { surface: even ? "stripe" : "section" } : {}),
+  };
   if (!covered) {
-    return drawnOn(values, givenText({ text, ...framed, by: "frame" }), device, behind).inside;
+    return drawnOn(values, givenText({ text, ...framed, by: "frame" }), device, behind);
   }
   const under = picture ? "picture" : (groundAtRest(values, device, behind, framed) ?? framed);
   const hover = picture ? undefined : hoverColourOn(values, device);
-  const over = (ground: Ground | "picture"): TextOn => ({
-    text,
-    ...overlaid(values, ground),
-    by: "picture",
-  });
-  const given = givenText(
+  // With no picture, all that's under the overlay is known, so the theme can see to the text (#3017).
+  const over = (ground: Ground | "picture"): TextOn => {
+    const seen = overlaid(values, ground);
+    // The page's text on its own surfaces, or the overlay's on its own colour, can be read.
+    const isOwn = text === "base-content" ? isSurface(seen) : seen.on === "neutral" && !seen.to;
+    const read = isOwn ? undefined : named(text, seen);
+    return { ...(read?.ground ?? seen), text: read?.text ?? text, by: "picture" };
+  };
+  const [rest, hovered] = [
     over(under),
     over(hover === undefined ? under : groundOf([hover], behind)),
-  );
+  ];
+  const given: TextAround = {
+    ...givenText(rest, hovered),
+    under: { rest: text, hovered: text },
+  };
   // Its Background is under the overlay, so only a Text colour is left to take in.
-  return drawnOn({ ...values, ...NO_BACKGROUND }, given, device).inside;
+  const drawn = drawnOn({ ...values, ...NO_BACKGROUND }, given, device);
+  if (drawn.inside.chosen || (rest.text === text && hovered.text === text)) return drawn;
+  return {
+    ...drawn,
+    rest: `${textClass(rest.text)}!`,
+    hovered: hovered.text === rest.text ? "" : `hover:${textClass(hovered.text)}!`,
+  };
 }
 
 /** Whether a section with `values` has a Background, a gradient or a hovered colour on any device. */
@@ -374,8 +537,13 @@ const NO_BACKGROUND = {
 /** The ground the overlay of a section with `values` makes over `under`. */
 function overlaid(values: Values, under: Ground | "picture"): Ground {
   const { opacity, color } = overlayOf(values);
-  if (opacity === "0" && under !== "picture") return under;
-  return { on: `${color === "neutral" ? "neutral" : "base-100"}/${opacity}`, behind: under };
+  const own = color === "neutral" ? "neutral" : "base-100";
+  if (under !== "picture") {
+    // On its own colour, such as a Hero's frame has in this layout, it can't be told from it.
+    const isOwn = under.on === own && under.to === undefined && !under.surface;
+    if (opacity === "0" || isOwn) return under;
+  }
+  return { on: `${own}/${opacity}`, behind: under };
 }
 
 /**
@@ -394,10 +562,21 @@ export function isSurface({ on, to = on, behind }: Ground): boolean {
 }
 
 /** What {@link textDownTo} reads of the site's components, as data, and of its page. */
-type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {
+export type PlaceFacts = Omit<SurfaceFacts, "componentOf"> & {
   readonly componentOf: (type: string) => PlacedKind | undefined;
   /** Whether the first of the nodes is an even section of its page, which the theme may stripe. */
   readonly even?: boolean | undefined;
+  /**
+   * Where to keep what's in each node that holds others, for one check of a site: it's asked again for
+   * each text in it, on a computer. By `even` too, as a shared section can be in more than one place.
+   */
+  readonly known?: Record<"even" | "odd", WeakMap<NodeDoc, Known>> | undefined;
+};
+
+/** What {@link drawnDownTo} has come to at a node. */
+type Known = Pick<TextThere, "palette"> & {
+  readonly drawn: Drawn;
+  readonly around: TextAround;
 };
 
 type PlacedKind = NonNullable<ReturnType<SurfaceFacts["componentOf"]>> &
@@ -418,12 +597,34 @@ export function textDownTo(
   facts: PlaceFacts,
   device: Breakpoint = "desktop",
 ): TextThere {
-  let around: TextAround = ON_PAGE;
-  let palette: TextThere["palette"] = "colors";
+  const { inside, palette } = drawnDownTo(nodes, facts, device);
+  return { ...inside, palette };
+}
+
+/** {@link textDownTo}, with what the last of `nodes` draws its text with (`itemClassGroups`). */
+export function drawnDownTo(
+  nodes: readonly NodeDoc[],
+  facts: PlaceFacts,
+  device: Breakpoint,
+): Drawn & Pick<TextThere, "palette"> {
+  const known =
+    device === "desktop" ? facts.known?.[facts.even === true ? "even" : "odd"] : undefined;
+  const from =
+    known === undefined
+      ? -1
+      : nodes.findLastIndex((node, at) => at < nodes.length - 1 && known.has(node));
+  const start = nodes[from] && known?.get(nodes[from]);
+  let drawn = start?.drawn ?? drawnOn({}, ON_PAGE, device);
+  let around: TextAround = start?.around ?? ON_PAGE;
+  let palette: TextThere["palette"] = start?.palette ?? "colors";
   const [section] = nodes;
   const even = facts.even === true && section !== undefined;
   const striped = even && facts.valuesOf(section).colors !== "inverse";
   for (const [at, node] of nodes.entries()) {
+    if (at <= from) continue;
+    // What the one before it, which holds it, has come to.
+    const holder = nodes[at - 1];
+    if (holder !== undefined && at - 1 > from) known?.set(holder, { drawn, around, palette });
     const component = facts.componentOf(node.type);
     const values = { ...component?.defaults, ...facts.valuesOf(node) };
     const parent = nodes[at - 1];
@@ -432,7 +633,8 @@ export function textDownTo(
       palette = values.colors === "inverse" ? "inverse" : "colors";
       const ground = typeof own === "object" && "ground" in own ? own.ground : undefined;
       const frame = { ground, text: textOf(ground) };
-      around = textInSection(component ?? {}, values, frame, device, { even: even && at === 0 });
+      drawn = drawnInSection(component ?? {}, values, frame, device, { even: even && at === 0 });
+      around = drawn.inside;
       continue;
     }
     // Its frame and its Appearance aren't drawn in a Footer column (5.39).
@@ -445,10 +647,11 @@ export function textDownTo(
       const on: TextOn = { text, on: own.ground, by: "background" };
       around = { ...givenText(on), colour: text === "base-content" ? "page" : "background" };
     }
-    around = drawnOn(values, around, device).inside;
+    drawn = drawnOn(values, around, device);
+    around = drawn.inside;
     if (typeof own === "object" && "box" in own) around = inBox(around, own.box, striped);
   }
-  return { ...around, palette };
+  return { ...drawn, inside: around, palette };
 }
 
 /** The text's colour the theme pairs with `ground`, where that isn't the page's own. */

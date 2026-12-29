@@ -3,6 +3,7 @@ export {
   AA_LARGE,
   AA_TEXT,
   contrastRatio,
+  drawnColor,
   hexOf,
   hexToOklch,
   inverseColors,
@@ -69,7 +70,7 @@ export type { BrandProposal, ImageColour } from "./image-palette.js";
 export { brandedTheme, brandFromImage, imageColours } from "./image-palette.js";
 export { THEME_PRESETS, themePreset } from "./presets.js";
 export { looksAsBuiltIn, sameLook, switchedTheme } from "./switched-theme.js";
-export { resolveTextColour } from "./text-on-ground.js";
+export { resolveTextColour, textItHas, textOnGround } from "./text-on-ground.js";
 export type { ThemeContrast } from "./theme-contrast.js";
 export { MOST_CONTRAST_PAIRS, themeContrast, themeContrastSchema } from "./theme-contrast.js";
 export {

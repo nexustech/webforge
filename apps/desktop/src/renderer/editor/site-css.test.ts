@@ -1,3 +1,4 @@
+import { CANVAS_EVEN_SECTIONS } from "@webforge/engine/puck-dom";
 import type {
   CollectionId,
   MediaId,
@@ -609,6 +610,21 @@ describe("connectSiteCss", () => {
     const shown = vi.mocked(engine.setThemePreviewCss).mock.lastCall?.[0] ?? "";
     expect(shown).toContain("--wf-on-primary-300: oklch(");
     expect(shown).toContain("--wf-on-primary--accent: oklch(");
+  });
+
+  it("has the text's colour on the canvas's stripes too as a colour is dragged (#3017)", async () => {
+    const { session, engine, compile, reply, edit } = setup();
+    edit("Changed background", (draft) => {
+      draft.theme.sections = { rhythm: "alternating" };
+      draft.code.css = ".x { color: var(--wf-on-primary-o40--from--base-content--over--section); }";
+    });
+    vi.advanceTimersByTime(SITE_CSS_DEBOUNCE_MS);
+    await reply(compile.mock.calls.length - 1);
+    const frames = stubFrames();
+    previewTheme(session, session.history.document.getState().theme);
+    frames.run();
+    const shown = vi.mocked(engine.setThemePreviewCss).mock.lastCall?.[0] ?? "";
+    expect(shown).toContain(CANVAS_EVEN_SECTIONS);
   });
 
   it("keeps a chosen colour's preview until the CSS compiled with it is shown (5.30)", async () => {

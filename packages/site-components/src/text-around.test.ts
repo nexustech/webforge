@@ -46,8 +46,9 @@ describe("textDownTo", () => {
     expect(down([section({ lookBackground: "own-sky" }), text()]).rest.text).toBe("on-own-sky");
     // All that shows through a faint one.
     expect(down([section(BRAND), text({ lookBackground: "accent/20" })]).rest).toEqual({
-      text: "primary-content",
+      text: "on-accent-o20--from--primary-content--over--primary",
       on: "accent/20",
+      from: "primary-content",
       behind: { on: "primary" },
       by: "background",
     });
@@ -82,18 +83,39 @@ describe("textDownTo", () => {
       down([
         node("Hero", { variant: "background", overlay: "60", overlayColor: "neutral", ...props }),
       ]).rest;
-    expect(hero({})).toEqual({
-      text: "neutral-content",
+    // Neutral over Neutral is Neutral.
+    expect(hero({})).toEqual({ text: "neutral-content", on: "neutral", by: "picture" });
+    // All that's seen is known, so the theme sees to the text (#3017).
+    expect(hero(BRAND)).toEqual({
+      text: "on-neutral-o60--from--neutral-content--over--primary",
       on: "neutral/60",
-      behind: { on: "neutral" },
+      from: "neutral-content",
+      behind: { on: "primary" },
       by: "picture",
     });
-    expect(hero(BRAND)).toMatchObject({ on: "neutral/60", behind: { on: "primary" } });
-    expect(hero({ ...BRAND, overlay: "0" })).toMatchObject({ on: "primary" });
+    expect(hero({ ...BRAND, overlay: "0" })).toMatchObject({
+      text: "on-primary--from--neutral-content",
+      on: "primary",
+    });
+    expect(hero({ overlayColor: "base" })).toMatchObject({ text: "base-content" });
+    // Over a gradient that only starts in its colour, it shows.
+    const from = (lookGradientFrom: string, lookGradientTo: string, props: Props = {}) =>
+      hero({ lookGradientDirection: "toRight", lookGradientFrom, lookGradientTo, ...props });
+    expect(from("neutral", "base-100")).toMatchObject({
+      text: "on-neutral-o60--from--neutral-content--over--neutral--base-100",
+      behind: { on: "neutral", to: "base-100" },
+    });
+    expect(from("base-100", "neutral", { overlay: "80", overlayColor: "base" })).toMatchObject({
+      text: "on-base-100-o80--from--base-content--over--base-100--neutral",
+      behind: { on: "base-100", to: "neutral" },
+    });
+    // A chosen Text colour wins, and so does the overlay's text once there's a picture.
+    expect(hero({ ...BRAND, lookColor: "accent" }).text).toBe("accent");
+    expect(hero({ ...BRAND, image: { mediaId: "shop" } }).text).toBe("neutral-content");
     // Hovered, its Background is that one, still under the overlay.
     const hovered = down([node("Hero", { variant: "background", lookHoverColor: "accent" })]);
     expect(hovered.hovered.behind).toEqual({ on: "accent" });
-    expect(hovered.rest.behind).toEqual({ on: "neutral" });
+    expect(hovered.rest.on).toBe("neutral");
     expect(hero({ ...BRAND, image: { mediaId: "shop" } })).toMatchObject({ behind: "picture" });
   });
 
@@ -140,6 +162,58 @@ describe("textDownTo", () => {
   it("leaves out the frame and Appearance of a section in a Footer column, which draws neither", () => {
     const inColumn = down([node("Footer"), node("FooterColumn"), node("Newsletter", BRAND)]);
     expect(inColumn.rest).toEqual({ ...PAGE, on: "base-200" });
+  });
+});
+
+describe("textDownTo, remembering what's in each node for one check (#3017)", () => {
+  const SEE_THROUGH = { lookBackground: "[#eeeeee]/60" };
+  const faint = section({ lookBackground: "primary/20" });
+  const columns = node("Columns", SEE_THROUGH);
+  const plain = section();
+  const perDevice = section({
+    lookBackground: { $responsive: { mobile: "primary", desktop: "primary/20" } },
+  });
+  const asked = [
+    [plain, text(SEE_THROUGH)],
+    [perDevice, text(SEE_THROUGH)],
+    [faint, text()],
+    [faint, text(SEE_THROUGH)],
+    [faint, columns, text(SEE_THROUGH)],
+    [faint, columns, text()],
+    [faint, columns],
+    [faint],
+  ];
+  const facts = {
+    componentOf: (type: string) => CATALOGUE[type],
+    valuesOf: ({ props }: NodeDoc) => props,
+  };
+
+  it("answers as it does without, in a striped place and one that isn't, on each device", () => {
+    const known = { even: new WeakMap(), odd: new WeakMap() };
+    for (const even of [false, true, false]) {
+      for (const nodes of asked) {
+        for (const device of ["desktop", "mobile"] as const) {
+          expect(textDownTo(nodes, { ...facts, even, known }, device)).toEqual(
+            textDownTo(nodes, { ...facts, even }, device),
+          );
+        }
+      }
+    }
+  });
+
+  it("asks each node that holds others for its values once", () => {
+    const known = { even: new WeakMap(), odd: new WeakMap() };
+    const read: string[] = [];
+    const valuesOf = (each: NodeDoc) => {
+      read.push(each.type);
+      return each.props;
+    };
+    for (let at = 0; at < 5; at++) {
+      textDownTo([faint, columns, text()], { ...facts, valuesOf, known });
+    }
+    const count = (type: string) => read.filter((each) => each === type).length;
+    expect(count("Text")).toBeGreaterThanOrEqual(5);
+    expect([count("Section"), count("Columns")].every((times) => times < 5)).toBe(true);
   });
 });
 

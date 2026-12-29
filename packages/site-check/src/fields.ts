@@ -31,12 +31,16 @@ type PlacedItem = ItemPlace & {
   readonly kind: string | undefined;
 };
 
-/** A field's value on an element the export writes, and where it is. */
-export type PlacedValue = {
+/** An element the export writes, and where it is. */
+export type PlacedElement = {
   readonly on: ElementPlace;
   readonly node: NodeDoc;
   /** The elements holding it, outermost first: what it's drawn on (#670). Only during the visit. */
   readonly ancestors: readonly NodeDoc[];
+};
+
+/** A field's value on one. */
+export type PlacedValue = PlacedElement & {
   /** The field's name; `items.2.text` for a list item's field. */
   readonly field: string;
   /** For a value in a list's item: the item. */
@@ -197,12 +201,14 @@ export function notDrawnIn({ site, catalogue }: CheckInput): NotDrawn {
  * catalogue describes them, list items' fields included. A field the element doesn't set itself
  * reads its kind's look in the theme, as the export draws it (#670). Hidden elements, and shared
  * sections no page holds, are left out: the export leaves them out too. Only the fields of those
- * kinds are read, as each type's plan has them (#628).
+ * kinds are read, as each type's plan has them (#628). `element` is called with each element before
+ * its values, for a rule that asks something of the whole element in the same walk (#2980).
  */
 export function eachFieldValue(
   { site, catalogue }: CheckInput,
   kinds: readonly Wanted[],
   visit: (placed: PlacedValue) => void,
+  element?: (placed: PlacedElement) => void,
 ): void {
   const wanted = new Set<string>(kinds);
   const kindsKey = [...wanted].sort().join(",");
@@ -212,6 +218,7 @@ export function eachFieldValue(
     site,
     (node, on, ancestors) => {
       if (!exported(on)) return;
+      element?.({ on, node, ancestors });
       const plan = planFor(catalogue, wanted, kindsKey, node.type);
       if (plan.length === 0) return;
       const component = catalogue[node.type];

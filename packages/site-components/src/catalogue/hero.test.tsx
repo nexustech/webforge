@@ -345,7 +345,7 @@ describe("a Hero's email sign-up (#1637)", () => {
     for (const imageFit of ["edge", "inset"]) {
       for (const overlayColor of ["base", "neutral"]) {
         const over = { variant: "background", imageFit, overlayColor };
-        expect(mark(over), `${imageFit} ${overlayColor}`).toBe("");
+        expect(mark(over), `${imageFit} ${overlayColor}`).toBe("print:text-error");
       }
     }
     expect(mark({ variant: "minimal" })).toBe("text-error");

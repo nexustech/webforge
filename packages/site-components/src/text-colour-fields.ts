@@ -7,8 +7,7 @@ import { type Hiding, hiddenFieldsOf, onEachDevice } from "./hidden-fields.js";
  * title; its subtitle; the ground under it, for a background (`lookHoverColor` is one too) or a
  * gradient's ends; or its border. A test walks the library and fails on a colour field missing
  * here, so a new one has to choose. A site's own components can't have a colour field.
- *
- * Text on a hovered background isn't measured.
+ * Text on a ground is measured by `textsByColour`, at rest and hovered (#2980).
  */
 export const COLOUR_FIELDS = {
   color: "own",

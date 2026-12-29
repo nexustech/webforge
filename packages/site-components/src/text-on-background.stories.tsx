@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { NodeDoc } from "@webforge/model";
 import { siteLibrary } from "./catalogue/index.js";
+import { seeThroughBands, seeThroughSections } from "./stories/see-through.js";
 import { SiteNodes } from "./stories/site-nodes.js";
 
 // Text on a Background someone chose (#2974): in the colour the theme pairs with it, or one that
@@ -188,3 +189,15 @@ export const ChosenTextColour: Story = {
     ],
   },
 };
+
+/**
+ * Text, marks and buttons on see-through Backgrounds (#3017), in a colour that reads on what's seen
+ * there: a section's, over the page.
+ */
+export const SeeThrough: Story = { args: { nodes: seeThroughSections(node, "page") } };
+
+/** The same in Reversed sections, where the page shows through in its own colours. */
+export const SeeThroughReversed: Story = { args: { nodes: seeThroughSections(node, "inverse") } };
+
+/** A banner, an Announcement bar and a Hero with no picture, and an element's over its section's. */
+export const SeeThroughBands: Story = { args: { nodes: seeThroughBands(node) } };
