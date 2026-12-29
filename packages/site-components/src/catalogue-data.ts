@@ -220,7 +220,9 @@ export const catalogueComponentSchema = z.strictObject({
   ratings: z.array(z.string()).optional(),
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   expires: z.strictObject({ lastDayField: z.string() }).optional(),
-  /** It lists prices: a restaurant's menu, which its structured data links to (#1995). */
+  /** It lists dishes: a food business's menu, which its structured data links to (#3044). */
+  listsDishes: z.literal(true).optional(),
+  /** It lists prices: a restaurant's menu to its structured data, with no dishes listed (#1995). */
   listsPrices: z.literal(true).optional(),
   /** It's made to open a page (a Hero), so its settings lead to the Header's Background (HH-1). */
   opensPage: z.literal(true).optional(),

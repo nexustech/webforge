@@ -44,6 +44,8 @@ const STARTER_ITEMS = [
 const menu = defineSection({
   label: t("section.menu"),
   icon: "utensils",
+  // A food business's menu, which its structured data links to (#3044).
+  listsDishes: true,
   // Not "menu": the Header's menu on a phone is already `site-menu`.
   name: "food-menu",
   category: t("category.pricing"),

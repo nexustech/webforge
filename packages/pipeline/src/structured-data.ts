@@ -156,8 +156,8 @@ function businessKindOf(site: SiteSnapshot): string | undefined {
 /**
  * The first page search engines may show that has a section, not hidden, whose kind `declares`
  * says so, by what it declares in `library` (#1995): the contact page by its opening hours
- * (*Opening hours and contact*), whatever it is called ("Visit us", "Contact"), and a restaurant's
- * menu by its price list.
+ * (*Opening hours and contact*), whatever it is called ("Visit us", "Contact"), and a food
+ * business's menu by its dishes.
  */
 function firstPageWith(
   site: SiteSnapshot,
@@ -171,8 +171,26 @@ function firstPageWith(
   return site.pages.find((page) => searchable(page) && page.doc.content.some(counts));
 }
 
-/** A kind that lists prices: a restaurant's menu page's. */
-const listsPrices = (kind: ComponentDef) => kind.listsPrices === true;
+/**
+ * The page with the menu of a business of `kind` (#3044): for any food business, the first page that
+ * lists its dishes (*Menu*). A restaurant without one has its page of prices as its menu, as before
+ * there was a Menu section; another food business's prices may be for something else, such as a
+ * bakery's classes. None for a business of another type.
+ */
+function menuPageOf(
+  site: SiteSnapshot,
+  library: ComponentLibrary,
+  kind: string,
+): SitePage | undefined {
+  const foodKinds: readonly string[] = BUSINESS_KINDS.food;
+  if (!foodKinds.includes(kind)) return undefined;
+  return (
+    firstPageWith(site, library, (each) => each.listsDishes === true) ??
+    (kind === "Restaurant"
+      ? firstPageWith(site, library, (each) => each.listsPrices === true)
+      : undefined)
+  );
+}
 
 /** A kind that shows the business's opening hours: the contact page's. */
 const showsHours = (kind: ComponentDef) =>
@@ -248,8 +266,8 @@ function blogPosting(site: SiteSnapshot, page: SitePage, shareImage: string | un
 /**
  * The structured data the home page carries, and the contact page (3.15, SEO-1): the
  * business as schema.org's type for it (its name, description, postal address, telephone, email,
- * opening hours, picture, social profiles, price range and place on the map, and for a restaurant the
- * page with its prices as its menu), and the website by its name on the home page. Built from Site
+ * opening hours, picture, social profiles, price range and place on the map, and for a food business the
+ * page with its menu), and the website by its name on the home page. Built from Site
  * Settings, nothing typed twice; the hours and contact details only where the page shows them. None on
  * other pages, and none for a page kept from search engines. A Blog's post carries its own
  * `BlogPosting` (5.14, CC-6).
@@ -299,10 +317,7 @@ export function structuredData({
   const typed = shownValue("contact.address");
   const postal = typed === undefined ? undefined : postalAddressOf(typed, site.language);
   const hours = shown.hours ? (site.openingHours ?? []) : [];
-  const menuPage =
-    kind === "Restaurant" && address !== undefined
-      ? firstPageWith(site, library, listsPrices)
-      : undefined;
+  const menuPage = address === undefined ? undefined : menuPageOf(site, library, kind);
   const sameAs = (site.socialProfiles ?? []).map((profile) => profile.url);
   const business = businessDataSchema.safeParse({
     "@context": "https://schema.org",

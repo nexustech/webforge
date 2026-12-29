@@ -1192,7 +1192,8 @@
           "linen",
           "studio",
           "playground",
-          "neon"
+          "neon",
+          "ember"
         ]
       },
       "pairing": {

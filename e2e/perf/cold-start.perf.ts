@@ -41,7 +41,7 @@ import { explainSteps, STAGES, type Stage, type Stages } from "./cold-start-stag
 const BUDGET_MS = 3_000;
 /** The first launch, then this many more on the same profile. */
 const LATER_LAUNCHES = 4;
-/** The site: Café / Restaurant's four pages and its Page not found, with its photos. */
+/** The site: Café's four pages and its Page not found, with its photos. */
 const TEMPLATE = TEMPLATES[0];
 /** How long one launch may take to reach a styled canvas, on a busy runner. */
 const LAUNCH_WAIT_MS = 60_000;

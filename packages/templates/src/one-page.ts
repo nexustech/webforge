@@ -21,6 +21,7 @@ const CONTACT_DETAILS = "ContactDetails";
 /** Whether `shown`, already on the home page, says all that `node`, a page's own, would repeat. */
 const alreadySays = (shown: NodeDoc, node: NodeDoc): boolean =>
   shown.type === CONTACT_DETAILS &&
+  shown.props.hidden !== true &&
   (["showHours", "showContact"] as const).every(
     (part) => shown.props[part] !== false || node.props[part] === false,
   );
@@ -55,15 +56,18 @@ export function mergeIntoHome(site: SiteDoc): void {
     if (page === undefined) continue;
     // The home page's own hours and contact details, where this page starts by repeating them.
     let repeated: NodeDoc | undefined;
-    const kept = page.doc.content.filter((node, at) => {
+    let started = false;
+    const kept = page.doc.content.filter((node) => {
       if (node.type === CONTACT_DETAILS) {
         const shown = home.doc.content.find((each) => alreadySays(each, node));
-        if (at === 0) repeated = shown;
-        return shown === undefined;
+        // A banner before it that isn't kept doesn't count: the page still starts with them.
+        if (!started) repeated ??= shown;
+        if (shown !== undefined) return false;
+      } else if (node.type === HERO) {
+        if (hero) return false;
+        hero = true;
       }
-      if (node.type !== HERO) return true;
-      if (hero) return false;
-      hero = true;
+      started = true;
       return true;
     });
     // New ids: two pages of a template may use the same ones.

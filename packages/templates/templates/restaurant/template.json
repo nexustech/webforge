@@ -1,0 +1,1276 @@
+{
+  "id": "restaurant",
+  "category": "food",
+  "example": false,
+  "site": {
+    "formatVersion": 29,
+    "settings": {
+      "general": {
+        "name": "Tallow & Quince",
+        "language": "en",
+        "businessKind": "Restaurant"
+      },
+      "address": {},
+      "social": {
+        "profiles": []
+      },
+      "contact": {
+        "email": "hello@example.com",
+        "phone": "+44 1632 960 789",
+        "address": "9 Lantern Lane, Shrewsbury SY1 4ZZ",
+        "openingHours": [
+          {
+            "days": ["wed", "thu", "fri", "sat"],
+            "opens": "17:30",
+            "closes": "22:30"
+          }
+        ]
+      },
+      "search": {
+        "allowIndexing": true,
+        "includeSitemap": true
+      },
+      "analytics": {
+        "consentBanner": true
+      },
+      "forms": {},
+      "allowedExternalUrls": []
+    },
+    "theme": {
+      "preset": "ember",
+      "scheme": "dark",
+      "colors": {
+        "base-100": {
+          "l": 0.2,
+          "c": 0.045,
+          "h": 15
+        },
+        "base-200": {
+          "l": 0.24,
+          "c": 0.05,
+          "h": 15
+        },
+        "base-300": {
+          "l": 0.29,
+          "c": 0.055,
+          "h": 15
+        },
+        "base-content": {
+          "l": 0.95,
+          "c": 0.015,
+          "h": 75
+        },
+        "primary": {
+          "l": 0.8,
+          "c": 0.11,
+          "h": 85
+        },
+        "primary-content": {
+          "l": 0.2,
+          "c": 0.045,
+          "h": 15
+        },
+        "secondary": {
+          "l": 0.78,
+          "c": 0.09,
+          "h": 40
+        },
+        "secondary-content": {
+          "l": 0.2,
+          "c": 0.045,
+          "h": 15
+        },
+        "accent": {
+          "l": 0.8,
+          "c": 0.06,
+          "h": 130
+        },
+        "accent-content": {
+          "l": 0.2,
+          "c": 0.045,
+          "h": 15
+        },
+        "neutral": {
+          "l": 0.94,
+          "c": 0.02,
+          "h": 75
+        },
+        "neutral-content": {
+          "l": 0.2,
+          "c": 0.045,
+          "h": 15
+        },
+        "info": {
+          "l": 0.78,
+          "c": 0.1,
+          "h": 245
+        },
+        "info-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 245
+        },
+        "success": {
+          "l": 0.78,
+          "c": 0.12,
+          "h": 150
+        },
+        "success-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 150
+        },
+        "warning": {
+          "l": 0.84,
+          "c": 0.15,
+          "h": 85
+        },
+        "warning-content": {
+          "l": 0.2,
+          "c": 0.02,
+          "h": 85
+        },
+        "error": {
+          "l": 0.75,
+          "c": 0.13,
+          "h": 27
+        },
+        "error-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 27
+        }
+      },
+      "inverse": {
+        "base-100": {
+          "l": 0.97,
+          "c": 0.012,
+          "h": 75
+        },
+        "base-200": {
+          "l": 0.94,
+          "c": 0.018,
+          "h": 75
+        },
+        "base-300": {
+          "l": 0.9,
+          "c": 0.024,
+          "h": 75
+        },
+        "base-content": {
+          "l": 0.27,
+          "c": 0.05,
+          "h": 15
+        },
+        "primary": {
+          "l": 0.46,
+          "c": 0.09,
+          "h": 75
+        },
+        "primary-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "secondary": {
+          "l": 0.46,
+          "c": 0.13,
+          "h": 25
+        },
+        "secondary-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "accent": {
+          "l": 0.45,
+          "c": 0.06,
+          "h": 140
+        },
+        "accent-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "neutral": {
+          "l": 0.27,
+          "c": 0.05,
+          "h": 15
+        },
+        "neutral-content": {
+          "l": 0.97,
+          "c": 0.012,
+          "h": 75
+        },
+        "info": {
+          "l": 0.45,
+          "c": 0.14,
+          "h": 245
+        },
+        "info-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "success": {
+          "l": 0.45,
+          "c": 0.12,
+          "h": 150
+        },
+        "success-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "warning": {
+          "l": 0.84,
+          "c": 0.15,
+          "h": 85
+        },
+        "warning-content": {
+          "l": 0.2,
+          "c": 0.02,
+          "h": 85
+        },
+        "error": {
+          "l": 0.48,
+          "c": 0.19,
+          "h": 27
+        },
+        "error-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        }
+      },
+      "fonts": {
+        "heading": {
+          "family": "Fraunces",
+          "fallback": "serif"
+        },
+        "body": {
+          "family": "Inter",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Fraunces",
+          "fallback": "serif"
+        }
+      },
+      "radius": {
+        "box": "s",
+        "field": "s",
+        "selector": "s"
+      },
+      "border": "thin",
+      "effects": {
+        "depth": false,
+        "noise": false
+      },
+      "spacing": "normal",
+      "typeScale": {
+        "h1": {
+          "size": "5xl",
+          "weight": 500,
+          "leading": "tight"
+        },
+        "h2": {
+          "size": "3xl",
+          "weight": 500,
+          "leading": "tight"
+        },
+        "h3": {
+          "size": "xl",
+          "weight": 500,
+          "leading": "tight"
+        },
+        "h4": {
+          "size": "lg",
+          "weight": 500,
+          "leading": "normal"
+        },
+        "h5": {
+          "size": "base",
+          "weight": 500,
+          "leading": "normal"
+        },
+        "h6": {
+          "size": "sm",
+          "weight": 500,
+          "leading": "normal"
+        },
+        "body": {
+          "size": "lg",
+          "weight": 400,
+          "leading": "relaxed"
+        },
+        "small": {
+          "size": "sm",
+          "weight": 400,
+          "leading": "normal"
+        }
+      },
+      "links": {
+        "underline": "always"
+      },
+      "buttons": {
+        "shape": "rounded",
+        "size": "m",
+        "style": "filled"
+      },
+      "shadow": "none",
+      "headings": {
+        "case": "normal",
+        "tracking": "tight"
+      },
+      "cards": {
+        "style": "outlined"
+      },
+      "images": {
+        "corners": "square"
+      },
+      "sections": {
+        "rhythm": "alternating"
+      }
+    },
+    "layout": {
+      "header": [
+        {
+          "type": "Header",
+          "props": {
+            "id": "header",
+            "background": "section",
+            "contentWidth": "wide",
+            "siteName": "Tallow & Quince",
+            "bindings": {
+              "siteName": "general.name"
+            },
+            "button": true,
+            "buttonLabel": "Book a table",
+            "buttonLink": {
+              "kind": "page",
+              "pageId": "restaurant-book"
+            }
+          }
+        }
+      ],
+      "footer": [
+        {
+          "type": "Footer",
+          "props": {
+            "id": "footer",
+            "contentWidth": "wide",
+            "text": "Tallow & Quince · Dinner, wine and good company",
+            "variant": "columns",
+            "columns": [
+              {
+                "type": "FooterColumn",
+                "props": {
+                  "id": "footer-links",
+                  "content": [
+                    {
+                      "type": "Heading",
+                      "props": {
+                        "id": "footer-links-title",
+                        "text": "Explore",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "type": "MenuLinks",
+                      "props": {
+                        "id": "footer-menu"
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "FooterColumn",
+                "props": {
+                  "id": "footer-contact",
+                  "content": [
+                    {
+                      "type": "ContactDetails",
+                      "props": {
+                        "id": "footer-contact-details",
+                        "title": "Visit us",
+                        "text": "<p>Come for dinner.</p>",
+                        "showHours": true,
+                        "showContact": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "pages": {
+      "restaurant-home": {
+        "id": "restaurant-home",
+        "kind": "page",
+        "slug": "home",
+        "title": "Home",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Hero",
+              "props": {
+                "id": "hero",
+                "variant": "background",
+                "colors": "page",
+                "alignment": "centre",
+                "height": "tall",
+                "title": "Stay for dinner",
+                "text": "An evening restaurant for good food, a glass of wine and long conversations.",
+                "buttonLabel": "See the menu",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "restaurant-menu",
+                  "newTab": false
+                },
+                "secondButtonLabel": "Book a table",
+                "secondButtonLink": {
+                  "kind": "page",
+                  "pageId": "restaurant-book",
+                  "newTab": false
+                },
+                "image": {
+                  "mediaId": "restaurant-dining-room"
+                },
+                "overlay": "70",
+                "overlayColor": "base"
+              }
+            },
+            {
+              "type": "Features",
+              "props": {
+                "id": "features",
+                "variant": "centred",
+                "colors": "page",
+                "title": "An evening with us",
+                "text": "<p>Come hungry, and bring someone you like talking to.</p>",
+                "items": [
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-0",
+                      "icon": "utensils",
+                      "title": "Plates to share",
+                      "text": "<p>Put a few starters in the middle of the table, or keep one to yourself.</p>"
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-1",
+                      "icon": "wine",
+                      "title": "A glass of something",
+                      "text": "<p>Red, white or sparkling. Ask us what goes with your dinner.</p>"
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-2",
+                      "icon": "moon-star",
+                      "title": "A night off cooking",
+                      "text": "<p>For birthdays, first dates, or when nobody wants to wash up.</p>"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Section",
+              "props": {
+                "id": "taste",
+                "colors": "page",
+                "contentWidth": "wide",
+                "content": [
+                  {
+                    "type": "Heading",
+                    "props": {
+                      "id": "taste-title",
+                      "text": "A taste of the menu",
+                      "size": "medium"
+                    }
+                  },
+                  {
+                    "type": "Columns",
+                    "props": {
+                      "id": "taste-dishes",
+                      "columns": [
+                        {
+                          "type": "Column",
+                          "props": {
+                            "id": "taste-soup",
+                            "content": [
+                              {
+                                "type": "Image",
+                                "props": {
+                                  "id": "taste-soup-image",
+                                  "image": {
+                                    "mediaId": "restaurant-soup"
+                                  },
+                                  "shape": "wide",
+                                  "width": "full",
+                                  "rounded": false
+                                }
+                              },
+                              {
+                                "type": "Heading",
+                                "props": {
+                                  "id": "taste-soup-name",
+                                  "text": "Roast squash soup",
+                                  "size": "small"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "id": "taste-soup-text",
+                                  "text": "<p>With toasted seeds and bread.</p>"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "Column",
+                          "props": {
+                            "id": "taste-lamb",
+                            "content": [
+                              {
+                                "type": "Image",
+                                "props": {
+                                  "id": "taste-lamb-image",
+                                  "image": {
+                                    "mediaId": "restaurant-lamb"
+                                  },
+                                  "shape": "wide",
+                                  "width": "full",
+                                  "rounded": false
+                                }
+                              },
+                              {
+                                "type": "Heading",
+                                "props": {
+                                  "id": "taste-lamb-name",
+                                  "text": "Braised lamb shoulder",
+                                  "size": "small"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "id": "taste-lamb-text",
+                                  "text": "<p>With white beans and greens.</p>"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "Column",
+                          "props": {
+                            "id": "taste-tart",
+                            "content": [
+                              {
+                                "type": "Image",
+                                "props": {
+                                  "id": "taste-tart-image",
+                                  "image": {
+                                    "mediaId": "restaurant-tart"
+                                  },
+                                  "shape": "wide",
+                                  "width": "full",
+                                  "rounded": false
+                                }
+                              },
+                              {
+                                "type": "Heading",
+                                "props": {
+                                  "id": "taste-tart-name",
+                                  "text": "Chocolate tart",
+                                  "size": "small"
+                                }
+                              },
+                              {
+                                "type": "Text",
+                                "props": {
+                                  "id": "taste-tart-text",
+                                  "text": "<p>Dark and rich, with crème fraîche.</p>"
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      ],
+                      "layout": {
+                        "$responsive": {
+                          "desktop": "equal",
+                          "mobile": "stacked"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Button",
+                    "props": {
+                      "id": "taste-menu",
+                      "label": "See the full menu",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "restaurant-menu",
+                        "newTab": false
+                      },
+                      "style": "outline"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ContactDetails",
+              "props": {
+                "id": "find-us",
+                "variant": "split",
+                "colors": "page",
+                "contentWidth": "wide",
+                "title": "Come and see us",
+                "text": "<p>Come for dinner, and tell us if it’s a special one.</p>",
+                "showHours": true,
+                "showContact": true
+              }
+            },
+            {
+              "type": "Testimonials",
+              "props": {
+                "id": "testimonials",
+                "variant": "cards",
+                "colors": "inverse",
+                "title": "What our guests say",
+                "items": [
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-0",
+                      "quote": "We came for one course and stayed for three. The lamb was wonderful.",
+                      "name": "Priya",
+                      "role": "Dinner for two"
+                    }
+                  },
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-1",
+                      "quote": "Warm, relaxed and delicious. We talked all evening and nobody hurried us.",
+                      "name": "George",
+                      "role": "Birthday dinner"
+                    }
+                  },
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-2",
+                      "quote": "The kind of place you tell your friends about, then wish you hadn’t.",
+                      "name": "Fern",
+                      "role": "Dinner with friends"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "CallToAction",
+              "props": {
+                "id": "call-to-action",
+                "contentWidth": "wide",
+                "variant": "split",
+                "colors": "page",
+                "title": "Shall we lay you a place?",
+                "text": "Tell us when you’d like to come, and how many of you there are.",
+                "buttonLabel": "Book a table",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "restaurant-book",
+                  "newTab": false
+                },
+                "backgroundImage": {
+                  "mediaId": "restaurant-tables"
+                },
+                "overlay": "80",
+                "overlayColor": "base"
+              }
+            }
+          ]
+        }
+      },
+      "restaurant-menu": {
+        "id": "restaurant-menu",
+        "kind": "page",
+        "slug": "menu",
+        "title": "Menu",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Menu",
+              "props": {
+                "id": "menu",
+                "colors": "page",
+                "contentWidth": "narrow",
+                "title": "What we serve",
+                "text": "<p>Starters, mains and desserts, and wine to go with them.</p>",
+                "items": [
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "starters-0",
+                      "heading": "Starters",
+                      "name": "Roast squash soup",
+                      "price": "",
+                      "description": "<p>With toasted seeds and bread.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "starters-1",
+                      "heading": "",
+                      "name": "Smoked mackerel",
+                      "price": "",
+                      "description": "<p>With beetroot and horseradish.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "starters-2",
+                      "heading": "",
+                      "name": "Mushrooms on toast",
+                      "price": "",
+                      "description": "<p>With garlic and parsley.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "starters-3",
+                      "heading": "",
+                      "name": "Burrata",
+                      "price": "",
+                      "description": "<p>With tomatoes and basil.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "mains-0",
+                      "heading": "Mains",
+                      "name": "Braised lamb shoulder",
+                      "price": "",
+                      "description": "<p>With white beans and greens.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "mains-1",
+                      "heading": "",
+                      "name": "Roast chicken",
+                      "price": "",
+                      "description": "<p>With potatoes and gravy.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "mains-2",
+                      "heading": "",
+                      "name": "Sea bass",
+                      "price": "",
+                      "description": "<p>With fennel and lemon.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "mains-3",
+                      "heading": "",
+                      "name": "Mushroom risotto",
+                      "price": "",
+                      "description": "<p>With thyme and parmesan.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "desserts-0",
+                      "heading": "Desserts",
+                      "name": "Chocolate tart",
+                      "price": "",
+                      "description": "<p>Dark and rich, with crème fraîche.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "desserts-1",
+                      "heading": "",
+                      "name": "Quince crumble",
+                      "price": "",
+                      "description": "<p>With custard.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "desserts-2",
+                      "heading": "",
+                      "name": "Cheese and biscuits",
+                      "price": "",
+                      "description": "<p>Ask what’s on the board tonight.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "wine-0",
+                      "heading": "Wine and drinks",
+                      "name": "White wine",
+                      "price": "",
+                      "description": "<p>Crisp and dry, or something rounder. Ask what’s open.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "wine-1",
+                      "heading": "",
+                      "name": "Red wine",
+                      "price": "",
+                      "description": "<p>Light or full-bodied. Ask us what goes with your main.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "wine-2",
+                      "heading": "",
+                      "name": "Sparkling wine",
+                      "price": "",
+                      "description": "<p>For a birthday, or for no reason at all.</p>"
+                    }
+                  },
+                  {
+                    "type": "MenuItem",
+                    "props": {
+                      "id": "wine-3",
+                      "heading": "",
+                      "name": "Soft drinks",
+                      "price": "",
+                      "description": "<p>Juices, tonics and sparkling water.</p>"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "TextSection",
+              "props": {
+                "id": "allergies",
+                "colors": "page",
+                "title": "Allergies",
+                "text": "<p>Please tell us about any allergies when you order.</p>"
+              }
+            }
+          ]
+        }
+      },
+      "restaurant-about": {
+        "id": "restaurant-about",
+        "kind": "page",
+        "slug": "about",
+        "title": "About us",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "TextImage",
+              "props": {
+                "id": "story",
+                "variant": "imageLeft",
+                "colors": "page",
+                "title": "Our story",
+                "text": "<p>Tallow & Quince is a restaurant for long evenings: good dishes, a glass of something, and people you like across the table.</p><p>We cook the kind of food you linger over, in a room where you can hear each other talk.</p>",
+                "image": {
+                  "mediaId": "restaurant-tables"
+                }
+              }
+            },
+            {
+              "type": "Team",
+              "props": {
+                "id": "team",
+                "variant": "cards",
+                "colors": "page",
+                "title": "Who you’ll meet",
+                "text": "<p>In the kitchen and at the door.</p>",
+                "items": [
+                  {
+                    "type": "TeamMember",
+                    "props": {
+                      "id": "member-0",
+                      "name": "Nell",
+                      "role": "Head chef",
+                      "text": "<p>Happiest with something slow in the oven.</p>",
+                      "photo": {
+                        "mediaId": "restaurant-nell"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "TeamMember",
+                    "props": {
+                      "id": "member-1",
+                      "name": "Tomas",
+                      "role": "Front of house",
+                      "text": "<p>Looks after the room, and likes to talk about wine.</p>",
+                      "photo": {
+                        "mediaId": "restaurant-tomas"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "restaurant-book": {
+        "id": "restaurant-book",
+        "kind": "page",
+        "slug": "book-a-table",
+        "title": "Book a table",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Section",
+              "props": {
+                "id": "booking",
+                "colors": "page",
+                "contentWidth": "narrow",
+                "content": [
+                  {
+                    "type": "Heading",
+                    "props": {
+                      "id": "booking-title",
+                      "text": "Book a table",
+                      "size": "large"
+                    }
+                  },
+                  {
+                    "type": "Text",
+                    "props": {
+                      "id": "booking-text",
+                      "text": "<p>Tell us when you’d like to come. This is a request: your table is booked once we’ve replied to say so.</p>"
+                    }
+                  },
+                  {
+                    "type": "Form",
+                    "props": {
+                      "id": "booking-form",
+                      "label": "Book a table",
+                      "buttonLabel": "Ask for a table",
+                      "fields": [
+                        {
+                          "type": "FormField",
+                          "props": {
+                            "id": "booking-name",
+                            "kind": "text",
+                            "label": "Name",
+                            "required": true,
+                            "options": []
+                          }
+                        },
+                        {
+                          "type": "FormField",
+                          "props": {
+                            "id": "booking-email",
+                            "kind": "email",
+                            "label": "Email address",
+                            "required": true,
+                            "options": []
+                          }
+                        },
+                        {
+                          "type": "FormField",
+                          "props": {
+                            "id": "booking-phone",
+                            "kind": "phone",
+                            "label": "Phone number",
+                            "required": false,
+                            "options": []
+                          }
+                        },
+                        {
+                          "type": "FormField",
+                          "props": {
+                            "id": "booking-when",
+                            "kind": "text",
+                            "label": "Day and time",
+                            "required": true,
+                            "options": []
+                          }
+                        },
+                        {
+                          "type": "FormField",
+                          "props": {
+                            "id": "booking-guests",
+                            "kind": "select",
+                            "label": "How many of you?",
+                            "required": true,
+                            "options": [
+                              {
+                                "label": "1"
+                              },
+                              {
+                                "label": "2"
+                              },
+                              {
+                                "label": "3"
+                              },
+                              {
+                                "label": "4"
+                              },
+                              {
+                                "label": "5"
+                              },
+                              {
+                                "label": "6"
+                              },
+                              {
+                                "label": "More than 6"
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "type": "FormField",
+                          "props": {
+                            "id": "booking-notes",
+                            "kind": "message",
+                            "label": "Anything we should know?",
+                            "required": false,
+                            "options": []
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ContactDetails",
+              "props": {
+                "id": "contact-details",
+                "variant": "split",
+                "colors": "page",
+                "title": "Plan your evening",
+                "text": "<p>A few things to know before you come.</p>",
+                "showHours": true,
+                "showContact": true
+              }
+            },
+            {
+              "type": "Faq",
+              "props": {
+                "id": "faq",
+                "variant": "accordion",
+                "colors": "page",
+                "title": "Good to know",
+                "titlePlace": "beside",
+                "questionStyle": "lines",
+                "showText": false,
+                "contentWidth": "wide",
+                "items": [
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-0",
+                      "question": "Can you seat a big group?",
+                      "answer": "<p>Tell us how many of you there are, and we’ll tell you what we can do.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-1",
+                      "question": "What if I don’t eat everything?",
+                      "answer": "<p>Tell us what you do and don’t eat when you book, and we’ll talk through the menu with you.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-2",
+                      "question": "Can we bring children?",
+                      "answer": "<p>Let us know when you book, and we’ll talk about the best time to come.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-3",
+                      "question": "What if I need step-free access?",
+                      "answer": "<p>Tell us what you need when you book, and we’ll talk it through before you come.</p>"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "restaurant-not-found": {
+        "id": "restaurant-not-found",
+        "kind": "not-found",
+        "slug": "page-not-found",
+        "title": "Page not found",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": true
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Section",
+              "props": {
+                "id": "section-1",
+                "padding": {
+                  "top": "l",
+                  "bottom": "l"
+                },
+                "contentWidth": "medium",
+                "content": [
+                  {
+                    "type": "Heading",
+                    "props": {
+                      "id": "heading-1",
+                      "text": "Nothing on this plate",
+                      "size": "large"
+                    }
+                  },
+                  {
+                    "type": "Text",
+                    "props": {
+                      "id": "text-1",
+                      "text": "<p>This page doesn’t exist, or it has moved. Use the menu above to find what you’re looking for.</p>"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pageOrder": [
+      "restaurant-home",
+      "restaurant-menu",
+      "restaurant-about",
+      "restaurant-book",
+      "restaurant-not-found"
+    ],
+    "homePageId": "restaurant-home",
+    "media": {},
+    "code": {
+      "css": "",
+      "js": "",
+      "head": "",
+      "bodyEnd": ""
+    },
+    "menu": {
+      "follows": "pages",
+      "items": [
+        {
+          "id": "menu-home",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "restaurant-home"
+        },
+        {
+          "id": "menu-menu",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "restaurant-menu"
+        },
+        {
+          "id": "menu-about",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "restaurant-about"
+        },
+        {
+          "id": "menu-book",
+          "hidden": true,
+          "kind": "page",
+          "pageId": "restaurant-book"
+        }
+      ]
+    },
+    "sharedSections": {},
+    "collections": {},
+    "components": {}
+  }
+}

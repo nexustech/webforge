@@ -119,6 +119,41 @@ describe("mergeIntoHome on the Café template (#1558)", () => {
     });
   });
 
+  it("sends a page's links to Home's details when only its banner came before its own", () => {
+    const { template } = readTemplate("cafe");
+    const site = structuredClone(template.site);
+    const visit = site.pages["cafe-visit" as PageId];
+    const hero = site.pages[site.homePageId]?.doc.content[0];
+    if (visit === undefined || hero === undefined) throw new Error("Café has changed");
+    const banner = structuredClone(hero);
+    banner.props.id = "visit-banner";
+    visit.doc.content = [banner, ...visit.doc.content.slice(0, 1)];
+    hero.props.buttonLink = { kind: "page", pageId: "cafe-visit" };
+    mergeIntoHome(site);
+    expect(site.pages[site.homePageId]?.doc.content[0]?.props.buttonLink).toMatchObject({
+      pageId: site.homePageId,
+      anchor: "find-us",
+    });
+  });
+
+  it("keeps a page's contact details when Home's are hidden", () => {
+    const { template } = readTemplate("cafe");
+    const site = structuredClone(template.site);
+    const details = site.pages[site.homePageId]?.doc.content.find(
+      (node) => node.type === "ContactDetails",
+    );
+    if (details !== undefined) details.props.hidden = true;
+    mergeIntoHome(site);
+    const shown = (site.pages[site.homePageId]?.doc.content ?? []).filter(
+      (node) => node.type === "ContactDetails" && node.props.hidden !== true,
+    );
+    expect(shown).toHaveLength(1);
+    const item = site.menu.items.find(
+      (each) => each.kind === "section" && each.label === "Visit us",
+    );
+    expect(item).toMatchObject({ link: { anchor: shown[0]?.props.advanced?.anchorId } });
+  });
+
   it("keeps a page's contact details when Home's show only the hours", () => {
     const { template } = readTemplate("cafe");
     const site = structuredClone(template.site);
