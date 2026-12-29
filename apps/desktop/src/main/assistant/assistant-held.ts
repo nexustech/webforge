@@ -37,7 +37,7 @@ export type RepliesForHeld = {
 };
 
 /** A connection to the tool layer, closed once done with. */
-export type ToolConnection = { readonly client: ToolClient; close(): Promise<void> };
+type ToolConnection = { readonly client: ToolClient; close(): Promise<void> };
 
 /**
  * Connects to 4.9's tool layer (6.9b): the MCP service's in-memory client, with `beforeCommand` run
