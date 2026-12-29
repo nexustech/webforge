@@ -27,7 +27,7 @@ export type PhoneState =
  * for the phone's camera, with the address written out, and what a phone needs to open it. Who
  * else can open it is said too: anyone on the network with the address, while Webforge is open.
  * While a phone can open it, Stop Phone Preview is there too (`onStop`, #1438): the title bar's
- * cue, an icon in a narrow window, opens this dialog for it.
+ * cue opens this dialog for it.
  */
 export function PhonePreviewDialog({
   state,

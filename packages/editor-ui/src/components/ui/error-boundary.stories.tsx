@@ -10,6 +10,13 @@ const meta = {
     actionLabel: "Reload panel",
     onAction: () => undefined,
   },
+} satisfies Meta<typeof ErrorFallback>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** A panel that threw while rendering, in its tab. */
+export const Panel: Story = {
   decorators: [
     (Story) => (
       <div className="h-64 w-72 border border-border">
@@ -17,10 +24,20 @@ const meta = {
       </div>
     ),
   ],
-} satisfies Meta<typeof ErrorFallback>;
+};
 
-export default meta;
-type Story = StoryObj<typeof meta>;
-
-/** A panel that threw while rendering, in its tab. */
-export const Panel: Story = {};
+/** A toolbar that threw, in its place on one line, at the least room the canvas toolbar has. */
+export const Toolbar: Story = {
+  args: {
+    message: "The zoom and page buttons stopped working. Reload them.",
+    actionLabel: "Reload",
+    line: true,
+  },
+  decorators: [
+    (Story) => (
+      <div className="h-9 w-[439px] bg-toolbar text-foreground">
+        <Story />
+      </div>
+    ),
+  ],
+};

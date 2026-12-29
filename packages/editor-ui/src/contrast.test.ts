@@ -84,16 +84,27 @@ const TEXT_PAIRS: Readonly<Record<string, readonly string[]>> = {
   "destructive-foreground": ["destructive"],
   // Errors under fields and in dialogs, and messages that something failed.
   "destructive-text": ["background", "panel", "panel-group", "card", "popover"],
-  // Links in panels and the "Saved" status in the title bar.
+  // Links in panels.
   info: ["panel", "card"],
   "save-status": ["titlebar"],
   // Translucent highlights, written `top@base`: selected rows, open menus, hovered rows.
-  "accent-foreground": ["accent@panel", "accent@popover", "accent@input"],
+  "accent-foreground": ["accent@panel", "accent@popover", "accent@input", "accent@toolbar"],
 };
 
 /** Controls, icons and outlines → what they sit on: at least 3:1 (WCAG 1.4.11). */
 const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
-  ring: ["background", "panel", "panel-group", "tabs", "titlebar", "toolbar", "card", "input"],
+  // On a chosen option's fill too, where the element toolbar draws it inside the button (#3025).
+  ring: [
+    "background",
+    "panel",
+    "panel-group",
+    "tabs",
+    "titlebar",
+    "toolbar",
+    "card",
+    "input",
+    "accent@input",
+  ],
   // The active panel tab's edge, which tells it from the strip and from its lifted top (#524).
   "tab-active-edge": ["tabs", "tab-active-top", "panel"],
   // A control's edge, which tells it from what it sits on (#1453), and the brighter one the
@@ -105,12 +116,15 @@ const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
   "scrollbar-thumb": ["popover", "panel", "background", "card"],
   // Colour-coded title-bar icons (UI1).
   success: ["titlebar"],
-  warning: ["titlebar"],
-  info: ["titlebar"],
+  // An AI app working without asking, and one connected, in the title bar's second row (#3025).
+  warning: ["titlebar", "toolbar", "hover@toolbar"],
+  info: ["titlebar", "toolbar", "hover@toolbar"],
   publish: ["titlebar"],
   "save-status": ["titlebar"],
-  // A failed save's mark in the title bar, at rest and under the pointer (#2447).
-  "destructive-text": ["titlebar", "hover@titlebar"],
+  // A failed save's mark in the title bar's second row, at rest and under the pointer (#2447).
+  "destructive-text-raised": ["toolbar", "hover@toolbar"],
+  // The phone preview's dot, in its tag.
+  "success-raised": ["accent@toolbar"],
   // The canvas's outlines sit on the user's page, white by default: hover and selection in the
   // accent, Show outlines and the columns' in the grid's magenta (LF-1).
   primary: ["page"],
@@ -123,6 +137,8 @@ const UI_PAIRS: Readonly<Record<string, readonly string[]>> = {
  */
 const DISABLED_PAIRS: Readonly<Record<string, readonly string[]>> = {
   disabled: ["background", "panel", "panel-group", "tabs", "titlebar", "card", "popover", "muted"],
+  // On a toolbar, and a disabled field's or button's fill in one (#3025).
+  "disabled-raised": ["toolbar", "muted"],
 };
 
 /**
@@ -227,6 +243,12 @@ describe("theme contrast (WCAG AA)", () => {
     // The surface redefines the edge, so a control's `border-control-edge` takes it (#1683).
     expect(themeCss.replaceAll(/\s+/g, " ")).toContain(
       ":is(.bg-toolbar, .bg-titlebar, .bg-muted) { --control-edge: var(--control-edge-raised); }",
+    );
+  });
+
+  it("gives a toolbar's marks their brighter red and green, and its disabled controls their grey (#3025)", () => {
+    expect(themeCss.replaceAll(/\s+/g, " ")).toContain(
+      ".bg-toolbar { --destructive-text: var(--destructive-text-raised); --disabled: var(--disabled-raised); --success: var(--success-raised); }",
     );
   });
 

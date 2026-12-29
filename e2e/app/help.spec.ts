@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { editor as editorParts } from "./editor.js";
 import type { WebforgeApp } from "./launch.js";
 import { expect, test } from "./test.js";
 
@@ -89,7 +90,7 @@ test("opens Help from a ? at its section, and for the selected element at its he
   page: editor,
 }) => {
   // Site Check's rules each have a ?, which opens the section that explains them.
-  await editor.getByRole("button", { name: "Show or Hide Bottom Panel" }).click();
+  await editorParts(editor).togglePanels("Bottom");
   const placeholders = editor
     .getByRole("region", { name: "Bottom panel" })
     .locator('[data-rule="placeholders"]');

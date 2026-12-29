@@ -320,14 +320,45 @@ test("each rule fails when broken on purpose, naming the dialog, the window and 
         .evaluate((header) => header.querySelector("[data-test-break]")?.remove());
     }
 
-    // 6: a title bar control reaching under the window's own buttons on the right.
-    await page.getByRole("banner").evaluate((header) => {
-      const wide = document.createElement("button");
-      wide.textContent = "Too wide";
-      wide.style.cssText = "width: 3000px; flex: none";
-      header.append(wide);
-    });
-    expectCaught(titleBarFaults(await titleBarLayout(page, "99 to fix")), 6, /rule 6: .*Too wide/);
+    // 6: a title bar control over another, in either row: the second row's never count against the
+    // first's, which is above it.
+    for (const [row, [over, under]] of [
+      ["title-bar", ["Export", "Publish"]],
+      ["tool-row", ["Undo", "Redo"]],
+    ] as const) {
+      const moved = page.locator(`[data-slot="${row}"] button[data-command]`, { hasText: over });
+      const button =
+        (await moved.count()) > 0
+          ? moved
+          : page.locator(`[data-slot="${row}"]`).getByRole("button", { name: over, exact: true });
+      await button.evaluate((element) => {
+        element.style.transform = "translateX(20px)";
+      });
+      expectCaught(
+        titleBarFaults(await titleBarLayout(page, "99 to fix")),
+        6,
+        new RegExp(`rule 6: controls over each other: ${over} × ${under}`),
+      );
+      await button.evaluate((element) => element.style.removeProperty("transform"));
+    }
+    expect(titleBarFaults(await titleBarLayout(page, "99 to fix"))).toEqual([]);
+
+    // 6: a title bar control reaching under the window's own buttons on the right, and one the
+    // canvas toolbar has no room for.
+    for (const [place, fault] of [
+      ['[data-slot="title-bar"]', /rule 6: .*Too wide/],
+      ['[role="toolbar"][aria-label="Canvas"]', /rule 6: wider than its room: .*Canvas: \d+ in/],
+    ] as const) {
+      await page.locator(place).evaluate((row) => {
+        const wide = document.createElement("button");
+        wide.dataset.testBreak = "";
+        wide.textContent = "Too wide";
+        wide.style.cssText = "width: 3000px; flex: none";
+        row.append(wide);
+      });
+      expectCaught(titleBarFaults(await titleBarLayout(page, "99 to fix")), 6, fault);
+      await page.locator("[data-test-break]").evaluate((wide) => wide.remove());
+    }
   } finally {
     await app.close();
   }

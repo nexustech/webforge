@@ -98,42 +98,14 @@ test.describe("Undo History and Undo toasts", () => {
     await expect(step("Deleted Heading")).toHaveAttribute("aria-current", "step");
   });
 
-  test("the arrow beside Undo undoes back to a recent step, which Redo brings back (UX-16)", async () => {
-    await deleteHeading();
-    await canvas().getByText(STARTER_TEXT).click();
-    await expect(selected()).toHaveText("Text");
-    // Once the bar has taken its place, the Text's format menu in it (#1462).
-    const where = await clickSettled(
-      canvas()
-        .locator(ACTION_BAR_ACTION)
-        .and(canvas().getByRole("button", { name: "Delete", exact: true })),
-      "Delete",
-    );
-    await expect(canvas().getByText(STARTER_TEXT), where).toHaveCount(0);
-
-    await page.getByRole("button", { name: "Undo several steps" }).click();
-    const menu = page.getByRole("menu");
-    await expect(menu.getByRole("menuitem")).toHaveText([
-      "Deleted Text, Undoes this step",
-      "Deleted Heading, Undoes 2 steps",
-    ]);
-    await menu.getByRole("menuitem", { name: /^Deleted Heading/ }).click();
-
-    await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
-    await expect(canvas().getByText(STARTER_TEXT)).toHaveCount(1);
-    await expect(step("Opened page")).toHaveAttribute("aria-current", "step");
-    await page.keyboard.press("ControlOrMeta+Shift+z");
-    await expect(canvas().locator("h1")).toHaveCount(0);
-    await expect(step("Deleted Heading")).toHaveAttribute("aria-current", "step");
-  });
-
-  test("two clicks at one point undo two steps, and nothing moves Undo, its arrow or Redo as the save status changes (#2846)", async ({
+  test("two clicks at one point undo two steps, and nothing moves Undo, Redo, Design or Content as the save status changes (#2846)", async ({
     app,
   }) => {
     const banner = page.getByRole("banner");
-    const controls = ["Undo", "Undo several steps", "Redo"].map((name) =>
-      banner.getByRole("button", { name, exact: true }),
-    );
+    const controls = [
+      ...["Undo", "Redo"].map((name) => banner.getByRole("button", { name, exact: true })),
+      ...["Design", "Content"].map((name) => banner.getByRole("radio", { name, exact: true })),
+    ];
     const [undo] = controls;
     if (undo === undefined) throw new Error("no Undo");
     await deleteHeading();
@@ -159,7 +131,7 @@ test.describe("Undo History and Undo toasts", () => {
     await expect(canvas().locator("h1")).toHaveText(STARTER_HEADING);
     await expect(canvas().getByText(STARTER_TEXT)).toHaveCount(1);
 
-    /** Where the three start at each size, in words or as marks. */
+    /** Where the four start at each size. */
     const places = async () => {
       const at: Record<string, number[]> = {};
       for (const size of [

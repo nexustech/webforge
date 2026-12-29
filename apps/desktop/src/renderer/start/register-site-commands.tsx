@@ -77,8 +77,7 @@ function openWith(
 
 /**
  * File › New Site… (Ctrl/Cmd+N), Start a Site… (the quick start, QS-1), Open Site… (Ctrl/Cmd+O),
- * Open Recent (3.18) and Open Site from ZIP… (4.7), the title bar's New and Open buttons (F-SITE-1,
- * F-SITE-2), and with no site open Help › Try an Example (PG-3). New Site and the quick start show
+ * Open Recent (3.18) and Open Site from ZIP… (4.7) (F-SITE-1, F-SITE-2), and with no site open Help › Try an Example (PG-3). New Site and the quick start show
  * their dialogs (2.14a, 3.11b), drawn by the window, with the templates main lists; then main shows
  * the save dialog and saves the open site before switching. A failure appears as a toast. Both
  * windows list it (#2008). Returns what removes it.

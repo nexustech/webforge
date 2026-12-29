@@ -42,6 +42,16 @@ export function editor(page: Page) {
     /** `target`'s box on the window once it shows, named `name` in a failure (`drag.ts`). */
     boxOf: (target: Locator, name: string) => boxOf(target, name),
 
+    /**
+     * Hides the panels on one side of the window, or shows them again, with the panels' own button
+     * (#1412): the title bar has none (UR-16).
+     */
+    async togglePanels(side: "Left" | "Right" | "Bottom") {
+      const hide = page.getByRole("button", { name: `Hide ${side} Panel` });
+      const show = page.getByRole("button", { name: `Show ${side} Panel` });
+      await hide.or(show).click();
+    },
+
     /** Adds `name` from the Add panel's `group` (Elements or Sections), which selects it. */
     async addFromPanel(group: "Elements" | "Sections", name: string) {
       await left.getByRole("tab", { name: "Add", exact: true }).click();
