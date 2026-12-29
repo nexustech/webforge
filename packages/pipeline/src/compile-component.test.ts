@@ -1,4 +1,5 @@
 import { COMPONENT_SOURCE_MAX } from "@webforge/model";
+import { scaledTestTimeout, shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { compileComponent } from "./compile-component.js";
 import { runComponent } from "./testing.js";
@@ -325,11 +326,16 @@ describe("a component that's refused", () => {
     expect(refusals(source)).toEqual([`syntax@${line}`]);
   });
 
-  it("gives the line at the end of a long source with many elements", () => {
-    // Each element read again takes its share of this: all of them would take a minute.
-    const elements = "const a = <a />;\n".repeat(5_500);
-    expect(refusals(`${elements}const b = 1 +;`)).toEqual(["syntax@5501"]);
-  });
+  it(
+    "gives the line at the end of a long source with many elements",
+    () => {
+      const elements = "const a = <a />;\n".repeat(5_500);
+      expect(refusals(`${elements}const b = 1 +;`)).toEqual(["syntax@5501"]);
+    },
+    scaledTestTimeout(
+      shortLimit(5_000, "a speed check: with each element read again, it would take a minute"),
+    ),
+  );
 
   it("says 20 things at most, and 200 characters of a module's name", () => {
     expect(refusals('eval("1");\n'.repeat(30))).toHaveLength(20);

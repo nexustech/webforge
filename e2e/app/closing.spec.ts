@@ -20,11 +20,29 @@ function endless(): ChildProcess {
 
 const ended = (child: ChildProcess) => processState(child) !== "running";
 
+/** An app whose own close never ends, running as `child`. */
+const neverClosing = (child: ChildProcess) => ({
+  close: () => new Promise<void>(() => undefined),
+  process: () => child,
+});
+type Closing = { close(): Promise<void> };
+
 /** What a test here that gives closing its own limits is held to, so the usual ones would fail it. */
 const NOT_THE_USUAL_LIMIT = shortLimit(
   20_000,
   "the limits given here are under a second, and closing's own is 30 s",
 );
+
+/**
+ * Checks that `given`, whose processes don't end when told to, closes in the kill limit it was given
+ * and not {@link closingWithin}'s own 5 s, which `usual` has. `usual` is closed first, so with one
+ * limit for both it ends first. No clock is read: a busy machine holds both up alike.
+ */
+async function expectClosesBefore(given: Closing, usual: Closing): Promise<void> {
+  const usualClosed = usual.close().then(() => "the usual limit");
+  const givenClosed = given.close().then(() => "the limit it was given");
+  expect(await Promise.race([usualClosed, givenClosed])).toBe("the limit it was given");
+}
 
 test("kills an app whose process hasn't exited once closing has taken too long", async () => {
   const child = endless();
@@ -42,23 +60,21 @@ test("kills an app whose process hasn't exited once closing has taken too long",
 
 test("kills a process outright that doesn't end when told to", async () => {
   // Ignores SIGTERM where it can (macOS, Linux); Windows ends a process at once either way.
-  const child = spawn(
-    process.execPath,
-    ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
-    { stdio: "ignore" },
-  );
+  const stubborn = () =>
+    spawn(
+      process.execPath,
+      ["-e", "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
+      { stdio: "ignore" },
+    );
+  const [child, other] = [stubborn(), stubborn()];
   // Started, so its SIGTERM handler is in place.
   await new Promise((resolve) => setTimeout(resolve, 500));
-  const app = closingWithin(
-    { close: () => new Promise<void>(() => undefined), process: () => child },
-    200,
-    500,
-  );
+  const app = closingWithin(neverClosing(child), 200, 500);
 
-  const start = Date.now();
-  await app.close();
+  if (process.platform === "win32") await app.close();
+  else await expectClosesBefore(app, closingWithin(neverClosing(other), 200));
+  other.kill("SIGKILL");
 
-  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
   // On a busy machine, taskkill can take longer than this test's half-second kills (#1099).
   await expect.poll(() => processState(child)).not.toBe("running");
 });
@@ -66,23 +82,21 @@ test("kills a process outright that doesn't end when told to", async () => {
 test("gives up on a process that never exits, so a close can't outlast the test (#1099)", async () => {
   // A process no signal ends: its kill does nothing and its exit never comes, as a process stuck in
   // the kernel looks. It has no pid, so Windows' taskkill isn't asked to end a real one.
-  const child = Object.assign(new EventEmitter(), {
-    pid: undefined,
-    exitCode: null,
-    signalCode: null,
-    kill: () => true,
-  }) as unknown as ChildProcess;
-  const app = closingWithin(
-    { close: () => new Promise<void>(() => undefined), process: () => child },
-    200,
-    300,
-  );
-
-  const start = Date.now();
-  await app.close();
+  const stuck = () =>
+    Object.assign(new EventEmitter(), {
+      pid: undefined,
+      exitCode: null,
+      signalCode: null,
+      kill: () => true,
+    }) as unknown as ChildProcess;
+  const other = stuck();
 
   // Its time limit and two waits for the kills, and no more.
-  expect(Date.now() - start).toBeLessThan(NOT_THE_USUAL_LIMIT);
+  await expectClosesBefore(
+    closingWithin(neverClosing(stuck()), 200, 300),
+    closingWithin(neverClosing(other), 200),
+  );
+  other.emit("exit", 0, null);
 });
 
 test("ends a process that doesn't exit in time, and fails the wait for it (#1161)", async () => {

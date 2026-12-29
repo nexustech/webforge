@@ -1,4 +1,5 @@
 import type { ElectronApplication, Page } from "@playwright/test";
+import { shortLimit } from "@webforge/test-run/limits";
 import { editor } from "./editor.js";
 import { chooseFromMenu } from "./menus.js";
 import { expect, test } from "./test.js";
@@ -31,12 +32,16 @@ const titleBarHeights = (page: Page) =>
 /**
  * On Windows, checks the native window controls are as tall as the title bar at the zoom now
  * (#484's check, zoomed). The page takes each zoom before it hears the controls' new height: on a
- * Windows machine, 47 to 163 ms later, reading 34 px at 150% meanwhile (#1912). So it
- * waits: controls that never follow are out of step with the title bar.
+ * Windows machine, 47 to 163 ms later, reading 34 px at 150% meanwhile (#1912). So it waits, for
+ * 2 s at most: controls that take longer to follow are out of step with the title bar.
  */
 async function expectControlsAsTallAsBar(page: Page): Promise<void> {
   if (process.platform !== "win32") return;
-  await expect.poll(() => titleBarHeights(page)).toEqual({ bar: 40, controls: 40 });
+  await expect
+    .poll(() => titleBarHeights(page), {
+      timeout: shortLimit(2_000, "controls that follow later are out of step with the title bar"),
+    })
+    .toEqual({ bar: 40, controls: 40 });
 }
 
 test("zooms the interface in, out and back to 100% from its keys and the View menu, and keeps it", async ({

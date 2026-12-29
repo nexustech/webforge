@@ -7,8 +7,19 @@
 // its reason is given: `shortLimit(ms, "why")`. It works a value out from numbers, sums, constants
 // (imported ones too, by their relative path) and the functions that scale one to the run.
 //
-// What it can't see: a loop written by hand with a deadline, a fixed pause followed by one look, and
-// a small number passed to a helper whose own limit has given its reason.
+// What it can't see, so a review has to:
+// - a loop written by hand with a deadline, a fixed pause followed by one look, or a `setTimeout`
+//   raced against what's waited for;
+// - a small number passed to a helper whose own limit has given its reason;
+// - `it` or `waitFor` under another name, and a wait's options spread from an object;
+// - a time compared before it's checked (`expect(took < 500).toBe(true)`);
+// - Testing Library's `asyncUtilTimeout`, and Playwright's `actionTimeout` and `navigationTimeout`;
+// - the waits in the stories' own `play` functions, whose files it isn't given;
+// - a test that needs a short limit and has none, such as one of speed, or a reason that's out of
+//   date, given for a limit that isn't short any more.
+//
+// It also refuses some long limits, as it doesn't work out a difference or a choice (`a - b`,
+// `a ? b : c`), nor a constant from a package.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";

@@ -132,7 +132,7 @@ describe("claim, across processes", () => {
     expect(holder).toMatchObject({ pid: winner.child.pid });
     // The other waits, naming the one that runs.
     await expect
-      .poll(() => loser.lines.filter((line) => line.kind === "waiting").at(-1)?.holder, {})
+      .poll(() => loser.lines.filter((line) => line.kind === "waiting").at(-1)?.holder)
       .toEqual(holder);
     await new Promise((done) => setTimeout(done, 500));
     expect(running()).toEqual([winner]);

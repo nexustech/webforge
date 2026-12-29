@@ -1,3 +1,5 @@
+import { scaledTestTimeout } from "@webforge/test-run";
+import { shortLimit } from "@webforge/test-run/limits";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { csvRecords, parseCsv } from "./csv.js";
@@ -63,13 +65,17 @@ function wellFormed(html: string): boolean {
   return open.length === 0 && !/[<>]/.test(html.replace(/<\/?[a-z]+[^>]*>/g, ""));
 }
 
-describe("Markdown that never closes (#974)", () => {
+// Its own limit, which a regression runs past: nothing here reads a clock, which a busy machine
+// stretches (#1052).
+const LINEAR_MS = scaledTestTimeout(
+  shortLimit(5_000, "a speed check: 200 KB of bold left open took half a minute"),
+);
+
+describe("Markdown that never closes (#974)", { timeout: LINEAR_MS }, () => {
   // Each took seconds to minutes before (quadratic, or worse), on the window's main thread: a
   // megabyte of bold left open, a quarter of an hour, and 200 KB of it, half a minute. Converting
   // a megabyte takes a few milliseconds now, as a paragraph is formatted to 10,000 characters;
-  // formatting 200 KB of it in full, and asking whether it reads as Markdown, a few dozen. So a
-  // regression runs past the test's 5 s timeout, which fails it; nothing here reads a clock, which
-  // a busy machine stretches (#1052).
+  // formatting 200 KB of it in full, and asking whether it reads as Markdown, a few dozen.
   const MB = 1_000_000;
   const KB_200 = 200_000;
 
@@ -83,7 +89,7 @@ describe("Markdown that never closes (#974)", () => {
 
   it("keeps 200 KB of marks as text in linear time, in one run or many (#2416)", () => {
     for (const mark of ["*", "_"]) {
-      // 200 KB: a megabyte took up to 7.6 s here, too near CI's 5 s; quadratic, 200 KB wouldn't end.
+      // 200 KB: a megabyte took up to 7.6 s here, too near the limit; quadratic, 200 KB wouldn't end.
       const run = mark.repeat(KB_200);
       expect(inlineMarkdown(run)).toBe(run);
       // Runs split by letters.
@@ -226,7 +232,7 @@ describe("Markdown that never closes (#974)", () => {
     );
   });
 
-  it("makes well-formed rich text of any text, within the test's timeout", () => {
+  it("makes well-formed rich text of any text, within the limit", () => {
     const markdown = fc.string({
       unit: fc.constantFrom(...'**__`[]()>#-+1. \n"<&ahttps:/'.split(""), "\u2028", "\t"),
       maxLength: 20_000,

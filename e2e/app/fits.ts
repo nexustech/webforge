@@ -65,7 +65,7 @@ export async function sizeWindow(
       held = heldShort({ width, height }, placed.content, placed.bounds, placed.workArea);
       expect(Math.abs(inner.width - css.width)).toBeLessThanOrEqual(1);
       expect(Math.abs(inner.height - css.height)).toBeLessThanOrEqual(1);
-    }).toPass({ timeout: OPEN_WAIT });
+    }).toPass({ timeout: timeForRun(OPEN_WAIT) });
   } catch (error) {
     if (held !== undefined) throw new Error(held, { cause: error });
     throw error;
