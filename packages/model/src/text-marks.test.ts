@@ -44,4 +44,25 @@ describe("text marks (2.25, ST-3)", () => {
     ]);
     expect(findUnderlinedText(site, { skipHidden: true })).toHaveLength(2);
   });
+
+  it("finds each item of a list with some, beside the element's own (#2942)", () => {
+    const u = "<p><u>Fresh</u></p>";
+    const site = testSite([
+      testNode("custom:team", "team", {
+        blurb: u,
+        intro: u,
+        members: [{ id: "a", bio: u, more: u }, { id: "b", bio: "<p>Baker</p>" }, { bio: u }],
+      }),
+    ]);
+    const on = site.homePageId;
+    const item = { list: "members", field: "bio" };
+    expect(findUnderlinedText(site)).toEqual([
+      { on, nodeId: "team" },
+      { on, nodeId: "team", item: { ...item, index: 0, id: "a" } },
+      { on, nodeId: "team", item: { ...item, index: 2, id: undefined } },
+    ]);
+    expect(
+      findUnderlinedText(site, { notDrawn: (_node, _in, name) => name === "members" }),
+    ).toEqual([{ on, nodeId: "team" }]);
+  });
 });

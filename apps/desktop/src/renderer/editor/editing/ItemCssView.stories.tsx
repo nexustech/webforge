@@ -6,6 +6,7 @@ import { createTextEditor } from "@webforge/engine";
 import type { NodeDoc, SiteDoc } from "@webforge/model";
 import { useState } from "react";
 import { userEvent, within } from "storybook/test";
+import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { fieldRenderers } from "../../fields/index.js";
 import { preferencesForTest } from "../../testing/fixtures.js";
@@ -72,6 +73,7 @@ function Panel({
         preferences: { editorLevel: "advanced" },
       }),
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
+      itemToShow: createStore(() => ({})),
       createTextEditor,
     });
   });

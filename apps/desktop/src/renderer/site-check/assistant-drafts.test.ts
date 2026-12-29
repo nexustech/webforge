@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 import type { ImageMeta, MediaId, PageId, SiteDoc } from "@webforge/model";
+import { teamComponent, testNode } from "@webforge/model/testing";
 import type { Finding } from "@webforge/site-check";
-import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
+import {
+  type ComponentLibrary,
+  siteLibrary,
+  withStoredComponents,
+} from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
@@ -132,6 +137,34 @@ describe("Site Check's drafts by the assistant (#873)", () => {
     };
     expect(text(false)).toBe("Kind words");
     expect(text(true)).toBe("Kind words\nSince 2015.");
+  });
+
+  it("reads the texts of a list's items, but not of a list that isn't drawn (#2942)", () => {
+    const { site, home } = bakery();
+    const team = teamComponent();
+    const text = (type: string, props: Readonly<Record<string, unknown>>) => {
+      const page = site.pages[home];
+      if (page === undefined) throw new Error("no home page");
+      page.doc.content = [testNode(type, "team", props)];
+      const all = withStoredComponents(siteLibrary, [team]);
+      const field = all.components.FormField;
+      const options = field?.fields.options;
+      if (field === undefined || options === undefined) throw new Error("no choices");
+      // Shown for a choice only, as any field may be with some values.
+      const shownWhen = ({ kind }: Readonly<Record<string, unknown>>) => kind === "select";
+      const fields = { ...field.fields, options: { ...options, shownWhen } };
+      const own = { components: { ...all.components, FormField: { ...field, fields } } };
+      const request = draftRequestFor({ kind: "description", pageId: home }, site, own);
+      return request?.kind === "description" ? request.page.text : undefined;
+    };
+    const members = [
+      { id: "a", name: "Rosa", bio: "<p>Up at <b>four</b></p>", more: { kind: "url", href: "x" } },
+      { id: "b", name: " ", bio: "<p>Makes the cakes</p>" },
+    ];
+    expect(text(team.type, { members })).toBe("Rosa\nUp at four\nMakes the cakes");
+    const options = [{ id: "s", label: "Small" }];
+    expect(text("FormField", { kind: "select", label: "Size", options })).toBe("Size\nSmall");
+    expect(text("FormField", { kind: "text", label: "Size", options })).toBe("Size");
   });
 
   it("writes alt text from the file's name and the section's text, never the image", () => {

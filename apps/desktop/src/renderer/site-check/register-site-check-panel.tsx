@@ -10,7 +10,7 @@ import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnDrawings } from "../editor/own-drawings.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { siteSelectors } from "../editor/site-css.js";
-import type { PageSettingsOpener } from "../editor/window-services.js";
+import type { ItemRequests, PageSettingsOpener } from "../editor/window-services.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import { confirmFor, fixFor, jumpTo } from "./actions.js";
@@ -35,6 +35,8 @@ type SiteCheckPanelOptions = {
   readonly commands: Pick<CommandRegistry, "run">;
   /** Page Settings on a tab, for a page without a description or a link to a draft (#1443). */
   readonly pageSettings: PageSettingsOpener;
+  /** Asks the Edit panel for the list's item a finding is in (#2942). */
+  readonly itemToShow: Pick<ItemRequests, "setState">;
   /**
    * Where Site Check's own command goes, for the title bar's button with what it found (#1009).
    * Left out, it has none.
@@ -96,6 +98,7 @@ export function registerSiteCheckPanel(
     settings,
     commands,
     pageSettings,
+    itemToShow,
     titleBar,
     openGuide,
     ignored,
@@ -139,6 +142,7 @@ export function registerSiteCheckPanel(
     settings,
     commands,
     pageSettings,
+    itemToShow,
     openGuide,
     ...(bundle === undefined ? {} : { bundle }),
   };

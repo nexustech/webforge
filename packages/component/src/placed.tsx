@@ -11,10 +11,10 @@ type PlacedKind = "richtext" | "media" | "link";
 export const isPlacedKind = (kind: string | undefined): kind is PlacedKind =>
   kind === "richtext" || kind === "media" || kind === "link";
 
-/** The field each value is of: kept here, so a component can only place it. */
+/** The field each value is of, by its place's name: kept here, so a component can only place it. */
 const fieldOf = new WeakMap<object, { readonly kind: PlacedKind; readonly name: string }>();
 
-/** What a component gets for its field `name` of `kind`: an object React refuses to print. */
+/** What a component gets for the place `name` of a field of `kind`: an object React refuses to print. */
 export function placedOf(kind: PlacedKind, name: string): object {
   const value = Object.freeze({});
   fieldOf.set(value, { kind, name });

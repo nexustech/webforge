@@ -19,6 +19,7 @@ import {
 import { themePreset } from "@webforge/themes";
 import { Profiler } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
 import { starterSite } from "../../../shared/starter-site.js";
 import { classesFieldRenderer, codeField, fieldRenderers } from "../../fields/index.js";
@@ -1580,6 +1581,7 @@ describe("the rich text of a site's own component (#2853)", () => {
       session,
       preferences: preferencesForTest(),
       imagePicks: { request: () => undefined, take: () => false, subscribe: () => () => undefined },
+      itemToShow: createStore(() => ({})),
       createTextEditor,
     });
     render(

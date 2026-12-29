@@ -55,6 +55,7 @@ export function ImageField({
   notify = toast,
   imageUrl = mediaImageUrl,
   picks,
+  inItem,
 }: FieldRendererProps<"image"> & ImageFieldContext) {
   const items = useDocument(session, (site) => site.media);
   const [picking, setPicking] = useState(false);
@@ -65,7 +66,8 @@ export function ImageField({
   }>();
   // *Edit* on the selected element's image (F-ED-25): its picker opens, focus on its button.
   useEffect(() => {
-    if (picks === undefined) return undefined;
+    // The canvas asks for the element's own picture, never one in a list's item (#2942).
+    if (picks === undefined || inItem === true) return undefined;
     const open = () => {
       if (!picks.take(session.ui.getState().nodeId)) return;
       setPicking(true);
@@ -73,7 +75,7 @@ export function ImageField({
     };
     open();
     return picks.subscribe(open);
-  }, [picks, session, id]);
+  }, [picks, inItem, session, id]);
   // This opening of the picker, ended as it closes or the field goes (#2583): an image added from
   // it is placed only while it's still the one open, so an answer that comes after it isn't
   // placed in a later opening, or on whatever is selected by then (anti-pattern 35).
@@ -90,6 +92,7 @@ export function ImageField({
   const [adding, whileAdding] = useRunning();
   const altId = useId();
   const actionId = useId();
+  const removeId = useId();
   const altHintId = useId();
   const altClearedId = useId();
   const placed = imageValueSchema.safeParse(value);
@@ -188,8 +191,14 @@ export function ImageField({
           </span>
         </Button>
         {current === undefined ? null : (
-          <Button type="button" size="sm" variant="ghost" onClick={() => choose(undefined)}>
-            {t("site.media.field.remove")}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-labelledby={`${labelId} ${removeId}`}
+            onClick={() => choose(undefined)}
+          >
+            <span id={removeId}>{t("site.media.field.remove")}</span>
           </Button>
         )}
       </div>

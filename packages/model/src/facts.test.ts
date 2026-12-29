@@ -32,6 +32,14 @@ describe("details shaped like facts (#1228, WN-3)", () => {
     ]);
   });
 
+  it("names a price without the comma or full stop after it (#2942)", () => {
+    expect(factDetailsIn("£45, £1,200.50 or £60.").map(({ text }) => text)).toEqual([
+      "£45",
+      "£1,200.50",
+      "£60",
+    ]);
+  });
+
   it("finds nothing in plain words, years, counts or dates", () => {
     expect(factDetailsIn("We sat in the sun, baking since 1998 for 2,000 neighbours.")).toEqual([]);
     expect(factDetailsIn("Opened on 2026-11-21, with 12 kinds of bread.")).toEqual([]);

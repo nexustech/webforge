@@ -1,5 +1,5 @@
 import { type DisabledReasonText, formatFacts, formatList, reason, t } from "@webforge/i18n";
-import { shortened } from "@webforge/model";
+import { firstTextOf, shortened } from "@webforge/model";
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
@@ -65,14 +65,11 @@ function shownValue(field: ListItemFieldSpec, value: unknown): string {
  * times ("Tue and Wed · 07:00 · 15:00", PH2-13).
  */
 function summaryOf(item: ListItem, fields: readonly ListItemFieldSpec[]): string {
-  for (const field of fields) {
-    const value = item[field.name];
-    if (field.kind === "text" && typeof value === "string" && value.trim() !== "") {
-      return value.trim();
-    }
-  }
-  return formatFacts(
-    fields.map((field) => shownValue(field, item[field.name])).filter((shown) => shown !== ""),
+  return (
+    firstTextOf(item, fields) ??
+    formatFacts(
+      fields.map((field) => shownValue(field, item[field.name])).filter((shown) => shown !== ""),
+    )
   );
 }
 
@@ -132,6 +129,9 @@ const hasProblems = (problems: ItemProblems | undefined): problems is ItemProble
  * the form shows every problem, and a closed one shows its first problem under its row. A problem
  * with the whole item shows under its row, open or closed (#2629). An item with any is marked: its
  * edge, with the words, so a Save's "Fix the ones marked" points at it.
+ *
+ * `shown` opens an item's row and brings it into view, each time it's a new object: Site Check's
+ * finding clicked (#2942). One for an item that has gone opens nothing.
  */
 export function ListField({
   id,
@@ -146,7 +146,8 @@ export function ListField({
   itemErrors,
   itemOwnErrors,
   problemsRevealed,
-}: FieldRendererProps<"list">) {
+  shown,
+}: FieldRendererProps<"list"> & { readonly shown?: { readonly id: string } | undefined }) {
   // Why its controls are off, while they are: the field's own reason (#2187).
   const off = disabledReason ?? false;
   const items = itemsOf(value);
@@ -170,6 +171,18 @@ export function ListField({
     setRevealed(problemsRevealed);
     if (firstProblem !== undefined) setOpen({ id: firstProblem });
   }
+  const [lastShown, setLastShown] = useState<typeof shown>(undefined);
+  if (shown !== lastShown) {
+    setLastShown(shown);
+    if (shown !== undefined) setOpen({ id: shown.id });
+  }
+  useEffect(() => {
+    if (shown === undefined) return;
+    root.current
+      ?.querySelector(`[data-list-row="${CSS.escape(shown.id)}"]`)
+      ?.closest("li")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [shown]);
   useEffect(() => {
     if (focusAfterDelete === null) {
       return;
@@ -314,6 +327,7 @@ export function ListField({
                             labelId: `${subId}-label`,
                             ...(problem === undefined ? {} : { errorId: `${subId}-error` }),
                             field: sub,
+                            inItem: true,
                             ...fieldOff(disabledReason),
                             value: entry[sub.name],
                             onChange: (next) =>
@@ -340,7 +354,7 @@ export function ListField({
         size="sm"
         className="self-start"
         data-list-add
-        unavailable={off}
+        unavailable={off || (field.addOff ?? false)}
         onClick={() => {
           setOpen({ added: items.length });
           change({ type: "add" });

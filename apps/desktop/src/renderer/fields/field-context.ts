@@ -1,6 +1,7 @@
 import type { TextEditor, TextEditorOptions } from "@webforge/engine";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import type { ItemRequests } from "../editor/window-services.js";
 import type { ImagePickRequests } from "../media/index.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import type { OneOffToOwn } from "./color/ColourField.js";
@@ -14,6 +15,8 @@ export type FieldRendererContext = {
   readonly preferences: PreferencesStore;
   /** Requests to open the image picker from the canvas (*Edit* on an image, F-ED-25). */
   readonly imagePicks: ImagePickRequests;
+  /** The item of a list whose row was asked for, from Site Check (#2942). */
+  readonly itemToShow: ItemRequests;
   /**
    * Makes a rich text field's editor (the engine's `createTextEditor`, #2853): given, as the start
    * screen loads this area's code, for Settings, and must not load Puck's with it (#896).
