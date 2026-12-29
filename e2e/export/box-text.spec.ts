@@ -288,6 +288,7 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
     test("have it as a section is hovered, and lose it after, with nothing moved (#3015)", async ({
       page,
     }) => {
+      const atRest: (readonly number[])[] = [];
       for (const title of MARKS_HOVERED) {
         const section = page.locator("main > section").filter({
           has: page.getByRole("heading", { name: title, exact: true }),
@@ -305,9 +306,9 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         const after = [await read(), await sizes()] as const;
         expect(before[0].failures, title).toEqual([]);
         expect(during[0].failures, title).toEqual([]);
-        // Those like the colour it has then, in place of those like the one it had.
+        // Those like the colour it has then: `readEdges` has compared each with that.
         expect(during[0].lines, title).not.toEqual([]);
-        expect(during[0].lines, title).not.toEqual(before[0].lines);
+        atRest.push(before[0].lines);
         expect(after, title).toEqual(before);
         expect(during[1], title).toEqual(before[1]);
 
@@ -321,6 +322,9 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
         await page.mouse.move(0, 0);
         await section.evaluate((each) => each.removeAttribute("data-read"));
       }
+      // The first has no Background until it's hovered. The second's may look like the one it has then,
+      // as Atelier's Second accent looks like its Brand, and the same buttons have an edge on both.
+      expect(atRest[0]).toEqual([]);
     });
 
     test("in the Header joined to the section, follow it until the page scrolls", async ({
