@@ -266,7 +266,7 @@ export async function importDrop(
   return { status: "imported", ...brought(sum) };
 }
 
-/** What a file that wasn't added says, by why; the HEIC ones are said together ({@link heicMessage}). */
+/** What a file that wasn't added says, by why; the HEIC ones are said together ({@link heicNotice}). */
 const REJECTED_MESSAGE = {
   "too-large": "site.media.rejected.tooLarge",
   "too-thin": "site.media.rejected.tooThin",
@@ -290,41 +290,54 @@ const UNSUPPORTED_MESSAGE = {
 const failureMessage = (reason: Failure) =>
   reason === "read-only" ? refusal("site.media.failed.readOnly") : t("site.media.failed.unknown");
 
+/** A notice of something left out: what it says, and its button that opens Help, if it has one. */
+type LeftOutNotice = { readonly message: string; readonly action?: NoticeAction };
+
 /**
- * What the user is told about files that weren't added, or about an import that failed, but for the
- * HEIC ones ({@link heicMessage}). `kind` is what was asked for: a drop and a paste take any.
+ * What the person is told of the HEIC files an import left out (#2964), all in one notice, as a
+ * phone's photos come many at a time; nothing when there were none.
  */
-function importMessages(result: DropImportResult, kind: MediaWanted["kind"] = "any"): string[] {
+function heicNotice(rejected: readonly RejectedFile[]): LeftOutNotice[] {
+  const [first, ...more] = rejected.filter(({ reason }) => reason === "heic");
+  if (first === undefined) return [];
+  const message =
+    more.length === 0
+      ? t("site.media.rejected.heic", { name: first.fileName })
+      : plural("site.media.rejected.heic.several", more.length + 1);
+  return [{ message, action: { label: t("site.media.showHeicHelp"), help: "media.heic" } }];
+}
+
+/**
+ * What the user is told about files that weren't added, or about an import that failed, the last in
+ * front: the HEIC ones, which have a button. `kind` is what was asked for: a drop and a paste take
+ * any.
+ */
+function leftOutNotices(
+  result: DropImportResult,
+  kind: MediaWanted["kind"] = "any",
+): LeftOutNotice[] {
   switch (result.status) {
     case "canceled":
       return [];
     case "failed":
-      return [failureMessage(result.reason)];
+      return [{ message: failureMessage(result.reason) }];
     case "imported":
     case "partly":
       return [
         ...result.rejected.flatMap(({ fileName, reason }) =>
           reason === "heic"
             ? []
-            : t(reason === "unsupported" ? UNSUPPORTED_MESSAGE[kind] : REJECTED_MESSAGE[reason], {
-                name: fileName,
-              }),
+            : {
+                message: t(
+                  reason === "unsupported" ? UNSUPPORTED_MESSAGE[kind] : REJECTED_MESSAGE[reason],
+                  { name: fileName },
+                ),
+              },
         ),
-        ...(result.status === "partly" ? [failureMessage(result.reason)] : []),
+        ...(result.status === "partly" ? [{ message: failureMessage(result.reason) }] : []),
+        ...heicNotice(result.rejected),
       ];
   }
-}
-
-/**
- * What the person is told of the HEIC files an import left out (#2964), all in one notice, as a
- * phone's photos come many at a time; nothing when there were none.
- */
-function heicMessage(rejected: readonly RejectedFile[]): string | undefined {
-  const [first, ...more] = rejected.filter(({ reason }) => reason === "heic");
-  if (first === undefined) return undefined;
-  return more.length === 0
-    ? t("site.media.rejected.heic", { name: first.fileName })
-    : plural("site.media.rejected.heic.several", more.length + 1);
 }
 
 /** How many pictures a notice names, before "and 3 more". */
@@ -372,16 +385,19 @@ export function changedMessage(changed: readonly ChangedImage[] = []): string | 
 /** How long each notice of an import stays: they name files, and say what to do. */
 const IMPORT_NOTICE_MS = 10_000;
 
+/** A notice's button, which opens Help at a topic. */
+type NoticeAction = { readonly label: string; readonly help: HelpTopic };
+
 /**
- * Shows the person a message: `importNotices`, or a stand-in for it in a test. `action` is a button
- * that opens Help at a topic. It names the topic, not what to run, so plain `toast` doesn't fit here:
- * it would drop the button and say nothing (#2964).
+ * Shows the person a message: `importNotices`, or a stand-in for it in a test. `action`
+ * names a Help topic, not what to run, so plain `toast` doesn't fit here: it would drop the button and
+ * say nothing (#2964).
  */
 export type Notify = (
   message: string,
   options?: {
     readonly duration: number;
-    readonly action?: { readonly label: string; readonly help: HelpTopic };
+    readonly action?: NoticeAction;
   },
 ) => void;
 
@@ -395,19 +411,13 @@ export function tellImport(
   notify: Notify,
   kind?: MediaWanted["kind"],
 ): void {
-  const leftOut = importMessages(result, kind);
-  const heic = "rejected" in result ? heicMessage(result.rejected) : undefined;
+  const leftOut = leftOutNotices(result, kind);
   const changed = "changed" in result ? changedMessage(result.changed) : undefined;
   if (changed !== undefined) {
-    const alone = leftOut.length === 0 && heic === undefined;
-    notify(changed, { duration: alone ? IMPORT_NOTICE_MS : 2 * IMPORT_NOTICE_MS });
+    notify(changed, { duration: leftOut.length === 0 ? IMPORT_NOTICE_MS : 2 * IMPORT_NOTICE_MS });
   }
-  for (const message of leftOut) notify(message, { duration: IMPORT_NOTICE_MS });
-  if (heic !== undefined) {
-    notify(heic, {
-      duration: IMPORT_NOTICE_MS,
-      action: { label: t("site.media.showHeicHelp"), help: "media.heic" },
-    });
+  for (const { message, ...action } of leftOut) {
+    notify(message, { duration: IMPORT_NOTICE_MS, ...action });
   }
 }
 

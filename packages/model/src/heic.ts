@@ -66,8 +66,8 @@ function boxOf(bytes: Uint8Array, type: number, at: number, end: number): Box | 
   return undefined;
 }
 
-/** What a file's main picture is coded with; `undefined` when that can't be read. */
-function mainPicture(bytes: Uint8Array): "hevc" | "av1" | "other" | undefined {
+/** What a file's main picture is coded with; `undefined` when it's neither, or can't be read. */
+function mainPicture(bytes: Uint8Array): "hevc" | "av1" | undefined {
   const meta = boxOf(bytes, META, 0, bytes.length);
   if (meta === undefined) return undefined;
   // These boxes start with a version and flags, four bytes together.
@@ -97,7 +97,7 @@ function mainPicture(bytes: Uint8Array): "hevc" | "av1" | "other" | undefined {
   if (HEVC_ITEMS.has(mainType)) return "hevc";
   if (mainType === AV1_ITEM) return "av1";
   // Its tiles say, when they're all alike.
-  if (!MADE_OF_OTHERS.has(mainType) || hevc === av1) return "other";
+  if (!MADE_OF_OTHERS.has(mainType) || hevc === av1) return undefined;
   return hevc ? "hevc" : "av1";
 }
 

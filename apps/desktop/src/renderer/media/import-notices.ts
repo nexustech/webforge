@@ -7,11 +7,9 @@ import type { Notify } from "./import-media.js";
 export const importNotices =
   (help: Pick<HelpApi, "open">): Notify =>
   (message, options) => {
-    const { action, ...rest } = options ?? {};
+    const action = options?.action;
     toast(message, {
-      ...rest,
-      ...(action === undefined
-        ? {}
-        : { action: { label: action.label, onClick: () => openHelpAt(help, action.help) } }),
+      ...options,
+      action: action && { label: action.label, onClick: () => openHelpAt(help, action.help) },
     });
   };

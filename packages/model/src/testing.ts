@@ -278,7 +278,7 @@ export function pngChunk(type: string, data: Uint8Array = new Uint8Array()): Uin
   const chunk = new Uint8Array(12 + data.length);
   const view = new DataView(chunk.buffer);
   view.setUint32(0, data.length);
-  for (let index = 0; index < 4; index += 1) chunk[4 + index] = type.charCodeAt(index);
+  chunk.set(ascii(type), 4);
   chunk.set(data, 8);
   view.setUint32(8 + data.length, crc32(chunk, 4, 8 + data.length));
   return chunk;
@@ -301,9 +301,8 @@ export const ascii = (letters: string): Uint8Array<ArrayBuffer> =>
 
 /** A box of a HEIF file: its size and `type` (four letters), then `data`. */
 export function heifBox(type: string, ...data: readonly Uint8Array[]): Uint8Array {
-  const length = data.reduce((sum, part) => sum + part.length, 8);
   const box = withInserted(new Uint8Array(8), 8, ...data);
-  new DataView(box.buffer).setUint32(0, length);
+  new DataView(box.buffer).setUint32(0, box.length);
   box.set(ascii(type), 4);
   return box;
 }
@@ -356,7 +355,7 @@ export function webpChunk(type: string, data: Uint8Array): Uint8Array {
 
 /** A WebP file of `chunks`: its RIFF header, then each. */
 export function webpOf(...chunks: readonly Uint8Array[]): Uint8Array {
-  const data = withInserted(new Uint8Array([0x57, 0x45, 0x42, 0x50]), 4, ...chunks);
+  const data = withInserted(ascii("WEBP"), 4, ...chunks);
   return webpChunk("RIFF", data);
 }
 

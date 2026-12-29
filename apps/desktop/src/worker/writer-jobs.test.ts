@@ -42,6 +42,14 @@ function recordingWriter() {
   };
 }
 
+/** A file over Media's size limit, which starts with `start`. */
+const large = (name: string, start: Uint8Array) => {
+  const path = join(tempDir(), name);
+  writeFileSync(path, start);
+  truncateSync(path, MAX_MEDIA_BYTES + 1);
+  return { path };
+};
+
 describe("createWriterJobs", () => {
   it("prepares without opening the site, then stores the prepared bytes with their hash", async () => {
     const writer = recordingWriter();
@@ -269,12 +277,6 @@ describe("createWriterJobs", () => {
 
   it("says a file over the size limit is of the other kind, when it is (#2861)", async () => {
     const jobs = createWriterJobs(recordingWriter().open);
-    const large = (name: string, start: Uint8Array) => {
-      const path = join(tempDir(), name);
-      writeFileSync(path, start);
-      truncateSync(path, MAX_MEDIA_BYTES + 1);
-      return { path };
-    };
     const photo = large("shop.jpg", heroPhoto());
     const prices = large("prices.pdf", new TextEncoder().encode("%PDF-1.7"));
     const reasonFor = async (source: { path: string }, kind?: "image" | "file") => {
@@ -311,14 +313,8 @@ describe("createWriterJobs", () => {
 
   it("says a HEIC over the size limit is one, from its start alone (#2964)", async () => {
     const jobs = createWriterJobs(recordingWriter().open);
-    const large = (start: Uint8Array) => {
-      const path = join(tempDir(), "IMG_1234.heic");
-      writeFileSync(path, start);
-      truncateSync(path, MAX_MEDIA_BYTES + 1);
-      return { path };
-    };
     const reasonFor = async (start: Uint8Array, kind?: "image" | "file") => {
-      const answer = await jobs.prepare(1, "IMG_1234.heic", large(start), kind);
+      const answer = await jobs.prepare(1, "IMG_1234.heic", large("IMG_1234.heic", start), kind);
       return answer.status === "rejected" ? answer.reason : answer.status;
     };
 
