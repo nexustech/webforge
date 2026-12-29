@@ -81,6 +81,12 @@ describe("a drawing of a site's own component, as it may be shown (C4, ADR 0028 
     expect(htmlOf(html)).toHaveProperty("html");
   });
 
+  it("isn't shown when it asks for a script that isn't offered (#2164)", () => {
+    expect(htmlOf('<p>Hi</p><div data-wf-behaviour="consent"></div>')).toEqual({
+      problem: "unknown-behaviour",
+    });
+  });
+
   it("passes on why there's none", () => {
     expect(cleanedDrawing({ problem: "code" })).toEqual({ problem: "code" });
   });

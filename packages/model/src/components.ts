@@ -303,7 +303,7 @@ export type SnapshotComponent = z.infer<typeof snapshotComponentSchema>;
  * or it was written for a newer Webforge. Three more are faults of its code that have a name, as
  * a browser would move what it drew out of its place: a list's item in no list, a table's row or
  * cell in no table, and something in a table that's in no cell of it. Or it has more classes than
- * the canvas's stylesheet can be compiled for in time.
+ * the canvas's stylesheet can be compiled for in time, or asks for a script that isn't offered (#2164).
  */
 export const OWN_DRAWING_PROBLEMS = [
   "untrusted",
@@ -314,6 +314,7 @@ export const OWN_DRAWING_PROBLEMS = [
   "loose-table-part",
   "loose-in-table",
   "too-many-classes",
+  "unknown-behaviour",
 ] as const;
 
 /** One of `OWN_DRAWING_PROBLEMS`. */

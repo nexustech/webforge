@@ -1,4 +1,5 @@
 import type { SiteText } from "@webforge/i18n/site-text";
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useBox } from "./box-text.js";
 import { StrokeIcon } from "./stroke-icon.js";
@@ -88,10 +89,47 @@ export function Lightbox({
 }
 
 /**
- * The attribute an Image that opens larger has on its figure (3.20): a page with one gets the
- * {@link singleLightboxHtml} its Images share.
+ * The attribute an Image that opens larger has on its figure (3.20), and the link of a component's
+ * own picture that does (#2164): a page with one gets the {@link singleLightboxHtml} they share.
  */
 export const ENLARGE_ATTRIBUTE = "data-wf-enlarge";
+
+/**
+ * The link round a picture that opens larger: to its file, so it works without the script, and
+ * named for what it does, as the picture's `name` (its alt text, or its caption) says only what it shows.
+ */
+export function EnlargeLink({
+  href,
+  name,
+  siteText,
+  className,
+  alone = false,
+  children,
+}: {
+  readonly href: string;
+  readonly name: string;
+  readonly siteText: SiteText;
+  readonly className?: string;
+  /** Whether nothing round it says that it opens alone, in the page's one lightbox. */
+  readonly alone?: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      className={className}
+      aria-label={
+        name === ""
+          ? siteText("siteText.openLargerPicture")
+          : siteText("siteText.openLargerPictureOf", { name })
+      }
+      data-wf-lightbox-item=""
+      {...(alone ? { [ENLARGE_ATTRIBUTE]: "" } : {})}
+    >
+      {children}
+    </a>
+  );
+}
 
 /**
  * The single-picture lightbox the export adds once to a page whose Images open larger (#646),

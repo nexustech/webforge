@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { boxOf } from "./exported-site.js";
 import { OWN_COMPONENT_SITE } from "./sites/own-component.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -120,5 +121,130 @@ test.describe("on a short page of a theme that colours every second section", ()
     await expect(page.locator("h1")).toHaveText(["Banner"]);
     await expect(page.getByText("Order now")).toHaveCount(0);
     await expect(page.getByText("Our menu")).toHaveCSS("text-decoration-line", "none");
+  });
+});
+
+test.describe("a picture that opens larger (#2164)", () => {
+  test.beforeEach(({ page }) => openSite(page, OWN_COMPONENT_SITE, "larger/index.html"));
+
+  /** The link round the picture whose alt text is `alt`. */
+  const linkOf = (page: Page, alt: string) =>
+    page.getByRole("link", { name: `Open a larger image: ${alt}` });
+
+  test("opens over the page with its own caption, by a click or a key, and closes", async ({
+    page,
+  }) => {
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toHaveCount(0);
+    for (const [alt, caption, open] of [
+      ["Our shop", "The shop, in 1998", "click"],
+      ["Rosa", "The baker, in 1998", "key"],
+    ] as const) {
+      const link = linkOf(page, alt);
+      if (open === "click") await link.click();
+      else {
+        // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes links by.
+        await page.keyboard.press("Tab");
+        await link.focus();
+        // On the picture, inside its edge: this one is placed apart from its link, in a box that clips.
+        const ring = link.getByRole("img");
+        await expect(ring).toHaveCSS("outline-style", "auto");
+        await expect(ring).toHaveCSS("outline-offset", /^-/);
+        await page.keyboard.press("Enter");
+      }
+      await expect(dialog).toBeVisible();
+      const large = dialog.getByRole("img", { name: alt });
+      await expect
+        .poll(() => large.evaluate((image: HTMLImageElement) => image.naturalWidth))
+        .toBeGreaterThan(0);
+      await expect(dialog.getByText(caption)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
+      await expect(link).toBeFocused();
+    }
+  });
+
+  test("is laid out as one that doesn't, and isn't a link of its own in a link", async ({
+    page,
+  }) => {
+    const own = card(page, "The shop");
+    const [larger, plain] = [
+      await boxOf(linkOf(page, "Our shop").getByRole("img")),
+      await boxOf(own.locator("img.plain")),
+    ];
+    expect([larger.width, larger.height]).toEqual([plain.width, plain.height]);
+    await expect(own.locator("a a")).toHaveCount(0);
+    await own.locator("a.card").click();
+    await expect(page).toHaveURL(/about\.html$/);
+  });
+
+  test("leaves nothing hand-written that Webforge's scripts read, and no button", async ({
+    page,
+  }) => {
+    await expect(page.getByText("Hand-written")).toHaveCount(2);
+    await expect(page.locator(".wf-own [data-wf-consent], .wf-own button")).toHaveCount(0);
+    await expect(page.getByText("Order now")).toHaveCount(0);
+    // One for each picture that opens larger: not the link to an email address.
+    await expect(page.locator(".wf-own [data-wf-lightbox-item]")).toHaveCount(2);
+    await expect(page.locator("dialog")).toHaveCount(1);
+  });
+
+  test.describe("without scripts", () => {
+    test.use({ javaScriptEnabled: false });
+
+    test("is a link to its file", async ({ page }) => {
+      await linkOf(page, "Rosa").getByRole("img").click();
+      await expect(page).toHaveURL(/^file:.*\/portrait[^/]*\.(?:png|jpe?g)$/);
+    });
+  });
+});
+
+test.describe("pictures that open larger in a row, and swapped by width (#2164)", () => {
+  test.beforeEach(({ page }) => openSite(page, OWN_COMPONENT_SITE, "row/index.html"));
+
+  test("are spaced and lined as ones that don't", async ({ page }) => {
+    const placed = (row: string) =>
+      page.locator(`.${row} img`).evaluateAll((images) => {
+        const start = images[0]?.closest("div")?.getBoundingClientRect().x ?? 0;
+        return images.map((image) => {
+          const { x, width, height } = image.getBoundingClientRect();
+          return [Math.round(x - start), width, height];
+        });
+      });
+    const larger = await placed("larger-row");
+    expect(larger).toEqual(await placed("plain-row"));
+    // They overlap: each starts before the one before it ends.
+    const [[first = 0, width = 0] = [], [second = 0] = []] = larger;
+    expect(second).toBeLessThan(first + width);
+    await expect(page.locator(".larger-row > a")).toHaveCount(3);
+  });
+
+  for (const [device, width, shown, size] of [
+    ["a phone", 375, "on-phone", 96],
+    ["a computer", 1280, "on-computer", 192],
+  ] as const) {
+    test.describe(`on ${device}`, () => {
+      test.use({ viewport: { width, height: 700 } });
+
+      test("the keyboard stops only on the one that shows", async ({ page, browserName }) => {
+        const box = page.locator(".swap-box");
+        const picture = box.locator(`img.${shown}`);
+        // As tall as what it's in, whose height a link with a box of its own would lose.
+        expect(await boxOf(picture)).toMatchObject({ width: size, height: 96 });
+        await expect(box.locator("a:visible")).toHaveCount(1);
+        // WebKit's Tab passes every link by, so what it can show is above.
+        if (browserName === "webkit") return;
+        await page.locator(".larger-row a").last().focus();
+        await page.keyboard.press("Tab");
+        await expect(box.locator("a", { has: page.locator(`img.${shown}`) })).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(page.getByRole("link", { name: "Read more" })).toBeFocused();
+      });
+    });
+  }
+
+  test("beside a button in a link, which goes where the link does", async ({ page }) => {
+    await page.getByRole("link", { name: "Read more" }).getByText("Read more").click();
+    await expect(page).toHaveURL(/about\.html$/);
   });
 });

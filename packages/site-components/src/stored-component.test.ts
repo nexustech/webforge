@@ -1,12 +1,18 @@
-import type { SnapshotComponent } from "@webforge/model";
+import { ownDrawingKey, type SnapshotComponent } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { describe, expect, it } from "vitest";
 import { siteLibrary } from "./catalogue/index.js";
 import { CATALOGUE, catalogueWith } from "./catalogue-data.js";
 import { catalogueOf } from "./catalogue-of.js";
 import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
-import { documentsLinkedBy, mediaUsedBy, renderNodesToHtml } from "./render-static.js";
+import {
+  behavioursUsedBy,
+  documentsLinkedBy,
+  mediaUsedBy,
+  renderNodesToHtml,
+} from "./render-static.js";
 import { withStoredComponents } from "./stored-component.js";
+import { drawnForBuild } from "./stored-data.js";
 
 /** A site's own section, a price card, `descriptor` over its own (C1). */
 const component = (id: string, descriptor: Partial<SnapshotComponent["descriptor"]> = {}) =>
@@ -311,6 +317,44 @@ describe("main's catalogue of a site's own components (C1)", () => {
 
     expect(catalogueWith(components)).toEqual(
       catalogueOf(withStoredComponents(siteLibrary, components)),
+    );
+  });
+});
+
+describe("Webforge's scripts a site's own component asks for (#2164)", () => {
+  const card = component("pricecard0000000", {
+    fields: { title: { kind: "text", label: "Title" }, photo: { kind: "media", label: "Photo" } },
+    defaults: { title: "Our price" },
+  });
+  const LARGER = '<img data-wf-field="photo" data-wf-behaviour="lightbox">';
+  const photo = { mediaId: "cake" };
+
+  /** The scripts a website of one card with `props` has, when the card drew `html`. */
+  const scripts = (html: string, props: Readonly<Record<string, unknown>> = { photo }) => {
+    // By the values stored: its title is the default, which the drawing's name doesn't have.
+    const drawings = drawnForBuild({ [ownDrawingKey(card, props)]: { html } });
+    const library = withStoredComponents(siteLibrary, [card], drawings);
+    return behavioursUsedBy([{ type: card.type, props: { id: "one", ...props } }], library);
+  };
+
+  it("are those of what it shows", () => {
+    expect(scripts(`<p>Hi</p>${LARGER}`)).toEqual(["lightbox"]);
+    expect(scripts('<p>Hi</p><img data-wf-field="photo">')).toEqual([]);
+  });
+
+  it("aren't those of a picture that isn't chosen, is in a link or is in a button left out", () => {
+    expect(scripts(`<p>Hi</p>${LARGER}`, {})).toEqual([]);
+    expect(scripts(`<p>Hi</p><a href="#more">${LARGER}</a>`)).toEqual([]);
+    expect(scripts(`<p>Hi</p><button>${LARGER}</button>`)).toEqual([]);
+  });
+
+  it("are none for one left out of the website, or not drawn yet", () => {
+    expect(scripts(`${LARGER}<li>Hi</li>`)).toEqual([]);
+    // Too much for one element, once its pictures are in it.
+    expect(scripts(LARGER.repeat(1_000))).toEqual([]);
+    const undrawn = withStoredComponents(siteLibrary, [card], () => () => undefined);
+    expect(behavioursUsedBy([{ type: card.type, props: { id: "one", photo } }], undrawn)).toEqual(
+      [],
     );
   });
 });

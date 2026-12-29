@@ -36,6 +36,7 @@ describe("leftOut (#2937)", () => {
     "loose-table-part",
     "loose-in-table",
     "too-many-classes",
+    "unknown-behaviour",
     "newer",
   ])("lists one left out for %s", (problem) => {
     const site = testSite([own("a")]);

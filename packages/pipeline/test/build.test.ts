@@ -1105,6 +1105,37 @@ describe("buildSite: checks (X5)", () => {
     expect(text(result, sheet ?? "")).toContain("overflow-clip-margin: 40px");
   });
 
+  it("ships the script and the dialog a component's picture opens larger with, once, if any does (#2164)", async () => {
+    const card = testComponent("pricecard0000000", {
+      fields: { photo: { kind: "media", label: "Picture" } },
+      defaults: {},
+    });
+    /** A site with two of it, drawn with the place `place` for its picture. */
+    const built = async (props: Readonly<Record<string, unknown>>, place: string) => {
+      const html = `<p>Hi</p><img data-wf-field="${place}" data-wf-behaviour="lightbox">`;
+      const drawings = drawnForBuild({ [ownDrawingKey(card, props)]: { html } });
+      const library = withStoredComponents(siteLibrary, [card], drawings);
+      const nodes = ["one", "two"].map((id) => ({ type: card.type, props: { id, ...props } }));
+      const media = [
+        { id: "hero", name: "hero", mimeType: "image/png", data: blackPng(1200, 800) },
+      ] as const;
+      return buildSite(siteWith(nodes, { media }), library, resources);
+    };
+
+    const scriptOf = (result: Awaited<ReturnType<typeof built>>) =>
+      [...result.files.keys()].filter((path) => path.startsWith("assets/js/"));
+
+    const page = await built({ photo: { mediaId: "hero" } }, "photo");
+    expect(text(page, "index.html").match(/data-wf-lightbox-item/g)).toHaveLength(2);
+    expect(text(page, "index.html").match(/<dialog/g)).toHaveLength(1);
+    expect(scriptOf(page)).toHaveLength(1);
+    expect(text(page, scriptOf(page)[0] ?? "")).toContain("dialog[data-wf-lightbox-single]");
+    // With none chosen, nothing opens, so there's nothing to load for it.
+    const none = await built({}, "-");
+    expect(scriptOf(none)).toEqual([]);
+    expect(text(none, "index.html")).not.toMatch(/<dialog|data-wf-/);
+  });
+
   it("writes no address for a component's empty link, and nothing for its deleted picture (#2163)", async () => {
     const card = testComponent("pricecard0000000", {
       label: "Price card",

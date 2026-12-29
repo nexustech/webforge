@@ -10,6 +10,7 @@ import { placedImage } from "./picture.js";
 import type { FieldDef } from "./schema.js";
 import {
   type DrawingsOf,
+  drawnBehavioursOf,
   drawnHeadingsOf,
   leftOutOf,
   type StoredData,
@@ -55,7 +56,12 @@ function storedComponentDef(component: SnapshotComponent, drawings?: DrawingsOf)
       ...(drawingOf === undefined ? {} : { drawingOf }),
     },
     drawnHeadings: drawnHeadingsOf(stored, drawingOf),
-    ...(drawingOf === undefined ? {} : { leftOut: leftOutOf(stored, drawingOf) }),
+    ...(drawingOf === undefined
+      ? {}
+      : {
+          leftOut: leftOutOf(stored, drawingOf),
+          drawnBehaviours: drawnBehavioursOf(stored, drawingOf),
+        }),
   };
 }
 
