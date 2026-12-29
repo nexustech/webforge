@@ -117,8 +117,6 @@ describe("the FAQ's question style (#1606)", () => {
       expect(list.includes("md:*:nth-2:border-t"), variant).toBe(variant === "columns");
       for (const each of items) {
         expect(each.className, variant).not.toMatch(/\bbg-|\bborder\b/);
-        // A question to open takes the focus, and its ring is on the section's own Background.
-        expect(each.classList.contains("outline-current"), variant).toBe(variant !== "open");
       }
     }
   });

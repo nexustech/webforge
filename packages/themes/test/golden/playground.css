@@ -195,6 +195,7 @@
   --wf-link-decoration: underline;
   --wf-link-hover-decoration: underline;
   --wf-link-color: currentColor;
+  --wf-field-edge: 60%;
   --wf-hover-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
   --wf-button-fade: color 0.2s cubic-bezier(0, 0, 0.2, 1), background-color 0.2s cubic-bezier(0, 0, 0.2, 1), border-color 0.2s cubic-bezier(0, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0, 0, 0.2, 1), transform 0.2s cubic-bezier(0, 0, 0.2, 1);
   --wf-hover-speed: 150ms;
@@ -292,6 +293,7 @@
 }
 [data-theme="wf_inverse"] {
   --wf-link-color: currentColor;
+  --wf-field-edge: 60%;
   --wf-color-primary-50: oklch(97% 0.0325 295);
   --wf-color-primary-100: oklch(94% 0.052 295);
   --wf-color-primary-200: oklch(88% 0.078 295);
@@ -432,7 +434,6 @@
 }
 @utility wf-on-ground {
   @media not print {
-    outline-color: var(--wf-ink) !important;
     &:is(.btn-outline):not(.btn-disabled, :disabled) {
       --btn-color: var(--wf-ink) !important;
       --btn-fg: var(--wf-paper) !important;
@@ -452,6 +453,40 @@
     &:not(.btn-disabled, :disabled) {
       border-color: var(--wf-edge, var(--btn-border));
     }
+  }
+}
+@layer base {
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+@layer utilities {
+  :is(.wf-ring:focus-visible, .btn:focus-visible, .checkbox:focus-visible, .collapse:has(> summary:focus-visible), :is(.input, .textarea, .select):focus) {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+    --tw-ring-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;
+    box-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;
+  }
+  .wf-ring-inside { outline: none; }
+  .wf-ring-inside:focus-visible img {
+    border: 6px solid Canvas;
+    outline: 2px solid CanvasText;
+    outline-offset: -4px;
+  }
+  .menu li > :is(a, summary):not(.btn):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+}
+@layer utilities {
+  @layer daisyui.l1.l2.l3 {
+    .input, .textarea, .select { --input-color: color-mix(in oklab, var(--color-base-content) var(--wf-field-edge), var(--color-base-100)); }
+    .checkbox {
+      border-color: var(--input-color, color-mix(in oklab, var(--color-base-content) var(--wf-field-edge), var(--color-base-100)));
+      background-color: var(--color-base-100);
+    }
+    .checkbox:checked { background-color: var(--input-color, var(--color-base-100)); }
   }
 }
 @utility wf-ticks {
@@ -578,6 +613,7 @@
   --color-error: oklch(48% 0.19 27);
   --color-error-content: oklch(100% 0 0);
   --wf-link-color: currentColor;
+  --wf-field-edge: 60%;
   --wf-color-primary-50: oklch(97% 0.0525 295);
   --wf-color-primary-100: oklch(94% 0.084 295);
   --wf-color-primary-200: oklch(88% 0.126 295);

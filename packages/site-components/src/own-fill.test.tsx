@@ -147,7 +147,7 @@ describe("a picture that opens larger in a component's drawing (#2164)", () => {
   it("is in a link to its file, named by its alt text, and laid out as without it", () => {
     const plain = filled('<img data-wf-field="photo" class="h-48">', { photo });
     expect(filled(LARGER, { photo })).toBe(
-      `<a href="../images/cake.jpg" class="outline-none [&amp;:focus-visible_img]:-outline-offset-4 [&amp;:focus-visible_img]:[outline-style:auto]" aria-label="Open a larger image: A cake" data-wf-lightbox-item="" data-wf-enlarge="">${plain}</a>`,
+      `<a href="../images/cake.jpg" class="wf-ring-inside" aria-label="Open a larger image: A cake" data-wf-lightbox-item="" data-wf-enlarge="">${plain}</a>`,
     );
     expect(filled(LARGER, { photo: { ...photo, alt: '"><b>' } })).toContain(
       'aria-label="Open a larger image: &quot;&gt;&lt;b&gt;"',
@@ -155,9 +155,7 @@ describe("a picture that opens larger in a component's drawing (#2164)", () => {
     expect(filled(LARGER, { photo: { ...photo, alt: " " } })).toContain(
       'aria-label="Open a larger image"',
     );
-    expect(fillClasses(DEF, {})).toEqual(
-      expect.arrayContaining(["outline-none", "[&:focus-visible_img]:[outline-style:auto]"]),
-    );
+    expect(fillClasses(DEF, {})).toEqual(expect.arrayContaining(["wf-ring-inside"]));
   });
 
   it("has its link hidden wherever it is, on the canvas too", () => {

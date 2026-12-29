@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { boxOf } from "./exported-site.js";
+import { readRings } from "./ring-reader.js";
 import { BESIDE, FAQ_SITE, QUESTIONS } from "./sites/faq.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -88,20 +89,12 @@ test("numbers the questions a visitor sees, unheard, as nothing in their names i
   }
 });
 
-test("rings the question with the focus in the colour of its text, on any Background (#1606)", async ({
-  page,
-}) => {
+test("rings the question with the focus, on any Background (#1606, #3087)", async ({ page }) => {
   await openSite(page, FAQ_SITE, "index.html");
   for (const title of ["Lines", "Reversed", "Coloured"]) {
-    const question = section(page, title).locator("details").nth(1);
-    await question.locator("summary").focus();
-    await page.keyboard.press("Shift");
-    await expect(question, title).toHaveCSS("outline-style", "solid");
-    const { ring, text } = await question.evaluate((one) => {
-      const { outlineColor, color } = getComputedStyle(one);
-      return { ring: outlineColor, text: color };
-    });
-    expect(ring, title).toBe(text);
+    const { failures, read } = await readRings(page, `section:has(h2:text-is("${title}"))`);
+    expect(read["a question"], title).toBeGreaterThan(1);
+    expect(failures, title).toEqual([]);
   }
 });
 

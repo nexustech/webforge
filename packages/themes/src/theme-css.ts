@@ -33,6 +33,7 @@ import {
   WALL_CLASS,
 } from "@webforge/model";
 import { inverseColors, ownColorOf, resolveColorRef, shadeOf } from "./colors.js";
+import { FIELD_RULES, fieldEdgeValue, RING_RULES } from "./control-rules.js";
 import { isStriped, looksSame } from "./ground-colours.js";
 import { inEvenSection, labelOnGround, textOnGround } from "./text-on-ground.js";
 
@@ -456,6 +457,7 @@ const shadeValues = (
 const pagePaletteValues = (tokens: ThemeTokens, textsOn: readonly string[]) => [
   ...roleValues(tokens.colors, tokens.scheme),
   linkColorValue(tokens),
+  fieldEdgeValue(tokens.colors),
   ...shadeValues(tokens, "colors", textsOn),
 ];
 
@@ -594,8 +596,7 @@ const childrenWith = (
  * A button that isn't on one of the page's surfaces ({@link ON_GROUND_CLASS}, #2979), a utility, so
  * it's in the stylesheet only where a page has one. All of it is marked to win over the theme's own
  * rule for a dark band ({@link buttonRules}), whose colours a Background covers.
- * - The focus ring of every button is in the text's colour, as Brand's can't be seen on Brand.
- * - An outlined one is in it too, a main one in a theme that outlines those included. At rest it takes
+ * - An outlined one is in the text's colour, a main one in a theme that outlines those included. At rest it takes
  *   it from the text itself, so it changes with a Background that changes when hovered. Hovered, it's
  *   filled with that colour as it is: daisyUI darkens the fill, on which the label may not be read.
  * - A second button drawn as a text link has no fill, so its label keeps the text's colour.
@@ -615,7 +616,6 @@ function onGroundRule(tokens: ThemeTokens): string[] {
   return [
     `@utility ${ON_GROUND_CLASS} {`,
     "  @media not print {",
-    "    outline-color: var(--wf-ink) !important;",
     `    &:is(.btn-outline${main}):not(${others}) {`,
     "      --btn-color: var(--wf-ink) !important;",
     "      --btn-fg: var(--wf-paper) !important;",
@@ -1163,6 +1163,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // 1.4.1), and in the main colour when it isn't always underlined, apart from the text.
     "  --wf-link-hover-decoration: underline;",
     linkColorValue(tokens),
+    fieldEdgeValue(tokens.colors),
     `  --wf-hover-shadow: ${HOVER_SHADOW[tokens.shadow]};`,
     // What a button with a timed hover (2.28) transitions: daisyUI's own fade of its colours, which
     // a transition of the hover's alone would replace, then the hover's at its speed and easing,
@@ -1176,6 +1177,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     "}",
     `[data-theme="${INVERSE_THEME}"] {`,
     linkColorValue(tokens),
+    fieldEdgeValue(inverse),
     ...shadeValues(tokens, "inverse", textsOn),
     "}",
     ...buttonRules(tokens),
@@ -1186,6 +1188,8 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...onGroundRule(tokens),
     ...EDGE_RULE,
     ...bandEdgeRules(tokens),
+    ...RING_RULES,
+    ...FIELD_RULES,
     ...TICK_RULES,
     ...OPEN_ARROW_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
@@ -1289,6 +1293,7 @@ export function themeValuesCss(
     ...typeScaleDeclarations(tokens),
     linkDecoration(tokens),
     linkColorValue(tokens),
+    fieldEdgeValue(tokens.colors),
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
     ...shadeValues(tokens, "colors", textsOn),
     "}",
@@ -1296,6 +1301,7 @@ export function themeValuesCss(
     `[data-theme="${INVERSE_THEME}"] {`,
     ...daisyValues(tokens, inverse, schemeOf(inverse)),
     linkColorValue(tokens),
+    fieldEdgeValue(inverse),
     ...shadeValues(tokens, "inverse", textsOn),
     "}",
     `.${PAGE_PALETTE_CLASS} {`,

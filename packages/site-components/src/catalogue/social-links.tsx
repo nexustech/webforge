@@ -1,4 +1,5 @@
 import { optionsOf, t } from "@webforge/i18n/components";
+import { RING_CLASS } from "@webforge/model";
 import { colorClass } from "../color-class.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -54,7 +55,13 @@ const socialLinks = defineComponent({
             // biome-ignore lint/suspicious/noArrayIndexKey: profiles have no ids, render in the order Site Settings keep them, and hold no state.
             <li key={index}>
               {/* rel="me": the page is the site's own profile there (Mastodon verifies it). */}
-              <a href={profile.url} rel="me" aria-label={name} title={name}>
+              <a
+                className={`block ${RING_CLASS}`}
+                href={profile.url}
+                rel="me"
+                aria-label={name}
+                title={name}
+              >
                 <SocialLogo network={profile.network} className={logo} />
               </a>
             </li>

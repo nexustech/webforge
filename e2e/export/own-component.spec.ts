@@ -256,10 +256,10 @@ test.describe("carousels and tabs (#2164)", () => {
     // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes buttons by.
     await page.keyboard.press("Tab");
     await next.focus();
-    // White in black, so it shows on whatever colour is behind it.
+    // The browser's own two colours, so it shows on whatever is behind it (#3087).
     await expect(next).toHaveCSS("outline-style", "solid");
-    await expect(next).toHaveCSS("outline-color", "rgb(255, 255, 255)");
-    await expect(next).toHaveCSS("box-shadow", /rgb\(0, 0, 0\) 0px 0px 0px 4px/);
+    await expect(next).toHaveCSS("outline-color", "rgb(0, 0, 0)");
+    await expect(next).toHaveCSS("box-shadow", /rgb\(255, 255, 255\) 0px 0px 0px 6px/);
     await page.keyboard.press("Enter");
     const link = own.getByRole("link", { name: "Own link Three" });
     await isAt(own, 2);

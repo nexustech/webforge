@@ -1,0 +1,116 @@
+import { RING_CLASS, RING_INSIDE_CLASS, type ThemeTokens } from "@webforge/model";
+import { AA_LARGE, contrastRatio, type Lab, SURFACES, toLab, toOklch } from "./colors.js";
+
+// How a visitor sees what can be pressed and typed in, whatever is behind it (WCAG 1.4.11, 2.4.7):
+// the ring round what the keyboard is on (#3087) and a form field's edge (#3093). Each has one rule
+// here for every component, so nothing works a colour out for a place.
+
+/**
+ * The ring: a dark line between two light ones, or a light one between dark ones in a dark palette.
+ * `CanvasText` and `Canvas` are the browser's own two, far enough apart that one of them is told from
+ * any colour, any gradient and any picture. They follow `color-scheme`, which every palette sets.
+ *
+ * Its light lines are a shadow, which is also set as Tailwind's ring, as a Shadow someone chose is
+ * marked important and is written with that in its list: the two are drawn together. Nothing here is
+ * marked important, so a site's own stylesheet can draw a ring of its own.
+ *
+ * `--wf-ring-reach` is how far out it goes: less where something else is close by.
+ */
+const RING = [
+  "    outline: 2px solid CanvasText;",
+  "    outline-offset: 2px;",
+  "    --tw-ring-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;",
+  "    box-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;",
+] as const;
+
+/** What the ring goes round, while the keyboard is on it; a field, however it was reached. */
+const RINGED = [
+  `.${RING_CLASS}:focus-visible`,
+  ".btn:focus-visible",
+  ".checkbox:focus-visible",
+  ".collapse:has(> summary:focus-visible)",
+  ":is(.input, .textarea, .select):focus",
+] as const;
+
+/**
+ * The rings of a site.
+ * - A picture that opens larger has it inside its edge ({@link RING_INSIDE_CLASS}), as what it's in may
+ *   cut off what's outside. A shadow isn't drawn over a picture, so its light lines are a border.
+ * - What has only its words, a link in a text above all, has a line in their colour: where they can be
+ *   read, so can it, and a whole ring would cover the words beside it. As a base rule, so it's in place
+ *   of the browser's own ring, which WebKit draws in one blue whatever is behind it. daisyUI takes it
+ *   from a menu's links, so they have it again, inside them.
+ */
+export const RING_RULES: readonly string[] = [
+  "@layer base {",
+  "  :focus-visible {",
+  "    outline: 2px solid currentColor;",
+  "    outline-offset: 2px;",
+  "  }",
+  "}",
+  "@layer utilities {",
+  `  :is(${RINGED.join(", ")}) {`,
+  ...RING,
+  "  }",
+  `  .${RING_INSIDE_CLASS} { outline: none; }`,
+  `  .${RING_INSIDE_CLASS}:focus-visible img {`,
+  "    border: 6px solid Canvas;",
+  "    outline: 2px solid CanvasText;",
+  "    outline-offset: -4px;",
+  "  }",
+  "  .menu li > :is(a, summary):not(.btn):focus-visible {",
+  "    outline: 2px solid currentColor;",
+  "    outline-offset: -2px;",
+  "  }",
+  "}",
+];
+
+/** How much of the text's colour is in a field's edge, the page's being the rest, in percent. */
+export const FIELD_EDGE_SHARE = 60;
+
+/** `share` percent of `colors`' text in its page's colour, as CSS mixes them. */
+export function fieldEdge(colors: ThemeTokens["colors"], share: number) {
+  const text = toLab(colors["base-content"]);
+  const page = toLab(colors["base-100"]);
+  const mixed = (part: keyof Lab) => page[part] + ((text[part] - page[part]) * share) / 100;
+  return toOklch({ l: mixed("l"), a: mixed("a"), b: mixed("b") });
+}
+
+/**
+ * The share of the text's colour a field's edge needs in `colors` to be told from the field and from
+ * each of the page's surfaces: {@link FIELD_EDGE_SHARE}, or more in a theme whose text is only just
+ * read on them. All of it where even that can't be told.
+ */
+export function fieldEdgeShare(colors: ThemeTokens["colors"]): number {
+  for (let share = FIELD_EDGE_SHARE; share < 100; share += 5) {
+    const edge = fieldEdge(colors, share);
+    if (SURFACES.every((surface) => contrastRatio(edge, colors[surface]) >= AA_LARGE)) return share;
+  }
+  return 100;
+}
+
+/** daisyUI's own layer, where a class of its own for a field's colour (`input-primary`) still wins. */
+const DAISY_LAYER = "daisyui.l1.l2.l3";
+const EDGE =
+  "color-mix(in oklab, var(--color-base-content) var(--wf-field-edge), var(--color-base-100))";
+
+/**
+ * A form field's edge: solid, so it's the same on the page, in a Reversed section and over a picture.
+ * A tick box is filled as the other fields are, so its edge is always beside the page's colour.
+ */
+export const FIELD_RULES: readonly string[] = [
+  "@layer utilities {",
+  `  @layer ${DAISY_LAYER} {`,
+  `    .input, .textarea, .select { --input-color: ${EDGE}; }`,
+  "    .checkbox {",
+  `      border-color: var(--input-color, ${EDGE});`,
+  "      background-color: var(--color-base-100);",
+  "    }",
+  "    .checkbox:checked { background-color: var(--input-color, var(--color-base-100)); }",
+  "  }",
+  "}",
+];
+
+/** {@link fieldEdgeShare}'s for a palette of `colors`: a value, so the preview changes it with them. */
+export const fieldEdgeValue = (colors: ThemeTokens["colors"]): string =>
+  `  --wf-field-edge: ${fieldEdgeShare(colors)}%;`;

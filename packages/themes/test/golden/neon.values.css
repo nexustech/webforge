@@ -54,6 +54,7 @@
   --text-small--font-weight: 400;
   --wf-link-decoration: underline;
   --wf-link-color: currentColor;
+  --wf-field-edge: 60%;
   --wf-button-height: 2.5rem;
   --wf-color-primary-50: oklch(97% 0.06 345);
   --wf-color-primary-100: oklch(94% 0.096 345);
@@ -178,6 +179,7 @@
   --depth: 0;
   --noise: 0;
   --wf-link-color: currentColor;
+  --wf-field-edge: 60%;
   --wf-color-primary-50: oklch(97% 0.055 345);
   --wf-color-primary-100: oklch(94% 0.088 345);
   --wf-color-primary-200: oklch(88% 0.132 345);
@@ -290,6 +292,7 @@
   --color-error: oklch(75% 0.13 27);
   --color-error-content: oklch(20% 0.03 27);
   --wf-link-color: currentColor;
+  --wf-field-edge: 60%;
   --wf-color-primary-50: oklch(97% 0.06 345);
   --wf-color-primary-100: oklch(94% 0.096 345);
   --wf-color-primary-200: oklch(88% 0.144 345);

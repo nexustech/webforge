@@ -252,7 +252,7 @@ describe("a component's own arrows (#2164)", () => {
     );
     const next = one("[data-wf-carousel-next]");
     expect(next.className).toBe(
-      "size-2 hover:p-4 shadow-lg pointer-events-auto min-h-8 min-w-8 cursor-pointer focus-visible:opacity-100! focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-white focus-visible:shadow-[0_0_0_4px_black]!",
+      "size-2 hover:p-4 shadow-lg pointer-events-auto min-h-8 min-w-8 cursor-pointer focus-visible:opacity-100! wf-ring",
     );
     expect(next.outerHTML).not.toMatch(/style=|id=|btn-disabled/);
   });

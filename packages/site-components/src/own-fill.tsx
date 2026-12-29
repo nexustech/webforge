@@ -3,6 +3,7 @@ import {
   itemFieldsOfKind,
   PICTURES,
   RICH_TEXT,
+  RING_INSIDE_CLASS,
   rewriteRichTextLinks,
   TEXT_MARK_CLASSES,
   unescapeHtml,
@@ -101,7 +102,7 @@ export function fillClasses(
   });
   return [
     ...(hasPicture
-      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${ENLARGE_LINK_CLASSES} size-6 sr-only`.split(
+      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${RING_INSIDE_CLASS} size-6 sr-only`.split(
           " ",
         )
       : []),
@@ -154,14 +155,6 @@ function deadLink(attributes: readonly Attribute[]): Attribute[] {
       : [name, value],
   );
 }
-
-/**
- * The link round that picture shows the keyboard's focus on the picture itself, inside its edge: a
- * component can place it apart from its link (`absolute`), or in a box that cuts off what's outside.
- * The browser's own ring, which reads on any picture.
- */
-const ENLARGE_LINK_CLASSES =
-  "outline-none [&:focus-visible_img]:-outline-offset-4 [&:focus-visible_img]:[outline-style:auto]";
 
 const classesOf = (names = ""): string[] => names.split(/\s+/).filter((name) => name !== "");
 
@@ -324,13 +317,15 @@ export function fillHoles(
     );
     if (attributeOf(all, BEHAVIOUR_ATTRIBUTE) !== "lightbox") return renderToStaticMarkup(drawn);
     // As an Image that opens larger: the page gets one lightbox for them all. The link takes the
-    // `<picture>`'s place in what's round it, whose classes may style what's straight in it.
+    // `<picture>`'s place in what's round it, whose classes may style what's straight in it. Its ring
+    // is inside the picture's edge: a component can place the picture apart from its link
+    // (`absolute`), or in a box that cuts off what's outside.
     return renderToStaticMarkup(
       <EnlargeLink
         href={picture.image.src}
         name={picture.alt.trim()}
         siteText={context.siteText}
-        className={[ENLARGE_LINK_CLASSES, ...hiddenAsIn(classesOf(className))].join(" ")}
+        className={[RING_INSIDE_CLASS, ...hiddenAsIn(classesOf(className))].join(" ")}
         alone
       >
         {drawn}

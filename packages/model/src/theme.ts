@@ -237,10 +237,20 @@ export const ROUND_HOVERED_VARIANT = "wf-round-hovered";
 /**
  * The class on a button that isn't on one of the page's surfaces (#2979): an outlined one is drawn in
  * the colour of the text around it, `--wf-ink`, and when hovered is filled with it, its label in
- * `--wf-paper`; every one's focus ring is in it. `useOnGround` gives it, and the theme's stylesheet
+ * `--wf-paper`. `useOnGround` gives it, and the theme's stylesheet
  * says how, as only the theme knows whether its main buttons are outlined.
  */
 export const ON_GROUND_CLASS = "wf-on-ground";
+
+/**
+ * The class of what the keyboard can be on and has the site's ring round it then (#3087), beside what
+ * has it by daisyUI's own: every button, field and question. The theme's stylesheet draws it
+ * (`RING_RULES`).
+ */
+export const RING_CLASS = "wf-ring";
+
+/** The class of a link round one picture, which has the ring inside the picture's edge (#3087). */
+export const RING_INSIDE_CLASS = "wf-ring-inside";
 
 /**
  * The class on a filled button that isn't on one of the page's surfaces (#3015): where its fill looks

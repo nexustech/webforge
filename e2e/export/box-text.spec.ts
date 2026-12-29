@@ -171,15 +171,11 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       await openSite(page, site, "index.html");
     });
 
-    test("can be read, and so can each button's focus ring", async ({ page }) => {
-      const read = await readTexts(page, [], { rings: true });
+    test("can be read", async ({ page }) => {
+      const read = await readTexts(page);
 
       expect(read.read).toBeGreaterThan(300);
-      // Neon's Brand is under 3:1 on its Neutral, so a main button's ring is on a banner's own band.
-      const known = basename(site.dir).endsWith("-neon")
-        ? /"the ring of btn btn-primary[^"]*" in \S.* on section\.site-cta bg-neutral /
-        : undefined;
-      expect(read.failures.filter((each) => known?.test(each) !== true)).toEqual([]);
+      expect(read.failures).toEqual([]);
     });
 
     test("can be read with the pointer on each button", async ({ page }, testInfo) => {
@@ -339,16 +335,17 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       const header = page.locator("header.site-header");
       const section = await colourOf(header, "var(--color-primary-content)");
       const brand = await colourOf(header, "var(--color-primary)");
-      /** An outlined one's label and ring; a filled one's ring alone. */
+      /** An outlined one's label: a filled one's is its own all along. */
       const drawn = () =>
         button.evaluate((each) => {
-          const { backgroundColor, color, outlineColor } = getComputedStyle(each);
-          return backgroundColor === "rgba(0, 0, 0, 0)" ? [color, outlineColor] : [outlineColor];
+          const { backgroundColor, color } = getComputedStyle(each);
+          return backgroundColor === "rgba(0, 0, 0, 0)" ? color : undefined;
         });
-      for (const colour of await drawn()) expect(colour).toBe(section);
+      const atTop = await drawn();
+      if (atTop !== undefined) expect(atTop).toBe(section);
       await page.mouse.wheel(0, 600);
       await expect(header).toHaveAttribute("data-scrolled", "");
-      for (const colour of await drawn()) expect(colour).toBe(brand);
+      if (atTop !== undefined) expect(await drawn()).toBe(brand);
     });
   });
 }
