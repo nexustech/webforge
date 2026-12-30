@@ -206,6 +206,14 @@ describe("minifiedHtml", () => {
     await expect(minifiedHtml("<div>".repeat(600))).rejects.toThrow("too many elements");
   });
 
+  it("refuses formatting left open that each paragraph after it would open again", async () => {
+    const open = Array.from({ length: 400 }, (_, at) => `<b id=${at}>`).join("");
+
+    await expect(minifiedHtml(`<p>${open}</p>${"<p>a</p>".repeat(1000)}`)).rejects.toThrow(
+      "opens too many elements",
+    );
+  });
+
   it(
     "means the same to a browser, whatever the tags",
     async () => {
@@ -240,9 +248,8 @@ describe("minifiedHtml", () => {
     scaledTestTimeout(60_000),
   );
 
-  // GHSA-8hjf-fpv2-qp3w's inputs that apply, and others that repeat something, 256 KB of each: under a
-  // second on a quiet machine. Time that grew with the square of the length
-  // took 11 seconds and more, so the limit tells the two apart on a busy machine too.
+  // GHSA-8hjf-fpv2-qp3w's inputs that apply, and others that repeat something: 256 KB of each takes
+  // under a second on a quiet machine.
   it.each<[string, (length: number) => string]>([
     ["spaces in a srcset", (n) => `<img srcset="a${" ".repeat(n)}b">`],
     ["spaces in a style", (n) => `<p style="a:b${" ".repeat(n)}c;">x</p>`],
@@ -273,7 +280,7 @@ describe("minifiedHtml", () => {
       expect(performance.now() - start).toBeLessThan(
         shortLimit(
           scaledTestTimeout(5_000),
-          "time that grows with the square of the length takes 11 s and more",
+          "a speed check: a pattern that backtracks takes over a minute",
         ),
       );
     },
