@@ -55,6 +55,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   27: testimonialLayouts,
   28: richListItems,
   29: appOrProduct,
+  30: galleryRow,
 };
 
 /**
@@ -110,6 +111,15 @@ function richListItems(site: RawSite): RawSite {
  */
 function appOrProduct(site: RawSite): RawSite {
   return { ...site, formatVersion: 30 };
+}
+
+/**
+ * Format 30 → 31 (#1667): a Gallery's layout may be `row`. No older site has it, so nothing changes
+ * but the version: a build that reads only format 30 refuses a site with it as from a newer version,
+ * rather than draw the row as a grid.
+ */
+function galleryRow(site: RawSite): RawSite {
+  return { ...site, formatVersion: 31 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */
