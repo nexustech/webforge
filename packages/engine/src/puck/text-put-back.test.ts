@@ -1,0 +1,181 @@
+// @vitest-environment happy-dom
+import type { Editor } from "@tiptap/core";
+import { AllSelection, TextSelection } from "@tiptap/pm/state";
+import { afterEach, describe, expect, it } from "vitest";
+import { createTextEditor, type TextEditor } from "./text-editor.js";
+import { putBack, selectedWords } from "./text-put-back.js";
+
+// How a rewrite goes back into rich text (#3111), in the editor the app uses, with all its text
+// selected both ways: Ctrl+A selects the document, and a mouse the words in it.
+
+let made: TextEditor | undefined;
+afterEach(() => {
+  made?.destroy();
+  made = undefined;
+  document.body.replaceChildren();
+});
+
+function editorOf(text: string): Editor {
+  made?.destroy();
+  const element = document.body.appendChild(document.createElement("div"));
+  const pickLink = async () => undefined;
+  made = createTextEditor({ element, text, maxLength: 20_000, onChange: () => {}, pickLink });
+  const box = element.querySelector<HTMLElement & { editor?: Editor }>(".ProseMirror");
+  if (box?.editor === undefined) throw new Error("no editor");
+  return box.editor;
+}
+
+/** Where `words` start in `editor`'s text. */
+function placeOf({ state }: Editor, words: string): number {
+  let place = -1;
+  state.doc.descendants((node, at) => {
+    const start = node.isText ? (node.text ?? "").indexOf(words) : -1;
+    if (start >= 0 && place < 0) place = at + start;
+  });
+  if (place < 0) throw new Error(`no "${words}"`);
+  return place;
+}
+
+/** What's sent of the words selected in `editor`, and the text and the warning with `answer`. */
+function rewritten(editor: Editor, answer?: string) {
+  const words = selectedWords(editor.state);
+  const put = putBack(editor.state, words, answer ?? words.text);
+  if (put === undefined) throw new Error("nothing put back");
+  put.tr.doc.check();
+  editor.view.dispatch(put.tr);
+  return { sent: words.text, html: editor.getHTML(), loses: put.loses };
+}
+
+/** {@link rewritten} with all of `html` selected, the same by Ctrl+A and by hand. */
+function all(html: string, answer?: string) {
+  const [byKeys, byHand] = (["keys", "hand"] as const).map((how) => {
+    const editor = editorOf(html);
+    const { doc, tr } = editor.state;
+    const ends = [doc.resolve(0), doc.resolve(doc.content.size)] as const;
+    editor.view.dispatch(
+      tr.setSelection(how === "keys" ? new AllSelection(doc) : TextSelection.between(...ends)),
+    );
+    return rewritten(editor, answer);
+  });
+  expect(byHand).toEqual(byKeys);
+  return byKeys;
+}
+
+/** {@link rewritten} with the text from the start of `first` to the end of `last` selected. */
+function part(html: string, first: string, last: string, answer: string) {
+  const editor = editorOf(html);
+  const from = placeOf(editor, first);
+  editor.commands.setTextSelection({ from, to: placeOf(editor, last) + last.length });
+  return rewritten(editor, answer);
+}
+
+const ADDRESS = "<p>12 Mill Lane<br>Leeds</p>";
+const SELLS = "<p>We sell:</p><ul><li><p>Bread</p></li><li><p>Cakes</p></li></ul>";
+const STEPS = "<ol><li><p>Mix</p></li><li><p>Bake</p></li></ol>";
+const CENTRED =
+  '<p style="text-align: center;">Open daily</p><p style="text-align: center;">Nine to five</p>';
+const kept = (html: string, sent: string) => ({ sent, html, loses: false });
+
+describe("a rewrite put back where it was (#3111)", () => {
+  it("keeps a line break, and takes one more or one fewer", () => {
+    expect(all(ADDRESS)).toEqual(kept(ADDRESS, "12 Mill Lane\nLeeds"));
+    expect(all(ADDRESS, "12 Mill Lane, Leeds")?.html).toBe("<p>12 Mill Lane, Leeds</p>");
+    expect(all("<p>12 Mill Lane, Leeds</p>", "12 Mill Lane\r\nLeeds")?.html).toBe(ADDRESS);
+  });
+
+  it("keeps each paragraph, bullet and step in its place", () => {
+    expect(all(SELLS)).toEqual(kept(SELLS, "We sell:\n\nBread\n\nCakes"));
+    expect(all(STEPS)).toEqual(kept(STEPS, "Mix\n\nBake"));
+    expect(all(CENTRED)).toEqual(kept(CENTRED, "Open daily\n\nNine to five"));
+  });
+
+  it("adds what the answer has more of after the last, of its kind", () => {
+    expect(all(STEPS, "Mix\n\nWait\n\nBake\n\nEat")).toMatchObject({
+      html: "<ol><li><p>Mix</p></li><li><p>Wait</p></li><li><p>Bake</p></li><li><p>Eat</p></li></ol>",
+      loses: false,
+    });
+    expect(all(CENTRED, "a\n\nb\n\nc")?.html).toBe(
+      ["a", "b", "c"].map((text) => `<p style="text-align: center;">${text}</p>`).join(""),
+    );
+  });
+
+  it("deletes what the answer has fewer of, and warns once a list or an alignment has gone", () => {
+    expect(all(STEPS, "Mix and bake")).toMatchObject({
+      html: "<ol><li><p>Mix and bake</p></li></ol>",
+      loses: false,
+    });
+    expect(all(SELLS, "We sell bread and cakes.")).toMatchObject({
+      html: "<p>We sell bread and cakes.</p>",
+      loses: true,
+    });
+  });
+
+  it("warns when the words of one kind may be in the place of another", () => {
+    // The first line left out: a bullet's words are the paragraph's now, though a list is there.
+    expect(all(SELLS, "Bread\n\nCakes")).toMatchObject({
+      html: "<p>Bread</p><ul><li><p>Cakes</p></li></ul>",
+      loses: true,
+    });
+  });
+
+  it("takes single new lines as paragraphs, unless the text had line breaks", () => {
+    expect(all(SELLS, "We bake:\nRye\nBuns")?.html).toBe(
+      "<p>We bake:</p><ul><li><p>Rye</p></li><li><p>Buns</p></li></ul>",
+    );
+    expect(all(`${ADDRESS}<p>Open daily</p>`, "a\nb\nc")?.html).toBe("<p>a<br>b<br>c</p>");
+  });
+
+  it("keeps formatting all the words have, and never spreads what some have", () => {
+    expect(all("<p><strong>Open</strong> <strong>daily</strong></p>", "Every day")).toMatchObject({
+      html: "<p><strong>Every day</strong></p>",
+      loses: false,
+    });
+    const link = '<a href="https://a.example">Our menu</a>';
+    expect(all(`<p>${link}</p>`, "What we bake")).toMatchObject({
+      html: '<p><a href="https://a.example">What we bake</a></p>',
+      loses: false,
+    });
+    expect(all("<p><strong>Open</strong> daily</p>", "Every day")).toMatchObject({
+      html: "<p>Every day</p>",
+      loses: true,
+    });
+  });
+
+  it("puts HTML, Markdown and bullets a model typed in as they're written", () => {
+    const answer = '- <a href="javascript:x()">Bread</a> **now**';
+    const editor = editorOf(STEPS);
+    editor.commands.selectAll();
+    rewritten(editor, answer);
+    expect(editor.getText().trim()).toBe(answer);
+    expect(editor.getHTML()).toContain("- &lt;a href=");
+  });
+
+  it("changes only the words selected in part of a text, and keeps the spaces round them", () => {
+    const list =
+      "<ul><li><p>Fresh bread daily</p></li><li><p>Nice cakes</p></li><li><p>Pies</p></li></ul>";
+    expect(part(list, "bread", "Nice", "loaves\n\nGood").html).toBe(
+      "<ul><li><p>Fresh loaves</p></li><li><p>Good cakes</p></li><li><p>Pies</p></li></ul>",
+    );
+    expect(part(list, "bread", "Nice", "loaves\n\nTea\n\nGood").html).toBe(
+      "<ul><li><p>Fresh loaves</p></li><li><p>Tea</p></li><li><p>Good cakes</p></li><li><p>Pies</p></li></ul>",
+    );
+    // As a double click on Windows selects: the word and the space after it.
+    expect(part("<p>Open every day</p>", "every ", "every ", "each")).toMatchObject({
+      sent: "every",
+      html: "<p>Open each day</p>",
+    });
+  });
+
+  it("leaves blank paragraphs, and one only touched by the selection, as they are", () => {
+    expect(all("<p>One</p><p></p><p>Two</p>", "1\n\n2")?.html).toBe("<p>1</p><p></p><p>2</p>");
+    const editor = editorOf("<p>One</p><p>Two</p>");
+    editor.commands.setTextSelection({ from: 1, to: placeOf(editor, "Two") });
+    expect(rewritten(editor, "1")).toMatchObject({ sent: "One", html: "<p>1</p><p>Two</p>" });
+  });
+
+  it("puts nothing in for an answer with no words", () => {
+    const editor = editorOf(ADDRESS);
+    editor.commands.selectAll();
+    expect(putBack(editor.state, selectedWords(editor.state), " \n\n ")).toBeUndefined();
+  });
+});

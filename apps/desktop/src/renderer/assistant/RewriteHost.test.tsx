@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Toaster } from "@webforge/editor-ui";
 import type { RewriteAnswer, RewriteRequest, TextRewriter } from "@webforge/engine";
+import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -22,7 +24,7 @@ const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 const REQUEST: RewriteRequest = {
   how: "shorter",
   text: "We are open every single day from nine in the morning.",
-  formatted: false,
+  losesFormatting: () => false,
   at: { nodeId: "text-1", field: "text" },
 };
 
@@ -33,7 +35,19 @@ function setUp(options: FakeAssistantOptions = {}) {
   const engine = createFakeEngine();
   const api = createFakeAssistant({ delayMs: 0, ...options });
   const draft = vi.spyOn(api, "draft");
-  render(<RewriteHost session={session} engine={engine} api={api} sessionId={SESSION} />);
+  const copyText = vi.fn(async (_text: string): Promise<unknown> => null);
+  render(
+    <>
+      <RewriteHost
+        session={session}
+        engine={engine}
+        api={api}
+        sessionId={SESSION}
+        copyText={copyText}
+      />
+      <Toaster theme="light" />
+    </>,
+  );
   /** The rewriter the toolbar has now, if any. */
   const rewriter = () =>
     vi.mocked(engine.setTextRewriter).mock.calls.at(-1)?.[0] as TextRewriter | null | undefined;
@@ -46,7 +60,16 @@ function setUp(options: FakeAssistantOptions = {}) {
     });
     return answer;
   };
-  return { session, engine, api, draft, rewriter, ask, user: userEvent.setup({ delay: null }) };
+  return {
+    session,
+    engine,
+    api,
+    copyText,
+    draft,
+    rewriter,
+    ask,
+    user: userEvent.setup({ delay: null }),
+  };
 }
 
 describe("rewriting selected text with the assistant (G25a, #873)", () => {
@@ -218,10 +241,34 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     expect(draft).not.toHaveBeenCalled();
   });
 
-  it("says formatting isn't kept when the selection had some", async () => {
-    const { ask } = setUp({ draft: draftOf("Open daily.") });
-    void ask({ ...REQUEST, formatted: true });
+  it("says formatting won't be kept only of a suggestion that loses some (#3111)", async () => {
+    const answers = [draftOf("Open daily."), draftOf("Open\n\ndaily.")];
+    const { ask, user } = setUp({ draft: () => answers.shift() ?? draftOf("Again.") });
+    void ask({ ...REQUEST, losesFormatting: (text) => !text.includes("\n") });
     const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
-    await within(dialog).findByText("Bold, italic, colours and links in this text aren't kept.");
+    await within(dialog).findByText(t("assistant.rewrite.formatting"));
+    await user.click(within(dialog).getByRole("button", { name: "Try Again" }));
+    await waitFor(() =>
+      expect(within(dialog).queryByText(t("assistant.rewrite.formatting"))).toBeNull(),
+    );
+    within(dialog).getByRole("button", { name: "Use This" });
+  });
+
+  it("keeps a suggestion that didn't go in until it's copied (#3104)", async () => {
+    const { ask, copyText, user } = setUp({ draft: draftOf("Open daily.") });
+    copyText.mockRejectedValueOnce(new Error("The clipboard is busy"));
+    const answer = ask();
+    const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    await user.click(await within(dialog).findByRole("button", { name: "Use This" }));
+    const answered = await answer;
+    act(() => answered?.changed?.());
+    await screen.findByText(t("assistant.rewrite.textChanged"));
+
+    await user.click(screen.getByRole("button", { name: "Copy Suggestion" }));
+    await screen.findByText(t("assistant.rewrite.copyFailed"));
+    await user.click(screen.getByRole("button", { name: "Copy Suggestion" }));
+    await screen.findByText(t("assistant.rewrite.copied"));
+    expect(copyText.mock.calls).toEqual([["Open daily."], ["Open daily."]]);
+    await waitFor(() => expect(screen.queryByText(t("assistant.rewrite.textChanged"))).toBeNull());
   });
 });

@@ -55,7 +55,11 @@ While the assistant is on, the toolbar you see while typing has a **Rewrite…**
 3. {appName} shows your text and the assistant's suggestion side by side. Nothing changes yet. A model on this computer or your local network (Ollama, LM Studio, or _Another server_ at a local address) can take a few minutes to start its suggestion, while it reads what {appName} sends: {appName} shows _Writing…_ until it starts, and **Cancel** ends the wait.
 4. Click **Use This** to put the suggestion in place of your text, **Try Again** for another, or **Cancel**.
 
-Only the selected text is sent. The suggestion is plain text: bold, italic, colours and links in the text you selected aren't kept, and {appName} says so before you use it. What you use is one step in Undo History, named _AI (Assistant): …_. Each suggestion counts towards your monthly limit.
+Only the selected text is sent, without its formatting. When you use the suggestion, your line breaks, bullets, numbers and alignment stay, and so does formatting that all of the selected text has, such as a link or bold. Formatting on only some of the words goes. {appName} says so before you use a suggestion that would lose some.
+
+If the text changes while you're reading, because an AI app edited it, the suggestion isn't used. {appName} says so: select the words again, or click **Copy Suggestion** to keep it.
+
+What you use is one step in Undo History, named _AI (Assistant): …_. Each suggestion counts towards your monthly limit.
 
 ## Writing descriptions and alt text
 

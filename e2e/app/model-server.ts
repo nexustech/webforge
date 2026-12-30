@@ -32,6 +32,19 @@ export async function askModelServer(
   );
 }
 
+/** Turns the assistant on, asking `server`, as its settings and their consent do. */
+export async function turnOnAssistant(
+  page: Page,
+  server: Pick<ModelServer, "baseUrl">,
+): Promise<void> {
+  await askModelServer(page, server);
+  await page.evaluate(() =>
+    (window as unknown as AssistantWindow).webforge.assistant
+      .setEnabled(true, 1)
+      .then(() => undefined),
+  );
+}
+
 /** Has the assistant hold its changes for review, as its settings' box does. */
 export async function reviewChangesFirst(page: Page): Promise<void> {
   await page.evaluate(() =>

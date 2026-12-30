@@ -384,7 +384,14 @@ export const assistant = {
   "assistant.rewrite.original": "Your text",
   "assistant.rewrite.suggestion": "Suggestion",
   "assistant.rewrite.writing": "Writing…",
-  "assistant.rewrite.formatting": "Bold, italic, colours and links in this text aren't kept.",
+  "assistant.rewrite.formatting":
+    "Some of this text's formatting won't be kept, such as bold, a colour, a link or a list.",
+  "assistant.rewrite.textChanged":
+    "The suggestion wasn't used, as this text changed while you were reading it. Select the words again, or copy the suggestion.",
+  "assistant.rewrite.copy": "Copy Suggestion",
+  "assistant.rewrite.copied": "Suggestion copied",
+  "assistant.rewrite.copyFailed":
+    "The suggestion couldn't be copied. Click Copy Suggestion to try again.",
   "assistant.rewrite.tooLong.one":
     "Select less text: the assistant rewrites up to {count} character at a time.",
   "assistant.rewrite.tooLong.other":
