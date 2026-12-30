@@ -211,6 +211,17 @@ export const OWN_SLIDES_MAX = 100;
 export const OWN_FRAMES_MAX = 100;
 
 /**
+ * Why a class is taken off: it `reaches` the controls Webforge draws, or it could make a carousel's
+ * own arrow too small to press, or `hide` it.
+ */
+type TakenOff = "reaches" | "hides";
+
+const reaches =
+  (isOne: (name: string) => boolean) =>
+  (name: string): TakenOff | undefined =>
+    isOne(name) ? "reaches" : undefined;
+
+/**
  * How a class on each of `elements` could reach the controls Webforge draws in a frame, if any could:
  * by styling what's in it, as it's the frame, or something round it, or among a component's own
  * arrows; or only by styling what's after it, as it's before the frame or before what's round that.
@@ -220,7 +231,7 @@ export const OWN_FRAMES_MAX = 100;
 function waysToControls(
   { elements, parts }: Reading,
   end: number,
-): readonly (((name: string) => boolean) | undefined)[] {
+): readonly (((name: string) => TakenOff | undefined) | undefined)[] {
   const frames = parts.filter(isFrame).map(({ start }) => start);
   const arrows = parts.filter(isArrow).map(({ start }) => start);
   let next = 0;
@@ -228,10 +239,12 @@ function waysToControls(
     while ((frames[next] ?? end) <= start) next += 1;
     const frame = frames[next] ?? end;
     if (inControls && arrows.some((arrow) => start <= arrow && arrow < close)) {
-      return (name) => reachesOut(name) || shrinksOrHides(name);
+      return (name) => reaches(reachesOut)(name) ?? (shrinksOrHides(name) ? "hides" : undefined);
     }
-    if (inControls || frame < close || (part !== undefined && isFrame(part))) return reachesOut;
-    return frame < (round?.close ?? end) ? reachesPast : undefined;
+    if (inControls || frame < close || (part !== undefined && isFrame(part))) {
+      return reaches(reachesOut);
+    }
+    return frame < (round?.close ?? end) ? reaches(reachesPast) : undefined;
   });
 }
 
@@ -247,10 +260,12 @@ function waysToControls(
  *   styles other tags than its own is taken off whatever is round them, and one that styles what's
  *   after it off whatever is before them. In a slide, or a tab with neither in it, both stay.
  *
- * Told here, once, so the canvas, a page and the list of its scripts all go by the same.
+ * Told here, once, so the canvas, a page and the list of its scripts all go by the same. `takenOff`
+ * hears of each class taken off, and why, for a component's check (#2166).
  */
 export function withPartsReady(
   html: string,
+  takenOff?: (name: string, why: TakenOff) => void,
 ): { readonly html: string } | { readonly problem: PartFault | "values" } {
   const reading = readingOf(html);
   const { elements, parts, fault } = reading;
@@ -280,7 +295,14 @@ export function withPartsReady(
     }
     const tag = html.slice(start, inside);
     const reach = ways[index];
-    out += reach === undefined ? tag : withoutClasses(tag, reach);
+    out +=
+      reach === undefined
+        ? tag
+        : withoutClasses(tag, (name) => {
+            const why = reach(name);
+            if (why !== undefined) takenOff?.(name, why);
+            return why !== undefined;
+          });
   });
   return { html: pressedAsOne(out + html.slice(from)) };
 }

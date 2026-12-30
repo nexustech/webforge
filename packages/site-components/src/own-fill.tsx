@@ -20,6 +20,7 @@ import {
   attributeOf,
   attributesIn,
   BEHAVIOUR_ATTRIBUTE,
+  classNamesIn,
   HOLE_ATTRIBUTE,
   HOLE_TAGS,
   hiddenAsIn,
@@ -159,8 +160,6 @@ function deadLink(attributes: readonly Attribute[]): Attribute[] {
   );
 }
 
-const classesOf = (names = ""): string[] => names.split(/\s+/).filter((name) => name !== "");
-
 /**
  * The classes {@link fillHoles} gives the link round each picture in `html`, cleaned, that opens
  * larger, by the picture's own: the canvas's styles are compiled for them with the drawing's.
@@ -170,7 +169,7 @@ export const enlargeClasses = (html: string): string[] =>
     if (!text.includes(BEHAVIOUR_ATTRIBUTE)) return [];
     const attributes = attributesIn(text);
     if (attributeOf(attributes, BEHAVIOUR_ATTRIBUTE) !== "lightbox") return [];
-    return hiddenAsIn(classesOf(unescapeHtml(attributeOf(attributes, "class") ?? "")));
+    return hiddenAsIn(classNamesIn(unescapeHtml(attributeOf(attributes, "class") ?? "")));
   });
 
 /** The attributes of a `<button>` that does nothing (#2164), greyed: only the canvas shows one. */
@@ -324,7 +323,7 @@ export function fillHoles(
     // is inside the picture's edge: a component can place the picture apart from its link
     // (`absolute`), or in a box that cuts off what's outside.
     // But outside one as wide as its file, which a line inside would make wider.
-    const names = classesOf(className);
+    const names = classNamesIn(className);
     const inside = !names.some((each) => OWN_WIDTH.test(each));
     const linkNames = [...(inside ? [RING_INSIDE_CLASS] : []), ...hiddenAsIn(names)].join(" ");
     return renderToStaticMarkup(

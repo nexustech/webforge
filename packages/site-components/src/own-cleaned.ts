@@ -145,17 +145,26 @@ export const withoutDeadButtons = (html: string): string => replaceDeadButtons(h
 export const isEmpty = (html: string): boolean =>
   !SHOWS_WITHOUT_TEXT.test(html) && plainText(html) === "";
 
-function clean(drawing: OwnDrawing): OwnDrawing {
-  if ("problem" in drawing) return drawing;
+/** `html`, a drawing as it was written, cleaned, and as it's shown; undefined for one that's too long. */
+export function keptOf(
+  html: string,
+): { readonly kept: string; readonly pressed: string } | undefined {
   // Before it's cleaned, or cleaning it would be what takes too long.
-  if (drawing.html.length > OWN_DRAWING_MAX) return { problem: "values" };
-  const kept = cleanOwnHtml(drawing.html);
+  if (html.length > OWN_DRAWING_MAX) return undefined;
+  const kept = cleanOwnHtml(html);
   // As it's shown: a list's item in a button can be in no place of its own once the button is a word
   // of the link round it.
   const pressed = pressedAsOne(kept);
   // A bare `&` is written `&amp;`. Said here too, as what's cleaned once is cleaned again by the
   // build: the canvas would show one that the website leaves out.
-  if (pressed.length > OWN_DRAWING_MAX) return { problem: "values" };
+  return pressed.length > OWN_DRAWING_MAX ? undefined : { kept, pressed };
+}
+
+function clean(drawing: OwnDrawing): OwnDrawing {
+  if ("problem" in drawing) return drawing;
+  const its = keptOf(drawing.html);
+  if (its === undefined) return { problem: "values" };
+  const { kept, pressed } = its;
   const loose = looseTagIn(pressed);
   if (loose !== undefined) return { problem: loose };
   const ready = withPartsReady(kept);

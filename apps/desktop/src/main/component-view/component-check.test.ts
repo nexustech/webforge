@@ -5,15 +5,18 @@ import {
   type ComponentProblem,
   type ComponentProblemCode,
 } from "@webforge/model";
+import { createDrawingsCheck } from "@webforge/pipeline";
 import { compileComponent } from "@webforge/pipeline/compile-component";
+import { loadNodeResources } from "@webforge/pipeline/node";
 import { trialAnswer } from "@webforge/pipeline/testing";
 import { problemWords } from "@webforge/site-components/catalogue-data";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { page } from "../../component-view/view-page.test-helper.js";
-import type { ReadAnswer } from "../../shared/component-view-protocol.js";
+import type { ReadAnswer, TryAnswer } from "../../shared/component-view-protocol.js";
+import { checkTried } from "../../worker/check-tried.js";
 import type { ComponentCompiler } from "../component-compiler.js";
 import { createComponentCheck } from "./component-check.js";
-import type { ReadOutcome, ViewEnd } from "./component-view.js";
+import type { ComponentView, ReadOutcome, TryOutcome, ViewEnd } from "./component-view.js";
 
 // The check of a component (C8, #2166) with the real compiler and the view's real page, both in this
 // process: what each mistake is told as.
@@ -32,32 +35,58 @@ function compiledHere(source: string): Compiled {
     : { type: "component-refused", ...answer };
 }
 
+const checkDrawings = createDrawingsCheck();
+let styles: Awaited<ReturnType<typeof loadNodeResources>>;
+beforeAll(async () => {
+  styles = await loadNodeResources();
+});
+
+/** What the canvas styles worker does with its job. */
+const checkedHere = async (job: Omit<Parameters<typeof checkTried>[0], "type">) =>
+  (await checkTried({ type: "check-tried", ...job }, checkDrawings, styles)).problems;
+
 /**
  * A check whose compiler and view are here. `compiled` and `lost` stand in for what can't be done
- * in this process: a compile that hangs, a view that's ended, by Webforge's quitting if it `quits`.
+ * in this process: a compile that hangs, a view that's ended, as it reads or at the draw `lostAt`,
+ * by Webforge's quitting if it `quits`.
  */
 function setUp({
   compiled = [],
   lost,
+  lostAt,
   quits = false,
+  checkTried: read = checkedHere,
 }: {
   compiled?: Compiled[];
   lost?: ViewEnd;
+  lostAt?: number;
   quits?: boolean;
+  checkTried?: Parameters<typeof createComponentCheck>[0]["checkTried"];
 } = {}) {
   const compile = vi.fn(async (source: string) => compiled.shift() ?? compiledHere(source));
-  const views: { read: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> }[] = [];
+  const views: Record<"read" | "tryOut" | "end", ReturnType<typeof vi.fn>>[] = [];
   let mayStart = true;
   const { check, stop } = createComponentCheck({
     compiler: { compile },
     mayStart: () => mayStart,
+    checkTried: read,
     makeView: () => {
+      let its: ReturnType<typeof page> | undefined;
+      let draws = 0;
+      const gone = () => {
+        if (quits) mayStart = false;
+        return { status: "lost", end: lost ?? "ended" } as const;
+      };
       const view = {
-        read: vi.fn(async ({ module, code }: { module: string; code: string }) => {
-          if (quits) mayStart = false;
-          return lost === undefined
-            ? ((await page({ [module]: code }, asInAWindow).read(module)) as ReadAnswer)
-            : ({ status: "lost", end: lost } satisfies ReadOutcome);
+        read: vi.fn(async ({ module, code }: Parameters<ComponentView["read"]>[0]) => {
+          if (lost !== undefined && lostAt === undefined) return gone() satisfies ReadOutcome;
+          its = page({ [module]: code }, asInAWindow);
+          return (await its.read(module)) as ReadAnswer;
+        }),
+        tryOut: vi.fn(async ({ module, values }: Parameters<ComponentView["tryOut"]>[0]) => {
+          draws += 1;
+          if (draws === lostAt) return gone() satisfies TryOutcome;
+          return (await its?.tryOut(module, values)) as TryAnswer;
         }),
         end: vi.fn(),
         ended: () => undefined,
@@ -105,6 +134,13 @@ const failed = (reason: "timeout" | "memory", again = false): Compiled => ({
   reason,
   ...(again ? { again } : {}),
 });
+
+/** `use`, which draws with {@link PARTS}, in a component that has a text, a picture and a link. */
+const withParts = (use: string) =>
+  `import { Carousel, CarouselButton, Link, Picture, RichText, Slide, Tab, Tabs } from "@webforge/component";
+${define(PARTS, '{ title: "Hi" }').replace("() => <p>a</p>", `(values) => { const { title, photo, go } = values;\n return ${use}; }`)}`;
+const PARTS =
+  '{ title: { kind: "text", label: "T" }, photo: { kind: "media", label: "P" }, go: { kind: "link", label: "G" } }';
 
 /** One broken component for each thing the check can say, which the compiler holds to be all. */
 const BROKEN: Readonly<Record<ComponentProblemCode, Case>> = {
@@ -204,6 +240,110 @@ ${define("fields", "defaults")}`,
     source: `const long = "x".repeat(1_100_000);\n${define(`{ at: ${text} }`, "{ at: long }")}`,
     is: {},
   },
+  "drawing-too-long": { source: drawing('<p>{"a".repeat(100_001)}</p>'), is: {} },
+  "too-many-slides": {
+    source: withParts(
+      '<Carousel label="A">{Array.from({ length: 101 }, (_, n) => <Slide key={n}>a</Slide>)}</Carousel>',
+    ),
+    is: {},
+  },
+  "filled-too-long": {
+    source: withParts(
+      "<div>{title}{photo && Array.from({ length: 600 }, (_, n) => <Picture key={n} value={photo} />)}</div>",
+    ),
+    is: { when: "turned" },
+  },
+  "too-many-classes": {
+    source: drawing(
+      '<p className={Array.from({ length: 401 }, (_, n) => "a-" + n).join(" ")}>a</p>',
+    ),
+    is: {},
+  },
+  "loose-list-item": { source: drawing("<div><li>a</li></div>"), is: {} },
+  "loose-table-part": { source: drawing("<div><tr><td>a</td></tr></div>"), is: {} },
+  "loose-in-table": {
+    source: drawing(
+      "<table><tbody><main><table><tbody><tr><td>a</td></tr></tbody></table></main></tbody></table>",
+    ),
+    is: {},
+  },
+  // Nothing found yet makes a browser move a tag outside a table: the cleaning closes them all.
+  moves: { source: define(), setUp: { checkTried: async () => [{ code: "moves" }] }, is: {} },
+  "unknown-behaviour": {
+    source: withParts('<Carousel label="A" dots={"below" as any}><Slide>a</Slide></Carousel>'),
+    is: {},
+  },
+  "misplaced-part": {
+    source: withParts('<Carousel label="A"><p>a</p></Carousel>'),
+    is: {},
+  },
+  empty: { source: drawing("<div></div>"), is: {} },
+  "taken-out": {
+    source: drawing("<div>a\n<progress value={1} /></div>"),
+    is: { line: 7, name: "<progress>" },
+  },
+  form: {
+    source: drawing('<form>a\n<label>Name <input name="a" /></label><textarea /></form>'),
+    is: { line: 6 },
+  },
+  // Put together here, so nothing that compiles this file's classes reads one.
+  "class-sign": {
+    source: drawing(`<p className="p-[1px${";"}]">a</p>`),
+    is: { line: 6, name: `p-[1px${";"}]` },
+  },
+  "class-slash": {
+    source: drawing(`<p className="before:content-['/${"'"}]">a</p>`),
+    is: { line: 6, name: `before:content-['/${"'"}]` },
+  },
+  "class-function": {
+    source: drawing('<p className="p-[theme(--spacing)]">a</p>'),
+    is: { line: 6, name: "p-[theme(--spacing)]" },
+  },
+  "class-written": {
+    source: drawing('<p className="[&_a:p-4">a</p>'),
+    is: { line: 6, name: "[&_a:p-4" },
+  },
+  "class-at-rule": {
+    source: drawing('<p className="[@layer_x]:p-4">a</p>'),
+    is: { line: 6, name: "[@layer_x]:p-4" },
+  },
+  "class-loads": {
+    source: drawing('<p className="bg-[url(a.png)]">a</p>'),
+    is: { line: 6, name: "bg-[url(a.png)]" },
+  },
+  "class-page": {
+    source: drawing('<p className="p-4 modal">a</p>'),
+    is: { line: 6, name: "modal" },
+  },
+  "class-round-parts": {
+    source: withParts(
+      '<div className="space-y-4"><Carousel label="A"><Slide>a</Slide></Carousel></div>',
+    ),
+    is: { line: 8, name: "space-y-4" },
+  },
+  "class-arrow": {
+    source: withParts(
+      '<Carousel label="A" controls={<CarouselButton goes="next" className="btn active:scale-95">a</CarouselButton>}><Slide>a</Slide></Carousel>',
+    ),
+    is: { line: 8, name: "active:scale-95" },
+  },
+  "dead-button": { source: drawing("<div>a<button>b</button></div>"), is: {} },
+  background: {
+    source: drawing('<div className="bg-base-100"><p className="text-lg">a</p></div>'),
+    is: { line: 6, name: "bg-base-100" },
+  },
+  "no-such-field": {
+    source: withParts("<p>{title}{values.titel}</p>"),
+    is: { line: 8, name: "titel" },
+  },
+  "no-such-option": {
+    source: withParts('<div>{title}\n<Picture value={photo} {...{ alt: "a" }} /></div>'),
+    is: { line: 9, name: "alt", field: "Picture" },
+  },
+  "option-needed": {
+    source: withParts("<div>{title}{(<Link {...({} as any)}>{go && title}</Link>)}</div>"),
+    is: { name: "value", field: "Link" },
+  },
 };
 
 const codes = Object.keys(COMPONENT_PROBLEMS) as ComponentProblemCode[];
@@ -257,6 +397,104 @@ describe("what the check says of a broken component (C8, #2166)", () => {
   });
 });
 
+describe("the draws of a check (C8, #2166)", () => {
+  it("draws it as it starts, turned over and emptied, each once if it's the same", async () => {
+    const { check, views } = setUp();
+    await check(define());
+    await check(withParts("<p>{title}a</p>"));
+
+    const drawn = views.map(({ tryOut }) => tryOut.mock.calls.map(([{ values }]) => values));
+    expect(drawn).toEqual([
+      [{}],
+      [
+        { title: "Hi", photo: false, go: false },
+        { title: "Hi", photo: true, go: true },
+        { title: "", photo: false, go: false },
+      ],
+    ]);
+  });
+
+  it("says when a mistake only shows with other values", async () => {
+    const source = define(
+      list(`a: ${text}`, '{ a: "" }'),
+      '{ rows: [{ id: "1", a: "Hi" }] }',
+    ).replace("() => <p>a</p>", "({ rows }) =>\n <p>{rows[0].a}</p>");
+    const answer = await setUp().check(source);
+
+    expect(answer).toMatchObject({
+      status: "refused",
+      problems: [{ code: "threw", line: 7, when: "emptied" }],
+    });
+    expect(problemWords({ code: "threw", when: "emptied" })).toMatch(
+      /names\. This happens once its lists and texts are empty\.$/,
+    );
+  });
+
+  it("says nothing of an attribute a text with nothing in it yet leaves empty", async () => {
+    const source = withParts("<section title={title}><time dateTime={title}>a</time></section>");
+    expect(await setUp().check(source)).toMatchObject({ status: "passed", warnings: [] });
+  });
+
+  it("lets one with nothing in its fields show nothing, but not a new one", async () => {
+    const { check } = setUp();
+    expect(await check(withParts("title && <p>{title}</p>"))).toMatchObject({ warnings: [] });
+    // A picture nobody has chosen is nothing to see, and one that's chosen is.
+    expect(await check(withParts("<Picture value={photo} />"))).toMatchObject({ warnings: [] });
+    expect(await check(withParts("go && null"))).toMatchObject({ problems: [{ code: "empty" }] });
+  });
+
+  it("stops at the first draw that hangs, and says which it was", async () => {
+    const { check, views } = setUp({ lost: "timeout", lostAt: 2 });
+    expect(await check(withParts("<p>{title}</p>"))).toEqual({
+      status: "refused",
+      problems: [{ code: "timeout", when: "turned" }],
+    });
+    expect(views[0]?.tryOut).toHaveBeenCalledTimes(2);
+    expect(views[0]?.end).toHaveBeenCalledOnce();
+  });
+
+  it("gives no verdict when what it drew can't be read, or it's closed meanwhile", async () => {
+    const unread = setUp({ checkTried: async () => undefined });
+    expect(await unread.check(define())).toEqual({ status: "failed", reason: "unknown" });
+
+    const closed = setUp({
+      checkTried: async () => {
+        closed.stop();
+        return [];
+      },
+    });
+    expect(await closed.check(define())).toEqual({ status: "failed", reason: "closed" });
+  });
+
+  it("refuses one that shows something only once it's emptied", async () => {
+    const answer = await setUp().check(withParts("!title && <p>None</p>"));
+    expect(answer).toEqual({ status: "refused", problems: [{ code: "empty" }] });
+  });
+
+  it("names a web address a style only loads as it's drawn, in quotes or not", async () => {
+    for (const quote of ["", "'", '\\"']) {
+      const at = `const at = "url(${quote}" + ["https:", "", "x.test", "a.png"].join("/") + "${quote})";\n`;
+      const source = at + drawing("<div style={{ backgroundImage: at }}>a</div>");
+      expect(await setUp().check(source)).toMatchObject({
+        status: "refused",
+        problems: [
+          { code: "address", name: "https://x.test/a.png" },
+          { code: "taken-out", name: "style" },
+        ],
+      });
+    }
+  });
+
+  it("names a web address that only reaches a tag as it's drawn", async () => {
+    const parts = 'const at = ["https:", "", "x.test", "a.png?b=1&c=2"].join("/");\n';
+    const source = parts + drawing("<div>a<img src={at} /><a href={at}>b</a></div>");
+    expect(await setUp().check(source)).toEqual({
+      status: "refused",
+      problems: [{ code: "address", name: "https://x.test/a.png?b=1&c=2" }],
+    });
+  });
+});
+
 describe("the check of a component (C8, #2166)", () => {
   it("passes a good one, with all of it a site keeps, from a view of its own it ends", async () => {
     const { check, views } = setUp();
@@ -288,14 +526,22 @@ describe("the check of a component (C8, #2166)", () => {
     "tabs",
     "larger-pictures",
     "table",
-    "progress",
     "progress-put-right",
-    "tabindex",
     "tabindex-put-right",
   ])("passes one an AI wrote with nothing named: %s", async (name) => {
     expect(await setUp().check(trialAnswer(name))).toMatchObject({
       status: "passed",
       warnings: [],
+    });
+  });
+
+  it.each([
+    ["progress", { code: "taken-out", name: "<progress>", line: 40 }],
+    ["tabindex", { code: "taken-out", name: "tabindex", line: 49 }],
+  ])("passes one an AI wrote, naming the one thing it loses: %s", async (name, warning) => {
+    expect(await setUp().check(trialAnswer(name))).toMatchObject({
+      status: "passed",
+      warnings: [warning],
     });
   });
 
@@ -374,8 +620,18 @@ describe("the check of a component (C8, #2166)", () => {
   });
 
   it("blames no code for a view that Webforge's quitting closed", async () => {
-    const { check } = setUp({ lost: "broken", quits: true });
-    expect(await check(define())).toEqual({ status: "failed", reason: "closed" });
+    for (const lostAt of [undefined, 1]) {
+      const { check } = setUp({ lost: "broken", quits: true, ...(lostAt && { lostAt }) });
+      expect(await check(define())).toEqual({ status: "failed", reason: "closed" });
+    }
+    // Its worker goes with it too.
+    const read = setUp({
+      checkTried: async () => {
+        read.quit();
+        return undefined;
+      },
+    });
+    expect(await read.check(define())).toEqual({ status: "failed", reason: "closed" });
   });
 
   it("starts nothing once Webforge is closing", async () => {

@@ -218,6 +218,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     mayStart: () => !lifecycle.quitting && lifecycle.mainWindow() !== undefined,
     pageScript: join(parts.dir, "../preload/component-view.cjs"),
     reportCrash: (exitCode) => crashReports.reportWorkerExit("component-view", exitCode),
+    checkTried: (job) => canvasStyles.checkTried(job),
   });
   // The site's preview, export and publishing (#985).
   const output = siteOutput({

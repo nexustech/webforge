@@ -3,6 +3,7 @@
 
 import { formatList, formatNumber, t } from "@webforge/i18n";
 import {
+  COLOR_ROLES,
   COMPONENT_CATEGORY_MAX,
   COMPONENT_DESCRIPTOR_MAX,
   COMPONENT_FIELDS_MAX,
@@ -24,6 +25,8 @@ import {
   definedDescriptorSchema,
   REFUSED_FIELD_NAMES,
 } from "./defined-descriptor.js";
+import { OWN_CLASSES_MAX, OWN_DRAWING_MAX, OWN_FILLED_MAX } from "./own-cleaned.js";
+import { OWN_SLIDES_MAX } from "./own-parts.js";
 
 /** Another name for a field that can't be called `name`; undefined where that can't be used either. */
 function anotherName(name: string): string | undefined {
@@ -32,8 +35,30 @@ function anotherName(name: string): string | undefined {
   return taken || !fieldNameSchema.safeParse(other).success ? undefined : other;
 }
 
-/** The sentence for `problem`: what's wrong, then what to do. Its line and `details` go beside it. */
-export function problemWords({ code, field = "", name = "" }: ComponentProblem): string {
+/** The text colour the theme has for the background `name`, if that's one of the theme's own. */
+function textOn(name: string): string | undefined {
+  const role = COLOR_ROLES.find((each) => name === `bg-${each}`);
+  if (role === undefined) return undefined;
+  if (role === "base-content") return "text-base-100";
+  if (role.endsWith("-content")) return `text-${role.slice(0, -"-content".length)}`;
+  return `text-${role.startsWith("base-") ? "base" : role}-content`;
+}
+
+/**
+ * The words for `problem`: what's wrong, then what to do, and when it happens if not at once. Its
+ * line and `details` go beside them.
+ */
+export function problemWords(problem: ComponentProblem): string {
+  const words = wordsOf(problem);
+  return problem.when === undefined
+    ? words
+    : t("componentCheck.when", {
+        problem: words,
+        when: t(`componentCheck.when.${problem.when}`),
+      });
+}
+
+function wordsOf({ code, field = "", name = "" }: ComponentProblem): string {
   switch (code) {
     case "too-long":
       return t("componentCheck.too-long", { max: formatNumber(COMPONENT_SOURCE_MAX) });
@@ -50,7 +75,23 @@ export function problemWords({ code, field = "", name = "" }: ComponentProblem):
     case "address":
     case "address-in-text":
     case "handler":
+    case "taken-out":
+    case "class-loads":
+    case "class-sign":
+    case "class-slash":
+    case "class-function":
+    case "class-written":
+    case "class-at-rule":
+    case "class-page":
+    case "class-round-parts":
+    case "class-arrow":
       return t(`componentCheck.${code}`, { name });
+    case "background": {
+      const other = textOn(name);
+      return other === undefined
+        ? t("componentCheck.background.any", { name })
+        : t("componentCheck.background", { name, other });
+    }
     case "own-name": {
       const other = anotherName(name);
       return other === undefined
@@ -74,6 +115,21 @@ export function problemWords({ code, field = "", name = "" }: ComponentProblem):
         : t(`componentCheck.${code}.field`, { field, name });
     case "field-option":
       return t("componentCheck.field-option", { field, name });
+    case "drawing-too-long":
+      return t("componentCheck.drawing-too-long", { max: formatNumber(OWN_DRAWING_MAX) });
+    case "filled-too-long":
+      return t("componentCheck.filled-too-long", { max: formatNumber(OWN_FILLED_MAX) });
+    case "too-many-slides":
+      return t("componentCheck.too-many-slides", { max: OWN_SLIDES_MAX });
+    case "too-many-classes":
+      return t("componentCheck.too-many-classes", { max: OWN_CLASSES_MAX });
+    case "no-such-field":
+      return field === ""
+        ? t("componentCheck.no-such-field", { name })
+        : t("componentCheck.no-such-field.item", { name, field });
+    case "no-such-option":
+    case "option-needed":
+      return t(`componentCheck.${code}`, { field, name });
     case "choices":
     case "no-default":
     case "default-value":
