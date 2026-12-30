@@ -62,9 +62,16 @@ describe("a rewrite's task (NV-2, #3110)", () => {
   it("adds no fact, whichever it is", () => {
     for (const how of ["friendlier", "shorter", "grammar"] as const) {
       expect(systemOf(how), how).toContain(
-        "Add no fact, name, number or claim that isn't in the text, and change none that you keep.",
+        "Add no fact, name, number or claim that isn't in the text",
       );
     }
+  });
+
+  it("changes no fact it keeps, but may correct a misspelt name", () => {
+    const changeNone = "and change none that you keep.";
+    expect(systemOf("friendlier")).toContain(changeNone);
+    expect(systemOf("shorter")).toContain(changeNone);
+    expect(systemOf("grammar")).not.toContain(changeNone);
   });
 
   it("keeps the text's own tone when it only shortens, as nobody asked for another", () => {

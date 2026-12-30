@@ -100,6 +100,8 @@ Each reply says what it cost, and the top of the panel shows this month's spend 
 
 If what you asked could mean several things, such as "Make it look more professional", the assistant may ask you one short question before it changes anything. A card under its reply, _The assistant asks_, shows the question and up to four answers, the one it recommends first, marked _Recommended_.
 
+It may also ask which language your site should be in, if you write to it in another language while your pages still hold a template's English words. If you choose another, it changes **Language** in [Site Settings](site-settings.md) too.
+
 - Click an answer to choose it. To say more, type in **Add a note** first, such as "Keep our logo as it is". You can leave it empty.
 - Or type your own answer in **Message the assistant** and press Enter or click **Send as Your Answer**.
 - The same reply then carries on with your answer, and the card keeps what you chose.

@@ -2,6 +2,7 @@ import { AI_APP_INSTRUCTIONS, SITE_VOICE_GUIDANCE, VOICE_GUIDANCE } from "@webfo
 import { describe, expect, it } from "vitest";
 import type { DraftRequest } from "../../shared/ipc/assistant.js";
 import { buildSitePrompt } from "../ai-apps/mcp-prompts.js";
+import { ASK_TOOL_DEFINITION } from "./assistant-question.js";
 import { draftOpening } from "./drafts.js";
 import { openingOf } from "./reply-rules.js";
 
@@ -64,6 +65,13 @@ describe("who is told how a site's words should sound (NV-2, #3110)", () => {
     const { system } = openingOf({ earlier: [], message: "Write my home page", selection: {} });
     expect(system).toContain(`\n${SITE_VOICE_GUIDANCE}\n`);
     expect(SITE_VOICE_GUIDANCE).toContain(LANGUAGE_LINE);
+  });
+
+  it("the assistant's question tool allows asking a new site's language, which it can read", () => {
+    // Its rule against asking what the site says would otherwise refuse the voice text's question.
+    expect(ASK_TOOL_DEFINITION.function.description).toMatch(
+      /never for something you can read from the site \(but do ask which language a new site/,
+    );
   });
 
   it("AI apps, on connecting and in the prompt that builds a site", () => {

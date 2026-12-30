@@ -43,18 +43,33 @@ export const VOICE_GUIDANCE = [
     "every text.",
   '- No stock phrases that would fit any business ("nestled in the heart of", "look no further"), ' +
     "nor their like in other languages.",
-  '- No "not just X, but Y".',
-  "- Few dashes: a full stop or a comma does.",
-  "- Never make something up to sound specific.",
+  '- No "not just X, but Y", and few dashes: a full stop or a comma does.',
+  "- Never make up a detail just to sound specific.",
 ].join("\n");
 
 /**
- * {@link VOICE_GUIDANCE} for an AI that works on the whole site, so it's told the site's language
- * too. Every template is in English, so a new site says English whatever language its person writes
- * in: there the AI asks. A draft isn't told: its own prompt names the language, or keeps the text's.
+ * The question of a new site's language. Every template is in English, so until its words are
+ * replaced a site says English whatever language its person writes in. `assistant-question.ts` lets
+ * the assistant ask it. The setting takes a tag, so the line shows one.
  */
-export const SITE_VOICE_GUIDANCE = `${VOICE_GUIDANCE}
-- Write in the site's language, which outline gives, unless the person asks for another. A new site starts in English: if the person writes to you in another language, ask which they want and set it with updateSettings.`;
+const LANGUAGE_QUESTION =
+  "- If they write to you in another language while the pages still hold the template's English " +
+  "words, ask once which they want, or use theirs if you can't ask. If it isn't the site's, set " +
+  'it with updateSettings ({ general: { language: "fr" } }).';
+
+/**
+ * {@link VOICE_GUIDANCE} for an AI that works on the whole site: what's written there already, its
+ * tone, a customer's words and its language, comes before plain words. A draft isn't told: a
+ * rewrite is given the words to change, and the others' prompts name the language.
+ */
+export const SITE_VOICE_GUIDANCE = [
+  VOICE_GUIDANCE,
+  "- On a site that already has its own words, keep their tone, or the tone its style brief asks " +
+    "for, rather than plain words.",
+  "- Keep a customer's quote, and wording the person gives you to use, as it is.",
+  "- Write in the site's language, which outline gives, unless the person asks for another.",
+  LANGUAGE_QUESTION,
+].join("\n");
 
 /** The theme's Animations values, as an AI writes them. */
 // pieces: a tool's description for an AI app, in English

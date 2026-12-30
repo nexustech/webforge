@@ -81,9 +81,8 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
       "plain, everyday words",
       "what the business does, sells or is known for before any praise",
       "No stock phrases",
-      'No "not just X, but Y"',
-      "Few dashes",
-      "Never make something up to sound specific",
+      'No "not just X, but Y", and few dashes',
+      "Never make up a detail just to sound specific",
     ];
     expect(lines).toHaveLength(points.length);
     for (const [index, point] of points.entries()) {
@@ -104,12 +103,29 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
     expect(QUERIES.outline.description).toContain("language");
   });
 
-  it("has it ask on a new site, which says English whatever the person writes in", () => {
+  it("keeps a site's own tone, and a customer's or the person's own words", () => {
+    // Never in a draft's text: a rewrite is given the words to change.
+    for (const line of [
+      "- On a site that already has its own words, keep their tone, or the tone its style brief",
+      "- Keep a customer's quote, and wording the person gives you to use, as it is.",
+    ]) {
+      expect(SITE_VOICE_GUIDANCE).toContain(line);
+      expect(VOICE_GUIDANCE).not.toContain(line);
+    }
+  });
+
+  it("asks once about the language, only while the template's English words are there", () => {
     expect(SITE_VOICE_GUIDANCE).toContain(
-      "A new site starts in English: if the person writes to you in another language, ask",
+      "while the pages still hold the template's English words, ask once which they want, or use " +
+        "theirs if you can't ask. If it isn't the site's, set it",
     );
-    expect(SITE_VOICE_GUIDANCE).toContain("set it with updateSettings");
-    expect(Object.keys(COMMANDS)).toContain("updateSettings");
+    // As the command takes it: a tag, never the language's name.
+    const example = /updateSettings \(\{ general: \{ language: "(\w+)" \} \}\)/.exec(
+      SITE_VOICE_GUIDANCE,
+    );
+    expect(
+      COMMANDS.updateSettings.input.safeParse({ general: { language: example?.[1] } }).success,
+    ).toBe(true);
   });
 
   it("comes after the rule for facts and before the design, for an AI app", () => {

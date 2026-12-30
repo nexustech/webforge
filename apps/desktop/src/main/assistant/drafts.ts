@@ -30,10 +30,11 @@ const HOW: Record<RewriteHow, string> = {
 
 /**
  * A rewrite's rule for facts, whichever it is. Not `EXAMPLES_RULE`, which has a model write an
- * example and flag it: a rewrite answers in plain text, with nowhere to put a flag.
+ * example and flag it: a rewrite answers in plain text, with nowhere to put a flag. Correcting
+ * grammar isn't told to change no name, as a name may be misspelt.
  */
-const KEEP_THE_FACTS =
-  "Add no fact, name, number or claim that isn't in the text, and change none that you keep.";
+const factsRule = (how: RewriteHow) =>
+  `Add no fact, name, number or claim that isn't in the text${how === "grammar" ? "" : ", and change none that you keep"}.`;
 
 /**
  * Whether each draft is told how the site's words should sound (NV-2): those that write words are.
@@ -59,7 +60,7 @@ function instructionsFor(request: DraftRequest): string {
     : " ";
   switch (request.kind) {
     case "rewrite":
-      return `You help a small business owner with the words on their website.${voice}Your task: ${HOW[request.how]} ${KEEP_THE_FACTS} Keep the text's language and any line breaks between paragraphs. ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
+      return `You help a small business owner with the words on their website.${voice}Your task: ${HOW[request.how]} ${factsRule(request.how)} Keep the text's language and any line breaks between paragraphs. ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "description":
       return `You write the description a search engine shows under a web page's title. Write one for the page in the message: one or two plain sentences, at most 155 characters, saying what a visitor finds there.${language}${voice}${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "alt":
