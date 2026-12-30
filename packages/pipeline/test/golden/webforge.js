@@ -245,6 +245,8 @@
       slide.setAttribute("aria-label", position(index));
     });
     if (total < 2) {
+      // Nothing to scroll, so no stop for Tab.
+      track.tabIndex = -1;
       continue;
     }
     /** How far the strip can scroll. */

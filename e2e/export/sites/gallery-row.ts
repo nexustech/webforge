@@ -1,14 +1,11 @@
 import type { NodeDoc } from "@webforge/model";
-import { testNode } from "@webforge/model/testing";
 import { blackPng } from "@webforge/test-utils";
-import { exportPages, type FixtureSite, siteDir } from "./site.js";
+import { exportPages, type FixtureSite, nodesOf, siteDir } from "./site.js";
 
 /** The most pictures a page's Gallery has: one more than the most that go across. */
 const PICTURES = 7;
 
-let ids = 0;
-const node = (type: string, props: Readonly<Record<string, unknown>>) =>
-  testNode(type, `gallery-row-${++ids}`, props);
+const node = nodesOf("gallery-row");
 
 /** `count` pictures with captions; the third with a link of its own. */
 const images = (count: number) =>

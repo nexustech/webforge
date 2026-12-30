@@ -9,13 +9,13 @@ import {
   SELECTED_COMPONENT,
   SELECTED_OUTLINE,
 } from "@webforge/engine/puck-dom";
-import type { MediaId, NodeDoc } from "@webforge/model";
+import type { NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import { heroPhoto } from "@webforge/test-utils";
 import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
 import { storedOwn, trustSources } from "./own-components.js";
 import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
+import { addShopPicture, SHOP } from "./shop-front.js";
 import { expect, type SiteFile, test } from "./test.js";
 
 // A Gallery in *Row* (#1667): its strip scrolls on the canvas as on the site, so the outline, the
@@ -33,7 +33,7 @@ const gallery = (count: number, hidden: readonly string[] = [], variant = "row")
     images: Array.from({ length: count }, (_, at) => {
       const id = `p${at + 1}`;
       return testNode("GalleryImage", id, {
-        image: { mediaId: "shop" },
+        image: { mediaId: SHOP },
         caption: `Number ${at + 1}`,
         ...(hidden.includes(id) ? { hidden: true } : {}),
       });
@@ -44,29 +44,8 @@ const gallery = (count: number, hidden: readonly string[] = [], variant = "row")
 const siteOf = (...content: readonly NodeDoc[]): SiteFile => ({
   name: "Row",
   build: (site, store) => {
-    const media = "shop" as MediaId;
     site.pages[site.homePageId]?.doc.content.push(...content);
-    const { hash } = store.putAsset({
-      mediaId: media,
-      data: heroPhoto(),
-      mime: "image/jpeg",
-      width: 1600,
-      height: 1000,
-      originalName: "Shop front.jpg",
-    });
-    site.media = {
-      [media]: {
-        id: media,
-        hash,
-        name: "shop-front",
-        fileName: "Shop front.jpg",
-        kind: "image",
-        mimeType: "image/jpeg",
-        width: 1600,
-        height: 1000,
-        alt: "Our shop front",
-      },
-    };
+    addShopPicture(site, store);
   },
 });
 
@@ -149,7 +128,7 @@ const scrollTo = (canvas: FrameLocator, left: number) =>
   strip(canvas).evaluate((row, to) => row.scrollTo({ left: to, behavior: "instant" }), left);
 
 /** Opens the Gallery in Layers at `view`'s size and zoom, and gives its pictures' rows there. */
-async function open(page: Page, view: (typeof VIEWS)[number]): Promise<Locator> {
+async function open(page: Page, view: (typeof VIEWS)[number], count = PICTURES): Promise<Locator> {
   await page.setViewportSize({ width: view.width, height: view.height });
   const { canvas, left, layersRow, toolbar } = editor(page);
   await expect(picture(canvas, "p1").locator("img")).toBeVisible();
@@ -157,7 +136,7 @@ async function open(page: Page, view: (typeof VIEWS)[number]): Promise<Locator> 
   await (await layersRow("Gallery")).click();
   const rows = left.getByRole("treeitem", { name: /^Image/ });
   if ((await rows.count()) === 0) await page.keyboard.press("ArrowRight");
-  await expect(rows).toHaveCount(PICTURES);
+  await expect(rows).toHaveCount(count);
   return rows;
 }
 /** The strip's edge on `side`, as far as the canvas shows it: a zoomed page reaches under the panels. */
@@ -368,13 +347,8 @@ test.describe("in Grid", () => {
     test(`the bar of the picture at the right edge doesn't widen the page, at ${view.name} (#1667)`, async ({
       page,
     }) => {
-      await page.setViewportSize({ width: view.width, height: view.height });
-      const { canvas, layersRow, left, toolbar } = editor(page);
-      await expect(picture(canvas, "p4").locator("img")).toBeVisible();
-      await toolbar.getByRole("combobox", { name: "Zoom" }).selectOption(view.zoom);
-      await (await layersRow("Gallery")).click();
-      const rows = left.getByRole("treeitem", { name: /^Image/ });
-      if ((await rows.count()) === 0) await page.keyboard.press("ArrowRight");
+      const rows = await open(page, view, 4);
+      const { canvas } = editor(page);
       await rows.nth(3).click();
       await expect(canvas.locator(`${SELECTED_COMPONENT} ${ACTION_BAR}`)).toBeVisible();
       const sideways = await canvas.locator("body").evaluate((body) => {

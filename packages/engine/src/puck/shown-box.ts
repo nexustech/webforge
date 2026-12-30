@@ -15,6 +15,10 @@ export function clipped(box: Box, clip: Box): Box | undefined {
   return right > left && bottom > top ? { left, top, right, bottom } : undefined;
 }
 
+/** Whether a box whose `overflow` one way is this may scroll that way. */
+export const scrolls = (overflow: string | undefined): boolean =>
+  overflow === "auto" || overflow === "scroll";
+
 /**
  * The boxes around `element` that scroll what's in them, the nearest first: a Gallery's Row, a
  * Table wider than its place, or one of the site's own components'. Never the page, whose own
@@ -29,7 +33,6 @@ export function scrollersAround(element: Element): HTMLElement[] {
     each = each.parentElement
   ) {
     const style = defaultView?.getComputedStyle(each);
-    const scrolls = (overflow: string | undefined) => overflow === "auto" || overflow === "scroll";
     if (scrolls(style?.overflowX) || scrolls(style?.overflowY)) found.push(each);
   }
   return found;
@@ -49,16 +52,13 @@ export function insideOf(scroller: HTMLElement): Box {
 }
 
 /**
- * The part of `box`, `element`'s own by default, that the boxes scrolling around it show, or null
- * when they show none of it (#1667). The element's outline is drawn over this part: over the whole
+ * The part of `element`'s box that the boxes scrolling around it show, or null when they show none
+ * of it (#1667). The element's outline is drawn over this part: over the whole
  * of a picture partly scrolled out of its row, it would lie on what's beside the row, and one past
  * the page's edge gives the page a sideways scroll bar.
  */
-export function shownBox(
-  element: Element,
-  box: Box = element.getBoundingClientRect(),
-): DOMRect | null {
-  let shown = box;
+export function shownBox(element: Element): DOMRect | null {
+  let shown: Box = element.getBoundingClientRect();
   for (const scroller of scrollersAround(element)) {
     const part = clipped(shown, insideOf(scroller));
     if (part === undefined) return null;

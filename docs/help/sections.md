@@ -78,7 +78,7 @@ A set of images, each with an optional caption.
 
 - **Layouts:** _Grid_, _Natural shapes_ (each image keeps its own shape), _First image large_ or _Row_.
 - **Row** puts the images in one line that visitors scroll sideways, with part of the next image showing at the edge. Previous and next buttons move it one image at a time; on a phone, visitors swipe. When all the images fit, there are no buttons and nothing scrolls. While you edit, scroll the row itself to reach its other images; the buttons show in [Preview](preview.md) and on your website.
-- **Text under the title** adds a line or two there. It's off until you turn it on in the **Content** tab.
+- **Text under the title:** turn it on in the **Style** tab to add a line or two. Click the text on the page to change it.
 - In the **Style** tab:
   - **Images across:** two to six on a wide page. A phone shows two, so no image is too small to tap, and a tablet at most three. _First image large_ at four across keeps four on a tablet, as it always has.
   - **Shape:** for _Grid_, _First image large_ and _Row_, every image cut to one shape: _Square_, _Landscape (4:3)_, _Wide (16:9)_ or _Portrait (3:4)_, each around its focal point (see [Media](media.md)).

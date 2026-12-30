@@ -449,6 +449,31 @@ describe("our Puck patch (ADR 0007, A9)", () => {
 
     await select(0);
     expect(style()).toMatchObject({ left: "30px", top: "540px", width: "200px", height: "100px" });
+
+    // The selected one is measured again and again, as it may move by itself. A hovered one's outline
+    // follows a scroll alone, or the canvas would never rest while the pointer is on it.
+    const heading = frame.querySelector("h2");
+    if (heading === null) throw new Error("no heading");
+    const measured = vi.spyOn(heading, "getBoundingClientRect");
+    await settle(400);
+    expect(measured).toHaveBeenCalled();
+    await select(null);
+    await act(async () => {
+      heading.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    await settle(200);
+    expect(style()).toMatchObject({ left: "30px" });
+    measured.mockClear();
+    await settle(400);
+    expect(measured).not.toHaveBeenCalled();
+    shown = new DOMRect(10, 40, 200, 100);
+    heading.parentElement?.dispatchEvent(new Event("scroll"));
+    await settle(200);
+    expect(style()).toMatchObject({ left: "10px" });
+    await act(async () => {
+      heading.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    });
+
     // None of it shows: no outline, which would widen the page where it was.
     shown = null;
     await select(null);

@@ -1,6 +1,6 @@
 import { canvasZoom, frameZoom } from "./canvas-zoom.js";
 import { elementOf } from "./puck-dom.js";
-import { insideOf, scrollersAround } from "./shown-box.js";
+import { insideOf, scrollersAround, scrolls } from "./shown-box.js";
 
 /** The room kept above an element shown from outside the canvas, for its selection bar, on screen. */
 export const ROOM_ABOVE = 48;
@@ -75,8 +75,7 @@ export function revealInScrollers(element: Element, hidden = false): void {
 export function canvasScroller(frame: Element): HTMLElement | null {
   const view = frame.ownerDocument.defaultView;
   for (let each = frame.parentElement; each !== null; each = each.parentElement) {
-    const overflow = view?.getComputedStyle(each).overflowX;
-    if (overflow === "auto" || overflow === "scroll") return each;
+    if (scrolls(view?.getComputedStyle(each).overflowX)) return each;
   }
   return null;
 }

@@ -131,9 +131,11 @@ describe("the carousel behaviour (2.10)", () => {
   });
 
   it("keeps the buttons hidden for one slide: there's nowhere to go", () => {
-    const { root } = page({}, 1);
+    const { root, track } = page({}, 1);
 
     expect(root.querySelector<HTMLElement>("[data-wf-carousel-controls]")?.hidden).toBe(true);
+    // Nor is the strip a stop for Tab.
+    expect(track.tabIndex).toBe(-1);
   });
 
   it("goes to the next and previous slide, round past either end, and says which shows", () => {

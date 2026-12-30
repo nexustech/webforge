@@ -237,11 +237,11 @@ function galleryShows(
   shown: readonly unknown[] | undefined,
 ): GalleryShows {
   const featured = layout === "featured";
-  const first = shown?.find((id) => typeof id === "string");
+  const first = shown?.find((id): id is string => typeof id === "string");
   return {
     counts: (featured ? FEATURED_COUNTS : COUNTS)[across],
     shape: layout === "masonry" ? undefined : shape,
-    first: featured && typeof first === "string" ? first : undefined,
+    first: featured ? first : undefined,
     row: layout === "row" ? { images: shown?.length } : undefined,
   };
 }
