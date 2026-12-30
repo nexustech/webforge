@@ -1041,7 +1041,7 @@ export const CASES: readonly FitCase[] = [
       const question = await shown(
         page.getByRole("alertdialog", { name: /^Allow Claude to Change Site Settings: / }),
       );
-      await expect(question).toContainText("Language: from English to French.");
+      await expect(question).toContainText("Language: from English (United Kingdom) to French.");
       for (const name of ["Allow", "Cancel"]) {
         await expect(question.getByRole("button", { name, exact: true })).toBeInViewport({
           ratio: 1,

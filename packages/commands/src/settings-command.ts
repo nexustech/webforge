@@ -4,6 +4,7 @@ import {
   businessKindOf,
   type MediaId,
   mediaItem,
+  oneLine,
   onlyStyleBriefChanged,
   type SiteDoc,
   type SiteSettings,
@@ -204,14 +205,20 @@ function pictureName(site: SiteDoc, id: MediaId | undefined): string {
 const fromTo = (field: string, from: string, to: string) =>
   t("ai.confirm.destinationFromTo", { field, from, to });
 
-/** Text a setting holds, quoted, or "none". */
-const quoted = (text: string | undefined) => (text ? t("ai.confirm.quoted", { text }) : none());
+/**
+ * Text a setting holds, quoted, or "none": in full, but on one line and with no quotation marks of
+ * its own, so what an app writes can't pass for another setting's line (as {@link shortName}).
+ */
+const quoted = (text: string | undefined) =>
+  text
+    ? t("ai.confirm.quoted", { text: oneLine(text.replace(/["“”]/g, " "), text.length) })
+    : none();
 
 /** What an empty setting is shown as. */
 const none = () => t("ai.confirm.none");
 
 /** Whether a setting is on. */
-const yesOrNo = (on: boolean | undefined) => t(on === true ? "ai.confirm.yes" : "ai.confirm.no");
+const yesOrNo = (on: boolean) => t(on ? "ai.confirm.yes" : "ai.confirm.no");
 
 /** The most opening hours, before or after, that the question shows in full (#3151). */
 const HOURS_SHOWN_MAX = 2;
@@ -225,11 +232,9 @@ const hoursShown = ({ general, contact }: SiteSettings) =>
     ),
   ) || none();
 
-/** The type search engines are told the business is, as Site Settings shows it, or "none". */
-function kindShown({ general: { businessType, businessKind } }: SiteSettings): string {
-  const kind = businessType === undefined ? undefined : businessKindOf(businessType, businessKind);
-  return kind === undefined ? none() : t(`site.settings.businessKind.${kind}`);
-}
+/** The type search engines are told the business is, as Site Settings shows it. */
+const kindOf = ({ general: { businessType, businessKind } }: SiteSettings) =>
+  businessType === undefined ? undefined : businessKindOf(businessType, businessKind);
 
 /**
  * Every other setting `change` would change (#3151), so the question never leaves out what it
@@ -238,38 +243,55 @@ function kindShown({ general: { businessType, businessKind } }: SiteSettings): s
  * which nobody could check at a glance, are only said to change.
  */
 function otherChanges(before: SiteSettings, after: SiteSettings): string[] {
-  const named = (field: string, shown: (settings: SiteSettings) => string) => {
-    const [from, to] = [shown(before), shown(after)];
-    return from === to ? [] : [fromTo(field, from, to)];
-  };
   const wouldChange = (field: string) => t("ai.confirm.wouldChange", { field });
+  /** A setting that changed, its `value` as `shown`; only said to change if both show alike. */
+  const named = <T>(
+    field: string,
+    value: (settings: SiteSettings) => T,
+    shown: (value: T) => string,
+  ) => {
+    const [was, willBe] = [value(before), value(after)];
+    if (sameJson(was, willBe)) return [];
+    const [from, to] = [shown(was), shown(willBe)];
+    return [from === to ? wouldChange(field) : fromTo(field, from, to)];
+  };
   const [hours, newHours] = [before.contact.openingHours, after.contact.openingHours];
   const hoursField = t("site.settings.openingHours");
   return [
-    ...named(t("site.settings.language"), ({ general }) => languageName(general.language)),
-    ...named(t("site.settings.name"), ({ general }) => quoted(general.name)),
-    ...named(t("site.settings.siteDescription"), ({ general }) => quoted(general.description)),
-    ...named(t("site.settings.businessType"), ({ general: { businessType } }) =>
-      businessType === undefined ? none() : t(`template.category.${businessType}`),
+    ...named(t("site.settings.language"), ({ general }) => general.language, languageName),
+    ...named(t("site.settings.name"), ({ general }) => general.name, quoted),
+    ...named(t("site.settings.siteDescription"), ({ general }) => general.description, quoted),
+    ...named(
+      t("site.settings.businessType"),
+      ({ general }) => general.businessType,
+      (type) => (type === undefined ? none() : t(`template.category.${type}`)),
     ),
     ...(before.general.businessKind === after.general.businessKind
       ? []
-      : named(t("ai.confirm.businessKind"), kindShown)),
-    ...named(t("site.settings.businessName"), ({ contact }) => quoted(contact.businessName)),
-    ...named(t("site.settings.address"), ({ contact }) => quoted(contact.address)),
+      : named(t("ai.confirm.businessKind"), kindOf, (kind) =>
+          kind === undefined ? none() : t(`site.settings.businessKind.${kind}`),
+        )),
+    ...named(t("site.settings.businessName"), ({ contact }) => contact.businessName, quoted),
+    ...named(t("site.settings.address"), ({ contact }) => contact.address, quoted),
     ...(sameJson(hours, newHours)
       ? []
       : Math.max(hours.length, newHours.length) > HOURS_SHOWN_MAX
         ? [wouldChange(hoursField)]
         : [fromTo(hoursField, hoursShown(before), hoursShown(after))]),
-    ...named(t("site.settings.openingHoursNote"), ({ contact }) =>
-      quoted(contact.openingHoursNote),
+    ...named(
+      t("site.settings.openingHoursNote"),
+      ({ contact }) => contact.openingHoursNote,
+      quoted,
     ),
-    ...named(t("site.settings.priceRange"), ({ contact }) => quoted(contact.priceRange)),
+    ...named(t("site.settings.priceRange"), ({ contact }) => contact.priceRange, quoted),
     ...(sameJson(before.contact.geo, after.contact.geo) ? [] : [wouldChange(t("ai.confirm.geo"))]),
-    ...named(t("site.settings.xHandle"), ({ social }) => quoted(social.xHandle)),
-    ...named(t("site.settings.includeSitemap"), ({ search }) => yesOrNo(search.includeSitemap)),
-    ...named(t("site.settings.readableByAi"), ({ search }) => yesOrNo(search.readableByAi)),
+    ...named(t("site.settings.xHandle"), ({ social }) => social.xHandle, quoted),
+    ...named(t("site.settings.includeSitemap"), ({ search }) => search.includeSitemap, yesOrNo),
+    ...named(
+      t("site.settings.readableByAi"),
+      ({ search }) => search.readableByAi === true,
+      yesOrNo,
+    ),
   ];
 }
 
@@ -379,7 +401,7 @@ export const updateSettings = defineCommand({
       kind: "props",
       confirm: (app) => ({
         action: t("ai.confirm.settings", { app, sections }),
-        ...(lines.length === 0 ? {} : { description: lines.join(" ") }),
+        ...(lines.length === 0 ? {} : { description: lines.join("\n") }),
         confirm: t("ai.confirm.allow"),
         affectedPages: site.pageOrder.length,
         first: true,

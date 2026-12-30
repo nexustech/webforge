@@ -197,7 +197,10 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         command.summarize(summary, working, checked);
         const asked = planned.confirm?.("{app}");
         if (asked !== undefined) {
-          const ask = [asked.action, asked.description].filter(Boolean).join(" ");
+          // A setting's line each on its own (#3151), but one paragraph among a plan's.
+          const ask = [asked.action, asked.description?.replaceAll("\n", " ")]
+            .filter(Boolean)
+            .join(" ");
           (asked.first === true ? summary.asksFirst : summary.asks).push(ask);
           alwaysAsk ||= asked.alwaysAsk === true;
           pictures.push(...(asked.pictures ?? []));

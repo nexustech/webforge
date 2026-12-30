@@ -238,8 +238,8 @@ const fromTo = (field: string, from: string, to: string) =>
 const quoted = (text: string) => t("ai.confirm.quoted", { text });
 
 /**
- * An AI app changing Site Settings (#3151): every setting named, with its texts long. The question
- * scrolls, and Allow and Cancel stay in view.
+ * An AI app changing Site Settings (#3151): each setting on a line of its own, some long. The
+ * question scrolls, and Allow and Cancel stay in view.
  */
 export const AiAppChangesSettings: Story = {
   args: {
@@ -278,7 +278,7 @@ export const AiAppChangesSettings: Story = {
         ),
         t("ai.confirm.wouldChange", { field: t("ai.confirm.geo") }),
         fromTo(t("site.settings.includeSitemap"), t("ai.confirm.yes"), t("ai.confirm.no")),
-      ].join(" "),
+      ].join("\n"),
       confirm: t("ai.confirm.allow"),
       destructive: false,
       affectedPages: 6,

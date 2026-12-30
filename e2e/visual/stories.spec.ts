@@ -117,6 +117,7 @@ const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
   ["shell-sitewideconfirmdialog--small-plan", false],
   ["shell-sitewideconfirmdialog--few-pages", false],
   ["shell-sitewideconfirmdialog--ai-app-sets-logo", false],
+  ["shell-sitewideconfirmdialog--ai-app-changes-settings", false],
 ]);
 
 /** The development presets (S3) every pull request checks the site components in (2.16). */

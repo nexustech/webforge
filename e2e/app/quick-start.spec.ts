@@ -352,16 +352,16 @@ test("makes the site in the language chosen: the assistant is asked for French w
     await expect(language).toHaveAccessibleDescription(/words in this language/);
     await quickStart.getByRole("button", { name: "Create site" }).click();
 
-    // The draft, once the person lets the assistant read this site, asked for in French.
+    // The draft, asked for in French: at once, as a model on this computer needs no question.
     const draft = page.getByRole("dialog", { name: "Words for Your Pages" });
-    await draft.getByRole("button", { name: "Use on This Site" }).click({ timeout: OPEN_WAIT });
+    await expect(draft).toBeVisible({ timeout: OPEN_WAIT });
     await expect.poll(() => JSON.stringify(server.requests.at(0)?.body)).toContain("tagged fr");
     // The stand-in's reply is no draft: the template's words stay, and the language with them.
     await draft.getByRole("button", { name: "Keep the Template's Words" }).click();
     await expect(draft).toHaveCount(0);
 
     await chooseFromMenu(app, page, "Site", "Site Settings…");
-    const settings = page.getByRole("dialog", { name: "Site Settings" });
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
     await expect(settings.getByRole("combobox", { name: "Language", exact: true })).toHaveValue(
       "fr",
     );

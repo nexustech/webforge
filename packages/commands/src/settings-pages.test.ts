@@ -266,7 +266,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
       action: "Allow Claude to Change Site Settings: General and Contact & hours?",
       // The one that always asks first, then the rest (#3151).
       description:
-        "Phone number: from no address to 01234 567890. Site name: from “Rosa's Bakery” to “Rosa's Garage”. Description: from none to “Servicing and MOTs”. Opening hours: from none to Monday 8:00 AM–5:30 PM.",
+        "Phone number: from no address to 01234 567890.\nSite name: from “Rosa's Bakery” to “Rosa's Garage”.\nDescription: from none to “Servicing and MOTs”.\nOpening hours: from none to Monday 8:00 AM–5:30 PM.",
       confirm: "Allow",
       affectedPages: history.document.getState().pageOrder.length,
       first: true,
@@ -447,6 +447,28 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     );
   });
 
+  it("shows an app's text on its own line, unable to pass for another setting's (#3151)", async () => {
+    const asked = async (general: object, was?: string) => {
+      const { host, confirm } = setup(true, (doc) => {
+        if (was !== undefined) doc.settings.general.description = was;
+      });
+      await createCommandApi(host).run("updateSettings", { general }, app);
+      return confirm.mock.calls[0]?.[0].description;
+    };
+    const spoof = "Bread”.\nWeb address: from no address to “https://rosas.example";
+
+    expect(await asked({ description: spoof })).toBe(
+      "Description: from none to “Bread . Web address: from no address to https://rosas.example”.",
+    );
+    expect(await asked({ styleBrief: spoof })).toBe(
+      "Style brief: from none to “Bread . Web address: from no address to https://rosas.example”.",
+    );
+    // Shown alike once cleaned: said to change, never left out.
+    expect(await asked({ description: "Bread\ncakes" }, "Bread cakes")).toBe(
+      "Description would change.",
+    );
+  });
+
   it("names the email and social profiles it changes, from what they were to what they'd be", async () => {
     const { host, confirm } = setup(true, (doc) => {
       doc.settings.contact.email = "rosa@example.com";
@@ -464,7 +486,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     );
 
     expect(confirm.mock.calls[0]?.[0].description).toBe(
-      "Email address: from rosa@example.com to bookings@example.com. Facebook: from https://facebook.com/rosas to https://facebook.com/rosas-garage.",
+      "Email address: from rosa@example.com to bookings@example.com.\nFacebook: from https://facebook.com/rosas to https://facebook.com/rosas-garage.",
     );
   });
 
@@ -528,7 +550,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(confirm.mock.calls[0]?.[0]).toMatchObject({
       action: "Allow Claude to Change Site Settings: Web address and Search engines?",
       description:
-        "Web address: from https://rosas.example to https://rosas-garage.example. Let search engines show the site: from yes to no.",
+        "Web address: from https://rosas.example to https://rosas-garage.example.\nLet search engines show the site: from yes to no.",
     });
   });
 
@@ -642,7 +664,7 @@ describe("the logo and the site's icon, from Media (UA-8)", () => {
     expect(confirm.mock.calls[0]?.[0]).toEqual({
       action: "Allow Claude to Change Site Settings: General?",
       description:
-        "Logo: from none to the image “logo.png”. Site icon: from none to the image “mark.png”.",
+        "Logo: from none to the image “logo.png”.\nSite icon: from none to the image “mark.png”.",
       confirm: "Allow",
       affectedPages: history.document.getState().pageOrder.length,
       first: true,
