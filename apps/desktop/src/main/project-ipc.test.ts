@@ -2,6 +2,7 @@ import { chmodSync, linkSync, readdirSync, readFileSync, statSync, writeFileSync
 import { basename, dirname, join } from "node:path";
 import { createSite, type SiteDocumentChange } from "@webforge/model";
 import { ProjectStore, writeSiteZip } from "@webforge/storage";
+import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { NewSiteRequest } from "../shared/ipc/project.js";
@@ -11,6 +12,7 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type RequestFlush, SAVE_FIRST_WAIT_MS } from "./flush-on-close.js";
 import { createHandOff } from "./hand-off.js";
 import { IPC_FAILED } from "./ipc.js";
+import { type NewSiteWriter, shippedTemplateReader } from "./new-site.js";
 import { createOpenQueue } from "./open-queue.js";
 import { type ProjectDeps, type ProjectDialogs, projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
@@ -118,6 +120,33 @@ describe("projectFeature", () => {
       name: "Rosa's Bakery",
       build: expect.any(Function),
     });
+  });
+
+  it("gives each new site the computer's languages as they are when it's made (#3092)", async () => {
+    let computer = ["en-GB"];
+    const { invoke, session } = setUp(
+      {},
+      { newSiteLanguages: () => computer, template: shippedTemplateReader(TEMPLATES_DIR) },
+    );
+    /** The language of the site New Site has the storage writer build. */
+    const languageMade = async () => {
+      await invoke(projectChannels.create, { name: "Bakery", theme: "bistro" });
+      const [, newSite] = session.create.mock.lastCall as unknown as [
+        string,
+        { build: (writer: NewSiteWriter, path: string) => Promise<void> },
+      ];
+      const built = vi.fn<NewSiteWriter["build"]>(async () => ({ status: "built", steps: [] }));
+      const prepare = async () => ({ status: "failed" }) as const;
+      await newSite.build(
+        { prepare, build: built, discard: () => undefined },
+        "/sites/Bakery.wforge",
+      );
+      return built.mock.lastCall?.[2].settings.general.language;
+    };
+
+    await expect(languageMade()).resolves.toBe("en-GB");
+    computer = ["en-IE"];
+    await expect(languageMade()).resolves.toBe("en-IE");
   });
 
   it("refuses a New Site request without a name, or for a template the app doesn't have", async () => {
