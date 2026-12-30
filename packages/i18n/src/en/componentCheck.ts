@@ -83,4 +83,61 @@ export const componentCheck = {
     "There are more fields than can be used. Keep them to {max} at most.",
   "componentCheck.fields-too-long":
     "The fields and what they start with can't be kept, as they're too long together. Make them shorter.",
+  "componentCheck.drawing-too-long":
+    "It draws too much to be shown. Draw less, or draw only the first items of a long list.",
+  "componentCheck.too-many-slides":
+    "It has more slides or tabs than can be shown. Draw only the first {max} items of a list in a Carousel or Tabs.",
+  "componentCheck.filled-too-long":
+    "It's too long to be shown once its images and texts are in it. Use each of them fewer times.",
+  "componentCheck.too-many-classes":
+    "It uses too many different classes to be shown. Use {max} at most.",
+  // words: the tags' names, as the code writes them.
+  "componentCheck.loose-list-item":
+    "A list item (li) isn't in a list, so none of this can be shown. Put it in a ul or an ol.",
+  // words: the tags' names, as the code writes them.
+  "componentCheck.loose-table-part":
+    "A part of a table isn't in a table, so none of this can be shown. Put each row and cell in a table tag.",
+  // words: the tags' names, as the code writes them.
+  "componentCheck.loose-in-table":
+    "Something is straight in a table and in none of its cells, so none of this can be shown. Put it in a td or a th.",
+  "componentCheck.moves":
+    "Some tags are in places a browser moves them out of, so none of this can be shown. Check what's inside each p, a and button tag.",
+  "componentCheck.unknown-behaviour":
+    "Carousel or Picture is set to something it can't do, so none of this can be shown. Use only the choices each one has.",
+  "componentCheck.misplaced-part":
+    "A part of a carousel or tabs is out of its place, so none of this can be shown. Put only Slide in Carousel and only Tab in Tabs, and don't put either in a link, a button or a carousel.",
+  "componentCheck.empty":
+    "Nothing shows when it's added to a page. Give its fields something to start with, or draw something that doesn't need them.",
+  "componentCheck.taken-out":
+    "“{name}” can't be used here, so it's left out of the website. Use something else for it, or remove it.",
+  "componentCheck.form":
+    "This has a form, which can't work here, so it's left out of the website. Use {appName}'s own Contact form or Form instead.",
+  // words: a CSS class of the code's.
+  "componentCheck.class-written":
+    "The class “{name}” is written in a way that can't be used here, so it's left out of the website. Write it more simply, or use other classes.",
+  // words: a CSS class of the code's.
+  "componentCheck.class-loads":
+    "The class “{name}” loads something from an address, so it's left out of the website. For an image, add a field the person can fill in.",
+  // words: a CSS class of the code's.
+  "componentCheck.class-page":
+    "The class “{name}” could change the rest of the page, so it's left out of the website. Use one that styles only what it's on.",
+  // words: a CSS class of the code's.
+  "componentCheck.class-round-parts":
+    "The class “{name}” styles what's inside or after it, so it can't be used round a carousel or tabs. Put it on something inside a Slide or a Tab instead.",
+  "componentCheck.dead-button":
+    "A button has nothing to do, so it's left out of the website. Use Link with a link field for one that goes somewhere.",
+  // words: a CSS class of the code's.
+  "componentCheck.background":
+    "“{name}” gives a background colour with no text colour, so its text may be hard to read. Add one that goes with it, such as text-base-content.",
+  "componentCheck.no-such-field":
+    "The code uses “{name}”, but there's no field with that name. Check its spelling, or add the field.",
+  "componentCheck.no-such-field.item":
+    "The code uses “{name}” of an item of “{field}”, but its items have no field with that name. Check its spelling, or add the field.",
+  "componentCheck.no-such-option":
+    "“{field}” is given “{name}”, which it doesn't take, so that does nothing. Check its spelling, or remove it.",
+  "componentCheck.option-needed": "“{field}” isn't given its “{name}”, which it needs. Add it.",
+  "componentCheck.when": "{problem} {when}",
+  "componentCheck.when.turned":
+    "This happens once its images, links and texts are filled in, or its other settings are changed.",
+  "componentCheck.when.emptied": "This happens once its lists and texts are empty.",
 } as const;

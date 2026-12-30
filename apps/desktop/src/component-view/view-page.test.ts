@@ -62,6 +62,38 @@ describe("the hidden view's page (6.23)", () => {
     expect(await draw("card", { title: "Hi", blurb: "" })).toMatchObject({ html: "<p>Hi</p>" });
   });
 
+  it("names what the code uses that isn't there, as it's tried for its check (#2166)", async () => {
+    const { tryOut, draw } = page({
+      card: codeOf(
+        define("<p>{title}{(more as any).nope}<Picture value={photo} {...{ alt: 1 }} /></p>"),
+      ),
+      odd: codeOf(define("<Link {...({} as any)}>{title}</Link>")),
+      fine: codeOf(define("<p>{Object.keys({ title }).length}{JSON.stringify(title)}</p>")),
+    });
+    expect(await tryOut("card", { title: "Hi", photo: true, more: true, blurb: false })).toEqual({
+      status: "tried",
+      html: expect.stringContaining("Hi"),
+      missing: [{ what: "option", name: "alt", of: "Picture" }],
+    });
+    expect(await tryOut("odd", { title: "Hi" })).toMatchObject({
+      missing: expect.arrayContaining([{ what: "needed", name: "value", of: "Link" }]),
+    });
+    expect(
+      await tryOut("fine", { title: "Hi", blurb: false, photo: false, more: false }),
+    ).toMatchObject({ missing: [] });
+    // The canvas's own drawing says nothing of it.
+    expect(await draw("fine", { title: "Hi" })).not.toHaveProperty("missing");
+  });
+
+  it("says where a try threw, with the error (#2166)", async () => {
+    const { tryOut } = page({ card: codeOf(define("{ throw new Error('no'); }")) });
+    expect(await tryOut("card", {})).toMatchObject({
+      status: "untried",
+      reason: "threw",
+      details: "no",
+    });
+  });
+
   it("reads what a component says of itself and draws nothing, for its check (#2166)", async () => {
     const { read, draw } = page({ card: codeOf(define("{ throw new Error('drawn'); }")) });
     expect(await read("card")).toEqual({

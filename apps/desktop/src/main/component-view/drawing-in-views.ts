@@ -2,7 +2,11 @@ import { readFile } from "node:fs/promises";
 import { onceUntilFailure } from "@webforge/pipeline/light";
 import type { AppElectron } from "../app-parts.js";
 import { logFailure } from "../log.js";
-import { type ComponentCheck, createComponentCheck } from "./component-check.js";
+import {
+  type ComponentCheck,
+  type ComponentCheckDeps,
+  createComponentCheck,
+} from "./component-check.js";
 import {
   type ComponentDrawing,
   type ComponentDrawingDeps,
@@ -21,6 +25,8 @@ export type DrawingInViewsDeps = Pick<
   readonly pageScript: string;
   /** Writes a crash report: a view's process went before any component's code ran in it. */
   readonly reportCrash: (exitCode: number) => void;
+  /** Reads what a component drew for its check (`component-check.ts`). */
+  readonly checkTried: ComponentCheckDeps["checkTried"];
 };
 
 /**
@@ -51,7 +57,7 @@ export function drawingInViews(deps: DrawingInViewsDeps): {
   readonly drawing: ComponentDrawing;
   readonly check: ComponentCheck;
 } {
-  const { electron, reportCrash, pageScript, ...checks } = deps;
+  const { electron, reportCrash, pageScript, checkTried, ...checks } = deps;
   const open = electronViews(electron, (error) =>
     logFailure("Webforge could not load the view that draws a site's own components", error),
   );
@@ -68,6 +74,6 @@ export function drawingInViews(deps: DrawingInViewsDeps): {
   return {
     drawing: createComponentDrawing({ ...checks, makeView }),
     // Never given the trust: passing is none.
-    check: createComponentCheck({ compiler, mayStart, makeView }),
+    check: createComponentCheck({ compiler, mayStart, makeView, checkTried }),
   };
 }

@@ -1,7 +1,7 @@
 import { errorCode } from "@webforge/errors";
-import type { Theme, ThemeTokens } from "@webforge/model";
+import type { ComponentProblem, Theme, ThemeTokens } from "@webforge/model";
 import type { CatalogueFont } from "@webforge/themes";
-import type { ItemHtmlRequest, JobOf } from "../shared/export-worker-protocol.js";
+import type { CheckTriedJob, ItemHtmlRequest, JobOf } from "../shared/export-worker-protocol.js";
 import type {
   CanvasCssRequest,
   CanvasCssResult,
@@ -27,6 +27,10 @@ export type CanvasStyles = {
   readonly classCss: (theme: Theme, classes: readonly string[]) => Promise<ClassCssResult>;
   /** An item of a page as the export writes it, for the CSS tab (3.14). */
   readonly itemHtml: (request: ItemHtmlRequest) => Promise<ItemHtmlResult>;
+  /** What a component drew has wrong with it, for its check (C8, #2166); undefined for no answer. */
+  readonly checkTried: (
+    job: Omit<CheckTriedJob, "type">,
+  ) => Promise<readonly ComponentProblem[] | undefined>;
   /**
    * Starts the worker before the first request, while the editor loads (#894), so the canvas's
    * first CSS doesn't wait for it to start. A worker that fails or exits meanwhile is started again
@@ -98,7 +102,7 @@ export function createCanvasStyles(
   families?: (theme: ThemeTokens) => Promise<CatalogueFont[]>,
 ): CanvasStyles {
   const request = createWorkerRequests<
-    "compile-css" | "class-catalogue" | "class-css" | "item-html"
+    "compile-css" | "class-catalogue" | "class-css" | "item-html" | "check-tried"
   >(startWorker, timeoutMs);
   // The compile last sent or waiting its turn, until it ends (see COMPILE_TIMEOUT_MS). `run`
   // answers a failure rather than rejecting, but a rejection would still pass the turn on, never
@@ -153,6 +157,7 @@ export function createCanvasStyles(
         ? { status: "html", html: outcome.html }
         : { status: "failed" };
     },
+    checkTried: async (job) => (await request({ type: "check-tried", ...job }))?.problems,
   };
 }
 

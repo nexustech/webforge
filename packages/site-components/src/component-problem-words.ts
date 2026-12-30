@@ -24,6 +24,8 @@ import {
   definedDescriptorSchema,
   REFUSED_FIELD_NAMES,
 } from "./defined-descriptor.js";
+import { OWN_CLASSES_MAX } from "./own-cleaned.js";
+import { OWN_SLIDES_MAX } from "./own-parts.js";
 
 /** Another name for a field that can't be called `name`; undefined where that can't be used either. */
 function anotherName(name: string): string | undefined {
@@ -32,8 +34,21 @@ function anotherName(name: string): string | undefined {
   return taken || !fieldNameSchema.safeParse(other).success ? undefined : other;
 }
 
-/** The sentence for `problem`: what's wrong, then what to do. Its line and `details` go beside it. */
-export function problemWords({ code, field = "", name = "" }: ComponentProblem): string {
+/**
+ * The words for `problem`: what's wrong, then what to do, and when it happens if not at once. Its
+ * line and `details` go beside them.
+ */
+export function problemWords(problem: ComponentProblem): string {
+  const words = wordsOf(problem);
+  return problem.when === undefined
+    ? words
+    : t("componentCheck.when", {
+        problem: words,
+        when: t(`componentCheck.when.${problem.when}`),
+      });
+}
+
+function wordsOf({ code, field = "", name = "" }: ComponentProblem): string {
   switch (code) {
     case "too-long":
       return t("componentCheck.too-long", { max: formatNumber(COMPONENT_SOURCE_MAX) });
@@ -50,6 +65,12 @@ export function problemWords({ code, field = "", name = "" }: ComponentProblem):
     case "address":
     case "address-in-text":
     case "handler":
+    case "taken-out":
+    case "class-written":
+    case "class-loads":
+    case "class-page":
+    case "class-round-parts":
+    case "background":
       return t(`componentCheck.${code}`, { name });
     case "own-name": {
       const other = anotherName(name);
@@ -65,6 +86,17 @@ export function problemWords({ code, field = "", name = "" }: ComponentProblem):
     }
     case "field-option":
       return t("componentCheck.field-option", { field, name });
+    case "too-many-slides":
+      return t("componentCheck.too-many-slides", { max: OWN_SLIDES_MAX });
+    case "too-many-classes":
+      return t("componentCheck.too-many-classes", { max: OWN_CLASSES_MAX });
+    case "no-such-field":
+      return field === ""
+        ? t("componentCheck.no-such-field", { name })
+        : t("componentCheck.no-such-field.item", { name, field });
+    case "no-such-option":
+    case "option-needed":
+      return t(`componentCheck.${code}`, { field, name });
     case "choices":
     case "no-default":
     case "default-value":

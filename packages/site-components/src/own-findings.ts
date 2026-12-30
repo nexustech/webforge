@@ -1,0 +1,268 @@
+// What a component's drawing loses, or could be better for, on its way to the website, for its check
+// (C8, #2166). The rules are the cleaning's, asked and never written again here, so one it gains
+// is told of by itself.
+import {
+  type ComponentProblem,
+  type ComponentProblemCode,
+  componentProblem,
+  isExternalUrl,
+  type OwnDrawingProblem,
+  plainText,
+  unescapeHtml,
+} from "@webforge/model";
+import { OWN_DRAWING_MAX, replaceDeadButtons } from "./own-cleaned.js";
+import {
+  ANY_TAG,
+  attributeOf,
+  attributesIn,
+  cleanOwnHtml,
+  HOLE_ATTRIBUTE,
+  OPENING_TAG,
+  ownClassFault,
+  partsOfClass,
+  pressedAsOne,
+} from "./own-html.js";
+import { withPartsReady } from "./own-parts.js";
+
+/** A thing found, by its code, with what it's called in the drawing. */
+type Found = Omit<ComponentProblem, "line" | "when">;
+
+/** A tag as React or the component's own HTML has it: its name and its attributes' text. */
+const RAW_TAG = /<(\/?)([a-z][\w:.-]*)((?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?)>/gi;
+/** An attribute there: its name, and its value still escaped. */
+const RAW_ATTRIBUTE = /\s([^\s"'<>/=]+)(?:="([^"]*)")?/g;
+
+/** The tags of a form, which none of a component's can have. */
+const FORM_TAGS: ReadonlySet<string> = new Set([
+  "form",
+  "input",
+  "select",
+  "option",
+  "optgroup",
+  "textarea",
+  "label",
+  "fieldset",
+  "legend",
+  "datalist",
+  "output",
+]);
+
+const CLASS_PROBLEMS = {
+  written: "class-written",
+  loads: "class-loads",
+  page: "class-page",
+} as const satisfies Record<NonNullable<ReturnType<typeof ownClassFault>>, ComponentProblemCode>;
+
+const wordsOf = (text: string): string[] => text.split(/\s+/).filter((word) => word !== "");
+
+/** The properties a `style` sets. */
+const propertiesOf = (style: string): string[] =>
+  style.split(";").flatMap((part) => /^\s*([\w-]+)\s*:/.exec(part)?.[1]?.toLowerCase() ?? []);
+
+/** What the cleaning takes off the attribute `name` of a tag, which had `value` and keeps `kept`. */
+function lostOf(name: string, value: string, kept: string | undefined): readonly Found[] {
+  if (name === "class") {
+    return wordsOf(value).flatMap((each) => {
+      const fault = ownClassFault(each);
+      return fault === undefined ? [] : [{ code: CLASS_PROBLEMS[fault], name: each }];
+    });
+  }
+  if (name === "style") {
+    // One with an address in it has gone whole, and the address is what's told of.
+    if (/url\(/i.test(value) && kept === undefined) return [];
+    const left = new Set(propertiesOf(kept ?? ""));
+    const lost = propertiesOf(value).filter((each) => !left.has(each));
+    return lost.map((each) => ({ code: "taken-out", name: each }));
+  }
+  if (kept !== undefined) return [];
+  if (name === "href" || name === "src") {
+    if (isExternalUrl(value)) return [{ code: "address", name: value }];
+    // One of the site's own pages or files, which only a field can name.
+    if (!/^\s*[a-z][a-z0-9+.-]*:/i.test(value)) return [{ code: "address-in-text", name: value }];
+  }
+  return [{ code: "taken-out", name }];
+}
+
+/** What the cleaning takes off the opening tag `tag`, inside an `<svg>` or not. */
+function lostOfTag(tag: string, name: string, text: string, inSvg: boolean): readonly Found[] {
+  const cleaned = cleanOwnHtml(inSvg ? `<svg>${tag}` : tag).slice(inSvg ? "<svg>".length : 0);
+  const [, keptName = "", keptText = ""] = cleaned.match(new RegExp(OPENING_TAG.source, "i")) ?? [];
+  const lower = name.toLowerCase();
+  if (keptName.toLowerCase() !== lower) {
+    if (lower === "script") return [{ code: "script" }];
+    return [FORM_TAGS.has(lower) ? { code: "form" } : { code: "taken-out", name: `<${name}>` }];
+  }
+  const kept = attributesIn(keptText);
+  return [...text.matchAll(RAW_ATTRIBUTE)].flatMap(([, written = "", value = ""]) => {
+    const attribute = written.toLowerCase();
+    // As it's kept, whether or not it had a value.
+    const left = kept.find(([each]) => each === attribute);
+    return lostOf(
+      attribute,
+      unescapeHtml(value),
+      left === undefined ? undefined : unescapeHtml(left[1] ?? ""),
+    );
+  });
+}
+
+/**
+ * What the cleaning ({@link cleanOwnHtml}) takes out of `html`, a drawing as the component's code
+ * wrote it: each different tag is cleaned by itself, and what comes back compared.
+ */
+export function takenOutOf(html: string): readonly Found[] {
+  const found = new Map<string, Found>();
+  const seen = new Set<string>();
+  let svgs = 0;
+  for (const [tag, closing, name = "", text = ""] of html.matchAll(RAW_TAG)) {
+    const isSvg = name.toLowerCase() === "svg";
+    if (closing !== "") {
+      if (isSvg) svgs = Math.max(0, svgs - 1);
+      continue;
+    }
+    const inSvg = svgs > 0;
+    if (isSvg && !tag.endsWith("/>")) svgs += 1;
+    // React's own, for a picture with an address: the component's author never wrote it.
+    if (/^link$/i.test(name) && /\srel="preload"/.test(text)) continue;
+    const key = `${inSvg} ${tag}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const each of lostOfTag(tag, name, text, inSvg)) {
+      found.set(`${each.code} ${each.name}`, each);
+    }
+  }
+  return [...found.values()];
+}
+
+/** What stops a drawing from showing, as its author is told it: undefined for what no check meets. */
+const STOPPED: Readonly<
+  Record<Exclude<OwnDrawingProblem, "values">, ComponentProblemCode | undefined>
+> = {
+  // The site's say, and its age: a check draws neither a site's element nor one kept for later.
+  untrusted: undefined,
+  newer: undefined,
+  code: "moves",
+  "loose-list-item": "loose-list-item",
+  "loose-table-part": "loose-table-part",
+  "loose-in-table": "loose-in-table",
+  "too-many-classes": "too-many-classes",
+  "unknown-behaviour": "unknown-behaviour",
+  "misplaced-part": "misplaced-part",
+};
+
+/** Why `html`, as the component's code wrote it, isn't shown, for the `problem` it was given. */
+export function stoppedBy(problem: OwnDrawingProblem, html: string): Found | undefined {
+  if (problem !== "values") {
+    const code = STOPPED[problem];
+    return code === undefined ? undefined : { code };
+  }
+  const isLong =
+    html.length > OWN_DRAWING_MAX || pressedAsOne(cleanOwnHtml(html)).length > OWN_DRAWING_MAX;
+  return { code: isLong ? "drawing-too-long" : "too-many-slides" };
+}
+
+/** A class that colours what's behind a text, whole: a tint or a colour on hover isn't one. */
+const GROUND =
+  /^bg-(?:base-[123]00|primary|secondary|accent|neutral|info|success|warning|error|white|black|[a-z]+-\d{2,3}|\[#\w+\])$/;
+
+/** `text-…` that says how large a text is or where it goes, and not its colour. */
+const NO_COLOUR =
+  /^text-(?:xs|sm|base|lg|\d?xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/;
+
+/** daisyUI's that give what has them a text colour of its own. */
+const COLOURED = /^(?:btn|badge|alert|link)(?:-|$)/;
+
+const setsColour = (name: string): boolean => {
+  const utility = partsOfClass(name)?.utility.replace(/\/[\d.]+$/, "") ?? "";
+  return (utility.startsWith("text-") && !NO_COLOUR.test(utility)) || COLOURED.test(utility);
+};
+
+/**
+ * The classes in `html`, cleaned, that colour what's behind a text with nothing saying what colour
+ * the text is, on it or round it: it takes the section's, which may not read there (#2965).
+ */
+function groundsOf(html: string): readonly string[] {
+  const found = new Set<string>();
+  type Round = { readonly ground: string | undefined; readonly coloured: boolean };
+  const open: Round[] = [];
+  let after = 0;
+  const text = (round: Round | undefined) => {
+    if (round?.ground !== undefined && !round.coloured) found.add(round.ground);
+  };
+  for (const { 0: tag, 1: closing, index } of html.matchAll(ANY_TAG)) {
+    const round = open.at(-1);
+    if (plainText(html.slice(after, index)) !== "") text(round);
+    after = index + tag.length;
+    if (closing !== "") {
+      open.pop();
+      continue;
+    }
+    const attributes = attributesIn(tag);
+    const names = wordsOf(unescapeHtml(attributeOf(attributes, "class") ?? ""));
+    const own: Round = {
+      ground: names.find((name) => GROUND.test(name)) ?? round?.ground,
+      coloured:
+        round?.coloured === true ||
+        names.some(setsColour) ||
+        /(?:^|;)\s*color:/i.test(attributeOf(attributes, "style") ?? ""),
+    };
+    // A place for rich text is text.
+    if (tag.startsWith("<div") && attributeOf(attributes, HOLE_ATTRIBUTE) !== undefined) text(own);
+    if (!tag.endsWith("/>")) open.push(own);
+  }
+  return [...found];
+}
+
+/**
+ * What's worth saying of a drawing that shows: `html`, as the component's code wrote it, and `shown`,
+ * that cleaned. It has a class that would style what Webforge draws in a carousel or tabs, a button
+ * with nothing to do, or a colour behind text that has none of its own.
+ */
+export function worthSayingOf(html: string, shown: string): readonly Found[] {
+  const round = new Set<string>();
+  withPartsReady(cleanOwnHtml(html), (name) => round.add(name));
+  let dead = false;
+  replaceDeadButtons(shown, (button, isField) => {
+    dead ||= !isField;
+    return button;
+  });
+  return [
+    ...[...round].map((name) => ({ code: "class-round-parts" as const, name })),
+    ...(dead ? [{ code: "dead-button" as const }] : []),
+    ...groundsOf(shown).map((name) => ({ code: "background" as const, name })),
+  ];
+}
+
+const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&");
+
+/** Where `found` is likely to be written in a source: its name as code has it. */
+function patternOf({ code, name = "", field }: Found): RegExp | undefined {
+  if (name === "") return code === "form" ? /<(?:form|input|select|textarea|label)\b/ : undefined;
+  // What isn't there has no line: its helper's first is near it.
+  if (code === "option-needed") return new RegExp(`<${escaped(field ?? "")}\\b`);
+  if (code === "no-such-option") {
+    return new RegExp(`<${escaped(field ?? "")}\\b[^<>]*?\\b${escaped(name)}(?![\\w-])`);
+  }
+  // A tag as it opens, and an attribute as React spells it: `tabIndex`, `strokeWidth`.
+  if (name.startsWith("<")) return new RegExp(`${escaped(name.slice(0, -1))}(?![\\w-])`, "i");
+  if (code === "taken-out") {
+    return new RegExp(`(?<![\\w-])${name.split("-").map(escaped).join("-?")}(?![\\w-])`, "i");
+  }
+  return new RegExp(`(?<![\\w-])${escaped(name)}(?![\\w-])`);
+}
+
+/**
+ * `found` as a problem, with the first line of `source` that has it, if any does: it may be another
+ * use of the same thing, so its words name the thing too. `when`, the draw that showed it.
+ */
+export function problemFound(
+  found: Found,
+  source: string,
+  when?: ComponentProblem["when"],
+): ComponentProblem {
+  const pattern = patternOf(found);
+  const match = pattern?.exec(source);
+  const end = match == null ? undefined : match.index + match[0].length;
+  const line = end === undefined ? undefined : source.slice(0, end).split("\n").length;
+  const { code, ...about } = found;
+  return componentProblem(code, { ...about, line, when });
+}

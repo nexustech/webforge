@@ -40,7 +40,7 @@ const MARKED_AT_REST: ReadonlySet<ViewEnd> = new Set(["memory"]);
 type Descriptor = DrawnComponent["descriptor"];
 
 /** What it needs of a view, which it only draws in. */
-type DrawView = Omit<ComponentView, "read">;
+type DrawView = Omit<ComponentView, "read" | "tryOut">;
 
 /** What {@link createSharedView} works with. */
 export type SharedViewDeps = {

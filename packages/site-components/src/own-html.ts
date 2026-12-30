@@ -126,20 +126,23 @@ function isOwnVariant(part: string): boolean {
 }
 
 /**
- * Whether a component may have the class `name`: one that loads nothing, leaves the rest of the
- * stylesheet as it is, and styles only what has it and what's in it. It's the first of two checks,
- * on how it's written: the stylesheet's own (`createOwnClassGate` in the pipeline) is on what it
- * compiles to.
+ * Why a component may not have the class `name`, or undefined if it may: it `loads` something, how
+ * it's `written` could change the rest of the stylesheet, or it styles more of the `page` than what
+ * has it and what's in it. It's the first of two checks, on how it's written: the stylesheet's own
+ * (`createOwnClassGate` in the pipeline) is on what it compiles to.
  */
-export function isOwnClass(name: string): boolean {
-  const parts =
-    CLASS_TEXT.test(name) && !LOADING_CLASS.test(name) && !MADE_UP.test(name)
-      ? partsOfClass(name)
-      : undefined;
-  return (
-    parts !== undefined && !PAGE_CLASSES.has(parts.utility) && parts.variants.every(isOwnVariant)
-  );
+export function ownClassFault(name: string): "loads" | "written" | "page" | undefined {
+  if (LOADING_CLASS.test(name)) return "loads";
+  if (!CLASS_TEXT.test(name) || MADE_UP.test(name)) return "written";
+  const parts = partsOfClass(name);
+  if (parts === undefined) return "written";
+  return PAGE_CLASSES.has(parts.utility) || !parts.variants.every(isOwnVariant)
+    ? "page"
+    : undefined;
 }
+
+/** Whether a component may have the class `name`; see {@link ownClassFault}. */
+export const isOwnClass = (name: string): boolean => ownClassFault(name) === undefined;
 
 /**
  * Whether a variant of a class, `part`, has a selector of its own that goes on from the element to

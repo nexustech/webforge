@@ -82,6 +82,7 @@ export {
   componentProblemSchema,
   isProblemError,
   PROBLEM_NAME_MAX,
+  type ProblemWhen,
   problemParams,
   worstProblems,
 } from "./component-problems.js";

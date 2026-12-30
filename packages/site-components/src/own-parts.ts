@@ -247,10 +247,12 @@ function waysToControls(
  *   styles other tags than its own is taken off whatever is round them, and one that styles what's
  *   after it off whatever is before them. In a slide, or a tab with neither in it, both stay.
  *
- * Told here, once, so the canvas, a page and the list of its scripts all go by the same.
+ * Told here, once, so the canvas, a page and the list of its scripts all go by the same. `takenOff`
+ * hears of each class taken off, for a component's check (#2166).
  */
 export function withPartsReady(
   html: string,
+  takenOff?: (name: string) => void,
 ): { readonly html: string } | { readonly problem: PartFault | "values" } {
   const reading = readingOf(html);
   const { elements, parts, fault } = reading;
@@ -280,7 +282,14 @@ export function withPartsReady(
     }
     const tag = html.slice(start, inside);
     const reach = ways[index];
-    out += reach === undefined ? tag : withoutClasses(tag, reach);
+    out +=
+      reach === undefined
+        ? tag
+        : withoutClasses(tag, (name) => {
+            const isOff = reach(name);
+            if (isOff) takenOff?.(name);
+            return isOff;
+          });
   });
   return { html: pressedAsOne(out + html.slice(from)) };
 }

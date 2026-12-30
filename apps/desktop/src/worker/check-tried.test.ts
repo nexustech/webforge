@@ -1,0 +1,39 @@
+import type { DrawingsCheck } from "@webforge/pipeline";
+import { describe, expect, it } from "vitest";
+import { checkTried } from "./check-tried.js";
+
+const STYLES = {} as Parameters<DrawingsCheck>[2];
+const job = (...htmls: string[]) => ({
+  type: "check-tried" as const,
+  source: 'const a = "odd";',
+  fields: {},
+  defaults: {},
+  draws: htmls.map((html) => ({ html, props: {} })),
+});
+
+// What it says of each mistake, by the real rules, is `component-check.test.ts`'s.
+describe("the read of what a component drew (C8, #2166)", () => {
+  it("names a class only its CSS gives away, and a fault only a browser's reading does", async () => {
+    const gate: DrawingsCheck = async () => ({
+      0: { html: '<p class="p-4">a</p>' },
+      1: { problem: "code" },
+    });
+    const { problems } = await checkTried(
+      job('<p class="p-4 odd">a</p>', "<p>b</p>"),
+      gate,
+      STYLES,
+    );
+    expect(problems).toEqual([{ code: "moves" }, { code: "class-page", name: "odd", line: 1 }]);
+  });
+
+  it("never has one that's too long read", async () => {
+    const seen: string[][] = [];
+    const gate: DrawingsCheck = async (drawings) => {
+      seen.push(Object.keys(drawings));
+      return drawings;
+    };
+    const { problems } = await checkTried(job("a".repeat(100_001), "<p>b</p>"), gate, STYLES);
+    expect(seen).toEqual([["1"]]);
+    expect(problems).toEqual([{ code: "drawing-too-long" }]);
+  });
+});

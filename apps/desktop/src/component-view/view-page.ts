@@ -9,7 +9,7 @@ import {
   Tab,
   Tabs,
 } from "@webforge/component";
-import { readComponent } from "@webforge/component/host";
+import { type Missing, readComponent, watchedHelpers } from "@webforge/component/host";
 import * as react from "react";
 import * as jsxRuntime from "react/jsx-runtime";
 // By name: the build is for a sandboxed page, and the package's own choice would be Node's.
@@ -17,9 +17,12 @@ import { renderToStaticMarkup } from "react-dom/server.browser";
 import {
   type DrawAnswer,
   type ReadAnswer,
+  type TryAnswer,
   VIEW_ANSWER_MAX,
   VIEW_ERROR_MAX,
   VIEW_LOADER,
+  VIEW_MISSING_MAX,
+  VIEW_NAME_MAX,
   VIEW_PATHS,
   type ViewAnswer,
   type ViewJob,
@@ -109,8 +112,18 @@ export function startView(scope: Window & typeof globalThis): void {
     },
   });
 
-  /** Loads and runs the component's code: what it is, or undefined for something else. */
-  const load = async (module: string) => {
+  /** Who hears of a name that isn't there, while a component is tried. */
+  let note: (missing: Missing) => void = () => undefined;
+  const watched = new Map(MODULES).set(
+    "@webforge/component",
+    watchedHelpers(contract, (missing) => note(missing)),
+  );
+
+  /**
+   * Loads and runs the component's code: what it is, or undefined for something else. A check's
+   * view only reads and tries, so the first job a component has says which helpers it gets.
+   */
+  const load = async (module: string, modules = MODULES) => {
     if (loaded.has(module)) return loaded.get(module);
     arrived = undefined;
     await new Promise<void>((resolve, reject) => {
@@ -124,8 +137,8 @@ export function startView(scope: Window & typeof globalThis): void {
     if (body === undefined) throw new Error("The code didn't arrive");
     const made = { exports: {} as Readonly<Record<string, unknown>> };
     body(made, made.exports, (name) => {
-      if (!MODULES.has(name)) throw new Error("A component can't load this");
-      return MODULES.get(name);
+      if (!modules.has(name)) throw new Error("A component can't load this");
+      return modules.get(name);
     });
     const component = readComponent(made.exports.default);
     loaded.set(module, component);
@@ -148,9 +161,9 @@ export function startView(scope: Window & typeof globalThis): void {
   };
 
   /** Runs the component's code for what it says of itself, and draws nothing. */
-  const read = async ({ module }: ViewJob): Promise<ReadAnswer> => {
+  const read = async (module: string): Promise<ReadAnswer> => {
     try {
-      const component = await load(module);
+      const component = await load(module, watched);
       return component === undefined
         ? { status: "unread", reason: "not-a-component" }
         : { status: "read", descriptor: component.descriptor };
@@ -181,17 +194,53 @@ export function startView(scope: Window & typeof globalThis): void {
     }
   };
 
+  /** Draws it for its check: as the canvas would, then once more only to watch what it reads. */
+  const tryOut = async (
+    module: string,
+    values: Readonly<Record<string, unknown>>,
+  ): Promise<TryAnswer> => {
+    const untried = (reason: "load" | "not-a-component") =>
+      ({ status: "untried", reason }) satisfies TryAnswer;
+    let component: ReturnType<typeof readComponent>;
+    try {
+      component = await load(module, watched);
+    } catch {
+      return untried("load");
+    }
+    if (component === undefined) return untried("not-a-component");
+    const missing = new Map<string, Extract<TryAnswer, { status: "tried" }>["missing"][number]>();
+    note = (found) => {
+      if (missing.size === VIEW_MISSING_MAX) return;
+      const { what } = found;
+      const name = found.name.slice(0, VIEW_NAME_MAX);
+      const of = what === "field" ? found.field : found.helper;
+      missing.set(`${what} ${of} ${name}`, { what, name, ...(of === undefined ? {} : { of }) });
+    };
+    try {
+      const html = renderToStaticMarkup(component.draw(values));
+      try {
+        renderToStaticMarkup(component.drawWatched(values, note));
+      } catch {
+        // What it's watched with isn't quite the values: only the first draw says it fails.
+      }
+      return { status: "tried", html, missing: [...missing.values()] };
+    } catch (error) {
+      return { status: "untried", reason: "threw", ...errorOf(error, module) };
+    } finally {
+      note = () => undefined;
+    }
+  };
+
   /** `answer` as it's posted, or why it can't be. */
   const written = (answer: ViewAnswer) => {
-    const isRead = answer.status === "read" || answer.status === "unread";
-    const failed = (reason: "not-a-component" | "too-large") =>
-      encode(
-        stringify(
-          (isRead
-            ? { status: "unread", reason: reason === "too-large" ? reason : "not-json" }
-            : { status: "failed", reason }) satisfies ViewAnswer,
-        ),
-      );
+    const asIts = (reason: "not-a-component" | "too-large"): ViewAnswer => {
+      if (answer.status === "read" || answer.status === "unread") {
+        return { status: "unread", reason: reason === "too-large" ? reason : "not-json" };
+      }
+      const isTry = answer.status === "tried" || answer.status === "untried";
+      return { status: isTry ? "untried" : "failed", reason };
+    };
+    const failed = (reason: "not-a-component" | "too-large") => encode(stringify(asIts(reason)));
     try {
       const body = encode(stringify(answer));
       return body.byteLength > VIEW_ANSWER_MAX ? failed("too-large") : body;
@@ -201,13 +250,18 @@ export function startView(scope: Window & typeof globalThis): void {
     }
   };
 
+  const answer = (job: ViewJob): Promise<ViewAnswer> => {
+    if (job.kind === "read") return read(job.module);
+    return job.kind === "try" ? tryOut(job.module, job.values) : draw(job.module, job.values);
+  };
+
   const work = async () => {
     for (;;) {
       const response = await ask(VIEW_PATHS.next);
       const job = parse(await apply(readText, response, [])) as ViewJob;
       await ask(`${VIEW_PATHS.result}${job.id}`, {
         method: "POST",
-        body: written(await (job.values === undefined ? read(job) : draw(job.module, job.values))),
+        body: written(await answer(job)),
       });
     }
   };
