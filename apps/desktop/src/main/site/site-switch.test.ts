@@ -73,6 +73,26 @@ describe("createSiteSwitch", () => {
     expect(left.order).toEqual(["flush", "project:asking", "ask", "project:chosen"]);
   });
 
+  it("drops the switch that waited while it asked, once the person keeps working (#3018)", async () => {
+    const unsaved = { flush: "not-saved", choice: "stay" } as const;
+    const { siteSwitch, askUnsaved } = setUp(
+      "/a.wforge",
+      async () => undefined,
+      undefined,
+      unsaved,
+    );
+    const { beforeSwitch, queue } = siteSwitch.switches;
+    const handOver = () => queue.run<string>(beforeSwitch, () => "dropped");
+
+    // A site double-clicked twice.
+    expect(await Promise.all([handOver(), handOver()])).toEqual(["stay", "dropped"]);
+    expect(askUnsaved).toHaveBeenCalledOnce();
+
+    // Asked for after that, it's a new wish: saved and asked afresh.
+    expect(await handOver()).toBe("stay");
+    expect(askUnsaved).toHaveBeenCalledTimes(2);
+  });
+
   it("goes on without asking when the window doesn't answer, as nobody knows (#3018)", async () => {
     const hung = setUp("/sites/a.wforge", async () => undefined, undefined, { flush: "no-answer" });
     expect(await hung.siteSwitch.leaveSite()).toBe("go");

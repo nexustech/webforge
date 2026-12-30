@@ -47,12 +47,13 @@ function setUp(
   beforeClose: () => Promise<void> = async () => undefined,
   crashed = false,
   askUnsaved: () => Promise<UnsavedChoice> = () => Promise.reject(new Error("nothing to ask")),
+  timeoutMs = 5_000,
 ) {
   const fake = fakeIpc();
   const onClosed = vi.fn();
   const onKept = vi.fn();
   const flushOnClose = createFlushOnClose({
-    timeoutMs: 5_000,
+    timeoutMs,
     onClosed,
     beforeClose,
     askUnsaved,
@@ -382,6 +383,24 @@ describe("createFlushOnClose when the latest changes can't be saved (#3018)", ()
     await settle();
     expect(ask).toHaveBeenCalledTimes(2);
     expect(window.close).toHaveBeenCalledOnce();
+  });
+
+  it("asks when the save blocked main past the wait before it failed, as a locked file does", async () => {
+    // Real timers: only they run late once main is free again.
+    vi.useRealTimers();
+    const ask = vi.fn(async (): Promise<UnsavedChoice> => "stay");
+    const { window, userCloses, answer } = setUp(undefined, false, ask, 200);
+
+    userCloses();
+    const blockedUntil = performance.now() + 300;
+    while (performance.now() < blockedUntil);
+    // Main's overdue timers run before the window's answer can come.
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    expect(window.close).not.toHaveBeenCalled();
+    await answer(1, "not-saved");
+
+    await vi.waitFor(() => expect(ask).toHaveBeenCalledOnce());
+    expect(window.close).not.toHaveBeenCalled();
   });
 
   it("doesn't ask when the renderer doesn't answer or has crashed, as nobody knows", async () => {

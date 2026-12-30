@@ -962,6 +962,23 @@ describe("one switch of site at a time, with a site handed over (#1778)", () => 
     ]);
   });
 
+  it("keeps the site when Close Site was dropped while it waited (#3018)", async () => {
+    const queue = createOpenQueue();
+    const { invoke } = setUp({}, { queue });
+    const held = Promise.withResolvers<void>();
+    const running = queue.run(
+      () => held.promise,
+      () => undefined,
+    );
+    const closing = invoke(projectChannels.close, "22222222-2222-4222-8222-222222222222");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    queue.dropWaiting();
+    await expect(closing).resolves.toBe("kept");
+    held.resolve();
+    await running;
+  });
+
   it("gives an open from Recent that a later hand-off replaced while it waited as canceled, never an error", async () => {
     const queue = createOpenQueue();
     let release: () => void = () => undefined;

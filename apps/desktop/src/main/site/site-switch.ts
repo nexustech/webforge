@@ -50,6 +50,7 @@ export type SiteSwitchOptions = {
  */
 export function createSiteSwitch(options: SiteSwitchOptions) {
   const timeoutMs = options.captureTimeoutMs ?? CAPTURE_TIMEOUT_MS;
+  const queue = createOpenQueue();
   const captureInTime = async (): Promise<Uint8Array | undefined> => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const givenUp = new AbortController();
@@ -90,7 +91,11 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       // The window's notice that a site is opening hides under the question (#1788), and shows
       // again only if one still is.
       options.tellWindow?.(projectEvents.asking);
-      if ((await options.askUnsaved()) === "stay") return "stay";
+      if ((await options.askUnsaved()) === "stay") {
+        // A site double-clicked again, say, while the question was up.
+        queue.dropWaiting();
+        return "stay";
+      }
       options.tellWindow?.(projectEvents.chosen);
       return "left-unsaved";
     }
@@ -107,7 +112,7 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
      */
     switches: {
       beforeSwitch: leaveSite,
-      queue: createOpenQueue(),
+      queue,
       chosen: () => options.tellWindow?.(projectEvents.chosen),
       asking: () => options.tellWindow?.(projectEvents.asking),
     },

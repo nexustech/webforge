@@ -19,6 +19,13 @@ const FLUSH_TIMEOUT_MS = 5_000;
  */
 export const SAVE_FIRST_WAIT_MS = 15_000;
 
+/**
+ * A wait for the window's answer is counted in this many ticks of main's own, not by the clock: a
+ * save the disk refuses slowly blocks main (SQLite waits 5 s for a locked file), and time when main
+ * couldn't hear the answer isn't the window's silence. However long it blocks, that's one tick.
+ */
+const WAIT_TICKS = 20;
+
 /** What asking the window to save came to: its answer, or none in time (or from a crashed one). */
 export type FlushAnswer = SaveAnswer | "no-answer";
 
@@ -84,7 +91,8 @@ function isSaveShortcut(input: KeyInput): boolean {
  * back, the renderer gets `app:flush` and answers `project:flushed` once its autosave has settled,
  * and then the window closes for real. When it answers that the changes aren't saved, the person is
  * asked first (#3018), and Keep Working leaves the window as it was: the next close saves and asks
- * afresh. A renderer that doesn't answer within 5 s (hung) doesn't keep the window open; the file
+ * afresh. A renderer that doesn't answer within 5 s (hung), not counting
+ * time when main itself was blocked, doesn't keep the window open; the file
  * then holds the last completed save. A crashed renderer isn't asked at all, so its window closes
  * at once (#121).
  *
@@ -120,7 +128,10 @@ export function createFlushOnClose(options: {
   const waiting = new Map<number, (answer: FlushAnswer) => void>();
   let nextId = 1;
 
-  /** Sends `app:flush` and resolves with the renderer's answer, or once `waitMs` passes. */
+  /**
+   * Sends `app:flush` and resolves with the renderer's answer, or once `waitMs` of main's own time passes
+   * without one ({@link WAIT_TICKS}).
+   */
   const requestFlush = (window: ClosableWindow, waitMs = timeoutMs): Promise<FlushAnswer> =>
     new Promise((resolve) => {
       if (window.webContents.isCrashed()) {
@@ -129,11 +140,15 @@ export function createFlushOnClose(options: {
       }
       const id = nextId++;
       const done = (answer: FlushAnswer) => {
-        clearTimeout(timer);
+        clearInterval(timer);
         waiting.delete(id);
         resolve(answer);
       };
-      const timer = setTimeout(() => done("no-answer"), waitMs);
+      let ticks = 0;
+      const timer = setInterval(() => {
+        ticks += 1;
+        if (ticks === WAIT_TICKS) done("no-answer");
+      }, waitMs / WAIT_TICKS);
       waiting.set(id, done);
       try {
         sendEvent(window, appEvents.flushRequest, id);

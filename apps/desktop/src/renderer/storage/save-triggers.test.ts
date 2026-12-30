@@ -135,6 +135,13 @@ describe("installSaveTriggers", () => {
     expect(beforeSave).toHaveBeenCalledTimes(3);
   });
 
+  it("waits for another flush that's saving what was typed meanwhile, before it answers (#3018)", async () => {
+    // A page change's flush, say, waited for main's, and has started on the edit.
+    const { flush, flushRequest } = setUp(undefined, ["saving", "saved"]);
+    expect(await flushRequest()?.()).toBe("saved");
+    expect(flush).toHaveBeenCalledTimes(2);
+  });
+
   it("ends a save main asked for when the triggers go while the changes are unsaved (#3018)", async () => {
     let sent: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {

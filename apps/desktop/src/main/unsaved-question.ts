@@ -23,7 +23,8 @@ export type UnsavedQuestionDeps = {
  * failed. The system's own box, as it has to show over any dialog the editor has open; the window
  * comes to the front first, so the box is never behind another program or on a minimised window.
  *
- * Only one is ever open: a second close, or another site handed over, takes the first's answer.
+ * Only one is ever open: a close, or a switch of site, that comes to ask while it's up takes its
+ * answer. A second switch waits its turn instead (`open-queue.ts`), and Keep Working drops it.
  */
 export function createUnsavedQuestion(deps: UnsavedQuestionDeps): () => Promise<UnsavedChoice> {
   const ask = async (): Promise<UnsavedChoice> => {

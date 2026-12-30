@@ -33,6 +33,8 @@ If Windows is shutting down, it says {appName} is stopping it, and waits for you
 
 Until your changes are saved, [publishing](publish.md), saving or restoring a [version](version-history.md), **Clean Up** and **Save a Copy as ZIP…** stop and say why, as they'd miss them. [Export](export.md) still works, and has your latest changes: it's a way to keep a copy of the website as you see it.
 
+The [assistant](assistant.md) and [AI apps](ai-apps.md) can still change your site then, but the version {appName} saves before their first change can't be saved. It tries again before their next change, and that version then has the changes they made meanwhile. Undo still takes those back.
+
 ## Opening sites
 
 - **File › Open Site…** (Ctrl+O) opens a site's file.

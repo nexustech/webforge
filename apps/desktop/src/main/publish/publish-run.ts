@@ -87,8 +87,9 @@ const LIVE_KEPT = 5;
  * A publish:
  * 1. asks the window to flush autosave (the window ended its text session before calling), stops
  *    if the last changes aren't saved or the window doesn't say (#3018), then reads the site, the
- *    manifest of its documents and the destination in one turn of main's event loop, so no autosave commit lands between them (§3), from the opening the call names
- *    (R6), and holds the manifest until the publish ends, so Clean up keeps what it reaches;
+ *    manifest of its documents and the destination in one turn of main's event loop, so no autosave
+ *    commit lands between them (§3), from the opening the call names (R6), and holds the manifest
+ *    until the publish ends, so Clean up keeps what it reaches;
  * 2. leaves out the code its owner hasn't trusted here (#649), and runs Site Check's publish gate
  *    on what is left (§4), with what the site's own components drew, checked as the build has it
  *    (C5, #2163): any *Must fix* stops it, with nothing built or saved, and so does one that

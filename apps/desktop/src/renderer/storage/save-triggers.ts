@@ -55,6 +55,11 @@ export function installSaveTriggers({
   });
   // Once removed, with the autosave stopped too: a save asked for before then would never end.
   let removed = false;
+  /** Edited meanwhile, or another flush is already saving that edit: how it ends isn't known yet. */
+  const stillToSave = () => {
+    const { status } = autosave.status.getState();
+    return status === "unsaved" || status === "saving";
+  };
   const stopFlushRequests = onFlushRequest(async () => {
     let textSent = true;
     do {
@@ -63,7 +68,7 @@ export function installSaveTriggers({
         reportFailure("autosave.sendHeldText", error);
       });
       await autosave.flush();
-    } while (!removed && textSent && autosave.status.getState().status === "unsaved");
+    } while (!removed && textSent && stillToSave());
     return textSent && autosave.status.getState().status === "saved" ? "saved" : "not-saved";
   });
   return () => {

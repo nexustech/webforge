@@ -400,7 +400,8 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
               await session.close();
               return "closed";
             },
-            () => "closed",
+            // Dropped while it waited: not closed by this, and what took its place says the rest.
+            () => "kept",
           ),
         getCurrent: () => session.current(),
         readSite: () => session.readSite(),
