@@ -143,7 +143,8 @@ export function createComponentCheck({
     // Its answer may have come just before.
     if (mine.stopped) return failed("closed");
     if (answer.status === "lost") {
-      if (answer.end === "ended") return failed("closed");
+      // Webforge quitting closes a view too, which is nobody's doing.
+      if (answer.end === "ended" || !mayStart()) return failed("closed");
       if (answer.end === "start") return failed("start");
       if (!isKeyOf(LOST, answer.end)) return failed("unknown");
       return refused([...found, componentProblem(LOST[answer.end])]);

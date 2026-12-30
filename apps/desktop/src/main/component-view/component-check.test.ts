@@ -34,9 +34,17 @@ function compiledHere(source: string): Compiled {
 
 /**
  * A check whose compiler and view are here. `compiled` and `lost` stand in for what can't be done
- * in this process: a compile that hangs, a view that's ended.
+ * in this process: a compile that hangs, a view that's ended, by Webforge's quitting if it `quits`.
  */
-function setUp({ compiled = [], lost }: { compiled?: Compiled[]; lost?: ViewEnd } = {}) {
+function setUp({
+  compiled = [],
+  lost,
+  quits = false,
+}: {
+  compiled?: Compiled[];
+  lost?: ViewEnd;
+  quits?: boolean;
+} = {}) {
   const compile = vi.fn(async (source: string) => compiled.shift() ?? compiledHere(source));
   const views: { read: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> }[] = [];
   let mayStart = true;
@@ -45,11 +53,12 @@ function setUp({ compiled = [], lost }: { compiled?: Compiled[]; lost?: ViewEnd 
     mayStart: () => mayStart,
     makeView: () => {
       const view = {
-        read: vi.fn(async ({ module, code }: { module: string; code: string }) =>
-          lost === undefined
+        read: vi.fn(async ({ module, code }: { module: string; code: string }) => {
+          if (quits) mayStart = false;
+          return lost === undefined
             ? ((await page({ [module]: code }, asInAWindow).read(module)) as ReadAnswer)
-            : ({ status: "lost", end: lost } satisfies ReadOutcome),
-        ),
+            : ({ status: "lost", end: lost } satisfies ReadOutcome);
+        }),
         end: vi.fn(),
         ended: () => undefined,
       };
@@ -138,8 +147,10 @@ const BROKEN: Readonly<Record<ComponentProblemCode, Case>> = {
   "not-a-component": { source: "export default () => <p>a</p>;", is: {} },
   definition: {
     source: define("{}", "{}", 'label: "Card", place: "section",\n  colour: "red"'),
-    is: {},
+    is: { line: 4, name: "colour" },
   },
+  "part-missing": { source: define().replace("  defaults: {},\n", ""), is: { name: "defaults" } },
+  "part-wrong": { source: define("[]"), is: { line: 4, name: "fields" } },
   label: { source: define("{}", "{}", 'label: "", place: "section"'), is: { line: 3 } },
   place: { source: define("{}", "{}", 'label: "Card",\n  place: "page"'), is: { line: 4 } },
   category: {
@@ -220,7 +231,7 @@ describe("what the check says of a broken component (C8, #2166)", () => {
     const { check } = setUp();
     const cases = [
       [list("a: { kind: 'icon', label: 'A' }"), "{ rows: [] }", "field-kind", "rows.a"],
-      [list("a: { kind: 'text' }", '{ a: "" }'), "{ rows: [] }", "field-option", "rows.a"],
+      [list("a: { kind: 'text' }", '{ a: "" }'), "{ rows: [] }", "part-missing", "rows.a"],
       [list(`a: ${text}`), "{ rows: [] }", "no-default", "rows.a"],
       [list(`a: ${text}`, '{ a: "", b: "" }'), "{ rows: [] }", "stray-default", "rows.b"],
       [list(`a: ${text}`, '{ a: "" }'), '{ rows: [{ id: "1" }] }', "no-default", "rows.a"],
@@ -352,6 +363,11 @@ describe("the check of a component (C8, #2166)", () => {
     // The second never started.
     expect(compile).toHaveBeenCalledTimes(2);
     expect(views).toHaveLength(2);
+  });
+
+  it("blames no code for a view that Webforge's quitting closed", async () => {
+    const { check } = setUp({ lost: "broken", quits: true });
+    expect(await check(define())).toEqual({ status: "failed", reason: "closed" });
   });
 
   it("starts nothing once Webforge is closing", async () => {

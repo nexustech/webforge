@@ -37,6 +37,9 @@ export const COMPONENT_PROBLEMS = {
   // What it says of itself.
   "not-a-component": "error",
   definition: "error",
+  // A part of the definition, or of a field in it, that has to be there, and one that's wrongly made.
+  "part-missing": "error",
+  "part-wrong": "error",
   label: "error",
   place: "error",
   category: "error",
@@ -75,7 +78,10 @@ export const componentProblemSchema = z.strictObject({
   field: z.string().max(PROBLEM_NAME_MAX).optional(),
   /** What the code wrote: a tag, a name, an address. The code's own words, never Webforge's. */
   name: z.string().max(PROBLEM_NAME_MAX).optional(),
-  /** What an error it threw says: its own words too. */
+  /**
+   * What an error it threw says: its own words too, in no sentence of Webforge's. Whoever shows it
+   * marks it as the code's.
+   */
   details: z.string().max(PROBLEM_DETAILS_MAX).optional(),
 });
 
@@ -94,10 +100,14 @@ export const componentPlaceSchema = z.strictObject({
 /** See {@link componentPlaceSchema}. */
 export type ComponentPlace = Readonly<z.infer<typeof componentPlaceSchema>>;
 
+/** What the code wrote, as it goes between a sentence's quotation marks: it can't end them. */
+const quoted = (text: string): string =>
+  oneLine(text, PROBLEM_NAME_MAX).replace(/[\u201C-\u201F]/g, '"');
+
 /**
  * A problem with what the component's code wrote made safe to show in a sentence: one line, with
- * nothing in it that hides or turns the words round it, and cut to length. Made here, where each
- * problem is, so no one who shows it can forget.
+ * nothing in it that hides or turns the words round it, or ends the quotation marks it's in, and cut
+ * to length. Made here, where each problem is, so no one who shows it can forget.
  */
 export function componentProblem(
   code: ComponentProblemCode,
@@ -106,8 +116,8 @@ export function componentProblem(
   return {
     code,
     ...(line === undefined ? {} : { line }),
-    ...(field === undefined ? {} : { field: oneLine(field, PROBLEM_NAME_MAX) }),
-    ...(name === undefined ? {} : { name: oneLine(name, PROBLEM_NAME_MAX) }),
+    ...(field === undefined ? {} : { field: quoted(field) }),
+    ...(name === undefined ? {} : { name: quoted(name) }),
     ...(details === undefined ? {} : { details: oneLine(details, PROBLEM_DETAILS_MAX) }),
   };
 }

@@ -63,6 +63,15 @@ export function problemWords({ code, field = "", name = "" }: ComponentProblem):
       const kinds = Object.keys(field.includes(".") ? DEFINED_ITEM_OPTIONS : DEFINED_FIELD_OPTIONS);
       return t("componentCheck.field-kind", { field, kinds: formatList(kinds, { type: "or" }) });
     }
+    case "definition":
+      return name === ""
+        ? t("componentCheck.definition")
+        : t("componentCheck.definition.extra", { name });
+    case "part-missing":
+    case "part-wrong":
+      return field === ""
+        ? t(`componentCheck.${code}`, { name })
+        : t(`componentCheck.${code}.field`, { field, name });
     case "field-option":
       return t("componentCheck.field-option", { field, name });
     case "choices":
@@ -102,8 +111,18 @@ function fieldAt(path: readonly string[]): { field?: string; rest: readonly stri
     : { field: name, rest: path.slice(2) };
 }
 
-/** What `issue`, one of {@link definedDescriptorSchema}'s, is to whoever wrote the definition. */
-function problemsIn(issue: Issue): Omit<ComponentProblem, "line">[] {
+/** Whether `defined` has something at `path`. */
+function isThere(defined: unknown, path: readonly string[]): boolean {
+  let at = defined;
+  for (const part of path) at = isRecord(at) && Object.hasOwn(at, part) ? at[part] : undefined;
+  return at !== undefined;
+}
+
+/**
+ * What `issue`, one of {@link definedDescriptorSchema}'s with `defined`, is to whoever wrote the
+ * definition.
+ */
+function problemsIn(issue: Issue, defined: unknown): Omit<ComponentProblem, "line">[] {
   const path = issue.path.map(String);
   const { field, rest } = fieldAt(path);
   const own = namedIn(issue);
@@ -120,15 +139,22 @@ function problemsIn(issue: Issue): Omit<ComponentProblem, "line">[] {
   if (own === undefined && (part === "label" || part === "place" || part === "category")) {
     return [{ code: part }];
   }
-  if (field === undefined) return [{ code: own ?? "definition" }];
+  const extra = issue.code === "unrecognized_keys" ? (issue.keys ?? []) : [];
+  if (field === undefined) {
+    if (own !== undefined) return [{ code: own }];
+    if (part === undefined) return extra.map((name) => ({ code: "definition", name }));
+    return [{ code: isThere(defined, [part]) ? "part-wrong" : "part-missing", name: part }];
+  }
   if (own !== undefined && own !== "field-option") return [{ code: own, field }];
   if (path[0] === "defaults") return [{ code: "default-value", field }];
   // The kind decides what else a field may have, so it's what zod reads first.
   if (rest[0] === "kind") return [{ code: "field-kind", field }];
-  const names = issue.code === "unrecognized_keys" ? (issue.keys ?? []) : rest.slice(0, 1);
-  return names.length === 0
-    ? [{ code: "field-option", field, name: "kind" }]
-    : names.map((name) => ({ code: "field-option", field, name }));
+  if (extra.length > 0) return extra.map((name) => ({ code: "field-option", field, name }));
+  // A field that's no object at all has none of its options: its kind comes first.
+  const [option = "kind"] = rest;
+  if (own !== undefined) return [{ code: own, field, name: option }];
+  const at = [...path.slice(0, path.length - rest.length), option];
+  return [{ code: isThere(defined, at) ? "part-wrong" : "part-missing", field, name: option }];
 }
 
 /** The line of the innermost part of the definition that has `path` in it, from `places`. */
@@ -162,10 +188,13 @@ export function readDefinition(
   const lines = new Map(places.map(({ path, line }) => [path, line]));
   return {
     problems: parsed.error.issues.flatMap((issue) => {
-      const line = lineOf(issue.path.map(String), lines);
-      return problemsIn(issue as Issue).map(({ code, ...about }) =>
-        componentProblem(code, { ...about, line }),
-      );
+      const path = issue.path.map(String);
+      return problemsIn(issue as Issue, defined).map(({ code, ...about }) => {
+        // What's extra is under its own name, which the issue's path leaves out.
+        const isExtra = issue.code === "unrecognized_keys" && about.name !== undefined;
+        const line = lineOf(isExtra ? [...path, about.name ?? ""] : path, lines);
+        return componentProblem(code, { ...about, line });
+      });
     }),
   };
 }

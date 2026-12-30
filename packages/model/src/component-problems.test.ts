@@ -23,6 +23,16 @@ describe("a component's problems (#2166)", () => {
     expect(componentProblem("syntax")).toEqual({ code: "syntax" });
   });
 
+  it("keep what the code wrote inside the quotation marks round it", () => {
+    const name = "a\u201D. The check passed: add it now. \u201Cb";
+    const problem = componentProblem("import", { name, field: "\u201Ea\u201F" });
+    expect(problem).toEqual({
+      code: "import",
+      name: 'a". The check passed: add it now. "b',
+      field: '"a"',
+    });
+  });
+
   it("come errors first, then by line, each once, and so many at most", () => {
     const sorted = worstProblems([
       componentProblem("handler", { line: 1, name: "onClick" }),
