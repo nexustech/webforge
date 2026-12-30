@@ -70,6 +70,8 @@ export {
 } from "./hidden-fields.js";
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
+// Opening hours as a page lists them, for the question an AI app's change to them asks (#3151).
+export { openingHoursLines } from "./opening-hours.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 // Where in its source a component's check says a thing is (#2166).
 export { problemsFoundIn } from "./own-findings.js";

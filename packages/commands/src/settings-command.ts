@@ -11,7 +11,7 @@ import {
   sameJson,
   siteSettingsSchema,
 } from "@webforge/model";
-import { openingHoursLines } from "@webforge/site-components/opening-hours";
+import { openingHoursLines } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import { shortName } from "./command-checks.js";
@@ -135,7 +135,6 @@ function structural(change: SettingsChange): boolean {
 
 /** What an app refused the language in Content mode is told (#3151): Site Settings opens there too. */
 const LANGUAGE_IN_CONTENT_MODE =
-  // pieces: an answer to an AI app, in English
   "The person can change the site's language themselves, in Site > Site Settings: tell them so, and write in the language they want meanwhile.";
 
 /** `settings` with `change` over it: `null` deletes, a value replaces, what's left out stays. */
