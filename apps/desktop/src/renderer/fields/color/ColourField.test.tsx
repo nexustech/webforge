@@ -853,10 +853,10 @@ describe("ColourField (1.37, UX-25, ADR 0009)", () => {
     };
     const boxed = { type: "Accordion", props: { id: "questions", items: [item] } };
     expect(says("lookColor", white, {}, { beside: boxed })).toMatch(
-      /^The icon is hard to see in the boxes inside it: contrast 1\.\d:1, less than the 3:1/,
+      /^Icons are hard to see in the boxes inside it: contrast 1\.\d:1, less than the 3:1/,
     );
     expect(says("lookColor", white, {}, { beside: boxed, level: "simple" })).toBe(
-      "The icon is hard to see in the boxes inside it. Choose another colour.",
+      "Icons are hard to see in the boxes inside it. Choose another colour.",
     );
     // A gradient's says which colour to change for the one that reads: not the gradient's (#3017).
     const near = { ...FAR_APART, lookGradientFrom: "[#eeeeee]", lookGradientTo: "[#dddddd]" };
