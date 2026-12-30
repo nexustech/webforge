@@ -14,7 +14,7 @@ export const componentCheck = {
   "componentCheck.too-large":
     "The code can't be used, as it grows too long once it's made ready to run. Split up its longest parts, or make them shorter.",
   "componentCheck.tags":
-    "“{name}” doesn't close the tag that was opened last. Close that one first, or remove this one.",
+    "“{name}” doesn't close the last tag still open. Close that one first, or remove this one.",
   // words: the module's name, as the code writes it.
   "componentCheck.import":
     "The code uses “{name}”, which isn't available here. Use only React and @webforge/component.",

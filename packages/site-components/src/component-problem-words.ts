@@ -174,6 +174,8 @@ function problemsIn(issue: Issue, defined: unknown): Omit<ComponentProblem, "lin
   const extra = issue.code === "unrecognized_keys" ? (issue.keys ?? []) : [];
   if (field === undefined) {
     if (own !== undefined) return [{ code: own }];
+    // With nothing extra, it's no object at all: its own `toJSON` can give anything.
+    if (part === undefined && extra.length === 0) return [{ code: "definition" }];
     if (part === undefined) return extra.map((name) => ({ code: "definition", name }));
     return [{ code: isThere(defined, [part]) ? "part-wrong" : "part-missing", name: part }];
   }

@@ -506,6 +506,14 @@ describe("the check of a component (C8, #2166)", () => {
     });
   });
 
+  it("says why it refuses one whose own toJSON gives something else", async () => {
+    const source = define("{}", "{}", 'label: "Card", place: "section", toJSON: () => null');
+    expect(await setUp().check(source)).toEqual({
+      status: "refused",
+      problems: [{ code: "definition" }],
+    });
+  });
+
   it("never runs code that its read refuses, and gives all it found there", async () => {
     const { check, views } = setUp();
     const source = `import "fs";\n${drawing("<b onClick={() => 1}>a</p>")}\nfetch("/a")`;
