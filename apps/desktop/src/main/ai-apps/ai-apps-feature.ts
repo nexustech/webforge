@@ -134,9 +134,9 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
         }),
       }).register(ipc, isTrustedSender);
     },
-    async connectAssistant(beforeCommand, stage) {
+    async connectAssistant(beforeCommand, requests) {
       if (mcp === undefined) throw new Error("The MCP service isn't there");
-      return mcp.connectAssistant(beforeCommand, stage);
+      return mcp.connectAssistant(beforeCommand, requests);
     },
     cancel(appId) {
       ai.cancel(appId);

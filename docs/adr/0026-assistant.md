@@ -152,8 +152,9 @@ Main runs it:
 ### 6. What the conversation holds, and logs
 
 - **The conversation is per site and kept in main's memory.**
-  - It's dropped when the site closes, Webforge quits, or the person starts a new conversation.
+  - It's dropped when Webforge quits or the person starts a new conversation. Closing the site keeps it, for when the site is opened again.
   - It's never written to the site file, settings, logs or crash reports.
+  - Of what the person typed in it, only the details found (a price, a time, a phone number) are passed to the check that marks made-up ones (#3075), never the messages. They're kept no longer than the conversation, and never logged or stored.
 - **The context sent is minimal** (product/14 §5.2):
   - the person's message;
   - the selected section or element and its page, by id and title;

@@ -1,8 +1,9 @@
 import {
   clearEditedExamples,
   clearExample,
-  factDetailsIn,
+  detailKeysOf,
   findNode,
+  isExample,
   itemExampleKey,
   itemFieldsOfKind,
   listItemValues,
@@ -11,12 +12,18 @@ import {
   type NodeDoc,
   plainText,
   type SiteDoc,
+  sameJson,
   siteFactKeys,
   TESTIMONIAL_EXAMPLE,
   TEXTS,
 } from "@webforge/model";
-import { type CatalogueComponent, ratingOf } from "@webforge/site-components/catalogue-data";
+import {
+  type CatalogueComponent,
+  ratingOf,
+  withCleanText,
+} from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
+import type { PlanContext } from "./plan.js";
 
 /**
  * What a command that writes text takes besides it (#1228, WN-3): the fields whose new text holds
@@ -27,51 +34,119 @@ export const examplesInput = z.array(z.string().min(1).max(64)).max(50).optional
 
 /** What a text-writing command's description says of `examples`. */
 export const EXAMPLES_FIELD =
-  "List in examples the fields whose new text holds an example for a fact you weren't given: a list's own name marks every text you change in its items.";
+  "List in examples the fields whose text this request changes and whose new text holds an example for a fact you weren't given: a list's own name marks every text you change in its items. A text sent back as it was keeps the mark it has, or stays without one.";
+
+/** Whether the detail with a key (`detailKeysOf`) was given: by the person, or by the site as it was. */
+export type Given = (key: string) => boolean;
 
 /**
  * What a generated change to `site` may repeat without having made it up: the facts its Site
- * Settings and its text give. Worked out once, and only if a written text has a detail to compare.
+ * Settings and its text give. An amount counts for a price field (#3069) only if the site had it
+ * before the whole request, so what a plan writes in one step doesn't vouch for a price in the
+ * next. The site is read once, and only if a written text has a detail to compare.
+ *
+ * What the person `told` the app that asks counts too (#3075). It's looked in by itself, and never
+ * put with what the site gives, which is remembered for whoever asks next.
  */
-export function knownFacts(site: SiteDoc): () => ReadonlySet<string> {
-  return () => {
-    let known = KNOWN.get(site);
-    if (known === undefined) {
-      known = siteFactKeys(site);
-      KNOWN.set(site, known);
-    }
-    return known;
-  };
+export function givenBy(site: SiteDoc, { catalogue, before = site, told }: PlanContext): Given {
+  return (key) =>
+    told?.has(key) === true ||
+    keysOf(key.startsWith("amount:") ? before : site, catalogue).has(key);
+}
+
+/** {@link KNOWN}'s for `site`, worked out the first time. */
+function keysOf(site: SiteDoc, catalogue: PlanContext["catalogue"]): ReadonlySet<string> {
+  let known = KNOWN.get(site);
+  if (known === undefined) {
+    known = siteFactKeys(site, catalogue);
+    KNOWN.set(site, known);
+  }
+  return known;
 }
 
 /**
  * The facts each site gives, by the site as a plan's steps see it: a plan of many steps on one
  * site works them out once. A site that changes is another object, and nothing holds an old one.
+ * Its components are its own, so they change with it.
  */
 const KNOWN = new WeakMap<SiteDoc, ReadonlySet<string>>();
 
+type Values = Readonly<Record<string, unknown>>;
+
+/** An element's values before a command wrote to it, its marks with them. */
+export type Before = {
+  /** Just before the command. */
+  readonly step: NodeDoc["props"];
+  /** Before the whole plan it's a step of: none outside a plan, or for an element the plan added. */
+  readonly request: NodeDoc["props"] | undefined;
+};
+
+/** What a command wrote to an element, as {@link markWritten} and {@link lateFlags} judge it. */
+export type Written = {
+  readonly component: Pick<CatalogueComponent, "fields" | "ratings" | "prices" | "defaults">;
+  /** The values as they're stored. */
+  readonly values: Values;
+  /** The fields the app said hold an example. */
+  readonly flagged: readonly string[] | undefined;
+  /** None for a new element: all of it is judged. */
+  readonly before?: Before | undefined;
+};
+
 /**
- * Marks the fields of `node`, a draft of `component`, that a command wrote with `values` and that
- * hold an example (#1228, WN-3): each rating (#1532) and the text beside one ("from 312 reviews"),
- * which always are, and of the other texts, each one the app `flagged`, each whose text holds a detail shaped like a fact that appears nowhere in
- * `known`, and every field of a testimonial, which is always an example. A text written without
- * one is the app's own, and loses a mark it had, as a rating taken off does. Any other field is
- * left as it is.
- *
- * The texts in a list's items are marked alike, by each item's id (#2942). A list is written whole,
- * so `before`, the element's values until then (none for a new one), says which of them the command
- * changed: only those are judged, and the others keep the mark they have or don't.
+ * What field `name` held in `before`, cleaned as a written value is: the component's default for one
+ * not set, as an app reads it and a visitor sees it.
  */
-export function markWritten(
-  node: NodeDoc,
-  component: Pick<CatalogueComponent, "fields" | "ratings">,
-  values: Readonly<Record<string, unknown>>,
-  flagged: readonly string[] | undefined,
-  known: () => ReadonlySet<string>,
-  before: Readonly<Record<string, unknown>> = {},
-): void {
-  const flags = new Set(flagged);
+const heldIn = (component: Written["component"], name: string, before: Values) => {
+  const field = component.fields[name];
+  const value =
+    (Object.hasOwn(before, name) ? before[name] : undefined) ?? component.defaults[name];
+  return field === undefined || value === undefined ? value : withCleanText(field, value);
+};
+
+/** Whether field `name` holds in `values` what it held in `before`. */
+const unchanged = (
+  { component, values }: Pick<Written, "component" | "values">,
+  name: string,
+  before: Values | undefined,
+) => before !== undefined && sameJson(values[name], heldIn(component, name, before));
+
+/** The names of the text fields in the items of `component`'s list `name`: none if it's no list. */
+const textsInItems = (component: Written["component"], name: string): readonly string[] => {
+  const field = component.fields[name];
+  return field === undefined ? [] : itemFieldsOfKind(field, TEXTS);
+};
+
+/** Each text in the items of a list's `value`, by its mark's name. */
+const itemTexts = (name: string, value: unknown, fields: readonly string[]) =>
+  new Map(
+    [...listItemValues(value, fields)].flatMap((each) =>
+      each.id === undefined || typeof each.value !== "string"
+        ? []
+        : [[itemExampleKey(name, each.id, each.field), each.value] as const],
+    ),
+  );
+
+/**
+ * Marks the fields of `node`, a draft, that a command wrote and that hold an example (#1228, WN-3).
+ *
+ * Only what the command changed is judged (#2942, #3081): a value that comes back as it was keeps
+ * the mark it had, or stays without one, so nobody is asked twice about what they've checked. In a
+ * plan of many commands, one put back as it was before the whole plan gets back the state it had.
+ *
+ * Of what changed, a rating (#1532), the text beside one ("from 312 reviews") and a testimonial's
+ * texts are always examples; any other text is one if the app `flagged` it or it holds a detail
+ * that wasn't `given`, a price field's compared as amounts (#3069). A text without one is the app's
+ * own, and loses a mark it had, as a rating taken off does. The texts in a list's items are marked
+ * by each item's id.
+ */
+export function markWritten(node: NodeDoc, written: Written, given: Given): void {
+  const { component, values, before } = written;
+  const flags = new Set(written.flagged);
   const marked: string[] = [];
+  const settle = (mark: string, example: boolean) => {
+    if (example) marked.push(mark);
+    else clearExample(node.props, mark);
+  };
   /**
    * Whether `text` holds an example: the app says so, or it has a detail nobody gave. An empty one
    * holds none: Site Check has no row for it, so its mark could never be cleared.
@@ -79,45 +154,79 @@ export function markWritten(
   const madeUp = (field: string, text: string) => {
     const plain = plainText(text);
     if (plain.trim() === "") return false;
-    return flags.has(field) || factDetailsIn(plain).some(({ key }) => !known().has(key));
+    const price = component.prices?.includes(field) === true;
+    return flags.has(field) || detailKeysOf(plain, price).some((key) => !given(key));
   };
+  /** Whether what's written in `name`, once changed, is an example whatever it says. */
+  const always = (name: string) =>
+    component.ratings?.includes(name) === true ||
+    (node.type === TESTIMONIAL_EXAMPLE.type &&
+      TESTIMONIAL_EXAMPLE.fields.some((field) => field === name));
+
   for (const [name, value] of Object.entries(values)) {
-    if (component.ratings?.includes(name) === true) {
-      const given =
-        component.fields[name]?.kind === "text"
-          ? typeof value === "string" && value.trim() !== ""
-          : ratingOf(value) !== undefined;
-      if (given) marked.push(name);
-      else clearExample(node.props, name);
-      continue;
-    }
     const field = component.fields[name];
     if (field === undefined) continue;
-    const inItems = itemFieldsOfKind(field, TEXTS);
+    const inItems = textsInItems(component, name);
     if (inItems.length > 0) {
+      const had = before === undefined ? undefined : heldIn(component, name, before.step);
       // Those of the texts changed and of the items gone.
-      clearEditedExamples(node.props, name, before[name], value);
-      const itemKey = (id: string, text: string) => itemExampleKey(name, id, text);
-      const had = new Map(
-        [...listItemValues(before[name], inItems)].flatMap((each) =>
-          each.id === undefined ? [] : [[itemKey(each.id, each.field), each.value]],
-        ),
-      );
-      for (const { id, field: text, value: now } of listItemValues(value, inItems)) {
-        if (id === undefined || typeof now !== "string") continue;
-        const mark = itemKey(id, text);
-        if (had.get(mark) !== now && madeUp(name, now)) marked.push(mark);
+      clearEditedExamples(node.props, name, had, value);
+      const step = itemTexts(name, had, inItems);
+      const request =
+        before?.request === undefined
+          ? undefined
+          : itemTexts(name, heldIn(component, name, before.request), inItems);
+      for (const [mark, text] of itemTexts(name, value, inItems)) {
+        if (step.get(mark) === text) continue;
+        if (before?.request !== undefined && request?.get(mark) === text) {
+          settle(mark, isExample(before.request, mark));
+        } else if (madeUp(name, text)) marked.push(mark);
       }
       continue;
     }
-    if (!TEXTS.has(field.kind) || typeof value !== "string") continue;
-    if (madeUp(name, value)) marked.push(name);
-    else clearExample(node.props, name);
+    if (unchanged(written, name, before?.step)) continue;
+    if (before?.request !== undefined && unchanged(written, name, before.request)) {
+      settle(name, isExample(before.request, name));
+    } else if (always(name)) {
+      settle(
+        name,
+        field.kind === "text" || field.kind === "richtext"
+          ? typeof value === "string" && plainText(value) !== ""
+          : ratingOf(value) !== undefined,
+      );
+    } else if (TEXTS.has(field.kind) && typeof value === "string") {
+      settle(name, madeUp(name, value));
+    }
   }
   markExamples(node.props, marked);
-  // A testimonial written, or one in a section added with its testimonials: always an example.
+}
+
+/**
+ * Marks every testimonial in `node`, a new element, as an example: its own samples as well as those
+ * the app wrote. A made-up review is never published as a real one (#1228).
+ */
+export function markNewTestimonials(node: NodeDoc): void {
   findNode([node], (each) => {
     if (each.type === TESTIMONIAL_EXAMPLE.type) markTestimonial(each.props);
     return false;
+  });
+}
+
+/**
+ * The fields the app flagged whose text it sent back as it was, with no mark on it (#3081): a flag
+ * that comes too late, as a text sent back unchanged isn't judged. The app is told, not ignored.
+ */
+export function lateFlags({ component, values, flagged, before }: Written): readonly string[] {
+  return (flagged ?? []).filter((name) => {
+    if (before === undefined || !Object.hasOwn(values, name)) return false;
+    const kept = [before.step, before.request].find((had) =>
+      unchanged({ component, values }, name, had),
+    );
+    if (kept === undefined) return false;
+    const field = component.fields[name];
+    if (field === undefined) return false;
+    const marks = [...itemTexts(name, values[name], textsInItems(component, name)).keys()];
+    if (marks.length > 0) return marks.some((mark) => !isExample(kept, mark));
+    return TEXTS.has(field.kind) && !isExample(kept, name);
   });
 }

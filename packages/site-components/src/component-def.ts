@@ -194,6 +194,12 @@ export type ComponentDef = {
    * an example, as a made-up review is, and Site Check lists it until the person has checked it.
    */
   readonly ratings?: readonly string[];
+  /**
+   * Its text fields that are a price by what they're for (#3068, #3069): a plan's, a dish's. A
+   * number in one is compared as an amount with what the person gave, whatever its currency, and
+   * Site Check asks about a section's made-up prices in one line.
+   */
+  readonly prices?: readonly string[];
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   readonly expires?: { readonly lastDayField: string };
   /** Which of Site Settings' business facts it shows (#1995), which structured data reads. */

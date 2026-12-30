@@ -141,7 +141,8 @@ export function siteFromTemplate(
     /**
      * The person's business (QS-2), from the quick start or New Site: it replaces the template's
      * sample business in Site Settings and the copy. Without it, as *Try an example* makes a site,
-     * the sample business stays: an example is someone else's finished site.
+     * the sample business stays: an example is a complete sample site, whose made-up details are
+     * marked as examples as any new site's are (#3062).
      */
     readonly business?: BusinessDetails;
     /** The quick start's Pages step (QS-3): template pages left out, recipe pages added. */

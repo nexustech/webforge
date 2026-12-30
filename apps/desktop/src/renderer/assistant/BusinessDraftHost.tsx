@@ -79,7 +79,7 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
       state={draft.state}
       examples={
         draft.state.step === "draft"
-          ? draftExamples(session.history.document.getState(), {
+          ? draftExamples(session.history.document.getState(), texts, {
               texts: draft.state.texts,
               examples: draft.state.examples ?? [],
               told,

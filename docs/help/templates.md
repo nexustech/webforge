@@ -36,7 +36,7 @@ In **Restaurant**, the Header's **Book a table** button goes to a page with a fo
 
 ## Example sites
 
-**Café** and **Trades** also come as finished examples, with complete sample content. **Try an Example** on the start screen (or **Help › Try an Example** there) opens the Café one. In the quick start, choosing Food and drink or Trades offers that business's example. Open one to look around and try things. It's a site of your own, so nothing you change affects anything else.
+**Café** and **Trades** also come as example sites, with complete sample content. **Try an Example** on the start screen (or **Help › Try an Example** there) opens the Café one. In the quick start, choosing Food and drink or Trades offers that business's example. Open one to look around and try things. It's a site of your own, so nothing you change affects anything else. Its business is made up, so its reviews, people, figures and prices are marked as examples, as in any site from a template.
 
 ## Suggested pages
 

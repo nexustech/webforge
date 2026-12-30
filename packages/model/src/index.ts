@@ -151,6 +151,7 @@ export { escapeHtml, escapeHtmlText, escapeRegExp, unescapeHtml } from "./escape
 export {
   clearEditedExamples,
   clearExample,
+  type ExampleMarks,
   exampleFields,
   isExample,
   itemExampleKey,
@@ -164,8 +165,10 @@ export { DEFAULT_EXPORT_CHOICES, exportChoicesSchema } from "./export-choices.js
 export { exportedAddress, exportedSiteAddress, exportedTitle } from "./exported-page.js";
 export { isExternalUrl } from "./external-url.js";
 export {
+  detailKeysOf,
   factDetailsIn,
   factKeysIn,
+  givenKeysIn,
   settingsFactKeys,
   siteFactKeys,
 } from "./facts.js";

@@ -27,12 +27,20 @@ import {
 } from "@webforge/model";
 import {
   type Catalogue,
+  isPriceMark,
   kindIn,
   lastDayOf,
   leftOutBy,
   ratingOf,
 } from "@webforge/site-components/catalogue-data";
-import { EXAMPLE_TEXT_SHOWN, exampleRows, type MarkedInList, markOf } from "../example-rows.js";
+import {
+  EXAMPLE_TEXT_SHOWN,
+  exampleRows,
+  type MarkedInList,
+  type MarkedPrices,
+  markOf,
+  priceRows,
+} from "../example-rows.js";
 import {
   eachFieldValue,
   elementPlace,
@@ -533,13 +541,13 @@ export const placeholdersRule: CheckRule = {
 };
 
 /**
- * Whether `html`, a text or rich text field's value, holds a made-up email address or phone
- * number. With an email link to an example domain, which is {@link placeholdersRule}'s, only a
+ * The first made-up email address or phone number in `html`, a text or rich text field's value, if
+ * it holds one. With an email link to an example domain, which is {@link placeholdersRule}'s, only a
  * sample phone beside it counts: never one finding twice, and never one hidden by the other.
  */
-function holdsSampleDetail(html: string): boolean {
+function sampleDetailOf(html: string): string | undefined {
   const found = sampleDetailsIn(plainText(html));
-  return linksToExample(html) ? found.some((detail) => !detail.includes("@")) : found.length > 0;
+  return linksToExample(html) ? found.find((detail) => !detail.includes("@")) : found[0];
 }
 
 /** A field that names its element, a testimonial's `name` or a card's `title`, in a list too. */
@@ -548,11 +556,12 @@ const NAMING_FIELD = /(^|\.)(name|title)$/;
 /** Whether the value `placed` is marked as an example. */
 const isMarked = (placed: PlacedValue) => isExample(placed.node.props, markOf(placed));
 
-/** Whether `value`, a link field's value, rings a phone number kept for drama and examples. */
-function isSamplePhoneLink(value: unknown): boolean {
-  if (typeof value !== "object" || value === null) return false;
+/** The number `value`, a link field's value, rings, if it's one kept for drama and examples. */
+function samplePhoneOf(value: unknown): string | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
   const link = linkValueSchema.safeParse(value);
-  return link.success && link.data.kind === "phone" && isSamplePhone(link.data.number);
+  if (!link.success || link.data.kind !== "phone") return undefined;
+  return isSamplePhone(link.data.number) ? link.data.number : undefined;
 }
 
 /**
@@ -566,22 +575,32 @@ function isSamplePhoneLink(value: unknown): boolean {
  * or a template's sample testimonial, until the person edits it or says it's correct. Each element
  * is found once, however many of its own texts are marked, naming the first detail in them that
  * looks like a fact, and never as a placeholder too. So is a rating a generated change gave (#1532).
- * The marked texts in its lists' items have rows of their own, by {@link exampleRows} (#2942).
+ * The marked texts in its lists' items have rows of their own, by {@link exampleRows} (#2942), and its
+ * prices share its section's, by {@link priceRows} (#3068).
  */
 export const sampleDetailsRule: CheckRule = {
   id: "sampleDetails",
   level: "should",
   strictOnPublish: true,
   check: (input) => {
-    // A list's marked texts keep its place until their rows are made.
-    const found: (Finding | MarkedInList)[] = [];
+    // A list's marked texts, and a section's prices, keep their place until their rows are made.
+    const found: (Finding | MarkedInList | MarkedPrices)[] = [];
     const lists = new Map<string, MarkedInList>();
+    const sections = new Map<string, MarkedPrices>();
     const { contact } = input.site.settings;
     if (contact.email !== undefined && isSampleEmail(contact.email)) {
-      found.push({ key: "contact.email", place: { kind: "contact", field: "email" } });
+      found.push({
+        key: "contact.email",
+        place: { kind: "contact", field: "email" },
+        values: { example: contact.email },
+      });
     }
     if (contact.phone !== undefined && isSamplePhone(contact.phone)) {
-      found.push({ key: "contact.phone", place: { kind: "contact", field: "phone" } });
+      found.push({
+        key: "contact.phone",
+        place: { kind: "contact", field: "phone" },
+        values: { example: contact.phone },
+      });
     }
     // The finding of each element with a text marked as an example, by its place and id, and
     // whether its text is named by a name or title field yet.
@@ -597,11 +616,23 @@ export const sampleDetailsRule: CheckRule = {
         key: fieldKey(placed),
         place: elementPlace(placed),
         values,
-        // All of the element's own: it has one row for them.
+        // All of the element's own but its prices, which are in its section's row.
         examples: {
-          marks: exampleFields(placed.node.props).filter(
-            (mark) => itemExampleOf(mark) === undefined,
-          ),
+          elements: [
+            {
+              nodeId: placed.node.props.id,
+              marks: exampleFields(placed.node.props).filter(
+                (mark) =>
+                  itemExampleOf(mark) === undefined &&
+                  !isPriceMark(
+                    placed.node.type,
+                    input.catalogue[placed.node.type],
+                    mark,
+                    placed.node.props[mark],
+                  ),
+              ),
+            },
+          ],
         },
       });
     };
@@ -656,6 +687,18 @@ export const sampleDetailsRule: CheckRule = {
           list.texts.push({ placed: { ...placed, item }, plain });
           return;
         }
+        if (isPriceMark(node.type, component, field, value)) {
+          const section = placed.ancestors[0] ?? node;
+          const key = `${placed.on}/${section.props.id}`;
+          let prices = sections.get(key);
+          if (prices === undefined) {
+            prices = { section, prices: [] };
+            sections.set(key, prices);
+            found.push(prices);
+          }
+          prices.prices.push({ placed: { on: placed.on, node, field }, plain });
+          return;
+        }
         const [detail] = factDetailsIn(plain);
         const naming = NAMING_FIELD.test(field);
         const text = shortened(plain, EXAMPLE_TEXT_SHOWN);
@@ -668,7 +711,7 @@ export const sampleDetailsRule: CheckRule = {
           return;
         }
         const first = found[marked.index];
-        if (first === undefined || "texts" in first) return;
+        if (first === undefined || "texts" in first || "prices" in first) return;
         const values = { ...first.values };
         if (detail !== undefined && values.example === undefined) values.example = detail.text;
         if (values.exampleText === undefined || (naming && !marked.named)) {
@@ -681,10 +724,21 @@ export const sampleDetailsRule: CheckRule = {
       // Most text has no `@` and no digits: passed over before it's made plain (ADR 0016).
       const sample =
         typeof value === "string"
-          ? mayHoldSampleDetail(value) && holdsSampleDetail(value)
-          : isSamplePhoneLink(value);
-      if (sample) found.push({ key: fieldKey(placed), place: elementPlace(placed) });
+          ? mayHoldSampleDetail(value)
+            ? sampleDetailOf(value)
+            : undefined
+          : samplePhoneOf(value);
+      if (sample === undefined) return;
+      // Named, so the row says what's wrong: a button that rings it shows no number.
+      found.push({
+        key: fieldKey(placed),
+        place: elementPlace(placed),
+        values: { example: sample },
+      });
     });
-    return found.flatMap((each) => ("texts" in each ? exampleRows(each) : [each]));
+    return found.flatMap((each) => {
+      if ("texts" in each) return exampleRows(each);
+      return "prices" in each ? priceRows(each, input.catalogue) : [each];
+    });
   },
 };

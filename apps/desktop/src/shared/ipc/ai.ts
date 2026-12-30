@@ -58,6 +58,17 @@ export const resourceQueryInputSchema = z.strictObject({ uri: z.string().min(1).
  */
 const stageSchema = z.uuid();
 
+/** The most details a command says the person told the assistant, and the longest one (#3075). */
+export const TOLD_MAX = 2000;
+export const TOLD_KEY_MAX = 300;
+
+/**
+ * The details the person told the assistant in the conversation (#3075), as the keys the check for
+ * made-up details compares ("amount:850.00"): never their messages. Only the assistant's server sets
+ * it. None is ever logged or stored, nor said in why a request was refused.
+ */
+const toldSchema = z.array(z.string().min(1).max(TOLD_KEY_MAX)).max(TOLD_MAX);
+
 /**
  * What an AI app asks of the open site (F-AI-1, 4.8): a query that reads it, or a command that
  * changes it, on behalf of the app the person paired (4.9). Main checks it and forwards it (S21);
@@ -84,6 +95,7 @@ export const aiRequestSchema = z.discriminatedUnion("kind", [
      */
     unasked: z.literal(true).optional(),
     stage: stageSchema.optional(),
+    told: toldSchema.optional(),
   }),
 ]);
 

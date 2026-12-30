@@ -52,7 +52,7 @@ Shown under **Contact & hours**.
 - **Price range:** as people would say it, such as "£" or "£10–£30".
 - **Latitude** and **Longitude:** where you are on a map. In most map apps, press and hold your place to see these two numbers.
 
-The **Opening hours and contact** section and the **Map** show these details, and so can headings and text. When a detail is empty, the editor shows a reminder to add it here.
+The **Opening hours and contact** section and the **Map** show these details, and so can headings and text. When a detail is empty, the editor shows a reminder to add it here, but once you have opening hours it doesn't ask for a note on them.
 
 {appName} also writes these details into your home page in a form search engines read, so they can show your hours and address. It only writes the details your pages show. If your business type is _Food and drink_ and you've filled in your **Web address**, it also tells them which page has your **Food and drink menu**. For a restaurant without one, it's the page with your **Pricing** section.
 
