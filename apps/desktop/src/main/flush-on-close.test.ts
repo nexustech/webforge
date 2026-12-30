@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { projectInternalChannels } from "../shared/ipc/project.js";
+import { projectInternalChannels, type SaveAnswer } from "../shared/ipc/project.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
-import { type ClosableWindow, createFlushOnClose } from "./flush-on-close.js";
+import {
+  type ClosableWindow,
+  createFlushOnClose,
+  SAVE_FIRST_WAIT_MS,
+  saveFirst,
+} from "./flush-on-close.js";
 import { UNWATCHED_CLOSE_STEPS } from "./flush-on-close.test-helper.js";
 import { IPC_FAILED } from "./ipc.js";
+import type { UnsavedChoice } from "./unsaved-question.js";
 
 /** A fake `BrowserWindow` for the close flow: its listeners, by event, and what it was sent. */
 function fakeWindow(crashed = false) {
@@ -37,10 +43,21 @@ function fakeWindow(crashed = false) {
   return { window, sent, emit, sessionEnds };
 }
 
-function setUp(beforeClose: () => Promise<void> = async () => undefined, crashed = false) {
+function setUp(
+  beforeClose: () => Promise<void> = async () => undefined,
+  crashed = false,
+  askUnsaved: () => Promise<UnsavedChoice> = () => Promise.reject(new Error("nothing to ask")),
+) {
   const fake = fakeIpc();
   const onClosed = vi.fn();
-  const flushOnClose = createFlushOnClose({ timeoutMs: 5_000, onClosed, beforeClose });
+  const onKept = vi.fn();
+  const flushOnClose = createFlushOnClose({
+    timeoutMs: 5_000,
+    onClosed,
+    beforeClose,
+    askUnsaved,
+    onKept,
+  });
   flushOnClose.register(fake.ipc, trustedSender);
   const { window, sent, emit, sessionEnds } = fakeWindow(crashed);
   flushOnClose.install(window);
@@ -49,8 +66,9 @@ function setUp(beforeClose: () => Promise<void> = async () => undefined, crashed
     emit("close", event);
     return event;
   };
-  // The window's answer that it has saved, from the app's page (#1981).
-  const answer = (id: number) => fake.invoke(projectInternalChannels.flushed, id);
+  // The window's answer, from the app's page (#1981): that it has saved, unless said.
+  const answer = (id: number, how: SaveAnswer = "saved") =>
+    fake.invoke(projectInternalChannels.flushed, id, how);
   const press = (input: Record<string, unknown>) => {
     const event = { preventDefault: vi.fn() };
     emit("before-input-event", event, {
@@ -63,7 +81,18 @@ function setUp(beforeClose: () => Promise<void> = async () => undefined, crashed
     });
     return event;
   };
-  return { window, sent, userCloses, answer, fake, onClosed, press, sessionEnds, flushOnClose };
+  return {
+    window,
+    sent,
+    userCloses,
+    answer,
+    fake,
+    onClosed,
+    onKept,
+    press,
+    sessionEnds,
+    flushOnClose,
+  };
 }
 
 beforeEach(() => {
@@ -135,10 +164,10 @@ describe("createFlushOnClose", () => {
 
     await answer(2);
     await expect(
-      fake.invokeFrom("https://example.com/", projectInternalChannels.flushed, 1),
+      fake.invokeFrom("https://example.com/", projectInternalChannels.flushed, 1, "saved"),
     ).rejects.toThrow(IPC_FAILED);
     // A request the contract refuses, sent as it is.
-    await expect(fake.invokeRaw(projectInternalChannels.flushed, "1")).rejects.toThrow(IPC_FAILED);
+    await expect(fake.invokeRaw(projectInternalChannels.flushed, 1)).rejects.toThrow(IPC_FAILED);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(window.close).not.toHaveBeenCalled();
@@ -220,8 +249,8 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     expect(first.sent).toEqual([["app:flush", 1]]);
     expect(second.sent).toEqual([["app:flush", 2]]);
 
-    await fake.invoke(projectInternalChannels.flushed, 1);
-    await fake.invoke(projectInternalChannels.flushed, 2);
+    await fake.invoke(projectInternalChannels.flushed, 1, "saved");
+    await fake.invoke(projectInternalChannels.flushed, 2, "saved");
     await vi.advanceTimersByTimeAsync(0);
     expect(first.window.close).toHaveBeenCalledTimes(1);
     expect(second.window.close).toHaveBeenCalledTimes(1);
@@ -262,5 +291,132 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     sessionEnds();
 
     expect(sent).toHaveLength(1);
+  });
+});
+
+describe("createFlushOnClose when the latest changes can't be saved (#3018)", () => {
+  /** Lets what's already settled run. */
+  const settle = () => vi.advanceTimersByTimeAsync(0);
+
+  it("keeps the window when the person keeps working, and saves and asks afresh at the next close", async () => {
+    const beforeClose = vi.fn(async () => undefined);
+    const ask = vi.fn(async (): Promise<UnsavedChoice> => "stay");
+    const { window, sent, userCloses, answer, onKept, onClosed } = setUp(beforeClose, false, ask);
+
+    userCloses();
+    await answer(1, "not-saved");
+    await settle();
+
+    expect(ask).toHaveBeenCalledOnce();
+    expect(window.close).not.toHaveBeenCalled();
+    expect(onClosed).not.toHaveBeenCalled();
+    expect(onKept).toHaveBeenCalledOnce();
+
+    expect(userCloses().preventDefault).toHaveBeenCalled();
+    expect(sent).toHaveLength(2);
+    await answer(2, "not-saved");
+    await settle();
+    expect(ask).toHaveBeenCalledTimes(2);
+
+    // Saved at last: nothing is asked, and the window goes.
+    userCloses();
+    await answer(3);
+    await settle();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(beforeClose).toHaveBeenCalledOnce();
+    expect(window.close).toHaveBeenCalledOnce();
+  });
+
+  it("closes without them when the person says so, with no Recent picture of what the file lacks", async () => {
+    const beforeClose = vi.fn(async () => undefined);
+    const { window, userCloses, answer, onClosed, onKept } = setUp(
+      beforeClose,
+      false,
+      async () => "leave",
+    );
+
+    userCloses();
+    await answer(1, "not-saved");
+    await settle();
+
+    expect(window.close).toHaveBeenCalledOnce();
+    expect(onClosed).toHaveBeenCalledOnce();
+    expect(onKept).not.toHaveBeenCalled();
+    expect(beforeClose).not.toHaveBeenCalled();
+  });
+
+  it("asks once for a second close, or a session's end, that comes while it asks", async () => {
+    const choice = Promise.withResolvers<UnsavedChoice>();
+    const ask = vi.fn(() => choice.promise);
+    const { window, sent, userCloses, answer, sessionEnds } = setUp(undefined, false, ask);
+
+    userCloses();
+    // While it saves: a second close can't cut that save off.
+    expect(userCloses().preventDefault).toHaveBeenCalled();
+    await answer(1, "not-saved");
+    await settle();
+    expect(userCloses().preventDefault).toHaveBeenCalled();
+    expect(sessionEnds().preventDefault).toHaveBeenCalled();
+
+    expect(ask).toHaveBeenCalledOnce();
+    expect(sent).toHaveLength(1);
+    choice.resolve("leave");
+    await settle();
+    expect(window.close).toHaveBeenCalledOnce();
+  });
+
+  it("holds Windows' end back and asks, and asks afresh at the next end", async () => {
+    const choices: UnsavedChoice[] = ["stay", "leave"];
+    const ask = vi.fn(async () => choices.shift() ?? "stay");
+    const { window, sent, sessionEnds, answer, onKept } = setUp(undefined, false, ask);
+
+    expect(sessionEnds().preventDefault).toHaveBeenCalled();
+    await answer(1, "not-saved");
+    await settle();
+    expect(window.close).not.toHaveBeenCalled();
+    expect(onKept).toHaveBeenCalledOnce();
+
+    expect(sessionEnds().preventDefault).toHaveBeenCalled();
+    expect(sent).toHaveLength(2);
+    await answer(2, "not-saved");
+    await settle();
+    expect(ask).toHaveBeenCalledTimes(2);
+    expect(window.close).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't ask when the renderer doesn't answer or has crashed, as nobody knows", async () => {
+    const ask = vi.fn(async (): Promise<UnsavedChoice> => "stay");
+    const hung = setUp(undefined, false, ask);
+    hung.userCloses();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(hung.window.close).toHaveBeenCalledOnce();
+
+    const crashed = setUp(undefined, true, ask);
+    crashed.userCloses();
+    await settle();
+    expect(crashed.window.close).toHaveBeenCalledOnce();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("tells what asked for the save how it went, waiting as long as it says", async () => {
+    const { window, answer, flushOnClose } = setUp();
+    const asked = flushOnClose.requestFrom(() => window);
+    expect(await flushOnClose.requestFrom(() => undefined)()).toBe("no-answer");
+
+    const saved = asked();
+    const notSaved = asked();
+    await answer(1);
+    await answer(2, "not-saved");
+    expect(await saved).toBe("saved");
+    expect(await notSaved).toBe("not-saved");
+
+    const settled = vi.fn();
+    void saveFirst(asked).then(settled);
+    await vi.advanceTimersByTimeAsync(SAVE_FIRST_WAIT_MS - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toHaveBeenCalledExactlyOnceWith("no-answer");
+    expect(await saveFirst(async () => "not-saved")).toBe("not-saved");
+    expect(await saveFirst(async () => "saved")).toBeUndefined();
   });
 });

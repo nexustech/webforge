@@ -643,12 +643,22 @@ export const site = {
     "It has everything in your site, its versions too. Open it with File › Open Site from ZIP.",
   // File › Close Site failed: the site stays open (#1016).
   "site.closeFailed": "The site couldn't be closed. Try again.",
+  // Asked by the system's own box before changes that can't be saved are lost (#3018).
+  "site.unsaved.question": "Your latest changes aren't saved. Close anyway?",
+  "site.unsaved.detail":
+    "“{site}” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
+  "site.unsaved.keep": "Keep Working",
+  "site.unsaved.close": "Close Without Saving",
   // Why these commands are off while they run (#2187).
   "site.close.closing": "Closing the site: wait for it to finish.",
   "site.keptCopy.saving": "Saving the copy: wait for it to finish.",
   "site.zip.saving": "Saving the ZIP file: wait for it to finish.",
   "site.zip.saveFailed":
     "{appName} couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",
+  "site.zip.notSaved":
+    "Your latest changes aren't saved, so the copy would miss them. Look at Not saved in the title bar to see why, then save the copy again.",
+  "site.zip.noAnswer":
+    "The editor took too long to say whether everything is saved, so no copy was saved. Try again.",
   "site.zip.ownFile": "A copy can't replace your site's own file: choose another name for it.",
   // More than a ZIP file holds, saving the site as one.
   "site.zip.tooLarge":

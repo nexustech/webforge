@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # Saving, copies and backups
@@ -15,18 +15,29 @@ Each site is one file, ending `.wforge`, wherever you chose to save it. Its page
 
 ## Saving
 
-{appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes and closes first. Press Ctrl+S (Cmd+S on a Mac) to save at once.
+{appName} saves as you work, so there's no Save button. It saves a moment after you stop typing, and when you switch page, switch to another program or close the window. If Windows shuts down or restarts, or you sign out, {appName} saves your changes and closes first. If they can't be saved, it [asks before it closes](#closing-while-changes-arent-saved). Press Ctrl+S (Cmd+S on a Mac) to save at once.
 
 The title bar shows **Saved** or **Saving…**, to the right of **Redo**. If a save fails, it shows **Not saved** with a red warning mark: point at it, or click it, to read why your changes weren't saved and what to do. Most of the time {appName} tries again by itself after your next change. Two problems need something from you:
 
 - **The site's file is read-only.** Nothing you change is saved until you allow changes to the file and open the site again, so make a note of what you've changed first. Close the site. On Windows, right-click its file, choose _Properties_ and clear _Read-only_. On a Mac, select the file, choose _File › Get Info_ and clear _Locked_. If it isn't ticked, another program, such as a backup, may have been using the file: opening the site again is enough. If the file is on a disc, or somewhere you can't change files, copy it to a folder of your own and open the copy.
 - **One of your changes can't be saved.** Nothing you do after it is saved either, until it's put right. If you know what you last emptied or changed, put that right first, so you keep the rest. If you don't, press Ctrl+Z (Cmd+Z on a Mac) until the title bar says **Saved**. If it happens again, tell us with **Help › Report a Problem…**.
 
+### Closing while changes aren't saved
+
+If your latest changes can't be saved when you close {appName} or your site, or open another site, {appName} tries once more, then asks: _Your latest changes aren't saved. Close anyway?_
+
+- **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again.
+- **Close Without Saving** closes the site. Your changes since it last said **Saved** are lost, and Undo can't bring them back.
+
+If Windows is shutting down, it says {appName} is stopping it, and waits for your answer. If you choose _Shut down anyway_ there, or the computer turns off, those changes are lost.
+
+Until your changes are saved, [publishing](publish.md), saving or restoring a [version](version-history.md), **Clean Up** and **Save a Copy as ZIP…** stop and say why, as they'd miss them. [Export](export.md) still works, and has your latest changes: it's a way to keep a copy of the website as you see it.
+
 ## Opening sites
 
 - **File › Open Site…** (Ctrl+O) opens a site's file.
 - **File › Open Recent** lists the last five sites you opened. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
-- Opening another site saves the one that's open first.
+- Opening another site saves the one that's open first. If it can't be saved, {appName} [asks you](#closing-while-changes-arent-saved).
 
 ## Versions
 

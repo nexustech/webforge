@@ -1,6 +1,15 @@
 import { type ProjectEvent, projectEvents } from "../../shared/ipc/project.js";
+import type { FlushAnswer } from "../flush-on-close.js";
 import { createOpenQueue } from "../open-queue.js";
 import type { RecentSites } from "../recent-sites.js";
+import type { UnsavedChoice } from "../unsaved-question.js";
+
+/**
+ * Whether the open site may go (#3018): `go`, its changes saved, or nobody knows as the window
+ * didn't answer; `left-unsaved`, the person chose to close it without them, so nothing asks again;
+ * or `stay`, they kept working, and whatever was to replace it doesn't.
+ */
+export type LeaveAnswer = "go" | "left-unsaved" | "stay";
 
 /**
  * How long the site's picture may take: the renderer's answer (`ANSWER_TIMEOUT_MS`, 2 s), then the
@@ -16,7 +25,9 @@ export type SiteSwitchOptions = {
   /** The open site's file, if any. */
   readonly currentPath: () => string | undefined;
   /** Asks the renderer to save its last changes (`app:flush`). */
-  readonly requestFlush: () => Promise<void>;
+  readonly requestFlush: () => Promise<FlushAnswer>;
+  /** The latest changes aren't saved: asks whether to close the site all the same (#3018). */
+  readonly askUnsaved: () => Promise<UnsavedChoice>;
   /**
    * A JPEG of the site's home page (`site-picture.ts`), or `undefined` if there's none; `signal`
    * is aborted once the switch has stopped waiting for it.
@@ -34,7 +45,8 @@ export type SiteSwitchOptions = {
 /**
  * What happens to the open site before another replaces it or the window closes (1.8): the
  * renderer saves its last changes, then its home page is pictured for the start screen's Recent
- * list (#1175). A failed or hung capture never stops the switch.
+ * list (#1175). A failed or hung capture never stops the switch; changes that can't be saved do,
+ * if the person says so (#3018).
  */
 export function createSiteSwitch(options: SiteSwitchOptions) {
   const timeoutMs = options.captureTimeoutMs ?? CAPTURE_TIMEOUT_MS;
@@ -53,13 +65,12 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       clearTimeout(timer);
     }
   };
-  /** Saves the open site and captures its thumbnail; does nothing without an open site. */
-  const leaveSite = async (): Promise<void> => {
+  /** Pictures the open site for Recent, its last changes saved; nothing without an open site. */
+  const takePicture = async (): Promise<void> => {
     const path = options.currentPath();
     if (path === undefined) {
       return;
     }
-    await options.requestFlush();
     try {
       const jpeg = await captureInTime();
       if (jpeg !== undefined) {
@@ -69,8 +80,21 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       // The thumbnail is a nicety; the Recent list shows the site without one.
     }
   };
+  /**
+   * Saves the open site, asks if it can't be, and pictures it; does nothing without an open site.
+   * No picture of a site left unsaved: it would show changes the file lacks.
+   */
+  const leaveSite = async (): Promise<LeaveAnswer> => {
+    if (options.currentPath() === undefined) return "go";
+    if ((await options.requestFlush()) === "not-saved") {
+      return (await options.askUnsaved()) === "stay" ? "stay" : "left-unsaved";
+    }
+    await takePicture();
+    return "go";
+  };
   return {
     leaveSite,
+    takePicture,
     /**
      * What every switch of site in main takes (#1778): the open site saved first, and one queue,
      * so a site handed over, the renderer's opens and a version's open as a new site never open

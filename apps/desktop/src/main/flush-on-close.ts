@@ -1,11 +1,38 @@
 import type { IpcMain } from "electron";
 import { appEvents } from "../shared/ipc/app.js";
-import { projectInternalChannels } from "../shared/ipc/project.js";
+import {
+  projectInternalChannels,
+  type SaveAnswer,
+  type UnsavedReason,
+} from "../shared/ipc/project.js";
 import { registerDomain } from "./ipc.js";
 import { sendEvent } from "./send-event.js";
+import type { UnsavedChoice } from "./unsaved-question.js";
 
 /** How long a closing window waits for the renderer's last save before it closes anyway. */
 const FLUSH_TIMEOUT_MS = 5_000;
+
+/**
+ * How long what can't go on without the last changes waits for them (#3018): a publish, a version,
+ * a ZIP, Clean up. Longer than a close waits, as nobody is waiting for a window to go, and a slow
+ * save on an old computer shouldn't stop one.
+ */
+export const SAVE_FIRST_WAIT_MS = 15_000;
+
+/** What asking the window to save came to: its answer, or none in time (or from a crashed one). */
+export type FlushAnswer = SaveAnswer | "no-answer";
+
+/** Asks the window to save its last changes, for at most `waitMs`: a close's wait without one. */
+export type RequestFlush = (waitMs?: number) => Promise<FlushAnswer>;
+
+/**
+ * Saves the last changes for what can't go on without them (#3018), waiting
+ * {@link SAVE_FIRST_WAIT_MS}: why it has to stop, or `undefined` once they're in the file.
+ */
+export async function saveFirst(flush: RequestFlush): Promise<UnsavedReason | undefined> {
+  const answer = await flush(SAVE_FIRST_WAIT_MS);
+  return answer === "saved" ? undefined : answer;
+}
 
 /** A key press as Electron's `before-input-event` reports it. */
 type KeyInput = {
@@ -54,10 +81,12 @@ function isSaveShortcut(input: KeyInput): boolean {
 
 /**
  * Asks the renderer to save before its window closes (P2: "on close"): the first close is held
- * back, the renderer gets `app:flush` and answers `project:flushed` once its autosave has written
- * every change, and then the window closes for real. A renderer that doesn't answer within 5 s
- * (hung) doesn't keep the window open; the file then holds the last completed save. A crashed
- * renderer isn't asked at all, so its window closes at once (#121).
+ * back, the renderer gets `app:flush` and answers `project:flushed` once its autosave has settled,
+ * and then the window closes for real. When it answers that the changes aren't saved, the person is
+ * asked first (#3018), and Keep Working leaves the window as it was: the next close saves and asks
+ * afresh. A renderer that doesn't answer within 5 s (hung) doesn't keep the window open; the file
+ * then holds the last completed save. A crashed renderer isn't asked at all, so its window closes
+ * at once (#121).
  *
  * Ctrl/Cmd+S uses the same request. The main process sees every key press in the window, including
  * those typed into the canvas iframe, which the renderer's own key handlers never get.
@@ -65,8 +94,9 @@ function isSaveShortcut(input: KeyInput): boolean {
  * Windows ending the session (shutting down, restarting, signing out) never sends the window its
  * `close`: Electron emits `session-end` and ends the process at once (#2432). So when Windows asks
  * first (`query-session-end`), the end is held back while the renderer saves, at most `timeoutMs`,
- * and then the window closes, which quits Webforge, and Windows goes on. A `critical` end can't be
- * held back, so the save just starts. Nothing can be saved on `session-end` itself: the process
+ * and then the window closes, which quits Webforge, and Windows goes on. If the changes can't be
+ * saved the window stays and asks, and Windows says Webforge is holding it up, with a way to shut
+ * down anyway (#3018). A `critical` end can't be held back, so the save just starts. Nothing can be saved on `session-end` itself: the process
  * ends as it returns, and a save cut off there leaves the file as its last completed save. If the
  * person cancels the shutdown meanwhile, Webforge has still saved and closed: Electron says nothing
  * of a cancelled end, and the window has to go for Windows to carry on. Once the window has gone,
@@ -78,29 +108,38 @@ export function createFlushOnClose(options: {
   readonly timeoutMs?: number;
   /** After the last save and before the window goes, e.g. to capture the Recent thumbnail. */
   readonly beforeClose: (window: ClosableWindow) => Promise<void>;
+  /** The latest changes aren't saved: asks whether to close all the same (#3018). */
+  readonly askUnsaved: () => Promise<UnsavedChoice>;
+  /** The person kept working: the window stays, and so does Webforge if it was quitting. */
+  readonly onKept: () => void;
   /** Once the window has closed after its last save. */
   readonly onClosed: () => void;
 }) {
   const timeoutMs = options.timeoutMs ?? FLUSH_TIMEOUT_MS;
-  const waiting = new Map<number, () => void>();
+  const waiting = new Map<number, (answer: FlushAnswer) => void>();
   let nextId = 1;
 
-  /** Sends `app:flush` and resolves when the renderer answers or the timeout passes. */
-  const requestFlush = (window: ClosableWindow): Promise<void> =>
+  /** Sends `app:flush` and resolves with the renderer's answer, or once `waitMs` passes. */
+  const requestFlush = (window: ClosableWindow, waitMs = timeoutMs): Promise<FlushAnswer> =>
     new Promise((resolve) => {
       if (window.webContents.isCrashed()) {
-        resolve();
+        resolve("no-answer");
         return;
       }
       const id = nextId++;
-      const done = () => {
+      const done = (answer: FlushAnswer) => {
         clearTimeout(timer);
         waiting.delete(id);
-        resolve();
+        resolve(answer);
       };
-      const timer = setTimeout(done, timeoutMs);
+      const timer = setTimeout(() => done("no-answer"), waitMs);
       waiting.set(id, done);
-      sendEvent(window, appEvents.flushRequest, id);
+      try {
+        sendEvent(window, appEvents.flushRequest, id);
+      } catch {
+        // The renderer has gone: nobody will answer.
+        done("no-answer");
+      }
     });
 
   return {
@@ -114,13 +153,20 @@ export function createFlushOnClose(options: {
         isTrustedSender,
         { flushed: projectInternalChannels.flushed },
         {
-          flushed: (id) => {
-            waiting.get(id)?.();
+          flushed: (id, answer) => {
+            waiting.get(id)?.(answer);
           },
         },
       );
     },
     requestFlush,
+    /** Asks the window `current` gives, if there is one: none can't say what is saved. */
+    requestFrom:
+      (current: () => ClosableWindow | undefined): RequestFlush =>
+      async (waitMs) => {
+        const window = current();
+        return window === undefined ? "no-answer" : requestFlush(window, waitMs);
+      },
     /**
      * Holds back the window's first close until its renderer has saved, handles Ctrl/Cmd+S, and
      * saves before Windows ends the session.
@@ -132,41 +178,39 @@ export function createFlushOnClose(options: {
           void requestFlush(window);
         }
       });
-      let flushed = false;
-      /** The save for Windows ending the session, once under way: it closes the window itself. */
-      let ending: Promise<void> | undefined;
-      window.on("close", (event) => {
-        if (flushed) {
-          return;
-        }
-        event.preventDefault();
-        if (ending !== undefined) {
-          return;
-        }
-        flushed = true;
-        void requestFlush(window)
-          .then(() => options.beforeClose(window))
-          .catch(() => undefined)
-          .then(() => {
-            if (!window.isDestroyed()) {
-              window.close();
+      /** The last save is done, or given up by the person: the window may go. */
+      let going = false;
+      /** A close or a session's end is saving, or asking: any other waits for how it goes. */
+      let leaving = false;
+      const leave = async (sessionEnding: boolean): Promise<void> => {
+        leaving = true;
+        try {
+          const answer = await requestFlush(window);
+          if (answer === "not-saved") {
+            if ((await options.askUnsaved()) === "stay") {
+              leaving = false;
+              options.onKept();
+              return;
             }
-            options.onClosed();
-          });
+          } else if (!sessionEnding) {
+            await options.beforeClose(window);
+          }
+        } catch {
+          // Whatever failed, the window still closes.
+        }
+        going = true;
+        if (!window.isDestroyed()) window.close();
+        options.onClosed();
+      };
+      window.on("close", (event) => {
+        if (going) return;
+        event.preventDefault();
+        if (!leaving) void leave(false);
       });
       window.on("query-session-end", (event) => {
         if (!event.reasons.includes("critical")) event.preventDefault();
-        if (flushed || ending !== undefined) return;
         // No Recent picture (`beforeClose`): Windows is waiting.
-        ending = requestFlush(window)
-          .catch(() => undefined)
-          .then(() => {
-            flushed = true;
-            if (!window.isDestroyed()) {
-              window.close();
-            }
-            options.onClosed();
-          });
+        if (!going && !leaving) void leave(true);
       });
     },
   };

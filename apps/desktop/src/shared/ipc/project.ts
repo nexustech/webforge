@@ -66,6 +66,24 @@ export const projectResultSchema = z.discriminatedUnion("status", [
 /** Outcome of asking the main process to create or open a site. */
 export type ProjectResult = z.infer<typeof projectResultSchema>;
 
+/**
+ * Whether the window's last changes are in the site's file, as it answers main's request to save
+ * them (#3018).
+ */
+const saveAnswerSchema = z.enum(["saved", "not-saved"]);
+
+/** The window's answer to main's request to save. */
+export type SaveAnswer = z.infer<typeof saveAnswerSchema>;
+
+/**
+ * Why main stopped before reading the site's file (#3018): the latest changes aren't in it, or the
+ * window took too long to say whether they are.
+ */
+export const UNSAVED_REASONS = ["not-saved", "no-answer"] as const;
+
+/** One of {@link UNSAVED_REASONS}. */
+export type UnsavedReason = (typeof UNSAVED_REASONS)[number];
+
 /** Outcome of saving a copy of the open site as a ZIP (4.7). */
 const saveSiteZipResultSchema = z.discriminatedUnion("status", [
   /** Saved as `fileName`, never the full path. */
@@ -75,9 +93,9 @@ const saveSiteZipResultSchema = z.discriminatedUnion("status", [
     status: z.literal("failed"),
     /**
      * No site open, one larger than a ZIP file holds, a destination that is the open site's own
-     * file, or a write error.
+     * file, or a write error; or its latest changes aren't in the file, so the copy would miss them.
      */
-    reason: z.enum(["no-site", "too-large", "own-file", "unknown"]),
+    reason: z.enum(["no-site", "too-large", "own-file", "unknown", ...UNSAVED_REASONS]),
   }),
 ]);
 
@@ -387,7 +405,8 @@ export const projectChannels = {
   close: {
     channel: "project:close",
     request: z.tuple([sessionIdSchema]),
-    response: z.null(),
+    /** `kept` when the person kept the site open, as its latest changes couldn't be saved (#3018). */
+    response: z.enum(["closed", "kept"]),
   },
   /** The site that is open, or `null`. */
   getCurrent: {
@@ -463,10 +482,10 @@ export const projectChannels = {
  * API. A `project:` call, as it answers for the open site.
  */
 export const projectInternalChannels = {
-  /** The renderer's answer to `app:flush`: every change is saved, the window may close. */
+  /** The renderer's answer to `app:flush`: whether every change is saved (#3018). */
   flushed: {
     channel: "project:flushed",
-    request: z.tuple([z.int().positive()]),
+    request: z.tuple([z.int().positive(), saveAnswerSchema]),
     response: z.null(),
   },
 } as const;

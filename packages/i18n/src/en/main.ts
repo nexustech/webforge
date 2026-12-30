@@ -170,6 +170,11 @@ export const main = {
   "site.settings.businessKind.RoofingContractor": "Roofer",
   "site.settings.businessKind.Store": "Shop",
   "site.start.openAnother": "Choose Another File…",
+  "site.unsaved.close": "Close Without Saving",
+  "site.unsaved.detail":
+    "“{site}” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
+  "site.unsaved.keep": "Keep Working",
+  "site.unsaved.question": "Your latest changes aren't saved. Close anyway?",
   "site.untitledName": "My site",
   "site.zip.fileType": "ZIP file",
   "site.zip.open.tooLarge":

@@ -1,14 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { Autosave } from "./autosave.js";
+import type { SaveAnswer } from "../../shared/ipc/project.js";
+import type { Autosave, AutosaveState } from "./autosave.js";
 import { installSaveTriggers } from "./save-triggers.js";
 
-function setUp(beforeSave: () => Promise<void> = async () => undefined) {
+function setUp(
+  beforeSave: () => Promise<void> = async () => undefined,
+  leaves: AutosaveState["status"][] = [],
+) {
   const target = new EventTarget();
-  const flush = vi.fn(async () => undefined);
-  const autosave = { flush } as unknown as Autosave;
+  // Saved, unless a test says how each save leaves it.
+  const status = createStore<AutosaveState>()(() => ({ status: "saved" }));
+  const flush = vi.fn(async () => {
+    const left = leaves.shift();
+    if (left !== undefined) status.setState({ status: left });
+  });
+  const autosave: Autosave = { flush, status, dispose: () => undefined };
   const ui = createStore<{ pageId: string }>()(() => ({ pageId: "home" }));
-  let flushRequest: (() => Promise<void>) | undefined;
+  let flushRequest: (() => Promise<SaveAnswer>) | undefined;
   const stopFlushRequests = vi.fn();
   const focus = { inApp: false };
   const uninstall = installSaveTriggers({
@@ -105,9 +114,25 @@ describe("installSaveTriggers", () => {
   it("saves on main's request even when sending the held rich text fails (#2430)", async () => {
     const { flush, flushRequest } = setUp(() => Promise.reject(new Error("no canvas")));
 
-    await flushRequest()?.();
+    // Held text that didn't come isn't in the file, whatever the save says (#3018).
+    expect(await flushRequest()?.()).toBe("not-saved");
 
     expect(flush).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells main whether everything is saved, saving again what was typed meanwhile (#3018)", async () => {
+    const saved = setUp();
+    expect(await saved.flushRequest()?.()).toBe("saved");
+
+    const refused = setUp(undefined, ["error"]);
+    expect(await refused.flushRequest()?.()).toBe("not-saved");
+    expect(refused.flush).toHaveBeenCalledOnce();
+
+    const beforeSave = vi.fn(async () => undefined);
+    const typing = setUp(beforeSave, ["unsaved", "unsaved", "saved"]);
+    expect(await typing.flushRequest()?.()).toBe("saved");
+    expect(typing.flush).toHaveBeenCalledTimes(3);
+    expect(beforeSave).toHaveBeenCalledTimes(3);
   });
 
   it("doesn't wait for held rich text on a blur or a page change, which send it already", async () => {

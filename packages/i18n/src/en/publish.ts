@@ -338,6 +338,10 @@ export const publish = {
     "That version is no longer in this site, so it can't be republished. Choose another version.",
   "publish.failed.unreadable-version":
     "{appName} can't read that version, so it can't be republished. Choose another version.",
+  "publish.failed.not-saved":
+    "Your latest changes aren't saved, so nothing was published. Look at Not saved in the title bar to see why, then publish again.",
+  "publish.failed.no-answer":
+    "The editor took too long to say whether everything is saved, so nothing was published. Publish again.",
   "publish.failed.unknown": "Publishing didn't work. Publish again.",
   // A publish that stopped for no reason of its own, by how far it came (#1014).
   "publish.failed.start":

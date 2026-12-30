@@ -56,6 +56,19 @@ export const versions = {
   "versionHistory.savedOpen": "Open Version History",
   "versionHistory.saveFailed":
     "{appName} couldn't save the version. Try again, or free some space on the disk first.",
+  // The latest changes aren't in the file, or the editor didn't say in time (#3018).
+  "versionHistory.notSaved.save":
+    "Your latest changes aren't saved, so a version would miss them. Look at Not saved in the title bar to see why, then save the version again.",
+  "versionHistory.notSaved.restore":
+    "Your latest changes aren't saved, so nothing was restored. Look at Not saved in the title bar to see why, then restore the version again.",
+  "versionHistory.notSaved.cleanUp":
+    "Your latest changes aren't saved, so nothing was cleaned up. Look at Not saved in the title bar to see why, then clean up again.",
+  "versionHistory.noAnswer.save":
+    "The editor took too long to say whether everything is saved, so no version was saved. Try again.",
+  "versionHistory.noAnswer.restore":
+    "The editor took too long to say whether everything is saved, so nothing was restored. Try again.",
+  "versionHistory.noAnswer.cleanUp":
+    "The editor took too long to say whether everything is saved, so nothing was cleaned up. Try again.",
   "versionHistory.readOnly":
     "This site was made with a newer {appName}, so versions can't be saved in it here: update {appName} to save one.",
   // Restore.

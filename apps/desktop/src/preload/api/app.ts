@@ -9,9 +9,9 @@ export const appApi = (call: CallEntry, listen: Listen): AppApi => ({
   onCopyKept: (kept) => listen(appEvents.copyKept, kept),
   onFlushRequest: (save) =>
     listen(appEvents.flushRequest, (id) => {
-      // Answer even if saving failed: the window must still be able to close.
+      // Answer even if saving failed: main then asks the person before anything is lost.
       void save()
-        .catch(() => undefined)
-        .then(() => call(projectInternalChannels.flushed, id));
+        .catch(() => "not-saved" as const)
+        .then((answer) => call(projectInternalChannels.flushed, id, answer));
     }),
 });

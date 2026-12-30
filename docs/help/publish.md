@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # Publish
@@ -65,6 +65,8 @@ Netlify can show visitors its sign-in page instead of your site. {appName} warns
 - **Visitor access or password protection:** turn it off in the site's settings on Netlify.
 
 ## Publishing
+
+{appName} saves your latest changes first. If they [can't be saved](saving-and-backups.md#closing-while-changes-arent-saved), nothing is published and a message says why, so your website never misses what you see in the editor.
 
 If anything on your site is set to **Don't publish**, the dialog says how many items won't be on your website. Click **Show** to select the first on its page; **Show** on its [Not published](editing-on-the-page.md#not-published) badge puts it back. When you republish an earlier version, the line counts that version's, without **Show**.
 

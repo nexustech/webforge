@@ -8,6 +8,7 @@ import type { NewSiteRequest } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
 import type { ProjectResult } from "../shared/ipc-contract.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { type RequestFlush, SAVE_FIRST_WAIT_MS } from "./flush-on-close.js";
 import { createHandOff } from "./hand-off.js";
 import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
@@ -91,6 +92,18 @@ function setUp(
   // frame's (#1981).
   const { invoke, invokeRaw, invokeFrom } = fake;
   return { invoke, invokeRaw, invokeFrom, session };
+}
+
+/** A ZIP of a new site called `name`, with a version, written as Save a Copy as ZIP writes it. */
+async function siteZip(name: string): Promise<string> {
+  const dir = tempDir();
+  const store = ProjectStore.create(join(dir, "source.wforge"), { name });
+  store.saveSite(createSite({ name, language: "en", homeTitle: "Home", notFoundTitle: "Oops" }));
+  store.saveVersion("Before the change", "manual");
+  const path = join(dir, "Rosa's Bakery.zip");
+  await writeSiteZip(store, path);
+  store.close();
+  return path;
 }
 
 describe("projectFeature", () => {
@@ -316,6 +329,7 @@ describe("projectFeature", () => {
     const order: string[] = [];
     const beforeSwitch = vi.fn(async () => {
       order.push("before");
+      return "go" as const;
     });
     const { invoke, session } = setUp({}, { beforeSwitch });
     session.create.mockImplementation(() => {
@@ -337,6 +351,7 @@ describe("projectFeature", () => {
     const order: string[] = [];
     const beforeSwitch = vi.fn(async () => {
       order.push("saved");
+      return "go" as const;
     });
     const { invoke, session, invokeRaw } = setUp({}, { beforeSwitch });
     session.close.mockImplementation(async () => {
@@ -345,13 +360,50 @@ describe("projectFeature", () => {
 
     await expect(
       invoke(projectChannels.close, "22222222-2222-4222-8222-222222222222"),
-    ).resolves.toBeNull();
+    ).resolves.toBe("closed");
     expect(order).toEqual([]);
 
-    await expect(invoke(projectChannels.close, project.sessionId)).resolves.toBeNull();
+    await expect(invoke(projectChannels.close, project.sessionId)).resolves.toBe("closed");
     expect(order).toEqual(["saved", "closed"]);
     // Refused by the contract, sent as it is.
     await expect(invokeRaw(projectChannels.close)).rejects.toThrow(IPC_FAILED);
+  });
+
+  it("replaces and closes nothing when the person keeps working on unsaved changes (#3018)", async () => {
+    const id = "a".repeat(32);
+    const zip = await siteZip("Rosa's Bakery");
+    const { invoke, session } = setUp(
+      { chooseSiteZipToOpen: async () => zip },
+      {
+        beforeSwitch: async () => "stay",
+        recent: {
+          list: async () => [],
+          pathOf: async () => "/sites/Other.wforge",
+          remove: async () => undefined,
+          setPinned: async () => undefined,
+          clearUnpinned: async () => undefined,
+        },
+      },
+    );
+    const kept = { status: "canceled" };
+
+    expect(await invoke(projectChannels.create, bakery)).toEqual(kept);
+    expect(await invoke(projectChannels.open)).toEqual(kept);
+    expect(await invoke(projectChannels.openRecent, id)).toEqual(kept);
+    expect(await invoke(projectChannels.openZip)).toEqual(kept);
+    expect(await invoke(projectChannels.close, project.sessionId)).toBe("kept");
+
+    expect(session.create).not.toHaveBeenCalled();
+    expect(session.open).not.toHaveBeenCalled();
+    expect(session.close).not.toHaveBeenCalled();
+  });
+
+  it("goes on with a switch, and a close, whose changes the person let go (#3018)", async () => {
+    const { invoke, session } = setUp({}, { beforeSwitch: async () => "left-unsaved" });
+
+    expect(await invoke(projectChannels.open)).toEqual(opened);
+    expect(await invoke(projectChannels.close, project.sessionId)).toBe("closed");
+    expect(session.close).toHaveBeenCalledOnce();
   });
 
   it("lists, opens and removes recent sites by id, never by path", async () => {
@@ -443,18 +495,6 @@ describe("projectFeature", () => {
 });
 
 describe("a site's ZIP (4.7)", () => {
-  /** A ZIP of a new site called `name`, with a version, written as Save a Copy as ZIP writes it. */
-  async function siteZip(name: string): Promise<string> {
-    const dir = tempDir();
-    const store = ProjectStore.create(join(dir, "source.wforge"), { name });
-    store.saveSite(createSite({ name, language: "en", homeTitle: "Home", notFoundTitle: "Oops" }));
-    store.saveVersion("Before the change", "manual");
-    const path = join(dir, "Rosa's Bakery.zip");
-    await writeSiteZip(store, path);
-    store.close();
-    return path;
-  }
-
   it("tells the window chosen once the ZIP is chosen, asking before where to save it, chosen after (#1788)", async () => {
     const zip = await siteZip("Rosa's Bakery");
     const steps: string[] = [];
@@ -511,6 +551,7 @@ describe("a site's ZIP (4.7)", () => {
       {
         flush: async () => {
           order.push("flush");
+          return "saved";
         },
       },
     );
@@ -525,8 +566,34 @@ describe("a site's ZIP (4.7)", () => {
     });
     expect(chooseSiteZipToSave).toHaveBeenCalledWith("Bakery");
     expect(session.saveSiteZip).toHaveBeenCalledWith("/backups/Bakery.zip");
-    expect(order).toEqual(["dialog", "flush", "save"]);
+    // Before it asks where, and again for what changed while the dialog was up (#3018).
+    expect(order).toEqual(["flush", "dialog", "flush", "save"]);
   });
+
+  it.each(["not-saved", "no-answer"] as const)(
+    "makes no ZIP of a site whose changes may be missing from it, nor asks where (%s, #3018)",
+    async (reason) => {
+      const chooseSiteZipToSave = vi.fn(async (_name: string) => "/backups/Bakery.zip");
+      const flush = vi.fn<RequestFlush>(async () => reason);
+      const { invoke, session } = setUp({ chooseSiteZipToSave }, { flush });
+
+      expect(await invoke(projectChannels.saveZip, project.sessionId)).toEqual({
+        status: "failed",
+        reason,
+      });
+      expect(flush).toHaveBeenCalledExactlyOnceWith(SAVE_FIRST_WAIT_MS);
+      expect(chooseSiteZipToSave).not.toHaveBeenCalled();
+
+      // Or once it has asked, when a change since couldn't be saved.
+      flush.mockResolvedValueOnce("saved");
+      expect(await invoke(projectChannels.saveZip, project.sessionId)).toEqual({
+        status: "failed",
+        reason,
+      });
+      expect(chooseSiteZipToSave).toHaveBeenCalledOnce();
+      expect(session.saveSiteZip).not.toHaveBeenCalled();
+    },
+  );
 
   it("saves nothing without an open site, or when the person cancels", async () => {
     const closed = setUp();
@@ -558,7 +625,7 @@ describe("a site's ZIP (4.7)", () => {
   it("opens a site's ZIP as a new site, named as it was, where the person chooses", async () => {
     const zip = await siteZip("Rosa's Bakery");
     const chooseNewProjectPath = vi.fn(async (_name: string) => "/sites/Rosa.wforge");
-    const beforeSwitch = vi.fn(async () => undefined);
+    const beforeSwitch = vi.fn(async () => "go" as const);
     const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
@@ -865,6 +932,7 @@ describe("one switch of site at a time, with a site handed over (#1778)", () => 
       currentPath: () => "/sites/Older.wforge",
       leaveSite: async () => {
         steps.push("save before the hand-off");
+        return "go";
       },
       open: async (path) => {
         steps.push(`open ${basename(path, ".wforge")}`);

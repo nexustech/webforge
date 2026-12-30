@@ -5,10 +5,12 @@ import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/ve
 import { versionsChannels } from "../shared/ipc/versions.js";
 import type { AppFeature } from "./app-feature.js";
 import { e2eValue } from "./e2e-hooks.js";
+import { type RequestFlush, saveFirst } from "./flush-on-close.js";
 import { registerDomain } from "./ipc.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import type { LeaveAnswer } from "./site/site-switch.js";
 import { staleFailure, withSite } from "./with-site.js";
 
 /** What the `versions` calls are made with: injectable for tests. */
@@ -34,7 +36,7 @@ export type VersionsOptions = {
   /**
    * Runs before another site replaces the open one, as for Open Site (the Recent list's picture).
    */
-  readonly beforeSwitch: () => Promise<void>;
+  readonly beforeSwitch: () => Promise<LeaveAnswer>;
   /** Main's one switch of site at a time (#1778), which Open as New Site takes its turn in. */
   readonly queue: OpenQueue;
   /**
@@ -43,7 +45,7 @@ export type VersionsOptions = {
    */
   readonly chosen: () => void;
   /** Asks the renderer to save its last changes, before a version is saved. */
-  readonly flush: () => Promise<void>;
+  readonly flush: RequestFlush;
   /** The time, in milliseconds: `Date.now` unless a test sets it. */
   readonly now?: () => number;
   /**
@@ -121,7 +123,9 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
           try {
             if (slowSaveMs > 0) await new Promise((resolve) => setTimeout(resolve, slowSaveMs));
             // The site as the person sees it: autosave's last changes saved first (ADR 0018 §3).
-            await flush();
+            // Without them a version would miss what the person sees, so none is saved (#3018).
+            const unsaved = await saveFirst(flush);
+            if (unsaved !== undefined) return { status: "failed", reason: unsaved };
             saved = await session
               .forSession(sessionId)
               .saveVersion({ name, reason, kept: await versionsKept() });
@@ -151,7 +155,8 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
         cleanUp: withSite(
           session,
           async (sessionId) => {
-            await flush();
+            const unsaved = await saveFirst(flush);
+            if (unsaved !== undefined) return { status: "failed", reason: unsaved };
             return session.cleanUp(sessionId);
           },
           staleFailure,
@@ -184,7 +189,7 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
           options.chosen();
           return queue.run(
             async () => {
-              await beforeSwitch();
+              if ((await beforeSwitch()) === "stay") return { status: "canceled" as const };
               return session.create(path, {
                 name,
                 fill: async ({ store }) => fillFromSitePackage(store, read.pack),

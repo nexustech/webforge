@@ -15,7 +15,7 @@ import { PUBLISH_FAILURES } from "../export-worker-protocol.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { whatToFixSchema } from "../what-to-fix.js";
-import { STALE_REASONS, sessionIdSchema, siteFailure } from "./project.js";
+import { STALE_REASONS, sessionIdSchema, siteFailure, UNSAVED_REASONS } from "./project.js";
 import { buildProgressSchema, reportedWarningsSchema } from "./site.js";
 
 /**
@@ -200,6 +200,7 @@ export const PUBLISH_FAILURE_REASONS = [
   "no-destination",
   "no-version",
   "unreadable-version",
+  ...UNSAVED_REASONS,
   "unknown",
 ] as const;
 
@@ -212,7 +213,8 @@ export type PublishFailure = (typeof PUBLISH_FAILURE_REASONS)[number];
  * not to a read-only site); refused before anything was built, for `count` *Must fix* findings, or
  * a sign-in not saved for the destination as it is (S2); cancelled; or why it failed, by its code.
  * A republish (4.6b) also fails for a version no longer in the site (`no-version`), or one this
- * Webforge can't read (`unreadable-version`).
+ * Webforge can't read (`unreadable-version`). A publish of the site as it is also fails when its
+ * latest changes aren't in its file, or the window doesn't say whether they are (#3018).
  */
 const publishResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
