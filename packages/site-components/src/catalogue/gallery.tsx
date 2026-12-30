@@ -489,6 +489,9 @@ const galleryImage = defineComponent({
         : caption !== ""
           ? caption
           : context.siteText("siteText.galleryImage");
+    // In a row it's in a slide, which the script names "2 of 5" (#1667): on the figure, that would
+    // be read in place of its caption, as the Carousel's would (#1156).
+    const { row } = useContext(GalleryContext) ?? ALONE;
     // Until an image is chosen: a space to see and select on the canvas, and nothing in the export.
     if (image === null && context.emptyImage === undefined) return null;
     const linked = pictureLinkAttributes(values.link, context, "rounded-box");
@@ -496,7 +499,7 @@ const galleryImage = defineComponent({
       image === null ? null : (
         <GalleryPicture imageId={id} image={image} alt={alt} className="w-full rounded-box" />
       );
-    return (
+    const figure = (
       <figure className="site-gallery-image space-y-2">
         {image === null ? (
           <div className="aspect-square w-full rounded-box bg-base-200" />
@@ -523,6 +526,7 @@ const galleryImage = defineComponent({
         <figcaption className="text-sm empty:hidden">{values.caption}</figcaption>
       </figure>
     );
+    return row === undefined ? figure : <div className="site-gallery-slide">{figure}</div>;
   },
 });
 

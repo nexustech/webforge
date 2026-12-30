@@ -1,6 +1,7 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import {
   ACTION_BAR,
+  ACTION_BAR_LABEL,
   COMPONENT_ATTRIBUTE,
   componentSelector,
   DRAGGING,
@@ -57,6 +58,8 @@ const VIEWS = [
   { name: "Fit, 1500 × 900", width: 1500, height: 900, zoom: "fit" },
   { name: "100%", width: 1500, height: 900, zoom: "1" },
 ] as const;
+
+type View = Omit<(typeof VIEWS)[number], "zoom"> & { readonly zoom: string };
 
 const strip = (canvas: FrameLocator) => canvas.locator(".wf-picture-strip");
 const picture = (canvas: FrameLocator, id: string) =>
@@ -128,7 +131,7 @@ const scrollTo = (canvas: FrameLocator, left: number) =>
   strip(canvas).evaluate((row, to) => row.scrollTo({ left: to, behavior: "instant" }), left);
 
 /** Opens the Gallery in Layers at `view`'s size and zoom, and gives its pictures' rows there. */
-async function open(page: Page, view: (typeof VIEWS)[number], count = PICTURES): Promise<Locator> {
+async function open(page: Page, view: View, count = PICTURES): Promise<Locator> {
   await page.setViewportSize({ width: view.width, height: view.height });
   const { canvas, left, layersRow, toolbar } = editor(page);
   await expect(picture(canvas, "p1").locator("img")).toBeVisible();
@@ -139,6 +142,44 @@ async function open(page: Page, view: (typeof VIEWS)[number], count = PICTURES):
   await expect(rows).toHaveCount(count);
   return rows;
 }
+
+/** Scrolls the canvas around the page to its end on `side`, where a zoom shows the page wider than it. */
+const scrollCanvas = (page: Page, side: "left" | "right") =>
+  page.locator(CANVAS_FRAME).evaluate((frame, to) => {
+    for (let each = frame.parentElement; each !== null; each = each.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(each).overflowX)) {
+        each.scrollTo({ left: to === "left" ? 0 : each.scrollWidth, behavior: "instant" });
+      }
+    }
+  }, side);
+
+/**
+ * Points at the part that shows of picture `id`, at the row's end: its name, wider than that part,
+ * shows whole on the page, which is no wider for it.
+ */
+async function hoverPart(page: Page, id: string): Promise<void> {
+  const { canvas } = editor(page);
+  const part = await boxOf(picture(canvas, id), "the picture in part");
+  await page.mouse.move(part.x + 6, part.y + part.height / 3, { steps: 5 });
+  const name = canvas.locator(`${HOVERED_COMPONENT} ${ACTION_BAR_LABEL}`);
+  await expect(name).toHaveText(/^Image/);
+  await expect.poll(() => outlined(canvas, id, HOVERED_COMPONENT)).toBe("on what shows");
+  const [chip, frame] = [
+    await boxOf(name, "the name"),
+    await boxOf(page.locator(CANVAS_FRAME), "the page"),
+  ];
+  expect(chip.x + chip.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+  // Over its own picture, not only the one before.
+  expect(chip.x + chip.width).toBeGreaterThan(part.x + 8);
+}
+
+/** Turns an option of the canvas's View menu on or off. */
+async function toggle(page: Page, name: string): Promise<void> {
+  await editor(page).toolbar.getByRole("button", { name: "View" }).click();
+  await page.getByRole("menuitemcheckbox", { name }).click();
+  await page.keyboard.press("Escape");
+}
+
 /** The strip's edge on `side`, as far as the canvas shows it: a zoomed page reaches under the panels. */
 async function edge(page: Page, side: "left" | "right"): Promise<number> {
   const { canvas } = editor(page);
@@ -197,14 +238,8 @@ for (const view of VIEWS) {
       await expect.poll(() => outlined(canvas, "p3", HOVERED_COMPONENT)).toBe("on what shows");
       // The part of the next at the row's edge: its name is wider than it is.
       await scrollTo(canvas, 0);
-      const [part, row] = [
-        await boxOf(picture(canvas, "p5"), "the fifth picture"),
-        await boxOf(strip(canvas), "the row"),
-      ];
-      if (part.x + 8 < (await edge(page, "right"))) {
-        await page.mouse.move(part.x + 6, row.y + row.height / 3, { steps: 5 });
-        await expect.poll(() => outlined(canvas, "p5", HOVERED_COMPONENT)).toBe("on what shows");
-      }
+      await scrollCanvas(page, "right");
+      await hoverPart(page, "p5");
     });
 
     test("a picture added, moved, duplicated, undone or redone is shown in the row (#1667)", async ({
@@ -304,6 +339,87 @@ for (const view of VIEWS) {
     });
   });
 }
+
+test("a picture's name and its size stay on the page at a phone's width (#1667)", async ({
+  page,
+}) => {
+  await open(page, VIEWS[1]);
+  const { canvas, toolbar } = editor(page);
+  await toolbar.getByRole("radio", { name: "Mobile" }).click();
+  await expect
+    .poll(() => strip(canvas).evaluate((row) => row.ownerDocument.documentElement.clientWidth))
+    .toBeLessThan(400);
+  // Two go across, and a part of the third.
+  await hoverPart(page, "p3");
+  await page.mouse.move(2, 2);
+  await toggle(page, "Show Spacing on Hover");
+  await hoverPart(page, "p3");
+  await expect(canvas.locator(`${HOVERED_COMPONENT} ${ACTION_BAR_LABEL}`)).toHaveText(/ × /);
+  /** The spacing drawn on the page, past the row's end or not. */
+  const past = () =>
+    strip(canvas).evaluate((row) => {
+      const end = row.getBoundingClientRect().right;
+      const bands = [...row.ownerDocument.querySelectorAll(".wf-view-padding, .wf-view-margin")];
+      return bands.map((band) => band.getBoundingClientRect().right > end + 0.5);
+    });
+  await expect.poll(past).toEqual([false, false]);
+});
+
+test("the names on the pictures are those that show, as the row scrolls (#1667)", async ({
+  page,
+}) => {
+  await open(page, VIEWS[1]);
+  const { canvas } = editor(page);
+  await toggle(page, "Show Element Names");
+  /** How far each name is from the left of what shows of its picture, and if the page is wider. */
+  const names = () =>
+    strip(canvas).evaluate((row) => {
+      const doc = row.ownerDocument;
+      const root = doc.documentElement;
+      const inside = row.getBoundingClientRect();
+      const lefts = [...row.querySelectorAll("figure")]
+        .map((figure) => figure.getBoundingClientRect())
+        .filter((box) => box.right > inside.left && box.left < inside.right)
+        .map((box) => Math.max(box.left, inside.left));
+      const labels = [...doc.querySelectorAll(".wf-view-name")]
+        .filter((label) => label.textContent === "Image")
+        .map((label) => label.getBoundingClientRect());
+      const placed = labels.every((label, at) => {
+        const left = Math.min(lefts[at] ?? Number.NaN, root.clientWidth - label.width);
+        return Math.abs(label.left - left) <= 1.5;
+      });
+      const wide = root.scrollWidth > root.clientWidth;
+      return { every: labels.length === lefts.length && lefts.length > 3, placed, wide };
+    });
+  const right = { every: true, placed: true, wide: false };
+  await expect.poll(names).toEqual(right);
+  await scrollTo(canvas, 500);
+  await expect.poll(() => scrolled(canvas)).toBeGreaterThan(400);
+  await expect.poll(names).toEqual(right);
+  await scrollTo(canvas, 9999);
+  await expect.poll(names).toEqual(right);
+});
+
+test("the bar of a picture just out of view isn't over what is in view (#1667)", async ({
+  page,
+}) => {
+  // The page wider than the canvas, and the fourth picture at its right.
+  const rows = await open(page, { ...VIEWS[0], zoom: "1.5" });
+  const { canvas } = editor(page);
+  await rows.nth(3).click();
+  const bar = canvas.locator(`${SELECTED_COMPONENT} ${ACTION_BAR}`);
+  await expect(bar).toHaveCSS("opacity", "1");
+  await scrollCanvas(page, "left");
+  const [area, fourth] = [
+    await boxOf(page.locator(CANVAS_AREA), "the canvas"),
+    await boxOf(picture(canvas, "p4"), "the fourth picture"),
+  ];
+  expect(fourth.x).toBeGreaterThan(area.x + area.width);
+  await expect(bar).toHaveCSS("opacity", "0");
+  await expect(bar).toHaveCSS("pointer-events", "none");
+  await scrollCanvas(page, "right");
+  await expect(bar).toHaveCSS("opacity", "1");
+});
 
 test("the bar follows a caption being edited as the row scrolls (#1667)", async ({ page }) => {
   const rows = await open(page, VIEWS[2]);

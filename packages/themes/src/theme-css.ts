@@ -956,7 +956,7 @@ const MOST_TOO_MANY = 7;
  * rules do without, for Firefox ESR 115.
  */
 function pictureStripRules(shownCards: readonly string[]): string[] {
-  const picture = "> .site-gallery-image";
+  const picture = "> .site-gallery-slide";
   const counts = Array.from(
     { length: MOST_TOO_MANY - FEWEST_TOO_MANY + 1 },
     (_, index) => FEWEST_TOO_MANY + index,

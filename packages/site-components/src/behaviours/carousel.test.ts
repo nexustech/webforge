@@ -130,6 +130,20 @@ describe("the carousel behaviour (2.10)", () => {
     expect(root.querySelector<HTMLElement>("[data-wf-carousel-controls]")?.hidden).toBe(false);
   });
 
+  it("makes a strip whose one slide is wider than it a stop for Tab, as it scrolls (#1667)", () => {
+    const { track, root, resize, watched } = page({}, 1, false, (strip) => layOut(strip, 616, 400));
+    expect(watched).toEqual([track, ...track.children]);
+    expect(track.tabIndex).toBe(0);
+    expect(root.querySelector<HTMLElement>("[data-wf-carousel-controls]")?.hidden).toBe(true);
+    // The window made wider: it all shows, so there's nothing to scroll.
+    layOut(track, 616, 800);
+    resize();
+    expect(track.tabIndex).toBe(-1);
+    layOut(track, 616, 400);
+    resize();
+    expect(track.tabIndex).toBe(0);
+  });
+
   it("keeps the buttons hidden for one slide: there's nowhere to go", () => {
     const { root, track } = page({}, 1);
 
@@ -675,14 +689,48 @@ describe("the carousel behaviour (2.10)", () => {
     });
   });
 
-  it("names a slide that's a figure, and leaves it its own role (#1667)", () => {
-    const { track } = page({}, 3, false, (strip) => {
-      strip.firstElementChild?.replaceWith(strip.ownerDocument.createElement("figure"));
-    });
-    const [figure, group] = track.children;
-    expect(figure?.hasAttribute("role")).toBe(false);
-    expect(figure?.getAttribute("aria-label")).toBe("1 of 3");
-    expect(group?.getAttribute("role")).toBe("group");
+  it("names a Row's slides, not the figures in them, which their captions name (#1667)", () => {
+    const window = openWindow() as unknown as typeof globalThis;
+    const { emptyImage: _canvasOnly, ...context } = EDITOR_RENDER_CONTEXT;
+    window.document.body.innerHTML = renderNodesToHtml(
+      [
+        {
+          type: "Gallery",
+          props: {
+            id: "gallery",
+            variant: "row",
+            images: [1, 2].map((n) => ({
+              type: "GalleryImage",
+              props: { id: `image-${n}`, image: { mediaId: "photo" }, caption: `Caption ${n}` },
+            })),
+          },
+        },
+      ],
+      siteLibrary,
+      {
+        ...context,
+        image: () => ({
+          sources: [],
+          src: "photo.jpg",
+          fallback: { type: "image/jpeg", srcset: "photo.jpg 640w" },
+          alt: "",
+          width: 640,
+          height: 480,
+        }),
+      },
+    );
+    runBehaviour("carousel", window, {});
+
+    const slides = [...window.document.querySelectorAll("[data-wf-carousel-track] > *")];
+    expect(slides.map((each) => each.getAttribute("aria-label"))).toEqual(["1 of 2", "2 of 2"]);
+    const figures = slides.map((each) => each.querySelector(":scope > figure"));
+    expect(figures.map((each) => each?.querySelector("figcaption")?.textContent)).toEqual([
+      "Caption 1",
+      "Caption 2",
+    ]);
+    for (const figure of figures) {
+      expect(figure?.getAttributeNames()).toEqual(["class"]);
+    }
   });
 
   describe("dots (#1543)", () => {

@@ -81,18 +81,25 @@
         .replace("{total}", String(total));
     };
     slides.forEach((slide, index) => {
-      // A figure, as a Gallery's image is, keeps its own role: with a caption it may take no other.
-      if (slide.localName !== "figure") slide.setAttribute("role", "group");
+      slide.setAttribute("role", "group");
       slide.setAttribute("aria-roledescription", root.dataset.slideLabel ?? "slide");
       slide.setAttribute("aria-label", position(index));
     });
-    if (total < 2) {
-      // Nothing to scroll, so no stop for Tab.
-      track.tabIndex = -1;
-      continue;
-    }
     /** How far the strip can scroll. */
     const furthest = () => track.scrollWidth - track.clientWidth;
+    if (total < 2) {
+      // Nowhere for the buttons to go. One slide wider than the strip still scrolls, so the strip is
+      // a stop for Tab then, and only then.
+      const updateStop = () => {
+        track.tabIndex = !fades && furthest() > 1 ? 0 : -1;
+      };
+      updateStop();
+      if (typeof ResizeObserver === "function") {
+        const observer = new ResizeObserver(updateStop);
+        for (const each of [track, ...slides]) observer.observe(each);
+      }
+      continue;
+    }
     /**
      * The last slide a move can go to: where the last page is full (several logos at once), and
      * never the first of a strip that scrolls at all, or its end couldn't be reached. The first of

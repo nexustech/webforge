@@ -51,6 +51,31 @@ export function insideOf(scroller: HTMLElement): Box {
   };
 }
 
+/** As far as anything reaches: the room of an element no box scrolls around. */
+const EVERYWHERE: Box = {
+  left: Number.NEGATIVE_INFINITY,
+  top: Number.NEGATIVE_INFINITY,
+  right: Number.POSITIVE_INFINITY,
+  bottom: Number.POSITIVE_INFINITY,
+};
+
+/** Where the boxes scrolling around `element` show what's in them all, or none. */
+export function shownRoom(element: Element): Box | undefined {
+  let room: Box | undefined = EVERYWHERE;
+  for (const scroller of scrollersAround(element)) {
+    if (room !== undefined) room = clipped(room, insideOf(scroller));
+  }
+  return room;
+}
+
+/**
+ * Where something `width` px wide that starts at `left` in the view starts instead, to end inside
+ * the page's right edge (#1667): past it, it would give the page a sideways scroll.
+ */
+export function startInPage(document: Document, left: number, width: number): number {
+  return Math.max(0, Math.min(left, document.documentElement.clientWidth - width));
+}
+
 /**
  * The part of `element`'s box that the boxes scrolling around it show, or null when they show none
  * of it (#1667). The element's outline is drawn over this part: over the whole
@@ -58,11 +83,11 @@ export function insideOf(scroller: HTMLElement): Box {
  * the page's edge gives the page a sideways scroll bar.
  */
 export function shownBox(element: Element): DOMRect | null {
-  let shown: Box = element.getBoundingClientRect();
-  for (const scroller of scrollersAround(element)) {
-    const part = clipped(shown, insideOf(scroller));
-    if (part === undefined) return null;
-    shown = part;
-  }
+  const box = element.getBoundingClientRect();
+  const room = shownRoom(element);
+  // As it is, though it has no size.
+  if (room === EVERYWHERE) return box;
+  const shown = room === undefined ? undefined : clipped(box, room);
+  if (shown === undefined) return null;
   return new DOMRect(shown.left, shown.top, shown.right - shown.left, shown.bottom - shown.top);
 }

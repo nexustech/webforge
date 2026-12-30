@@ -1,7 +1,7 @@
 import { canvasScroller, visibleSideways } from "./canvas-scroll.js";
 import { oncePerTurn } from "./once-per-turn.js";
-import { ACTIONS, COMPONENT } from "./puck-dom.js";
-import { type Box, clipped } from "./shown-box.js";
+import { ACTIONS, COMPONENT, OUT_OF_VIEW_ATTRIBUTE } from "./puck-dom.js";
+import { type Box, clipped, startInPage } from "./shown-box.js";
 
 /** What {@link placeBar} places the selected element's bar by, all in the canvas's own pixels. */
 export type BarPlacement = {
@@ -36,8 +36,8 @@ function covered(bar: Box, boxes: readonly Box[]): number {
 /**
  * Where the selected element's bar goes, its top-left corner in the view (#1177, the UX/UI
  * review's F5): off the element's own text where it can be, and inside the view. `null` for an
- * element wholly out of the view: its bar stays with it, where Puck puts it, rather than docking
- * over a section someone can see and acting on one they can't.
+ * element wholly out of the view: its bar isn't shown, rather than docking over a section
+ * someone can see and acting on one they can't.
  *
  * - **Above the element** when there's room, as it has always been, **otherwise below it**. Both
  *   start at the element's left edge.
@@ -174,6 +174,54 @@ export function onFrameScrolled(
   return () => outer.document.removeEventListener("scroll", scrolled, { capture: true });
 }
 
+/** What `bar`, `width` px wide in the view, is scaled by to stay the same size on screen. */
+function scaleOf(bar: HTMLElement, width: number, view: Window): number {
+  // From its laid-out width, unrounded: `offsetWidth`'s whole pixel would put a bar moved 1000 px
+  // 5 px off (#1849).
+  const laidOut = Number.parseFloat(view.getComputedStyle(bar).width);
+  return width / (Number.isFinite(laidOut) && laidOut > 0 ? laidOut : bar.offsetWidth);
+}
+
+/**
+ * Keeps a hovered element's name `chip` at the left of its element (`overlay`), or as far left of
+ * that as ends it inside the page's right edge (#1667): the part of a picture at the edge of a
+ * Gallery's Row can be narrower than its name. Puck keeps it above the element. Until it's placed
+ * it reaches back from there (see the chrome's styles). Returns what stops it.
+ */
+export function keepChipInPage(chip: HTMLElement, overlay: Element): () => void {
+  const doc = chip.ownerDocument;
+  const view = doc.defaultView;
+  if (view === null) return () => undefined;
+  chip.style.width = "max-content";
+  /** How far it's moved, in its own pixels. */
+  let shift = 0;
+  const place = () => {
+    const now = chip.getBoundingClientRect();
+    if (now.width === 0 || chip.offsetWidth === 0) return;
+    const scale = scaleOf(chip, now.width, view);
+    const start = startInPage(doc, overlay.getBoundingClientRect().left, now.width);
+    const next = shift + (start - now.left) / scale;
+    if (Math.abs(next - shift) <= 0.5) return;
+    shift = next;
+    chip.style.transform = `translate(${shift}px, 0px)`;
+  };
+  place();
+  // Puck moves the overlay by its style; the name's size changes with *Show spacing on hover*.
+  const moved = new view.MutationObserver(place);
+  moved.observe(overlay, { attributes: true, attributeFilter: ["style"] });
+  const resized =
+    typeof view.ResizeObserver === "function" ? new view.ResizeObserver(place) : undefined;
+  resized?.observe(chip);
+  view.addEventListener("resize", place);
+  return () => {
+    moved.disconnect();
+    resized?.disconnect();
+    view.removeEventListener("resize", place);
+    chip.style.transform = "";
+    chip.style.width = "";
+  };
+}
+
 /**
  * Places the selected element's `bar` with {@link placeBar} and keeps it there: as the canvas
  * scrolls or changes size, as Puck measures the element again (its `overlay`'s style) or moves its
@@ -240,11 +288,8 @@ export function followPlacement(
     const root = doc.documentElement;
     let now = bar.getBoundingClientRect();
     if (now.width === 0 || bar.offsetWidth === 0 || bar.offsetHeight === 0) return;
-    // The bar is scaled to stay the same size on screen: `scale` turns its pixels into the frame's.
-    // From its laid-out width, unrounded: `offsetWidth`'s whole pixel would put a bar moved 1000 px
-    // 5 px off (#1849).
-    const laidOut = Number.parseFloat(view.getComputedStyle(bar).width);
-    const scale = now.width / (Number.isFinite(laidOut) && laidOut > 0 ? laidOut : bar.offsetWidth);
+    // Turns the bar's pixels into the frame's.
+    const scale = scaleOf(bar, now.width, view);
     // The part of the page the canvas shows across: all of it, unless a zoom shows the page wider
     // than the canvas (#1850).
     const page = root.clientWidth;
@@ -287,6 +332,9 @@ export function followPlacement(
         return inView(parent);
       },
     });
+    // Its place is beside its element, which may be over what's in view: not shown, but there, so
+    // the keyboard's focus stays on it (#1667).
+    bar.toggleAttribute(OUT_OF_VIEW_ATTRIBUTE, target === null);
     const next =
       target === null
         ? { x: 0, y: 0 }
@@ -363,6 +411,7 @@ export function followPlacement(
     doc.removeEventListener("scroll", innerScrolled, { capture: true });
     stopOuterScroll();
     for (const observer of observers) observer.disconnect();
+    bar.removeAttribute(OUT_OF_VIEW_ATTRIBUTE);
     bar.style.transform = "";
     bar.style.width = "";
     bar.style.maxWidth = "";

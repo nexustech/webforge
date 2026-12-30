@@ -223,6 +223,9 @@ export const SELECTED_COMPONENT = '[class*="_DraggableComponent--isSelected_"]';
  */
 export const ACTION_BAR = '[class*="_ActionBar_"]';
 
+/** Marks the selected element's bar while nothing of its element is in view (#1667). */
+export const OUT_OF_VIEW_ATTRIBUTE = "data-wf-out-of-view";
+
 /**
  * The mark on the canvas's timeline each time the spacing grips are held, having moved too often
  * for the bar in a second: a loop, whatever its cause (#1957). E2E looks for it.

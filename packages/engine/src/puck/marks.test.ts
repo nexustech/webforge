@@ -63,6 +63,28 @@ describe("the canvas's marks (SP-8, SP-10)", () => {
     expect(marks("drop")).toHaveLength(0);
   });
 
+  it("moves the chip with its element as a box round it scrolls, until it's taken away (#1667)", () => {
+    const row = document.createElement("div");
+    const at = { x: 300, y: 100, width: 200, height: 50 };
+    const picture = element("a", at);
+    const drawn = picture.firstElementChild;
+    if (drawn === null) throw new Error("nothing drawn");
+    row.append(picture);
+    document.body.append(row);
+    const scrolledTo = (x: number) => {
+      drawn.getBoundingClientRect = () => new DOMRect(x, 100, 200, 50);
+      row.dispatchEvent(new Event("scroll"));
+    };
+
+    showOutlineChip(document, "a", "Image", one);
+    scrolledTo(120);
+    expect(marks("outline").map((chip) => chip.style.left)).toEqual(["120px"]);
+
+    showOutlineChip(document, null, undefined, one);
+    scrolledTo(60);
+    expect(marks("outline")).toHaveLength(0);
+  });
+
   it("names an outlined element in a chip above it, one at a time, and none for null", () => {
     document.body.append(
       element("a", { x: 10, y: 100, width: 200, height: 50 }),

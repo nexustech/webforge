@@ -1683,8 +1683,11 @@ describe("renderNodesToHtml", () => {
         const html = row(5, { gap: "medium", shape: "portrait", across: "5" });
         expect(html).toContain('data-wf-carousel-step="item"');
         expect(html).toMatch(
-          /<div [^>]*class="[^"]*wf-picture-strip \[--wf-across:2\] md:\[--wf-across:3\] lg:\[--wf-across:5\] \[--wf-gap:8\] gap-8 \[&amp;_img\]:aspect-3\/4[^"]*"[^>]*><figure class="site-gallery-image/,
+          /<div [^>]*class="[^"]*wf-picture-strip \[--wf-across:2\] md:\[--wf-across:3\] lg:\[--wf-across:5\] \[--wf-gap:8\] gap-8 \[&amp;_img\]:aspect-3\/4[^"]*"[^>]*><div class="site-gallery-slide"><figure class="site-gallery-image/,
         );
+        // The script names the slide, not the figure, whose caption is its name (#1156).
+        expect(html.match(/<div class="site-gallery-slide"><figure /g)).toHaveLength(5);
+        expect(row(5, { variant: "grid" })).not.toContain("site-gallery-slide");
         expect(html).toContain('aria-label="Our work"');
         // Without a title it's still named.
         expect(row(5, { title: "" })).toContain('aria-label="Gallery"');
