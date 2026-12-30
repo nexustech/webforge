@@ -69,7 +69,7 @@ export type Editing = {
 type Tests = Readonly<Record<string, ConnectionResult | "testing">>;
 
 /** Why a save was refused, for its form to say. */
-export type Refused = {
+type Refused = {
   readonly message: string;
   /** A Netlify site may have been made all the same: its form reads the sites again (#3138). */
   readonly readSites?: true;
