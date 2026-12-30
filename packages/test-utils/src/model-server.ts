@@ -26,7 +26,7 @@ export type ModelAnswer = {
  * An answer made from the message asked: of as many texts as it wants, say, or one that waits, for a
  * test to see what shows meanwhile.
  */
-export type AnswerTo = (body: unknown) => ModelAnswer | Promise<ModelAnswer>;
+type AnswerTo = (body: unknown) => ModelAnswer | Promise<ModelAnswer>;
 
 /**
  * An answer through the Responses API: its thoughts, words and calls in the order the model gave

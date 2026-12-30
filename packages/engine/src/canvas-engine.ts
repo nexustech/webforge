@@ -34,7 +34,7 @@ export type RichTextAt = { readonly nodeId: string; readonly field: string };
  * What the app hears of an answer it gave for selected text (#3104): one of the two is called, once,
  * before anything in the text changes.
  */
-export type AnswerOutcome = {
+type AnswerOutcome = {
   /** The answer is sure to go in. The app prepares its undo step here. */
   readonly applying?: () => void;
   /** It isn't going in: the text changed after it was asked for, or its editor has gone. */
