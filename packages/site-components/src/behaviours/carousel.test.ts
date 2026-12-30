@@ -54,6 +54,7 @@ function page(
   track.scrollTo = scrolled as typeof track.scrollTo;
   before(track);
   let resized = () => {};
+  const watched: Element[] = [];
   runBehaviour("carousel", window, {
     setInterval,
     clearInterval,
@@ -61,7 +62,9 @@ function page(
       constructor(callback: () => void) {
         resized = callback;
       }
-      observe() {}
+      observe(element: Element) {
+        watched.push(element);
+      }
     },
   });
   const root = document.querySelector<HTMLElement>("[data-wf-carousel]");
@@ -72,7 +75,8 @@ function page(
     return found;
   };
   const status = () => root.querySelector("[data-wf-carousel-status]");
-  return { document, window, root, track, button, status, scrolled, resize: () => resized() };
+  const resize = () => resized();
+  return { document, window, root, track, button, status, scrolled, watched, resize };
 }
 
 /**
@@ -614,6 +618,11 @@ describe("the carousel behaviour (2.10)", () => {
       layOut(track, 220, 384);
       resize();
       expect(root.dataset.current).toBeUndefined();
+    });
+
+    it("watches each slide's size, as a picture that arrives widens its slide, not the strip", () => {
+      const { track, watched } = logos();
+      expect(watched).toEqual([track, ...track.children]);
     });
 
     it("moves the focus to the strip when the button it's on goes", () => {

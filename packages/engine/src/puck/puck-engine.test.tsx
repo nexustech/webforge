@@ -36,6 +36,8 @@ vi.mock("./page-actions.js", async (importOriginal) => {
 
 /** The elements the canvas was asked to bring into view. */
 const reveals = vi.hoisted(() => vi.fn());
+/** Those it was asked to show in the boxes scrolling around them, once moved. */
+const movedReveals = vi.hoisted(() => vi.fn());
 vi.mock("./canvas-scroll.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./canvas-scroll.js")>();
   return {
@@ -47,6 +49,10 @@ vi.mock("./canvas-scroll.js", async (importOriginal) => {
         reveal: (...at: Parameters<typeof scroll.reveal>) => {
           reveals(...at);
           scroll.reveal(...at);
+        },
+        revealMoved: (id: string) => {
+          movedReveals(id);
+          scroll.revealMoved(id);
         },
       };
     },
@@ -352,6 +358,24 @@ describe("createPuckEngine", () => {
     // Puck selects by position; the engine re-selects "b" at its new position silently.
     expect(selections).not.toHaveBeenCalled();
     expect(element.querySelector("[data-puck-component='b']")).not.toBeNull();
+  });
+
+  it("shows the selected element in the box around it once it has moved, not once it's edited (#1667)", async () => {
+    await act(async () => engine.select("b"));
+    await settle();
+    movedReveals.mockClear();
+    const [first, second] = page.content;
+    if (first === undefined || second === undefined) throw new Error("No content");
+    const edited = { ...second, props: { ...second.props, text: "Edited" } };
+
+    await act(async () => engine.applyChange({ page: { ...page, content: [first, edited] } }));
+    await settle();
+    expect(headings()).toEqual(["First", "Edited"]);
+    expect(movedReveals).not.toHaveBeenCalled();
+
+    await act(async () => engine.applyChange({ page: { ...page, content: [edited, first] } }));
+    await settle();
+    expect(movedReveals.mock.calls).toEqual([["b"]]);
   });
 
   it("draws with another list of components, keeping the page and the selection (#2158)", async () => {
