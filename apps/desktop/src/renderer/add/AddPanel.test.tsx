@@ -721,12 +721,18 @@ describe("the site's own in the Add panel (C7, #2165)", () => {
       const Add = usePanels()[0]?.component;
       return Add === undefined ? null : <Add />;
     }
-    render(
-      <PanelRegistryProvider registry={panels}>
-        <Shown />
-      </PanelRegistryProvider>,
-    );
-    return { session, addPanel, ...options };
+    const show = () =>
+      render(
+        <PanelRegistryProvider registry={panels}>
+          <Shown />
+        </PanelRegistryProvider>,
+      );
+    show();
+    const remount = () => {
+      cleanup();
+      show();
+    };
+    return { session, addPanel, remount, ...options };
   }
   const madeForSite = () => within(screen.getByRole("list", { name: "Made for your site" }));
 
@@ -775,7 +781,7 @@ describe("the site's own in the Add panel (C7, #2165)", () => {
   });
 
   it("shows a new one's row, on its tab, out of a search and a closed group", async () => {
-    const { addPanel } = setUp();
+    const { addPanel, remount } = setUp();
     await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
     await userEvent.click(screen.getByText("Made for your site"));
     await userEvent.click(screen.getByRole("tab", { name: "Sections" }));
@@ -786,6 +792,11 @@ describe("the site's own in the Add panel (C7, #2165)", () => {
     const row = scrolled.mock.contexts[0] as Element;
     expect(row.textContent).toContain("Badge");
     expect(row.closest("details")?.open).toBe(true);
+    // Once: opened again later, the panel stays where it is.
+    scrolled.mockClear();
+    remount();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(scrolled).not.toHaveBeenCalled();
     scrolled.mockRestore();
   });
 });

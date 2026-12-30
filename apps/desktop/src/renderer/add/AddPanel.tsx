@@ -86,6 +86,8 @@ export type AddPanelProps = {
   readonly notKept?: ReadonlySet<ComponentId> | undefined;
   /** The item to bring into view, whatever search or closed group hides it: a new object each time. */
   readonly reveal?: { readonly type: string } | null;
+  /** It has been, so the panel opened again later doesn't go back to it. */
+  readonly onRevealed?: () => void;
   /** Add to Favourites and Remove from Favourites on each item (1.34); no menu when left out. */
   readonly favourites?: AddFavourites | undefined;
   /** A larger preview of an item, shown on hover or focus (UX-10); none when it gives none. */
@@ -340,6 +342,7 @@ export function AddPanel({
   ownActions,
   notKept,
   reveal = null,
+  onRevealed,
   favourites,
   preview,
 }: AddPanelProps) {
@@ -363,11 +366,12 @@ export function AddPanel({
     setQuery("");
     setClosed(new Set());
     // Drawn by then, on its tab, with its group open.
-    const frame = requestAnimationFrame(() =>
-      revealed.current?.scrollIntoView({ block: "nearest" }),
-    );
+    const frame = requestAnimationFrame(() => {
+      revealed.current?.scrollIntoView({ block: "nearest" });
+      onRevealed?.();
+    });
     return () => cancelAnimationFrame(frame);
-  }, [reveal]);
+  }, [reveal, onRevealed]);
 
   const list = (items: readonly AddItem[], kind: "section" | "element", hint: string) => {
     const groups = groupItems(items, query);

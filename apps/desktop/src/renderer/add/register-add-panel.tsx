@@ -160,6 +160,7 @@ export function registerAddPanel(
     state = { ...state, ...next };
     listeners.emit();
   };
+  const onRevealed = () => setState({ reveal: null });
   // The + button's place belongs to the page it was clicked on.
   let pageId = ui.getState().pageId;
   const stopPageWatch = ui.subscribe((current) => {
@@ -362,6 +363,7 @@ export function registerAddPanel(
         ownActions={ownActions}
         notKept={shown.notKept}
         reveal={shown.reveal}
+        onRevealed={onRevealed}
         favourites={{ has: (type) => favourites.has(type), toggle: toggleFavourite }}
         preview={preview}
       />
