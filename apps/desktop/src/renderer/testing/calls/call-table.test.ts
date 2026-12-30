@@ -63,19 +63,27 @@ describe(`every call says when it goes wrong: ${covered.length} of the ${waitedF
   });
 });
 
+/** `text` without its comments, which name calls they don't make. */
+const withoutComments = (text: string) =>
+  text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+
 /**
- * The files of `sources` that may make `domain`'s call `method`: they name both, a call taken out of
- * its API (`const { list } = api.fonts`) included. It can't see a file that is handed the API and
- * never names its domain.
+ * The files of `sources` that may make `domain`'s call `method`: their code names both, the domain as
+ * an API (`api.fonts`, `FontsApi`, `{ fonts } = api`), as a site has `components` and `fonts` of its
+ * own. A call taken out of its API (`const { list } = api.fonts`) is seen. A file that is handed the
+ * API and never names its domain isn't.
  */
-const mayCall = (sources: readonly SourceFile[], domain: string, method: string): string[] =>
-  sources
-    .filter(
-      ({ text }) =>
-        new RegExp(`\\b${method}\\b`).test(text) &&
-        new RegExp(`\\b${domain}(Api)?\\b`, "i").test(text),
-    )
+const mayCall = (sources: readonly SourceFile[], domain: string, method: string): string[] => {
+  const named = new RegExp(`\\b${method}\\b`);
+  const typeName = `${domain.charAt(0).toUpperCase()}${domain.slice(1)}Api`;
+  const asApi = new RegExp(
+    `\\b(api|webforge)\\??\\.${domain}\\b|\\b(${domain}Api|${typeName})\\b|\\{[^{}]*\\b${domain}\\b[^{}]*\\} = [\\w.]*\\b(api|webforge)\\b`,
+  );
+  return sources
+    .map(({ path, text }) => ({ path, code: withoutComments(text) }))
+    .filter(({ code }) => named.test(code) && asApi.test(code))
     .map(({ path }) => path);
+};
 
 describe("a row that says a call needn't be covered (#3100)", () => {
   it("is wrong about one that isn't used once the editor names it", () => {
@@ -97,7 +105,11 @@ describe("a row that says a call needn't be covered (#3100)", () => {
     expect(seen("const { list } = api.fonts; await list();")).toBe(true);
     expect(seen('type Props = { api: Pick<FontsApi, "list"> };')).toBe(true);
     expect(seen("useLoaded(key, api.fonts.list, options)")).toBe(true);
+    expect(seen("const { fonts } = window.webforge; fonts.list();")).toBe(true);
     expect(seen("await api.themes.list()")).toBe(false);
+    // A site's own fonts, and a comment.
+    expect(seen("document.fonts.map(list)")).toBe(false);
+    expect(seen("// As api.fonts.list gives them.\nconst fonts = [];")).toBe(false);
     // The limit: handed the API, and naming its domain nowhere.
     expect(seen("({ api }) => api.list()")).toBe(false);
   });
