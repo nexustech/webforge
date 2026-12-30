@@ -1,4 +1,4 @@
-import { RING_INSIDE_CLASS } from "@webforge/model";
+import { CUSTOM_CODE_CLASS, OWN_DRAWING_CLASS, RING_INSIDE_CLASS } from "@webforge/model";
 import { expect, userEvent } from "storybook/test";
 
 /** What a keyboard user can reach with Tab: links, form controls, a `<details>`' summary. */
@@ -70,11 +70,14 @@ function ringedBy(control: HTMLElement): Element {
 
 /**
  * What's wrong with the line round `control`, which has the focus (#3087): it's the browser's own two
- * colours, which are seen on anything, or, round words alone, in the words' colour.
+ * colours, which are seen on anything, or, round words alone, in the words' colour. Words in what the
+ * site's own code wrote have the browser's ring.
  */
 function ringFault(control: HTMLElement): string | undefined {
   const by = ringedBy(control);
   const line = getComputedStyle(by);
+  const own = `:is(.${OWN_DRAWING_CLASS}, .${CUSTOM_CODE_CLASS}) *`;
+  if (line.outlineStyle === "auto" && control.matches(own)) return undefined;
   if (line.outlineStyle !== "solid" || line.outlineWidth !== "2px") {
     return `its line is ${line.outlineWidth} ${line.outlineStyle}`;
   }

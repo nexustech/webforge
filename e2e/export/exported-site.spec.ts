@@ -727,7 +727,7 @@ test.describe("exported site from disk", () => {
       const after = await ring();
       expect(after.style).not.toEqual(before.style);
       expect(after.style).toMatchObject({ "outline-style": "solid", "outline-width": "2px" });
-      expect(after.transitions.filter((name) => /outline/.test(name))).toEqual([]);
+      expect(after.transitions.filter((name) => /outline|box-shadow/.test(name))).toEqual([]);
     });
 
     test("neither moves nor transitions for a visitor who prefers reduced motion", async ({

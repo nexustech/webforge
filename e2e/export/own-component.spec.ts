@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { boxOf } from "./exported-site.js";
 import { OWN_COMPONENT_SITE } from "./sites/own-component.js";
+import { RINGS_SITE } from "./sites/rings.js";
 import { expect, openSite, test } from "./test.js";
 
 // What components of the site's own drew, on an exported page opened from disk with the network
@@ -190,6 +191,21 @@ test.describe("a picture that opens larger (#2164)", () => {
       expect(after.width).toBeCloseTo(before.width, 0);
       expect(after.height).toBeCloseTo(before.height, 0);
     }
+  });
+
+  test("stays the size it is with the keyboard on it, as wide as its file (#3087)", async ({
+    page,
+  }) => {
+    await openSite(page, RINGS_SITE, "index.html");
+    const link = linkOf(page, "As wide as it is");
+    const picture = link.getByRole("img");
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await boxOf(picture)).width).toBeGreaterThan(100);
+    const { width, height } = await boxOf(picture);
+    await page.keyboard.press("Tab");
+    await link.focus();
+    await expect(picture).toHaveCSS("outline-style", "solid");
+    expect(await boxOf(picture)).toMatchObject({ width, height });
   });
 
   test("rings the whole of a picture that a link in a line is round (#3087)", async ({ page }) => {

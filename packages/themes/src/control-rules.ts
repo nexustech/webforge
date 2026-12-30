@@ -1,4 +1,5 @@
 import {
+  CUSTOM_CODE_CLASS,
   OWN_DRAWING_CLASS,
   RING_CLASS,
   RING_INSIDE_CLASS,
@@ -28,6 +29,22 @@ const RING = [
   "    box-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;",
 ] as const;
 
+/**
+ * What a button's own fade and a hover's effects change (`motion.ts`), but for the shadow, whose place
+ * `opacity` has: each takes the time in its place in the list, and a lift's comes after the fade's five.
+ */
+const AT_FOCUS = [
+  "color",
+  "background-color",
+  "border-color",
+  "opacity",
+  "transform",
+  "translate",
+  "scale",
+  "rotate",
+  "filter",
+] as const;
+
 /** A card or a logo that a component of the site's own makes a link of. */
 const OWN_PICTURE_LINK = `.${OWN_DRAWING_CLASS} a:not(.${RING_INSIDE_CLASS}):has(img, svg):focus-visible`;
 
@@ -53,18 +70,28 @@ const RINGED = [
  *   read, so can it, and a whole ring would cover the words beside it. As a base rule, so it's in place
  *   of the browser's own ring, which WebKit draws in one blue whatever is behind it. daisyUI takes it
  *   from a menu's links, so they have it again, inside them. Not a text being edited on the canvas.
+ * - Nor what a component of the site's own or Custom Code wrote: a link there can be filled, with words
+ *   that are read on its fill and lost on the page, where the line is. They keep the browser's ring.
+ * - A shadow that's part of a Shadow someone chose would fade in with a button's colours: it's left
+ *   out of what changes slowly while the keyboard is there.
+ * - A linked picture is lifted over those that touch it, which would cover its ring. As a base rule, so
+ *   one placed by its own classes stays there.
  */
 export const RING_RULES: readonly string[] = [
   "@layer base {",
-  "  :focus-visible:not([contenteditable]) {",
+  `  :focus-visible:not([contenteditable], .${OWN_DRAWING_CLASS} *, .${CUSTOM_CODE_CLASS} *) {`,
   "    outline: 2px solid currentColor;",
   "    outline-offset: 2px;",
   "  }",
   `  .${RING_INSIDE_CLASS}:focus-visible img { aspect-ratio: var(--wf-ratio); }`,
+  `  a.${RING_CLASS}:focus-visible { position: relative; }`,
   "}",
   "@layer utilities {",
   `  :is(${RINGED.join(", ")}) {`,
   ...RING,
+  "  }",
+  `  :is(.${RING_CLASS}, .btn, .checkbox, .${OWN_DRAWING_CLASS} a:has(img, svg)):focus-visible {`,
+  `    transition-property: ${AT_FOCUS.join(", ")};`,
   "  }",
   `  .${RING_INSIDE_CLASS} { outline: none; }`,
   `  .${RING_INSIDE_CLASS}:focus-visible img {`,

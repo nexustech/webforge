@@ -20,7 +20,7 @@ import {
 import { THEME_PRESETS } from "./presets.js";
 
 // That the parts of a control can be told from what's behind them (WCAG 1.4.11), as sums. What a
-// browser draws is e2e/export/box-text.spec.ts's.
+// browser draws is e2e/export/focus-ring.spec.ts's.
 
 /** `CanvasText` and `Canvas` in Chromium, WebKit and Firefox, in a light palette and a dark one. */
 const CANVAS: readonly (readonly [text: string, canvas: string])[] = [
@@ -47,9 +47,9 @@ describe("the focus ring (#3087)", () => {
     }
   });
 
-  it("isn't drawn round a text being edited on the canvas, which has the same stylesheet", () => {
+  it("isn't in the words' colour round a text being edited, nor in what the site's own code wrote", () => {
     expect(RING_RULES.filter((line) => line.startsWith("  :focus-visible"))).toEqual([
-      "  :focus-visible:not([contenteditable]) {",
+      "  :focus-visible:not([contenteditable], .wf-own *, .site-custom-code *) {",
     ]);
   });
 });

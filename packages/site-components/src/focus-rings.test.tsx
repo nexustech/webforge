@@ -10,7 +10,7 @@ import type { SiteNodes } from "./stories/site-nodes.js";
 // What the keyboard is on is seen whatever is behind it (#3087): by the theme's ring, or, for a link
 // of words alone, by a line in their colour. Here, that nothing in any story is left with neither;
 // each story's keyboard check reads the line as it's drawn, and seen-parts.test.ts and
-// e2e/export/box-text.spec.ts hold that it can be seen.
+// e2e/export/focus-ring.spec.ts hold that it can be seen.
 
 type Story = StoryObj<Meta<typeof SiteNodes>>;
 

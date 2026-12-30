@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n/components";
+import { CUSTOM_CODE_CLASS } from "@webforge/model";
 import type { ComponentDef } from "../component-def.js";
 import { sanitizeCustomCode } from "../custom-code.js";
 import { defineComponent } from "../define.js";
@@ -44,7 +45,7 @@ const customCode = defineComponent({
   defaults: { code: "" },
   render: ({ values, context }) => {
     const code = values.code;
-    const className = `site-custom-code${marginClasses(values.margin)}`;
+    const className = `${CUSTOM_CODE_CLASS}${marginClasses(values.margin)}`;
     if (context.rawCustomCode === true) {
       if (code.trim() === "") return null;
       // biome-ignore lint/security/noDangerouslySetInnerHtml: the person's own code, for the export.

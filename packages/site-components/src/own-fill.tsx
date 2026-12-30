@@ -119,6 +119,9 @@ const DISABLED_BUTTON = "btn-disabled";
 const FADED_BUTTON = "opacity-50";
 const BUTTON_HINT = "mt-2 block text-sm";
 
+/** A class that leaves a picture the width of its file or of its `sizes`, on any device. */
+const OWN_WIDTH = /^(?:.+:)?!?(?:(?:w|size)-(?:auto|fit|min|max)|\[width:.+\])!?$/;
+
 /** The classes that make a link look like one, or answer the pointer: `link`, `hover:underline`. */
 const LINK_LOOK = /^(?:link(?:-.*)?|underline|cursor-pointer|(?:.*:)?(?:group-)?hover:.*)$/;
 
@@ -320,13 +323,17 @@ export function fillHoles(
     // `<picture>`'s place in what's round it, whose classes may style what's straight in it. Its ring
     // is inside the picture's edge: a component can place the picture apart from its link
     // (`absolute`), or in a box that cuts off what's outside.
+    // But outside one as wide as its file, which a line inside would make wider.
+    const names = classesOf(className);
+    const inside = !names.some((each) => OWN_WIDTH.test(each));
+    const linkNames = [...(inside ? [RING_INSIDE_CLASS] : []), ...hiddenAsIn(names)].join(" ");
     return renderToStaticMarkup(
       <EnlargeLink
         href={picture.image.src}
         name={picture.alt.trim()}
         siteText={context.siteText}
-        className={[RING_INSIDE_CLASS, ...hiddenAsIn(classesOf(className))].join(" ")}
-        ratio={picture.image}
+        {...(linkNames === "" ? {} : { className: linkNames })}
+        {...(inside ? { ratio: picture.image } : {})}
         alone
       >
         {drawn}

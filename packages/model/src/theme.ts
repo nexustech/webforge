@@ -200,6 +200,9 @@ export const HIDDEN_ATTRIBUTE = "data-webforge-hidden";
  */
 export const OWN_DRAWING_CLASS = "wf-own";
 
+/** The class of the element that holds a Custom Code's own HTML. */
+export const CUSTOM_CODE_CLASS = "site-custom-code";
+
 /**
  * The theme colours cards take in turn (#1641): the first card Brand, the next Accent, the one
  * after Second accent, then Brand again, each with the text colour the theme pairs with it. The one

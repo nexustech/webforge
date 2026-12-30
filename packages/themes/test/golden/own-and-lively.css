@@ -529,11 +529,12 @@
   }
 }
 @layer base {
-  :focus-visible:not([contenteditable]) {
+  :focus-visible:not([contenteditable], .wf-own *, .site-custom-code *) {
     outline: 2px solid currentColor;
     outline-offset: 2px;
   }
   .wf-ring-inside:focus-visible img { aspect-ratio: var(--wf-ratio); }
+  a.wf-ring:focus-visible { position: relative; }
 }
 @layer utilities {
   :is(.wf-ring:focus-visible, .btn:focus-visible, .checkbox:focus-visible, .collapse:has(> summary:focus-visible), :is(.input, .textarea, .select):focus, .wf-own a:not(.wf-ring-inside):has(img, svg):focus-visible, .wf-own a:not(.wf-ring-inside):has(img, svg):focus-visible > img:only-child, .wf-own a:not(.wf-ring-inside):has(img, svg):focus-visible > picture:only-child > img) {
@@ -541,6 +542,9 @@
     outline-offset: 2px;
     --tw-ring-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;
     box-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;
+  }
+  :is(.wf-ring, .btn, .checkbox, .wf-own a:has(img, svg)):focus-visible {
+    transition-property: color, background-color, border-color, opacity, transform, translate, scale, rotate, filter;
   }
   .wf-ring-inside { outline: none; }
   .wf-ring-inside:focus-visible img {

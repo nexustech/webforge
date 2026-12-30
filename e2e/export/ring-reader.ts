@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
-import { RING_INSIDE_CLASS } from "@webforge/model";
+import { CUSTOM_CODE_CLASS, OWN_DRAWING_CLASS, RING_INSIDE_CLASS } from "@webforge/model";
+import { AA_LARGE, srgbContrast } from "@webforge/themes";
 import { colourReader } from "../drawn-colour.js";
 
 // Puts the focus on every control of an exported page and reads what shows it (#3087), as the browser
@@ -8,6 +9,9 @@ import { colourReader } from "../drawn-colour.js";
 /** What a visitor's keyboard can reach. */
 const CONTROLS =
   "a[href], button:not(:disabled), input:not([type=hidden], :disabled), select, textarea, summary, [tabindex='0']";
+
+/** What holds what a component of the site's own, or Custom Code, wrote. */
+const OWN_CODE = `.${OWN_DRAWING_CLASS}, .${CUSTOM_CODE_CLASS}`;
 
 /** A kind of control, by the first of these that it is. */
 const KINDS = {
@@ -26,20 +30,55 @@ export type Kind = keyof typeof KINDS | "another";
 export type Rings = {
   readonly failures: readonly string[];
   readonly read: Readonly<Partial<Record<Kind, number>>>;
+  /** How many of the lines in the words' own colour were measured against what's behind them. */
+  readonly measured: number;
+  /** How many have the browser's own ring: words in what the site's own code wrote. */
+  readonly browsers: number;
 };
+
+/** A line in the words' colour, and what's behind it, as the browser draws both. */
+type Line = { readonly what: string; readonly ink: Rgba; readonly behind: Rgba };
+type Rgba = readonly number[];
 
 /**
  * Focuses each control in what matches `within`, as with a keyboard, and reads its line. It's a dark
- * and a light line of the browser's own two colours, or, for words alone, one in their colour.
+ * and a light line of the browser's own two colours, or, for words alone, one in their colour that's
+ * told from what's behind it. Words in what the site's own code wrote may have the browser's ring.
  */
 export async function readRings(page: Page, within = "body"): Promise<Rings> {
   const pixel = await colourReader(page);
   // The keyboard in use, or no focus is shown. Nothing moves on its way there: the tests' own `page`
   // stops that (`test.ts`).
   await page.keyboard.press("Tab");
-  return page.evaluate(
-    ({ pixel, within, controls, insideClass, kinds }) => {
+  const { failures, lines, read, browsers } = await page.evaluate(
+    ({ pixel, within, controls, insideClass, own, kinds }) => {
       const failures = new Set<string>();
+      const inWordsColour: Line[] = [];
+      let browsers = 0;
+      /** What's behind a line round or in `from`; not known over a picture, a gradient or a section. */
+      const behind = (from: Element | null): Rgba | undefined => {
+        const tints: Rgba[] = [];
+        let ground: Rgba = [255, 255, 255, 255];
+        for (let at = from; at !== null; at = at.parentElement) {
+          const { backgroundColor, backgroundImage, position } = getComputedStyle(at);
+          const fill = pixel(backgroundColor);
+          if (backgroundImage !== "none" || at.matches(".isolate")) return undefined;
+          if (fill[3] === 255) {
+            ground = fill;
+            break;
+          }
+          if (position === "absolute" || position === "fixed" || position === "sticky") {
+            return undefined;
+          }
+          if (fill[3] !== 0) tints.unshift(fill);
+        }
+        return tints.reduce<Rgba>((under, tint) => {
+          const part = (tint[3] ?? 0) / 255;
+          return under.map((each, i) =>
+            i === 3 ? 255 : (tint[i] ?? 0) * part + each * (1 - part),
+          );
+        }, ground);
+      };
       const read: Partial<Record<string, number>> = {};
       const same = (one: string, other: string) => String(pixel(one)) === String(pixel(other));
       const seen = (element: Element) =>
@@ -118,12 +157,11 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
           (control.matches(`.${insideClass}`) && control.querySelector("img")) ||
           (control.matches(".collapse > summary") && control.parentElement) ||
           control;
-        const fail = (what: string) => {
-          const section = control.closest("section, header, footer");
-          failures.add(
-            `${kind} <${control.localName} class="${control.className}"> "${control.textContent.trim().slice(0, 30)}" in ${section?.className.split(" ")[0]}: ${what}`,
-          );
-        };
+        const section = control.closest("section, header, footer");
+        const name = `${kind} <${control.localName} class="${control.className}"> "${control.textContent.trim().slice(0, 30)}" in ${section?.className.split(" ")[0]}`;
+        const fail = (what: string) => failures.add(`${name}: ${what}`);
+        const isOwn = control.matches(`:is(${own}) *`);
+        const isWords = control.textContent.trim() !== "" && !control.querySelector("img, svg");
         const before = boxOf(holder);
         const long = document.documentElement.scrollHeight;
         control.focus({ preventScroll: true });
@@ -140,13 +178,17 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
             ([side, at]) => Math.abs(after[side as keyof Box] - at) > 0.5,
           ) || Math.abs(document.documentElement.scrollHeight - long) > 0.5;
         if (moved) fail(`moves: ${JSON.stringify(before)} to ${JSON.stringify(after)}`);
+        if (outlineStyle === "auto" && isOwn && isWords) {
+          browsers += 1;
+          control.blur();
+          continue;
+        }
         if (outlineStyle !== "solid" || outlineWidth !== "2px") {
           fail(`its line is ${outlineWidth} ${outlineStyle}`);
           continue;
         }
         const { dark, light } = linesIn(holder.parentElement ?? document.body);
         let reach = 0;
-        const isWords = control.textContent.trim() !== "" && !control.querySelector("img, svg");
         const hasShadow = boxShadow.includes(" 0px 0px 0px ");
         const inWords = isWords && same(outlineColor, getComputedStyle(control).color);
         if (same(outlineColor, dark) && !(inWords && !hasShadow)) {
@@ -160,7 +202,12 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
           const isBorder = style.borderTopWidth === "6px" && same(style.borderTopColor, light);
           if (reach < 4 && !isBorder) fail(`has no light line beside its dark one: ${boxShadow}`);
         } else if (inWords) {
-          reach = Math.max(0, Number.parseFloat(style.outlineOffset) + 2);
+          const offset = Number.parseFloat(style.outlineOffset);
+          reach = Math.max(0, offset + 2);
+          const ground = behind(offset < 0 ? holder : holder.parentElement);
+          if (ground !== undefined) {
+            inWordsColour.push({ what: name, ink: pixel(outlineColor), behind: ground });
+          }
         } else {
           fail(`its line is ${outlineColor}`);
         }
@@ -188,10 +235,13 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         }
         // A link among the words of a text has them right beside it, whatever is drawn round it; and
         // how far apart things are in a component of the site's own is its author's to say.
-        const isClose = inWords || control.closest(".wf-own") !== null;
+        const isClose = inWords || isOwn;
         const box = boxOf(holder);
         for (const { element, box: other } of isClose ? [] : boxes) {
           if (holder.contains(element) || element.contains(holder) || areOver(box, other)) continue;
+          // In a Gallery with no space, a picture's ring can only be over the ones it touches.
+          const touching = areOver(box, other, -1);
+          if (touching && [holder, element].every((each) => each.querySelector("img"))) continue;
           if (areOver(ring, other)) {
             fail(`covers <${element.localName} class="${element.className}">`);
           }
@@ -206,8 +256,21 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         }
         control.blur();
       }
-      return { failures: [...failures], read };
+      return { failures: [...failures], lines: inWordsColour, read, browsers };
     },
-    { pixel, within, controls: CONTROLS, insideClass: RING_INSIDE_CLASS, kinds: KINDS },
+    {
+      pixel,
+      within,
+      controls: CONTROLS,
+      insideClass: RING_INSIDE_CLASS,
+      own: OWN_CODE,
+      kinds: KINDS,
+    },
   );
+  const srgb = ([r = 0, g = 0, b = 0]: Rgba) => ({ r: r / 255, g: g / 255, b: b / 255 });
+  const lost = lines.flatMap(({ what, ink, behind }) => {
+    const contrast = srgbContrast(srgb(ink), srgb(behind));
+    return contrast >= AA_LARGE ? [] : [`${what}: its line is at ${contrast.toFixed(2)}:1`];
+  });
+  return { failures: [...failures, ...new Set(lost)], read, measured: lines.length, browsers };
 }

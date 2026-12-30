@@ -335,17 +335,18 @@ for (const site of [...MARKS_SITES, ...MARKS_THEMED_SITES]) {
       const header = page.locator("header.site-header");
       const section = await colourOf(header, "var(--color-primary-content)");
       const brand = await colourOf(header, "var(--color-primary)");
-      /** An outlined one's label: a filled one's is its own all along. */
       const drawn = () =>
         button.evaluate((each) => {
           const { backgroundColor, color } = getComputedStyle(each);
-          return backgroundColor === "rgba(0, 0, 0, 0)" ? color : undefined;
+          return { fill: backgroundColor, label: color };
         });
       const atTop = await drawn();
-      if (atTop !== undefined) expect(atTop).toBe(section);
+      const isFilled = atTop.fill !== "rgba(0, 0, 0, 0)";
+      // An outlined one's label is the section's colour; a filled one's is what's read on Brand.
+      expect(atTop).toEqual({ fill: isFilled ? brand : "rgba(0, 0, 0, 0)", label: section });
       await page.mouse.wheel(0, 600);
       await expect(header).toHaveAttribute("data-scrolled", "");
-      if (atTop !== undefined) expect(await drawn()).toBe(brand);
+      expect(await drawn()).toEqual({ fill: atTop.fill, label: isFilled ? section : brand });
     });
   });
 }

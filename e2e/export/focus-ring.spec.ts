@@ -2,11 +2,13 @@ import { basename } from "node:path";
 import type { Page } from "@playwright/test";
 import { AA_LARGE, srgbContrast } from "@webforge/themes";
 import { colourReader } from "../drawn-colour.js";
+import { screenColours } from "../screen-colour.js";
 import { type Kind, readRings } from "./ring-reader.js";
 import { GROUND_SITES, MARKS_SITES, MARKS_THEMED_SITES } from "./sites/box-text.js";
 import { CAROUSEL_SITE } from "./sites/carousel.js";
 import { JOINED_SITE } from "./sites/joined.js";
 import { OWN_COMPONENT_SITE } from "./sites/own-component.js";
+import { PICTURES, RINGS_SITE, TOUCHING } from "./sites/rings.js";
 import type { FixtureSite } from "./sites/site.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -54,6 +56,7 @@ const PAGES: readonly { site: FixtureSite; path: string; least: Least }[] = [
     least: { "a picture that opens larger": 2 },
   },
   { site: OWN_COMPONENT_SITE, path: "moving/index.html", least: { "a carousel's control": 2 } },
+  { site: RINGS_SITE, path: "index.html", least: { "a link": TOUCHING.length * PICTURES } },
 ];
 
 for (const { site, path, least } of PAGES) {
@@ -65,8 +68,12 @@ for (const { site, path, least } of PAGES) {
       "Chromium reads every theme; the others, one",
     );
     await openSite(page, site, path);
-    const { failures, read } = await readRings(page);
+    const { failures, read, measured, browsers } = await readRings(page);
     expect(failures).toEqual([]);
+    // A line in the words' colour is told from what's behind it, where that's one colour.
+    if (least === GROUND_OTHER) expect(measured).toBeGreaterThan(20);
+    // Words on a fill of their own, by a component and Custom Code: a line in their colour is lost.
+    if (site === RINGS_SITE) expect(browsers).toBe(4);
     for (const [kind, count] of Object.entries(least)) {
       expect(read[kind as Kind] ?? 0, kind).toBeGreaterThanOrEqual(count);
     }
@@ -122,6 +129,49 @@ for (const site of [...GROUND_SITES, ...MARKS_SITES]) {
     expect(fields.failures).toEqual([]);
   });
 }
+
+for (const title of TOUCHING) {
+  test(`draws the whole ring of a picture that others touch, in a Gallery's ${title} (#3087)`, async ({
+    page,
+  }) => {
+    await openSite(page, RINGS_SITE, "index.html");
+    const link = page.getByRole("link", { name: `${title} 4` });
+    await page.keyboard.press("Tab");
+    await link.focus();
+    await link.evaluate((each) => each.scrollIntoView({ block: "center" }));
+    const box = await link.boundingBox();
+    if (box === null) throw new Error("The picture isn't drawn");
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    // Light, dark and light again, going out from the middle of each side. The pictures are black.
+    const lines = [1, 3, 5].flatMap((out) => [
+      [x, box.y - out] as const,
+      [box.x + box.width + out - 1, y] as const,
+      [x, box.y + box.height + out - 1] as const,
+      [box.x - out, y] as const,
+    ]);
+    const [light, dark] = [Array(4).fill([255, 255, 255]), Array(4).fill([0, 0, 0])];
+    expect(await screenColours(page, lines)).toEqual([...light, ...dark, ...light]);
+  });
+}
+
+test.describe("with motion on", () => {
+  test.use({ motion: true, reducedMotion: "no-preference" });
+
+  test("shows the whole ring at once on a button with a Shadow (#3087)", async ({ page }) => {
+    await openSite(page, RINGS_SITE, "index.html");
+    await page.keyboard.press("Tab");
+    const changing = await page.getByRole("link", { name: "With a shadow" }).evaluate((each) => {
+      const rest = getComputedStyle(each).boxShadow;
+      (each as HTMLElement).focus();
+      const { boxShadow, transitionDuration } = getComputedStyle(each);
+      const running = each.getAnimations().map((one) => (one as CSSTransition).transitionProperty);
+      return { rest, now: boxShadow, transitionDuration, running };
+    });
+    expect(changing.transitionDuration).toContain("0.2s");
+    expect(changing.now).not.toBe(changing.rest);
+    expect(changing.running).not.toContain("box-shadow");
+  });
+});
 
 test("lets the site's own stylesheet draw a ring of its own (#3087)", async ({ page }) => {
   await openSite(page, MARKS_SITES[0] ?? JOINED_SITE, "index.html");

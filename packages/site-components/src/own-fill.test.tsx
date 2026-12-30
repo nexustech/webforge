@@ -166,6 +166,17 @@ describe("a picture that opens larger in a component's drawing (#2164)", () => {
     expect(enlargeClasses(html.replace(' data-wf-behaviour="lightbox"', ""))).toEqual([]);
   });
 
+  it("has the ring inside only a picture whose size is set, as a line in one as wide as its file makes it wider (#3087)", () => {
+    const linkRound = (names: string) =>
+      (filled(LARGER.replace("h-48", names), { photo }) ?? "").split("<picture")[0];
+    for (const names of ["h-48", "h-auto w-full", "size-40", "max-w-auto"]) {
+      expect(linkRound(names), names).toMatch(/class="wf-ring-inside" style="--wf-ratio/);
+    }
+    for (const names of ["w-auto", "h-40 w-fit", "w-full md:w-auto", "w-max!", "size-auto"]) {
+      expect(linkRound(names), names).not.toMatch(/wf-ring|class|style/);
+    }
+  });
+
   it("is only the picture in a link, whether or not the link is chosen", () => {
     const more = { kind: "page", pageId: "about" };
     const card = `<a data-wf-field="more" class="card"><div>${LARGER}</div></a>`;
