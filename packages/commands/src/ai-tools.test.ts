@@ -116,8 +116,8 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
 
   it("asks once about the language, only while the template's English words are there", () => {
     expect(SITE_VOICE_GUIDANCE).toContain(
-      "Only while the pages still hold the template's English words, and they write to you in " +
-        "another language: ask once which they want, or use theirs if you can't ask. If it isn't " +
+      "Only while the pages still hold the template's English words, and the person writes to you " +
+        "in another language: ask once which they want, or use theirs if you can't ask. If it isn't " +
         "the site's, set it",
     );
     expect(SITE_VOICE_GUIDANCE).toContain("Don't ask about it on a site with its own words");
@@ -125,6 +125,7 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
     const example = /updateSettings \(\{ general: \{ language: "(\w+)" \} \}\)/.exec(
       SITE_VOICE_GUIDANCE,
     );
+    expect(example?.[1]).toBe("fr");
     expect(
       COMMANDS.updateSettings.input.safeParse({ general: { language: example?.[1] } }).success,
     ).toBe(true);
