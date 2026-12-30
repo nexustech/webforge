@@ -50,7 +50,8 @@ const MAX_DEPTH = 512;
  * removed, so inline text keeps its spacing). Everything else is copied as it is, tags and
  * attributes included, and so is what's in `script`, `style`, `pre` and `textarea`: Custom Code
  * runs as written (F-ED-15). Only the elements' names tell what keeps its whitespace: text that
- * CSS lays out as written (`white-space: pre-wrap`) is collapsed too.
+ * CSS lays out as written (`white-space: pre-wrap`) is collapsed too, and so is what's in a `pre`
+ * or `style` inside a `select`, where parse5 passes over those tags.
  *
  * Throws for HTML with a broken tag or comment, or with too many elements inside one another.
  */
@@ -67,7 +68,8 @@ export async function minifiedHtml(html: string): Promise<string> {
     },
     treeAdapter: {
       ...defaultTreeAdapter,
-      // Stopped as it's read: the time to read each element grows with how many it is in.
+      // Past this, Chromium puts elements beside one another that parse5 still nests, so which
+      // element a text is in can't be told from parse5's page.
       onItemPush: () => {
         depth += 1;
         if (depth > MAX_DEPTH) throw new Error("The HTML has too many elements inside another");
@@ -149,14 +151,19 @@ function editable(node: HtmlNode, html: string): Piece | undefined {
 }
 
 /**
- * Whether a tag or a comment starts at `at`. In a table, pieces are made smaller only when they
- * start with whitespace and a tag follows them. Without a comment between them, whitespace would
- * join the text beside it, and a browser would move it before the table too; whitespace that
- * starts them has no text before it, or it would have been moved.
+ * Whether a tag or a comment starts at `at` (`</>` is neither: a browser drops it). In a table,
+ * pieces are made smaller only when they start with whitespace and a tag follows them. Without a
+ * comment between them, whitespace would join the text beside it, and a browser would move it
+ * before the table too; whitespace that starts them has no text before it, or it would have been
+ * moved.
  */
-const isTagAt = (html: string, at: number): boolean => /^<[a-z/!?]/i.test(html.slice(at, at + 2));
+const isTagAt = (html: string, at: number): boolean =>
+  /^<(?:\/?[a-z]|[!?])/i.test(html.slice(at, at + 3));
 
-/** What's left of a comment that keeps apart the text either side of it. */
+/**
+ * What's left of a comment that keeps apart the text either side of it. The shortest that is always
+ * right to write; the page's own `<!-->`, a mistake that browsers read, comes out two longer.
+ */
 const SEPARATOR = "<!---->";
 
 /**

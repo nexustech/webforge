@@ -101,9 +101,23 @@ describe("minifiedHtml", () => {
     ["a comment in a pre", "<pre>a  <!-- b -->  c</pre>"],
     ["an SVG's style and script", "<svg><style>a  b</style><script>a  b</script></svg>"],
     ["an SVG's kept text", '<svg><text xml:space="preserve">a  b<tspan>c  d</tspan></text></svg>'],
-    ["raw text", "<iframe>a  b</iframe><xmp>a  b</xmp><plaintext>a  b"],
+    ["a frame's and an example's text", "<iframe>a  b</iframe><xmp>a  b</xmp>"],
+    ["a listing", "<listing>a  b</listing>"],
+    ["what's for browsers with no embeds", "<noembed>a  b</noembed>"],
+    ["what's for browsers with no frames", "<noframes>a  b</noframes>"],
+    ["plain text to the end", "<plaintext>a  b"],
   ])("keeps %s as written", async (_name, html) => {
     expect(await minifiedHtml(html)).toBe(html);
+  });
+
+  it.each([
+    ["another xml:space", 'xml:space="default"'],
+    ["another xml attribute", 'xml:lang="preserve"'],
+    ["a space of no namespace", 'space="preserve"'],
+  ])("collapses an SVG's text with %s", async (_name, attribute) => {
+    expect(await minifiedHtml(`<svg><text ${attribute}>a  b</text></svg>`)).toBe(
+      `<svg><text ${attribute}>a b</text></svg>`,
+    );
   });
 
   it("makes what's in a template smaller too", async () => {
@@ -142,6 +156,15 @@ describe("minifiedHtml", () => {
     expect(await minifiedHtml(html)).toBe(html);
   });
 
+  it.each([
+    ["one that starts a condition", "<!--[if !IE]><!-->"],
+    ["one that ends a condition", "<!--<![endif]-->"],
+    ["a server's code", "<?php echo 1 ?>"],
+    ["a declaration", "<!a  b>"],
+  ])("keeps %s, alone", async (_name, kept) => {
+    expect(await minifiedHtml(`<p>a  b</p>${kept}<p>c</p>`)).toBe(`<p>a b</p>${kept}<p>c</p>`);
+  });
+
   it("makes the whitespace either side of a comment one", async () => {
     expect(await minifiedHtml("<p>a <!-- b --> c <!-- d -->\n<!-- e --> f</p>")).toBe(
       "<p>a c\nf</p>",
@@ -150,9 +173,21 @@ describe("minifiedHtml", () => {
     expect(await minifiedHtml("<p>a<!-- b --> c<!-- d --></p>")).toBe("<p>a c</p>");
   });
 
+  it("leaves nothing of a comment beside a tag", async () => {
+    expect(await minifiedHtml("<p><!-- a -->b<!-- c --></p>")).toBe("<p>b</p>");
+  });
+
+  it("takes a page of next to nothing", async () => {
+    expect(await minifiedHtml("")).toBe("");
+    expect(await minifiedHtml("a")).toBe("a");
+  });
+
   it.each([
     ["a character", "<p>&am<!-- a -->p;</p>", "<p>&am<!---->p;</p>"],
     ["a tag", "<p><<!-- a -->b>c</p>", "<p><<!---->b>c</p>"],
+    // The text before or after has a `<` in it, so it's left as written, and the comment is by itself.
+    ["a character, before other text", "<p>&am<!-- a -->p; < b</p>", "<p>&am<!---->p; < b</p>"],
+    ["a character, after other text", "<p>b < &am<!-- a -->p;</p>", "<p>b < &am<!---->p;</p>"],
     ["a template's mark", "<p>{<!-- a --><!-- b -->{a}}</p>", "<p>{<!---->{a}}</p>"],
     ["what a table moved", "<table>a &am<!-- a -->p;</table>", "<table>a &am<!-- a -->p;</table>"],
   ])("doesn't let what a comment kept apart join into %s", async (_name, html, small) => {
@@ -192,6 +227,18 @@ describe("minifiedHtml", () => {
     // The browser puts the text before the table, and the whitespace only if they are one text.
     const beside = "<table>a<!-- b --> <tr><td>c</td></tr></table>";
     expect(await minifiedHtml(beside)).toBe(beside);
+  });
+
+  it.each([
+    ["before it, in the table", "<table>x<!-- a --> <tr><td>b</td></tr></table>"],
+    ["before it, in a row", "y<table><tr>x<!-- a --> <td>b</td></tr></table>"],
+    ["before it, in a tbody", "y<table><tbody>x<!-- a --> <tr><td>b</td></tr></table>"],
+    ["before it, in a thead", "y<table><thead>x<!-- a --> <tr><td>b</td></tr></table>"],
+    ["before it, in a tfoot", "y<table><tfoot>x<!-- a --> <tr><td>b</td></tr></table>"],
+    ["after it", "y<table> <!-- a -->x<tr><td>b</td></tr></table>"],
+    ["after it and an end tag of nothing", "y<table> <!-- a --></>x<tr><td>b</td></tr></table>"],
+  ])("leaves whitespace in a table with text %s", async (_name, html) => {
+    expect(await minifiedHtml(html)).toBe(html);
   });
 
   it.each([
