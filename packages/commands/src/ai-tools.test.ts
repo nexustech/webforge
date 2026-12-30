@@ -1,11 +1,14 @@
 import { THEME_ANIMATIONS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import {
+  AI_APP_INSTRUCTIONS,
   AI_TOOLS,
   DESIGN_GUIDANCE,
   EXAMPLES_RULE,
+  SITE_VOICE_GUIDANCE,
   toMcpTool,
   UNTRUSTED_SITE_TEXT,
+  VOICE_GUIDANCE,
 } from "./ai-tools.js";
 import { COMMANDS } from "./commands.js";
 import { QUERIES } from "./queries.js";
@@ -65,6 +68,46 @@ describe("the rule on examples every AI is given (WN-3)", () => {
   it("has it give no rating it wasn't told, and flag a testimonial it writes (#1532)", () => {
     expect(EXAMPLES_RULE).toContain("A testimonial you write is always an example: flag it.");
     expect(EXAMPLES_RULE).toContain("Give a star rating only if you were told it.");
+  });
+});
+
+describe("how an AI is told the site's words should sound (NV-2, #3110)", () => {
+  it("gives each point, one a line, the tone the person asks for first", () => {
+    const [heading, ...lines] = VOICE_GUIDANCE.split("\n");
+    // The site's words, so an assistant's own replies aren't held to it.
+    expect(heading).toBe("Words for the site:");
+    const points = [
+      "the tone the person asks for",
+      "plain, everyday words",
+      "what the business does, sells or is known for before any praise",
+      "No stock phrases",
+      'No "not just X, but Y"',
+      "Few dashes",
+      "Never make something up to sound specific",
+    ];
+    expect(lines).toHaveLength(points.length);
+    for (const [index, point] of points.entries()) {
+      expect(lines[index]).toMatch(/^- /);
+      expect(lines[index]).toContain(point);
+    }
+  });
+
+  it("stays short enough for a draft's prompt, and never names the app", () => {
+    // Room to reword a line, not to add two: the shortest draft's own task is about 500.
+    expect(VOICE_GUIDANCE.length).toBeLessThan(600);
+    expect(SITE_VOICE_GUIDANCE).not.toMatch(/webforge/i);
+  });
+
+  it("adds the site's language for an AI that works on the whole site, from outline", () => {
+    expect(SITE_VOICE_GUIDANCE.startsWith(`${VOICE_GUIDANCE}\n- `)).toBe(true);
+    expect(SITE_VOICE_GUIDANCE).toContain("the site's language, which outline gives");
+    expect(QUERIES.outline.description).toContain("language");
+  });
+
+  it("comes after the rule for facts and before the design, for an AI app", () => {
+    expect(AI_APP_INSTRUCTIONS.split("\n- ")[0]).toContain(EXAMPLES_RULE);
+    const order = [EXAMPLES_RULE, SITE_VOICE_GUIDANCE, DESIGN_GUIDANCE];
+    expect(AI_APP_INSTRUCTIONS).toBe(order.join("\n"));
   });
 });
 

@@ -26,6 +26,35 @@ export const EXAMPLES_RULE =
   "opening hours into a text: the site shows them from its Site Settings. A testimonial you " +
   "write is always an example: flag it. Give a star rating only if you were told it.";
 
+/**
+ * How the words an AI writes for a site should sound (NV-2, #3110), for every prompt that writes
+ * some: AI apps, the in-app assistant, and the drafts that `assistant/drafts.ts` says take it. The
+ * tone the person asks for comes first; plain and particular to the business otherwise. It names
+ * two stock phrases only, as a longer list dates and outweighs a short draft's own task. Its
+ * heading keeps it to the site's words, not an assistant's replies. A prompt whose task sets a tone
+ * puts that task after it: before it, a small model wrote "friendlier" flat. English in code, as
+ * {@link EXAMPLES_RULE} is, and it never names the app.
+ */
+export const VOICE_GUIDANCE = [
+  "Words for the site:",
+  "- Write in the tone the person asks for, such as warm or grand, and let it show.",
+  "- Otherwise use plain, everyday words, as the owner would to a customer.",
+  "- Say what the business does, sells or is known for before any praise, and say it once, not in " +
+    "every text.",
+  '- No stock phrases that would fit any business ("nestled in the heart of", "look no further"), ' +
+    "nor their like in other languages.",
+  '- No "not just X, but Y".',
+  "- Few dashes: a full stop or a comma does.",
+  "- Never make something up to sound specific.",
+].join("\n");
+
+/**
+ * {@link VOICE_GUIDANCE} for an AI that works on the whole site, so it's told the site's language
+ * too. A draft isn't: its own prompt names the language, or keeps the text's.
+ */
+export const SITE_VOICE_GUIDANCE = `${VOICE_GUIDANCE}
+- Write them in the site's language, which outline gives, unless the person asks for another.`;
+
 /** The theme's Animations values, as an AI writes them. */
 // pieces: a tool's description for an AI app, in English
 const ANIMATION_VALUES = THEME_ANIMATIONS.map((value) => `"${value}"`).join(", ");
@@ -76,10 +105,12 @@ export const DESIGN_GUIDANCE = [
 
 /**
  * What an AI app is told on connecting, as the MCP server's `instructions` (DG-1, 5.49): the rule
- * for facts it wasn't given and the design guidance, so an app that never uses the build prompt is
- * told both. The prompt carries the same text, for an app that doesn't read `instructions`.
+ * for facts it wasn't given, how the site's words should sound and the design guidance, so an app
+ * that never uses the build prompt is told all three. The prompt carries the same text, for an app
+ * that doesn't read `instructions`. What matters most goes first, as Claude Code cuts a server's
+ * instructions at 4,096 characters.
  */
-export const AI_APP_INSTRUCTIONS = `${EXAMPLES_RULE}\n${DESIGN_GUIDANCE}`;
+export const AI_APP_INSTRUCTIONS = `${EXAMPLES_RULE}\n${SITE_VOICE_GUIDANCE}\n${DESIGN_GUIDANCE}`;
 
 /** A tool's input as JSON Schema: always an object, as MCP's tools take. */
 export type ToolInputSchema = { readonly type: "object" } & Readonly<Record<string, unknown>>;

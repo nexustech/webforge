@@ -1,4 +1,4 @@
-import { EXAMPLES_RULE } from "@webforge/commands";
+import { EXAMPLES_RULE, VOICE_GUIDANCE } from "@webforge/commands";
 import { PAGE_DESCRIPTION_MAX } from "@webforge/model";
 import { z } from "zod";
 import { DRAFT_RESULT_MAX, type DraftRequest } from "../../shared/ipc/assistant.js";
@@ -18,26 +18,53 @@ const ALT_MAX = 250;
 const PLAIN_ANSWER =
   "Answer with the new text only: no quotation marks around it, no notes, no Markdown, no HTML.";
 
-const HOW: Record<Extract<DraftRequest, { kind: "rewrite" }>["how"], string> = {
-  friendlier: "Rewrite the text to sound friendlier and warmer, keeping its meaning.",
-  shorter: "Rewrite the text to be noticeably shorter, keeping what matters.",
+type RewriteHow = Extract<DraftRequest, { kind: "rewrite" }>["how"];
+
+const HOW: Record<RewriteHow, string> = {
+  friendlier: "rewrite the text to sound friendlier and warmer, keeping its meaning.",
+  shorter: "rewrite the text to be noticeably shorter, keeping what matters.",
   grammar:
-    "Correct the text's spelling, grammar and punctuation only. Change nothing else, and give it back unchanged if nothing needs correcting.",
+    "correct the text's spelling, grammar and punctuation only. Change nothing else, and give it back unchanged if nothing needs correcting.",
 };
 
-/** The system text for `request`: its task, the answer's form and the site text's rule. */
+/**
+ * A rewrite's rule for facts, whichever it is. Not `EXAMPLES_RULE`, which has a model write an
+ * example and flag it: a rewrite answers in plain text, with nowhere to put a flag.
+ */
+const KEEP_THE_FACTS =
+  "Add no fact, name, number or claim that isn't in the text, and change none that you keep.";
+
+/**
+ * Whether each draft is told how the site's words should sound (NV-2): those that write words are.
+ * Correcting grammar changes nothing else, and alt text describes an image. A new kind of draft, or
+ * of rewrite, has to say.
+ */
+const TAKES_VOICE: Record<Exclude<DraftRequest["kind"], "rewrite"> | RewriteHow, boolean> = {
+  friendlier: true,
+  shorter: true,
+  grammar: false,
+  description: true,
+  alt: false,
+  business: true,
+};
+
+/** The system text for `request`: its task, how its words should sound, the answer's form and the site text's rule. */
 function instructionsFor(request: DraftRequest): string {
   const language =
     "language" in request ? ` Write in the language tagged ${request.language}.` : "";
+  // On lines of its own, as a list. In a rewrite the task comes after it, so the tone asked for wins.
+  const voice = TAKES_VOICE[request.kind === "rewrite" ? request.how : request.kind]
+    ? `\n${VOICE_GUIDANCE}\n`
+    : " ";
   switch (request.kind) {
     case "rewrite":
-      return `You help a small business owner with the words on their website. ${HOW[request.how]} Keep the text's language and any line breaks between paragraphs. ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
+      return `You help a small business owner with the words on their website.${voice}Your task: ${HOW[request.how]} ${KEEP_THE_FACTS} Keep the text's language and any line breaks between paragraphs. ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "description":
-      return `You write the description a search engine shows under a web page's title. Write one for the page in the message: one or two plain sentences, at most 155 characters, saying what a visitor finds there.${language} ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
+      return `You write the description a search engine shows under a web page's title. Write one for the page in the message: one or two plain sentences, at most 155 characters, saying what a visitor finds there.${language}${voice}${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "alt":
-      return `You write alt text, which describes an image for people who can't see it. You can't see the image: write it from its file's name and the text near it, describing what it most likely shows, in at most 125 characters. Don't start with "Image of" or "Picture of".${language} ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
+      return `You write alt text, which describes an image for people who can't see it. You can't see the image: write it from its file's name and the text near it, describing what it most likely shows, in at most 125 characters. Don't start with "Image of" or "Picture of".${language}${voice}${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "business":
-      return `You write the words of a small business's new website, from what the owner says about it. The message has the business, and a page's texts in order, each with its role and the template's sample. Write each text afresh for this business, in the sample's role and at about its length. ${EXAMPLES_RULE}${language} Answer with a JSON array of ${request.texts.length} items, one for each text in order, and nothing else: each the text as a string, or, for a text that holds an example, {"text": "…", "example": true}. In the texts, use no Markdown and no HTML; separate paragraphs with a blank line. ${SITE_TEXT_RULE}`;
+      return `You write the words of a small business's new website, from what the owner says about it. The message has the business, and a page's texts in order, each with its role and the template's sample. Write each text afresh for this business, in the sample's role and at about its length. ${EXAMPLES_RULE}${language}${voice}Answer with a JSON array of ${request.texts.length} items, one for each text in order, and nothing else: each the text as a string, or, for a text that holds an example, {"text": "…", "example": true}. In the texts, use no Markdown and no HTML; separate paragraphs with a blank line. ${SITE_TEXT_RULE}`;
   }
 }
 

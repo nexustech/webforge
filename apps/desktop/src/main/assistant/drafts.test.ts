@@ -1,4 +1,4 @@
-import { EXAMPLES_RULE } from "@webforge/commands";
+import { EXAMPLES_RULE, VOICE_GUIDANCE } from "@webforge/commands";
 import { PAGE_DESCRIPTION_MAX } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import type { DraftRequest } from "../../shared/ipc/assistant.js";
@@ -51,6 +51,31 @@ describe("a draft's model call (#873)", () => {
     expect(draftChat(BUSINESS, "a/model", signal).messages[0]?.content).toMatch(
       /language tagged en-GB.*JSON array of 2 items/s,
     );
+  });
+});
+
+describe("a rewrite's task (NV-2, #3110)", () => {
+  const signal = new AbortController().signal;
+  const systemOf = (how: "friendlier" | "shorter" | "grammar") =>
+    String(draftChat({ ...REWRITE, how }, "a/model", signal).messages[0]?.content);
+
+  it("adds no fact, whichever it is", () => {
+    for (const how of ["friendlier", "shorter", "grammar"] as const) {
+      expect(systemOf(how), how).toContain(
+        "Add no fact, name, number or claim that isn't in the text, and change none that you keep.",
+      );
+    }
+  });
+
+  it("comes after how the words should sound, so the tone it asks for wins", () => {
+    for (const [how, task] of [
+      ["friendlier", "Your task: rewrite the text to sound friendlier"],
+      ["shorter", "Your task: rewrite the text to be noticeably shorter"],
+    ] as const) {
+      const system = systemOf(how);
+      // On a line of its own, straight after the list.
+      expect(system).toContain(`${VOICE_GUIDANCE}\n${task}`);
+    }
   });
 });
 
