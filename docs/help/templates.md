@@ -19,10 +19,10 @@ A **template** is a ready-made starting site: its pages, sections, sample text, 
 | Trades                   | Trades         | Workshop | Home, Services, Our work, About us, Contact                  |
 | Repair                   | Trades         | Neon     | Home, Repairs & prices, What we fix, About us, Book a repair |
 | Consultant               | Services       | Meridian | Home, Services, About, Contact                               |
+| Launch                   | Services       | Clarity  | Home, Pricing, About us, Contact, Privacy                    |
 | Photographer / Portfolio | Creative       | Darkroom | Home, Portfolio, About, Sessions, Contact                    |
 | Shop                     | Shop           | Market   | Home, Shop, About, Visit us                                  |
 | Personal / CV            | Personal       | Studio   | Home, About me, Work, Contact                                |
-| Launch                   | Services       | Clarity  | Home, Pricing, About us, Contact, Privacy                    |
 | Blank site               |                | Light    | Home, About, Contact                                         |
 
 Every site also has a **Page not found** page, which visitors see when they follow a broken link.
@@ -35,13 +35,13 @@ In **Café**, the Header's **Find us** button goes to your opening hours and add
 
 In **Restaurant**, the Header's **Book a table** button goes to a page with a form. The form asks for a table: it doesn't book one, so reply to each person who fills it in. The menu shows no prices, and you can add one to any dish.
 
-**Launch** is for an app, a service or a product that isn't out yet. Its **Join the waiting list** buttons all go to the sign-up at the end of the Home page. Before you publish:
+**Launch** is for an app, a service or a product that isn't out yet. Its **Join the waiting list** buttons all go to the sign-up on the Home page: at its end, or on a one-page site after the questions, before the other pages' sections. Before you publish:
 
 - **Set up the waiting list.** Select it and paste your email service's address into **Form address** (see [Newsletter signup](sections.md#newsletter-signup)). In its **Consent line**, say what you'll send and how to leave the list.
 - **Check the sample prices, figures, people and reviews.** The reviews are from people who tried an early version. If nobody has yet, delete that section.
-- **Read the Privacy page.** It's in the small links at the foot of every page, not in the menu. Change what doesn't match how you work, then delete the note at its top.
+- **Read the Privacy page.** It's in the small links at the foot of every page, not in the menu. It gives your email address, for people who ask about their details. Change what doesn't match how you work, then delete the note at its top.
 
-Launch shows no address, phone number or opening hours. If you have a place people can visit or call, fill in [Site Settings](site-settings.md) and add an **Opening hours and contact** section to Contact. It has no customers' logos either: add a **Logos** section once you have customers who agree to be named.
+Launch shows no address, phone number or opening hours, and your email address only on the Privacy page: people write to you through the form on Contact. If you have a place people can visit or call, fill in [Site Settings](site-settings.md) and add an **Opening hours and contact** section to Contact. Then change **More precisely** in Site Settings too: while it says _A new app or product_, search engines aren't told your opening hours. It has no customers' logos either: add a **Logos** section once you have customers who agree to be named.
 
 ## Example sites
 

@@ -49,7 +49,7 @@ Shown under **Contact & hours**.
 - **Business name**, **Email address**, **Phone number** and **Address**.
 - **Opening hours:** add a row for each set of days, with the time you open and close.
 - **Note on opening hours:** such as "Closed on bank holidays".
-- **Price range:** as people would say it, such as "£" or "£10–£30".
+- **Price range:** as people would say it, such as "£" or "£10–£30". Search engines aren't told it, or the place on the map below, for _A new app or product_ or a personal site.
 - **Latitude** and **Longitude:** where you are on a map. In most map apps, press and hold your place to see these two numbers.
 
 The **Opening hours and contact** section and the **Map** show these details, and so can headings and text. When a detail is empty, the editor shows a reminder to add it here, but once you have opening hours it doesn't ask for a note on them.

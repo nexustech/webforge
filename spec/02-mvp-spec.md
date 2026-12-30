@@ -199,7 +199,7 @@ Most small businesses already have a site, so the usual job is replacing one. No
 7. Personal / CV
 8. Repair: phones, laptops and consoles, listed after Trades (2026-12-28, [product/34](../research/product/34-repair-template.md))
 9. Restaurant: an evening restaurant, its menu without prices and a page to ask for a table, listed after Café (2026-12-29)
-10. Launch: a new app, product or service with a waiting list, in the Clarity theme, listed after Personal / CV (2026-12-30, [product/30 §8.1](../research/product/30-templates-catalogue.md#81-launch-a-new-app-product-or-service))
+10. Launch: a new app, product or service with a waiting list, in the Clarity theme, listed after Consultant (2026-12-30, [product/30 §8.1](../research/product/30-templates-catalogue.md#81-launch-a-new-app-product-or-service))
 11. Blank: Home, About and Contact as short skeletons in the chosen theme, what New Site makes when no template is chosen (2026-10-26)
 
 **Template images (S5):** public-domain (CC0) photos only, no bundled Unsplash or Pexels photos (Q6, decided 2026-10-23), with source and licence recorded per image in a manifest; the product owner does the final licence review. Until the product owner approves each template's photo shortlist, templates ship generated placeholders, also CC0 (Q6, refined 2026-10-26).

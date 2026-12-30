@@ -634,7 +634,7 @@
                     "props": {
                       "id": "faq-0",
                       "question": "When will it be ready?",
-                      "answer": "<p>We’re still building it, so there’s no date yet. People on the waiting list will hear first.</p>"
+                      "answer": "<p>It’s still being built. Join the waiting list, and we’ll write to you when it’s ready.</p>"
                     }
                   },
                   {
@@ -642,7 +642,7 @@
                     "props": {
                       "id": "faq-1",
                       "question": "What will it work on?",
-                      "answer": "<p>Any phone, tablet or computer with a web browser.</p>"
+                      "answer": "<p>Ask us, and we’ll tell you what it works on so far.</p>"
                     }
                   },
                   {
@@ -650,7 +650,7 @@
                     "props": {
                       "id": "faq-2",
                       "question": "Does everyone at home need to sign up?",
-                      "answer": "<p>No. One person starts the list, then shares it with a link.</p>"
+                      "answer": "<p>Hobbernook is made for one list that the whole home shares. Ask us how sharing it will work.</p>"
                     }
                   },
                   {
@@ -658,7 +658,7 @@
                     "props": {
                       "id": "faq-3",
                       "question": "Can I use it on my own?",
-                      "answer": "<p>Yes. It works just as well for one person and a lot of jobs.</p>"
+                      "answer": "<p>It’s made with a shared home in mind, but a home of one has its jobs too.</p>"
                     }
                   }
                 ],
@@ -717,7 +717,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Pricing",
-                "text": "<p>Pick the plan that fits your home. The price covers everyone in it.</p>",
+                "text": "<p>Pick the plan that fits your home.</p>",
                 "listStyle": "ticks",
                 "highlightStyle": "reversed",
                 "hover": "lift",
@@ -753,7 +753,7 @@
                       "price": "£5",
                       "period": "a month",
                       "description": "For a home with more going on",
-                      "details": "<ul><li><p>Everything in the plan for two</p></li><li><p>As many people as you like</p></li><li><p>A list for each room</p></li></ul>",
+                      "details": "<ul><li><p>Everything in the plan for two</p></li><li><p>Room for everyone at home</p></li><li><p>A list for each room</p></li></ul>",
                       "featured": true,
                       "badge": "Our pick",
                       "buttonLabel": "Join the waiting list",
@@ -811,7 +811,7 @@
                     "props": {
                       "id": "plan-faq-0",
                       "question": "Do I pay to join the waiting list?",
-                      "answer": "<p>No. It only tells us where to write when the app is ready.</p>"
+                      "answer": "<p>The form asks for your email address and nothing else, so we can write to you when the app is ready.</p>"
                     }
                   },
                   {
@@ -819,7 +819,7 @@
                     "props": {
                       "id": "plan-faq-1",
                       "question": "Can I change my plan later?",
-                      "answer": "<p>Yes. Move up or down whenever your home changes.</p>"
+                      "answer": "<p>Ask us, and we’ll tell you how changing plans will work.</p>"
                     }
                   },
                   {
@@ -827,7 +827,7 @@
                     "props": {
                       "id": "plan-faq-2",
                       "question": "Who can use the list?",
-                      "answer": "<p>Anyone you share it with. The plan is for the home, so nobody needs one of their own.</p>"
+                      "answer": "<p>It’s made for everyone at home to share. If you’re not sure which plan fits yours, ask us.</p>"
                     }
                   }
                 ]
@@ -857,8 +857,8 @@
                 "id": "story",
                 "variant": "imageRight",
                 "colors": "page",
-                "title": "Why we’re building it",
-                "text": "<p>Our own jobs lived on the fridge, in a group chat and in one person’s head. Things got missed, and it was always the same person who noticed.</p><p>So we started making Hobbernook: one list that everyone at home can see, and anyone can tick off.</p>",
+                "title": "Why one list",
+                "text": "<p>The jobs round the house end up on the fridge, in a group chat and in one person’s head, so it’s easy to miss one.</p><p>Hobbernook is for keeping them in one place: a list that everyone at home can see, and anyone can tick off.</p>",
                 "image": {
                   "mediaId": "launch-desk"
                 }
@@ -871,7 +871,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Who’s making it",
-                "text": "<p>A small team, with plenty of jobs of our own at home.</p>",
+                "text": "<p>The people to ask about Hobbernook.</p>",
                 "items": [
                   {
                     "type": "TeamMember",
@@ -986,7 +986,7 @@
                 "id": "privacy-collects",
                 "colors": "page",
                 "title": "What we collect",
-                "text": "<p>When you send us a message through this site, we receive what you write, with the name, email address and phone number you give us.</p><p>When you join our waiting list, we keep the email address you give us, to tell you when there is news of it.</p>"
+                "text": "<p>When you send us a message through this site, we receive what you write, with the name, email address and phone number you give us.</p><p>When you join our waiting list, we keep the email address you give us, to write to you when the app is ready.</p>"
               }
             },
             {
@@ -1022,7 +1022,7 @@
                 "id": "privacy-contact",
                 "colors": "page",
                 "title": "Contact us",
-                "text": "<p>To ask about your details, contact us using the details on this site.</p>"
+                "text": "<p>To ask about your details, email us at hello@example.com.</p>"
               }
             }
           ]
