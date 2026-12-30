@@ -1,3 +1,4 @@
+import { RING_INSIDE_CLASS } from "@webforge/model";
 import { expect, userEvent } from "storybook/test";
 
 /** What a keyboard user can reach with Tab: links, form controls, a `<details>`' summary. */
@@ -63,7 +64,7 @@ function computed(element: HTMLElement, value: string): string {
 
 /** What draws `control`'s focus: the picture inside a link that opens it larger, a question's box. */
 function ringedBy(control: HTMLElement): Element {
-  if (control.matches(".wf-ring-inside")) return control.querySelector("img") ?? control;
+  if (control.matches(`.${RING_INSIDE_CLASS}`)) return control.querySelector("img") ?? control;
   return control.matches(".collapse > summary") ? (control.parentElement ?? control) : control;
 }
 

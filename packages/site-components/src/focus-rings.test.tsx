@@ -4,6 +4,7 @@ import { type ComponentProps, createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { pageOf } from "./component-test-kit.test-helper.js";
+import { hasWords } from "./main-heading.js";
 import type { SiteNodes } from "./stories/site-nodes.js";
 
 // What the keyboard is on is seen whatever is behind it (#3087): by the theme's ring, or, for a link
@@ -37,6 +38,7 @@ const UNSEEN = "[hidden] *, .modal-backdrop > *";
 describe("the focus rings of the site components (#3087)", () => {
   it("are on every control of every story that isn't words alone", () => {
     const [bare, words, ringed] = [new Set<string>(), new Set<string>(), new Set<string>()];
+    const page = pageOf("");
     for (const [file, stories] of Object.entries(FILES)) {
       const { default: meta, ...rest } = stories as { default: Meta } & Record<string, Story>;
       for (const [name, story] of Object.entries(rest)) {
@@ -46,12 +48,13 @@ describe("the focus rings of the site components (#3087)", () => {
           | undefined;
         const component = meta.component as typeof SiteNodes;
         const Drawn = () => render?.(args, { args, globals: {} }) ?? createElement(component, args);
-        const page = pageOf(renderToStaticMarkup(<Drawn />));
+        page.body.innerHTML = renderToStaticMarkup(<Drawn />);
         for (const control of page.querySelectorAll(REACHED)) {
           if (control.matches(UNSEEN)) continue;
           const kind = `${file} ${name}: <${control.tagName.toLowerCase()} class="${control.className}">`;
           if (control.matches(RINGED)) ringed.add(kind);
-          else if (hasWords(control) && control.querySelector("img, svg") === null) words.add(kind);
+          else if (hasWords(control.textContent) && control.querySelector("img, svg") === null)
+            words.add(kind);
           else bare.add(kind);
         }
       }
@@ -62,6 +65,3 @@ describe("the focus rings of the site components (#3087)", () => {
     expect(words.size).toBeGreaterThan(50);
   });
 });
-
-const hasWords = ({ textContent }: { readonly textContent: string | null }) =>
-  (textContent ?? "").trim() !== "";

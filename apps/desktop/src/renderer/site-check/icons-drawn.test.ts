@@ -75,12 +75,10 @@ it("warns of an Icon with the pointer on it by the colour it's drawn in then, an
           // A Text colour of its own is marked to win; else it's in the last said of it.
           const chosen = classes.find((name) => /^text-\[#\w+\]!$/.test(name));
           expect(chosen).toBe(lookColor === undefined ? undefined : `text-${lookColor}!`);
-          const inBrand =
-            (classes.find((name) => name.startsWith("hover:text-")) ??
-              classes.find((name) => name.startsWith("text-"))) ===
-            (classes.some((name) => name.startsWith("hover:text-"))
-              ? "hover:text-primary"
-              : "text-primary");
+          const drawn =
+            classes.find((name) => name.startsWith("hover:text-")) ??
+            classes.find((name) => name.startsWith("text-"));
+          const inBrand = drawn === "hover:text-primary" || drawn === "text-primary";
           for (const theme of THEME_PRESETS) {
             const found = hardToRead(theme, nodes, facts).filter(({ how }) => how === "hovered");
             const where = `${theme.preset}: ${JSON.stringify([section, own])}`;

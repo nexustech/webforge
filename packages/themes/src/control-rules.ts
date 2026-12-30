@@ -4,7 +4,7 @@ import {
   RING_INSIDE_CLASS,
   type ThemeTokens,
 } from "@webforge/model";
-import { AA_LARGE, contrastRatio, type Lab, SURFACES, toLab, toOklch } from "./colors.js";
+import { AA_LARGE, contrastRatio, mixed, SURFACES, toLab, toOklch } from "./colors.js";
 
 // How a visitor sees what can be pressed and typed in, whatever is behind it (WCAG 1.4.11, 2.4.7):
 // the ring round what the keyboard is on (#3087) and a form field's edge (#3093). Each has one rule
@@ -84,10 +84,7 @@ export const FIELD_EDGE_SHARE = 60;
 
 /** `share` percent of `colors`' text in its page's colour, as CSS mixes them. */
 export function fieldEdge(colors: ThemeTokens["colors"], share: number) {
-  const text = toLab(colors["base-content"]);
-  const page = toLab(colors["base-100"]);
-  const mixed = (part: keyof Lab) => page[part] + ((text[part] - page[part]) * share) / 100;
-  return toOklch({ l: mixed("l"), a: mixed("a"), b: mixed("b") });
+  return toOklch(mixed([toLab(colors["base-100"]), toLab(colors["base-content"])], share / 100));
 }
 
 /**

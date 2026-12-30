@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { RING_INSIDE_CLASS } from "@webforge/model";
 import { colourReader } from "../drawn-colour.js";
 
 // Puts the focus on every control of an exported page and reads what shows it (#3087), as the browser
@@ -8,15 +9,9 @@ import { colourReader } from "../drawn-colour.js";
 const CONTROLS =
   "a[href], button:not(:disabled), input:not([type=hidden], :disabled), select, textarea, summary, [tabindex='0']";
 
-/** What draws the ring of what's focused, and how far out it goes, where that isn't the control. */
-const HOLDERS = [
-  { control: ".wf-ring-inside", holder: "img" },
-  { control: ".collapse > summary", holder: "" },
-] as const;
-
-/** A kind of control, by the first of these that it is, and what else it counts as. */
+/** A kind of control, by the first of these that it is. */
 const KINDS = {
-  "a picture that opens larger": ".wf-ring-inside",
+  "a picture that opens larger": `.${RING_INSIDE_CLASS}`,
   "a question": ".collapse > summary",
   "a carousel's control": "[data-wf-carousel-controls] *, [data-wf-carousel-dots] *",
   "a tick box": ".checkbox",
@@ -39,13 +34,11 @@ export type Rings = {
  */
 export async function readRings(page: Page, within = "body"): Promise<Rings> {
   const pixel = await colourReader(page);
-  // Read as it ends, not on its way there; and the keyboard in use, or no focus is shown.
-  await page.addStyleTag({
-    content: "*, ::before, ::after { transition: none !important; animation: none !important; }",
-  });
+  // The keyboard in use, or no focus is shown. Nothing moves on its way there: the tests' own `page`
+  // stops that (`test.ts`).
   await page.keyboard.press("Tab");
   return page.evaluate(
-    ({ pixel, within, controls, holders, kinds }) => {
+    ({ pixel, within, controls, insideClass, kinds }) => {
       const failures = new Set<string>();
       const read: Partial<Record<string, number>> = {};
       const same = (one: string, other: string) => String(pixel(one)) === String(pixel(other));
@@ -77,6 +70,23 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         }
         return found;
       };
+      /** The browser's own two colours in `parent`, which only its color-scheme decides. */
+      const lines = new Map<string, { readonly dark: string; readonly light: string }>();
+      const linesIn = (parent: Element) => {
+        const { colorScheme } = getComputedStyle(parent);
+        const known = lines.get(colorScheme);
+        if (known !== undefined) return known;
+        const probe = document.createElement("i");
+        parent.append(probe);
+        const colourOf = (name: string) => {
+          probe.style.color = name;
+          return getComputedStyle(probe).color;
+        };
+        const found = { dark: colourOf("CanvasText"), light: colourOf("Canvas") };
+        probe.remove();
+        lines.set(colorScheme, found);
+        return found;
+      };
       // Read once: a focus moves nothing, which is checked too.
       // A question, a tab's text and a link of words are only words, which are read as such; a
       // Carousel's dot is drawn smaller than it's pressed, and a question with an icon is its icon:
@@ -103,13 +113,11 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
       for (const control of all) {
         const kind =
           Object.entries(kinds).find(([, selector]) => control.matches(selector))?.[0] ?? "another";
-        const inside = holders.find((each) => control.matches(each.control));
+        // What draws the ring: the picture in a link that has it inside, a question's box.
         const holder =
-          (inside === undefined
-            ? control
-            : inside.holder === ""
-              ? control.parentElement
-              : control.querySelector(inside.holder)) ?? control;
+          (control.matches(`.${insideClass}`) && control.querySelector("img")) ||
+          (control.matches(".collapse > summary") && control.parentElement) ||
+          control;
         const fail = (what: string) => {
           const section = control.closest("section, header, footer");
           failures.add(
@@ -136,14 +144,7 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
           fail(`its line is ${outlineWidth} ${outlineStyle}`);
           continue;
         }
-        const probe = document.createElement("i");
-        (holder.parentElement ?? document.body).append(probe);
-        const [dark, light] = ["CanvasText", "Canvas"].map((name) => {
-          probe.style.color = name;
-          return getComputedStyle(probe).color;
-        });
-        probe.remove();
-        if (dark === undefined || light === undefined) continue;
+        const { dark, light } = linesIn(holder.parentElement ?? document.body);
         let reach = 0;
         const isWords = control.textContent.trim() !== "" && !control.querySelector("img, svg");
         const hasShadow = boxShadow.includes(" 0px 0px 0px ");
@@ -207,6 +208,6 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
       }
       return { failures: [...failures], read };
     },
-    { pixel, within, controls: CONTROLS, holders: HOLDERS, kinds: KINDS },
+    { pixel, within, controls: CONTROLS, insideClass: RING_INSIDE_CLASS, kinds: KINDS },
   );
 }

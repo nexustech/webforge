@@ -309,6 +309,12 @@ const daisyValues = (
 const linkColorValue = (tokens: ThemeTokens) =>
   `  --wf-link-color: ${tokens.links.underline === "always" ? "currentColor" : "var(--color-primary)"};`;
 
+/** What every palette of `colors` says for itself, as it's worked out from that palette's own. */
+const ownPaletteValues = (tokens: ThemeTokens, colors: ThemeTokens["colors"]) => [
+  linkColorValue(tokens),
+  fieldEdgeValue(colors),
+];
+
 /** Whether the theme's links are underlined, as the variable its link rules read. */
 const linkDecoration = (tokens: ThemeTokens) =>
   `  --wf-link-decoration: ${tokens.links.underline === "always" ? "underline" : "none"};`;
@@ -456,8 +462,7 @@ const shadeValues = (
  */
 const pagePaletteValues = (tokens: ThemeTokens, textsOn: readonly string[]) => [
   ...roleValues(tokens.colors, tokens.scheme),
-  linkColorValue(tokens),
-  fieldEdgeValue(tokens.colors),
+  ...ownPaletteValues(tokens, tokens.colors),
   ...shadeValues(tokens, "colors", textsOn),
 ];
 
@@ -1162,8 +1167,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     // Underlined on hover and focus whatever the theme says: a link must show it's one (WCAG
     // 1.4.1), and in the main colour when it isn't always underlined, apart from the text.
     "  --wf-link-hover-decoration: underline;",
-    linkColorValue(tokens),
-    fieldEdgeValue(tokens.colors),
+    ...ownPaletteValues(tokens, tokens.colors),
     `  --wf-hover-shadow: ${HOVER_SHADOW[tokens.shadow]};`,
     // What a button with a timed hover (2.28) transitions: daisyUI's own fade of its colours, which
     // a transition of the hover's alone would replace, then the hover's at its speed and easing,
@@ -1176,8 +1180,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...shadeValues(tokens, "colors", textsOn),
     "}",
     `[data-theme="${INVERSE_THEME}"] {`,
-    linkColorValue(tokens),
-    fieldEdgeValue(inverse),
+    ...ownPaletteValues(tokens, inverse),
     ...shadeValues(tokens, "inverse", textsOn),
     "}",
     ...buttonRules(tokens),
@@ -1292,16 +1295,14 @@ export function themeValuesCss(
     `  --spacing: ${SPACING_UNIT[tokens.spacing]};`,
     ...typeScaleDeclarations(tokens),
     linkDecoration(tokens),
-    linkColorValue(tokens),
-    fieldEdgeValue(tokens.colors),
+    ...ownPaletteValues(tokens, tokens.colors),
     `  --wf-button-height: ${BUTTON_HEIGHT[tokens.buttons.size]};`,
     ...shadeValues(tokens, "colors", textsOn),
     "}",
     ...phoneTitleRules(tokens),
     `[data-theme="${INVERSE_THEME}"] {`,
     ...daisyValues(tokens, inverse, schemeOf(inverse)),
-    linkColorValue(tokens),
-    fieldEdgeValue(inverse),
+    ...ownPaletteValues(tokens, inverse),
     ...shadeValues(tokens, "inverse", textsOn),
     "}",
     `.${PAGE_PALETTE_CLASS} {`,

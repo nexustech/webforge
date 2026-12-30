@@ -121,9 +121,7 @@ export function EnlargeLink({
     <a
       href={href}
       className={className}
-      {...(ratio === undefined
-        ? {}
-        : { style: { "--wf-ratio": `${ratio.width}/${ratio.height}` } as CSSProperties })}
+      style={ratio && ({ "--wf-ratio": `${ratio.width}/${ratio.height}` } as CSSProperties)}
       aria-label={
         name === ""
           ? siteText("siteText.openLargerPicture")

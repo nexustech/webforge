@@ -270,6 +270,13 @@ export const toOklch = ({ l, a, b }: Lab): Oklch => {
   return { l, c: Math.hypot(a, b), h: h < 0 ? h + 360 : h };
 };
 
+/** The colour `share` of the way from one to the other, 0 to 1, as CSS mixes them in OKLab. */
+export const mixed = ([from, to]: readonly [Lab, Lab], share: number): Lab => ({
+  l: from.l + (to.l - from.l) * share,
+  a: from.a + (to.a - from.a) * share,
+  b: from.b + (to.b - from.b) * share,
+});
+
 /** How far apart two OKLab colours look: the square of their distance, which orders alike. */
 export const labDistance = (x: Lab, y: Lab) =>
   (x.l - y.l) ** 2 + (x.a - y.a) ** 2 + (x.b - y.b) ** 2;
