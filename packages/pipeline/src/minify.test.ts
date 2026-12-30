@@ -106,6 +106,12 @@ describe("minifiedHtml", () => {
     expect(await minifiedHtml(html)).toBe(html);
   });
 
+  it("makes what's in a template smaller too", async () => {
+    expect(await minifiedHtml("<template><!-- a --><p>b  c</p></template>")).toBe(
+      "<template><p>b c</p></template>",
+    );
+  });
+
   it("tells an SVG's elements from the page's, as a browser does", async () => {
     // Closed by its own tag in an SVG, and not in the page, where the rest is then the script's.
     expect(await minifiedHtml("<svg><script/><text>a  b</text></svg>")).toBe(
@@ -215,8 +221,8 @@ describe("minifiedHtml", () => {
     scaledTestTimeout(30_000),
   );
 
-  // GHSA-8hjf-fpv2-qp3w's inputs that apply, and others that repeat something, 256 KB of each: a tenth
-  // of a second or so each, and at most half of one. Time that grew with the square of the length
+  // GHSA-8hjf-fpv2-qp3w's inputs that apply, and others that repeat something, 256 KB of each: under a
+  // second on a quiet machine. Time that grew with the square of the length
   // took 11 seconds and more, so the limit tells the two apart on a busy machine too.
   it.each<[string, (length: number) => string]>([
     ["spaces in a srcset", (n) => `<img srcset="a${" ".repeat(n)}b">`],
@@ -238,7 +244,7 @@ describe("minifiedHtml", () => {
     ["text a table moves", (n) => `<table>${"a<tr>".repeat(n / 5)}`],
     ["elements a table moves", (n) => `<table>${"<b></b>".repeat(n / 7)}`],
   ])(
-    "takes time in step with the length of %s",
+    "reads 256 KB of %s in moments",
     async (_name, make) => {
       const html = make(262_144);
       const start = performance.now();
