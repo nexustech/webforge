@@ -9370,6 +9370,9 @@
             "featured": true
           }
         }
+      ],
+      "prices": [
+        "price"
       ]
     },
     "BuyButton": {
@@ -9585,7 +9588,10 @@
       },
       "sells": {
         "linkField": "link"
-      }
+      },
+      "prices": [
+        "price"
+      ]
     },
     "Tabs": {
       "label": "Tabs",
@@ -11842,7 +11848,10 @@
         "name": "New item",
         "price": "£5.00",
         "description": "<p>Say what's in it.</p>"
-      }
+      },
+      "prices": [
+        "price"
+      ]
     },
     "Table": {
       "label": "Table",

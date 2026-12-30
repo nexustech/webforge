@@ -1,17 +1,29 @@
-import { factDetailsIn, itemExampleKey, shortened, shortHash } from "@webforge/model";
+import {
+  factDetailsIn,
+  findNode,
+  firstTextOf,
+  itemExampleKey,
+  type NodeDoc,
+  shortened,
+  shortHash,
+} from "@webforge/model";
+import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { elementPlace, type PlacedValue } from "./fields.js";
 import type { ConfirmedExamples, Finding } from "./types.js";
 
 // The rows Site Check has for the texts in a list's items that are marked as holding an example
-// (#2942). A row names each made-up detail in its texts, and a text with none by its start; *This Is
-// Correct* clears those texts' marks and no others. A text with a detail isn't shown whole, so its
-// other words are confirmed with it.
+// (#2942), and for a section's marked prices (#3068). A row names each made-up detail in its texts,
+// and a text with none by its start; *This Is Correct* clears those texts' marks and no others. A
+// text with a detail isn't shown whole, so its other words are confirmed with it.
 
 /** The most characters of an example's text a Site Check row shows (#1449). */
 export const EXAMPLE_TEXT_SHOWN = 40;
 
 /** The most details one row names. */
 const NAMED_MAX = 10;
+
+/** The most prices one row names: a small business's menu is one row, not two (#3068). */
+const PRICES_MAX = 20;
 
 /** The most items one row is about, in a list of short choices. */
 const CHOICES_MAX = 5;
@@ -45,11 +57,21 @@ function namesOf(plain: string): Named[] {
     : [{ text: shortened(plain, EXAMPLE_TEXT_SHOWN), words: true }];
 }
 
+/** What a detail says, however it's written: "£4" and "£4.00" are one. */
+const meaningOf = ({ text }: Named) => factDetailsIn(text)[0]?.key ?? text;
+
 /** `named` with those of `more` it doesn't have. */
-const together = (named: readonly Named[], more: readonly Named[]): readonly Named[] => [
-  ...named,
-  ...more.filter((each) => !named.some(({ text }) => text === each.text)),
-];
+function together(named: readonly Named[], more: readonly Named[]): readonly Named[] {
+  const had = new Set(named.map(meaningOf));
+  return [
+    ...named,
+    ...more.filter((each) =>
+      each.words === true
+        ? !named.some(({ text }) => text === each.text)
+        : !had.has(meaningOf(each)),
+    ),
+  ];
+}
 
 /** One row as it's filled: its texts, the items they're in, and what they're named by. */
 type Row = {
@@ -97,8 +119,97 @@ export function exampleRows({ texts, byItem, known }: MarkedInList): Finding[] {
         place: elementPlace(items.size === 1 ? first.placed : { on, node }),
         ...(known === undefined ? {} : { values: { exampleText: known } }),
         examples: {
-          marks,
+          elements: [{ nodeId: node.props.id, marks }],
           named: named.slice(0, NAMED_MAX),
+          ...(more > 0 ? { more } : {}),
+        },
+      },
+    ];
+  });
+}
+
+/** A marked text that's a price (`isPriceMark`). */
+type MarkedPrice = {
+  readonly placed: Pick<PlacedValue, "on" | "node" | "field">;
+  readonly plain: string;
+};
+
+/** The marked prices of one section, in its order. */
+export type MarkedPrices = {
+  /** The outermost element holding them, or the one there is. */
+  readonly section: NodeDoc;
+  readonly prices: MarkedPrice[];
+};
+
+/**
+ * What `section` is known by: its own title or name, else the first text of a heading in it, as a
+ * section laid out by hand has no title of its own.
+ */
+function knownBy(section: NodeDoc, catalogue: Catalogue): string | undefined {
+  const own = firstTextOf(section.props, [
+    { name: "title", kind: "text" },
+    { name: "name", kind: "text" },
+  ]);
+  if (own !== undefined) return own;
+  const heading = findNode([section], ({ type }) => type === "Heading");
+  return heading === undefined
+    ? undefined
+    : firstTextOf(
+        heading.props,
+        Object.entries(catalogue.Heading?.fields ?? {}).map(([name, { kind }]) => ({ name, kind })),
+      );
+}
+
+/**
+ * The findings for a section's marked prices (#3068): one row naming each of them, a second only for
+ * more than {@link PRICES_MAX}. An element's texts are always in one row.
+ */
+export function priceRows({ section, prices }: MarkedPrices, catalogue: Catalogue): Finding[] {
+  const byElement = new Map<string, MarkedPrice[]>();
+  for (const price of prices) {
+    const { id } = price.placed.node.props;
+    byElement.set(id, [...(byElement.get(id) ?? []), price]);
+  }
+  const rows: { readonly elements: MarkedPrice[][]; named: readonly Named[] }[] = [];
+  for (const texts of byElement.values()) {
+    const names = texts.reduce<readonly Named[]>(
+      (named, { plain }) => together(named, namesOf(plain)),
+      [],
+    );
+    const row = rows.at(-1);
+    const named = together(row?.named ?? [], names);
+    if (row !== undefined && named.length <= PRICES_MAX) {
+      row.elements.push(texts);
+      row.named = named;
+    } else {
+      rows.push({ elements: [texts], named: names });
+    }
+  }
+  const known = knownBy(section, catalogue);
+  return rows.flatMap(({ elements: held, named }) => {
+    const on = held[0]?.[0]?.placed.on;
+    if (on === undefined) return [];
+    const elements = held.flatMap((texts) => {
+      const nodeId = texts[0]?.placed.node.props.id;
+      return nodeId === undefined
+        ? []
+        : [{ nodeId, marks: texts.map(({ placed }) => placed.field) }];
+    });
+    const marks = elements.flatMap(({ nodeId, marks: own }) =>
+      own.map((mark) => `${nodeId}/${mark}`),
+    );
+    const more = named.length - PRICES_MAX;
+    return [
+      {
+        // By every price it's about, as a list's row is: ignored, until one of them is dealt with.
+        key: `${on}/${section.props.id}/prices#${shortHash(marks.sort().join("\n"))}`,
+        place: elementPlace({ on, node: section }),
+        ...(known === undefined
+          ? {}
+          : { values: { exampleText: shortened(known, EXAMPLE_TEXT_SHOWN) } }),
+        examples: {
+          elements,
+          named: named.slice(0, PRICES_MAX),
           ...(more > 0 ? { more } : {}),
         },
       },

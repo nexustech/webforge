@@ -347,8 +347,9 @@ export function fixFor(
 /**
  * *This is correct* for texts marked as holding an example (#1228, WN-3), when the example happens to
  * be right: the marks `finding`'s row is about are cleared (a testimonial's quote, name and role
- * alike, or what it names in a list's items, #2942) as one undo step of its own, and Site Check finds
- * them no more. `undefined` for any other finding, or one whose marks have gone.
+ * alike, what it names in a list's items, #2942, or a section's prices on each element with one,
+ * #3068) as one undo step of its own, and Site Check finds them no more. `undefined` for any other
+ * finding, or one whose marks have gone.
  */
 export function confirmFor(
   rule: string,
@@ -359,17 +360,22 @@ export function confirmFor(
     return undefined;
   }
   const site = session.history.document.getState();
-  const marked = (nodes: readonly NodeDoc[]) =>
-    findNode(nodes, (node) => node.props.id === place.nodeId);
-  const node = marked(elementsAt(site, place.on));
-  if (node === undefined || !examples.marks.some((mark) => isExample(node.props, mark))) {
-    return undefined;
-  }
+  const elementWith = (nodes: readonly NodeDoc[], id: string) =>
+    findNode(nodes, (each) => each.props.id === id);
+  const elements = elementsAt(site, place.on);
+  const node = elementWith(elements, place.nodeId);
+  const isMarked = examples.elements.some(({ nodeId, marks }) => {
+    const props = elementWith(elements, nodeId)?.props;
+    return props !== undefined && marks.some((mark) => isExample(props, mark));
+  });
+  if (node === undefined || !isMarked) return undefined;
   const item = quotedElementName(node, session.library, site.sharedSections);
   return () =>
     session.edit("props", t("siteCheck.history.confirmedExample", { item }), (draft) => {
-      const found = marked(elementsAt(draft, place.on));
-      if (found === undefined) return;
-      for (const mark of examples.marks) clearExample(found.props, mark);
+      for (const { nodeId, marks } of examples.elements) {
+        const found = elementWith(elementsAt(draft, place.on), nodeId);
+        if (found === undefined) continue;
+        for (const mark of marks) clearExample(found.props, mark);
+      }
     });
 }

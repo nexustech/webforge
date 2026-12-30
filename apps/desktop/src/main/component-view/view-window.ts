@@ -6,8 +6,8 @@ import { type OpenSealedWindow, sealedWindows } from "../sealed-windows.js";
 export type OpenView = OpenSealedWindow;
 
 /**
- * Opens the windows a site's own components are drawn in, two at most: the shared one, and one for
- * an AI's unkept component (C12).
+ * Opens the windows a site's own components run in, two at most: the shared one, which draws those
+ * the site has, and the check's (`component-check.ts`), for one that isn't in it yet.
  */
 export const electronViews = (
   electron: Pick<AppElectron, "BrowserWindow" | "session">,

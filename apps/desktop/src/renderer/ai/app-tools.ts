@@ -121,7 +121,7 @@ const ruleTitle = (rule: string) => {
  * The window's answers to three of the tools it has itself (4.9, `WINDOW_TOOLS`).
  * - **runSiteCheck:** the export's check, by rule id, title and level, and each finding's place by
  *   id, with its facts (#1253): numbers and listed names, such as a contrast finding's colours and
- *   ratios. Never a value that can hold the site's text ({@link factsOf}). A held reply's (6.9e)
+ *   ratios, and the elements and fields of the texts marked as examples. Never a value that can hold the site's text ({@link factsOf}). A held reply's (6.9e)
  *   checks its draft, so what it reports is what its changes would leave (5.18).
  * - **openPreview:** the Preview command, once in {@link PREVIEW_AGAIN_MS}, with the address of the
  *   page it opened (#1255): on this computer only, for the app to look at its work.
@@ -195,6 +195,7 @@ export function createAppTools(deps: AppToolsDeps): {
             .filter((result) => result.findings.length > 0)
             .map((result) => {
               const facts = result.findings.map((finding) => factsOf(finding.values));
+              const examples = result.findings.map((finding) => finding.examples?.elements ?? []);
               return {
                 rule: result.rule,
                 title: ruleTitle(result.rule),
@@ -202,6 +203,9 @@ export function createAppTools(deps: AppToolsDeps): {
                 places: result.findings.map((finding) => finding.place),
                 // Each finding's facts, by its place's position, when any finding has some.
                 ...(facts.some((each) => Object.keys(each).length > 0) ? { facts } : {}),
+                // Each one's texts marked as examples, by element and field name (#3068): a line
+                // about a section's prices is about many elements, and its place is the section.
+                ...(examples.some((each) => each.length > 0) ? { examples } : {}),
               };
             }),
         },

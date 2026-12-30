@@ -4,15 +4,21 @@ import { join } from "node:path";
 import {
   addedImage,
   DEFAULT_THEME,
+  detailKeysOf,
   eachElement,
+  escapeHtmlText,
   exampleFields,
+  factDetailsIn,
+  isExample,
   type NodeDoc,
   OLDEST_SITE_FORMAT,
   type PageId,
+  plainText,
   SITE_FORMAT_VERSION,
   type SiteDoc,
   sampleDetailsIn,
   siteDocSchema,
+  siteFactKeys,
   type ThemeTokens,
 } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
@@ -23,7 +29,7 @@ import {
   siteLibrary,
   walkNodes,
 } from "@webforge/site-components";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { CATALOGUE, onlyPricesMarked } from "@webforge/site-components/catalogue-data";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { overlayContrastIssue, THEME_PRESETS, themePreset } from "@webforge/themes";
 import { describe, expect, it } from "vitest";
@@ -410,7 +416,7 @@ describe("the Repair template's words (#1556)", () => {
 });
 
 describe("every template's sample contact details (#1254)", () => {
-  it("never reach Site Settings when skipped, and Site Check finds any left in a page, and every sample testimonial and person", () => {
+  it("never reach Site Settings when skipped, and Site Check finds any left in a page", () => {
     for (const { template, images } of templates) {
       // Started with nothing given, as the quick start and an AI app's brief can.
       const site = siteFromTemplate(template, images, {
@@ -425,45 +431,292 @@ describe("every template's sample contact details (#1254)", () => {
         undefined,
       ]);
       expect(contact.openingHours, template.id).toEqual([]);
+      // Nor the note on them (#3062), which the quick start never asks for.
+      expect(contact.openingHoursNote, template.id).toBeUndefined();
 
-      // Every sample email or phone still written in the site has a finding, and so has each
-      // sample testimonial, marked as an example on each of its texts and found once (#1228), and
-      // each sample person the template marks itself (#1558).
+      // Every sample email or phone still written in the site has a finding, besides the rows for
+      // what's marked as an example (below).
       const samples = sampleDetailsIn(
         JSON.stringify([site.pages, site.layout, site.sharedSections]),
       );
-      const testimonials: string[] = [];
-      const people: string[] = [];
+      const rows = examplesToCheck(site);
+      expect(rows.filter(({ examples }) => examples === undefined).length, template.id).toBe(
+        samples.length,
+      );
+    }
+  });
+});
+
+/** What Site Check lists of `site` under *Examples to check*. */
+const examplesToCheck = (site: SiteDoc) =>
+  checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
+    ({ rule }) => rule === "sampleDetails",
+  )?.findings ?? [];
+
+/** The text fields of `node`'s own with a text in them, as people read it. */
+const textsOf = (node: NodeDoc): [field: string, text: string][] =>
+  Object.entries(CATALOGUE[node.type]?.fields ?? {}).flatMap(([field, { kind }]) => {
+    const value = node.props[field];
+    return (kind === "text" || kind === "richtext") && typeof value === "string"
+      ? [[field, plainText(value)] as [string, string]].filter(([, text]) => text.trim() !== "")
+      : [];
+  });
+
+/** The kinds of element whose every text is made up, with those texts: a review, a person, a figure. */
+const MADE_UP: Readonly<Record<string, readonly string[]>> = {
+  Testimonial: ["quote", "name", "role"],
+  TeamMember: ["name", "role", "text"],
+  Stat: ["number"],
+};
+
+/** The fields of `node` that must be marked, as nobody's own business can be known to say them. */
+const madeUpOf = (node: NodeDoc): string[] =>
+  textsOf(node).flatMap(([field, text]) => {
+    const isPrice = CATALOGUE[node.type]?.prices?.includes(field) === true && /\d/.test(text);
+    const holdsPrice = factDetailsIn(text).some(({ kind }) => kind === "price");
+    return MADE_UP[node.type]?.includes(field) === true || isPrice || holdsPrice ? [field] : [];
+  });
+
+/** Every site a person can start with or add to: each template's, with every suggested page. */
+const everySite = templates.map(({ template, images }) => {
+  const site = siteFromTemplate(template, images, {
+    name: "Rosa's",
+    theme: template.site.theme,
+    business: {},
+  });
+  // As the quick start adds them, and Add Page: every site can add every type's.
+  for (const recipe of PAGE_RECIPES)
+    insertRecipePage(site, `recipe-${recipe.id}` as PageId, recipe);
+  return { id: template.id, site };
+});
+
+describe("what every template and suggested page makes up (#3062, #3068)", () => {
+  it("is marked as an example: each review, person, figure and price", () => {
+    const seen = new Set<string>();
+    for (const { id, site } of everySite) {
       eachElement(site, (node) => {
         // No made-up rating (#1532): a sample business can't have been given one.
         for (const name of CATALOGUE[node.type]?.ratings ?? []) {
-          expect(["none", undefined], `${template.id}: ${name}`).toContain(node.props[name]);
+          expect(["none", undefined], `${id}: ${name}`).toContain(node.props[name]);
         }
-        if (node.type === "TeamMember" && exampleFields(node.props).length > 0) {
-          // All of what's made up about them: a role alone would go unnoticed once the name is theirs.
-          expect(exampleFields(node.props), template.id).toEqual(["name", "role", "text"]);
-          people.push(node.props.id);
-        }
-        if (node.type !== "Testimonial") return;
-        expect(exampleFields(node.props), template.id).toEqual(
-          (["quote", "name", "role"] as const).filter(
-            (field) => typeof node.props[field] === "string" && node.props[field] !== "",
-          ),
+        const madeUp = madeUpOf(node);
+        if (madeUp.length > 0) seen.add(node.type);
+        expect(exampleFields(node.props), `${id}: ${node.props.id}`).toEqual(
+          expect.arrayContaining(madeUp),
         );
-        testimonials.push(node.props.id);
       });
-      const result = checkSite({ site, catalogue: CATALOGUE }, "export").results.find(
-        (each) => each.rule === "sampleDetails",
+    }
+    // It found each kind there is, so it can't pass on nothing.
+    expect([...seen].sort()).toEqual([
+      "BuyButton",
+      "MenuItem",
+      "PricingPlan",
+      "Stat",
+      "TableRow",
+      "TeamMember",
+      "Testimonial",
+    ]);
+    const trades = readTemplate("trades").template.site;
+    const prices: unknown[] = [];
+    eachElement(trades, ({ type, props }) => {
+      if (type === "PricingPlan" && props.examples?.price === true) prices.push(props.price);
+    });
+    expect(prices).toEqual(["£160", "£550", "from £850"]);
+  });
+
+  it("is marked in Try an example's sites too, and in the page a suggested page adds", () => {
+    const marksIn = (site: SiteDoc) => {
+      let marks = 0;
+      eachElement(site, ({ props }) => {
+        marks += exampleFields(props).length;
+      });
+      return marks;
+    };
+    for (const { template, images } of templates) {
+      const start = { name: template.site.settings.general.name, theme: template.site.theme };
+      const example = siteFromTemplate(template, images, start);
+      const own = siteFromTemplate(template, images, { ...start, business: {} });
+      expect(marksIn(example), template.id).toBe(marksIn(own));
+      expect(marksIn(own) > 0, template.id).toBe(template.id !== BLANK_TEMPLATE_ID);
+    }
+  });
+
+  it("is all in Site Check's rows, a section's prices in one that names each", () => {
+    for (const { id, site } of everySite) {
+      const rows = examplesToCheck(site);
+      // Each mark on a text is in one row, and no row clears another's.
+      const cleared = rows.flatMap(({ place, examples }) =>
+        (examples?.elements ?? []).flatMap(({ nodeId, marks }) =>
+          marks.map((mark) => `${place.kind === "element" ? place.on : ""}/${nodeId}/${mark}`),
+        ),
       );
-      expect(result?.findings.length ?? 0, template.id).toBe(
-        samples.length + testimonials.length + people.length,
-      );
-      // Café's Hannah and Sam (#1558) and Restaurant's Nell and Tomas (#1557): a made-up person is
-      // never published as the business's own.
-      if (template.id === "cafe" || template.id === "restaurant") {
-        expect(people, template.id).toEqual(["member-0", "member-1"]);
+      const marked: string[] = [];
+      const priced = new Set<string>();
+      eachElement(site, (node, on, ancestors) => {
+        for (const field of exampleFields(node.props)) {
+          marked.push(`${on}/${node.props.id}/${field}`);
+        }
+        const isPriced = onlyPricesMarked(
+          node.type,
+          CATALOGUE[node.type],
+          node.props.examples,
+          (field) => node.props[field],
+        );
+        if (isPriced) priced.add(`${on}/${(ancestors[0] ?? node).props.id}`);
+      });
+      expect(cleared.sort(), id).toEqual(marked.sort());
+      const priceRows = rows.filter(({ key }) => key.includes("/prices#"));
+      expect(priceRows.length, id).toBe(priced.size);
+      for (const { examples, values } of priceRows) {
+        expect(examples?.more, id).toBeUndefined();
+        expect(values?.exampleText, id).toBeTruthy();
       }
     }
+  });
+});
+
+describe("what a new site gives before anyone has written on it (#3069)", () => {
+  /** The amounts from 1 to 200 that `site` would vouch for. */
+  const vouchedBy = (site: SiteDoc) => {
+    const keys = siteFactKeys(site, CATALOGUE);
+    // Asked as an app writes one: in a price field and in a sentence.
+    const made = (text: string, price: boolean) =>
+      detailKeysOf(text, price).some((key) => !keys.has(key));
+    return Array.from({ length: 200 }, (_, index) => index + 1).filter((amount) =>
+      [
+        made(`${amount}`, true),
+        ...[`£${amount}`, `from £${amount}.00`, `£${amount} pm`, `${amount} kr`].flatMap((text) => [
+          made(text, true),
+          made(text, false),
+        ]),
+      ].includes(false),
+    );
+  };
+
+  it("is no price: a template's counts and marked prices don't make one up for it", () => {
+    for (const { id, site } of everySite) expect(vouchedBy(site), id).toEqual([]);
+  });
+
+  it("is a price once a text on it says so", () => {
+    for (const { template, images } of templates) {
+      const site = siteFromTemplate(template, images, {
+        name: "Rosa's",
+        theme: template.site.theme,
+        business: {},
+      });
+      const text = { type: "Text", props: { id: "said", text: "<p>Late visits are £45</p>" } };
+      site.pages[site.homePageId]?.doc.content.push({
+        type: "Section",
+        props: { id: "said-in", content: [text] },
+      });
+      expect(vouchedBy(site), template.id).toEqual([45]);
+    }
+  });
+});
+
+/** What a text may say though it looks like a name or a claim: each is neither, for its reason. */
+const ALLOWED: readonly string[] = [
+  // A tea, a language, a day and a month: no one's name, and nowhere.
+  "Earl Grey",
+  "plain English",
+  "on Monday",
+  "in August",
+  // The editor's own Add panel, in Blank's instructions.
+  "Add panel",
+  // How long a treatment lasts, whoever gives it.
+  "2 to 3 weeks",
+  "4 to 6 weeks",
+  "6 to 8 weeks",
+  // Safety advice for any salon's patch test.
+  "at least 48 hours before",
+  // What a plan is, beside its price, which is marked.
+  "four hours",
+  "about two hours",
+  // A way in without steps.
+  "step-free",
+];
+
+/** Claims only the business can make: what someone could check, or a promise with terms. */
+const CLAIMS =
+  /\b(?:insured|registered|certified|certificates?|qualified|accredited|approved|licen[cs]ed|guaranteed?s?|warranty|awards?|free|refund(?:ed|s)?|in writing|written (?:quote|price)|tested|this week|same day|working days?|since \d{4}|(?:\d+|two|three|four|five|six|ten|twelve|fifteen|twenty|thirty)[ -](?:years?|months?|weeks?|days?|hours?|miles?))\b/i;
+
+/** Words of `line` with a capital that don't start a sentence: most are names. */
+const namesIn = (line: string): string[] =>
+  line.split(/[.!?…]+["”’)]*\s+|·/).flatMap((sentence) =>
+    [...sentence.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’&-]*/gu)]
+      .map(([word]) => word)
+      .slice(1)
+      .filter((word) => /^\p{Lu}/u.test(word) && !/^I(?:['’]\p{L}+)?$/u.test(word)),
+  );
+
+/**
+ * What `text`, plain or rich, says that only the business could: a claim, a name with a capital, or
+ * one of `people`'s. A net for the commonest: a new template's words are still read in review.
+ */
+function claimsIn(text: string, people: readonly string[] = []): string[] {
+  const lines = ALLOWED.reduce((left, allowed) => left.replaceAll(allowed, "it"), text)
+    .split(/<\/(?:p|li|h\d)>|<br\s*\/?>/)
+    .map(plainText);
+  const words = lines.join("\n");
+  const claim = CLAIMS.exec(words)?.[0];
+  return [
+    ...lines.flatMap(namesIn),
+    ...people.filter((name) => new RegExp(`\\b${name}\\b`).test(words)),
+    ...(claim === undefined ? [] : [claim]),
+  ];
+}
+
+describe("every template's and suggested page's words that aren't marked (#3062)", () => {
+  it("name no one and nowhere, and claim nothing only the business could", () => {
+    const wrong: string[] = [];
+    const look = (where: string, text: string, people: readonly string[] = []) => {
+      const found = claimsIn(text, people);
+      if (found.length > 0) wrong.push(`${where}: ${found.join(", ")} in “${text}”`);
+    };
+    for (const { template, images } of templates) {
+      const { site } = template;
+      const people: string[] = [];
+      eachElement(site, ({ type, props }) => {
+        if (type === "TeamMember") people.push(String(props.name));
+      });
+      // The sample's own name is replaced wherever it's written in full.
+      const business = site.settings.general.name;
+      const own = (text: string) =>
+        text.replaceAll(business, "it").replaceAll(escapeHtmlText(business), "it");
+      eachElement(site, (node) => {
+        for (const [field] of textsOf(node)) {
+          if (isExample(node.props, field)) continue;
+          look(`${template.id}/${node.props.id}.${field}`, own(String(node.props[field])), people);
+        }
+      });
+      for (const { alt, file } of images) look(`${template.id}/${file}`, own(alt), people);
+      for (const page of Object.values(site.pages)) {
+        look(`${template.id}/${page.slug}`, own(page.settings.description ?? ""), people);
+      }
+    }
+    for (const { id, title, description, content } of PAGE_RECIPES) {
+      look(id, title);
+      look(id, description);
+      walkNodes(content, siteLibrary, (each) => {
+        for (const [field] of textsOf(each)) {
+          if (!isExample(each.props, field)) look(`${id}/${field}`, String(each.props[field]));
+        }
+      });
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("are looked at closely enough to find what the templates used to say", () => {
+    expect(claimsIn("Registered and insured electricians in Leeds")).toEqual([
+      "Leeds",
+      "Registered",
+    ]);
+    expect(claimsIn("<p>Anywhere nearby: Wakefield included.</p>")).toEqual(["Wakefield"]);
+    expect(claimsIn("<p>Dan started with one van.</p>", ["Dan"])).toEqual(["Dan"]);
+    for (const claim of ["Get a free quote", "Usually within 20 miles", "We reply in two days"]) {
+      expect(claimsIn(claim), claim).toHaveLength(1);
+    }
+    expect(claimsIn("<p>Tell us what’s wrong.</p><p>We’ll have a look.</p>")).toEqual([]);
   });
 });
 
@@ -487,44 +740,25 @@ describe("every template's placeholders (#1557)", () => {
 
 describe("every template's examples to check (#1449)", () => {
   it("are each told apart by their text, and each say why, on every template's pages", () => {
-    // Some template has examples to check, so the test can't pass on none.
-    let checked = 0;
-    for (const { template, images } of templates) {
-      const site = siteFromTemplate(template, images, {
-        name: "Rosa's",
-        theme: template.site.theme,
-        business: {},
-      });
-      // The elements with a text marked as an example, and their kinds. A sample phone or email
-      // in a link is #1254's, found without a mark, and has neither This Is Correct nor a text.
-      const kinds = new Map<string, string>();
-      eachElement(site, (node) => {
-        if (exampleFields(node.props).length > 0) kinds.set(node.props.id, node.type);
-      });
-      const findings =
-        checkSite({ site, catalogue: CATALOGUE }, "export")
-          .results.find((each) => each.rule === "sampleDetails")
-          ?.findings.filter(
-            (finding) => finding.place.kind === "element" && kinds.has(finding.place.nodeId),
-          ) ?? [];
-      expect(findings.length, template.id).toBe(kinds.size);
-      checked += findings.length;
+    for (const { id, site } of everySite) {
+      const rows = examplesToCheck(site).filter(({ examples }) => examples !== undefined);
       // A row reads "{kind} “{text}” on {page}": no two the same on a page.
-      const rows = findings.map((finding) => {
-        const place = finding.place.kind === "element" ? finding.place : undefined;
-        return `${place?.on}|${kinds.get(place?.nodeId ?? "")}|${finding.values?.exampleText}`;
+      const kinds = new Map<string, string>();
+      eachElement(site, (node, on) => {
+        kinds.set(`${on}/${node.props.id}`, node.type);
       });
-      expect(new Set(rows).size, template.id).toBe(rows.length);
+      const names = rows.map(({ place, values }) => {
+        const at = place.kind === "element" ? place : undefined;
+        return `${at?.on}|${kinds.get(`${at?.on}/${at?.nodeId}`)}|${values?.exampleText}`;
+      });
+      expect(new Set(names).size, id).toBe(names.length);
       // Each says why: the detail that looks like a fact, or that it's still the example text.
-      for (const finding of findings) {
-        expect(
-          typeof finding.values?.example === "string" ||
-            typeof finding.values?.exampleText === "string",
-          `${template.id}: ${finding.key}`,
-        ).toBe(true);
+      for (const { key, values } of rows) {
+        expect(typeof values?.exampleText, `${id}: ${key}`).toBe("string");
       }
+      // The suggested pages' reviews alone are more than twenty.
+      expect(rows.length, id).toBeGreaterThan(20);
     }
-    expect(checked).toBeGreaterThan(0);
   });
 });
 
@@ -911,7 +1145,7 @@ describe("siteFromTemplate with the person's business (QS-2, 3.11)", () => {
 
     const footer = JSON.stringify(site.layout.footer);
     expect(footer).toContain("Rosa & Sons · Handmade pots");
-    expect(copyOf(site)).toContain("<p>Rosa &amp; Sons started on a kitchen table");
+    expect(copyOf(site)).toContain("<p>Rosa &amp; Sons makes pots, mugs and planters");
     expect(copyOf(site)).not.toContain("Fern &");
   });
 

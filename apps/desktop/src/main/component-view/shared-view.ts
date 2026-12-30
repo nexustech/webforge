@@ -2,13 +2,19 @@ import { sameJson } from "@webforge/model";
 import type { DrawFailure, DrawnComponent } from "../../shared/ipc/components.js";
 import { createPerMinute } from "../../shared/per-minute.js";
 import { log, logFailure } from "../log.js";
-import type { ComponentView, DrawJob, DrawOutcome, ViewEnd } from "./component-view.js";
+import {
+  COMPONENTS_DOING,
+  type ComponentView,
+  type DrawJob,
+  type DrawOutcome,
+  type ViewEnd,
+} from "./component-view.js";
 
 /** How long a component has to draw in a view that others have drawn in. */
 const SHARED_MS = 3_000;
 
 /** How long it has in a view of its own, where running out of time marks it. */
-const ALONE_MS = 10_000;
+export const ALONE_MS = 10_000;
 
 /** How long a view is kept with nothing to draw: at rest it takes about 100 MB. */
 const IDLE_MS = 2 * 60_000;
@@ -16,11 +22,8 @@ const IDLE_MS = 2 * 60_000;
 /** The most draws one component has in a row, while each change of component starts a view. */
 const IN_A_ROW_MAX = 10;
 
-/**
- * What a component is marked for, when its view goes in a draw. Not `main-memory`: main's own work
- * grows it too, a long import of pictures or a day's editing.
- */
-const MARKED_IN_A_DRAW: ReadonlySet<ViewEnd> = new Set(["timeout", "crash", "memory", "broken"]);
+/** What a component is marked for, when its view goes in a draw. */
+const MARKED_IN_A_DRAW: ReadonlySet<ViewEnd> = new Set(COMPONENTS_DOING);
 
 /**
  * What may have come before the draw, in a view that was already open, and be heard of only now: a
@@ -36,10 +39,13 @@ const MARKED_AT_REST: ReadonlySet<ViewEnd> = new Set(["memory"]);
 
 type Descriptor = DrawnComponent["descriptor"];
 
+/** What it needs of a view, which it only draws in. */
+type DrawView = Omit<ComponentView, "read">;
+
 /** What {@link createSharedView} works with. */
 export type SharedViewDeps = {
   /** Makes a view, which starts at once. */
-  readonly makeView: () => ComponentView;
+  readonly makeView: () => DrawView;
   /** Whether a view may start: the editor's window is open, and Webforge isn't quitting. */
   readonly mayStart: () => boolean;
   /**
@@ -77,7 +83,7 @@ export type SharedView = {
 
 /** A view, and the components that have drawn in it. */
 type Shared = {
-  readonly view: ComponentView;
+  readonly view: DrawView;
   readonly modules: Set<string>;
   /** It has drawn something, which may turn out wrong. */
   drew: boolean;

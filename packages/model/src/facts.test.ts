@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import {
-  factDetailsIn,
-  factKeysIn,
-  settingsFactKeys,
-  siteFactKeys,
-  unknownFactsIn,
-} from "./facts.js";
+import { factDetailsIn, factKeysIn, settingsFactKeys, siteFactKeys } from "./facts.js";
 import { testNode, testSite } from "./testing.js";
+
+/** The details in `text` that appear nowhere in `known`: made up. */
+const unknownFactsIn = (text: string, known: ReadonlySet<string>) =>
+  factDetailsIn(text).filter(({ key }) => !known.has(key));
 
 const kinds = (text: string) =>
   factDetailsIn(text).map(({ kind, text: written }) => [kind, written]);
@@ -104,10 +102,13 @@ describe("details shaped like facts (#1228, WN-3)", () => {
         examples: { "items.a.answer": true },
       }),
     ]);
-    const known = siteFactKeys(site);
+    const answer = { kind: "text" };
+    const known = siteFactKeys(site, {
+      Faq: { fields: { items: { kind: "list", fields: { answer } } } },
+    });
     expect(known.has("phone:01134960000")).toBe(true);
     expect(known.has("time:09:00")).toBe(false);
-    expect(known.has("price:12.00")).toBe(false);
-    expect(known.has("price:20.00")).toBe(true);
+    expect(known.has("amount:12.00")).toBe(false);
+    expect(known.has("amount:20.00")).toBe(true);
   });
 });

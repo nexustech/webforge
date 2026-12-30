@@ -1,62 +1,6 @@
-import { compileComponent } from "@webforge/pipeline/compile-component";
 import { describe, expect, it } from "vitest";
-import { VIEW_ANSWER_MAX, type ViewAnswer } from "../shared/component-view-protocol.js";
-import { startView } from "./view-page.js";
-
-/** Compiled as main has it compiled; `any` source that isn't one is given as it is. */
-function codeOf(source: string): string {
-  const compiled = compileComponent(source);
-  if (compiled.status !== "compiled") throw new Error(JSON.stringify(compiled.refusals));
-  return compiled.code;
-}
-
-/** A window as the page uses it, and main at the other end of its `fetch`. */
-function page(modules: Readonly<Record<string, string>>) {
-  const answers: ViewAnswer[] = [];
-  const waiting: ((response: Response) => void)[] = [];
-  let onAnswer: () => void = () => undefined;
-  const scope: Record<string, unknown> = {
-    JSON: { ...JSON, parse: JSON.parse, stringify: JSON.stringify },
-    Reflect,
-    TextEncoder,
-    Response: class extends Response {},
-    Blob: class {},
-    Navigator: class {
-      sendBeacon() {}
-    },
-    fetch: async (path: string, init?: { body: Uint8Array }) => {
-      if (path === "/next") return new Promise<Response>((resolve) => waiting.push(resolve));
-      answers.push(JSON.parse(new TextDecoder().decode(init?.body)));
-      onAnswer();
-      return new Response(null, { status: 204 });
-    },
-    document: {
-      createElement: () => ({}),
-      head: {
-        append: (script: { src: string; onload(): void; onerror(): void }) => {
-          const code = modules[script.src.slice("/c/".length, -".js".length)];
-          if (code === undefined) return script.onerror();
-          const loader = scope.__webforgeComponent as (body: unknown) => void;
-          loader(new Function("module", "exports", "require", code));
-          script.onload();
-        },
-      },
-    },
-  };
-  startView(scope as unknown as Window & typeof globalThis);
-  let jobs = 0;
-  const draw = async (module: string, values: Readonly<Record<string, unknown>> = {}) => {
-    await expect.poll(() => waiting.length).toBe(1);
-    const answered = new Promise<void>((resolve) => {
-      onAnswer = resolve;
-    });
-    jobs += 1;
-    waiting.shift()?.(new Response(JSON.stringify({ id: String(jobs), module, values })));
-    await answered;
-    return answers.at(-1);
-  };
-  return { draw, scope };
-}
+import { VIEW_ANSWER_MAX, VIEW_ERROR_MAX } from "../shared/component-view-protocol.js";
+import { codeOf, page } from "./view-page.test-helper.js";
 
 const define = (render: string, before = "") => `
 import { useId } from "react";
@@ -116,5 +60,42 @@ describe("the hidden view's page (6.23)", () => {
     expect((scope.Navigator as { prototype: object }).prototype).not.toHaveProperty("sendBeacon");
     new Function("scope", breaks)(scope);
     expect(await draw("card", { title: "Hi", blurb: "" })).toMatchObject({ html: "<p>Hi</p>" });
+  });
+
+  it("reads what a component says of itself and draws nothing, for its check (#2166)", async () => {
+    const { read, draw } = page({ card: codeOf(define("{ throw new Error('drawn'); }")) });
+    expect(await read("card")).toEqual({
+      status: "read",
+      descriptor: expect.objectContaining({ label: "Card", place: "section" }),
+    });
+    expect(await draw("card")).toEqual({ status: "failed", reason: "threw" });
+  });
+
+  it("says why there's nothing to read, with the error its code threw and its line", async () => {
+    const { read } = page({
+      throws: codeOf(define("null", "const rows: any = null;\nrows.map(String);")),
+      long: codeOf(define("null", `throw new Error("x".repeat(9_000));`)),
+      odd: codeOf(define("null", "throw { get message() { throw 1; } };")),
+      text: codeOf(define("null", 'throw "stop";')),
+      other: "exports.default = () => null;",
+      knot: `const own = {}; own.own = own;
+        exports.default = require("@webforge/component").defineCustomComponent({ own, fields: {}, render: () => "" });`,
+      big: `exports.default = require("@webforge/component").defineCustomComponent({ own: "x".repeat(${VIEW_ANSWER_MAX}), fields: {}, render: () => "" });`,
+    });
+    const unread = (reason: string) => ({ status: "unread", reason });
+    expect(await read("throws")).toEqual({
+      ...unread("threw"),
+      details: expect.stringContaining("reading 'map'"),
+      // Its own fifth: `asFunction` adds two.
+      line: 7,
+    });
+    const long = await read("long");
+    expect(long).toMatchObject({ ...unread("threw"), details: "x".repeat(VIEW_ERROR_MAX) });
+    expect(await read("odd")).toEqual(unread("threw"));
+    expect(await read("text")).toEqual({ ...unread("threw"), details: "stop" });
+    expect(await read("missing")).toEqual(unread("load"));
+    expect(await read("other")).toEqual(unread("not-a-component"));
+    expect(await read("knot")).toEqual(unread("not-json"));
+    expect(await read("big")).toEqual(unread("too-large"));
   });
 });

@@ -1,5 +1,5 @@
 import type { NodeDoc, SiteDoc } from "@webforge/model";
-import type { Catalogue, CatalogueComponent } from "@webforge/site-components/catalogue-data";
+import type { CatalogueComponent } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import {
@@ -11,9 +11,9 @@ import {
   storedValues,
   values,
 } from "./command-checks.js";
-import { examplesInput, knownFacts, markWritten } from "./examples.js";
+import { examplesInput, givenBy, markNewTestimonials, markWritten } from "./examples.js";
 import type { Location } from "./locations.js";
-import { type Failure, failed, invalid, type Plan } from "./plan.js";
+import { type Failure, failed, invalid, type Plan, type PlanContext } from "./plan.js";
 
 // A section's items given as it's added (#1249): a Features section's features, an FAQ's
 // questions, a Table's rows, a Section's elements. One plan builds a page, and the section gets
@@ -56,7 +56,7 @@ type Built = {
  */
 export function builtNode(
   site: SiteDoc,
-  catalogue: Catalogue,
+  context: PlanContext,
   location: Location,
   type: string,
   component: CatalogueComponent,
@@ -65,6 +65,7 @@ export function builtNode(
   depth = 0,
   count: { added: number } = { added: 0 },
 ): Built | Failure {
+  const { catalogue } = context;
   count.added += 1;
   if (count.added > SLOT_NODES_MAX) {
     return invalid(`One command adds ${SLOT_NODES_MAX} elements and items at most.`);
@@ -116,7 +117,7 @@ export function builtNode(
       }
       const built = builtNode(
         site,
-        catalogue,
+        context,
         location,
         item.type,
         child,
@@ -136,7 +137,12 @@ export function builtNode(
   }
   const node: NodeDoc = { type, props };
   // What it wrote that holds an example is marked as one (#1228, WN-3).
-  markWritten(node, component, stored.values, examples, knownFacts(site));
+  markWritten(
+    node,
+    { component, values: stored.values, flagged: examples },
+    givenBy(site, context),
+  );
+  if (depth === 0) markNewTestimonials(node);
   return { node, changes };
 }
 

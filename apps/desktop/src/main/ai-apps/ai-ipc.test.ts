@@ -50,6 +50,9 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
 /** The opening of the site the window was loaded for. */
 const SESSION = "11111111-1111-4111-8111-111111111111";
 
+/** A person's phone number, as a command carries what they told the assistant (#3075). */
+const TOLD_PHONE = "phone:01134960071";
+
 const outline: AiRequest = { kind: "query", name: "outline", input: {} };
 const addHero: AiRequest = {
   kind: "command",
@@ -401,5 +404,28 @@ describe("aiFeature", () => {
     await queries[0];
     void ai.ask(outline);
     expect(sent).toHaveLength(8);
+  });
+});
+
+describe("what the person told the assistant, in a command (#3075)", () => {
+  it("reaches the window as it is, and is never said in why a request was refused", async () => {
+    const { ai, sent, invoke } = bridge();
+    await invoke(aiInternalChannels.listening, SESSION, true);
+    const command = { ...addHero, app: "Assistant" };
+    void ai.ask({ ...command, told: [TOLD_PHONE] }, "assistant");
+    expect(sent[0]?.at(-1)).toMatchObject({ told: [TOLD_PHONE] });
+    // Too long a detail, too many of them, and one that isn't text.
+    for (const told of [
+      [TOLD_PHONE, `${TOLD_PHONE}${"0".repeat(400)}`],
+      Array.from({ length: 2001 }, () => TOLD_PHONE),
+      [{ key: TOLD_PHONE }],
+      TOLD_PHONE,
+    ]) {
+      const refused = await ai.ask({ ...command, told }, "assistant");
+      expect(refused.status).toBe("invalid");
+      expect(JSON.stringify(refused)).toContain("told");
+      expect(JSON.stringify(refused)).not.toContain("1134960071");
+    }
+    expect(sent).toHaveLength(1);
   });
 });

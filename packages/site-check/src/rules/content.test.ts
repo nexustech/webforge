@@ -583,6 +583,13 @@ describe("sample contact details (#1254)", () => {
         finding.key.replace(`${site.homePageId}/`, ""),
       ),
     ).toEqual(["contact.email", "contact.phone", "visit/text", "call/link"]);
+    // Each names what's made up, so its row says why it's there (#3062): a button shows no number.
+    expect(findIn(sampleDetailsRule, withContact).map(({ values }) => values?.example)).toEqual([
+      "hello@example.com",
+      "+44 20 7946 0000",
+      "hello@example.com",
+      "+44 1632 960 123",
+    ]);
     expect(findIn(sampleDetailsRule, withContact)[0]?.place).toEqual({
       kind: "contact",
       field: "email",

@@ -126,6 +126,11 @@ describe("CanvasPage (R8)", () => {
 
     expect(() => sync.report(() => page.apply(changed))).toThrow(/took it over \(page\)/);
     expect(dispatched).toEqual([]);
+    // A mark gone from an element nobody edited is a change like any other.
+    const marked = structuredClone(changed);
+    for (const node of marked.page.content) node.props.examples = { text: true };
+    page.load(marked);
+    expect(() => sync.report(() => page.apply(changed))).toThrow(/took it over \(page\)/);
   });
 
   it("waits for Puck to be ready, then shows the latest page whole", () => {

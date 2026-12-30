@@ -7,8 +7,9 @@ import {
   type SharedSectionId,
 } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import type { Finding } from "@webforge/site-check";
+import { checkSite, type Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
@@ -152,7 +153,7 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
     const finding = (...marks: string[]): Finding => ({
       key: `${pageId}/${nodeId}/${field}`,
       place: { kind: "element", on: pageId, nodeId },
-      examples: { marks },
+      examples: { elements: [{ nodeId, marks }] },
     });
     const both = finding(field, "text");
     expect(confirmFor("placeholders", both, actions)).toBeUndefined();
@@ -184,7 +185,7 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
     const finding: Finding = {
       key: `${pageId}/${nodeId}/members#x`,
       place: { kind: "element", on: pageId, nodeId },
-      examples: { marks: ["members.1.bio"] },
+      examples: { elements: [{ nodeId, marks: ["members.1.bio"] }] },
     };
     confirmFor("sampleDetails", finding, actions)?.();
     const props = session.history.document.getState().pages[pageId]?.doc.content[0]?.props;
@@ -193,6 +194,52 @@ describe("This Is Correct on a text marked as an example (#1228)", () => {
     const { examples: _, ...sample } = finding;
     expect(confirmFor("sampleDetails", sample, actions)).toBeUndefined();
   });
+});
+
+describe("a section's prices, one row wherever they're kept (#3068)", () => {
+  const PRICES = "prices" as SharedSectionId;
+  const pricing = testNode("Pricing", "pricing", {
+    title: "Prices",
+    items: ["£160", "£550", "£850"].map((price, index) =>
+      testNode("PricingPlan", `plan-${index}`, { price, examples: { price: true } }),
+    ),
+  });
+  const inColumns = testNode("Footer", "foot", {
+    columns: [testNode("FooterColumn", "column", { content: [pricing] })],
+  });
+
+  it.each(["shared", "header", "footer"] as const)(
+    "This Is Correct clears them all where they are, in one undo step: %s",
+    (where) => {
+      const { session, actions } = setUp();
+      session.edit("insert", "Added prices", (draft) => {
+        if (where === "header") draft.layout.header.push(pricing);
+        if (where === "footer") draft.layout.footer.push(inColumns);
+        if (where !== "shared") return;
+        draft.sharedSections[PRICES] = { id: PRICES, name: "Prices", section: pricing };
+        // Shown on every page, and kept once.
+        for (const page of Object.values(draft.pages)) {
+          page.doc.content.push(
+            testNode(SHARED_COPY_TYPE, `copy-${page.id}`, { sharedSectionId: PRICES }),
+          );
+        }
+      });
+      const before = session.history.document.getState();
+      const found = () =>
+        checkSite({ site: session.history.document.getState(), catalogue: CATALOGUE }, "publish")
+          .results.find(({ rule }) => rule === "sampleDetails")
+          ?.findings.filter(({ key }) => key.includes("/prices#")) ?? [];
+      const [row, ...others] = found();
+      expect(others).toEqual([]);
+      expect(row?.examples?.named).toHaveLength(3);
+
+      if (row !== undefined) confirmFor("sampleDetails", row, actions)?.();
+      expect(found()).toEqual([]);
+      expect(JSON.stringify(session.history.document.getState())).not.toContain('"price":true');
+      session.history.undo();
+      expect(session.history.document.getState()).toEqual(before);
+    },
+  );
 });
 
 describe("Fixes that open Page Settings (#1443)", () => {

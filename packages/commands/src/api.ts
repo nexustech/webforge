@@ -2,7 +2,7 @@ import { t } from "@webforge/i18n";
 import { isKeyOf } from "@webforge/model";
 import { CATALOGUE_RESOURCE, catalogueResourceText } from "./catalogue.js";
 import { COMMANDS } from "./commands.js";
-import { clearedAltNote, failed, type Plan, type QueryFailure } from "./plan.js";
+import { failed, noteOf, type Plan, type QueryFailure } from "./plan.js";
 import { QUERIES } from "./queries.js";
 import type { Actor, CommandHost, CommandResult } from "./types.js";
 
@@ -106,11 +106,13 @@ export function createCommandApi(host: CommandHost): CommandApi {
       // Checked once, for the plan and for its plan again after the question.
       const checked = command.check(input);
       if (failed(checked)) return checked;
+      const told = new Set(actor.told);
       /** The command planned against the site as it is now. */
       const planNow = () =>
         command.plan(host.history.document.getState(), checked, {
           published: host.published(),
           catalogue: host.catalogue(),
+          told,
         });
       const first = planNow();
       if (failed(first)) return first;
@@ -141,6 +143,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
       // The step it ran as: an AI app's run has no coalesce key, so it's always an entry of its own.
       // One that changed nothing added none, and the newest is someone else's: no step is named.
       const after = newest();
+      const note = noteOf(plan);
       const entryId = after === before ? undefined : after;
       return {
         status: "done",
@@ -148,7 +151,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
         ...(plan.id === undefined ? {} : { id: plan.id }),
         ...(entryId === undefined ? {} : { entryId }),
         ...(plan.target === undefined ? {} : { target: plan.target }),
-        ...(plan.clearedAlt === undefined ? {} : { note: clearedAltNote(plan.clearedAlt) }),
+        ...(note === undefined ? {} : { note }),
         ...(plan.contrast === undefined ? {} : { contrast: plan.contrast }),
       };
     },

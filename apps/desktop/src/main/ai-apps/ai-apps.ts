@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { oneLine } from "@webforge/model";
 import { z } from "zod";
 import { AI_CLIENT_IDS, type AiClientId, clientOf } from "../../shared/ai-clients/index.js";
 import { type FileCredentialStore, mcpCredentialKey } from "../credential-store.js";
@@ -162,14 +163,7 @@ export type AiApps = {
 };
 
 /** `name` as an app's name: one line, no control characters, trimmed, at most {@link NAME_MAX}. */
-export function cleanAppName(name: string): string {
-  return name
-    .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ")
-    .replace(/\s+/gu, " ")
-    .trim()
-    .slice(0, NAME_MAX)
-    .trim();
-}
+export const cleanAppName = (name: string): string => oneLine(name, NAME_MAX);
 
 /** 256 random bits, base64url: a proof. */
 const secret = () => randomBytes(32).toString("base64url");

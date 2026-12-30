@@ -446,7 +446,11 @@ describe("a finding in a list's item (#2942)", () => {
       describeDetail(
         {
           ...at({ kind: "element", on: doc.homePageId, nodeId: "team" }),
-          examples: { marks: ["members.a.bio"], named, ...(more === undefined ? {} : { more }) },
+          examples: {
+            elements: [{ nodeId: "team", marks: ["members.a.bio"] }],
+            named,
+            ...(more === undefined ? {} : { more }),
+          },
         },
         doc,
         library,

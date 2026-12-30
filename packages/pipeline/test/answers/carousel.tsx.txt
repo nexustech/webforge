@@ -1,0 +1,48 @@
+import { defineCustomComponent, Carousel, Slide, Picture } from "@webforge/component";
+
+export default defineCustomComponent({
+  label: "Photo slideshow",
+  place: "section",
+  fields: {
+    photos: {
+      kind: "list",
+      label: "Photos",
+      itemLabel: "Photo",
+      help: "Your photos, shown one at a time with each one's name under it. Up to 100.",
+      fields: {
+        photo: { kind: "media", label: "Photo" },
+        name: { kind: "text", label: "Name" },
+      },
+      defaults: { name: "Photo name" },
+    },
+  },
+  defaults: {
+    photos: [
+      { id: "1", name: "First photo" },
+      { id: "2", name: "Second photo" },
+      { id: "3", name: "Third photo" },
+    ],
+  },
+  render: ({ photos }) => (
+    <section className="px-4 py-8">
+      <div className="mx-auto max-w-4xl">
+        <Carousel label="Photos" dots="under">
+          {photos.slice(0, 100).map((item) => (
+            <Slide key={item.id}>
+              <figure>
+                <Picture
+                  value={item.photo}
+                  className="aspect-[4/3] w-full object-contain"
+                  sizes="(min-width: 896px) 896px, 100vw"
+                />
+                {item.name && (
+                  <figcaption className="mt-3 text-center text-lg font-medium">{item.name}</figcaption>
+                )}
+              </figure>
+            </Slide>
+          ))}
+        </Carousel>
+      </div>
+    </section>
+  ),
+});

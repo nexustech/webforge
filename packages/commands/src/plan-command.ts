@@ -4,7 +4,15 @@ import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
 import { z } from "zod";
 import { type CommandDef, defineCommand } from "./define.js";
-import { type ClearedAlt, type Failure, fail, failed, invalid, type PlanSummary } from "./plan.js";
+import {
+  type ClearedAlt,
+  type Failure,
+  fail,
+  failed,
+  invalid,
+  type LateFlag,
+  type PlanSummary,
+} from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
 
 /** The longest plan: a whole site's build, with room to spare. */
@@ -156,6 +164,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
       const removesPages: PageId[] = [];
       // Where its steps' new pictures cleared alt text, for one short note (#1371).
       const clearedAlt: ClearedAlt[] = [];
+      const lateFlags: LateFlag[] = [];
       const summary: PlanSummary = {
         pagesAdded: [],
         pagesRemoved: [],
@@ -181,7 +190,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         // Checked once, its defaults filled in once, for its plan and its summary alike (#1990).
         const checked = command.check(step.input);
         if (failed(checked)) return stepFailed(checked);
-        const planned = command.plan(working, checked, context);
+        const planned = command.plan(working, checked, { ...context, before: site });
         if (failed(planned)) return stepFailed(planned);
         command.summarize(summary, working, checked);
         const asked = planned.confirm?.("{app}");
@@ -194,6 +203,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         structural ||= planned.structural;
         if (planned.removesPages !== undefined) removesPages.push(...planned.removesPages);
         if (planned.clearedAlt !== undefined) clearedAlt.push(...planned.clearedAlt);
+        if (planned.lateFlags !== undefined) lateFlags.push(...planned.lateFlags);
         recipes.push(planned.recipe);
         // Frozen as each step leaves it, so nothing a recipe keeps from it can change under it.
         working = produce(working, (draft) => {
@@ -227,6 +237,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         }),
         ...(removesPages.length === 0 ? {} : { removesPages }),
         ...(clearedAlt.length === 0 ? {} : { clearedAlt }),
+        ...(lateFlags.length === 0 ? {} : { lateFlags }),
         ...(contrast === undefined ? {} : { contrast }),
         recipe: (draft) => {
           for (const recipe of recipes) recipe(draft);

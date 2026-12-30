@@ -119,6 +119,12 @@ export type Actor = {
    * page (D7) is made unasked; one that {@link Confirmation.alwaysAsk} is still asked.
    */
   readonly unasked?: boolean | undefined;
+  /**
+   * The details the person told this app, by the keys the check for made-up ones compares (#3075):
+   * the in-app assistant's conversation, which Webforge holds. None for any other app, whose
+   * conversation it can't see.
+   */
+  readonly told?: readonly string[] | undefined;
   /** Lets this app work without asking, offered in a question it asks (5.35). */
   readonly offerUnasked?: (() => void) | undefined;
 };
@@ -148,7 +154,10 @@ export type CommandResult =
       readonly entryId?: string;
       /** The page, and the element on it, that it changed, for the assistant's _Show_ (6.9b). */
       readonly target?: CommandTarget;
-      /** What the app should tell the person, or ask them: a picture's cleared alt text (#1371). */
+      /**
+       * What the app should tell the person, or ask them: a picture's cleared alt text (#1371), a
+       * flag that came too late (#3081).
+       */
       readonly note?: string;
       /**
        * What a theme change leaves hard to read, with a shade of each colour that reads and the

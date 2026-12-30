@@ -365,7 +365,7 @@
           "props": {
             "id": "footer",
             "contentWidth": "wide",
-            "text": "Brightside Electrical · Registered and insured electricians in Leeds",
+            "text": "Brightside Electrical · Electrical work for homes and businesses",
             "variant": "columns",
             "columns": [
               {
@@ -400,7 +400,7 @@
                       "props": {
                         "id": "footer-contact-details",
                         "title": "Visit us",
-                        "text": "<p>Call us for a free quote.</p>",
+                        "text": "<p>Call us for a quote.</p>",
                         "showHours": true,
                         "showContact": true
                       }
@@ -443,9 +443,9 @@
                 "variant": "split",
                 "colors": "page",
                 "alignment": "left",
-                "title": "Safe, tidy electrical work in Leeds",
-                "text": "Rewires, lighting, fuse boxes and car chargers, from a small local team that turns up when we say we will.",
-                "buttonLabel": "Get a free quote",
+                "title": "Safe, tidy electrical work",
+                "text": "Rewires, lighting, fuse boxes and car chargers. Tell us what you need, and we'll talk you through it.",
+                "buttonLabel": "Get a quote",
                 "buttonLink": {
                   "kind": "page",
                   "pageId": "trades-contact",
@@ -464,15 +464,18 @@
                 "id": "stats",
                 "variant": "row",
                 "colors": "inverse",
-                "title": "Since 2010",
-                "text": "<p>Homes and small businesses across Leeds and nearby.</p>",
+                "title": "In numbers",
+                "text": "<p>Homes, landlords and small businesses.</p>",
                 "items": [
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-0",
                       "number": "1,200+",
-                      "label": "jobs done"
+                      "label": "jobs done",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   },
                   {
@@ -480,15 +483,21 @@
                     "props": {
                       "id": "stat-1",
                       "number": "15",
-                      "label": "years in business"
+                      "label": "years in business",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-2",
-                      "number": "4.9",
-                      "label": "average review"
+                      "number": "2",
+                      "label": "electricians on the team",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   }
                 ],
@@ -502,15 +511,15 @@
                 "variant": "centred",
                 "colors": "page",
                 "title": "Why choose us",
-                "text": "<p>The things people tell us they value most.</p>",
+                "text": "<p>What you can expect from us.</p>",
                 "items": [
                   {
                     "type": "Feature",
                     "props": {
                       "id": "feature-0",
-                      "icon": "shield-check",
-                      "title": "Registered and insured",
-                      "text": "<p>Every job is certified, and we give you the paperwork when we finish.</p>"
+                      "icon": "message-square-text",
+                      "title": "Plain answers",
+                      "text": "<p>We tell you what needs doing, what doesn't, and why.</p>"
                     }
                   },
                   {
@@ -548,7 +557,12 @@
                       "id": "testimonial-0",
                       "quote": "Rewired our whole house in four days and left it spotless. Clear prices from the start.",
                       "name": "Gareth",
-                      "role": "Full rewire, Headingley"
+                      "role": "Full rewire",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -557,7 +571,12 @@
                       "id": "testimonial-1",
                       "quote": "Fitted our car charger the week after we asked. Neat job, and they showed us how the app works.",
                       "name": "Nadia",
-                      "role": "EV charger, Roundhay"
+                      "role": "EV charger",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -566,7 +585,12 @@
                       "id": "testimonial-2",
                       "quote": "Came out the same day when our power kept tripping, and found the fault in an hour.",
                       "name": "Chris",
-                      "role": "Fault finding, Morley"
+                      "role": "Fault finding",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   }
                 ]
@@ -578,7 +602,7 @@
                 "id": "call-to-action",
                 "variant": "banner",
                 "colors": "inverse",
-                "title": "Need an electrician this week?",
+                "title": "Need an electrician?",
                 "text": "Ring us and we'll tell you when we can come, and roughly what it will cost.",
                 "buttonLabel": "Call us",
                 "buttonLink": {
@@ -625,7 +649,7 @@
                       "id": "service-0",
                       "icon": "house",
                       "title": "Rewires",
-                      "text": "<p>Whole or part rewires, planned around you so you're never without power for long.</p>"
+                      "text": "<p>Whole or part rewires, planned around how you use your home.</p>"
                     }
                   },
                   {
@@ -643,7 +667,7 @@
                       "id": "service-2",
                       "icon": "zap",
                       "title": "Fuse boxes",
-                      "text": "<p>New consumer units with the latest safety switches.</p>"
+                      "text": "<p>Old fuse boxes replaced with a modern consumer unit.</p>"
                     }
                   },
                   {
@@ -652,7 +676,7 @@
                       "id": "service-3",
                       "icon": "plug-zap",
                       "title": "Car chargers",
-                      "text": "<p>Home chargers fitted, with help to get the grant if you can.</p>"
+                      "text": "<p>Home chargers fitted, set up and explained.</p>"
                     }
                   },
                   {
@@ -684,22 +708,22 @@
                 "variant": "steps",
                 "colors": "page",
                 "title": "How it works",
-                "text": "<p>From your first call to a signed-off job.</p>",
+                "text": "<p>From your first call to a finished job.</p>",
                 "items": [
                   {
                     "type": "Step",
                     "props": {
                       "id": "how-it-works-step-0",
                       "title": "Call or message us",
-                      "text": "<p>Tell us what needs doing. We'll usually reply the same day.</p>"
+                      "text": "<p>Tell us what needs doing, and send a photo if it helps.</p>"
                     }
                   },
                   {
                     "type": "Step",
                     "props": {
                       "id": "how-it-works-step-1",
-                      "title": "Free visit and quote",
-                      "text": "<p>We come and look, then give you a fixed price in writing.</p>"
+                      "title": "A visit and a quote",
+                      "text": "<p>We come and look, then give you a price.</p>"
                     }
                   },
                   {
@@ -714,8 +738,8 @@
                     "type": "Step",
                     "props": {
                       "id": "how-it-works-step-3",
-                      "title": "Signed off",
-                      "text": "<p>You get your safety certificate and our 12-month guarantee.</p>"
+                      "title": "Finished and explained",
+                      "text": "<p>We show you how it all works, and answer your questions.</p>"
                     }
                   }
                 ]
@@ -728,7 +752,7 @@
                 "variant": "cards",
                 "colors": "inverse",
                 "title": "Prices for common jobs",
-                "text": "<p>Fixed prices, agreed before we start. Bigger jobs get a free written quote.</p>",
+                "text": "<p>We agree the price with you before we start.</p>",
                 "items": [
                   {
                     "type": "PricingPlan",
@@ -745,7 +769,10 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": ""
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   },
                   {
@@ -755,7 +782,7 @@
                       "name": "New fuse box",
                       "price": "£550",
                       "period": "fitted",
-                      "details": "<p>A new consumer unit, tested and certified, usually in a day.</p>",
+                      "details": "<p>A new consumer unit in place of your old fuse box.</p>",
                       "buttonLabel": "Get a quote",
                       "link": {
                         "kind": "page",
@@ -763,7 +790,10 @@
                         "newTab": false
                       },
                       "featured": true,
-                      "badge": "Most asked for"
+                      "badge": "For older homes",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   },
                   {
@@ -773,7 +803,7 @@
                       "name": "Car charger",
                       "price": "from £850",
                       "period": "fitted",
-                      "details": "<p>A 7 kW home charger on your wall, set up and tested.</p>",
+                      "details": "<p>A 7 kW home charger on your wall, set up and explained.</p>",
                       "buttonLabel": "Get a quote",
                       "link": {
                         "kind": "page",
@@ -781,7 +811,10 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": ""
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   }
                 ]
@@ -799,24 +832,24 @@
                     "type": "FaqItem",
                     "props": {
                       "id": "faq-0",
-                      "question": "Do you give free quotes?",
-                      "answer": "<p>Yes. For anything bigger than a small job we'll come and look, then send a written quote.</p>"
+                      "question": "How do I get a quote?",
+                      "answer": "<p>Ring us or send a message. For a bigger job we'll come and look first, then give you a price.</p>"
                     }
                   },
                   {
                     "type": "FaqItem",
                     "props": {
                       "id": "faq-1",
-                      "question": "Which areas do you cover?",
-                      "answer": "<p>Leeds and anywhere within about 15 miles: Wakefield, Bradford and Harrogate included.</p>"
+                      "question": "Do you cover my area?",
+                      "answer": "<p>Tell us your postcode and we'll let you know.</p>"
                     }
                   },
                   {
                     "type": "FaqItem",
                     "props": {
                       "id": "faq-2",
-                      "question": "Will I get a certificate?",
-                      "answer": "<p>Yes. Every job that needs one is certified, and we send it to you and to building control.</p>"
+                      "question": "Will I get any paperwork?",
+                      "answer": "<p>That depends on the job. Ask us when you book, and we'll tell you what yours needs.</p>"
                     }
                   }
                 ]
@@ -846,7 +879,7 @@
                 "id": "gallery",
                 "variant": "grid",
                 "colors": "page",
-                "title": "Recent jobs",
+                "title": "The kind of work we do",
                 "images": [
                   {
                     "type": "GalleryImage",
@@ -855,7 +888,7 @@
                       "image": {
                         "mediaId": "trades-job-1"
                       },
-                      "caption": "Kitchen rewire, Chapel Allerton"
+                      "caption": "Kitchen rewire"
                     }
                   },
                   {
@@ -865,7 +898,7 @@
                       "image": {
                         "mediaId": "trades-job-2"
                       },
-                      "caption": "New sockets, Roundhay"
+                      "caption": "New sockets"
                     }
                   },
                   {
@@ -875,7 +908,7 @@
                       "image": {
                         "mediaId": "trades-job-3"
                       },
-                      "caption": "Patio power, Horsforth"
+                      "caption": "Patio power"
                     }
                   },
                   {
@@ -885,7 +918,7 @@
                       "image": {
                         "mediaId": "trades-job-4"
                       },
-                      "caption": "New fuse box, Armley"
+                      "caption": "New fuse box"
                     }
                   },
                   {
@@ -895,7 +928,7 @@
                       "image": {
                         "mediaId": "trades-job-5"
                       },
-                      "caption": "Bathroom refit, Otley"
+                      "caption": "Bathroom refit"
                     }
                   },
                   {
@@ -905,7 +938,7 @@
                       "image": {
                         "mediaId": "trades-job-6"
                       },
-                      "caption": "Outdoor power, Pudsey"
+                      "caption": "Outdoor power"
                     }
                   }
                 ]
@@ -935,8 +968,8 @@
                 "id": "story",
                 "variant": "imageLeft",
                 "colors": "page",
-                "title": "A small, local team",
-                "text": "<p>Dan started Brightside in 2010 with one van and a toolbag. Today there are two of us, and most of our work comes from people who've used us before or been told about us by a neighbour.</p><p>We'd rather do fewer jobs well than rush, so we'll always tell you honestly when we can fit you in.</p>",
+                "title": "Electricians you can talk to",
+                "text": "<p>Brightside Electrical does the jobs people need most: rewires, lighting, fuse boxes and car chargers.</p><p>We'd rather do fewer jobs well than rush, so we'll always tell you honestly when we can fit you in.</p>",
                 "image": {
                   "mediaId": "trades-van"
                 }
@@ -949,7 +982,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Who'll turn up",
-                "text": "<p>Both of us are fully qualified electricians.</p>",
+                "text": "<p>The people who'll be at your door.</p>",
                 "items": [
                   {
                     "type": "TeamMember",
@@ -960,6 +993,11 @@
                       "text": "<p>Rewires, fuse boxes and anything tricky.</p>",
                       "photo": {
                         "mediaId": "trades-dan"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   },
@@ -972,6 +1010,11 @@
                       "text": "<p>Lighting, car chargers and safety checks.</p>",
                       "photo": {
                         "mediaId": "trades-priya"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   }
@@ -1002,8 +1045,8 @@
                 "id": "contact-details",
                 "variant": "split",
                 "colors": "page",
-                "title": "Get a free quote",
-                "text": "<p>Ring, email or send the form below. Photos of the job help us give you a price quickly.</p>",
+                "title": "Get a quote",
+                "text": "<p>Ring, email or send the form below. Photos of the job help us give you a price.</p>",
                 "showHours": true,
                 "showContact": true
               }
@@ -1014,7 +1057,7 @@
                 "id": "contact-form",
                 "colors": "inverse",
                 "title": "Tell us about the job",
-                "text": "<p>What needs doing, where, and when suits you. We reply within a working day.</p>",
+                "text": "<p>What needs doing, where, and when suits you.</p>",
                 "askPhone": true,
                 "buttonLabel": "Send"
               }

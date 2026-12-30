@@ -124,6 +124,34 @@ describe("the window's own AI tools (4.9)", () => {
     expect(JSON.stringify(answer)).not.toContain(MARKER);
   });
 
+  it("says which elements and fields the examples to check are in, never what they say (#3068)", () => {
+    const site = siteWithBareImage();
+    const plan = (id: string) => ({
+      type: "PricingPlan",
+      props: { id, price: `£45 ${MARKER}`, examples: { price: true as const } },
+    });
+    site.pages[site.homePageId]?.doc.content.push({
+      type: "Pricing",
+      props: { id: "prices", title: MARKER, items: [plan("one"), plan("two")] },
+    });
+    const { tools } = setUp(site);
+
+    const answer = tools.runSiteCheck();
+    const data = answer?.status === "done" && "data" in answer ? answer.data : undefined;
+    const { found } = data as { found: { rule: string; places: unknown[]; examples?: unknown }[] };
+    const rule = found.find((each) => each.rule === "sampleDetails");
+    expect(rule?.places).toEqual([{ kind: "element", on: site.homePageId, nodeId: "prices" }]);
+    expect(rule?.examples).toEqual([
+      [
+        { nodeId: "one", marks: ["price"] },
+        { nodeId: "two", marks: ["price"] },
+      ],
+    ]);
+    // No other rule has any.
+    expect(found.filter((each) => each.examples !== undefined)).toEqual([rule]);
+    expect(JSON.stringify(answer)).not.toContain(MARKER);
+  });
+
   it("says which colours a theme contrast finding is about, and its ratios (#1253)", () => {
     const site = siteWithBareImage();
     // Text nearly the page's own colour: hard to read on every surface.

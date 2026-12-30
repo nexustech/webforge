@@ -669,7 +669,12 @@
                       "id": "testimonial-0",
                       "quote": "We came for one course and stayed for three. The lamb was wonderful.",
                       "name": "Priya",
-                      "role": "Dinner for two"
+                      "role": "Dinner for two",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -678,7 +683,12 @@
                       "id": "testimonial-1",
                       "quote": "Warm, relaxed and delicious. We talked all evening and nobody hurried us.",
                       "name": "George",
-                      "role": "Birthday dinner"
+                      "role": "Birthday dinner",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -687,7 +697,12 @@
                       "id": "testimonial-2",
                       "quote": "The kind of place you tell your friends about, then wish you hadn’t.",
                       "name": "Fern",
-                      "role": "Dinner with friends"
+                      "role": "Dinner with friends",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   }
                 ]

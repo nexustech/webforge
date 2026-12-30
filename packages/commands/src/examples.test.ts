@@ -1,9 +1,10 @@
-import { clearEditedExamples, findNode, type NodeDoc } from "@webforge/model";
+import { clearEditedExamples, clearExample, findNode, type NodeDoc } from "@webforge/model";
 import { teamComponent, testNode } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { createCommandApi } from "./api.js";
 import { app, content, home, setup } from "./api.test-helper.js";
+import { COMMANDS } from "./commands.js";
 
 /**
  * The in-app assistant and AI apps write text through these commands (#1228, WN-3): each call here
@@ -306,5 +307,437 @@ describe("the texts in a list's items (#2942)", () => {
     expect(done).toMatchObject({ status: "done" });
     const field = findNode(content(history), ({ props }) => Array.isArray(props.options));
     expect(field?.props.examples).toEqual({ "options.s.label": true });
+  });
+});
+
+/** The commands on a Section holding a plan, a dish and a Buy button, and a Hero, saying nothing. */
+function withPrices(edit: (content: NodeDoc[]) => void = () => undefined) {
+  const { history, host } = setup(true, (doc) => {
+    const top = doc.pages[doc.homePageId]?.doc.content ?? [];
+    top.push(
+      testNode("Pricing", "pricing", { items: [testNode("PricingPlan", "plan", { price: "" })] }),
+      testNode("Menu", "menu", { items: [testNode("MenuItem", "dish", { price: "" })] }),
+      testNode("Section", "shop", { content: [testNode("BuyButton", "buy", { price: "" })] }),
+    );
+    edit(top);
+  });
+  const api = createCommandApi(host);
+  const location = home(history);
+  const props = (id: string) => findNode(content(history), (each) => each.props.id === id)?.props;
+  const marks = (id: string) => Object.keys(props(id)?.examples ?? {});
+  const write = async (nodeId: string, values: object, examples?: string[]) => {
+    const input = { location, nodeId, values, ...(examples === undefined ? {} : { examples }) };
+    const done = await api.run("updateFields", input, app);
+    expect(done.status).toBe("done");
+    return done.status === "done" ? done.note : undefined;
+  };
+  const plan = async (...steps: readonly [string, object, string[]?][]) => {
+    const commands = steps.map(([nodeId, values, examples]) => ({
+      name: "updateFields",
+      input: { location, nodeId, values, ...(examples === undefined ? {} : { examples }) },
+    }));
+    const done = await api.run("plan", { title: "Prices", commands }, app);
+    expect(done.status).toBe("done");
+    return done.status === "done" ? done.note : undefined;
+  };
+  /** As *This Is Correct* does. */
+  const confirm = (id: string, ...fields: string[]) =>
+    history.run("Marked as correct", (draft) => {
+      const top = draft.pages[draft.homePageId]?.doc.content ?? [];
+      const node = findNode(top, (each) => each.props.id === id);
+      for (const field of fields) if (node !== undefined) clearExample(node.props, field);
+    });
+  return { history, api, location, props, marks, write, plan, confirm };
+}
+
+describe("a made-up price, whatever its currency (#3069)", () => {
+  it.each(["850", "£850", "40 kr", "CHF 40", "from 4.50"])(
+    "marks %s in a price field nobody gave it for, however it's written there",
+    async (price) => {
+      const { api, location, marks, write, history } = withPrices();
+      await write("plan", { price });
+      await write("dish", { price });
+      await api.run("editText", { location, nodeId: "buy", field: "price", text: price }, app);
+      expect([marks("plan"), marks("dish"), marks("buy")]).toEqual([
+        ["price"],
+        ["price"],
+        ["price"],
+      ]);
+      const added = await api.run(
+        "addNode",
+        { location, type: "PricingPlan", parentId: "pricing", slot: "items", values: { price } },
+        app,
+      );
+      const id = added.status === "done" ? added.id : undefined;
+      const plan = findNode(content(history), (each) => each.props.id === id);
+      expect(Object.keys(plan?.props.examples ?? {})).toEqual(["price"]);
+    },
+  );
+
+  it("doesn't mark a price the site gives in another form, in a text, a table or a price field", async () => {
+    const { marks, write } = withPrices((top) => {
+      top.push(
+        testNode("Text", "words", { text: "<p>The full service is £850. Flat white 4.50</p>" }),
+        testNode("Table", "table", {
+          columns: 2,
+          rows: [testNode("TableRow", "row", { cell1: "Dry cut", cell2: "from £45" })],
+        }),
+        testNode("BuyButton", "own", { price: "£1,200" }),
+      );
+    });
+    await write("plan", { price: "from £850.00" });
+    await write("dish", { price: "£4.50" });
+    await write("buy", { price: "1200 kr" });
+    expect([marks("plan"), marks("dish"), marks("buy")]).toEqual([[], [], []]);
+    await write("dish", { price: "£45" });
+    expect(marks("dish")).toEqual([]);
+  });
+
+  it("marks a price the site has only as a bare whole number, in a text or a title", async () => {
+    const { marks, write, history } = withPrices((top) => {
+      top.push(
+        testNode("Text", "words", { text: "<p>Boiler swaps from 850, and 60 edited photos</p>" }),
+        testNode("Table", "table", {
+          columns: 2,
+          rows: [testNode("TableRow", "row", { cell1: "Dry cut", cell2: "45" })],
+        }),
+      );
+    });
+    history.run("Describe", (draft) => {
+      const page = draft.pages[draft.homePageId];
+      if (page !== undefined) page.settings.description = "Full service from 900";
+    });
+    await write("plan", { price: "£850" });
+    await write("dish", { price: "£60" });
+    await write("buy", { price: "45" });
+    expect([marks("plan"), marks("dish"), marks("buy")]).toEqual([["price"], ["price"], ["price"]]);
+    await write("plan", { price: "£900" });
+    expect(marks("plan")).toEqual(["price"]);
+  });
+
+  it("marks a bare whole number in no other field, as before", async () => {
+    const { marks, write } = withPrices();
+    await write("hero", { title: "Boiler swaps from 850" });
+    expect(marks("hero")).toEqual([]);
+    await write("hero", { title: "Boiler swaps from £850" });
+    expect(marks("hero")).toEqual(["title"]);
+  });
+
+  it("never lets what a command wrote vouch for itself: together, apart or in a plan", async () => {
+    const said = { title: "A flat white is £4.50" };
+    const apart = withPrices();
+    await apart.write("dish", { price: "£4.50" });
+    await apart.write("hero", said);
+    expect([apart.marks("dish"), apart.marks("hero")]).toEqual([["price"], ["title"]]);
+
+    const planned = withPrices();
+    await planned.plan(["hero", said], ["dish", { price: "£4.50" }]);
+    expect([planned.marks("dish"), planned.marks("hero")]).toEqual([["price"], ["title"]]);
+
+    // A currency `main` didn't know, and a price with no sign, are marked in a sentence too.
+    for (const price of ["40 kr", "45.50"]) {
+      const next = withPrices();
+      await next.write("hero", { title: `Haircuts are ${price}` });
+      await next.write("plan", { price });
+      expect([next.marks("hero"), next.marks("plan")], price).toEqual([["title"], ["price"]]);
+    }
+
+    // A bare whole number isn't marked in a sentence, and gives nothing there: the next command or
+    // the next step of a plan.
+    const separate = withPrices();
+    await separate.write("hero", { title: "Boiler swaps from 850" });
+    await separate.write("plan", { price: "£850" });
+    expect([separate.marks("hero"), separate.marks("plan")]).toEqual([[], ["price"]]);
+    const bare = withPrices();
+    await bare.plan(["hero", { title: "Boiler swaps from 850" }], ["plan", { price: "850" }]);
+    expect(bare.marks("plan")).toEqual(["price"]);
+  });
+
+  it("compares every other detail of a plan with the site as its steps leave it, as before", async () => {
+    const { plan, marks, history } = withPrices();
+    history.run("Set hours", (draft) => {
+      draft.settings.contact.openingHoursNote = "Open from 9am";
+    });
+    await plan(["hero", { title: "Ring us" }], ["dish", { description: "<p>From 9am</p>" }]);
+    expect(marks("dish")).toEqual([]);
+  });
+
+  it("takes a price as given once the person says it's correct", async () => {
+    const { confirm, marks, write } = withPrices();
+    await write("plan", { price: "£850" });
+    confirm("plan", "price");
+    await write("buy", { price: "850" });
+    await write("dish", { price: "£850.00" });
+    expect([marks("buy"), marks("dish")]).toEqual([[], []]);
+  });
+});
+
+describe("what an app sends back as it was (#3081)", () => {
+  /** A Testimonials section with a rating and one review, and a heading, all confirmed or marked. */
+  function reviewed(marked: boolean) {
+    const mark = (...fields: string[]) =>
+      marked ? { examples: Object.fromEntries(fields.map((field) => [field, true])) } : {};
+    return withPrices((top) => {
+      const review = {
+        quote: "Lovely bread",
+        name: "Rosa",
+        role: "Regular",
+        rating: "5",
+        ...mark("quote", "name", "role", "rating"),
+      };
+      const said = { overallRating: "4.9", ratingLine: "from 312 reviews" };
+      top.push(
+        testNode("Testimonials", "reviews", {
+          ...said,
+          items: [testNode("Testimonial", "review", review)],
+          ...mark("overallRating", "ratingLine"),
+        }),
+        testNode("Text", "claim", { text: "<p>Loved by our regulars</p>", ...mark("text") }),
+      );
+    });
+  }
+  const REVIEW = { quote: "Lovely bread", name: "Rosa", role: "Regular", rating: "5" };
+
+  it.each([false, true])("keeps the state it had: marked %s", async (marked) => {
+    const { api, location, marks, write } = reviewed(marked);
+    const before = ["reviews", "review", "claim"].map(marks);
+    await write("reviews", { overallRating: "4.9", ratingLine: "from 312 reviews" });
+    await write("review", REVIEW);
+    // Flagged or not.
+    await write("claim", { text: "<p>Loved by our regulars</p>" });
+    await write("claim", { text: "<p>Loved by our regulars</p>" }, ["text"]);
+    for (const [nodeId, field, text] of [
+      ["reviews", "ratingLine", "from 312 reviews"],
+      ["review", "quote", REVIEW.quote],
+      ["claim", "text", "<p>Loved by our regulars</p>"],
+    ]) {
+      const done = await api.run("editText", { location, nodeId, field, text }, app);
+      expect(done.status).toBe("done");
+    }
+    expect(["reviews", "review", "claim"].map(marks)).toEqual(before);
+    expect(before.flat().length > 0).toBe(marked);
+  });
+
+  it("marks what changed and nothing beside it", async () => {
+    const { marks, write } = reviewed(false);
+    await write("review", { ...REVIEW, name: "Rosa B" });
+    expect(marks("review")).toEqual(["name"]);
+    await write("review", { rating: "4" });
+    expect(marks("review").toSorted()).toEqual(["name", "rating"]);
+    await write("reviews", { overallRating: "4.8", ratingLine: "from 312 reviews" });
+    expect(marks("reviews")).toEqual(["overallRating"]);
+    // Taken off, or emptied: nothing left to check.
+    await write("review", { rating: "none", name: "" });
+    expect(marks("review")).toEqual([]);
+  });
+
+  it("marks no review inside an element whose own text changed", async () => {
+    const { marks, write } = reviewed(false);
+    await write("reviews", { title: "Kind words" });
+    expect([marks("review"), marks("reviews")]).toEqual([[], []]);
+  });
+
+  it("tells the app of a flag that comes too late to mark anything", async () => {
+    const { marks, write, plan } = reviewed(false);
+    const same = { text: "<p>Loved by our regulars</p>" };
+    expect(await write("claim", same)).toBeUndefined();
+    expect(await write("claim", same, ["text"])).toContain('element "claim" ("text")');
+    expect(await plan(["claim", same, ["text"]], ["claim", same, ["text"]])).toMatch(
+      /in element "claim" \("text"\)\. /,
+    );
+    expect(marks("claim")).toEqual([]);
+    // One that's marked already needs no word, nor does one that changed.
+    expect(await reviewed(true).write("claim", same, ["text"])).toBeUndefined();
+    expect(await write("claim", { text: "<p>Loved by all</p>" }, ["text"])).toBeUndefined();
+    expect(marks("claim")).toEqual(["text"]);
+  });
+
+  it("gives a value a plan changes and puts back the state it had", async () => {
+    const same = { text: "<p>Loved by our regulars</p>" };
+    const other = { text: "<p>Fresh bread</p>" };
+    const own = reviewed(false);
+    await own.plan(
+      ["claim", other],
+      ["claim", same, ["text"]],
+      ["review", { rating: "4" }],
+      ["review", { rating: "5" }],
+    );
+    expect([own.marks("claim"), own.marks("review")]).toEqual([[], []]);
+    const made = reviewed(true);
+    await made.plan(["claim", other], ["claim", same]);
+    expect(made.marks("claim")).toEqual(["text"]);
+    // What the plan itself wrote and flagged keeps its mark when it's sent again without.
+    await own.plan(
+      ["claim", { text: "<p>Best in town</p>" }, ["text"]],
+      ["claim", { text: "<p>Best in town</p>" }],
+    );
+    expect(own.marks("claim")).toEqual(["text"]);
+  });
+
+  it("judges an element a plan deletes and adds again as new", async () => {
+    const { api, location, history } = reviewed(false);
+    const done = await api.run(
+      "plan",
+      {
+        title: "Again",
+        commands: [
+          { name: "removeNode", input: { location, nodeId: "review" } },
+          {
+            name: "addNode",
+            input: {
+              location,
+              type: "Testimonial",
+              parentId: "reviews",
+              slot: "items",
+              values: REVIEW,
+            },
+          },
+        ],
+      },
+      app,
+    );
+    expect(done.status).toBe("done");
+    const again = findNode(content(history), (each) => each.type === "Testimonial");
+    expect(Object.keys(again?.props.examples ?? {}).toSorted()).toEqual([
+      "name",
+      "quote",
+      "rating",
+      "role",
+    ]);
+  });
+
+  it("counts a text the element has by default as there already, as the app reads it", async () => {
+    const { marks, props, write } = withPrices((top) => {
+      top.push(testNode("Testimonials", "reviews", { items: [testNode("Testimonial", "bare")] }));
+    });
+    const quote = CATALOGUE.Testimonial?.defaults.quote;
+    expect(props("bare")?.quote).toBeUndefined();
+    await write("bare", { quote });
+    expect(marks("bare")).toEqual([]);
+    await write("bare", { quote: "Lovely bread" });
+    expect(marks("bare")).toEqual(["quote"]);
+  });
+
+  it("is undone with its marks in one step", async () => {
+    const { history, marks, props, write } = reviewed(false);
+    await write("review", { quote: "Lovely cakes" });
+    expect(marks("review")).toEqual(["quote"]);
+    history.undo();
+    expect([marks("review"), props("review")?.quote]).toEqual([[], "Lovely bread"]);
+  });
+});
+
+describe("every way an app adds a testimonial marks it (#3081)", () => {
+  it("is one of those below: only its section holds one, and only adding makes an element", () => {
+    const holders = Object.entries(CATALOGUE).flatMap(([type, { fields }]) =>
+      Object.values(fields).some(
+        (field) => field.kind === "slot" && field.allow?.includes("Testimonial"),
+      )
+        ? [type]
+        : [],
+    );
+    expect(holders).toEqual(["Testimonials"]);
+    // A page is added empty, and a slot is never set: `updateFields` refuses one.
+    expect(Object.keys(COMMANDS).filter((name) => /^add/.test(name))).toEqual([
+      "addNode",
+      "addPage",
+    ]);
+  });
+
+  const review = { type: "Testimonial", values: { quote: "Lovely bread", name: "Rosa" } };
+  const reviews = { type: "Testimonials", values: {} };
+  it.each<[string, object]>([
+    ["a section with its samples", { ...reviews, parentId: null, slot: null }],
+    [
+      "a section with reviews of the app's",
+      { type: "Testimonials", values: { items: [review] }, parentId: null, slot: null },
+    ],
+    ["a review in a section that's there", { ...review, parentId: "reviews", slot: "items" }],
+  ])("%s", async (_, input) => {
+    for (const inPlan of [false, true]) {
+      const { api, location, history } = withPrices((top) => {
+        top.push(testNode("Testimonials", "reviews", { items: [] }));
+      });
+      const add = { location, ...input };
+      const done = await (inPlan
+        ? api.run("plan", { title: "Add", commands: [{ name: "addNode", input: add }] }, app)
+        : api.run("addNode", add, app));
+      expect(done).toMatchObject({ status: "done" });
+      const added: NodeDoc[] = [];
+      findNode(content(history), (each) => {
+        if (each.type === "Testimonial") added.push(each);
+        return false;
+      });
+      for (const { props } of added) {
+        const texts = (["quote", "name", "role"] as const).filter(
+          (field) => typeof props[field] === "string" && props[field] !== "",
+        );
+        expect(Object.keys(props.examples ?? {}).toSorted()).toEqual(texts.toSorted());
+      }
+      expect(added.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("what the person told the app that asks (#3075)", () => {
+  const told = ["amount:850.00", "time:09:00", "phone:01134960001"];
+  const telling = { ...app, told };
+  const input = (location: object, nodeId: string, values: object) => ({
+    location,
+    nodeId,
+    values,
+  });
+
+  it("isn't marked, and what's made up beside it is", async () => {
+    const { api, location, marks } = withPrices();
+    const write = (nodeId: string, values: object) =>
+      api.run("updateFields", input(location, nodeId, values), telling);
+    await write("hero", { title: "£850, from 9am. Ring 0113 496 0001" });
+    await write("plan", { price: "from 850" });
+    expect([marks("hero"), marks("plan")]).toEqual([[], []]);
+    await write("hero", { title: "£850, from 9am until 6pm" });
+    await write("plan", { price: "from 900" });
+    expect([marks("hero"), marks("plan")]).toEqual([["title"], ["price"]]);
+  });
+
+  it("counts in every step of a plan, and never makes a testimonial or a rating real", async () => {
+    const { api, location, history } = withPrices();
+    const values = { quote: "Worth £850", name: "Rosa", rating: "5" };
+    const items = [{ type: "Testimonial", values }];
+    const commands = [
+      { name: "updateFields", input: input(location, "dish", { price: "£850" }) },
+      { name: "updateFields", input: input(location, "hero", { title: "From £850" }) },
+      {
+        name: "addNode",
+        input: { location, type: "Testimonials", parentId: null, slot: null, values: { items } },
+      },
+    ];
+    const done = await api.run("plan", { title: "Prices", commands }, telling);
+    expect(done.status).toBe("done");
+    const marked: string[] = [];
+    findNode(content(history), ({ type, props }) => {
+      if (props.examples !== undefined) {
+        marked.push(`${type}: ${Object.keys(props.examples).toSorted().join(" ")}`);
+      }
+      return false;
+    });
+    expect(marked).toEqual(["Testimonial: name quote rating role"]);
+  });
+
+  it("is never remembered as the site's: the next command, told nothing, is judged without it", async () => {
+    const { api, location, history, marks } = withPrices();
+    const same = input(location, "hero", { title: "From £850" });
+    await api.run("updateFields", same, telling);
+    expect(marks("hero")).toEqual([]);
+    // The very site the first was judged by, whose details are remembered.
+    history.undo();
+    await api.run("updateFields", same, app);
+    expect(marks("hero")).toEqual(["title"]);
+  });
+
+  it("is refused in a tool's own input, where an AI app could put it", async () => {
+    const { api, location } = withPrices();
+    const sent = { ...input(location, "hero", { title: "From £850" }), told };
+    expect((await api.run("updateFields", sent, app)).status).toBe("invalid");
   });
 });

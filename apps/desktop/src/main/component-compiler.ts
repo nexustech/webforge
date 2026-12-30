@@ -59,7 +59,9 @@ const failed = (reason: CompileFailure): Failed => ({ type: "component-failed", 
 const newSite = () => ({
   /** The answers given at once. */
   kept: createRecentlyUsed<ComponentResult>(KEPT_MAX, (result) =>
-    result.type === "component-compiled" ? result.code.length : JSON.stringify(result).length,
+    result.type === "component-compiled"
+      ? result.code.length + JSON.stringify([result.found, result.places]).length
+      : JSON.stringify(result).length,
   ),
   /** The sources that have run out of time or memory once. */
   failedOnce: new Set<string>(),

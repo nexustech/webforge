@@ -147,6 +147,7 @@ export function createAssistantService(options: AssistantServiceOptions): Assist
       replyingIn: (project) => replies.replyingIn(project),
       turnOf: (project, replyId) => replies.turnOf(project, replyId),
       settled: (project, replyId, steps) => replies.settled(project, replyId, steps),
+      told: (project) => replies.told(project),
       safetyFirst: (session, project, turn) => replies.safetyFirst(session, project, turn),
     },
   });
