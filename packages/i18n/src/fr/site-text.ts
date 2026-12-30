@@ -79,6 +79,7 @@ export const fr = {
   "siteText.nextImage": "Image suivante",
   "siteText.openLarger": "Agrandir : {name}",
   "siteText.galleryImage": "image",
+  "siteText.gallery": "Galerie",
   "siteText.noPosts": "Aucun article pour le moment.",
   "siteText.allPosts": "Tous les articles",
   "siteText.newerPosts": "Articles plus récents",

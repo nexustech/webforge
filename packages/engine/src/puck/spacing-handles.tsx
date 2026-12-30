@@ -29,7 +29,7 @@ import {
   useState,
 } from "react";
 import type { FieldDrag, GripPicker } from "../canvas-engine.js";
-import { type Box, onFrameScrolled, textLines } from "./bar-placement.js";
+import { onFrameScrolled, textLines } from "./bar-placement.js";
 import { CANVAS_HINT_ATTRIBUTE, drawnHintBox } from "./canvas-hint.js";
 import { visibleSideways } from "./canvas-scroll.js";
 import { canvasZoom } from "./canvas-zoom.js";
@@ -46,6 +46,7 @@ import {
   ROOT_DROP_ZONE,
   shownElementOf,
 } from "./puck-dom.js";
+import type { Box } from "./shown-box.js";
 import { useViewOption } from "./view-attributes.js";
 
 /**

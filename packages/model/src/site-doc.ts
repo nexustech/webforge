@@ -23,7 +23,7 @@ import { containsCopy, copyIssues, sharedSectionsDocSchema } from "./shared-sect
 import { copyTheme, DEFAULT_THEME, type ThemeTokens } from "./theme.js";
 
 /** The format of {@link SiteDoc} this build writes. Bumped with a migration and a fixture. */
-export const SITE_FORMAT_VERSION = 30;
+export const SITE_FORMAT_VERSION = 31;
 
 /**
  * The oldest format of {@link SiteDoc} this build opens (5.53, ADR 0012). Older sites came only
@@ -31,7 +31,8 @@ export const SITE_FORMAT_VERSION = 30;
  * `older-format`, saying so. It stays 24 while the format changes before the beta (25 → 26, a
  * site's own components, C1; 26 → 27, a Features section's Rows, #1635; 27 → 28, two layouts of
  * Testimonials, #1597; 28 → 29, pictures, links and rich text in a list's items, #2942; 29 → 30, a
- * business that is a new app or product, #1634), so the real steps from it keep an older-but-readable site in the tests: a copy kept before a format change, the
+ * business that is a new app or product, #1634; 30 → 31, a Gallery's Row, #1667), so the real steps
+ * from it keep an older-but-readable site in the tests: a copy kept before a format change, the
  * first save after a migrated read, an older paste or version. It moves up with the first format
  * change after the beta, which brings its own step.
  */

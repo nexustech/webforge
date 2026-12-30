@@ -38,11 +38,13 @@ const FOCUS_STYLES = [
 ] as const;
 
 /**
- * How `control` looks, with its two nearest ancestors: daisyUI shows some controls' focus on what
- * holds them (an FAQ question's box), and some by a change of colour (a menu's links), not a ring.
+ * How `control` looks, with what draws its ring, which can be the picture inside it, and its two
+ * nearest ancestors: daisyUI shows some controls' focus on what holds them (an FAQ question's box),
+ * and some by a change of colour (a menu's links), not a ring.
  */
-function looks(control: Element): string {
-  const elements = [control, control.parentElement, control.parentElement?.parentElement];
+function looks(control: HTMLElement): string {
+  const { parentElement } = control;
+  const elements = [control, ringedBy(control), parentElement, parentElement?.parentElement];
   return JSON.stringify(
     elements.map((element) => {
       if (element === null || element === undefined) return null;
@@ -133,6 +135,11 @@ export async function checkKeyboard(root: HTMLElement): Promise<void> {
     .map((element) => ({ element, tabIndex: element.getAttribute("tabindex") }));
   for (const { element } of skipped) element.tabIndex = -1;
   const openAtFirst = [...root.querySelectorAll<HTMLDetailsElement>("details[open]")];
+  // A strip of slides, which the browser scrolls to each link in turn.
+  const strips = [...root.querySelectorAll("[data-wf-carousel-track]")].map((strip) => ({
+    strip,
+    left: strip.scrollLeft,
+  }));
   const active = document.activeElement;
   if (active instanceof HTMLElement) active.blur();
   const still = document.createElement("style");
@@ -170,6 +177,7 @@ export async function checkKeyboard(root: HTMLElement): Promise<void> {
     still.remove();
     const focused = document.activeElement;
     if (focused instanceof HTMLElement) focused.blur();
+    for (const { strip, left } of strips) strip.scrollTo({ left, behavior: "instant" });
     window.scrollTo(0, 0);
   }
 }

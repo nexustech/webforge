@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { hasLink, RING_CLASS } from "@webforge/model";
+import { hasLink, RING_CLASS, RING_INSIDE_CLASS } from "@webforge/model";
 import { type LinkAttributes, linkAttributes } from "./bindings.js";
 import type { FieldDef, RenderContext } from "./schema.js";
 
@@ -19,10 +19,11 @@ export const PICTURE_LINK_FIELD = {
 
 /**
  * The classes of the link round a picture, whether it goes somewhere or opens the picture larger: as
- * large as the picture, its ring round where the picture's corners are, `corners` being theirs.
+ * large as the picture, its ring round where the picture's corners are, `corners` being theirs, or
+ * `inside` its edge, in a strip that cuts off what's outside (#1667).
  */
-export const pictureLinkClasses = (corners: string): string =>
-  `block ${RING_CLASS}${corners === "" ? "" : ` ${corners}`}`;
+export const pictureLinkClasses = (corners: string, inside = false): string =>
+  `block ${inside ? RING_INSIDE_CLASS : RING_CLASS}${corners === "" ? "" : ` ${corners}`}`;
 
 /**
  * The `<a>`'s attributes for a picture's set link, as {@link linkAttributes} makes any link's, with

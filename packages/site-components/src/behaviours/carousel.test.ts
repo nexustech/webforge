@@ -54,6 +54,7 @@ function page(
   track.scrollTo = scrolled as typeof track.scrollTo;
   before(track);
   let resized = () => {};
+  const watched: Element[] = [];
   runBehaviour("carousel", window, {
     setInterval,
     clearInterval,
@@ -61,7 +62,9 @@ function page(
       constructor(callback: () => void) {
         resized = callback;
       }
-      observe() {}
+      observe(element: Element) {
+        watched.push(element);
+      }
     },
   });
   const root = document.querySelector<HTMLElement>("[data-wf-carousel]");
@@ -72,7 +75,8 @@ function page(
     return found;
   };
   const status = () => root.querySelector("[data-wf-carousel-status]");
-  return { document, window, root, track, button, status, scrolled, resize: () => resized() };
+  const resize = () => resized();
+  return { document, window, root, track, button, status, scrolled, watched, resize };
 }
 
 /**
@@ -126,10 +130,26 @@ describe("the carousel behaviour (2.10)", () => {
     expect(root.querySelector<HTMLElement>("[data-wf-carousel-controls]")?.hidden).toBe(false);
   });
 
+  it("makes a strip whose one slide is wider than it a stop for Tab, as it scrolls (#1667)", () => {
+    const { track, root, resize, watched } = page({}, 1, false, (strip) => layOut(strip, 616, 400));
+    expect(watched).toEqual([track, ...track.children]);
+    expect(track.tabIndex).toBe(0);
+    expect(root.querySelector<HTMLElement>("[data-wf-carousel-controls]")?.hidden).toBe(true);
+    // The window made wider: it all shows, so there's nothing to scroll.
+    layOut(track, 616, 800);
+    resize();
+    expect(track.tabIndex).toBe(-1);
+    layOut(track, 616, 400);
+    resize();
+    expect(track.tabIndex).toBe(0);
+  });
+
   it("keeps the buttons hidden for one slide: there's nowhere to go", () => {
-    const { root } = page({}, 1);
+    const { root, track } = page({}, 1);
 
     expect(root.querySelector<HTMLElement>("[data-wf-carousel-controls]")?.hidden).toBe(true);
+    // Nor is the strip a stop for Tab.
+    expect(track.tabIndex).toBe(-1);
   });
 
   it("goes to the next and previous slide, round past either end, and says which shows", () => {
@@ -535,6 +555,182 @@ describe("the carousel behaviour (2.10)", () => {
       expect(status()?.textContent).toBe("2 of 2");
       expect(scrolled).toHaveBeenLastCalledWith({ left: 216 });
     });
+  });
+
+  it("brings in the slide the keyboard goes to, whole, not the one that's pressed (#1667)", () => {
+    const { track, window } = page({}, 4);
+    const second = track.children[1];
+    if (second === undefined) throw new Error("Too few slides");
+    second.innerHTML = '<a href="#shop">Shop</a>';
+    const link = second.querySelector("a");
+    const scrolledBy = vi.fn();
+    track.scrollBy = scrolledBy;
+    const between = (element: Element, left: number, right: number) =>
+      vi
+        .spyOn(element, "getBoundingClientRect")
+        .mockReturnValue(new window.DOMRect(left, 0, right - left, 100));
+    between(track, 100, 500);
+    between(second, 450, 650);
+    const focus = (byKeyboard: boolean) => {
+      if (link === null) throw new Error("No link");
+      vi.spyOn(link, "matches").mockReturnValue(byKeyboard);
+      link.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+    };
+
+    focus(false);
+    expect(scrolledBy).not.toHaveBeenCalled();
+    // Past the strip's end, then its start, whole in view, and wider than the strip.
+    for (const [left, right] of [
+      [450, 650],
+      [-50, 150],
+      [200, 400],
+      [50, 650],
+    ] as const) {
+      between(second, left, right);
+      focus(true);
+    }
+    expect(scrolledBy.mock.calls).toEqual([[{ left: 150 }], [{ left: -150 }]]);
+  });
+
+  describe("slides that all fit (#1667)", () => {
+    /** Four logos 200 px apart, in a strip 784 px wide, which they just fill, or `width`. */
+    const logos = (width = 784, props: Record<string, unknown> = {}, reducedMotion = false) =>
+      page({ variant: "logos", dots: "under", ...props }, 4, reducedMotion, (track) =>
+        layOut(track, 200, width),
+      );
+    const dotsBox = (root: HTMLElement) =>
+      root.querySelector<HTMLElement>("[data-wf-carousel-dots]");
+
+    it("hides its buttons and dots, and takes no Tab stop or arrow key", () => {
+      const { root, track, button, scrolled, window } = logos();
+      expect(button("next").parentElement?.hidden).toBe(true);
+      expect(dotsBox(root)?.hidden).toBe(true);
+      expect(track.tabIndex).toBe(-1);
+      const key = new window.KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+        cancelable: true,
+      });
+      track.dispatchEvent(key);
+      expect(key.defaultPrevented).toBe(false);
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("shows them again once the slides no longer fit, and hides them once they do", () => {
+      const { root, track, button, resize } = logos();
+      layOut(track, 200, 384);
+      resize();
+      expect(button("next").parentElement?.hidden).toBe(false);
+      expect(dotsBox(root)?.hidden).toBe(false);
+      expect(track.tabIndex).toBe(0);
+      layOut(track, 200, 784);
+      resize();
+      expect(button("next").parentElement?.hidden).toBe(true);
+      expect(track.tabIndex).toBe(-1);
+    });
+
+    it("says no slide is current when a picture that arrives late only makes the strip longer", () => {
+      const { root, track, resize } = logos(384);
+      layOut(track, 220, 384);
+      resize();
+      expect(root.dataset.current).toBeUndefined();
+    });
+
+    it("watches each slide's size, as a picture that arrives widens its slide, not the strip", () => {
+      const { track, watched } = logos();
+      expect(watched).toEqual([track, ...track.children]);
+    });
+
+    it("moves the focus to the strip when the button it's on goes", () => {
+      const { document, track, button, resize } = logos(384);
+      button("next").focus();
+      layOut(track, 200, 784);
+      resize();
+      expect(document.activeElement).toBe(track);
+    });
+
+    it("waits for a strip in a closed tab to have a width: its buttons show", () => {
+      const { button, track, resize } = logos(0);
+      expect(button("next").parentElement?.hidden).toBe(false);
+      layOut(track, 200, 784);
+      resize();
+      expect(button("next").parentElement?.hidden).toBe(true);
+    });
+
+    it("plays only while there's somewhere to go", () => {
+      const { track, scrolled, resize } = logos(784, { autoplay: true, interval: "5" });
+      vi.advanceTimersByTime(20_000);
+      expect(scrolled).not.toHaveBeenCalled();
+      layOut(track, 200, 384);
+      resize();
+      vi.advanceTimersByTime(6_000);
+      expect(scrolled).toHaveBeenCalled();
+    });
+
+    it("hides a component's own buttons too, wherever they are", () => {
+      const { root, track, resize } = page({}, 3, false, (strip) => {
+        const own = strip.ownerDocument.createElement("div");
+        own.setAttribute("data-wf-carousel-controls", "");
+        own.hidden = true;
+        strip.before(own);
+        layOut(strip, 200, 584);
+      });
+      const all = [...root.querySelectorAll<HTMLElement>("[data-wf-carousel-controls]")];
+      expect(all).toHaveLength(2);
+      expect(all.map((each) => each.hidden)).toEqual([true, true]);
+      layOut(track, 200, 184);
+      resize();
+      expect(all.map((each) => each.hidden)).toEqual([false, false]);
+    });
+
+    it("leaves a fading one its buttons: its slides are in one place, never all in view", () => {
+      const { button } = page({ change: "fade" }, 3, false, (track) => layOut(track, 0, 784));
+      expect(button("next").parentElement?.hidden).toBe(false);
+    });
+  });
+
+  it("names a Row's slides, not the figures in them, which their captions name (#1667)", () => {
+    const window = openWindow() as unknown as typeof globalThis;
+    const { emptyImage: _canvasOnly, ...context } = EDITOR_RENDER_CONTEXT;
+    window.document.body.innerHTML = renderNodesToHtml(
+      [
+        {
+          type: "Gallery",
+          props: {
+            id: "gallery",
+            variant: "row",
+            images: [1, 2].map((n) => ({
+              type: "GalleryImage",
+              props: { id: `image-${n}`, image: { mediaId: "photo" }, caption: `Caption ${n}` },
+            })),
+          },
+        },
+      ],
+      siteLibrary,
+      {
+        ...context,
+        image: () => ({
+          sources: [],
+          src: "photo.jpg",
+          fallback: { type: "image/jpeg", srcset: "photo.jpg 640w" },
+          alt: "",
+          width: 640,
+          height: 480,
+        }),
+      },
+    );
+    runBehaviour("carousel", window, {});
+
+    const slides = [...window.document.querySelectorAll("[data-wf-carousel-track] > *")];
+    expect(slides.map((each) => each.getAttribute("aria-label"))).toEqual(["1 of 2", "2 of 2"]);
+    const figures = slides.map((each) => each.querySelector(":scope > figure"));
+    expect(figures.map((each) => each?.querySelector("figcaption")?.textContent)).toEqual([
+      "Caption 1",
+      "Caption 2",
+    ]);
+    for (const figure of figures) {
+      expect(figure?.getAttributeNames()).toEqual(["class"]);
+    }
   });
 
   describe("dots (#1543)", () => {
