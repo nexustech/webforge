@@ -131,10 +131,10 @@ export type ProjectDeps = {
   /** Reads a template the app ships, which New Site makes a site from (2.14a, 2.15c). */
   readonly template: TemplateReader;
   /**
-   * The computer's languages, which a new site's is chosen from (#3092, `regional-language.ts`):
-   * read as each site is made, so a change to the computer's settings counts at once.
+   * The computer's country (`GB`), for a new site's language (#3092, `new-site.ts`): read as each
+   * site is made, so a change to the computer's settings counts at once.
    */
-  readonly newSiteLanguages: () => readonly string[];
+  readonly country: () => string;
   /** Asks the renderer to save its last changes, before a copy of the site is saved (4.7). */
   readonly flush: RequestFlush;
   /**
@@ -181,7 +181,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         flush,
         keptCopies,
         template,
-        newSiteLanguages,
+        country,
       } = deps;
       // The quick start's *Tell us about your business* (QS-7, #873), for the site it made: held
       // here until that opening's editor takes it or another site opens here; only that opening can
@@ -251,7 +251,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             about = undefined;
             const result = await session.create(path, {
               name: request.name,
-              build: (writer, at) => makeNewSite(writer, at, request, template, newSiteLanguages()),
+              build: (writer, at) => makeNewSite(writer, at, request, template, country()),
             });
             if (result.status === "opened" && request.about !== undefined) {
               about = { sessionId: result.project.sessionId, text: request.about };

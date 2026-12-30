@@ -11,7 +11,7 @@ import { themePreset } from "@webforge/themes";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { projectChannels } from "../shared/ipc/project.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
-import { makeNewSite, newSiteWriter, shippedTemplateReader } from "./new-site.js";
+import { computerCountry, makeNewSite, newSiteWriter, shippedTemplateReader } from "./new-site.js";
 import { recordSteps } from "./step-timings.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
@@ -31,8 +31,8 @@ let sitePath: string;
 const opened: ProjectStore[] = [];
 const templates = readTemplates();
 
-/** A computer all in American English, which leaves a new site the template's own `en`. */
-const AMERICAN = ["en-US"];
+/** The country of a computer in America, which leaves a new site the template's own `en`. */
+const AMERICAN = "US";
 
 /** Reads the shipped templates, as main does. */
 const shipped = shippedTemplateReader(TEMPLATES_DIR);
@@ -427,29 +427,30 @@ describe("makeNewSite (2.14a)", () => {
     expect(made().readSite().theme).toEqual(DEFAULT_THEME);
   });
 
-  // Each computer: how it writes dates, then the languages its person reads (`newSiteLanguages`).
   it.each([
-    ["the UK", ["en-GB", "en-GB"], "en-GB"],
-    ["American menus, dates as in the UK", ["en-GB", "en-US"], "en-GB"],
-    ["German menus, dates as in the UK", ["en-GB", "de-DE"], "en-GB"],
-    ["German, then British English", ["de-DE", "de-DE", "en-GB"], "en-GB"],
-    ["Australia", ["en-AU", "en-AU"], "en-AU"],
-    ["German alone", ["de-DE", "de-DE"], "en"],
-    ["German in the UK, as a Mac says it", ["de-GB", "de-DE"], "en"],
-    ["a kind of English Site Settings doesn't offer", ["en-IN", "en-IN"], "en"],
+    ["GB", "en-GB"],
+    ["IE", "en-IE"],
+    ["AU", "en-AU"],
+    ["CA", "en-CA"],
+    ["NZ", "en-NZ"],
+    ["ZA", "en-ZA"],
     // Plain `en`, not `en-US`: it writes the same times and dates, and claims no country.
-    ["America", ["en-US", "en-US"], "en"],
-    ["American dates, British menus", ["en-US", "en-GB"], "en"],
+    ["US", "en"],
+    // No English of theirs in Site Settings: never another country's.
+    ["DE", "en"],
+    ["IN", "en"],
+    // A computer that doesn't say.
+    ["", "en"],
   ])(
-    "starts a site in the computer's own English: %s (#3092)",
-    async (_computer, languages, expected) => {
-      await makeNewSite(writer(), sitePath, { name: "Bakery", theme: "light" }, shipped, languages);
+    "starts a site in the English of the computer's country: %j gives %s (#3092)",
+    async (country, expected) => {
+      await makeNewSite(writer(), sitePath, { name: "Bakery", theme: "light" }, shipped, country);
 
       expect(made().readSite().settings.general.language).toBe(expected);
     },
   );
 
-  it("starts a template's site in the computer's own English too, which every template is stored without (#3092)", async () => {
+  it("starts a template's site in the English of the computer's country too, which every template is stored without (#3092)", async () => {
     for (const { template } of templates) {
       expect(template.site.settings.general.language, template.id).toBe("en");
     }
@@ -459,7 +460,7 @@ describe("makeNewSite (2.14a)", () => {
       sitePath,
       { name: "Bakery", theme: "light", template: "cafe" },
       shipped,
-      ["en-GB"],
+      "GB",
     );
 
     expect(made().readSite().settings.general.language).toBe("en-GB");
@@ -473,8 +474,21 @@ describe("makeNewSite (2.14a)", () => {
     const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
 
     const into = writer();
-    await makeNewSite(into, sitePath, request, only({ ...folder, template: indian }), ["en-GB"]);
+    await makeNewSite(into, sitePath, request, only({ ...folder, template: indian }), "GB");
 
     expect(made().readSite().settings.general.language).toBe("en-IN");
+  });
+});
+
+describe("computerCountry (#3092)", () => {
+  // As GitHub's runners answered for a computer in American English that writes dates as the UK does.
+  const app = { getLocaleCountryCode: () => "GB" };
+
+  it("is the one the computer writes its dates for", () => {
+    expect(computerCountry(app)).toBe("GB");
+  });
+
+  it("is the E2E tests' when they give one", () => {
+    expect(computerCountry(app, "IE")).toBe("IE");
   });
 });

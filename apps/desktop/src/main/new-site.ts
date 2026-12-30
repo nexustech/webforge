@@ -4,6 +4,7 @@ import type { ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/templates";
 import { readTemplate, type TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
+import type { App } from "electron";
 import type { NewSiteRequest } from "../shared/ipc/project.js";
 import { SITE_LANGUAGES } from "../shared/site-languages.js";
 import type {
@@ -11,8 +12,8 @@ import type {
   PreparedImport,
   PrepareOutcome,
 } from "../shared/storage-writer-protocol.js";
+import { e2eValue } from "./e2e-hooks.js";
 import { logFailure } from "./log.js";
-import { regionalLanguageFor } from "./regional-language.js";
 import type { SessionStores } from "./session-stores.js";
 import { recordSteps, timeStep, timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
@@ -131,16 +132,28 @@ export async function newSiteStore(
 }
 
 /**
- * The language a new site starts in (#3092): the computer's own kind of its template's, so a site
- * made in the UK writes 17:30 and 29 December 2026 where plain `en` writes them as Americans do.
- * Only a language with no region is changed, and only to one Site Settings offers.
+ * The computer's country (`GB`), as it writes times and dates: Windows' regional format, macOS's
+ * region. Empty when the computer doesn't say. The E2E tests give one, or a site they make would
+ * differ from one computer to the next.
  */
-function newSiteLanguage(language: string, computerLanguages: readonly string[]): string {
-  if (language.includes("-")) return language;
-  const regional = regionalLanguageFor(language, SITE_LANGUAGES, computerLanguages);
+export const computerCountry = (
+  app: Pick<App, "getLocaleCountryCode">,
+  given: string | undefined = e2eValue("country"),
+): string => given ?? app.getLocaleCountryCode();
+
+/**
+ * The language a new site starts in (#3092): its template's, of the computer's country, so a site
+ * made in the UK writes 17:30 and 29 December 2026 where plain `en` writes them as Americans do.
+ * The template's own when it names a region, or when Site Settings doesn't offer that country's.
+ *
+ * The country alone, never the languages the person reads: a site's language also tells search
+ * engines which country its address is in, and how to find its postcode (`postal-address.ts`). A
+ * computer in Germany that lists British English second would put a Berlin business in the UK.
+ */
+function newSiteLanguage(language: string, country: string): string {
+  const regional = SITE_LANGUAGES.find((offered) => offered === `${language}-${country}`);
   // On purpose: plain `en` writes times and dates as `en-US` does, and says no country. Many
-  // computers outside America are set to `en-US`, and `en-US` would tell search engines that a
-  // business's address is in the United States (`postal-address.ts`). No country beats a wrong one.
+  // computers outside America are set to the United States, and no country beats a wrong one.
   return regional === undefined || regional === "en-US" ? language : regional;
 }
 
@@ -148,7 +161,8 @@ function newSiteLanguage(language: string, computerLanguages: readonly string[])
  * Makes the site New Site asked for at `path` (2.14a, F-SITE-1): the template's pages, Header and
  * Footer, menu and settings, with its images as Media assets, or the Blank template's without one
  * (2.15c). Named as typed, in the chosen theme preset (the default theme for a preset this build
- * doesn't have), in the computer's own kind of the template's language ({@link newSiteLanguage}).
+ * doesn't have), in the template's language as the computer's `country` writes it
+ * ({@link newSiteLanguage}).
  *
  * Nothing of it is written on the main thread (#2614): each image is read, checked and hashed by
  * the storage writer, then the writer builds the whole file, images and site, in one transaction
@@ -159,7 +173,7 @@ export async function makeNewSite(
   path: string,
   request: NewSiteRequest,
   template: TemplateReader,
-  computerLanguages: readonly string[],
+  country: string,
 ): Promise<void> {
   // The quick start's own colours on the preset (3.11b), or the preset as it is.
   const theme = request.themeTokens ?? themePreset(request.theme) ?? DEFAULT_THEME;
@@ -173,7 +187,7 @@ export async function makeNewSite(
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
   const { general } = site.settings;
-  general.language = newSiteLanguage(general.language, computerLanguages);
+  general.language = newSiteLanguage(general.language, country);
   // The site's first style brief (AS-1, 5.54), which the person sees and changes in Site Settings:
   // the one an AI app's brief gave (#2773), or the quick start's *Tell us about your business*,
   // sent only with the assistant on. The quick start never sends both; the one named for it wins.

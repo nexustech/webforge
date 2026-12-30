@@ -122,11 +122,11 @@ describe("projectFeature", () => {
     });
   });
 
-  it("gives each new site the computer's languages as they are when it's made (#3092)", async () => {
-    let computer = ["en-GB"];
+  it("gives each new site the computer's country as it is when it's made (#3092)", async () => {
+    let country = "GB";
     const { invoke, session } = setUp(
       {},
-      { newSiteLanguages: () => computer, template: shippedTemplateReader(TEMPLATES_DIR) },
+      { country: () => country, template: shippedTemplateReader(TEMPLATES_DIR) },
     );
     /** The language of the site New Site has the storage writer build. */
     const languageMade = async () => {
@@ -145,7 +145,7 @@ describe("projectFeature", () => {
     };
 
     await expect(languageMade()).resolves.toBe("en-GB");
-    computer = ["en-IE"];
+    country = "IE";
     await expect(languageMade()).resolves.toBe("en-IE");
   });
 
@@ -658,7 +658,7 @@ describe("a site's ZIP (4.7)", () => {
     const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
-      { beforeSwitch, chosen, newSiteLanguages: () => ["en-GB"] },
+      { beforeSwitch, chosen, country: () => "GB" },
     );
 
     await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
