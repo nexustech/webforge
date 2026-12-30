@@ -104,6 +104,14 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
     expect(QUERIES.outline.description).toContain("language");
   });
 
+  it("has it ask on a new site, which says English whatever the person writes in", () => {
+    expect(SITE_VOICE_GUIDANCE).toContain(
+      "A new site starts in English: if the person writes to you in another language, ask",
+    );
+    expect(SITE_VOICE_GUIDANCE).toContain("set it with updateSettings");
+    expect(Object.keys(COMMANDS)).toContain("updateSettings");
+  });
+
   it("comes after the rule for facts and before the design, for an AI app", () => {
     const order = [EXAMPLES_RULE, SITE_VOICE_GUIDANCE, DESIGN_GUIDANCE];
     expect(AI_APP_INSTRUCTIONS).toBe(order.join("\n"));

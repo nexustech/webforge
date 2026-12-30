@@ -22,7 +22,8 @@ type RewriteHow = Extract<DraftRequest, { kind: "rewrite" }>["how"];
 
 const HOW: Record<RewriteHow, string> = {
   friendlier: "rewrite the text to sound friendlier and warmer, keeping its meaning.",
-  shorter: "rewrite the text to be noticeably shorter, keeping what matters.",
+  shorter:
+    "rewrite the text to be noticeably shorter, keeping what matters and the text's own tone.",
   grammar:
     "correct the text's spelling, grammar and punctuation only. Change nothing else, and give it back unchanged if nothing needs correcting.",
 };

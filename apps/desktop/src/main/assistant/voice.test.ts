@@ -48,7 +48,7 @@ const DRAFTS: Record<
   },
 };
 
-const LANGUAGE_LINE = "Write them in the site's language";
+const LANGUAGE_LINE = "Write in the site's language";
 
 describe("who is told how a site's words should sound (NV-2, #3110)", () => {
   it.each(Object.entries(DRAFTS))("a draft: %s", (_name, { request, told }) => {

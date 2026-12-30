@@ -50,10 +50,11 @@ export const VOICE_GUIDANCE = [
 
 /**
  * {@link VOICE_GUIDANCE} for an AI that works on the whole site, so it's told the site's language
- * too. A draft isn't: its own prompt names the language, or keeps the text's.
+ * too. Every template is in English, so a new site says English whatever language its person writes
+ * in: there the AI asks. A draft isn't told: its own prompt names the language, or keeps the text's.
  */
 export const SITE_VOICE_GUIDANCE = `${VOICE_GUIDANCE}
-- Write them in the site's language, which outline gives, unless the person asks for another.`;
+- Write in the site's language, which outline gives, unless the person asks for another. A new site starts in English: if the person writes to you in another language, ask which they want and set it with updateSettings.`;
 
 /** The theme's Animations values, as an AI writes them. */
 // pieces: a tool's description for an AI app, in English

@@ -67,6 +67,10 @@ describe("a rewrite's task (NV-2, #3110)", () => {
     }
   });
 
+  it("keeps the text's own tone when it only shortens, as nobody asked for another", () => {
+    expect(systemOf("shorter")).toContain("keeping what matters and the text's own tone");
+  });
+
   it("comes after how the words should sound, so the tone it asks for wins", () => {
     for (const [how, task] of [
       ["friendlier", "Your task: rewrite the text to sound friendlier"],
