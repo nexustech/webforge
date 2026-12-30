@@ -502,6 +502,7 @@ describe("the storage writer thread (R13b)", () => {
               at,
               { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
               shippedTemplateReader(TEMPLATES_DIR),
+              "US",
             ),
         });
         const took = performance.now() - began;

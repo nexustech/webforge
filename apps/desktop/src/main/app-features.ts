@@ -19,6 +19,7 @@ import { createImports } from "./imports-under-way.js";
 import type { createMainWindows } from "./main-window.js";
 import { mediaFeature } from "./media/media-feature.js";
 import type { createMyThemes } from "./my-themes.js";
+import { computerCountry } from "./new-site.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
@@ -231,6 +232,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
         recent: recentSites,
         ...siteSwitch.switches,
         template: templates.template,
+        country: () => computerCountry(app),
         flush: requestFlush,
         keptCopies,
       },

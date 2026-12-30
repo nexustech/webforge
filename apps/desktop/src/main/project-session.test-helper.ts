@@ -39,6 +39,7 @@ export function scoped(session: ProjectSession): SessionSite {
  * - **beforeSwitch, flush:** the site's changes are saved, so it may go.
  * - **chosen, asking:** do nothing.
  * - **template:** throws for every template, as no test's site is made from one unless given.
+ * - **country:** the United States, so a site keeps its template's `en`.
  * - **keptCopies:** no site has a copy from before an update.
  */
 export function projectDepsForTest(
@@ -66,6 +67,7 @@ export function projectDepsForTest(
     template: (id) => {
       throw new Error(`No template ${id} in this test`);
     },
+    country: () => "US",
     flush: async () => "saved",
     keptCopies: {
       backups: { keptBeforeUpdate: () => undefined },
