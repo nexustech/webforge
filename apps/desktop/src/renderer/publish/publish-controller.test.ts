@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { createSite, type PublishDestination } from "@webforge/model";
+import type { PublishDestination } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -11,22 +11,13 @@ import { createPublishRequests } from "../editor/publish-requests.js";
 import { setFailureLog } from "../log.js";
 import { ownDrawingsForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
+import { LIVE, publishable } from "./destinations.test-helper.js";
 import { createPublishController } from "./publish-controller.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
   setFailureLog(undefined);
 });
-
-const LIVE: PublishResult = {
-  status: "published",
-  url: "https://www.rosasbakery.co.uk/",
-  check: "live",
-  uploaded: 12,
-  unchanged: 0,
-  removed: 0,
-  versionSaved: true,
-};
 
 const ROSAS: PublishDestination = {
   id: "6f1c1b6e-8a3e-4c1e-9d55-2f5c1e0a7b10",
@@ -46,13 +37,7 @@ const VERSION = { id: "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d", name: "Before the 
 
 /** A site Site Check lets publish, a heading on its home page left out (#1512) when `leftOut`. */
 function siteOf(leftOut = false) {
-  const site = createSite({
-    name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  site.settings.address.url = "https://www.rosasbakery.co.uk";
+  const site = publishable();
   if (leftOut) {
     site.pages[site.homePageId]?.doc.content.push({
       type: "Heading",

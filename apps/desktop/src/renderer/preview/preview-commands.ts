@@ -20,7 +20,6 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import { showElement } from "../editor/show-element.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PhoneState } from "./PhonePreviewDialog.js";
@@ -147,16 +146,14 @@ export function registerPreviewCommands(
    * which says `failed` (#3138), nothing starts, which `notStarted` hears.
    */
   const afterCode = (failed: string, start: () => void, notStarted?: () => void) => {
-    confirmCode(site())
-      .then((code) => {
-        if (code.go) start();
-        else notStarted?.();
-      })
-      .catch((error: unknown) => {
-        reportFailure("preview.code", error);
-        toast.error(failed);
-        notStarted?.();
-      });
+    const asked = async () => {
+      const { go } = await confirmCode(site());
+      if (go) start();
+      return go;
+    };
+    void callMain(asked, { context: "preview.code", failed }).then((started) => {
+      if (started !== true) notStarted?.();
+    });
   };
   const site = () => session.history.document.getState();
   // Draft pages too (G37, #864), out of the menu: a draft is checked in a browser before it's
@@ -366,13 +363,13 @@ export function registerPreviewCommands(
       id: COMMAND_IDS.preview,
       label: t("command.preview"),
       menu: "file",
-      run: () =>
+      run: () => {
+        const failed = t("preview.failed");
         afterCode(
-          t("preview.failed"),
+          failed,
           () => {
             follow();
             const shown = session.ui.getState().pageId;
-            const failed = t("preview.failed");
             void callMain(() => api.open(sessionId(), content(), page()), {
               context: "preview.open",
               failed,
@@ -395,7 +392,8 @@ export function registerPreviewCommands(
             // Declined: no open follows, and an AI app waiting for its address hears so at once.
           },
           cancelNext,
-        ),
+        );
+      },
     }),
     registry.register({
       id: COMMAND_IDS.previewOnPhone,

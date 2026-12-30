@@ -14,6 +14,7 @@ const KEEP_MS = 30 * 60_000;
 /**
  * How long each call to Netlify may take, its tries and every page of a list included (#3138): as
  * long as the check of an AI key. Without it, one that never answers held the person for minutes.
+ * Signing in through the browser isn't one of these: it waits for the person, who has Cancel Sign-In.
  */
 const CALL_LIMIT_MS = 30_000;
 

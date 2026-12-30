@@ -20,6 +20,8 @@ import {
 // Media's calls (#3100). Adding an image is the worked example in `docs/extending.md`: a call
 // outside the assistant, which waits for a system dialog and then takes as long as its files do.
 
+const IMPORTED: MediaImportResult = { status: "imported", items: [PHOTO], rejected: [] };
+
 /** The field drawn last, for what main tells it while it works. */
 let chooser = chooserForTest();
 
@@ -29,12 +31,8 @@ type Draw = CallEntry["draw"];
 const field =
   (waits = false): Draw =>
   (give) => {
-    chooser = chooserForTest({ status: "imported", items: [PHOTO], rejected: [] });
-    const media = {
-      ...chooser.media,
-      ...(waits ? { choose: addingForGood } : {}),
-      cancelImport: async () => null,
-    };
+    chooser = chooserForTest(waits ? undefined : IMPORTED);
+    const { media } = chooser;
     give(media);
     const session = sessionWith();
     render(
@@ -54,20 +52,13 @@ const field =
     return { site: () => session.history.document.getState() };
   };
 
-/** The operation of the files being added for good. */
-let adding = "";
-const addingForGood: MediaApi["choose"] = (_session, operationId) => {
-  adding = operationId;
-  return underWay();
-};
-
 /** The Media panel, `given` answering for main; and what dropping a picture on it does: a button. */
 const panel =
   (given: Partial<MediaApi> = {}): Draw =>
   (give) => {
     chooser = chooserForTest();
     const api = fakePreloadApi({
-      media: { ...chooser.media, cancelImport: async () => null, ...given },
+      media: { ...chooser.media, ...given },
     });
     give(api.media);
     const drawn = drawArea({ area: mediaPanelArea, api, session: sessionWith(), panel: "media" });
@@ -84,12 +75,10 @@ const panel =
     return drawn;
   };
 
-const IMPORTED: MediaImportResult = { status: "imported", items: [PHOTO], rejected: [] };
-
 /** The notice of files being added has come, with its Cancel. */
 const noticed = async () => {
   await settle();
-  chooser.tell({ done: 1, total: 3 }, adding);
+  chooser.tell({ done: 1, total: 3 });
   await settle(1100);
 };
 
@@ -126,7 +115,7 @@ export const mediaEntries = {
   cancelImport: [
     {
       name: "Cancel, in the notice of files being added from Media",
-      draw: panel({ choose: addingForGood }),
+      draw: panel(),
       before: async () => {
         await click(button("Add Images or Files…"));
         await noticed();

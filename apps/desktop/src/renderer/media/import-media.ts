@@ -10,6 +10,7 @@ import {
   type RejectedFile,
 } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
+import { callMain } from "../call-main.js";
 import type { HelpTopic } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { siteSession } from "../storage/index.js";
@@ -68,15 +69,7 @@ const soFar = (
     ? latest
     : { status: "partly", ...brought(sum), reason: latest.reason };
 
-/** A request's answer, or `failed` when it couldn't be asked: what came in before it stays. */
-const answerOf = async <Answer>(request: Promise<Answer>, failed: Answer): Promise<Answer> => {
-  try {
-    return await request;
-  } catch (error) {
-    reportFailure("media.import", error);
-    return failed;
-  }
-};
+/** What a request that couldn't be asked comes to: what came in before it stays. */
 const NOT_ASKED: MediaImportResult = { status: "failed", reason: "unknown" };
 
 /** What a drop's import can be told and asked (#1745). */
@@ -207,7 +200,10 @@ export async function importDroppedFiles(
     if (stopped()) break;
     const payload = read.filter((file) => file !== undefined);
     if (payload.length > 0) {
-      const result = await answerOf(media.import(siteSession(), operationId, payload), NOT_ASKED);
+      const result =
+        (await callMain(() => media.import(siteSession(), operationId, payload), {
+          context: "media.import",
+        })) ?? NOT_ASKED;
       if (result.status !== "imported") {
         return soFar(sum, result);
       }
@@ -242,10 +238,12 @@ export async function importDrop(
   for (let start = 0; start < files.length; start += most) {
     if (signal?.aborted === true) break;
     const group = files.slice(start, start + most);
-    const { result, withoutPath: left } = await answerOf(
-      media.importFiles(siteSession(), operationId, group),
-      { result: NOT_ASKED, withoutPath: [] },
-    );
+    const { result, withoutPath: left } = (await callMain(
+      () => media.importFiles(siteSession(), operationId, group),
+      {
+        context: "media.import",
+      },
+    )) ?? { result: NOT_ASKED, withoutPath: [] };
     if (result.status !== "imported") {
       return soFar(sum, result);
     }

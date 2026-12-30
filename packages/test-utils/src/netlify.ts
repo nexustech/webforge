@@ -188,17 +188,6 @@ export function fakeNetlify({
       const site = sites.get(params[0] ?? "");
       return site === undefined ? json(404, {}) : json(200, siteJson(site));
     }
-    params = route("GET", /^\/sites\/([^/]+)\/deploys$/);
-    if (params) {
-      const siteId = params[0];
-      return json(
-        200,
-        [...deploys.values()]
-          .filter((d) => d.site_id === siteId)
-          .reverse()
-          .map(deployJson),
-      );
-    }
     params = route("POST", /^\/sites\/([^/]+)\/deploys$/);
     if (params) {
       const siteId = params[0] ?? "";

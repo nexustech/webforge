@@ -136,18 +136,9 @@ const field = (name: string) => named(all("input, textarea"), name);
 export const type = (name: string, text: string) =>
   act(async () => void fireEvent.change(field(name), { target: { value: text } }));
 
-/** Chooses `value` in the select named `name`; without one, the card or option that `name` starts. */
-export const choose = (name: string, value?: string) =>
-  act(async () => {
-    if (value !== undefined) {
-      fireEvent.change(named(all("select"), name), { target: { value } });
-      return;
-    }
-    const options = all('input[type="radio"]');
-    const one = options.find((each) => nameOf(each).startsWith(name));
-    if (one === undefined) throw new Error(`No option starts ${name}: ${options.map(nameOf)}`);
-    fireEvent.click(one);
-  });
+/** Chooses `value` in the select named `name`. */
+export const choose = (name: string, value: string) =>
+  act(async () => void fireEvent.change(named(all("select"), name), { target: { value } }));
 
 /** The names pressed on the way to the control: any of them there again is a way to go on. */
 let onTheWay = new Set<string>();

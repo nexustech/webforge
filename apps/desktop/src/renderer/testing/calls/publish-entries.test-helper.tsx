@@ -1,10 +1,16 @@
 import { t } from "@webforge/i18n";
-import { createSite, type SiteDoc } from "@webforge/model";
+import type { SiteDoc } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import type { NetlifyApi } from "../../../shared/ipc/netlify.js";
-import type { ListedDestination, PublishApi, PublishResult } from "../../../shared/ipc/publish.js";
+import type { ListedDestination, PublishApi } from "../../../shared/ipc/publish.js";
 import { publishArea } from "../../publish/area.js";
-import { fakeNetlifySaves, fakePublish, MADE } from "../../publish/destinations.test-helper.js";
+import {
+  fakeNetlifySaves,
+  fakePublish,
+  LIVE,
+  MADE,
+  publishable,
+} from "../../publish/destinations.test-helper.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
 import { sessionWith } from "../fixtures.js";
 import { fakePreloadApi } from "../preload.js";
@@ -14,6 +20,7 @@ import {
   type CallEntry,
   choose,
   click,
+  control,
   noticeButton,
   quiet,
   settle,
@@ -55,30 +62,12 @@ const NETLIFY: ListedDestination = {
   trust: {},
 };
 
-const LIVE: PublishResult = {
-  status: "published",
-  url: "https://www.example.com/",
-  check: "live",
-  uploaded: 12,
-  unchanged: 0,
-  removed: 0,
-  versionSaved: true,
-};
-
-/** A site Site Check lets publish; `own`, with a section of the site's own on its home page. */
-function publishable({ own = false }: { readonly own?: boolean } = {}): SiteDoc {
-  const site = createSite({
-    name: "Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  site.settings.address.url = "https://www.example.com";
-  if (own) {
-    const component = testComponent("pricecard0000000", { place: "section" });
-    site.components = { [component.id]: component };
-    site.pages[site.homePageId]?.doc.content.push(testNode(component.type, "prices"));
-  }
+/** A site to publish, with a section of its own on its home page. */
+function withOwnSection(): SiteDoc {
+  const site = publishable();
+  const component = testComponent("pricecard0000000", { place: "section" });
+  site.components = { [component.id]: component };
+  site.pages[site.homePageId]?.doc.content.push(testNode(component.type, "prices"));
   return site;
 }
 
@@ -144,7 +133,7 @@ const withPassword = async () => {
 const firstNetlify = async () => {
   await open();
   await settle();
-  await choose("Netlify");
+  await click(control("Netlify"));
   await click(button("Next"));
 };
 
@@ -249,7 +238,7 @@ export const publishEntries = {
   drawings: [
     {
       name: "The check of what will be left out, as the Publish dialog opens",
-      draw: publishing("publish", [host()], { site: publishable({ own: true }) }),
+      draw: publishing("publish", [host()], { site: withOwnSection() }),
       press: () => button("Publish…"),
       excused: [twice("It asks again, and only the last answer shows")],
     },
