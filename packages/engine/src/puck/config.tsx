@@ -7,7 +7,7 @@ import {
 } from "@puckeditor/core";
 import type { Extensions } from "@tiptap/core";
 import { t } from "@webforge/i18n";
-import { HIDDEN_ATTRIBUTE, isChildList, type NodeDoc } from "@webforge/model";
+import { type ExampleMarks, HIDDEN_ATTRIBUTE, isChildList, type NodeDoc } from "@webforge/model";
 import {
   type ComponentDef,
   type ComponentLibrary,
@@ -16,6 +16,7 @@ import {
   FirstShownItem,
   filledDrawing,
   hasElementRoot,
+  onlyPricesMarked,
   ownDrawingElement,
   type RenderContext,
   useTextAroundKey,
@@ -101,6 +102,9 @@ function toPuckField(field: FieldDef, richText: RichTextTools): Field {
 /** Gives the rich-text editors of a node a new identity; see {@link toPuckConfig}. */
 export type EditorRevision = (nodeId: string) => number;
 
+/** A node's props as they're stored: Puck draws an inline text's editor, not its words. */
+export type StoredProps = (nodeId: string) => Readonly<Record<string, unknown>> | undefined;
+
 function toPuckComponent(
   type: string,
   def: ComponentDef,
@@ -108,6 +112,7 @@ function toPuckComponent(
   context: RenderContextSource,
   richText: RichTextTools,
   unpublished: UnpublishedActions,
+  stored: StoredProps,
 ): ComponentConfig {
   const fieldsOfKind = (kind: FieldDef["kind"]) =>
     Object.entries(def.fields)
@@ -174,7 +179,12 @@ function toPuckComponent(
     const marked = values.hidden === true ? markedHidden(left) : left;
     const noted = typeof values.note === "string" ? markedWith(marked, NOTE_ATTRIBUTE) : marked;
     // A text holding an example (#1228): outlined until the person checks it.
-    const drawn = hasExamples(values.examples) ? markedExample(noted) : noted;
+    // Not its price alone (#3068): a menu would be all outlines. Its bar still has the chip.
+    const drawn =
+      hasExamples(values.examples) &&
+      !onlyPricesMarked(type, def, values.examples as ExampleMarks, (name) => stored(id)?.[name])
+        ? markedExample(noted)
+        : noted;
     // Set to Don't Publish: its badge after it, in Puck's wrapper, so the element is still the
     // wrapper's first, which the canvas measures (#1512). Only while Puck edits: drawn without it,
     // as in a test, there is no selection to offer Show for.
@@ -374,7 +384,7 @@ function EmptyPageButton({ emptyPage }: { readonly emptyPage: EmptyPage }) {
  * and draws again when one of them changes (a theme's look, a Media image, Site Settings), with the
  * config as it was (#727). `richText` is what rich text being edited has: the format toolbar over
  * it, and the editor's extensions. `unpublished` is what an element's *Not published* badge can
- * do (#1512).
+ * do (#1512), and `stored` gives an element's props as the app has them.
  */
 export function toPuckConfig(
   library: ComponentLibrary,
@@ -383,6 +393,7 @@ export function toPuckConfig(
   richText: RichTextTools = DEFAULT_RICH_TEXT_TOOLS,
   emptyPage: EmptyPage = NO_EMPTY_PAGE,
   unpublished: UnpublishedActions = NO_UNPUBLISHED_ACTIONS,
+  stored: StoredProps = () => undefined,
 ): Config {
   // The page's top level takes sections only (F-ED-1): elements go inside them, and the shared
   // Header and Footer and an FAQ's questions are never added there. Puck then shows no drop place
@@ -416,7 +427,7 @@ export function toPuckConfig(
     components: Object.fromEntries(
       Object.entries(library.components).map(([type, def]) => [
         type,
-        toPuckComponent(type, def, revision, context, richText, unpublished),
+        toPuckComponent(type, def, revision, context, richText, unpublished, stored),
       ]),
     ),
   };

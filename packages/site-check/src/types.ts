@@ -81,11 +81,15 @@ export type Finding = {
  * *This Is Correct* clears what the row shows and nothing else (#2942).
  */
 export type ConfirmedExamples = {
-  /** The marks it clears, by their names. */
-  readonly marks: readonly string[];
   /**
-   * For texts in a list's items, what each says that's made up: a detail that looks like a fact, or
-   * the start of the text for one with none (`words`).
+   * The marks it clears, by their names, on each element that has them: one, but for the prices of
+   * a section (#3068). They're all where the row's place is: on the same page, or in the same Header,
+   * Footer or shared section.
+   */
+  readonly elements: readonly { readonly nodeId: string; readonly marks: readonly string[] }[];
+  /**
+   * For texts in a list's items and a section's prices, what each says that's made up: a detail that
+   * looks like a fact, or the start of the text for one with none (`words`).
    */
   readonly named?: readonly { readonly text: string; readonly words?: true }[];
   /** How many more details there are than `named` has: only for one text with more than fit. */

@@ -1,5 +1,5 @@
 import type { Data, PuckAction } from "@puckeditor/core";
-import { isChildList, type NodeDoc, type PageDoc, sameJson } from "@webforge/model";
+import { type NodeDoc, type PageDoc, sameJson } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
 import type { EngineEdit, EngineEditKind, EnginePatch } from "../canvas-engine.js";
 import { isTextField } from "./config.js";
@@ -37,22 +37,14 @@ export function selectedNodeId(state: PuckState): string | null {
 }
 
 /**
- * Whether two values of a prop are the same. Puck gives a replaced element's slots new lists (an
- * empty one too, as a Footer with no columns has, 5.39) of new copies of the same elements, which
- * change nothing: so lists of elements are compared by what they hold.
+ * Whether two values of a prop are the same. Puck gives a replaced element new copies of what it
+ * holds, which change nothing: its slots' lists (an empty one too, as a Footer with no columns has,
+ * 5.39), and its marks as examples (#3062). So what isn't the same object is compared by what it
+ * holds, or an edited text after one of them would be reported as that one's edit.
  */
-function sameValue(before: unknown, after: unknown): boolean {
-  if (Object.is(before, after)) return true;
-  if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) {
-    return false;
-  }
-  return (
-    before.every((item, index) => Object.is(item, after[index])) || sameElements(before, after)
-  );
-}
-
-const sameElements = (before: readonly unknown[], after: readonly unknown[]): boolean =>
-  isChildList(before) && isChildList(after) && sameJson(before, after);
+const sameValue = (before: unknown, after: unknown): boolean =>
+  Object.is(before, after) ||
+  (typeof before === "object" && typeof after === "object" && sameJson(before, after));
 
 /** The props whose values differ between two versions of a node. */
 function changedFields(before: Record<string, unknown>, after: Record<string, unknown>): string[] {

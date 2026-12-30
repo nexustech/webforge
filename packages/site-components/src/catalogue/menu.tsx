@@ -130,6 +130,7 @@ const menuItem = defineComponent({
   label: t("element.menuItem"),
   icon: "soup",
   place: "child",
+  prices: ["price"],
   fields: {
     heading: {
       kind: "text",

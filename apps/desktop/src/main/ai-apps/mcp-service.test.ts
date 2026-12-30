@@ -680,7 +680,7 @@ describe("the assistant's connection to the tool layer (6.9b, ADR 0026 §1)", ()
   it("works with AI apps off, as Assistant, with the command layer's tools and Site Check alone", async () => {
     const { service, listen, ask, saveVersionBefore } = setUp();
     const before = vi.fn(async () => undefined);
-    const { client, close } = await service.connectAssistant(before);
+    const { client, close } = await service.connectAssistant(before, { told: () => [] });
     expect(listen).not.toHaveBeenCalled();
 
     const names = (await client.listTools()).tools.map((tool) => tool.name);
@@ -725,10 +725,31 @@ describe("the assistant's connection to the tool layer (6.9b, ADR 0026 §1)", ()
     await close();
   });
 
+  it("sends what the person told it with each command, as it is by then, and no query (#3075)", async () => {
+    const { service, ask } = setUp();
+    let told: readonly string[] = ["amount:850.00"];
+    const { client, close } = await service.connectAssistant(async () => undefined, {
+      told: () => told,
+    });
+    await client.callTool({ name: "outline", arguments: {} });
+    await client.callTool({ name: "addPage", arguments: { title: "Menu" } });
+    told = ["time:09:00", ...told];
+    await client.callTool({ name: "addPage", arguments: { title: "Hours" } });
+    expect(ask.mock.calls.map(([request]) => (request as { told?: unknown }).told)).toEqual([
+      undefined,
+      ["amount:850.00"],
+      ["time:09:00", "amount:850.00"],
+    ]);
+    await close();
+  });
+
   it("sends a held reply's requests to its stage in the window (6.9e)", async () => {
     const { service, ask } = setUp();
     const stage = "5d1c2b3a-4f5e-4d6c-8b7a-9e8f7d6c5b4a";
-    const { client, close } = await service.connectAssistant(async () => undefined, stage);
+    const { client, close } = await service.connectAssistant(async () => undefined, {
+      told: () => [],
+      stage,
+    });
     await client.callTool({ name: "outline", arguments: {} });
     await client.callTool({ name: "addPage", arguments: { title: "Menu" } });
     expect(ask).toHaveBeenNthCalledWith(
@@ -752,7 +773,9 @@ describe("the assistant's connection to the tool layer (6.9b, ADR 0026 §1)", ()
     const connect = vi.spyOn(Client.prototype, "connect").mockRejectedValueOnce(failed);
     const close = vi.spyOn(Server.prototype, "close");
     try {
-      await expect(service.connectAssistant(async () => undefined)).rejects.toBe(failed);
+      await expect(
+        service.connectAssistant(async () => undefined, { told: () => [] }),
+      ).rejects.toBe(failed);
       expect(close).toHaveBeenCalledOnce();
     } finally {
       connect.mockRestore();

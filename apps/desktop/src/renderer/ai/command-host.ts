@@ -129,6 +129,7 @@ export function answerRequest(
     signal,
     onAsking,
     unasked: request.unasked === true,
+    told: request.told,
     offerUnasked:
       appId === undefined || letWorkUnasked === undefined
         ? undefined

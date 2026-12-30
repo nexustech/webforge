@@ -401,7 +401,7 @@
                 "alignment": "centre",
                 "height": "tall",
                 "title": "Light, land and people",
-                "text": "Landscape and portrait photography from the north coast.",
+                "text": "Landscape and portrait photography, in whatever light the day brings.",
                 "buttonLabel": "See the portfolio",
                 "buttonLink": {
                   "kind": "page",
@@ -421,7 +421,7 @@
                 "id": "gallery-12",
                 "variant": "featured",
                 "colors": "page",
-                "title": "Recent work",
+                "title": "A little of what I photograph",
                 "images": [
                   {
                     "type": "GalleryImage",
@@ -488,9 +488,14 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "Rowan put us all at ease, even the dog. The photos are on every wall of the house now.",
+                      "quote": "We were all at ease in minutes, even the dog. The photos are on every wall of the house now.",
                       "name": "Ellie Ward",
-                      "role": "Family portrait session"
+                      "role": "Family portrait session",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   }
                 ]
@@ -503,7 +508,7 @@
                 "variant": "split",
                 "colors": "page",
                 "title": "Planning a shoot?",
-                "text": "Portraits, weddings on the coast and prints of my landscapes. Tell me what you have in mind.",
+                "text": "Portraits, weddings and prints of my landscapes. Tell me what you have in mind.",
                 "buttonLabel": "Get in touch",
                 "buttonLink": {
                   "kind": "page",
@@ -699,7 +704,7 @@
                 "variant": "imageRight",
                 "colors": "page",
                 "title": "About me",
-                "text": "<p>I'm Rowan Hale. I've walked the north coast with a camera for fifteen years, waiting for the light to do something worth keeping.</p><p>Alongside my landscapes I photograph people: families, couples and the people who work by the sea. I like pictures that feel like the day felt.</p>",
+                "text": "<p>I photograph landscapes, and I'm happy to wait for the light to do something worth keeping.</p><p>I photograph people too: families, couples and people at work. I like pictures that feel like the day felt.</p>",
                 "image": {
                   "mediaId": "MmunpxZS0esQCty3"
                 }
@@ -719,7 +724,10 @@
                     "props": {
                       "id": "stat-0",
                       "number": "15",
-                      "label": "years behind the camera"
+                      "label": "years behind the camera",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   },
                   {
@@ -727,15 +735,21 @@
                     "props": {
                       "id": "stat-1",
                       "number": "300+",
-                      "label": "portrait sessions"
+                      "label": "portrait sessions",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-2",
-                      "number": "3",
-                      "label": "national awards"
+                      "number": "40",
+                      "label": "weddings",
+                      "examples": {
+                        "number": true
+                      }
                     }
                   }
                 ],
@@ -784,7 +798,10 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": ""
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   },
                   {
@@ -802,7 +819,10 @@
                         "newTab": false
                       },
                       "featured": true,
-                      "badge": "Most booked"
+                      "badge": "For all the family",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   },
                   {
@@ -820,7 +840,10 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": ""
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
                     }
                   }
                 ]
@@ -839,7 +862,7 @@
                     "props": {
                       "id": "faq-0",
                       "question": "What if it rains?",
-                      "answer": "<p>We move the session to another day, at no cost. Some of my favourite photos were taken just after rain.</p>"
+                      "answer": "<p>We find another day. Some of my favourite photos were taken just after rain.</p>"
                     }
                   },
                   {
@@ -847,7 +870,7 @@
                     "props": {
                       "id": "faq-1",
                       "question": "When will I get my photos?",
-                      "answer": "<p>Within two weeks, in an online gallery you can download from and share.</p>"
+                      "answer": "<p>I'll give you a date when you book.</p>"
                     }
                   },
                   {
@@ -855,7 +878,7 @@
                     "props": {
                       "id": "faq-2",
                       "question": "Do you travel?",
-                      "answer": "<p>Yes, anywhere on the coast. Further afield, I add travel costs.</p>"
+                      "answer": "<p>Tell me where you have in mind, and I'll let you know if I can get there.</p>"
                     }
                   }
                 ]
@@ -885,7 +908,7 @@
                 "id": "contactform-20",
                 "colors": "page",
                 "title": "Get in touch",
-                "text": "<p>Tell me what you'd like photographed, where and roughly when. I'll reply within two days.</p>",
+                "text": "<p>Tell me what you'd like photographed, where and roughly when.</p>",
                 "askPhone": false,
                 "buttonLabel": "Send"
               }

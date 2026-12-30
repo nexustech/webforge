@@ -431,7 +431,7 @@
                 "colors": "page",
                 "alignment": "left",
                 "title": "Handmade pots for happy plants",
-                "text": "Small-batch ceramics, thrown and glazed in our Bristol studio.",
+                "text": "Small-batch ceramics, thrown and glazed by hand.",
                 "buttonLabel": "Shop the range",
                 "buttonLink": {
                   "kind": "page",
@@ -454,7 +454,7 @@
                     "type": "Heading",
                     "props": {
                       "id": "bestsellers-title",
-                      "text": "Bestsellers",
+                      "text": "A few favourites",
                       "size": "medium"
                     }
                   },
@@ -493,7 +493,10 @@
                                     "mediaId": "mZ2QC3LEY9HhC3vY"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -529,7 +532,10 @@
                                     "mediaId": "wXAt6GTcEc9PU3pi"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -565,7 +571,10 @@
                                     "mediaId": "YRv32JT9K5YvcAKC"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -598,18 +607,18 @@
                     "type": "Feature",
                     "props": {
                       "id": "feature-0",
-                      "icon": "truck",
-                      "title": "Free delivery over £40",
-                      "text": "<p>Sent in two to three working days, anywhere in the UK.</p>"
+                      "icon": "hand-heart",
+                      "title": "Made by hand",
+                      "text": "<p>Every piece is a little different, so yours is the only one like it.</p>"
                     }
                   },
                   {
                     "type": "Feature",
                     "props": {
                       "id": "feature-1",
-                      "icon": "leaf",
-                      "title": "Plastic-free packing",
-                      "text": "<p>Recycled card and paper, and nothing you can't put in the recycling.</p>"
+                      "icon": "package-check",
+                      "title": "Packed with care",
+                      "text": "<p>Wrapped well, so it reaches you in one piece.</p>"
                     }
                   },
                   {
@@ -617,8 +626,8 @@
                     "props": {
                       "id": "feature-2",
                       "icon": "rotate-ccw",
-                      "title": "30-day returns",
-                      "text": "<p>If it isn't right, send it back and we'll refund you.</p>"
+                      "title": "Something not right?",
+                      "text": "<p>Tell us, and we'll sort it out with you.</p>"
                     }
                   }
                 ],
@@ -639,16 +648,26 @@
                       "id": "testimonial-0",
                       "quote": "The planter is even lovelier in person. My fern has never looked better.",
                       "name": "Priya",
-                      "role": "Bought a speckled planter"
+                      "role": "Bought a speckled planter",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "Beautifully packed and here in two days. The mug is my new favourite.",
+                      "quote": "Beautifully packed, and the mug is my new favourite.",
                       "name": "Daniel",
-                      "role": "Bought a tea mug"
+                      "role": "Bought a tea mug",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -657,7 +676,12 @@
                       "id": "testimonial-2",
                       "quote": "Bought the gift box for my mum. She keeps telling everyone where it's from.",
                       "name": "Grace",
-                      "role": "Bought a gift box"
+                      "role": "Bought a gift box",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   }
                 ]
@@ -669,7 +693,7 @@
                 "id": "newsletter-25",
                 "colors": "page",
                 "title": "New pots, first",
-                "text": "<p>A short email when a new batch comes out of the kiln. No more than once a month.</p>",
+                "text": "<p>A short email when a new batch comes out of the kiln.</p>",
                 "backgroundImage": {
                   "mediaId": "PCze3dO4SkCTVacH"
                 },
@@ -758,7 +782,7 @@
                     "type": "Text",
                     "props": {
                       "id": "shop-text",
-                      "text": "<p>Every piece is made by hand, so each one is a little different. Free delivery on orders over £40.</p>"
+                      "text": "<p>Every piece is made by hand, so each one is a little different.</p>"
                     }
                   },
                   {
@@ -796,7 +820,10 @@
                                     "mediaId": "mZ2QC3LEY9HhC3vY"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -832,7 +859,10 @@
                                     "mediaId": "wXAt6GTcEc9PU3pi"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -868,7 +898,10 @@
                                     "mediaId": "YRv32JT9K5YvcAKC"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -919,7 +952,10 @@
                                     "mediaId": "WixueiIAo10WDreK"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -955,7 +991,10 @@
                                     "mediaId": "oHhQG0s5KIPd4AiG"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -991,7 +1030,10 @@
                                     "mediaId": "AnDIxSsAEB1TkAIT"
                                   },
                                   "link": "",
-                                  "alignment": "left"
+                                  "alignment": "left",
+                                  "examples": {
+                                    "price": true
+                                  }
                                 }
                               }
                             ]
@@ -1026,7 +1068,7 @@
                           "props": {
                             "id": "shop-care-0",
                             "title": "Delivery",
-                            "text": "<p>We post within three working days, wrapped in recycled paper. Delivery is free on orders over £40.</p>"
+                            "text": "<p>We wrap every order well. If you need it by a certain date, ask us before you buy.</p>"
                           }
                         },
                         {
@@ -1034,7 +1076,7 @@
                           "props": {
                             "id": "shop-care-1",
                             "title": "Returns",
-                            "text": "<p>Send a piece back unused within 30 days and we'll refund you in full.</p>"
+                            "text": "<p>Changed your mind, or something's not right? Get in touch, and we'll tell you how to send it back.</p>"
                           }
                         },
                         {
@@ -1042,7 +1084,7 @@
                           "props": {
                             "id": "shop-care-2",
                             "title": "Caring for your pots",
-                            "text": "<p>Wash by hand in warm, soapy water. Our planters are frost-proof, but bring them in during a hard freeze.</p>"
+                            "text": "<p>Wash by hand in warm, soapy water. Bring planters indoors in a hard frost.</p>"
                           }
                         }
                       ]
@@ -1077,7 +1119,7 @@
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "Our story",
-                "text": "<p>Fern & Clay started on a kitchen table in 2019, with one second-hand wheel and a lot of wonky pots.</p><p>Now we make everything in a small studio by the river: thrown, trimmed, glazed and fired by the two of us, a batch at a time.</p>",
+                "text": "<p>Fern & Clay makes pots, mugs and planters by hand: thrown, trimmed, glazed and fired, a batch at a time.</p><p>Small batches mean small differences, and that's what we like about them.</p>",
                 "image": {
                   "mediaId": "PCze3dO4SkCTVacH"
                 }
@@ -1090,7 +1132,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "The makers",
-                "text": "<p>Two people, one kiln and a lot of tea.</p>",
+                "text": "<p>The hands behind the pots.</p>",
                 "items": [
                   {
                     "type": "TeamMember",
@@ -1101,6 +1143,11 @@
                       "text": "<p>Throws every pot on the wheel, and names most of them.</p>",
                       "photo": {
                         "mediaId": "26AOvXVXEOrqwAYq"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   },
@@ -1113,6 +1160,11 @@
                       "text": "<p>Mixes the glazes, packs your orders and answers your emails.</p>",
                       "photo": {
                         "mediaId": "ZmP8JDLfMeg9ZANS"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   }
@@ -1161,8 +1213,8 @@
                     "type": "FaqItem",
                     "props": {
                       "id": "faq-0",
-                      "question": "How long does delivery take?",
-                      "answer": "<p>Two to three working days in the UK, and it's free on orders over £40.</p>"
+                      "question": "When will my order arrive?",
+                      "answer": "<p>It depends on what you've ordered and where you are. Ask us, and we'll give you an idea.</p>"
                     }
                   },
                   {
@@ -1170,7 +1222,7 @@
                     "props": {
                       "id": "faq-1",
                       "question": "Can I return something?",
-                      "answer": "<p>Yes, within 30 days. Send it back in its packing and we'll refund you in full.</p>"
+                      "answer": "<p>Get in touch first, and we'll tell you how to send it back.</p>"
                     }
                   },
                   {
@@ -1190,7 +1242,7 @@
                 "id": "contactform-31",
                 "colors": "inverse",
                 "title": "Ask us anything",
-                "text": "<p>We reply within a working day.</p>",
+                "text": "<p>About an order, a pot you've seen, or something you'd like made.</p>",
                 "askPhone": false,
                 "buttonLabel": "Send"
               }

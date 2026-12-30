@@ -74,7 +74,7 @@ export function assistantPart(
       deps.site.staleReason(session) === undefined ? deps.site.projectId() : undefined,
     emit: (event: AssistantEvent) => sendEvent(deps.window(), assistantEvents.event, event),
     openExternal,
-    connectTools: (beforeCommand, stage) => deps.tools.connectAssistant(beforeCommand, stage),
+    connectTools: (beforeCommand, requests) => deps.tools.connectAssistant(beforeCommand, requests),
     cancelQuestions: () => deps.tools.cancel(ASSISTANT_APP_ID),
     // The conversation's safety version (S20): its id, for Version History's button.
     saveVersionBefore: async (session, name) => {

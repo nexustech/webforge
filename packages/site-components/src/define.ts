@@ -67,6 +67,7 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   | "ownCode"
   | "sells"
   | "ratings"
+  | "prices"
   | "expires"
   | "showsBusiness"
   | "foldedField"
@@ -116,6 +117,8 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   readonly sells?: { readonly linkField: keyof F & string };
   /** Its fields holding a rating (#1532, #1599): marked as an example when a generated change writes one. */
   readonly ratings?: readonly (keyof F & string)[];
+  /** Its text fields that are a price by what they're for (#3068, #3069). */
+  readonly prices?: readonly (keyof F & string)[];
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   readonly expires?: { readonly lastDayField: keyof F & string };
   /** Its rich text field that's hidden while it's closed (#3043), which the Edit panel shows too. */

@@ -44,6 +44,8 @@ export const WINDOW_TOOLS = [
       "facts, one for each place, where findings have them: numbers and listed names, such as " +
       "a contrast finding's colours (background, foreground), palette (colors, or inverse for " +
       "reversed sections), ratio and the ratio required, or an image's width, height and bytes. " +
+      "The rule about examples has examples too, one list for each place: each element's nodeId, " +
+      "with the names of its fields marked as holding an example (marks). " +
       "It never gives a finding's text: read the place with pageTree or fields.",
     answeredBy: "window",
     savesVersionFirst: false,

@@ -97,7 +97,8 @@ describe("aiAppsFeature (4.9, #985)", () => {
   it("has no tools for the assistant before Electron is ready, and nothing to close", async () => {
     const { feature } = setUp(true);
 
-    await expect(feature.connectAssistant(async () => undefined)).rejects.toThrow(
+    const requests = { told: () => [] };
+    await expect(feature.connectAssistant(async () => undefined, requests)).rejects.toThrow(
       "The MCP service isn't there",
     );
     feature.cancel("assistant");
@@ -154,10 +155,11 @@ describe("aiAppsFeature (4.9, #985)", () => {
     feature.register?.(ipc, trustedSender);
     const beforeCommand = async () => undefined;
 
-    await feature.connectAssistant(beforeCommand, "draft");
+    const requests = { told: () => ["time:09:00"], stage: "draft" };
+    await feature.connectAssistant(beforeCommand, requests);
     await feature.closing();
 
-    expect(mcp.connectAssistant).toHaveBeenCalledWith(beforeCommand, "draft");
+    expect(mcp.connectAssistant).toHaveBeenCalledWith(beforeCommand, requests);
     expect(mcp.close).toHaveBeenCalledOnce();
   });
 

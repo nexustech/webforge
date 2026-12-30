@@ -94,7 +94,7 @@ function named(found: readonly HTMLElement[], name: string, last = false): HTMLE
   const matching = found.filter((each) => nameOf(each) === name);
   const one = last ? matching.at(-1) : matching[0];
   if (one === undefined) {
-    throw new Error(`Nothing named “${name}”; there are: ${found.map(nameOf).join(" | ")}`);
+    throw new Error(`Nothing is named ${name}. There are: ${found.map(nameOf).join(" | ")}`);
   }
   return one;
 }

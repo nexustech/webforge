@@ -1,11 +1,8 @@
 import {
-  eachElement,
   escapeHtmlText,
-  markTestimonial,
   SITE_DESCRIPTION_MAX,
   type SiteDoc,
   siteSettingsSchema,
-  TESTIMONIAL_EXAMPLE,
   webAddressSchema,
 } from "@webforge/model";
 import { z } from "zod";
@@ -45,10 +42,11 @@ const dialled = (phone: string) => phone.replace(/[^\d+]/g, "");
  *
  * What the person skipped keeps the template's placeholders (QS-6), which Site Check flags before
  * they're published, but not its contact details (#1254): Site Settings' email, phone, address and
- * opening hours are the business's facts, so one the person didn't give is left empty rather than
- * made up, and what shows it shows Site Settings' empty-setting prompt. A sample still written in a
- * page, such as a *Call us* button's number, is Site Check's *Examples to check*. So is each of the
- * template's sample testimonials, marked as an example (#1228, WN-3): a made-up review.
+ * opening hours, with the note on them, are the business's facts, so one the person didn't give is
+ * left empty rather than made up, and what shows it shows Site Settings' empty-setting prompt. A
+ * sample still written in a page, such as a *Call us* button's number, is Site Check's *Examples to
+ * check*. So are the template's made-up reviews, people, figures and prices, whose marks are in its
+ * own data (#3062), so every way of making a site or adding a page brings them.
  */
 export function withBusiness(site: SiteDoc, name: string, business: BusinessDetails): void {
   const { general, contact } = site.settings;
@@ -86,6 +84,7 @@ export function withBusiness(site: SiteDoc, name: string, business: BusinessDeta
   if (business.businessKind !== undefined) general.businessKind = business.businessKind;
   contact.openingHours =
     business.openingHours === undefined ? [] : structuredClone(business.openingHours);
+  delete contact.openingHoursNote;
 
   // The longest first, so a phone number's spaced form goes before a shorter one inside it.
   const ordered = replacements
@@ -125,10 +124,6 @@ export function withBusiness(site: SiteDoc, name: string, business: BusinessDeta
   if (description !== undefined && hero !== undefined && typeof hero.props.text === "string") {
     hero.props.text = description;
   }
-  // The template's sample reviews, marked as examples: never published as the business's own.
-  eachElement(site, (node) => {
-    if (node.type === TESTIMONIAL_EXAMPLE.type) markTestimonial(node.props);
-  });
 }
 
 /** `text` without its ends' spaces, or `undefined` when nothing is left. */

@@ -97,6 +97,20 @@ describe("Opening hours and contact (2.8)", () => {
     }
   });
 
+  it("asks for a note on opening hours only while there are no hours (#3062)", () => {
+    const hint = "hint:contact.openingHoursNote";
+    const canvas = (settings: Partial<Record<BindableSetting, string>>, isOpen: boolean) => ({
+      ...exported(settings, isOpen ? exported().openingHours : []),
+      emptySetting: (key: BindableSetting) => `hint:${key}`,
+    });
+    expect(html(section(), canvas({}, true))).not.toContain(hint);
+    expect(html(section(), canvas({}, false))).toContain(hint);
+    expect(html(section(), canvas(SETTINGS, true))).toContain("Closed on bank holidays.");
+    // The export has neither the hint nor an empty line for it.
+    expect(html(section(), exported({}))).not.toContain(hint);
+    expect(html(section(), exported({}))).not.toContain("text-sm");
+  });
+
   it("hides either part, and puts them side by side or one above the other", () => {
     expect(html(section({ showHours: false }))).not.toContain(t("siteText.openingHours"));
     expect(html(section({ showContact: false }))).not.toContain("<address");

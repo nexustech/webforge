@@ -4,7 +4,12 @@ import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
-import { businessRequest, businessTexts, keepBusinessWords } from "./business-draft.js";
+import {
+  businessRequest,
+  businessTexts,
+  draftExamples,
+  keepBusinessWords,
+} from "./business-draft.js";
 
 /** The starter site with an About page: a heading, two paragraphs, and a hidden heading. */
 function bakery(): SiteDoc {
@@ -164,6 +169,48 @@ describe("a business draft's examples (#1228, WN-3)", () => {
       undefined,
       undefined,
       undefined,
+    ]);
+  });
+
+  /** The marks of three plans' prices, drafted as `prices` for a business that said `told`. */
+  function pricesKept(prices: readonly string[], told: string) {
+    const site = bakery();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const plans = prices.map((_, index) => ({
+      type: "PricingPlan",
+      props: { id: `plan-${index}`, name: "", price: "£1", period: "", description: "" },
+    }));
+    home.doc.content = [{ type: "Pricing", props: { id: "pricing", title: "", items: plans } }];
+    const session = createEditorSession(() => siteLibrary, site);
+    const texts = businessTexts(site, siteLibrary);
+    const isPrice = texts.map(({ field }) => field === "price");
+    expect(texts.map(({ price }) => price)).toEqual(isPrice);
+    const drafted = texts.map(({ nodeId, field }) =>
+      field === "price" ? (prices[Number(nodeId.replace("plan-", ""))] ?? "") : "Bread",
+    );
+    const draft = { texts: drafted, examples: drafted.map(() => false), told };
+    const listed = draftExamples(site, texts, draft).filter((_, index) => isPrice[index]);
+    keepBusinessWords(session, texts, drafted, draft);
+    const content = session.history.document.getState().pages[site.homePageId]?.doc.content ?? [];
+    const marked = plans.map(
+      ({ props: { id } }) =>
+        findNode(content, (node) => node.props.id === id)?.props.examples !== undefined,
+    );
+    // The review lists what's marked.
+    expect(listed).toEqual(marked);
+    return marked;
+  }
+
+  it("compares a price as an amount with what the person said, whatever its form (#3069)", () => {
+    expect(pricesKept(["£45.00", "4.50", "60 kr"], "A cut is 45, a coffee 4.50")).toEqual([
+      false,
+      false,
+      true,
+    ]);
+    expect(pricesKept(["45", "£4.50"], "A salon at 45 High Street since 1990")).toEqual([
+      false,
+      true,
     ]);
   });
 });

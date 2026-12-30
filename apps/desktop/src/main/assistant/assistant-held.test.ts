@@ -12,6 +12,7 @@ function setUp(replying = false) {
     replyingIn: vi.fn(() => replying),
     turnOf: vi.fn(() => undefined),
     settled: vi.fn(() => undefined),
+    told: vi.fn(() => []),
     safetyFirst: vi.fn(async () => undefined),
   };
   // Connecting is applying: a test that gets this far applied what it shouldn't have.

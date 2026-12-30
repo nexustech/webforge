@@ -13,14 +13,15 @@ import { engineOf } from "./assistant-engine.js";
 import type {
   AssistantHeld,
   AssistantHeldOptions,
+  ConnectTools,
   RepliesForHeld,
-  ToolConnection,
 } from "./assistant-held.js";
 import type { EndpointResult } from "./assistant-providers.js";
 import { createSafetyVersions, type SafetyOptions } from "./assistant-safety.js";
 import { type AssistantSettings, monthOf } from "./assistant-settings.js";
 import type { ReplyOutcome, Selection } from "./reply-rules.js";
 import type { ReplyTarget } from "./reply-target.js";
+import { createTold } from "./told.js";
 
 /**
  * The assistant's replies (6.9b, #2004): each site's conversation, kept in memory only, the reply
@@ -43,15 +44,8 @@ export type AssistantRepliesOptions = Pick<AssistantHeldOptions, "projectOf" | "
     readonly fetchFn: typeof fetch;
     /** Opens a web address in the person's browser (`shell.openExternal`). */
     readonly openExternal: (url: string) => Promise<void>;
-    /**
-     * Connects to 4.9's tool layer for a reply (6.9b): the MCP service's in-memory client, with
-     * `beforeCommand` run ahead of each of its commands.
-     */
-    readonly connectTools: (
-      beforeCommand: () => Promise<void>,
-      /** The reply whose changes are held (6.9e): its requests go to its draft in the window. */
-      stage?: string,
-    ) => Promise<ToolConnection>;
+    /** Connects to the tool layer for a reply. */
+    readonly connectTools: ConnectTools;
     /**
      * Closes any question the window is asking for the assistant's commands (D7), unanswered: Stop
      * doesn't wait for the person's answer (6.9b), and isn't their no (5.34).
@@ -95,6 +89,9 @@ export type AssistantReplies = Pick<
 export function createAssistantReplies(options: AssistantRepliesOptions): AssistantReplies {
   const { settings } = options;
   const conversations = new Map<string, ConversationTurn[]>();
+  const told = createTold();
+  /** What the person has told it by now: an answer given while a reply waits counts at once. */
+  const toldIn = (project: string) => told.in(project, conversations.get(project) ?? []);
   const safety = createSafetyVersions(options);
   const safetyFirst = safety.first;
   /**
@@ -169,7 +166,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
           // Held, nothing changes until they're applied: the version is saved then.
           if (!run.staged) await safetyFirst(session, project, turn);
         },
-        run.staged ? replyId : undefined,
+        { told: () => toldIn(project), stage: run.staged ? replyId : undefined },
       );
       try {
         outcome = await engineOf(run.target, options.fetchFn).runReply({
@@ -249,6 +246,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
     replyingIn,
     turnOf,
     safetyFirst,
+    told: toldIn,
     settled: (project, replyId, steps = []) => {
       const turns = conversations.get(project) ?? [];
       const index = turns.findIndex((each) => each.replyId === replyId);
@@ -399,6 +397,7 @@ export function createAssistantReplies(options: AssistantRepliesOptions): Assist
       const project = options.projectOf(session);
       if (project === undefined) return;
       conversations.delete(project);
+      told.forget(project);
       // A new conversation's first change saves a version of its own.
       safety.forget(project);
       options.held.forget(project);
