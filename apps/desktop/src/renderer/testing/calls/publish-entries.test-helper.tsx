@@ -1,3 +1,4 @@
+import { t } from "@webforge/i18n";
 import { createSite, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import type { NetlifyApi } from "../../../shared/ipc/netlify.js";
@@ -126,12 +127,12 @@ const open = () => click(button("Publish…"));
 const edit = (name: string) => async () => {
   await open();
   await settle();
-  await click(button(`Edit “${name}”…`));
+  await click(button(t("publish.destinations.edit.label", { name })));
 };
 const publishTo = (name: string) => async () => {
   await open();
   await settle();
-  await click(button(`Publish to “${name}”`));
+  await click(button(t("publish.run.publish.label", { name })));
   await settle();
 };
 /** Types another password for the host, so the one saved isn't the one tested. */
