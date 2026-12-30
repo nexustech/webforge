@@ -87,8 +87,8 @@ export type ComponentImport = {
   close(): void;
 };
 
-/** A name as it's compared: whatever its case, and the spaces round it. */
-const compared = (name: string) => name.trim().toLocaleLowerCase();
+/** A name as it's compared: as the Add panel shows it, whatever its case. */
+const compared = (name: string) => shownName(name).toLocaleLowerCase();
 
 /** What `site` has that `draft` matches: the same code, or another by its name for its place. */
 function matchIn(

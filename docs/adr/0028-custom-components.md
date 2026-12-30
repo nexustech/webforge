@@ -501,4 +501,5 @@ Then it draws the component, and reads what it drew:
 - **Trust is no undo step.** Undo takes the component out and leaves its text trusted, as it's the same code its owner said yes to. Redo, or the same file added again, brings back one that draws.
 - **A component's `category` never makes a group in the Add panel.** A file could name one of Webforge's own, such as Favourites, and pass for part of the app. What's made for a site is in one group, by name, and `category` holds words the search finds it by.
 - **A name is one component's for its place.** A file whose name the site already has for a section, or for an element, is refused with what to do, so two rows in the Add panel are never alike.
+- **The contract says what being drawn once means for the date and the time** (product owner, 30 Dec 2026): they are those of when the website was made, so a component mustn't show whether a shop is open now, or count down.
 - **Version 1 of the contract is closed.**

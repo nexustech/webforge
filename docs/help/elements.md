@@ -215,6 +215,8 @@ A button that its code gives nothing to do, not even a link round it, is greyed 
 
 It can have slides or tabs, as a **Carousel** or **Tabs** do. The page shows every slide, one under another, and every tab's content under its label, so you can edit them all. A preview and your website show them as visitors get them.
 
+If it shows the date or the time, that's when your website was made, and it never changes for a visitor. So it can't say whether you're open now, or count down to a day.
+
 ### When it can't be shown
 
 When {appName} can't show one, a box in its place gives its name and says why:

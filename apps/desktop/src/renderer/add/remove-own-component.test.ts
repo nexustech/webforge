@@ -43,6 +43,25 @@ describe("removeOwnComponent (C7, #2165)", () => {
     expect(own()).toEqual([card.id]);
   });
 
+  it("is made in the task its question is answered in, whatever's typed meanwhile", async () => {
+    const { session, own } = setUp(1);
+    // Rich text typed as a version is saved: sending it would take until a later task.
+    let typing = false;
+    const sendHeldText = () =>
+      typing ? new Promise<void>((resolve) => setTimeout(resolve, 0)) : Promise.resolve();
+    let after: readonly string[] | undefined;
+    const confirmSiteWide = async () => {
+      typing = true;
+      setTimeout(() => {
+        after = own();
+      }, 0);
+      return true;
+    };
+    await removeOwnComponent({ ...session, sendHeldText }, card.id, { confirmSiteWide });
+    await vi.waitFor(() => expect(after).toBeDefined());
+    expect(after).toEqual([]);
+  });
+
   it("leaves it when the answer is no", async () => {
     const { session, confirmSiteWide, own, labels } = setUp(1, false);
     await removeOwnComponent(session, card.id, { confirmSiteWide });

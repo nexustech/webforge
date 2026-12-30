@@ -75,7 +75,7 @@ test("adds a section from its file once its code is kept, draws it, and exports 
   await expect(drawn).toBeVisible(CHECK);
 
   // A double-click on its text goes to the text's field, as it can't be typed over on the page.
-  await canvas.getByText("Baked here.").dblclick();
+  await clickOnCanvas(canvas.getByText("Baked here."), { clickCount: 2 });
   await expect(right.getByText("Blurb", { exact: true })).toBeInViewport();
 
   // The website has it, with no form, no code of its own, and no question about its code.

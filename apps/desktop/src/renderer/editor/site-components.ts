@@ -93,6 +93,9 @@ export async function addComponent(
   return id;
 }
 
+/** How many uses a component has, and how many pages show one. */
+type ComponentReach = { readonly uses: number; readonly pages: number };
+
 /**
  * How much of `site` uses its own component `component`: its uses, wherever they're kept, and the
  * pages that show one, in their own content, the Header or Footer, a copy of a shared section or a
@@ -101,7 +104,7 @@ export async function addComponent(
 export function componentReach(
   site: SiteDoc,
   { type }: Pick<StoredComponent, "type">,
-): { readonly uses: number; readonly pages: number } {
+): ComponentReach {
   let uses = 0;
   eachElement(site, (node) => {
     if (node.type === type) uses += 1;
@@ -270,14 +273,23 @@ export async function keepComponent(session: ComponentSession, id: ComponentId):
 /**
  * Removes component `id` and every use of it, wherever it is (pages, the Header and Footer, shared
  * sections and collections' designs), in one step ("Deleted “Price card” and its 4 uses") that Undo
- * takes back whole. Whoever calls it asks first, saying how many uses go. A selection that goes with it is
- * cleared. Returns whether the site had it.
+ * takes back whole. A selection that goes with it is cleared. Returns whether it went.
+ *
+ * `confirm` asks first, given it and how much of the site uses it (none asks nothing). It's asked
+ * once the text being typed is sent, so the step comes as it answers, with nothing awaited between:
+ * what's pressed or announced meanwhile counts on that (`confirmSiteWide`).
  */
 export async function removeComponent(
   session: ComponentSession,
   id: ComponentId,
+  confirm?: (component: StoredComponent, reach: ComponentReach) => Promise<boolean>,
 ): Promise<boolean> {
   await session.sendHeldText();
+  if (confirm !== undefined) {
+    const asked = session.history.document.getState();
+    const about = componentOf(asked, id);
+    if (about === undefined || !(await confirm(about, componentReach(asked, about)))) return false;
+  }
   const site = session.history.document.getState();
   const component = componentOf(site, id);
   if (component === undefined) return false;

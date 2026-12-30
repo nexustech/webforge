@@ -175,15 +175,17 @@ describe("adding one from a file (C7, #2165)", () => {
     await controller.pick();
     expect(controller.state.getState()).toMatchObject({ step: "passed" });
     controller.close();
-    // Whatever its name's case, and the spaces round it.
-    const descriptor = { ...DRAFT.descriptor, label: " PRICE card" };
-    check.mockResolvedValueOnce({
-      status: "passed",
-      draft: { ...DRAFT, descriptor },
-      warnings: [],
-    });
-    await controller.pick();
-    expect(controller.state.getState()).toMatchObject({ step: "sameName" });
+    // Whatever its name's case, and the spaces and unseen characters in it.
+    for (const label of [" PRICE card", "Price  card", "Price\u200B card", "\u202EPrice card"]) {
+      const descriptor = { ...DRAFT.descriptor, label };
+      check.mockResolvedValueOnce({
+        status: "passed",
+        draft: { ...DRAFT, descriptor },
+        warnings: [],
+      });
+      await controller.pick();
+      expect(controller.state.getState()).toMatchObject({ step: "sameName" });
+    }
     expect([trustSource.mock.calls.length, own().length]).toEqual([0, 1]);
   });
 

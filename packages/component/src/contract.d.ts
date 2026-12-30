@@ -61,7 +61,8 @@
  * What to know when writing one:
  *
  * - **It's drawn once, to plain HTML.** The website has no React. Hooks work, but an effect or an
- *   event handler (`onClick`) never runs.
+ *   event handler (`onClick`) never runs. So the date and the time are those of when the website
+ *   was made, and never change for a visitor: don't show whether it's open now, or count down.
  * - **It imports only `react` and this module.** Any other import is refused, and so are
  *   `import()`, `require`, `eval` and a TypeScript `namespace`.
  * - **It loads nothing from the web.** No web address for a picture, a font or a script, nor in a

@@ -1,7 +1,7 @@
 import { plural, t } from "@webforge/i18n";
-import { type ComponentId, isKeyOf, oneLine } from "@webforge/model";
+import { type ComponentId, oneLine } from "@webforge/model";
 import type { EditorSession } from "../editor/editor-session.js";
-import { componentReach, removeComponent } from "../editor/site-components.js";
+import { removeComponent } from "../editor/site-components.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 
 /**
@@ -13,24 +13,15 @@ export async function removeOwnComponent(
   id: ComponentId,
   siteWide: Pick<SiteWideConfirm, "confirmSiteWide">,
 ): Promise<void> {
-  // What's being typed is part of the site first, so nothing is left to wait for once it's confirmed.
-  await session.sendHeldText();
-  const site = session.history.document.getState();
-  const component = isKeyOf(site.components, id) ? site.components[id] : undefined;
-  if (component === undefined) return;
-  const { uses, pages } = componentReach(site, component);
-  if (pages > 0) {
-    const confirmed = await siteWide.confirmSiteWide({
-      action: plural("add.ownDelete.title", uses, {
-        name: oneLine(component.descriptor.label, 200),
-      }),
+  await removeComponent(session, id, async ({ descriptor }, { uses, pages }) => {
+    if (pages === 0) return true;
+    return siteWide.confirmSiteWide({
+      action: plural("add.ownDelete.title", uses, { name: oneLine(descriptor.label, 200) }),
       description: t("add.ownDelete.description"),
       confirm: t("add.sharedDelete"),
       destructive: false,
       skippable: true,
       affectedPages: pages,
     });
-    if (!confirmed) return;
-  }
-  await removeComponent(session, id);
+  });
 }

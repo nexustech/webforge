@@ -1,6 +1,7 @@
 import {
   type ComponentId,
   isKeyOf,
+  oneLine,
   type SiteCodePiece,
   type SiteDoc,
   siteCodePieces,
@@ -268,7 +269,9 @@ export function createCodeTrust({
     trustSource: (source) => trust([source]),
     async confirmComponent(id) {
       const asked = componentNow(id);
-      if (asked === undefined || !(await askOfComponent(asked.descriptor.label))) return false;
+      if (asked === undefined) return false;
+      // Whoever made the site wrote its name: nothing in it may turn or hide the question's words.
+      if (!(await askOfComponent(oneLine(asked.descriptor.label, 200)))) return false;
       // An AI app or an Undo can change it while the question is open: what's kept is what was
       // asked about, never what came since.
       if (componentNow(id)?.source !== asked.source) {

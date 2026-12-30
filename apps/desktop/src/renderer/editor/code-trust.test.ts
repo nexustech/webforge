@@ -478,6 +478,19 @@ describe("the code of the site's own components (C7, #2165)", () => {
     expect(api.trust).not.toHaveBeenCalled();
   });
 
+  it("asks by its name with nothing in it that turns or hides the question's words", async () => {
+    const { codeTrust, session } = setUp(withOwn());
+    session.edit("props", "Renamed", (draft) => {
+      const own = draft.components[card.id];
+      if (own !== undefined) own.descriptor.label = "Price\n\u202Ecard";
+    });
+    const asking = codeTrust.confirmComponent(card.id);
+    const { question } = codeTrust.componentQuestion.getState();
+    expect(question?.name).toBe("Price card");
+    question?.answer(false);
+    expect(await asking).toBe(false);
+  });
+
   it("says when its code couldn't be trusted", async () => {
     const { codeTrust, api, notify } = setUp(withOwn());
     api.trust.mockResolvedValueOnce({ status: "failed", reason: "unknown" });

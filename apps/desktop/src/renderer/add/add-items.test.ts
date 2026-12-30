@@ -81,7 +81,7 @@ describe("addItems (F-ED-1, ADR 0005)", () => {
   it("offers a site's own components first, by name, in a group of their own (C7, #2165)", () => {
     const own = [
       testComponent("section000000000", { place: "section", label: "Prices", category: "Heroes" }),
-      testComponent("another000000000", { place: "section", label: "Awards" }),
+      testComponent("another000000000", { place: "section", label: "Awards\u200B " }),
       testComponent("element000000000"),
     ];
     const list = withStoredComponents(siteLibrary, own);
