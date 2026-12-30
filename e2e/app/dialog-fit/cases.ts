@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { componentSelector, RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
+import { componentSelector, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import {
   MODEL_REPLY,
@@ -16,7 +16,7 @@ import {
 import { aiAppRow } from "../ai-apps-rows.js";
 import { askAiBridge } from "../ai-bridge.js";
 import { timeForRun } from "../budget.js";
-import { editOnCanvas, overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
+import { editRichText, overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
 import { selectText } from "../caret.js";
 import { editor, sideTab } from "../editor.js";
 import {
@@ -471,7 +471,7 @@ function rewriteText(): FitCase {
   const failure = heldAnswer({ text: " " });
   const assistant = standInAssistant([{ text: long.join(" ") }, failure.answer]);
   const added = (page: Page) =>
-    editor(page).canvas.locator(`${componentSelector("Text")} ${RICH_TEXT}`);
+    editor(page).canvas.getByRole("textbox", { name: "Text", exact: true });
   return {
     name: "Rewrite Text",
     kind: "dialog",
@@ -479,7 +479,7 @@ function rewriteText(): FitCase {
       await assistant.turnOn(page);
       const add = await sideTab(page, "Left", "Add");
       await add.getByRole("button", { name: "Text", exact: true }).click();
-      await editOnCanvas(added(page));
+      await editRichText(added(page));
       await selectText(added(page));
       await page.keyboard.insertText("We bake every morning:");
       await page.keyboard.press("Enter");

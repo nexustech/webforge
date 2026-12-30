@@ -9,7 +9,7 @@ import {
   startModelServer,
 } from "@webforge/test-utils/model-server";
 import { askAiBridge } from "./ai-bridge.js";
-import { editOnCanvas } from "./canvas-click.js";
+import { editRichText } from "./canvas-click.js";
 import { selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
@@ -102,7 +102,7 @@ for (const { where, id, field } of [
   { where: "in the Edit panel", id: "q1", field: "answer" },
 ]) {
   test(`a link for a text an AI app changed ${where} goes nowhere, and the person is told (#3104)`, async () => {
-    await editOnCanvas(textOf(id));
+    await editRichText(textOf(id));
     let text = textOf(id);
     if (where === "in the Edit panel") {
       text = editor(page).right.getByRole("textbox", { name: "Answer" });
@@ -124,7 +124,7 @@ for (const { where, id, field } of [
 }
 
 test("a link goes in, as one step, after an AI app changed another text and this one's look", async () => {
-  await editOnCanvas(textOf("plain"));
+  await editRichText(textOf("plain"));
   await linkToSection(textOf("plain"));
   await fromAiApp("editText", { nodeId: "address", field: "text", text: CHANGED });
   await fromAiApp("updateFields", { nodeId: "plain", values: { lookItalic: true } });
@@ -156,7 +156,7 @@ test.describe("Rewrite, with a model that answers", () => {
   /** Selects all of the text of `id` and has it rewritten as `answer`, up to _Use This_. */
   async function rewrite(id: string, answer: string): Promise<void> {
     answers[server.requests.length] = { text: answer };
-    await editOnCanvas(textOf(id));
+    await editRichText(textOf(id));
     await selectText(textOf(id));
     await editor(page)
       .canvas.locator(RICH_TEXT_MENU)
