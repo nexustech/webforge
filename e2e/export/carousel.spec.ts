@@ -121,7 +121,7 @@ for (const [name, count, widths] of [
     }) => {
       await useSpacing(page, spacing);
       for (const width of widths) {
-        const { dots, slides, track, button, status } = await open(page, name, width);
+        const { dots, slides, track, button } = await open(page, name, width);
 
         expect(
           await track.evaluate((strip) => Number.parseFloat(getComputedStyle(strip).columnGap)),
@@ -139,10 +139,9 @@ for (const [name, count, widths] of [
           await track.evaluate((element) => element.scrollWidth - element.clientWidth),
           `${width} px`,
         ).toBeLessThanOrEqual(1);
+        // Nowhere to go, so nothing that says there is (#1667).
         await expect(dots).toBeHidden();
-        await button("Next slide").click();
-        await expect(status).toHaveText(`1 to ${count} of ${count}`);
-        expect(await track.evaluate((element) => element.scrollLeft)).toBe(0);
+        await expect(button("Next slide")).toBeHidden();
       }
     });
   }

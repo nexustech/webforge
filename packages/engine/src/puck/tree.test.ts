@@ -1,6 +1,6 @@
 import type { PageDoc } from "@webforge/model";
 import { describe, expect, it } from "vitest";
-import { allNodes, findNode, nodeAt, ROOT_ZONE, zoneContent } from "./tree.js";
+import { allNodes, findNode, nodeAt, placeOf, ROOT_ZONE, zoneContent } from "./tree.js";
 
 const page: PageDoc = {
   root: { props: {} },
@@ -28,6 +28,12 @@ describe("tree helpers", () => {
     expect(findNode(page, "t1")?.type).toBe("Text");
     expect(findNode(page, "s1")?.type).toBe("Section");
     expect(findNode(page, "missing")).toBeUndefined();
+  });
+
+  it("says where a node is: its parent, slot and place (#1667)", () => {
+    expect(placeOf(page, "t2")).toBe("::1");
+    expect(placeOf(page, "s2")).toBe("s1:content:1");
+    expect(placeOf(page, "missing")).toBeUndefined();
   });
 
   it("resolves Puck zones to node lists", () => {

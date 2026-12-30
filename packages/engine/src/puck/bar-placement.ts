@@ -1,14 +1,7 @@
 import { canvasScroller, visibleSideways } from "./canvas-scroll.js";
 import { oncePerTurn } from "./once-per-turn.js";
 import { ACTIONS, COMPONENT } from "./puck-dom.js";
-
-/** A box in the canvas's view, as `getBoundingClientRect` gives it. */
-export type Box = {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-};
+import { type Box, clipped } from "./shown-box.js";
 
 /** What {@link placeBar} places the selected element's bar by, all in the canvas's own pixels. */
 export type BarPlacement = {
@@ -116,15 +109,6 @@ export function placeBar({ element, bar, view, gap, ownText, parentText }: BarPl
     clearOfOwn ??= place;
   }
   return clearOfOwn ?? best;
-}
-
-/** The part of `box` inside `clip`, or none. */
-function clipped(box: Box, clip: Box): Box | undefined {
-  const left = Math.max(box.left, clip.left);
-  const top = Math.max(box.top, clip.top);
-  const right = Math.min(box.right, clip.right);
-  const bottom = Math.min(box.bottom, clip.bottom);
-  return right > left && bottom > top ? { left, top, right, bottom } : undefined;
 }
 
 /**
@@ -327,6 +311,13 @@ export function followPlacement(
   schedule();
   view.addEventListener("scroll", schedule, { passive: true });
   view.addEventListener("resize", changed);
+  // A box around the element scrolls (a Gallery's Row, #1667): the texts in it move in the page.
+  // Its scroll doesn't bubble, so it's heard on the way down.
+  const innerScrolled = (event: Event) => {
+    const target = event.target as Node | null;
+    if (target !== doc && wrapper !== null && target?.contains(wrapper) === true) changed();
+  };
+  doc.addEventListener("scroll", innerScrolled, { capture: true, passive: true });
   const observers: { disconnect(): void }[] = [];
   // Puck moves and sizes the element's overlay through its style as the page changes.
   const restyled = new view.MutationObserver(changed);
@@ -369,6 +360,7 @@ export function followPlacement(
     stopped = true;
     view.removeEventListener("scroll", schedule);
     view.removeEventListener("resize", changed);
+    doc.removeEventListener("scroll", innerScrolled, { capture: true });
     stopOuterScroll();
     for (const observer of observers) observer.disconnect();
     bar.style.transform = "";

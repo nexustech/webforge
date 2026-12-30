@@ -592,6 +592,18 @@
     &:has(> :nth-child(5 of .site-testimonial)) { columns: 3; }
   }
 }
+@utility wf-picture-strip {
+  & > .site-gallery-image {
+    flex: 0 0 calc((100% - var(--spacing) * var(--wf-gap) * (var(--wf-across) - 1 + clamp(0, var(--wf-count, 0) - var(--wf-across), 1))) / (var(--wf-across) + 0.25 * clamp(0, var(--wf-count, 0) - var(--wf-across), 1)));
+    min-width: 0;
+    scroll-snap-align: start;
+  }
+  & > .site-gallery-image:first-child:nth-last-child(n + 3), & > .site-gallery-image:first-child:nth-last-child(n + 3) ~ * { --wf-count: 3; }
+  & > .site-gallery-image:first-child:nth-last-child(n + 4), & > .site-gallery-image:first-child:nth-last-child(n + 4) ~ * { --wf-count: 4; }
+  & > .site-gallery-image:first-child:nth-last-child(n + 5), & > .site-gallery-image:first-child:nth-last-child(n + 5) ~ * { --wf-count: 5; }
+  & > .site-gallery-image:first-child:nth-last-child(n + 6), & > .site-gallery-image:first-child:nth-last-child(n + 6) ~ * { --wf-count: 6; }
+  & > .site-gallery-image:first-child:nth-last-child(n + 7), & > .site-gallery-image:first-child:nth-last-child(n + 7) ~ * { --wf-count: 7; }
+}
 @utility wf-page-palette {
   color-scheme: dark;
   --color-base-100: oklch(25.33% 0.016 252.42);

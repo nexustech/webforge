@@ -62,6 +62,8 @@ export const PLACES: readonly Place[] = [
   narrower("Gallery natural, Wide, first"),
   narrower("Gallery large, Wide, first"),
   narrower("Gallery large, Wide, second"),
+  narrower("Gallery row, four, Wide, first"),
+  narrower("Gallery row, two, Full, first"),
 ];
 
 /** The photo, placed as the picture named `alt`. */
@@ -153,6 +155,8 @@ const CONTENT: readonly NodeDoc[] = [
   }),
   gallery("Gallery natural, Wide", { variant: "masonry", across: "3", contentWidth: "wide" }),
   gallery("Gallery large, Wide", { variant: "featured", across: "3", contentWidth: "wide" }),
+  gallery("Gallery row, four, Wide", { variant: "row", across: "4", contentWidth: "wide" }),
+  gallery("Gallery row, two, Full", { variant: "row", across: "2", contentWidth: "full" }),
   gallery("Gallery large, Full", { variant: "featured", across: "2", contentWidth: "full" }),
 ];
 

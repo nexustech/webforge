@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Elements
@@ -53,6 +53,7 @@ Slides that visitors move through, one at a time.
 - **Dots:** _Off_, _Above_ the slides (beside the arrows) or _Under_ them. They show visitors where they are, and a click on one goes there. Each stands for one slide; in _Logos_, for the logos in view together. In a section whose content width is _Full_, dots under the slides can start off the bottom of the screen, so _Above_ is the safer choice there.
 - **Change by:** _Sliding_, or _Fading_ from one slide into the next in the same place. For visitors whose device asks for less motion, the slide changes at once. _Logos_ always slide.
 - **Play automatically**, with **Next slide after** _5_, _7_ or _10 seconds_. The slides pause while a visitor points at or moves into them. They never play by themselves for visitors whose device asks for less motion.
+- When every slide fits at once, as a few logos can, the arrows and dots don't show: there's nowhere to go.
 - **Name for screen readers:** what the carousel shows, such as "Our work".
 - In the editor the slides are shown one under another, so you can edit each. The arrows, the dots and the fade show in [Preview](preview.md) and on your website.
 

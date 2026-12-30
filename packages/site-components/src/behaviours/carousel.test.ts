@@ -537,6 +537,101 @@ describe("the carousel behaviour (2.10)", () => {
     });
   });
 
+  describe("slides that all fit (#1667)", () => {
+    /** Four logos 200 px apart, in a strip 784 px wide, which they just fill, or `width`. */
+    const logos = (width = 784, props: Record<string, unknown> = {}, reducedMotion = false) =>
+      page({ variant: "logos", dots: "under", ...props }, 4, reducedMotion, (track) =>
+        layOut(track, 200, width),
+      );
+    const dotsBox = (root: HTMLElement) =>
+      root.querySelector<HTMLElement>("[data-wf-carousel-dots]");
+
+    it("hides its buttons and dots, and takes no Tab stop or arrow key", () => {
+      const { root, track, button, scrolled, window } = logos();
+      expect(button("next").parentElement?.hidden).toBe(true);
+      expect(dotsBox(root)?.hidden).toBe(true);
+      expect(track.tabIndex).toBe(-1);
+      const key = new window.KeyboardEvent("keydown", {
+        key: "ArrowRight",
+        bubbles: true,
+        cancelable: true,
+      });
+      track.dispatchEvent(key);
+      expect(key.defaultPrevented).toBe(false);
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("shows them again once the slides no longer fit, and hides them once they do", () => {
+      const { root, track, button, resize } = logos();
+      layOut(track, 200, 384);
+      resize();
+      expect(button("next").parentElement?.hidden).toBe(false);
+      expect(dotsBox(root)?.hidden).toBe(false);
+      expect(track.tabIndex).toBe(0);
+      layOut(track, 200, 784);
+      resize();
+      expect(button("next").parentElement?.hidden).toBe(true);
+      expect(track.tabIndex).toBe(-1);
+    });
+
+    it("moves the focus to the strip when the button it's on goes", () => {
+      const { document, track, button, resize } = logos(384);
+      button("next").focus();
+      layOut(track, 200, 784);
+      resize();
+      expect(document.activeElement).toBe(track);
+    });
+
+    it("waits for a strip in a closed tab to have a width: its buttons show", () => {
+      const { button, track, resize } = logos(0);
+      expect(button("next").parentElement?.hidden).toBe(false);
+      layOut(track, 200, 784);
+      resize();
+      expect(button("next").parentElement?.hidden).toBe(true);
+    });
+
+    it("plays only while there's somewhere to go", () => {
+      const { track, scrolled, resize } = logos(784, { autoplay: true, interval: "5" });
+      vi.advanceTimersByTime(20_000);
+      expect(scrolled).not.toHaveBeenCalled();
+      layOut(track, 200, 384);
+      resize();
+      vi.advanceTimersByTime(6_000);
+      expect(scrolled).toHaveBeenCalled();
+    });
+
+    it("hides a component's own buttons too, wherever they are", () => {
+      const { root, track, resize } = page({}, 3, false, (strip) => {
+        const own = strip.ownerDocument.createElement("div");
+        own.setAttribute("data-wf-carousel-controls", "");
+        own.hidden = true;
+        strip.before(own);
+        layOut(strip, 200, 584);
+      });
+      const all = [...root.querySelectorAll<HTMLElement>("[data-wf-carousel-controls]")];
+      expect(all).toHaveLength(2);
+      expect(all.map((each) => each.hidden)).toEqual([true, true]);
+      layOut(track, 200, 184);
+      resize();
+      expect(all.map((each) => each.hidden)).toEqual([false, false]);
+    });
+
+    it("leaves a fading one its buttons: its slides are in one place, never all in view", () => {
+      const { button } = page({ change: "fade" }, 3, false, (track) => layOut(track, 0, 784));
+      expect(button("next").parentElement?.hidden).toBe(false);
+    });
+  });
+
+  it("names a slide that's a figure, and leaves it its own role (#1667)", () => {
+    const { track } = page({}, 3, false, (strip) => {
+      strip.firstElementChild?.replaceWith(strip.ownerDocument.createElement("figure"));
+    });
+    const [figure, group] = track.children;
+    expect(figure?.hasAttribute("role")).toBe(false);
+    expect(figure?.getAttribute("aria-label")).toBe("1 of 3");
+    expect(group?.getAttribute("role")).toBe("group");
+  });
+
   describe("dots (#1543)", () => {
     it.each(["above", "under"])("has one for each slide, %s the slides", (dots) => {
       const { root, button, status, document } = page({ dots });

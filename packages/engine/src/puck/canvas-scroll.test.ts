@@ -99,6 +99,38 @@ describe("the canvas's scrolling (#1176)", () => {
     expect(scrollBy).toHaveBeenCalledWith(0, 10 - ROOM_ABOVE);
   });
 
+  it("shows an element that moved inside the box scrolling around it, the page still (#1667)", async () => {
+    const row = document.createElement("div");
+    row.style.overflowX = "auto";
+    Object.defineProperty(row, "clientWidth", { value: 400 });
+    Object.defineProperty(row, "clientHeight", { value: 4000 });
+    const inRow = vi.fn();
+    row.scrollBy = inRow;
+    const moved = element("p1", 2000, 2100);
+    const drawnAt = moved.firstElementChild;
+    if (drawnAt !== null) drawnAt.getBoundingClientRect = () => new DOMRect(500, 2000, 100, 100);
+    row.append(moved);
+    document.body.append(row);
+    const scroll = createCanvasScroll(() => document);
+
+    scroll.revealMoved("p1");
+    expect(inRow).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(inRow).toHaveBeenCalledExactlyOnceWith({ left: 200, top: 0, behavior: "instant" });
+    expect(scrollBy).not.toHaveBeenCalled();
+
+    // Chosen from outside the canvas: in the row first, then the page.
+    scroll.reveal("p1");
+    await drawn();
+    expect(inRow).toHaveBeenCalledTimes(2);
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+
+    scroll.revealMoved("p1");
+    scroll.cancel();
+    vi.runAllTimers();
+    expect(inRow).toHaveBeenCalledTimes(2);
+  });
+
   it("leaves an element that shows already where it is", async () => {
     document.body.append(element("text-1", 200, 300));
 

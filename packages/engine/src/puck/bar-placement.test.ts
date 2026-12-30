@@ -1,12 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  type Box,
-  followPlacement,
-  onFrameScrolled,
-  placeBar,
-  textLines,
-} from "./bar-placement.js";
+import { followPlacement, onFrameScrolled, placeBar, textLines } from "./bar-placement.js";
+import type { Box } from "./shown-box.js";
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({
   left,
@@ -231,10 +226,10 @@ describe("followPlacement (#1177)", () => {
       return new DOMRect(placed.element.left + x, placed.element.top + top + y, 200, 30);
     });
     bar.getBoundingClientRect = measured;
-    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(
-      () => text as unknown as DOMRectList,
-    );
-    return { overlay, bar, box, wrapper, placed, measured };
+    const texts = vi
+      .spyOn(Range.prototype, "getClientRects")
+      .mockImplementation(() => text as unknown as DOMRectList);
+    return { overlay, bar, box, wrapper, placed, measured, texts };
   }
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -259,6 +254,21 @@ describe("followPlacement (#1177)", () => {
 
     stop();
     expect(bar.style.transform).toBe("");
+  });
+
+  it("reads the texts again once a box inside the page scrolls them (#1667)", async () => {
+    // As tall as the view, so the bar goes over it, where its text leaves room.
+    const { overlay, bar, wrapper, texts } = canvas(new DOMRect(0, 0, 800, 600));
+    const stop = followPlacement(bar, overlay, wrapper);
+    await settled();
+    const reads = texts.mock.calls.length;
+    window.dispatchEvent(new Event("scroll"));
+    await settled();
+    expect(texts).toHaveBeenCalledTimes(reads);
+    wrapper.dispatchEvent(new Event("scroll"));
+    await settled();
+    expect(texts.mock.calls.length).toBeGreaterThan(reads);
+    stop();
   });
 
   it("keeps the bar no wider than the page at the zoom shown, from those alone (#1849)", async () => {
