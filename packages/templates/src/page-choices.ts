@@ -2,7 +2,7 @@ import { isPageIn, newId, type PageId, type SiteDoc, syncMenuWithPages } from "@
 import { z } from "zod";
 import { mergeIntoHome } from "./one-page.js";
 import { insertRecipePage, PAGE_RECIPES } from "./recipes.js";
-import { retargetLinks } from "./retarget-links.js";
+import { unlinkPages } from "./unlink-pages.js";
 
 /**
  * The quick start's Pages step (QS-1, QS-3, 3.11): the template's pages the person unticked, and
@@ -19,10 +19,10 @@ export const pageChoicesSchema = z.strictObject({
 export type PageChoices = z.infer<typeof pageChoicesSchema>;
 
 /**
- * Applies the Pages step to `site`, a new site: leaves out the pages it names, its links to them
- * going to the home page instead, and adds a page for each recipe, in the order ticked, before
- * "Page not found". Ids it doesn't know, of pages or recipes, are passed over. With `onePage`, the
- * pages chosen then become sections of the home page ({@link mergeIntoHome}).
+ * Applies the Pages step to `site`, a new site: leaves out the pages it names, with the buttons and
+ * links to them ({@link unlinkPages}, #3089), and adds a page for each recipe, in the order ticked,
+ * before "Page not found". Ids it doesn't know, of pages or recipes, are passed over. With
+ * `onePage`, the pages chosen then become sections of the home page ({@link mergeIntoHome}).
  */
 export function choosePages(site: SiteDoc, choices: PageChoices): void {
   const removed = new Set(
@@ -38,7 +38,7 @@ export function choosePages(site: SiteDoc, choices: PageChoices): void {
   }
   if (removed.size > 0) {
     site.menu = syncMenuWithPages(site);
-    retargetLinks(site, new Map([...removed].map((id) => [id, undefined])));
+    unlinkPages(site, removed);
   }
   for (const recipeId of choices.recipes) {
     const recipe = PAGE_RECIPES.find((each) => each.id === recipeId);
