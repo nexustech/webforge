@@ -239,9 +239,8 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         const box = boxOf(holder);
         for (const { element, box: other } of isClose ? [] : boxes) {
           if (holder.contains(element) || element.contains(holder) || areOver(box, other)) continue;
-          // In a Gallery with no space, a picture's ring can only be over the ones it touches.
-          const touching = areOver(box, other, -1);
-          if (touching && [holder, element].every((each) => each.querySelector("img"))) continue;
+          // In a Gallery with no space, a picture's ring can only be over the others.
+          if (holder.closest("[data-wf-gallery] .gap-0")?.contains(element)) continue;
           if (areOver(ring, other)) {
             fail(`covers <${element.localName} class="${element.className}">`);
           }

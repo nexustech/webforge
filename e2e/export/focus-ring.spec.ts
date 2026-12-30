@@ -73,7 +73,8 @@ for (const { site, path, least } of PAGES) {
     // A line in the words' colour is told from what's behind it, where that's one colour.
     if (least === GROUND_OTHER) expect(measured).toBeGreaterThan(20);
     // Words on a fill of their own, by a component and Custom Code: a line in their colour is lost.
-    if (site === RINGS_SITE) expect(browsers).toBe(4);
+    // The component's plain link isn't one: daisyUI's `link` has a line in its words' colour.
+    if (site === RINGS_SITE) expect(browsers).toBe(3);
     for (const [kind, count] of Object.entries(least)) {
       expect(read[kind as Kind] ?? 0, kind).toBeGreaterThanOrEqual(count);
     }
