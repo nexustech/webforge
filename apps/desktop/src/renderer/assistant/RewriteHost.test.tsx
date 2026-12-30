@@ -133,6 +133,13 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     expect(labels()).toEqual(["Changed site settings", "AI (Assistant): Changed site settings"]);
   });
 
+  it("opens on Cancel, not on the text to be read", async () => {
+    const { ask } = setUp({ delayMs: 60_000 });
+    void ask();
+    const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Cancel" }));
+  });
+
   it("has the keyboard reach a text and a suggestion too long for their boxes", async () => {
     const { ask, user } = setUp({ draft: draftOf("Open daily.") });
     void ask();

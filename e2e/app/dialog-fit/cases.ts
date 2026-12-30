@@ -503,13 +503,14 @@ function rewriteText(): FitCase {
       try {
         failure.letGo();
         await closeAll(page);
-        // The Text it added, and what was typed in it.
-        await sideTab(page, "Left", "Undo History");
+        // What was typed in the Text it added, then the Text: each step shows before the next goes.
         const undo = page.getByRole("banner").getByRole("button", { name: "Undo", exact: true });
+        const drawn = () =>
+          added(page).evaluateAll((texts) => texts.map(({ innerHTML }) => innerHTML));
         for (let tries = 0; tries < 6 && (await added(page).count()) > 0; tries++) {
-          const steps = await editor(page).undoSteps.count();
+          const before = await drawn();
           await undo.click();
-          await expect(editor(page).undoSteps).not.toHaveCount(steps);
+          await expect.poll(drawn, "the Text after an Undo").not.toEqual(before);
         }
         await expect(added(page)).toHaveCount(0);
         await assistant.turnOff(page);

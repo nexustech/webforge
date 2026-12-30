@@ -11,7 +11,7 @@ import {
 } from "@webforge/editor-ui";
 import type { RewriteHow } from "@webforge/engine";
 import { plural, t } from "@webforge/i18n";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import {
   type AssistantErrorCode,
   type AssistantStatus,
@@ -64,6 +64,7 @@ const BOX =
 export function RewriteDialog(props: RewriteDialogProps) {
   const { state } = props;
   const id = useId();
+  const footer = useRef<HTMLDivElement>(null);
   const message =
     state.step === "denied"
       ? t("assistant.siteDenied")
@@ -79,7 +80,16 @@ export function RewriteDialog(props: RewriteDialogProps) {
         if (!next) props.onCancel();
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent
+        className="sm:max-w-2xl"
+        onOpenAutoFocus={(event) => {
+          // On its buttons, not on the person's text, which only takes the focus to be scrolled.
+          const first = footer.current?.querySelector("button");
+          if (state.step === "site" || first == null) return;
+          event.preventDefault();
+          first.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t("assistant.rewrite.title")}</DialogTitle>
           <DialogDescription>
@@ -130,7 +140,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
         {props.loses && state.step === "draft" ? (
           <p className="m-0 text-xs text-muted-foreground">{t("assistant.rewrite.formatting")}</p>
         ) : null}
-        <DialogFooter>
+        <DialogFooter ref={footer}>
           {state.step === "draft" || state.step === "failed" ? (
             <Button variant="outline" onClick={props.onAgain}>
               {t("assistant.rewrite.again")}

@@ -85,7 +85,7 @@ async function fromAiApp(name: "editText" | "updateFields", input: object): Prom
     app: "Claude",
     input: { location: { kind: "page", pageId }, ...input },
   });
-  expect(answer).toMatchObject({ status: "ok" });
+  expect(answer).toMatchObject({ status: "done" });
 }
 
 /** Selects all of `text`, which is being edited, and asks for a link to the page's section. */
@@ -116,7 +116,7 @@ for (const { where, id, field } of [
     await linkDialog().getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText(/^Your link wasn't saved, as this text changed/)).toBeVisible();
     await expect(linkDialog()).toHaveCount(0);
-    expect((await saved(id))?.[field]).toBe(CHANGED);
+    await expect.poll(async () => (await saved(id))?.[field]).toBe(CHANGED);
     // No link, so no anchor for it, and no step.
     expect((await saved("s"))?.advanced).toBeUndefined();
     await expect(steps()).toHaveCount(2);
@@ -201,7 +201,7 @@ test.describe("Rewrite, with a model that answers", () => {
     await page.getByRole("button", { name: "Copy Suggestion" }).click();
     await expect(notice).toHaveCount(0);
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe("Come and see us");
-    expect((await saved("plain"))?.text).toBe(CHANGED);
+    await expect.poll(async () => (await saved("plain"))?.text).toBe(CHANGED);
     await expect(steps()).toHaveCount(2);
   });
 });

@@ -173,6 +173,37 @@ describe("a rewrite put back where it was (#3111)", () => {
     expect(rewritten(editor, "1")).toMatchObject({ sent: "One", html: "<p>1</p><p>Two</p>" });
   });
 
+  it("leaves every word outside the selection, whatever is selected", () => {
+    const { state } = editorOf(
+      `<p>Aa bb</p><ol><li><p>Cc dd</p><ul><li><p>Ee</p></li></ul></li><li><p>Ff gg</p></li></ol><p>Hh</p>`,
+    );
+    const { doc } = state;
+    const wordsIn = (of: typeof doc, from: number, to: number) =>
+      of.textBetween(from, to, " ").replaceAll(" ", "");
+    const wrong: string[] = [];
+    for (let from = 1; from < doc.content.size; from++) {
+      for (let to = from + 1; to < doc.content.size; to++) {
+        const selection = TextSelection.between(doc.resolve(from), doc.resolve(to));
+        const selected = state.apply(state.tr.setSelection(selection));
+        const words = selectedWords(selected);
+        for (const answer of ["1", "1\n\n2", "1\n\n2\n\n3\n\n4\n\n5\n\n6"]) {
+          const after = putBack(selected, words, answer)?.tr.doc;
+          if (after === undefined) continue;
+          after.check();
+          const expected = [
+            wordsIn(doc, 0, selection.from),
+            answer.replaceAll("\n", ""),
+            wordsIn(doc, selection.to, doc.content.size),
+          ].join("");
+          if (wordsIn(after, 0, after.content.size) !== expected) {
+            wrong.push(`${from} to ${to}, "${answer}": ${after.toString()}`);
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
   it("puts nothing in for an answer with no words", () => {
     const editor = editorOf(ADDRESS);
     editor.commands.selectAll();
