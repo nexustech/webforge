@@ -321,10 +321,13 @@ ${ACTIONS} {
  * The selected element's bar is moved off its text (#1177): Puck's box for it stays where it was,
  * so only the bar itself takes clicks, not that empty box over the page. Nor has it a width: past the
  * page's right edge, it gave the page a sideways scroll (#1667). The bar keeps its own, set as it's
- * placed, where the box, a flex one, would squeeze it.
+ * placed, where the box, a flex one, would squeeze it. Until it's placed it reaches back from the box,
+ * not on past the page's edge: the scroll bars that would bring, though never seen, leave the page
+ * narrower for a moment, and a Gallery's Row scrolled to its end loses its place.
  */
 ${SELECTED_COMPONENT} ${ACTIONS} {
   pointer-events: none !important;
+  justify-content: flex-end;
   width: 0 !important;
   padding-right: 0 !important;
 }
