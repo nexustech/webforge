@@ -452,15 +452,15 @@ export const MessageLongWhileOneWaits: Story = {
 };
 
 /**
- * Stop fails while a brief waits to send, at 960 × 600 (#3085): its line comes in above the waiting
- * message, and the box keeps to one line, so the panel still doesn't scroll, the waiting
- * message keeps its buttons inside it, and Stop stays in view.
+ * Stop fails while a brief waits to send, in the panel `slot` px tall (#3085): its line comes in
+ * above the waiting message, the box has `lines`, the panel doesn't scroll, the waiting message
+ * keeps its buttons inside it, and Stop stays in view.
  */
-export const StopFailedWhileOneWaits: Story = {
-  ...story({ delayMs: 1_000_000, fails: ["stop"] }, undefined, {}, SMALLEST + FRAME),
+const stopFailedWhileOneWaits = (slot: number, lines: 1 | 3): Story => ({
+  ...story({ delayMs: 1_000_000, fails: ["stop"] }, undefined, {}, slot + FRAME),
   play: async (context) => {
     const { canvas, userEvent } = context;
-    const { box, panel } = await sentFromBox(context, "Say we open on Saturdays");
+    const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
     pasteInto(box, BRIEF);
     const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
     await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
@@ -469,13 +469,21 @@ export const StopFailedWhileOneWaits: Story = {
     const stop = canvas.getByRole("button", { name: "Stop" });
     await userEvent.click(stop);
     await canvas.findByRole("alert");
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight);
+    await expect(height()).toBeCloseTo(usual - (3 - lines) * line, 0);
     await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
     await expect(stop.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       panel.getBoundingClientRect().bottom,
     );
   },
-};
+});
+
+/** At 960 × 600 there's room for both only with one line for the box. */
+export const StopFailedWhileOneWaits: Story = stopFailedWhileOneWaits(SMALLEST, 1);
+
+/** At 1366 × 768 the box keeps its three lines, so what's being typed can still be read. */
+export const StopFailedWhileOneWaitsLargerWindow: Story = stopFailedWhileOneWaits(LARGER, 3);
 
 /**
  * New Conversation fails while a brief waits for a reply's changes to be applied, at 960 × 600

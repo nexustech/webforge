@@ -1,4 +1,4 @@
-import { Button, ErrorText, Loading, Textarea } from "@webforge/editor-ui";
+import { Button, cn, ErrorText, Loading, Textarea } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { reason, t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
@@ -248,8 +248,8 @@ function OpenPanel(
       if (taken) setText((now) => (now === sent ? "" : now));
     });
   };
-  // A message waits, and something couldn't be done, which can take two lines to say: at 960 × 600
-  // the panel has room for both only with one line for the box (#3085).
+  // A message waits, and something couldn't be done, which can take two lines to say: a short panel
+  // has room for both only with one line for the box (#3085), below.
   const crowded =
     waiting !== undefined && (stopFailed || newFailed || siteUnkept || answerFailed !== undefined);
   return (
@@ -500,10 +500,15 @@ function OpenPanel(
           value={text}
           // Grows with its text (#2648) from three lines, to a third of the panel, then scrolls
           // inside itself. While a message waits it keeps to its three lines (its minimum height
-          // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow.
+          // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow. With a
+          // failure to say as well, it's one line in a panel under 22rem: 307 px at 960 × 600.
           grow
-          rows={crowded ? 1 : 3}
-          className={waiting === undefined ? "max-h-[33cqh]" : "max-h-0"}
+          rows={3}
+          className={cn(
+            waiting === undefined ? "max-h-[33cqh]" : "max-h-0",
+            // Over the minimum height that `grow` sets on the element itself.
+            crowded && "[@container(max-height:22rem)]:min-h-[calc(1lh+var(--spacing)*2+2px)]!",
+          )}
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {
             // Enter sends; Shift+Enter is a new line. Not while an input method composes a word:
