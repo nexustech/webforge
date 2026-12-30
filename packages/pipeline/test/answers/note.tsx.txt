@@ -1,0 +1,80 @@
+import { defineCustomComponent } from "@webforge/component";
+
+export default defineCustomComponent({
+  label: "Dog grooming prices",
+  place: "section",
+  fields: {
+    title: { kind: "text", label: "Title" },
+    intro: { kind: "text", label: "Introduction" },
+    smallLabel: { kind: "text", label: "Small dog heading" },
+    mediumLabel: { kind: "text", label: "Medium dog heading" },
+    largeLabel: { kind: "text", label: "Large dog heading" },
+    services: {
+      kind: "list",
+      label: "Services",
+      itemLabel: "Service",
+      fields: {
+        name: { kind: "text", label: "Service" },
+        small: { kind: "text", label: "Price for a small dog" },
+        medium: { kind: "text", label: "Price for a medium dog" },
+        large: { kind: "text", label: "Price for a large dog" },
+      },
+      defaults: {
+        name: "New service",
+        small: "Add price",
+        medium: "Add price",
+        large: "Add price",
+      },
+    },
+    note: {
+      kind: "text",
+      label: "Note under the prices",
+      help: "Anything that can change a price, such as a matted coat. Leave empty to hide it.",
+    },
+  },
+  defaults: {
+    title: "Our prices",
+    intro: "Choose your dog's size to see the price.",
+    smallLabel: "Small",
+    mediumLabel: "Medium",
+    largeLabel: "Large",
+    services: [
+      { id: "1", name: "Wash", small: "Add price", medium: "Add price", large: "Add price" },
+      { id: "2", name: "Trim", small: "Add price", medium: "Add price", large: "Add price" },
+      { id: "3", name: "Full groom", small: "Add price", medium: "Add price", large: "Add price" },
+    ],
+    note: "",
+  },
+  render: ({ title, intro, smallLabel, mediumLabel, largeLabel, services, note }) => (
+    <section className="px-4 py-12">
+      <div className="mx-auto max-w-3xl">
+        {title && <h2 className="text-center text-3xl font-bold">{title}</h2>}
+        {intro && <p className="mt-3 text-center">{intro}</p>}
+        <div className="mt-8 overflow-x-auto rounded-box border border-base-300 bg-base-100 text-base-content">
+          <table className="table table-sm sm:table-md">
+            <caption className="sr-only">Prices by size of dog</caption>
+            <thead>
+              <tr className="bg-primary text-primary-content">
+                <th scope="col">Service</th>
+                <th scope="col" className="text-center">{smallLabel}</th>
+                <th scope="col" className="text-center">{mediumLabel}</th>
+                <th scope="col" className="text-center">{largeLabel}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {services.map((service) => (
+                <tr key={service.id}>
+                  <th scope="row" className="font-semibold">{service.name}</th>
+                  <td className="text-center">{service.small}</td>
+                  <td className="text-center">{service.medium}</td>
+                  <td className="text-center">{service.large}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {note && <p className="mt-4 text-center text-sm">{note}</p>}
+      </div>
+    </section>
+  ),
+});

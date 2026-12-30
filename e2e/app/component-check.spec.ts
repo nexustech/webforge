@@ -1,0 +1,59 @@
+import { hiddenWindows } from "./hidden-windows.js";
+import { checkOwn, DESCRIPTOR, drawOwn, ownComponent, trustSources } from "./own-components.js";
+import { expect, test } from "./test.js";
+
+// The check of a component before it's added to a site (C8, #2166), in the real compiler and a real
+// hidden view. What each mistake is told as is `component-check.test.ts`'s.
+
+const CARD = ownComponent("return <h2 id={useId()}>{title}<RichText value={blurb} /></h2>;");
+
+test("passes a component nobody has confirmed, which still isn't drawn until it is", async ({
+  app,
+  page,
+}, info) => {
+  const began = performance.now();
+  expect(await checkOwn(page, CARD)).toEqual({
+    status: "passed",
+    draft: { source: CARD, contract: 1, descriptor: DESCRIPTOR },
+    warnings: [],
+  });
+  info.annotations.push({
+    type: "First check, with the compiler's and the view's starts",
+    description: `${Math.round(performance.now() - began)} ms`,
+  });
+  // Its view went with the check, and passing is no trust.
+  expect(await hiddenWindows(app, "webforge-component:")).toEqual([]);
+  expect(await drawOwn(page, CARD)).toEqual({ status: "untrusted" });
+});
+
+test("says what's wrong, and where, whether the code is read or run", async ({ page }) => {
+  expect(await checkOwn(page, `import "fs";\n${CARD}\nfetch("/a");`)).toEqual({
+    status: "refused",
+    problems: [
+      { code: "import", name: "fs", line: 1 },
+      { code: "network", name: "fetch", line: 13 },
+    ],
+  });
+  const throws = ownComponent("return title;", 'throw new Error("No rows");');
+  expect(await checkOwn(page, throws)).toEqual({
+    status: "refused",
+    problems: [{ code: "threw", details: "No rows", line: 6 }],
+  });
+});
+
+test("ends one that hangs, while the site's own components are still drawn", async ({ page }) => {
+  await trustSources(page, [CARD]);
+  let ended = false;
+  const hung = checkOwn(page, ownComponent("return title;", "while (true);")).finally(() => {
+    ended = true;
+  });
+
+  // Each a new drawing, not one that's kept.
+  for (const title of ["One", "Two", "Three"]) {
+    expect(await drawOwn(page, CARD, { title })).toMatchObject({ status: "drawn" });
+  }
+  expect(ended).toBe(false);
+
+  expect(await hung).toEqual({ status: "refused", problems: [{ code: "timeout" }] });
+  expect(await checkOwn(page, CARD)).toMatchObject({ status: "passed" });
+});

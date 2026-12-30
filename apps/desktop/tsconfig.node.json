@@ -14,6 +14,9 @@
   ],
   "references": [
     {
+      "path": "./tsconfig.component-view.json"
+    },
+    {
       "path": "../../packages/commands"
     },
     {

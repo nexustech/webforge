@@ -52,6 +52,14 @@ describe("what an error says (UI rules §8.1, #1737)", () => {
     expect(saysNextStep("Use a whole number.")).toBe(true);
   });
 
+  it("holds for what the check of a site's own component finds (#2166)", () => {
+    const found = keys.filter((key) => key.startsWith("componentCheck."));
+    expect(found.length).toBeGreaterThan(30);
+    expect(found.filter((key) => !saysNextStep(english[key])).map((key) => english[key])).toEqual(
+      [],
+    );
+  });
+
   it("excepts only keys that are there, each with its reason", () => {
     const gone = Object.keys(ERROR_EXCEPTIONS).filter((key) => !(key in english));
     expect(gone).toEqual([]);

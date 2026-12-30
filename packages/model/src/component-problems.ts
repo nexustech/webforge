@@ -1,0 +1,156 @@
+import { z } from "zod";
+import { oneLine } from "./one-line.js";
+
+/**
+ * What the check of a site's own component finds (C8, #2166, ADR 0028 point 8), by code, and whether
+ * it's an `error`, which refuses the component, or a `warning`, which doesn't. `problemWords` in
+ * site-components has the words for each.
+ *
+ * What a component loses, and still draws without, is a warning: whoever wrote it may be happy with
+ * the rest (the trial of 29 Dec 2026, #3016).
+ */
+export const COMPONENT_PROBLEMS = {
+  // It can't be read or compiled: `compileComponent`'s reasons, and tags that don't match.
+  "too-long": "error",
+  syntax: "error",
+  namespace: "error",
+  "too-complex": "error",
+  "too-large": "error",
+  tags: "error",
+  // What it imports, or runs as code.
+  import: "error",
+  "dynamic-import": "error",
+  require: "error",
+  "runs-text": "error",
+  "no-such-name": "error",
+  // What it does, as far as that can be read.
+  network: "error",
+  address: "error",
+  "address-in-text": "warning",
+  script: "error",
+  handler: "warning",
+  // What came of running it.
+  timeout: "error",
+  memory: "error",
+  crash: "error",
+  threw: "error",
+  // What it says of itself.
+  "not-a-component": "error",
+  definition: "error",
+  // A part of the definition, or of a field in it, that has to be there, and one that's wrongly made.
+  "part-missing": "error",
+  "part-wrong": "error",
+  label: "error",
+  place: "error",
+  category: "error",
+  "own-name": "error",
+  "field-name": "error",
+  "field-kind": "error",
+  "field-option": "error",
+  choices: "error",
+  "no-default": "error",
+  "default-value": "error",
+  "placed-default": "error",
+  "stray-default": "error",
+  "item-id": "error",
+  "too-many-fields": "error",
+  "fields-too-long": "error",
+} as const satisfies Readonly<Record<string, "error" | "warning">>;
+
+/** One of {@link COMPONENT_PROBLEMS}. */
+export type ComponentProblemCode = keyof typeof COMPONENT_PROBLEMS;
+
+/** The most problems one check gives: the errors first. */
+export const COMPONENT_PROBLEMS_MAX = 20;
+
+/** The longest a problem's `name` or `field` is, and its `details`, in characters. */
+export const PROBLEM_NAME_MAX = 200;
+const PROBLEM_DETAILS_MAX = 500;
+
+const codes = Object.keys(COMPONENT_PROBLEMS) as [ComponentProblemCode, ...ComponentProblemCode[]];
+
+/** One thing wrong with a component; make one with {@link componentProblem}. */
+export const componentProblemSchema = z.strictObject({
+  code: z.enum(codes),
+  /** The line of its source, from 1, where one is to blame. */
+  line: z.int().positive().optional(),
+  /** The field it's about, as the code reaches it: `prices.photo`. */
+  field: z.string().max(PROBLEM_NAME_MAX).optional(),
+  /** What the code wrote: a tag, a name, an address. The code's own words, never Webforge's. */
+  name: z.string().max(PROBLEM_NAME_MAX).optional(),
+  /**
+   * What an error it threw says: its own words too, in no sentence of Webforge's. Whoever shows it
+   * marks it as the code's.
+   */
+  details: z.string().max(PROBLEM_DETAILS_MAX).optional(),
+});
+
+/** See {@link componentProblemSchema}. */
+export type ComponentProblem = Readonly<z.infer<typeof componentProblemSchema>>;
+
+/** The most places given: a definition's own are far fewer. */
+export const COMPONENT_PLACES_MAX = 1_000;
+
+/** Where a part of a component's definition is in its source: `fields.title.kind`, on line 9. */
+export const componentPlaceSchema = z.strictObject({
+  path: z.string().max(PROBLEM_NAME_MAX),
+  line: z.int().positive(),
+});
+
+/** See {@link componentPlaceSchema}. */
+export type ComponentPlace = Readonly<z.infer<typeof componentPlaceSchema>>;
+
+/** What the code wrote, as it goes between a sentence's quotation marks: it can't end them, or seem to. */
+const quoted = (text: string): string =>
+  oneLine(text, PROBLEM_NAME_MAX).replace(/[\u201C-\u201F\u275D\u275E\u301D\u301E\uFF02]/g, '"');
+
+/**
+ * A problem with what the component's code wrote made safe to show in a sentence: one line, with
+ * nothing in it that hides or turns the words round it, or ends the quotation marks it's in, and cut
+ * to length. Made here, where each problem is, so no one who shows it can forget.
+ */
+export function componentProblem(
+  code: ComponentProblemCode,
+  { line, field, name, details }: Omit<ComponentProblem, "code"> = {},
+): ComponentProblem {
+  return {
+    code,
+    ...(line === undefined ? {} : { line }),
+    ...(field === undefined ? {} : { field: quoted(field) }),
+    ...(name === undefined ? {} : { name: quoted(name) }),
+    ...(details === undefined ? {} : { details: oneLine(details, PROBLEM_DETAILS_MAX) }),
+  };
+}
+
+/** Whether `problem` refuses the component. */
+export const isProblemError = ({ code }: ComponentProblem): boolean =>
+  COMPONENT_PROBLEMS[code] === "error";
+
+/**
+ * `problems` as a check gives them: each once, by the first line that has it, the errors first, then
+ * by line, and {@link COMPONENT_PROBLEMS_MAX} at most.
+ */
+export function worstProblems(problems: readonly ComponentProblem[]): ComponentProblem[] {
+  const byLine = (a: ComponentProblem, b: ComponentProblem) => (a.line ?? 0) - (b.line ?? 0);
+  const first = new Map<string, ComponentProblem>();
+  for (const problem of problems.toSorted(byLine)) {
+    const { code, field, name, details } = problem;
+    // The same mistake on two lines is one to put right in both; a syntax's has no name to tell by.
+    const key = JSON.stringify([
+      code,
+      field,
+      name,
+      details,
+      ...(name === undefined && field === undefined ? [problem.line] : []),
+    ]);
+    if (!first.has(key)) first.set(key, problem);
+  }
+  const found = [...first.values()];
+  return [...found.filter(isProblemError), ...found.filter((each) => !isProblemError(each))].slice(
+    0,
+    COMPONENT_PROBLEMS_MAX,
+  );
+}
+
+/** What a schema of a component's description says with an issue: which problem it is. */
+export const problemParams = (problem: ComponentProblemCode) => ({ params: { problem } });

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { compileComponent } from "./compile-component.js";
 
 /**
@@ -20,3 +22,9 @@ export function runComponent(source: string, modules: Readonly<Record<string, un
   );
   return { exports: module.exports, asked };
 }
+
+const ANSWERS = join(import.meta.dirname, "../test/answers");
+
+/** A component an AI wrote in the trial of #3016, as it wrote it: `test/answers/README.md` lists them. */
+export const trialAnswer = (name: string): string =>
+  readFileSync(join(ANSWERS, `${name}.tsx.txt`), "utf8").replaceAll("\r\n", "\n");

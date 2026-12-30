@@ -1,0 +1,72 @@
+import { defineCustomComponent, Picture } from "@webforge/component";
+
+export default defineCustomComponent({
+  label: "Ring gallery",
+  place: "section",
+  fields: {
+    title: { kind: "text", label: "Title", help: "The heading above your rings. Leave it empty for none." },
+    columns: {
+      kind: "select",
+      label: "Rings in a row",
+      help: "On wide screens. Phones always show two.",
+      options: [
+        { value: "3", label: "Three" },
+        { value: "4", label: "Four" },
+      ],
+    },
+    rings: {
+      kind: "list",
+      label: "Rings",
+      itemLabel: "Ring",
+      fields: {
+        photo: { kind: "media", label: "Photo" },
+        name: { kind: "text", label: "Name" },
+        detail: { kind: "text", label: "Detail" },
+      },
+      defaults: { name: "New ring", detail: "" },
+    },
+  },
+  defaults: {
+    title: "Our rings",
+    columns: "3",
+    rings: [
+      { id: "1", name: "Ring one", detail: "" },
+      { id: "2", name: "Ring two", detail: "" },
+      { id: "3", name: "Ring three", detail: "" },
+      { id: "4", name: "Ring four", detail: "" },
+      { id: "5", name: "Ring five", detail: "" },
+      { id: "6", name: "Ring six", detail: "" },
+    ],
+  },
+  render: ({ title, columns, rings }) => (
+    <section className="px-4 py-12">
+      <div className="mx-auto max-w-6xl">
+        {title && <h2 className="mb-8 text-center text-3xl font-bold">{title}</h2>}
+        <ul
+          className={
+            columns === "4"
+              ? "grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6 lg:grid-cols-4"
+              : "grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6"
+          }
+        >
+          {rings.map((ring) => (
+            <li key={ring.id} className="text-center">
+              <Picture
+                value={ring.photo}
+                enlarge
+                className="aspect-square w-full rounded-box object-cover"
+                sizes={
+                  columns === "4"
+                    ? "(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+                    : "(min-width: 768px) 33vw, 50vw"
+                }
+              />
+              {ring.name && <h3 className="mt-3 font-semibold">{ring.name}</h3>}
+              {ring.detail && <p className="text-sm opacity-80">{ring.detail}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  ),
+});

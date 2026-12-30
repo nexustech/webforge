@@ -1,0 +1,56 @@
+import { defineCustomComponent } from "@webforge/component";
+
+export default defineCustomComponent({
+  label: "Prices by dog size",
+  place: "section",
+  fields: {
+    title: { kind: "text", label: "Title" },
+    services: {
+      kind: "list",
+      label: "Services",
+      itemLabel: "Service",
+      fields: {
+        service: { kind: "text", label: "Service" },
+        small: { kind: "text", label: "Small dog" },
+        medium: { kind: "text", label: "Medium dog" },
+        large: { kind: "text", label: "Large dog" },
+      },
+      defaults: { service: "New service", small: "£0", medium: "£0", large: "£0" },
+    },
+  },
+  defaults: {
+    title: "Prices by size of dog",
+    services: [
+      { id: "1", service: "Wash", small: "£0", medium: "£0", large: "£0" },
+      { id: "2", service: "Trim", small: "£0", medium: "£0", large: "£0" },
+      { id: "3", service: "Full groom", small: "£0", medium: "£0", large: "£0" },
+    ],
+  },
+  render: ({ title, services }) => (
+    <section className="p-8">
+      <h2 className="mb-6 text-3xl font-bold">{title}</h2>
+      <div className="overflow-x-auto">
+        <table className="table w-full">
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>Small dog</th>
+              <th>Medium dog</th>
+              <th>Large dog</th>
+            </tr>
+          </thead>
+          <tbody>
+            {services.map((item) => (
+              <tr key={item.id}>
+                <td className="font-semibold">{item.service}</td>
+                <td>{item.small}</td>
+                <td>{item.medium}</td>
+                <td>{item.large}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  ),
+});

@@ -1,0 +1,52 @@
+import { defineCustomComponent } from "@webforge/component";
+
+// Reads "£3,200" as 3200. Anything without a readable number counts as 0.
+const toNumber = (amount: string) => Number(amount.replace(/[^0-9.]/g, "")) || 0;
+
+export default defineCustomComponent({
+  label: "Fundraising bar",
+  place: "section",
+  fields: {
+    title: { kind: "text", label: "Title" },
+    raised: {
+      kind: "text",
+      label: "Raised so far",
+      help: "Write the amount in full, such as £3,200 (not £3.2k). The bar fills to match.",
+    },
+    goal: {
+      kind: "text",
+      label: "Target",
+      help: "Write the amount in full, such as £5,000 (not £5k).",
+    },
+    message: { kind: "text", label: "Message under the bar" },
+  },
+  defaults: {
+    title: "Our new roof",
+    raised: "£3,200",
+    goal: "£5,000",
+    message: "Thank you to everyone who has given so far.",
+  },
+  render: ({ title, raised, goal, message }) => {
+    const target = toNumber(goal);
+    const percent = target > 0 ? Math.floor((toNumber(raised) * 100) / target) : 0;
+
+    return (
+      <section className="px-4 py-10">
+        <div className="mx-auto max-w-2xl">
+          {title && <h2 className="mb-4 text-center text-3xl font-bold">{title}</h2>}
+          <p className="mb-3 text-center text-lg">
+            <strong className="text-2xl">{raised}</strong> raised of {goal}
+          </p>
+          <progress
+            className="progress progress-primary h-6 w-full"
+            value={Math.min(percent, 100)}
+            max={100}
+            aria-label={`${raised} raised of ${goal}`}
+          />
+          {target > 0 && <p className="mt-2 text-center font-semibold">{percent}% of our target</p>}
+          {message && <p className="mt-4 text-center">{message}</p>}
+        </div>
+      </section>
+    );
+  },
+});

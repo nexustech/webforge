@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VIEW_ANSWER_MAX, type ViewAnswer } from "../../shared/component-view-protocol.js";
+import {
+  VIEW_ANSWER_MAX,
+  VIEW_ERROR_MAX,
+  type ViewAnswer,
+} from "../../shared/component-view-protocol.js";
 import { createComponentView, type MemoryReading } from "./component-view.js";
 import { type FakeView, fakeView } from "./fake-view.test-helper.js";
 
@@ -56,6 +60,36 @@ describe("createComponentView (6.23)", () => {
 
     expect(await result).toEqual(drawn);
     expect(view.ended()).toBeUndefined();
+  });
+
+  it("reads what a component says of itself, with no values to draw (#2166)", async () => {
+    const { view, page } = setUp();
+    const next = page.next();
+    // Not even when the job has some.
+    const result = view.read(job, 10_000);
+    const given = await next;
+    expect(given).toEqual({ id: expect.any(String), module: "abc" });
+    const threw = { status: "unread", reason: "threw", details: "No rows", line: 3 } as const;
+    await page.answer(given, threw);
+    expect(await result).toEqual(threw);
+  });
+
+  it("ends a view that answers a read as a draw, or a draw with an error's text (#2166)", async () => {
+    const answers = [
+      ["read", drawn],
+      ["draw", { status: "read", descriptor: {} }],
+      ["draw", { status: "unread", reason: "threw", details: "secret" }],
+      ["draw", { status: "failed", reason: "threw", details: "secret" } as ViewAnswer],
+      ["read", { status: "unread", reason: "threw", details: "x".repeat(VIEW_ERROR_MAX + 1) }],
+    ] as const satisfies readonly (readonly ["read" | "draw", ViewAnswer])[];
+    for (const [ask, answer] of answers) {
+      const { view, page } = setUp();
+      const next = page.next();
+      const result = view[ask](job, 10_000);
+      await page.answer(await next, answer);
+      expect(await result).toEqual(lost("broken"));
+      expect(page.window.destroyed).toBe(true);
+    }
   });
 
   it("serves its page and the page's script, and nothing else", async () => {

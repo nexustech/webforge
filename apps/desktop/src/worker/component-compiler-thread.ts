@@ -8,9 +8,10 @@ const dispatch = createJobDispatch<"compile-component">(
   {
     "compile-component": ({ source }) => {
       const result = compileComponent(source);
-      return result.status === "compiled"
-        ? { type: "component-compiled", code: result.code }
-        : { type: "component-refused", refusals: result.refusals };
+      const { status, ...answer } = result;
+      return "code" in answer
+        ? { type: "component-compiled", ...answer }
+        : { type: "component-refused", ...answer };
     },
   },
   (message) => parentPort?.postMessage(message),
