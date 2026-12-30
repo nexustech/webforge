@@ -96,8 +96,9 @@ function isSaveShortcut(input: KeyInput): boolean {
  * first (`query-session-end`), the end is held back while the renderer saves, at most `timeoutMs`,
  * and then the window closes, which quits Webforge, and Windows goes on. If the changes can't be
  * saved the window stays and asks, and Windows says Webforge is holding it up, with a way to shut
- * down anyway (#3018). A `critical` end can't be held back, so the save just starts. Nothing can be saved on `session-end` itself: the process
- * ends as it returns, and a save cut off there leaves the file as its last completed save. If the
+ * down anyway (#3018). A `critical` end can't be held back, so the save just starts. Nothing can be
+ * saved on `session-end` itself: the process ends as it returns, and a save cut off there leaves
+ * the file as its last completed save. If the
  * person cancels the shutdown meanwhile, Webforge has still saved and closed: Electron says nothing
  * of a cancelled end, and the window has to go for Windows to carry on. Once the window has gone,
  * the quit's own last work (the features' closing hooks and `quit` writes, the site's close, an
