@@ -75,6 +75,10 @@ const SIGNED_OUT: FakeAssistantOptions = {
   signInWaits: true,
 };
 
+const KEY_CHECK = {
+  noStop: "Main gives up after 30 seconds: it then says so, and the key is still in its field",
+};
+
 const NOT_ASKED = { asked: false, allowed: false };
 
 const BOX = "Message the assistant";
@@ -100,7 +104,17 @@ const askedSomething = async () => {
   await settle(200);
 };
 
-const SAME_ANSWER = "It gives main the same answer again, which changes nothing";
+/** Why a second press may reach main too. */
+const twice = (why: string) => ({ when: "pressed twice", what: "main is asked 2 times", why });
+
+/** Why a call that did nothing needn't say so. */
+const quiet = (why: string) => ({
+  when: "does nothing",
+  what: "it looks as if the button is broken",
+  why,
+});
+
+const SAME_ANSWER = twice("It gives main the same answer again, which changes nothing");
 
 export const assistantEntries = {
   status: [{ name: "Assistant Settings, as it opens", draw: settings() }],
@@ -126,7 +140,7 @@ export const assistantEntries = {
       before: () => type("Limit in US dollars", "20"),
       press: () => button("Set Limit"),
       typedMeanwhile: { field: "Limit in US dollars", text: "35" },
-      excused: { "pressed twice": "It sets the same limit again, which changes nothing" },
+      excused: [twice("It sets the same limit again, which changes nothing")],
     },
   ],
   signIn: [
@@ -156,10 +170,10 @@ export const assistantEntries = {
       draw: settings(SIGNED_OUT),
       before: () => click(button("Sign In with OpenRouter…")),
       press: () => button("Cancel"),
-      excused: {
-        "pressed twice": "It cancels the same sign-in, which changes nothing",
-        "does nothing": "The sign-in it ends says that it was cancelled",
-      },
+      excused: [
+        twice("It cancels the same sign-in, which changes nothing"),
+        quiet("The sign-in it ends says that it was cancelled"),
+      ],
     },
   ],
   setKey: [
@@ -169,7 +183,7 @@ export const assistantEntries = {
       before: () => type("An OpenRouter key, instead of signing in", "sample-key"),
       press: () => button("Save Key"),
       typedMeanwhile: { field: "An OpenRouter key, instead of signing in", text: "another-key" },
-      long: { noStop: "Main gives up by itself, and closing the dialog leaves it" },
+      long: KEY_CHECK,
     },
     {
       name: "Save Key for another server, in Assistant Settings",
@@ -185,7 +199,7 @@ export const assistantEntries = {
       }),
       before: () => type("Key for this server, if it needs one", "sample-key"),
       press: () => button("Save Key"),
-      long: { noStop: "Main gives up by itself, and closing the dialog leaves it" },
+      long: KEY_CHECK,
     },
   ],
   models: [
@@ -201,7 +215,7 @@ export const assistantEntries = {
       name: "Use on This Site, in the panel",
       draw: panel({ siteConsent: NOT_ASKED }),
       press: () => button("Use on This Site"),
-      excused: { "pressed twice": SAME_ANSWER },
+      excused: [SAME_ANSWER],
     },
     {
       name: "Use on This Site, in Rewrite's dialog",
@@ -211,7 +225,7 @@ export const assistantEntries = {
         await settle(200);
       },
       press: () => button("Use on This Site"),
-      excused: { "pressed twice": SAME_ANSWER },
+      excused: [SAME_ANSWER],
     },
   ],
   send: [
@@ -229,7 +243,7 @@ export const assistantEntries = {
       draw: rewriting(),
       press: () => button("Rewrite"),
       long: { stoppedBy: () => button("Cancel") },
-      excused: { "pressed twice": "The first is cancelled, and only the second's text shows" },
+      excused: [twice("The first is cancelled, and only the second's text shows")],
     },
   ],
   stop: [
@@ -238,10 +252,10 @@ export const assistantEntries = {
       draw: panel(ASKING),
       before: askedSomething,
       press: () => button("Stop"),
-      excused: {
-        "pressed twice": "It stops the same reply, which changes nothing",
-        "does nothing": "The reply it ends says that it was stopped",
-      },
+      excused: [
+        twice("It stops the same reply, which changes nothing"),
+        quiet("The reply it ends says that it was stopped"),
+      ],
     },
   ],
   newConversation: [
@@ -249,7 +263,7 @@ export const assistantEntries = {
       name: "New Conversation, in the panel",
       draw: panel(TALKED),
       press: () => button("New Conversation"),
-      excused: { "pressed twice": "It starts the same new conversation" },
+      excused: [twice("It starts the same new conversation")],
     },
   ],
   openLink: [
@@ -257,9 +271,7 @@ export const assistantEntries = {
       name: "A link in a reply, in the panel",
       draw: panel(TALKED),
       press: () => link("our hours(https://bakery.example/hours)"),
-      excused: {
-        "pressed twice": "The browser opens the page twice, as any link pressed twice does",
-      },
+      excused: [twice("The browser opens the page twice, as any link pressed twice does")],
     },
   ],
   applyHeld: [
@@ -268,9 +280,13 @@ export const assistantEntries = {
       draw: panel({ conversation: [HOLDING] }),
       press: () => button("Apply Changes"),
       long: { noStop: "Each change is made whole: stopping between them would leave half of them" },
-      excused: {
-        "answers nothing-held": "It says to ask again, which the message box is there for",
-      },
+      excused: [
+        {
+          when: "answers nothing-held",
+          what: "nothing to press to go on",
+          why: "It says to ask again, which the message box is there for",
+        },
+      ],
     },
   ],
   answer: [
@@ -299,7 +315,7 @@ export const assistantEntries = {
       name: "Discard, in the panel",
       draw: panel({ conversation: [HOLDING] }),
       press: () => button("Discard"),
-      excused: { "pressed twice": "It discards the same changes, which changes nothing" },
+      excused: [twice("It discards the same changes, which changes nothing")],
     },
   ],
   conversation: [{ name: "The assistant's panel, as it opens", draw: panel() }],

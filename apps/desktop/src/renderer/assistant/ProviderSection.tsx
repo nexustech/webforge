@@ -197,52 +197,7 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
       {status.provider.kind === "openrouter" && chosen === "openrouter" ? (
         status.provider.signedIn ? (
           <p className="m-0 text-xs">{t("assistant.signIn.done")}</p>
-        ) : waiting?.mode === "browser" ? (
-          <div className="flex items-center gap-2">
-            <p role="status" className="m-0 flex-1 text-xs">
-              {t("assistant.signIn.waiting")}
-            </p>
-            <Button size="sm" variant="ghost" onClick={() => void cancelSignIn()}>
-              {t("assistant.signIn.cancel")}
-            </Button>
-          </div>
-        ) : waiting?.mode === "code" ? (
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void finish();
-            }}
-          >
-            <label className="flex flex-1 flex-col gap-1 text-xs">
-              {t("assistant.signIn.codeField")}
-              <Input
-                value={code}
-                autoComplete="off"
-                onChange={(event) => setCode(event.currentTarget.value)}
-              />
-            </label>
-            <Button
-              size="sm"
-              type="submit"
-              unavailable={
-                (sendingCode && reason("assistant.signIn.finishing.reason")) ||
-                (code.trim() === "" && reason("assistant.signIn.finish.empty"))
-              }
-            >
-              {/* As wide as the longer label, whichever it shows, so nothing beside it moves. */}
-              <RoomFor
-                room={sendingCode ? t("assistant.signIn.finish") : t("assistant.signIn.finishing")}
-                className="text-center"
-              >
-                {sendingCode ? t("assistant.signIn.finishing") : t("assistant.signIn.finish")}
-              </RoomFor>
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => void cancelSignIn()}>
-              {t("assistant.signIn.cancel")}
-            </Button>
-          </form>
-        ) : (
+        ) : waiting === undefined ? (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={() => void startSignIn("browser")}>
               {t("assistant.signIn.browser")}
@@ -251,11 +206,62 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
               {t("assistant.signIn.code")}
             </Button>
           </div>
+        ) : (
+          <>
+            {waiting.mode === "browser" ? (
+              <div className="flex items-center gap-2">
+                <p role="status" className="m-0 flex-1 text-xs">
+                  {t("assistant.signIn.waiting")}
+                </p>
+                <Button size="sm" variant="ghost" onClick={() => void cancelSignIn()}>
+                  {t("assistant.signIn.cancel")}
+                </Button>
+              </div>
+            ) : (
+              <form
+                className="flex items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void finish();
+                }}
+              >
+                <label className="flex flex-1 flex-col gap-1 text-xs">
+                  {t("assistant.signIn.codeField")}
+                  <Input
+                    value={code}
+                    autoComplete="off"
+                    onChange={(event) => setCode(event.currentTarget.value)}
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  type="submit"
+                  unavailable={
+                    (sendingCode && reason("assistant.signIn.finishing.reason")) ||
+                    (code.trim() === "" && reason("assistant.signIn.finish.empty"))
+                  }
+                >
+                  {/* As wide as the longer label, whichever it shows, so nothing beside it moves. */}
+                  <RoomFor
+                    room={
+                      sendingCode ? t("assistant.signIn.finish") : t("assistant.signIn.finishing")
+                    }
+                    className="text-center"
+                  >
+                    {sendingCode ? t("assistant.signIn.finishing") : t("assistant.signIn.finish")}
+                  </RoomFor>
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void cancelSignIn()}>
+                  {t("assistant.signIn.cancel")}
+                </Button>
+              </form>
+            )}
+            {/* Under Cancel, until it's pressed again or the sign-in ends (#3085). */}
+            {cancelFailed === waiting ? (
+              <ErrorText role="alert" message={t("assistant.signIn.cancel.failed")} />
+            ) : null}
+          </>
         )
-      ) : null}
-      {/* Under Cancel, until it's pressed again or the sign-in ends (#3085). */}
-      {waiting !== undefined && cancelFailed === waiting ? (
-        <ErrorText role="alert" message={t("assistant.signIn.cancel.failed")} />
       ) : null}
       {status.provider.kind === "server" ? (
         // Out of sight, not taken away, until main has made a change of provider: one it couldn't

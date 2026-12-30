@@ -411,7 +411,7 @@ describe("a message typed while a reply runs (5.19, OL-4)", () => {
     expect(send).toHaveBeenLastCalledWith("site-1", "And on Sundays", expect.anything());
   });
 
-  it("gives the box a line less while something couldn't be done too, so both fit (#3085)", async () => {
+  it("keeps the box to one line while something couldn't be done too, so both fit (#3085)", async () => {
     const { user } = shown({ delayMs: 1_000_000, fails: ["stop"] });
     const box = await screen.findByRole("textbox", { name: "Message the assistant" });
     await user.type(box, "Say we open on Saturdays{Enter}");
@@ -422,7 +422,7 @@ describe("a message typed while a reply runs (5.19, OL-4)", () => {
 
     await user.click(stop);
     await screen.findByRole("alert");
-    expect(box.getAttribute("rows")).toBe("2");
+    expect(box.getAttribute("rows")).toBe("1");
   });
 });
 

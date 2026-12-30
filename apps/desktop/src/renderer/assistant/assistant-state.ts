@@ -379,7 +379,8 @@ export function createAssistantPanel(
                 heldProblem: undefined,
                 steps: [...each.steps, ...event.steps],
                 ...(event.state === "applied"
-                  ? { refused: event.refused }
+                  ? // Applied after all, whatever a Discard pressed meanwhile was told.
+                    { refused: event.refused, heldOutcome: undefined }
                   : { heldOutcome: discarding.delete(event.replyId) ? "discarded" : "replaced" }),
               },
         );

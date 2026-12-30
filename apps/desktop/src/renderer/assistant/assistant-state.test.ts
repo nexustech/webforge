@@ -417,6 +417,19 @@ describe("held changes in the panel (6.9e, Review before applying)", () => {
     vi.spyOn(api, "discardHeld").mockResolvedValue(null);
     await panel.discardHeld(REPLY);
     expect(turnOf(panel, REPLY)).toMatchObject({ held: [], heldOutcome: "unavailable" });
+
+    // Main was applying them, as before the window was loaded again: they're in the site now.
+    const step = { entryId: "entry-1", label: "AI (Assistant): Edited Hero text" };
+    api.emit({
+      session: "site-1",
+      type: "held",
+      replyId: REPLY,
+      state: "applied",
+      steps: [step],
+      refused: [],
+    });
+    expect(turnOf(panel, REPLY)?.steps).toContainEqual(step);
+    expect(turnOf(panel, REPLY)?.heldOutcome).toBeUndefined();
     panel.dispose();
   });
 

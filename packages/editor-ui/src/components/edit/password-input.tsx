@@ -42,12 +42,12 @@ export function PasswordInput({
   const inputId = id ?? ownId;
   const label = t(`ui.${what}.show`);
   // Emptied or sent since the last draw: hidden again, adjusted as it draws rather than in an
-  // effect.
-  const done = props.value === "" || sending;
-  const [wasDone, setWasDone] = useState(done);
-  if (done !== wasDone) {
-    setWasDone(done);
-    if (done) setShown(false);
+  // effect. Each apart: shown while it's sent, it's hidden once emptied.
+  const empty = props.value === "";
+  const [was, setWas] = useState({ empty, sending });
+  if (empty !== was.empty || sending !== was.sending) {
+    setWas({ empty, sending });
+    if ((empty && !was.empty) || (sending && !was.sending)) setShown(false);
   }
   return (
     <div className="relative w-full min-w-0">

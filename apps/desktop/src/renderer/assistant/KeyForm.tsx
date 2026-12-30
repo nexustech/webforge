@@ -30,13 +30,17 @@ export function KeyForm({ opened, label, api }: KeyFormProps) {
   const [saving, whileSaving] = useRunning();
   // How the last save came out, in this opening of the settings only (#2528).
   const [said, setSaid] = useOpeningState<SignInStatus | undefined>(opened);
+  // The key on its way to main, which closing the settings doesn't stop.
+  const [onItsWay, setOnItsWay] = useState("");
   // A key pasted and not saved yet: Assistant settings asks before losing it (#1439).
-  useUnsavedChanges(key !== "");
+  useUnsavedChanges(key !== "" && key !== onItsWay);
   const save = async () => {
     const sent = key;
     setSaid(undefined);
+    setOnItsWay(sent);
     const result = await callMain(() => api.setKey(sent), { context: "assistant.key" });
     const status = result?.status ?? "failed";
+    setOnItsWay("");
     // Only the key that was saved: one pasted meanwhile stays.
     if (status === "signed-in") setKey((now) => (now === sent ? "" : now));
     setSaid(status);

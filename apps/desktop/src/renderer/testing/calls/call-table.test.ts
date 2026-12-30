@@ -3,9 +3,9 @@ import { isTestOrStory, type SourceFile, sourcesMatching } from "@webforge/test-
 import { describe, expect, it } from "vitest";
 import { answersByStatus } from "../../../shared/ipc/contract-kit.test-helper.js";
 import type { IpcEntry } from "../../../shared/ipc-api.js";
-import { ipcDomains } from "../../../shared/ipc-contract.js";
+import { internalChannels, ipcDomains, windowChannels } from "../../../shared/ipc-contract.js";
 import { judge } from "./call-judge.test-helper.js";
-import { CALLS, type CallRow } from "./call-table.test-helper.js";
+import { CALLS, type CallRow, INTERNAL_CALLS, WINDOW_CALLS } from "./call-table.test-helper.js";
 
 // Every call to main says when it fails (#3100): each covered call made to go wrong, from each place
 // its row names, and the rows that say a call needn't be held to what they say.
@@ -15,7 +15,7 @@ import { CALLS, type CallRow } from "./call-table.test-helper.js";
  * 3 write entries: a new call is covered as it's added. When two pull requests each change it, count
  * the rows again after merging (this test says how many there are); never add the two changes up.
  */
-const NOT_COVERED_YET = 103;
+const NOT_COVERED_YET = 105;
 
 type Call = {
   readonly domain: string;
@@ -24,14 +24,24 @@ type Call = {
   readonly row: CallRow;
 };
 
-const calls: readonly Call[] = Object.entries(ipcDomains).flatMap(([domain, channels]) => {
-  const rows = new Map<string, CallRow>(Object.entries(CALLS[domain as keyof typeof CALLS]));
-  return Object.entries(channels).map(([method, contract]) => {
-    const row = rows.get(method);
-    if (row === undefined) throw new Error(`${domain}.${method} has no row`);
-    return { domain, method, contract, row };
-  });
-});
+/** The calls of `domains`, each with its row in `table`. */
+const callsOf = (
+  domains: Readonly<Record<string, Readonly<Record<string, IpcEntry>>>>,
+  table: Readonly<Record<string, Readonly<Record<string, CallRow>>>>,
+): readonly Call[] =>
+  Object.entries(domains).flatMap(([domain, channels]) =>
+    Object.entries(channels).map(([method, contract]) => {
+      const row = table[domain]?.[method];
+      if (row === undefined) throw new Error(`${domain}.${method} has no row`);
+      return { domain, method, contract, row };
+    }),
+  );
+
+const calls: readonly Call[] = [
+  ...callsOf(ipcDomains, CALLS),
+  ...callsOf(internalChannels, INTERNAL_CALLS),
+  ...callsOf(windowChannels, WINDOW_CALLS),
+];
 
 const covered = calls.flatMap(({ row, ...call }) =>
   typeof row === "object" && "covered" in row ? { ...call, entries: row.covered } : [],
@@ -62,6 +72,16 @@ describe(`every call says when it goes wrong: ${covered.length} of the ${waitedF
     expect(notCovered).toHaveLength(NOT_COVERED_YET);
   });
 });
+
+/** Each reason `row` gives: why it needn't be covered, or what its entries excuse. */
+const reasonsOf = (row: Exclude<CallRow, string>): readonly string[] => {
+  if ("notUsed" in row) return [row.notUsed];
+  if ("nobodyWaits" in row) return [row.why];
+  return row.covered.flatMap(({ long, excused = [] }) => [
+    ...(long !== undefined && "noStop" in long ? [long.noStop] : []),
+    ...excused.map(({ why }) => why),
+  ]);
+};
 
 /** `text` without its comments, which name calls they don't make. */
 const withoutComments = (text: string) =>
@@ -126,11 +146,10 @@ describe("a row that says a call needn't be covered (#3100)", () => {
     expect(unheard).toEqual([]);
   });
 
-  it("gives its reason", () => {
+  it("gives its reason, as an entry does for what it excuses", () => {
     const silent = calls.flatMap(({ domain, method, row }) => {
-      if (typeof row !== "object" || "covered" in row) return [];
-      const why = "notUsed" in row ? row.notUsed : row.why;
-      return why.trim().length < 20 ? `${domain}.${method}` : [];
+      if (typeof row !== "object") return [];
+      return reasonsOf(row).some((why) => why.trim().length < 20) ? `${domain}.${method}` : [];
     });
     expect(silent).toEqual([]);
   });

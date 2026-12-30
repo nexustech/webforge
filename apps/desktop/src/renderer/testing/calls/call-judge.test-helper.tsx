@@ -14,6 +14,9 @@ const CALLED_OFF = new Set(["canceled", "cancelled"]);
 /** Work that can take long (UI rules §8.1): the button that stops it, or why there's none. */
 type LongWork = { readonly stoppedBy: () => HTMLElement } | { readonly noStop: string };
 
+/** Something the judge finds that is right all the same, and why: that finding only. */
+type Excuse = Finding & { readonly why: string };
+
 /** One place a call is made from, for the judge to make go wrong. */
 export type CallEntry = {
   /** Where: the control, and the dialog or panel it's in. */
@@ -33,11 +36,8 @@ export type CallEntry = {
   readonly long?: LongWork;
   /** What the person types while they wait: a late answer mustn't take it away. */
   readonly typedMeanwhile?: { readonly field: string; readonly text: string };
-  /**
-   * What the judge finds that is right all the same, by the way it went wrong ({@link Finding}'s
-   * `when`), and why. One that excuses nothing is itself a finding.
-   */
-  readonly excused?: Readonly<Record<string, string>>;
+  /** What the judge finds that is right all the same. One that excuses nothing is a finding. */
+  readonly excused?: readonly Excuse[];
 };
 
 /** Something the person isn't told, or loses. */
@@ -143,6 +143,7 @@ const typed = () =>
     }),
   );
 
+/** The names of the buttons and links that work now. */
 const working = () =>
   new Set(all("button, a").flatMap((each) => (isOff(each) ? [] : nameOf(each))));
 
@@ -154,8 +155,12 @@ type Seen = {
   /** The `status` the stand-in answered with, if its answer has one. */
   readonly status: unknown;
   readonly said: readonly string[];
-  /** Whether there's something to press to go on: the control again, one before it, or a new one. */
-  readonly wayOn: boolean;
+  /** Whether the control works, or one pressed before it: made again, the call may go well. */
+  readonly again: boolean;
+  /** The controls that work now and didn't, or weren't there. */
+  readonly newControls: readonly string[];
+  /** What was said, and which controls were new, while the call was held. */
+  readonly meanwhile: { readonly said: readonly string[]; readonly controls: readonly string[] };
   readonly typedBefore: ReadonlyMap<string, string>;
   readonly typedAfter: ReadonlyMap<string, string>;
   readonly pageChanged: boolean;
@@ -211,13 +216,21 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
       });
     await go();
     await settle();
+    const newControls = () => [...working()].filter((each) => !before.working.has(each));
+    const meanwhile: { said: string[]; controls: string[] } = { said: [], controls: [] };
+    const seeMeanwhile = () => {
+      meanwhile.said.push(...newlySaid(before.said));
+      meanwhile.controls.push(...newControls());
+    };
     let busyAfterOneSecond = true;
     let stoppable = true;
     if (fault.kind === "held") {
+      seeMeanwhile();
       if (entry.meanwhileSent !== undefined) {
         await act(async () => entry.meanwhileSent?.(args));
       }
       await settle(1100);
+      seeMeanwhile();
       busyAfterOneSecond =
         newlySaid(before.said).length > 0 ||
         all('[aria-busy="true"]').some((each) => !before.busy.has(each)) ||
@@ -239,10 +252,9 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
       calls,
       status,
       said: newlySaid(before.said),
-      wayOn:
-        name === undefined ||
-        now.has(name) ||
-        [...now].some((each) => onTheWay.has(each) || !before.working.has(each)),
+      again: name === undefined || now.has(name) || [...now].some((each) => onTheWay.has(each)),
+      newControls: newControls(),
+      meanwhile,
       typedBefore: before.typed,
       typedAfter: typed(),
       pageChanged: page() !== before.page,
@@ -258,13 +270,22 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
   }
 }
 
-/** What's wrong with a run in which the call failed, beside the `good` one. */
-function untold(seen: Seen, good: Seen, pressed: boolean): string[] {
+/**
+ * What's wrong with a run in which the call failed, beside the `good` one and the `held` one: words
+ * also said while the call is under way (*Saving…*), and a button that's there only then (Cancel),
+ * say nothing of the failure.
+ */
+function untold(seen: Seen, good: Seen, held: Seen, pressed: boolean): string[] {
   const lost = [...seen.typedBefore].filter(([name, text]) => seen.typedAfter.get(name) !== text);
+  const told = seen.said.some(
+    (words) => !good.said.includes(words) && !held.meanwhile.said.includes(words),
+  );
+  const wayOn =
+    seen.again || seen.newControls.some((each) => !held.meanwhile.controls.includes(each));
   return [
     ...(seen.calls === 0 ? ["the call wasn't made"] : []),
-    ...(seen.said.some((words) => !good.said.includes(words)) ? [] : ["nothing is said"]),
-    ...(pressed && !seen.wayOn ? ["nothing to press to go on"] : []),
+    ...(told ? [] : ["nothing is said"]),
+    ...(pressed && !wayOn ? ["nothing to press to go on"] : []),
     ...lost.map(([name]) => `what was typed is gone: ${name}`),
     ...(seen.siteChanged ? ["the site changed"] : []),
   ];
@@ -289,11 +310,12 @@ export async function judge(
   const good = await run(entry, method, { kind: "none" });
   if (good.calls === 0) return [{ when: "goes well", what: "the call wasn't made" }];
 
-  add("fails", untold(await run(entry, method, { kind: "fails" }), good, pressed));
+  const held = await run(entry, method, { kind: "held", meanwhile: pressed ? "press" : "wait" });
+  add("fails", untold(await run(entry, method, { kind: "fails" }), good, held, pressed));
   for (const { status, answer } of answersByStatus(contract.response)) {
     if (status === good.status || CALLED_OFF.has(status)) continue;
     const seen = await run(entry, method, { kind: "answers", answer });
-    add(`answers ${status}`, untold(seen, good, pressed));
+    add(`answers ${status}`, untold(seen, good, held, pressed));
   }
   // A call that answers nothing can't say that it did nothing.
   if (pressed && contract.response.safeParse(null).success) {
@@ -302,12 +324,9 @@ export async function judge(
       add("does nothing", ["it looks as if the button is broken"]);
     }
   }
-  if (pressed) {
-    const { calls } = await run(entry, method, { kind: "held", meanwhile: "press" });
-    if (calls > 1) add("pressed twice", [`main is asked ${calls} times`]);
-  }
+  if (pressed && held.calls > 1) add("pressed twice", [`main is asked ${held.calls} times`]);
   if (entry.long !== undefined) {
-    const seen = await run(entry, method, { kind: "held", meanwhile: "wait" });
+    const seen = pressed ? await run(entry, method, { kind: "held", meanwhile: "wait" }) : held;
     if (!seen.busyAfterOneSecond) add("takes a second", ["nothing shows that it's going"]);
     if (!seen.stoppable) add("takes ten seconds", ["nothing stops it"]);
   }
@@ -319,10 +338,13 @@ export async function judge(
     }
   }
 
-  const excused = entry.excused ?? {};
-  const needless = Object.keys(excused).filter((when) => !found.some((each) => each.when === when));
+  const excused = entry.excused ?? [];
+  const same = (one: Finding) => (other: Finding) =>
+    one.when === other.when && one.what === other.what;
   return [
-    ...found.filter((each) => !(each.when in excused)),
-    ...needless.map((when) => ({ when, what: "it's excused, and there's nothing to excuse" })),
+    ...found.filter((each) => !excused.some(same(each))),
+    ...excused
+      .filter((each) => !found.some(same(each)))
+      .map(({ when, what }) => ({ when, what: `it's excused, and isn't found: ${what}` })),
   ];
 }

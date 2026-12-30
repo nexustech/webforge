@@ -57,6 +57,8 @@ export type FakeAssistantOptions = {
   readonly settingsFail?: true;
   /** Calls main can't answer (#2749, #3085): each one throws, at once. */
   readonly fails?: readonly Exclude<keyof AssistantApi, "onEvent">[];
+  /** The reply ends just as an answer to its question comes, which main then no longer takes. */
+  readonly endsAsAnswered?: true;
   /** A sign-in waits, as it does for the browser or a code, until it's finished or cancelled. */
   readonly signInWaits?: true;
   /** What each draft is answered with (#873); by default, a text for each one asked. */
@@ -409,6 +411,11 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     answer: async (session, replyId, callId, answer) => {
       const live = replying.get(replyId);
       if (live?.session !== session || live.waiting?.callId !== callId) {
+        return { status: "not-asked" };
+      }
+      if (options.endsAsAnswered) {
+        live.waiting.resolve(undefined);
+        await pause();
         return { status: "not-asked" };
       }
       live.waiting.resolve(answer);

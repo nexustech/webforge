@@ -1,4 +1,4 @@
-import type { ipcDomains } from "../../../shared/ipc-contract.js";
+import type { internalChannels, ipcDomains, windowChannels } from "../../../shared/ipc-contract.js";
 import { assistantEntries } from "./assistant-entries.test-helper.js";
 import type { CallEntry } from "./call-judge.test-helper.js";
 import { mediaEntries } from "./media-entries.test-helper.js";
@@ -6,11 +6,14 @@ import { mediaEntries } from "./media-entries.test-helper.js";
 // Every call the editor makes to main, and what the person is told when it goes wrong (#3100): a
 // row for each, so a new call doesn't compile without one. `docs/extending.md` (_IPC domains_)
 // says which row is right, and how to write an entry.
+//
+// Its limit: a row says that a call is tried, not that every place making it is. A second button
+// that makes the same call needs an entry of its own, and nothing here asks for it.
 
 /** One call's row. */
 export type CallRow =
   /** Somebody waits for it: each place it's made from that the judge tries. */
-  | { readonly covered: readonly CallEntry[] }
+  | { readonly covered: readonly [CallEntry, ...CallEntry[]] }
   /** Somebody waits for it, and no entry is written yet (#3038's parts 2 and 3). */
   | "not covered yet"
   /**
@@ -30,13 +33,20 @@ export type CallRow =
   | { readonly notUsed: string };
 
 /** A row for each call of each domain: one missing, or one for a call that's gone, doesn't compile. */
-type CallTable = {
-  readonly [Domain in keyof typeof ipcDomains]: {
-    readonly [Method in keyof (typeof ipcDomains)[Domain]]: CallRow;
+type RowsOf<Domains> = {
+  readonly [Domain in keyof Domains]: {
+    readonly [Method in keyof Domains[Domain]]: CallRow;
   };
 };
 
+type CallTable = RowsOf<typeof ipcDomains>;
+
 const COPILOT = "Signing in to GitHub, which Assistant Settings offers from #2867";
+
+const ANSWERS_MAIN: CallRow = {
+  nobodyWaits: "work behind the scenes",
+  why: "The editor's answer to something main asked it: main is the one that waits",
+};
 
 export const CALLS: CallTable = {
   app: {
@@ -274,4 +284,25 @@ export const CALLS: CallTable = {
     draw: "not covered yet",
     check: { notUsed: "Adding a component calls it once that's built (6.28, #2166)" },
   },
+};
+
+/** The calls only the preload's hand-written methods make, which no domain's API has by name. */
+export const INTERNAL_CALLS: RowsOf<typeof internalChannels> = {
+  ai: {
+    answer: ANSWERS_MAIN,
+    asking: ANSWERS_MAIN,
+    listening: ANSWERS_MAIN,
+    briefAnswer: ANSWERS_MAIN,
+  },
+  media: {
+    // Files dropped on Media: made by `importFiles`, which an entry gives its fault to.
+    importPaths: "not covered yet",
+  },
+  preview: { sitePictureContent: ANSWERS_MAIN },
+  project: { flushed: ANSWERS_MAIN },
+};
+
+/** The Help window's calls. */
+export const WINDOW_CALLS: RowsOf<typeof windowChannels> = {
+  help: { openExternal: "not covered yet" },
 };

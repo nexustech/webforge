@@ -248,8 +248,8 @@ function OpenPanel(
       if (taken) setText((now) => (now === sent ? "" : now));
     });
   };
-  // A message waits, and something couldn't be done: at 960 × 600 the panel has room for both only
-  // with a line less for the box (#3085).
+  // A message waits, and something couldn't be done, which can take two lines to say: at 960 × 600
+  // the panel has room for both only with one line for the box (#3085).
   const crowded =
     waiting !== undefined && (stopFailed || newFailed || siteUnkept || answerFailed !== undefined);
   return (
@@ -502,7 +502,7 @@ function OpenPanel(
           // inside itself. While a message waits it keeps to its three lines (its minimum height
           // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow.
           grow
-          rows={crowded ? 2 : 3}
+          rows={crowded ? 1 : 3}
           className={waiting === undefined ? "max-h-[33cqh]" : "max-h-0"}
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {

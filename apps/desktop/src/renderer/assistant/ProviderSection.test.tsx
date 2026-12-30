@@ -308,6 +308,7 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
     );
     const view = render(draw(provider));
     return {
+      api,
       closing,
       user: userEvent.setup({ delay: null }),
       redraw: (now: AssistantStatus["provider"]) => view.rerender(draw(now)),
@@ -333,6 +334,36 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
     const { closing, user } = inDialog({ kind: "openrouter", signedIn: false });
     await user.click(screen.getByRole("radio", { name: /Another server/ }));
     await user.type(screen.getByRole("textbox", { name: /address/i }), "http://localhost:1234");
+    await user.keyboard("{Escape}");
+    expect(question()).not.toBeNull();
+    expect(closing).not.toHaveBeenCalled();
+  });
+
+  it("asks about a key not saved, but not while it's being saved (#3085)", async () => {
+    const { api, closing, user } = inDialog({
+      kind: "server",
+      baseUrl: "https://ai.example.org/v1",
+      hasKey: false,
+      onLocalNetwork: false,
+    });
+    const save = Promise.withResolvers<Outcome>();
+    api.setKey.mockReturnValueOnce(save.promise);
+    const field = screen.getByLabelText("Key for this server, if it needs one");
+    await user.type(field, "sample-key");
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    // Discard couldn't stop it: main keeps the key all the same.
+    await user.keyboard("{Escape}");
+    expect(question()).toBeNull();
+    expect(closing).toHaveBeenCalledWith(false);
+
+    // Another key typed meanwhile, or one that couldn't be saved, would be lost.
+    closing.mockClear();
+    await user.type(field, "-2");
+    await user.keyboard("{Escape}");
+    expect(question()).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
+    await user.type(field, "{Backspace}{Backspace}");
+    await act(async () => save.reject(new Error("IPC failed")));
     await user.keyboard("{Escape}");
     expect(question()).not.toBeNull();
     expect(closing).not.toHaveBeenCalled();
@@ -369,6 +400,17 @@ describe("a sign-in step main couldn't take, or takes a while over (#3085)", () 
     api.signIn.mockReturnValueOnce(new Promise(() => undefined));
     await user.click(screen.getByRole("button", { name: "Sign In with OpenRouter…" }));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says that Cancel failed only where Cancel is", async () => {
+    const { api, user } = await withCode();
+    api.cancelSignIn.mockRejectedValue(new Error("IPC failed"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByRole("alert");
+    api.update.mockReturnValueOnce(new Promise(() => undefined));
+    await user.click(screen.getByRole("radio", { name: /Ollama/ }));
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByText(/couldn't cancel signing in/)).toBeNull();
   });
 
   it("says Signing In… and sends a code once, however often it's sent", async () => {

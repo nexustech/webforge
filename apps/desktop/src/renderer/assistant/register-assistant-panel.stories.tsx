@@ -37,6 +37,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** The stand-in the story on show was drawn with, for a play that sends what main would. */
+let drawnWith: ReturnType<typeof createFakeAssistant> | undefined;
+
 /** The panel on the stand-in, with `message` sent first when given, its reply with `more`. */
 const story = (
   options: FakeAssistantOptions,
@@ -63,6 +66,7 @@ const story = (
         },
         ...options,
       });
+      drawnWith = api;
       if (message !== undefined) void api.send("story", message, {});
       return registerAssistantPanel({
         panels,
@@ -225,6 +229,22 @@ export const AnswerFailed: Story = {
       "aria-disabled",
       "true",
     );
+  },
+};
+
+/** An answer came as the reply ended (#3085): said above the box, the note still there to copy. */
+export const AnswerTooLate: Story = {
+  ...story({ endsAsAnswered: true }, undefined, {
+    question: { question: "Which look would you like?", answers: ["Calm and light", "Bold"] },
+  }),
+  tags: ["short-window"],
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await sentFromBox(context, "Make it look better");
+    await userEvent.type(await canvas.findByRole("textbox", { name: /Add a note/ }), "Our logo");
+    await userEvent.click(canvas.getByRole("button", { name: "Bold" }));
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/isn't waiting for this answer/);
+    expect(canvas.getByText("Our logo")).toBeVisible();
   },
 };
 
@@ -433,7 +453,7 @@ export const MessageLongWhileOneWaits: Story = {
 
 /**
  * Stop fails while a brief waits to send, at 960 × 600 (#3085): its line comes in above the waiting
- * message, and the box gives it a line, so the panel still doesn't scroll, the waiting
+ * message, and the box keeps to one line, so the panel still doesn't scroll, the waiting
  * message keeps its buttons inside it, and Stop stays in view.
  */
 export const StopFailedWhileOneWaits: Story = {
@@ -454,6 +474,46 @@ export const StopFailedWhileOneWaits: Story = {
     await expect(stop.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       panel.getBoundingClientRect().bottom,
     );
+  },
+};
+
+/**
+ * New Conversation fails while a brief waits for a reply's changes to be applied, at 960 × 600
+ * (#3085): two lines come in under the controls, and the panel still doesn't scroll, the waiting
+ * message keeps its buttons inside it, and Send stays in view.
+ */
+export const NewConversationFailedWhileOneWaits: Story = {
+  ...story({ delayMs: 1_000_000, fails: ["newConversation"] }, undefined, {}, SMALLEST + FRAME),
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { box, panel } = await sentFromBox(context, "Say we open on Saturdays");
+    pasteInto(box, BRIEF);
+    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
+    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
+    await userEvent.click(sendAfter);
+    const [replying] = (await drawnWith?.conversation("story")) ?? [];
+    if (replying === undefined) throw new Error("no reply is under way");
+    // The reply ends, its changes held for the person.
+    drawnWith?.emit({
+      session: "story",
+      type: "reply-done",
+      replyId: replying.replyId,
+      stop: "end",
+      costUsd: 0.12,
+      month: { spentUsd: 1.2, limitUsd: 10 },
+      steps: [],
+      links: [],
+      held: [{ label: "AI (Assistant): Edited Hero text" }],
+    });
+    await canvas.findByText(/^Sends once you apply or discard/);
+    await userEvent.click(canvas.getByRole("button", { name: "New Conversation" }));
+    await canvas.findByRole("alert");
+    const waiting = canvas.getByRole("region", { name: "Message waiting to send" });
+    await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    await expect(
+      canvas.getByRole("button", { name: "Send" }).getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
   },
 };
 

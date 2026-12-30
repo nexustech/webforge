@@ -13,6 +13,7 @@ import { button, type CallEntry, judge, type } from "./call-judge.test-helper.js
 type Wrong =
   | "says nothing"
   | "stays off"
+  | "is stuck working"
   | "loses the note"
   | "changes the site"
   | "takes any answer as saved"
@@ -30,6 +31,7 @@ function NoteForm({ api, wrong, site }: { api: Api; wrong?: Wrong; site: { name:
   const [state, setState] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const saving = state === "saving";
   const failed = () => {
+    if (wrong === "is stuck working") return;
     if (wrong === "changes the site") site.name = "Changed";
     if (wrong === "loses the note") setNote("");
     setState(wrong === "says nothing" ? "idle" : "failed");
@@ -66,7 +68,7 @@ function NoteForm({ api, wrong, site }: { api: Api; wrong?: Wrong; site: { name:
         Save
       </button>
       {saving && wrong !== "has no Cancel" ? <button type="button">Cancel</button> : null}
-      {saving && wrong === "saves twice" ? <p role="status">Saving…</p> : null}
+      {saving && wrong !== "shows nothing while it saves" ? <p role="status">Saving…</p> : null}
       {state === "saved" ? <p role="status">Saved.</p> : null}
       {state === "failed" ? <p role="alert">Not saved. Try again.</p> : null}
     </div>
@@ -124,6 +126,15 @@ describe("the judge of the calls check (#3100)", () => {
       ],
     ],
     [
+      "is stuck working",
+      [
+        { when: "fails", what: "nothing is said" },
+        { when: "fails", what: "nothing to press to go on" },
+        { when: "answers full", what: "nothing is said" },
+        { when: "answers full", what: "nothing to press to go on" },
+      ],
+    ],
+    [
       "loses the note",
       [
         { when: "fails", what: "what was typed is gone: Note" },
@@ -166,11 +177,18 @@ describe("the judge of the calls check (#3100)", () => {
     ]);
   });
 
-  it("leaves out what's excused, and finds an excuse for nothing", async () => {
-    const excused = { "pressed twice": "Saving the same note again changes nothing" };
+  it("leaves out the finding that's excused, no other, and finds an excuse for nothing", async () => {
+    const why = "Saving the same note again changes nothing";
+    const excused = [{ when: "pressed twice", what: "main is asked 2 times", why }];
     expect(await found("saves twice", SAVES, { excused })).toEqual([]);
     expect(await found(undefined, SAVES, { excused })).toEqual([
-      { when: "pressed twice", what: "it's excused, and there's nothing to excuse" },
+      { when: "pressed twice", what: "it's excused, and isn't found: main is asked 2 times" },
+    ]);
+    // Another thing wrong at the same moment is still found.
+    const quiet = [{ when: "answers full", what: "nothing is said", why }];
+    expect(await found("takes any answer as saved", SAVES, { excused: quiet })).toEqual([
+      { when: "answers full", what: "what was typed is gone: Note" },
+      { when: "answers full", what: "the site changed" },
     ]);
   });
 
