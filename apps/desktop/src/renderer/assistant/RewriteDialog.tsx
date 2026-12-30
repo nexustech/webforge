@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -51,6 +52,10 @@ export type RewriteDialogProps = {
   readonly onCancel: () => void;
 };
 
+/** The person's text and the suggestion, each in a box that scrolls by itself. */
+const BOX =
+  "m-0 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring";
+
 /**
  * The assistant's rewrite of selected text (G25a, #873), for review: the person's text and the
  * suggestion side by side, with *Use This*, *Try Again* and *Cancel*. Nothing changes until they
@@ -91,7 +96,12 @@ export function RewriteDialog(props: RewriteDialogProps) {
               <h3 id={`${id}-original`} className="m-0 text-xs font-semibold text-muted-foreground">
                 {t("assistant.rewrite.original")}
               </h3>
-              <p className="m-0 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm text-muted-foreground">
+              {/* Each box takes the focus, so the keyboard can scroll a long text (axe). */}
+              <p
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a text that scrolls
+                tabIndex={0}
+                className={cn(BOX, "text-muted-foreground")}
+              >
                 {props.original}
               </p>
             </section>
@@ -105,7 +115,8 @@ export function RewriteDialog(props: RewriteDialogProps) {
               </h3>
               <p
                 role={message === undefined ? undefined : "alert"}
-                className="m-0 max-h-64 min-h-16 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]"
+                tabIndex={0}
+                className={cn(BOX, "min-h-16")}
               >
                 {state.step === "draft"
                   ? state.text

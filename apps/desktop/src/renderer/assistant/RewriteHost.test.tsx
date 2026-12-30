@@ -133,6 +133,16 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     expect(labels()).toEqual(["Changed site settings", "AI (Assistant): Changed site settings"]);
   });
 
+  it("has the keyboard reach a text and a suggestion too long for their boxes", async () => {
+    const { ask, user } = setUp({ draft: draftOf("Open daily.") });
+    void ask();
+    const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    const suggestion = await within(dialog).findByText("Open daily.");
+    act(() => within(dialog).getByText(REQUEST.text).focus());
+    await user.tab();
+    expect(document.activeElement).toBe(suggestion);
+  });
+
   it("leaves the text as it is on Cancel", async () => {
     const { ask, user } = setUp();
     const answer = ask();
@@ -249,9 +259,11 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     await within(dialog).findByText(t("assistant.rewrite.formatting"));
     await user.click(within(dialog).getByRole("button", { name: "Try Again" }));
     await waitFor(() =>
-      expect(within(dialog).queryByText(t("assistant.rewrite.formatting"))).toBeNull(),
+      expect(within(dialog).getByRole("region", { name: "Suggestion" }).textContent).toContain(
+        "Open\n\ndaily.",
+      ),
     );
-    within(dialog).getByRole("button", { name: "Use This" });
+    expect(within(dialog).queryByText(t("assistant.rewrite.formatting"))).toBeNull();
   });
 
   it("keeps a suggestion that didn't go in until it's copied (#3104)", async () => {
@@ -266,6 +278,9 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
 
     await user.click(screen.getByRole("button", { name: "Copy Suggestion" }));
     await screen.findByText(t("assistant.rewrite.copyFailed"));
+    // The click didn't close it: it isn't on its way out.
+    const notice = screen.getByText(t("assistant.rewrite.textChanged"));
+    expect(notice.closest("[data-sonner-toast]")?.getAttribute("data-removed")).toBe("false");
     await user.click(screen.getByRole("button", { name: "Copy Suggestion" }));
     await screen.findByText(t("assistant.rewrite.copied"));
     expect(copyText.mock.calls).toEqual([["Open daily."], ["Open daily."]]);
