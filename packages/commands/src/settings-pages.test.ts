@@ -556,6 +556,19 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
   });
 
   it("takes an app's turning off what was never on as no change (#3151)", async () => {
+    // As a new site keeps it, cleared.
+    const off = setup(true, (doc) => {
+      doc.settings.search.readableByAi = false;
+    });
+    expect(
+      await createCommandApi(off.host).run(
+        "updateSettings",
+        { search: { readableByAi: null } },
+        app,
+      ),
+    ).toMatchObject({ status: "invalid", message: "Site Settings are already like that." });
+    expect(off.confirm).not.toHaveBeenCalled();
+    // As an older site has it, never set.
     const { host, confirm } = setup(true, (doc) => {
       delete doc.settings.search.readableByAi;
     });

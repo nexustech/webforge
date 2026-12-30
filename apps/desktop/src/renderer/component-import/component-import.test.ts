@@ -213,6 +213,24 @@ describe("adding one from a file (C7, #2165)", () => {
     expect([trustSource.mock.calls.length, own().length]).toEqual([0, 1]);
   });
 
+  it("takes an unseen joiner in a name as the space it's shown as, so no two names look alike", async () => {
+    const { controller, session, check } = setUp();
+    const named = (label: string, source: string) => ({
+      ...DRAFT,
+      source,
+      descriptor: { ...DRAFT.descriptor, label },
+    });
+    for (const [spaced, joined] of [
+      ["田 中", "田\u200C中"],
+      ["کا رها", "کا\u200Dرها"],
+    ] as const) {
+      const id = await addComponent(session, named(spaced, `${spaced}'s code`));
+      check.mockResolvedValueOnce({ status: "passed", draft: named(joined, "code"), warnings: [] });
+      await controller.pick();
+      expect(controller.state.getState()).toMatchObject({ step: "sameName", id });
+    }
+  });
+
   it("looks again as it's accepted, and once its code is trusted", async () => {
     const { controller, session, trustSource, own } = setUp();
     const other = { ...DRAFT, source: "other code" };

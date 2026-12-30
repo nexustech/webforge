@@ -146,12 +146,10 @@ function changed(settings: SiteSettings, change: SettingsChange): unknown {
     const group: Record<string, unknown> = { ...(next[part] as object) };
     for (const [key, value] of Object.entries(values)) {
       if (value === undefined) continue;
+      // Off before and after, kept as `false` or never set: no change, so nothing to ask.
+      if (key === "readableByAi" && !value && !settings.search.readableByAi) continue;
       if (value === null) delete group[key];
       else group[key] = value;
-    }
-    // Off is what one never set is already (an older site's): no change, so nothing to ask.
-    if (part === "search" && settings.search.readableByAi === undefined && !group.readableByAi) {
-      delete group.readableByAi;
     }
     next[part] = group;
   }
@@ -219,12 +217,24 @@ const fromTo = (field: string, from: string, to: string) =>
     ? wouldChange(field)
     : t("ai.confirm.destinationFromTo", { field, from, to });
 
+/** A joiner between two letters, where it's spelling, as in Persian. */
+const SPELT_JOINER = /(?<=[\p{L}\p{M}])([\u200C\u200D])(?=[\p{L}\p{M}])/u;
+
 /**
  * Text a setting holds, quoted, or "none": in full, but on one line and with no quotation marks of
- * its own, so what an app writes can't pass for another setting's line (as {@link shortName}).
+ * its own, so what an app writes can't pass for another setting's line (as {@link shortName}). Its
+ * joiners between letters stay, which {@link oneLine} takes out of a name: two names must never
+ * look the same and differ, while {@link fromTo} says so of two texts that do.
  */
-const quoted = (text: string | undefined) =>
-  text ? t("ai.confirm.quoted", { text: oneLine(withoutSpoofs(text), text.length) }) : none();
+function quoted(text: string | undefined): string {
+  if (!text) return none();
+  // Split round each joiner, which is kept as a piece of its own.
+  const pieces = withoutSpoofs(text).split(SPELT_JOINER);
+  const plain = pieces.map((piece, index) =>
+    index % 2 === 1 ? piece : oneLine(piece, text.length),
+  );
+  return t("ai.confirm.quoted", { text: plain.join("") });
+}
 
 /** What an empty setting is shown as. */
 const none = () => t("ai.confirm.none");
