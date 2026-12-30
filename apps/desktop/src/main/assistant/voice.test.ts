@@ -70,7 +70,7 @@ describe("who is told how a site's words should sound (NV-2, #3110)", () => {
   it("the assistant's question tool allows asking a new site's language, which it can read", () => {
     // Its rule against asking what the site says would otherwise refuse the voice text's question.
     expect(ASK_TOOL_DEFINITION.function.description).toMatch(
-      /never for something you can read from the site \(but do ask which language a new site/,
+      /never for something you can read from the site \(except the language, while the site still has its template's words\)/,
     );
   });
 

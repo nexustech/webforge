@@ -106,7 +106,7 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
   it("keeps a site's own tone, and a customer's or the person's own words", () => {
     // Never in a draft's text: a rewrite is given the words to change.
     for (const line of [
-      "- On a site that already has its own words, keep their tone, or the tone its style brief",
+      "- On a site that already has its own words, match how they sound (or its style brief)",
       "- Keep a customer's quote, and wording the person gives you to use, as it is.",
     ]) {
       expect(SITE_VOICE_GUIDANCE).toContain(line);
@@ -116,9 +116,11 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
 
   it("asks once about the language, only while the template's English words are there", () => {
     expect(SITE_VOICE_GUIDANCE).toContain(
-      "while the pages still hold the template's English words, ask once which they want, or use " +
-        "theirs if you can't ask. If it isn't the site's, set it",
+      "Only while the pages still hold the template's English words, and they write to you in " +
+        "another language: ask once which they want, or use theirs if you can't ask. If it isn't " +
+        "the site's, set it",
     );
+    expect(SITE_VOICE_GUIDANCE).toContain("Don't ask about it on a site with its own words");
     // As the command takes it: a tag, never the language's name.
     const example = /updateSettings \(\{ general: \{ language: "(\w+)" \} \}\)/.exec(
       SITE_VOICE_GUIDANCE,

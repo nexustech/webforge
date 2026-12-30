@@ -53,9 +53,9 @@ export const VOICE_GUIDANCE = [
  * the assistant ask it. The setting takes a tag, so the line shows one.
  */
 const LANGUAGE_QUESTION =
-  "- If they write to you in another language while the pages still hold the template's English " +
-  "words, ask once which they want, or use theirs if you can't ask. If it isn't the site's, set " +
-  'it with updateSettings ({ general: { language: "fr" } }).';
+  "- Only while the pages still hold the template's English words, and they write to you in " +
+  "another language: ask once which they want, or use theirs if you can't ask. If it isn't the " +
+  'site\'s, set it with updateSettings ({ general: { language: "fr" } }).';
 
 /**
  * {@link VOICE_GUIDANCE} for an AI that works on the whole site: what's written there already, its
@@ -64,10 +64,11 @@ const LANGUAGE_QUESTION =
  */
 export const SITE_VOICE_GUIDANCE = [
   VOICE_GUIDANCE,
-  "- On a site that already has its own words, keep their tone, or the tone its style brief asks " +
-    "for, rather than plain words.",
+  "- On a site that already has its own words, match how they sound (or its style brief), grand or " +
+    "chatty, before plain words: a new text should read as if the same person wrote it.",
   "- Keep a customer's quote, and wording the person gives you to use, as it is.",
-  "- Write in the site's language, which outline gives, unless the person asks for another.",
+  "- Write in the site's language, which outline gives, unless the person asks for another. Don't " +
+    "ask about it on a site with its own words, whatever language they write to you in.",
   LANGUAGE_QUESTION,
 ].join("\n");
 
