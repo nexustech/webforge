@@ -9,8 +9,8 @@ export type ChooserForTest = {
     readonly choose: ReturnType<typeof vi.fn<MediaApi["choose"]>>;
     readonly cancelImport: ReturnType<typeof vi.fn<MediaApi["cancelImport"]>>;
   };
-  /** Tells the latest `choose` how far its files have come, as main does. */
-  tell(progress: MediaProgress): void;
+  /** Tells the latest `choose`, or `operationId`'s, how far its files have come, as main does. */
+  tell(progress: MediaProgress, operationId?: string): void;
   /** Answers the latest `choose` that is held. */
   finish(result: MediaImportResult): void;
 };
@@ -41,8 +41,8 @@ export function chooserForTest(answer?: MediaImportResult): ChooserForTest {
   };
   return {
     media,
-    tell(progress) {
-      for (const listener of listeners) listener(latest, progress);
+    tell(progress, operationId = latest) {
+      for (const listener of listeners) listener(operationId, progress);
     },
     finish(result) {
       held?.(result);

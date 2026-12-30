@@ -72,6 +72,7 @@ const FIELD_KIND = [
 const IPC_DOMAIN = [
   "apps/desktop/src/shared/ipc-contract.ts",
   "apps/desktop/src/shared/ipc-sessions.test.ts",
+  "apps/desktop/src/renderer/testing/calls/call-table.test-helper.ts",
   "apps/desktop/src/shared/webforge-api.ts",
   "apps/desktop/src/preload/api.ts",
   "apps/desktop/src/main/app-features.ts",
@@ -453,6 +454,12 @@ describe("scaffold", () => {
     // Listed with why it needn't name the open site, as every channel is (#979).
     expect(read(root, "apps/desktop/src/shared/ipc-sessions.test.ts")).toContain(
       `  "calendar:status": "the calendar's own settings, whichever site is open",\n};`,
+    );
+    // A row in the calls check, which a new call doesn't compile without (#3100).
+    expect(
+      read(root, "apps/desktop/src/renderer/testing/calls/call-table.test-helper.ts"),
+    ).toContain(
+      '  calendar: { status: { notUsed: "Written by the scaffold: nothing makes it yet" } },\n};',
     );
   });
 

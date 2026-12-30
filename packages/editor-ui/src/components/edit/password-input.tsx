@@ -12,6 +12,8 @@ export type SecretKind = "password" | "token" | "key" | "passphrase";
 export type PasswordInputProps = Omit<ComponentProps<"input">, "type"> & {
   /** What it holds: "Show password", "Show token", "Show key" or "Show passphrase". */
   readonly what?: SecretKind;
+  /** What it holds is on its way: hidden again as it goes, though it stays until it's taken. */
+  readonly sending?: boolean;
 };
 
 /**
@@ -23,10 +25,13 @@ export type PasswordInputProps = Omit<ComponentProps<"input">, "type"> & {
  * - **Hidden again once emptied:** as the assistant's key fields are after Save Key, so the next
  *   key pasted is hidden unasked. Hidden too each time it's drawn, so a dialog opened again starts
  *   hidden; whether it's shown is kept nowhere.
+ * - **Hidden again as it's sent** (`sending`, #3085): a key kept in the field until it's saved
+ *   isn't left on the screen.
  * - **Its value goes nowhere new:** never into the button's name or tooltip, never spell-checked.
  */
 export function PasswordInput({
   what = "password",
+  sending = false,
   className,
   id,
   disabled = false,
@@ -36,12 +41,13 @@ export function PasswordInput({
   const ownId = useId();
   const inputId = id ?? ownId;
   const label = t(`ui.${what}.show`);
-  // Emptied since the last draw: hidden again, adjusted as it draws rather than in an effect.
-  const emptied = props.value === "";
-  const [wasEmptied, setWasEmptied] = useState(emptied);
-  if (emptied !== wasEmptied) {
-    setWasEmptied(emptied);
-    if (emptied) setShown(false);
+  // Emptied or sent since the last draw: hidden again, adjusted as it draws rather than in an
+  // effect. Each apart: shown while it's sent, it's hidden once emptied.
+  const empty = props.value === "";
+  const [was, setWas] = useState({ empty, sending });
+  if (empty !== was.empty || sending !== was.sending) {
+    setWas({ empty, sending });
+    if ((empty && !was.empty) || (sending && !was.sending)) setShown(false);
   }
   return (
     <div className="relative w-full min-w-0">

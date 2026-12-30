@@ -37,6 +37,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** The stand-in the story on show was drawn with, for a play that sends what main would. */
+let drawnWith: ReturnType<typeof createFakeAssistant> | undefined;
+
 /** The panel on the stand-in, with `message` sent first when given, its reply with `more`. */
 const story = (
   options: FakeAssistantOptions,
@@ -63,6 +66,7 @@ const story = (
         },
         ...options,
       });
+      drawnWith = api;
       if (message !== undefined) void api.send("story", message, {});
       return registerAssistantPanel({
         panels,
@@ -112,7 +116,7 @@ export const SiteNotAsked: Story = story({ siteConsent: { asked: false, allowed:
  * the app's smallest window.
  */
 export const SiteAnswerFailed: Story = {
-  ...story({ siteConsent: { asked: false, allowed: false }, siteConsentFails: true }),
+  ...story({ siteConsent: { asked: false, allowed: false }, fails: ["setSiteConsent"] }),
   tags: ["short-window"],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Use on This Site" }));
@@ -128,7 +132,7 @@ export const SiteAnswerFailed: Story = {
 export const StopUsingFailed: Story = {
   // A conversation from before, so Stop Using isn't off while a reply is under way.
   ...story({
-    siteConsentFails: true,
+    fails: ["setSiteConsent"],
     conversation: [
       earlierTurn(
         "Say we open on Saturdays",
@@ -151,6 +155,96 @@ export const StopUsingFailed: Story = {
     expect(stop.getBoundingClientRect().top).toBe(before.stop);
     const line = alert.parentElement?.getBoundingClientRect().height ?? 0;
     expect((conversationTop() ?? 0) - (before.conversation ?? 0)).toBeCloseTo(line, 0);
+  },
+};
+
+/**
+ * What the panel opens with couldn't be read (#3085): said in place of Loading…, with Try Again,
+ * which fails again here and has the focus back, in the app's smallest window.
+ */
+export const CouldNotOpen: Story = {
+  ...story({ fails: ["conversation"] }),
+  tags: ["short-window"],
+  play: async ({ canvas, userEvent }) => {
+    const said = await canvas.findByRole("alert");
+    expect(said.textContent).toMatch(/couldn't open the assistant for this site/);
+    await userEvent.click(await takingClicks(canvas.findByRole("button", { name: "Try Again" })));
+    await waitFor(() => expect(canvas.getByRole("alert")).not.toBe(said));
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Try Again" })).toHaveFocus());
+  },
+};
+
+/** New Conversation couldn't be made (#3085): said under the controls, the conversation kept. */
+export const NewConversationFailed: Story = {
+  ...story({
+    fails: ["newConversation"],
+    conversation: [
+      earlierTurn(
+        "Say we open on Saturdays",
+        "I've rewritten the Hero's heading to say you open on Saturdays.",
+      ),
+    ],
+  }),
+  tags: ["short-window"],
+  play: async ({ canvas, userEvent }) => {
+    const start = await canvas.findByRole("button", { name: "New Conversation" });
+    const top = start.getBoundingClientRect().top;
+    await userEvent.click(start);
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't start a new/);
+    expect(canvas.getByText("Say we open on Saturdays")).toBeVisible();
+    expect(start.getBoundingClientRect().top).toBe(top);
+  },
+};
+
+/** A reply that asks a question, whose Stop and answers don't reach main. */
+const askingStory = story({ fails: ["stop", "answer"] }, undefined, {
+  question: { question: "Which look would you like?", answers: ["Calm and light", "Bold"] },
+});
+
+/** Stop didn't reach main (#3085): said above the box, and Stop stays to press again. */
+export const StopFailed: Story = {
+  ...askingStory,
+  tags: ["short-window"],
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await sentFromBox(context, "Make it look better");
+    await userEvent.click(await canvas.findByRole("button", { name: "Stop" }));
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't stop this reply/);
+    expect(canvas.getByRole("button", { name: "Stop" })).toBeVisible();
+  },
+};
+
+/** An answer didn't reach main (#3085): said above the box, the note and the answers still there. */
+export const AnswerFailed: Story = {
+  ...askingStory,
+  tags: ["short-window"],
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await sentFromBox(context, "Make it look better");
+    await userEvent.type(await canvas.findByRole("textbox", { name: /Add a note/ }), "Our logo");
+    await userEvent.click(canvas.getByRole("button", { name: "Bold" }));
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't send your answer/);
+    expect(canvas.getByRole("textbox", { name: /Add a note/ })).toHaveValue("Our logo");
+    expect(canvas.getByRole("button", { name: "Bold" })).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  },
+};
+
+/** An answer came as the reply ended (#3085): said above the box, the note still there to copy. */
+export const AnswerTooLate: Story = {
+  ...story({ endsAsAnswered: true }, undefined, {
+    question: { question: "Which look would you like?", answers: ["Calm and light", "Bold"] },
+  }),
+  tags: ["short-window"],
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await sentFromBox(context, "Make it look better");
+    await userEvent.type(await canvas.findByRole("textbox", { name: /Add a note/ }), "Our logo");
+    await userEvent.click(canvas.getByRole("button", { name: "Bold" }));
+    expect((await canvas.findByRole("alert")).textContent).toMatch(/isn't waiting for this answer/);
+    expect(canvas.getByText("Our logo")).toBeVisible();
   },
 };
 
@@ -356,6 +450,90 @@ export const MessageLongWhileOneWaits: Story = {
     );
   },
 };
+
+/**
+ * Stop fails while a brief waits to send, in the panel `slot` px tall (#3085): its line comes in
+ * above the waiting message, the box has `lines`, the panel doesn't scroll, the waiting message
+ * keeps its buttons inside it, and Stop stays in view.
+ */
+const stopFailedWhileOneWaits = (slot: number, lines: 1 | 3): Story => ({
+  ...story({ delayMs: 1_000_000, fails: ["stop"] }, undefined, {}, slot + FRAME),
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
+    pasteInto(box, BRIEF);
+    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
+    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
+    await userEvent.click(sendAfter);
+    const waiting = await canvas.findByRole("region", { name: "Message waiting to send" });
+    const stop = canvas.getByRole("button", { name: "Stop" });
+    await userEvent.click(stop);
+    await canvas.findByRole("alert");
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight);
+    await expect(height()).toBeCloseTo(usual - (3 - lines) * line, 0);
+    await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    await expect(stop.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.getBoundingClientRect().bottom,
+    );
+  },
+});
+
+/** At 960 × 600 there's room for both only with one line for the box. */
+export const StopFailedWhileOneWaits: Story = stopFailedWhileOneWaits(SMALLEST, 1);
+
+/** At 1366 × 768 the box keeps its three lines, so what's being typed can still be read. */
+export const StopFailedWhileOneWaitsLargerWindow: Story = stopFailedWhileOneWaits(LARGER, 3);
+
+/**
+ * New Conversation fails while a brief waits for a reply's changes to be applied, in the panel
+ * `slot` px tall (#3085): two lines come in under the controls, the box has one line, the panel
+ * doesn't scroll, the waiting message keeps its buttons inside it, and Send stays in view.
+ */
+const newConversationFailedWhileOneWaits = (slot: number): Story => ({
+  ...story({ delayMs: 1_000_000, fails: ["newConversation"] }, undefined, {}, slot + FRAME),
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
+    pasteInto(box, BRIEF);
+    const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
+    await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
+    await userEvent.click(sendAfter);
+    const [replying] = (await drawnWith?.conversation("story")) ?? [];
+    if (replying === undefined) throw new Error("no reply is under way");
+    // The reply ends, its changes held for the person.
+    drawnWith?.emit({
+      session: "story",
+      type: "reply-done",
+      replyId: replying.replyId,
+      stop: "end",
+      costUsd: 0.12,
+      month: { spentUsd: 1.2, limitUsd: 10 },
+      steps: [],
+      links: [],
+      held: [{ label: "AI (Assistant): Edited Hero text" }],
+    });
+    await canvas.findByText(/^Sends once you apply or discard/);
+    await userEvent.click(canvas.getByRole("button", { name: "New Conversation" }));
+    await canvas.findByRole("alert");
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight);
+    await expect(height()).toBeCloseTo(usual - 2 * line, 0);
+    const waiting = canvas.getByRole("region", { name: "Message waiting to send" });
+    await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
+    await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+    await expect(
+      canvas.getByRole("button", { name: "Send" }).getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
+  },
+});
+
+/** At 960 × 600 there's room for both only with one line for the box. */
+export const NewConversationFailedWhileOneWaits: Story =
+  newConversationFailedWhileOneWaits(SMALLEST);
+
+/** A little taller, as in a window 620 px high, there's still not room for three. */
+export const NewConversationFailedWhileOneWaitsTallerPanel: Story =
+  newConversationFailedWhileOneWaits(325);
 
 // A reply followed while the person is at the conversation's end (#2663), and left alone once they
 // scroll up. The fake writes it a word every 20 ms, so it runs well past the conversation at
