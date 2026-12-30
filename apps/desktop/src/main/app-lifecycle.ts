@@ -36,6 +36,14 @@ export class AppLifecycle<W extends MainWindow = BrowserWindow> {
     this.#windows = windows;
   }
 
+  /**
+   * The person kept working rather than lose unsaved changes (#3018), so a quit that was closing
+   * the window is off: pictures, the site's own components and sites handed over go on.
+   */
+  keepRunning(): void {
+    this.quitting = false;
+  }
+
   /** The app's one window, or `undefined` while there is none (macOS, after closing it). */
   mainWindow(): W | undefined {
     return this.#windows()[0];

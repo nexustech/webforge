@@ -17,7 +17,7 @@ describe("File › Close Site (#1016)", () => {
     const order: string[] = [];
     const close = vi.fn(async () => {
       order.push("closed");
-      return null;
+      return "closed" as const;
     });
     const restart = vi.fn(() => {
       order.push("restarted");
@@ -50,5 +50,19 @@ describe("File › Close Site (#1016)", () => {
     expect(reportFailure).toHaveBeenCalledExactlyOnceWith("site.close", expect.any(Error));
     expect(restart).not.toHaveBeenCalled();
     expect(registry.get(COMMAND_IDS.closeSite)?.enabled).not.toBe(false);
+  });
+
+  it("stays as it was, saying nothing, when the person kept the site open (#3018)", async () => {
+    vi.mocked(toast.error).mockClear();
+    const registry = createCommandRegistry();
+    const close = vi.fn(async () => "kept" as const);
+    const restart = vi.fn();
+    registerCloseSiteCommand(registry, close, restart);
+
+    await registry.run(COMMAND_IDS.closeSite);
+    await vi.waitFor(() => expect(registry.get(COMMAND_IDS.closeSite)?.enabled).toBe(true));
+    expect(close).toHaveBeenCalledOnce();
+    expect(restart).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });

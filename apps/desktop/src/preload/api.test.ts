@@ -286,13 +286,13 @@ describe("createWebforgeApi app events", () => {
     return { api: createWebforgeApi(invoke, subscribe), invoke, listeners };
   }
 
-  it("runs the save on a flush request and answers with its id", async () => {
+  it("runs the save on a flush request and answers with its id and how it went (#3018)", async () => {
     const { api, invoke, listeners } = withEvents();
-    const save = vi.fn(async () => undefined);
+    const save = vi.fn(async () => "saved" as const);
     const stop = api.app.onFlushRequest(save);
 
     listeners.get("app:flush")?.(7);
-    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 7));
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 7, "saved"));
 
     expect(save).toHaveBeenCalledTimes(1);
     stop();
@@ -360,7 +360,7 @@ describe("createWebforgeApi app events", () => {
 
   it("logs a malformed event by its channel, never its content, and doesn't act on it (#1986)", async () => {
     const { api, invoke, listeners } = withEvents();
-    const save = vi.fn(async () => undefined);
+    const save = vi.fn(async () => "saved" as const);
     api.app.onFlushRequest(save);
 
     listeners.get("app:flush")?.("/home/sam/Bakery.wforge");
@@ -370,7 +370,7 @@ describe("createWebforgeApi app events", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
-  it("answers even when saving fails, and ignores malformed requests", async () => {
+  it("answers that it isn't saved when saving fails (#3018), and ignores malformed requests", async () => {
     const { api, invoke, listeners } = withEvents();
     const save = vi.fn(async () => {
       throw new Error("disk full");
@@ -379,7 +379,7 @@ describe("createWebforgeApi app events", () => {
 
     listeners.get("app:flush")?.("seven");
     listeners.get("app:flush")?.(3);
-    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 3));
+    await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("project:flushed", 3, "not-saved"));
 
     expect(save).toHaveBeenCalledTimes(1);
   });

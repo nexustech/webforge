@@ -59,6 +59,14 @@ describe("File › Save a Copy as ZIP… (4.7)", () => {
     expect(toast.error).toHaveBeenLastCalledWith(
       "A copy can't replace your site's own file: choose another name for it.",
     );
+    await run(async () => ({ status: "failed", reason: "not-saved" }));
+    expect(toast.error).toHaveBeenLastCalledWith(
+      "Your latest changes aren't saved, so the copy would miss them. Look at Not saved in the title bar to see why, then save the copy again.",
+    );
+    await run(async () => ({ status: "failed", reason: "no-answer" }));
+    expect(toast.error).toHaveBeenLastCalledWith(
+      "The editor took too long to say whether everything is saved, so no copy was saved. Try again.",
+    );
     await run(async () => ({ status: "failed", reason: "unknown" }));
     expect(toast.error).toHaveBeenLastCalledWith(
       "Webforge couldn't save a copy of your site. Choose another folder, or free some space on the disk, then try again.",

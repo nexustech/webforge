@@ -7,6 +7,7 @@ import type { PreviewApi } from "../../shared/ipc/preview.js";
 import type { ProjectFailureReason } from "../../shared/ipc/project.js";
 import type {
   RequestedVersionReason,
+  SaveVersionResult,
   VersionSummary,
   VersionsApi,
   VersionUpdate,
@@ -29,6 +30,9 @@ const nextFrame = () =>
     else requestAnimationFrame(() => resolve());
   });
 
+/** Why a version wasn't saved. */
+type SaveVersionFailure = Extract<SaveVersionResult, { status: "failed" }>["reason"];
+
 /** What {@link createVersionActions} works with; injectable for tests. */
 export type VersionActionsDeps = {
   readonly versions: VersionsApi;
@@ -46,6 +50,15 @@ export type VersionActionsDeps = {
   readonly showHistory: () => void;
 };
 
+/** Why the latest changes stopped `what` (#3018), or `undefined` for another failure. */
+function unsavedMessage(
+  why: SaveVersionFailure,
+  what: "save" | "restore" | "cleanUp",
+): string | undefined {
+  if (why === "not-saved") return t(`versionHistory.notSaved.${what}`);
+  return why === "no-answer" ? t(`versionHistory.noAnswer.${what}`) : undefined;
+}
+
 /** A name that fits a version's: `name`, cut to the longest a version may have. */
 const fitted = (name: string) => fit(name, VERSION_NAME_MAX).trim();
 
@@ -60,27 +73,25 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
   // waits for it, so the version never holds a change made while it saved.
   let themeVersion: Promise<boolean> | undefined;
 
-  /** Saves a version for `reason`; the failure's message if it wasn't saved. */
+  /** Saves a version for `reason`; why not if it wasn't saved. */
   const saveFor = async (
     name: string,
     reason: RequestedVersionReason,
-  ): Promise<string | undefined> => {
+  ): Promise<SaveVersionFailure | undefined> => {
     session.flush();
     // Logged only: what's said depends on what was saving (a version, or the site before a restore).
     const result = await callMain(
       () => versions.save(sessionId(), { name: fitted(name), reason }),
       { context: "versions.save" },
     );
-    if (result === undefined) return t("versionHistory.saveFailed");
+    if (result === undefined) return "unknown";
     if (result.status === "saved") {
       void list.refresh();
       return undefined;
     }
     // A version from moments ago holds the site from before this burst of changes.
     if (result.status === "skipped") return undefined;
-    return result.reason === "read-only"
-      ? refusal("versionHistory.readOnly")
-      : t("versionHistory.saveFailed");
+    return result.reason;
   };
 
   /** Version `id`'s site as main reads it; none if the call failed, which is logged. */
@@ -143,7 +154,12 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     async save(name) {
       const failure = await saveFor(name, "manual");
       if (failure !== undefined) {
-        toast.error(failure);
+        toast.error(
+          unsavedMessage(failure, "save") ??
+            (failure === "read-only"
+              ? refusal("versionHistory.readOnly")
+              : t("versionHistory.saveFailed")),
+        );
         return false;
       }
       // It worked, and where the version is now (#1740).
@@ -203,8 +219,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         const read = await siteOf(version);
         if (read === undefined) return false;
         // The site as it is now, so the restore can be gone back on even past Undo History.
-        if ((await saveFor("", "before-restore")) !== undefined) {
-          toast.error(t("versionHistory.restore.notSaved"));
+        const failure = await saveFor("", "before-restore");
+        if (failure !== undefined) {
+          toast.error(unsavedMessage(failure, "restore") ?? t("versionHistory.restore.notSaved"));
           return false;
         }
         const label = t("versionHistory.history.restored", { name });
@@ -295,9 +312,10 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         if (result === undefined) return false;
         if (result.status === "failed") {
           toast.error(
-            result.reason === "read-only"
-              ? refusal("versionHistory.readOnly")
-              : t("versionHistory.cleanUpFailed"),
+            unsavedMessage(result.reason, "cleanUp") ??
+              (result.reason === "read-only"
+                ? refusal("versionHistory.readOnly")
+                : t("versionHistory.cleanUpFailed")),
           );
           return false;
         }
