@@ -14,7 +14,7 @@ import { createBackups, createKeptCopies } from "./backups.js";
 import { createCanvasStyles } from "./canvas-css.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
-import { COMPONENT_COMPILER, createComponentCompiler } from "./component-compiler.js";
+import { createComponentCompiler } from "./component-compiler.js";
 import { componentViewFeature } from "./component-view/component-view-feature.js";
 import { createKeychainCredentialStore } from "./credential-store.js";
 import { createNativeDialogs } from "./dialogs.js";
@@ -208,10 +208,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   // The site's own components are compiled in a process of their own (6.22), started by the first
   // one that needs it: the hidden view that draws them will ask (C3, #2161).
   const componentCompiler = createComponentCompiler(
-    () =>
-      electron.utilityProcess.fork(componentCompilerScript, [], {
-        serviceName: COMPONENT_COMPILER,
-      }),
+    (serviceName) => electron.utilityProcess.fork(componentCompilerScript, [], { serviceName }),
     (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
   );
   // And drawn, in a hidden view (6.23), which goes with the site and with the window: for the
@@ -226,6 +223,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     pageScript: join(parts.dir, "../preload/component-view.cjs"),
     reportCrash: (exitCode) => crashReports.reportWorkerExit("component-view", exitCode),
     checkTried: (job) => canvasStyles.checkTried(job),
+    chooseFile: dialogs.components.chooseComponentFile,
   });
   // The site's preview, export and publishing (#985).
   const output = siteOutput({

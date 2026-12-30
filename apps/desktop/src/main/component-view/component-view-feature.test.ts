@@ -54,6 +54,7 @@ describe("componentViewFeature (6.23)", () => {
       pageScript,
       reportCrash: vi.fn(),
       checkTried: vi.fn(),
+      chooseFile: async () => undefined,
     });
     const ipc = fakeIpc(APP_URL);
     feature.register?.(ipc.ipc, (url) => url === APP_URL);
@@ -110,6 +111,7 @@ describe("componentViewFeature (6.23)", () => {
       pageScript,
       reportCrash: vi.fn(),
       checkTried: vi.fn(),
+      chooseFile: async () => undefined,
     });
     const ipc = fakeIpc(APP_URL);
     feature.register?.(ipc.ipc, (url) => url === APP_URL);
@@ -147,6 +149,7 @@ describe("componentViewFeature (6.23)", () => {
         pageScript: "",
         reportCrash: vi.fn(),
         checkTried: vi.fn(),
+        chooseFile: async () => undefined,
       },
       () => {
         const next = Promise.withResolvers<{ drawingInViews: () => typeof views }>();
@@ -247,5 +250,54 @@ describe("componentViewFeature (6.23)", () => {
     arrives();
     expect(await next).toEqual({ status: "drawn", html: "x" });
     expect(loads).toHaveLength(2);
+  });
+
+  it("reads the file the person chose, for the site it was asked for (C7, #2165)", async () => {
+    const path = join(tempDir(), "card.tsx");
+    writeFileSync(path, "card");
+    let open = SESSION;
+    const chooseFile = vi.fn(async (): Promise<string | undefined> => path);
+    const load = vi.fn();
+    const feature = componentViewFeature(
+      {
+        electron: { app: { getAppMetrics: () => [] } } as unknown as AppElectron,
+        session: {
+          staleReason: (id) => (id === open ? undefined : "stale-session"),
+          projectId: () => "site",
+        },
+        window: () => undefined,
+        trust: { trusted: async () => () => true },
+        compiler: { compile: async (code) => ({ type: "component-compiled", code }) },
+        mayStart: () => true,
+        pageScript: path,
+        reportCrash: vi.fn(),
+        checkTried: vi.fn(),
+        chooseFile,
+      },
+      load,
+    );
+    const ipc = fakeIpc(APP_URL);
+    feature.register?.(ipc.ipc, (url) => url === APP_URL);
+    const choose = (session = SESSION) => ipc.invoke(componentsChannels.chooseFile, session);
+    const stale = { status: "failed", reason: "stale-session" };
+
+    expect(await choose()).toEqual({ status: "chosen", name: "card.tsx", source: "card" });
+    chooseFile.mockResolvedValueOnce(undefined);
+    expect(await choose()).toEqual({ status: "cancelled" });
+    // Another site's page never opens the dialog.
+    chooseFile.mockClear();
+    expect(await choose("33333333-3333-4333-8333-333333333333")).toEqual(stale);
+    expect(chooseFile).not.toHaveBeenCalled();
+    // Another site opened while the dialog waited: the file isn't read for it.
+    chooseFile.mockImplementationOnce(async () => {
+      open = "another";
+      return path;
+    });
+    expect(await choose()).toEqual(stale);
+    open = SESSION;
+    chooseFile.mockRejectedValueOnce(new Error("no dialog"));
+    expect(await choose()).toEqual({ status: "failed", reason: "unknown" });
+    // Choosing starts no compiler and no view.
+    expect(load).not.toHaveBeenCalled();
   });
 });

@@ -1,9 +1,11 @@
 import {
   type BundledFile,
+  type CodeKind,
   cssNeedsTrust,
   escapeRegExp,
   isChildList,
   isNodeDoc,
+  type KeepsCode,
   type NodeDoc,
   ownCodeIn,
   type SiteSnapshot,
@@ -59,7 +61,7 @@ export function withCustomCode(
  * and End of page of Settings' Custom Code, each Custom Code element's code, and the CSS when it
  * can load files or put text on a page (`cssNeedsTrust`, #975). Other CSS is always built.
  */
-export type RunsCode = (code: string) => boolean;
+export type RunsCode = KeepsCode;
 
 /** Lets in all of the site's code: an export or a publish whose caller says nothing. */
 export const RUNS_ALL_CODE: RunsCode = () => true;
@@ -68,17 +70,28 @@ export const RUNS_ALL_CODE: RunsCode = () => true;
 export const RUNS_NO_CODE: RunsCode = () => false;
 
 /**
- * A piece of the site's code as the code trust record keeps it (#649): its SHA-256, in hex. Main
- * records and checks it, and the publishing worker checks it, so both hash it here (#1969).
+ * What starts the {@link codeHash} of a component's source. Beside the hash, never hashed with the
+ * text: Custom Code that began with it would have a component's hash.
  */
-export function codeHash(code: string): string {
-  return sha256(code);
+const COMPONENT_HASH = "component:";
+
+/** What a {@link codeHash} looks like, for the record that keeps them. */
+export const CODE_HASH = /^(?:component:)?[0-9a-f]{64}$/;
+
+/**
+ * A piece of the site's code as the code trust record keeps it (#649): its SHA-256, in hex, and for
+ * a component's source what says so (#2165), so the same text trusted as one kind isn't trusted as
+ * the other. Main records and checks it, and the publishing worker checks it, so both hash it here
+ * (#1969).
+ */
+export function codeHash(code: string, kind: CodeKind): string {
+  return kind === "component" ? `${COMPONENT_HASH}${sha256(code)}` : sha256(code);
 }
 
 /** Lets in the code whose {@link codeHash} is one of `hashes`: what the person has trusted. */
 export function runsTrustedCode(hashes: Iterable<string>): RunsCode {
   const trusted = new Set(hashes);
-  return (code) => trusted.has(codeHash(code));
+  return (code, kind) => trusted.has(codeHash(code, kind));
 }
 
 /**
@@ -87,7 +100,7 @@ export function runsTrustedCode(hashes: Iterable<string>): RunsCode {
  */
 export function withRunnableCode(site: SiteSnapshot, runs: RunsCode): SiteSnapshot {
   if (runs === RUNS_ALL_CODE) return site;
-  const kept = (code: string) => (code.trim() === "" || runs(code) ? code : "");
+  const kept = (code: string) => (code.trim() === "" || runs(code, "site") ? code : "");
   return {
     ...site,
     ...(site.code === undefined

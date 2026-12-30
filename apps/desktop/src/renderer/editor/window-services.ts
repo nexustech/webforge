@@ -166,6 +166,15 @@ export const CanvasPointer = defineService<CanvasPointerHost>("canvasPointer");
  */
 export const SectionPreviews = defineService<(item: AddItem) => ReactNode>("sectionPreviews");
 
+/** An item just added to the Add panel: its type, and which of the tabs it's on. */
+type NewItem = { readonly type: string; readonly place: "section" | "element" };
+
+/**
+ * Where adding one from a file says what's new in the Add panel (C7, #2165), which then shows its
+ * row. Add provides it.
+ */
+export const NewAddItem = defineService<StoreApi<NewItem | null>>("newAddItem");
+
 /**
  * The services the editor reads itself (#2006), listed as an area lists its own: the question
  * before what changes more than the page shown (D7), which deleting or cutting an element of the

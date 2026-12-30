@@ -1,6 +1,10 @@
 import { COMPONENT_SOURCE_MAX } from "@webforge/model";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { componentCompilerFeature, createComponentCompiler } from "./component-compiler.js";
+import {
+  COMPONENT_COMPILER,
+  componentCompilerFeature,
+  createComponentCompiler,
+} from "./component-compiler.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
 import { loggedLines, MARKER } from "./log-capture.test-helper.js";
 
@@ -12,7 +16,9 @@ function setUp(onSource: (source: string, worker: Fake, id: number) => boolean =
   /** The sources sent, without the empty ones that ask whether the process has started. */
   const sent: string[] = [];
   const onCrash = vi.fn();
-  const compiler = createComponentCompiler(() => {
+  const names: string[] = [];
+  const compiler = createComponentCompiler((serviceName) => {
+    names.push(serviceName);
     const fake = fakeWorker();
     workers.push(fake);
     const { postMessage } = fake.worker;
@@ -25,7 +31,7 @@ function setUp(onSource: (source: string, worker: Fake, id: number) => boolean =
     };
     return fake.worker;
   }, onCrash);
-  return { compiler, workers, sent, onCrash };
+  return { compiler, workers, names, sent, onCrash };
 }
 
 const compiled = (code: string) => ({ type: "component-compiled", code });
@@ -41,6 +47,12 @@ afterEach(() => {
 });
 
 describe("createComponentCompiler (6.22)", () => {
+  it("starts the process under the name the crash handlers know it by", async () => {
+    const { compiler, names } = setUp();
+    await compiler.compile("a");
+    expect(names).toEqual([COMPONENT_COMPILER]);
+  });
+
   it("compiles each source once, starting the process at the first", async () => {
     const { compiler, workers, sent } = setUp();
     expect(workers).toHaveLength(0);

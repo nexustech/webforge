@@ -1,4 +1,4 @@
-import type { NodeDoc, OwnDrawing, TextStyle } from "@webforge/model";
+import type { ComponentId, NodeDoc, OwnDrawing, TextStyle } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { Collects } from "./collects.js";
 import { kindIn, type ShowsBusiness } from "./component-facts.js";
@@ -263,7 +263,7 @@ export type ComponentDef = {
    * list was made with (C5, #2163), by `drawingOf`.
    */
   readonly stored?: {
-    readonly id: string;
+    readonly id: ComponentId;
     readonly contract: number;
     readonly drawingOf?: (props: Readonly<Record<string, unknown>>) => OwnDrawing | undefined;
   };

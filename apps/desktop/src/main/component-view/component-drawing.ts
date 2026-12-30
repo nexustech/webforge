@@ -63,7 +63,8 @@ const resultOf = (answer: SharedAnswer): DrawResult =>
  * whoever asks: the canvas (C4), and main's own preview and export (C5) and AI apps' tools (C11).
  *
  * 1. **Trust first.** Only code its owner wrote or confirmed on this computer is compiled or run,
- *    by the SHA-256 of its text, so the source may come with the call: another text isn't trusted.
+ *    by the SHA-256 of its text, so the source may come with the call: another text isn't trusted,
+ *    nor this one where it's only Custom Code that was.
  * 2. **Nothing the site's file says is believed:** its contract is one this Webforge has, its
  *    descriptor what one may be, and each value one its field may hold.
  * 3. **Nor what the view says:** its HTML is text to clean, never used as anything else here, and
@@ -122,7 +123,9 @@ export function createComponentDrawing(deps: ComponentDrawingDeps): ComponentDra
       const asker = site;
       const { source, contract, descriptor } = component;
       try {
-        if (!(await deps.trust.trusted(projectId))(source)) return { status: "untrusted" };
+        const trusted = await deps.trust.trusted(projectId);
+        // As a component's: the same text kept as Custom Code is no yes to run it here (#2165).
+        if (!trusted(source, "component")) return { status: "untrusted" };
       } catch (error) {
         logFailure("Webforge could not read which code is trusted", error);
         return failed("unknown");

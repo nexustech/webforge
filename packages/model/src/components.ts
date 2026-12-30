@@ -17,6 +17,7 @@ import {
   mapListItemValues,
   PICTURES,
 } from "./list-items.js";
+import { oneLine } from "./one-line.js";
 import { responsiveSchema } from "./responsive.js";
 
 /**
@@ -44,7 +45,7 @@ export const COMPILED_COMPONENT_MAX = 10 * COMPONENT_SOURCE_MAX;
  * The version of the components' contract (`@webforge/component`) a component made now is written
  * for. Any change to what the contract offers makes a new one, additions included: the number is
  * all a file says, so it's how an older Webforge knows it can't draw a component (ADR 0028's
- * amendment of 24 Dec 2026). Version 1 stays open until C7 (#2165) merges.
+ * amendment of 24 Dec 2026). Version 1 is closed: C7 (#2165) let people add components.
  */
 export const COMPONENT_CONTRACT = 1;
 
@@ -56,6 +57,19 @@ export const REFUSED_MODULE_NAME_MAX = 200;
 
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
 export const COMPONENT_LABEL_MAX = 100;
+
+/** A character that can be seen: no space or filler, nor one drawn as nothing. */
+const SEEN = /[^\p{Default_Ignorable_Code_Point}\p{Z}\s\u2800]/u;
+
+/**
+ * The name a component's descriptor gives, cleaned: whoever made it wrote it, so nothing in it may
+ * break a line, or hide or turn the words round it. Empty when nothing in it can be seen: what's
+ * shown then is `shownComponentName`'s, in site-components.
+ */
+export const componentName = ({ label }: { readonly label: string }): string => {
+  const name = oneLine(label, COMPONENT_LABEL_MAX);
+  return SEEN.test(name) ? name : "";
+};
 
 /** The longest Add panel group a component can name. */
 export const COMPONENT_CATEGORY_MAX = 100;

@@ -172,6 +172,7 @@ describe("createUsageSummary", () => {
     summary.record({ kind: "added", type: "Hero" });
     summary.record({ kind: "added", type: "Unlisted" });
     summary.record({ kind: "added", type: "shared" });
+    summary.record({ kind: "added", type: "custom" });
     summary.record({
       kind: "siteCheck",
       found: [
@@ -213,7 +214,7 @@ describe("createUsageSummary", () => {
       },
       quickStart: { cancelled: { pages: 1 } },
       tour: { taken: 1, closedAt: [0, 0, 1] },
-      used: { commands: { "edit.undo": 2 }, added: { Hero: 1, shared: 1 } },
+      used: { commands: { "edit.undo": 2 }, added: { Hero: 1, shared: 1, custom: 1 } },
       failures: {
         export: { "write-failed": 1 },
         publish: { unauthorized: 1 },

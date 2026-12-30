@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { plural, t } from "@webforge/i18n";
 import {
   type Breakpoint,
   type ComponentDraft,
@@ -16,16 +16,18 @@ import {
   storableComponent,
   storedComponentType,
 } from "@webforge/model";
-import { acceptsFieldValue, storedDataOf } from "@webforge/site-components";
+import { acceptsFieldValue, shownComponentName, storedDataOf } from "@webforge/site-components";
 import type { EditorSession } from "./editor-session.js";
 import { normalised } from "./responsive-value.js";
 import { selectedIds, withSelected } from "./selection.js";
+import { nodesShownOn } from "./shared-layout.js";
 import { copySelection } from "./shared-sections.js";
 
 /**
  * A site's own components in the editor (C1, ADR 0028): adding, changing, keeping and removing one,
- * each one step Undo takes back, named by the component's own name. Nothing in the editor calls
- * them yet: C7 (#2165), C10, C11 (#2169) and C12 (#2170) do, each asking first where it should.
+ * each one step Undo takes back, named by the component's own name. Adding one from a file (C7,
+ * #2165) and the Add panel's Delete call them; C10, C11 (#2169) and C12 (#2170) will, each asking
+ * first where it should.
  * Version History's restore changes the part too, through `restoreSite`.
  *
  * Each gives the editor another list of components, which draws the canvas anew: so each sends the
@@ -44,35 +46,79 @@ function elementIds(site: SiteDoc): Set<string> {
 type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
 
 /** The site's own component `id`, if it has it (never `constructor` and the like). */
-const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
+export const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
   isKeyOf(site.components, id) ? site.components[id] : undefined;
 
+/** How {@link addComponent} adds one. */
+type AddOptions = {
+  /** Kept from the start, as one the person added from a file is (C7); not, when left out (C12). */
+  readonly kept?: boolean;
+  /** Read just before the step: `false` for a site it no longer belongs in, which stays as it is. */
+  readonly fits?: (site: SiteDoc) => boolean;
+  /** Its step's label, when it isn't "Added “Price card”". */
+  readonly label?: string;
+  /** Says the step in a notice, with Undo. */
+  readonly announce?: boolean;
+};
+
 /**
- * Adds `draft` as one of the site's own components, not kept yet (C12), in one step ("Added “Price
- * card”"). Its id, and so its type, are new. Returns its id, or nothing for a draft no file could
- * hold.
+ * Adds `draft` as one of the site's own components in one step ("Added “Price card”"). Its id, and
+ * so its type, are new. Returns its id, or nothing for a draft no file could hold, or that doesn't
+ * fit ({@link AddOptions}).
  */
 export async function addComponent(
   session: ComponentSession,
   draft: ComponentDraft,
+  { kept = false, fits, label, announce = false }: AddOptions = {},
 ): Promise<ComponentId | undefined> {
   await session.sendHeldText();
+  if (fits?.(session.history.document.getState()) === false) return undefined;
   const id = newId("component");
   const component = storableComponent({
     ...draft,
     id,
     type: storedComponentType(id),
-    kept: false,
+    kept,
   });
   if (component === undefined) return undefined;
   session.edit(
     "insert",
-    t("history.addedComponent", { name: component.descriptor.label }),
+    label ?? t("history.addedComponent", { name: shownComponentName(component.descriptor) }),
     (doc) => {
       doc.components[id] = component;
     },
+    { announce },
   );
   return id;
+}
+
+/** How many uses a component has, and how many pages show one. */
+type ComponentReach = { readonly uses: number; readonly pages: number };
+
+/** How many uses `site` has of the component `type`, wherever they're kept. */
+function usesOf(site: SiteDoc, type: string): number {
+  let uses = 0;
+  eachElement(site, (node) => {
+    if (node.type === type) uses += 1;
+  });
+  return uses;
+}
+
+/**
+ * How much of `site` uses its own component `component`: its uses, wherever they're kept, and the
+ * pages that show one, in their own content, the Header or Footer, a copy of a shared section or a
+ * post's design.
+ */
+export function componentReach(
+  site: SiteDoc,
+  { type }: Pick<StoredComponent, "type">,
+): ComponentReach {
+  const uses = usesOf(site, type);
+  if (uses === 0) return { uses, pages: 0 };
+  const pages = Object.values(site.pages).filter(({ id }) =>
+    nodesShownOn(site, id).some((node) => node.type === type),
+  ).length;
+  return { uses, pages };
 }
 
 /** A component's fields, as its list of components has them, or a list field's item fields. */
@@ -204,11 +250,15 @@ export async function changeComponent(
   const cleaned = mapSiteElements(site, (node) =>
     node.type === old.type ? withValuesFor(node, before, after) : node,
   );
-  session.edit("props", t("history.changedComponent", { name: next.descriptor.label }), (doc) => {
-    // The elements as a whole, the one component by itself: a step holds only what changed.
-    restoreSite(doc, cleaned);
-    doc.components[id] = next;
-  });
+  session.edit(
+    "props",
+    t("history.changedComponent", { name: shownComponentName(next.descriptor) }),
+    (doc) => {
+      // The elements as a whole, the one component by itself: a step holds only what changed.
+      restoreSite(doc, cleaned);
+      doc.components[id] = next;
+    },
+  );
   return true;
 }
 
@@ -222,24 +272,37 @@ export async function keepComponent(session: ComponentSession, id: ComponentId):
   const component = componentOf(session.history.document.getState(), id);
   if (component === undefined) return false;
   if (component.kept) return true;
-  session.edit("props", t("history.keptComponent", { name: component.descriptor.label }), (doc) => {
-    const entry = doc.components[id];
-    if (entry !== undefined) entry.kept = true;
-  });
+  session.edit(
+    "props",
+    t("history.keptComponent", { name: shownComponentName(component.descriptor) }),
+    (doc) => {
+      const entry = doc.components[id];
+      if (entry !== undefined) entry.kept = true;
+    },
+  );
   return true;
 }
 
 /**
  * Removes component `id` and every use of it, wherever it is (pages, the Header and Footer, shared
- * sections and collections' designs), in one step ("Deleted “Price card”") that Undo takes back
- * whole. Whoever calls it asks first, saying how many uses go. A selection that goes with it is
- * cleared. Returns whether the site had it.
+ * sections and collections' designs), in one step ("Deleted “Price card” and its 4 uses") that Undo
+ * takes back whole. A selection that goes with it is cleared. Returns whether it went.
+ *
+ * `confirm` asks first, given it and how much of the site uses it (none asks nothing). It's asked
+ * once the text being typed is sent, so the step comes as it answers, with nothing awaited between:
+ * what's pressed or announced meanwhile counts on that (`confirmSiteWide`).
  */
 export async function removeComponent(
   session: ComponentSession,
   id: ComponentId,
+  confirm?: (component: StoredComponent, reach: ComponentReach) => Promise<boolean>,
 ): Promise<boolean> {
   await session.sendHeldText();
+  if (confirm !== undefined) {
+    const asked = session.history.document.getState();
+    const about = componentOf(asked, id);
+    if (about === undefined || !(await confirm(about, componentReach(asked, about)))) return false;
+  }
   const site = session.history.document.getState();
   const component = componentOf(site, id);
   if (component === undefined) return false;
@@ -260,9 +323,13 @@ export async function removeComponent(
     ui,
     selectedIds(ui).filter((id) => !went(id)),
   );
+  const name = shownComponentName(component.descriptor);
+  const uses = usesOf(site, component.type);
   session.edit(
     "remove",
-    t("history.deletedComponent", { name: component.descriptor.label }),
+    uses === 0
+      ? t("history.deletedComponent", { name })
+      : plural("history.deletedComponentUsed", uses, { name }),
     (doc) => {
       restoreSite(doc, without);
       delete doc.components[id];

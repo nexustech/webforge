@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { ownDrawingKey, type PublishDestination, pageId, type SiteDoc } from "@webforge/model";
 import { testComponent, testImage, testNode } from "@webforge/model/testing";
+import { codeHash } from "@webforge/pipeline/light";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -333,6 +334,8 @@ describe("Publish (4.5, ADR 0018)", () => {
       expect(texts).not.toContain("draft");
       expect(sources).toEqual({ [card.id]: TRUSTED });
       expect(jobOf(runner).drawings).toEqual(DRAWN);
+      // The worker is told of the pages' code alone: a component's is no code of a page (#2165).
+      expect(jobOf(runner).trustedCode).toEqual([codeHash(TRUSTED, "site")]);
     });
 
     it("draws one with the picture chosen for it, and without one gone from Media", async () => {
