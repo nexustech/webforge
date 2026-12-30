@@ -97,14 +97,47 @@ export const BusinessAnswered: Story = {
 };
 
 /** *Your business* while the assistant is on: a paragraph about it, for the pages' words (QS-7). */
-export const BusinessWithAssistant: Story = { args: { askAbout: true } };
+export const BusinessWithAssistant: Story = {
+  args: { askAbout: true, siteLanguage: "en-GB" },
+};
+
+/** *Site language* in view with `language` chosen, what's said beside it whole (#3150). */
+async function chooseLanguage(canvasElement: HTMLElement, language: string) {
+  const choice = await dialog(canvasElement).findByRole("combobox", {
+    name: t("quickStart.language"),
+  });
+  await userEvent.selectOptions(choice, language);
+  const hint = document.getElementById(choice.getAttribute("aria-describedby") ?? "");
+  hint?.scrollIntoView({ block: "end" });
+  // The screenshot is taken as the play ends: the hint in view (#1106).
+  await waitFor(() => {
+    expect(hint).not.toBeNull();
+    expect(hint?.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  });
+}
+
+/** French chosen, before anything is said about the business: the site starts in English (#3150). */
+export const BusinessInFrench: Story = {
+  args: { askAbout: true, siteLanguage: "en-GB" },
+  play: ({ canvasElement }) => chooseLanguage(canvasElement, "fr"),
+};
+
+/** Arabic chosen, with the business described: the longest note, on the words and the layout. */
+export const BusinessInArabic: Story = {
+  args: { askAbout: true, siteLanguage: "en-GB" },
+  play: async ({ canvasElement }) => {
+    const about = await dialog(canvasElement).findByLabelText(t("quickStart.about"));
+    await userEvent.type(about, "A family bakery in Leeds.");
+    await chooseLanguage(canvasElement, "ar");
+  },
+};
 
 /**
  * *Your business* while the assistant is on, scrolled to *Tell us about your business*: the
  * paragraph written, and its hint that it's kept as the site's style brief (AS-1, 5.54).
  */
 export const BusinessWithAssistantAbout: Story = {
-  args: { askAbout: true },
+  args: { askAbout: true, siteLanguage: "en-GB" },
   play: async ({ canvasElement }) => {
     await answerBusiness(canvasElement);
     const about = dialog(canvasElement).getByLabelText(t("quickStart.about"));

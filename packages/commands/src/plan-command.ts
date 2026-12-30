@@ -177,6 +177,8 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         asksFirst: [],
       };
       let structural = false;
+      // What Content mode's refusal adds, from the first step with something to add (#3151).
+      let contentModeNote: string | undefined;
       // Whether any of its commands would ask even an app working without asking (5.35).
       let alwaysAsk = false;
       // The pictures its questions would show (UA-8), all in the plan's one question.
@@ -201,6 +203,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
           pictures.push(...(asked.pictures ?? []));
         }
         structural ||= planned.structural;
+        contentModeNote ??= planned.contentModeNote;
         if (planned.removesPages !== undefined) removesPages.push(...planned.removesPages);
         if (planned.clearedAlt !== undefined) clearedAlt.push(...planned.clearedAlt);
         if (planned.lateFlags !== undefined) lateFlags.push(...planned.lateFlags);
@@ -216,6 +219,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
       return {
         action: input.title,
         structural,
+        ...(contentModeNote === undefined ? {} : { contentModeNote }),
         // Pages and elements added, changed and removed: the toast offers Undo as for a removal.
         kind: summary.pagesRemoved.length > 0 || summary.elements.removed > 0 ? "remove" : "props",
         confirm: (app) => ({

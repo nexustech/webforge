@@ -109,7 +109,7 @@ test("offers spelling suggestions for a misspelt word in a text field", async ({
   // The system's checker takes its time on a busy machine (#446): room for its wait.
   test.slow();
   if (process.platform === "win32") {
-    // Windows follows the site's language (English for a new site).
+    // Windows follows the site's language (this test's site is in English, en).
     const languages = await app.evaluate(({ session }) =>
       session.defaultSession.getSpellCheckerLanguages(),
     );

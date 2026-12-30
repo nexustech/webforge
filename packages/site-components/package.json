@@ -11,6 +11,7 @@
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
     "./catalogue-data": "./src/catalogue-data.ts",
+    "./opening-hours": "./src/opening-hours.ts",
     "./testing": "./src/testing.ts"
   },
   "devDependencies": {

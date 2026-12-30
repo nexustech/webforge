@@ -18,6 +18,7 @@ import {
 import type { SiteBrief } from "../../shared/ipc/ai.js";
 import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import type { SiteLanguage } from "../../shared/site-languages.js";
 
 /**
  * The colours the quick start's last step chose (QS-1): the theme's own, another preset's brand
@@ -46,6 +47,11 @@ export type QuickStartAnswers = {
    * About pages' words from, once the site opens. Asked only while the assistant is on.
    */
   readonly about: string;
+  /**
+   * *Site language* (#3150), asked with it: the language the assistant writes in and the site is
+   * made in. `null` while the person leaves it as it starts, so main chooses as for any new site.
+   */
+  readonly language: SiteLanguage | null;
   /** The site's style brief from an AI app's brief (AS-1, #2773): empty when it gave none. */
   readonly styleBrief: string;
   /** *A look*: the template, the theme preset. */
@@ -76,6 +82,7 @@ export function emptyAnswers(): QuickStartAnswers {
     name: "",
     whatYouDo: "",
     about: "",
+    language: null,
     styleBrief: "",
     template: null,
     theme: DEFAULT_THEME.preset,
@@ -175,6 +182,24 @@ export function themeOf(answers: QuickStartAnswers): ThemeTokens {
   return brand === undefined ? theme : brandedTheme(theme, brand);
 }
 
+/** The languages offered that run from right to left, which a site's layout doesn't (#1056). */
+const RIGHT_TO_LEFT: ReadonlySet<string> = new Set<SiteLanguage>(["ar", "fa", "he", "ur"]);
+
+/**
+ * What the person is told beside the language they chose (#3150): nothing for an English, which the
+ * templates are in; otherwise what will be in it, which depends on whether they've told the
+ * assistant about the business (`written`), and whether the layout doesn't follow it.
+ */
+export function languageNote({
+  language,
+  about,
+}: Pick<QuickStartAnswers, "language" | "about">):
+  | { readonly written: boolean; readonly rightToLeft: boolean }
+  | undefined {
+  if (language === null || language === "en" || language.startsWith("en-")) return undefined;
+  return { written: given(about) !== undefined, rightToLeft: RIGHT_TO_LEFT.has(language) };
+}
+
 /** Text without its ends' spaces, or nothing when nothing is left. */
 const given = (text: string) => {
   const trimmed = text.trim();
@@ -219,6 +244,7 @@ export function quickStartRequest(answers: QuickStartAnswers, untitled: string):
     ...(answers.colours.kind === "theme" ? {} : { themeTokens: themeOf(answers) }),
     ...(about === undefined ? {} : { about }),
     ...(styleBrief === undefined ? {} : { styleBrief }),
+    ...(answers.language === null ? {} : { language: answers.language }),
   };
 }
 

@@ -10,6 +10,7 @@ import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import {
   answersFromBrief,
   emptyAnswers,
+  languageNote,
   palettesFor,
   type QuickStartAnswers,
   quickStartRequest,
@@ -37,6 +38,27 @@ describe("the quick start's request (QS-1, 3.11b)", () => {
       business: {},
       pages: { leaveOut: [], recipes: [] },
     });
+  });
+
+  it("sends the site's language only once the person chooses one (#3150)", () => {
+    expect(quickStartRequest(answers(), "My site")).not.toHaveProperty("language");
+    expect(quickStartRequest(answers({ language: "fr" }), "My site").language).toBe("fr");
+  });
+
+  it("says what will be in the chosen language, but nothing for an English (#3150)", () => {
+    for (const language of [null, "en", "en-GB", "en-IE"] as const) {
+      expect(languageNote({ language, about: "A bakery" })).toBeUndefined();
+    }
+    expect(languageNote({ language: "fr", about: " \n" })).toEqual({
+      written: false,
+      rightToLeft: false,
+    });
+    for (const language of ["ar", "fa", "he", "ur"] as const) {
+      expect(languageNote({ language, about: "A bakery" })).toEqual({
+        written: true,
+        rightToLeft: true,
+      });
+    }
   });
 
   it("sends the person's business, template, pages and web address, trimmed", () => {

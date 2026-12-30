@@ -231,3 +231,58 @@ export const AiAppSetsLogo: Story = {
     },
   },
 };
+
+/** One of the question's lines: a setting from what it was to what it'd be. */
+const fromTo = (field: string, from: string, to: string) =>
+  t("ai.confirm.destinationFromTo", { field, from, to });
+const quoted = (text: string) => t("ai.confirm.quoted", { text });
+
+/**
+ * An AI app changing Site Settings (#3151): every setting named, with its texts long. The question
+ * scrolls, and Allow and Cancel stay in view.
+ */
+export const AiAppChangesSettings: Story = {
+  args: {
+    action: {
+      action: t("ai.confirm.settings", {
+        app: "Claude Desktop",
+        sections: formatList([
+          t("site.settings.section.general"),
+          t("site.settings.section.contact"),
+          t("site.settings.section.search"),
+        ]),
+      }),
+      description: [
+        fromTo(t("site.settings.phone"), "01234 567890", "+44 113 496 0000"),
+        fromTo(t("site.settings.language"), "English (United Kingdom)", "French"),
+        fromTo(t("site.settings.name"), quoted("Rosa's Bakery"), quoted("Boulangerie Rosa")),
+        fromTo(
+          t("site.settings.siteDescription"),
+          quoted("Bread and cakes for the whole of Leeds. ".repeat(7).trim()),
+          quoted("Pains et gâteaux pour toute la ville de Lyon. ".repeat(6).trim()),
+        ),
+        fromTo(
+          t("ai.confirm.businessKind"),
+          t("site.settings.businessKind.FoodEstablishment"),
+          t("site.settings.businessKind.Bakery"),
+        ),
+        fromTo(
+          t("site.settings.address"),
+          t("ai.confirm.none"),
+          quoted("Le Vieux Moulin, 1 rue de la République, Lyon"),
+        ),
+        fromTo(
+          t("site.settings.openingHours"),
+          t("ai.confirm.none"),
+          t("ai.confirm.hours", { days: "Mardi au jeudi", opens: "07:00", closes: "15:00" }),
+        ),
+        t("ai.confirm.wouldChange", { field: t("ai.confirm.geo") }),
+        fromTo(t("site.settings.includeSitemap"), t("ai.confirm.yes"), t("ai.confirm.no")),
+      ].join(" "),
+      confirm: t("ai.confirm.allow"),
+      destructive: false,
+      affectedPages: 6,
+      skippable: false,
+    },
+  },
+};

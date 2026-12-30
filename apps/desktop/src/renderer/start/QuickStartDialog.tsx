@@ -11,9 +11,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Field,
   Form,
   type FormState,
   ScrollArea,
+  Select,
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
@@ -28,13 +30,16 @@ import { FileIcon, ImageIcon } from "lucide-react";
 import { type ChangeEvent, useEffect, useId, useRef, useState } from "react";
 import { BUSINESS_ABOUT_MAX, type NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { SITE_LANGUAGES } from "../../shared/site-languages.js";
 import { QUICK_START_STEPS } from "../../shared/usage.js";
 import { presetName } from "../shell/theme-names.js";
 import { recipeName } from "../site/index.js";
+import { languageOptions } from "../site-settings/index.js";
 import { readPixels } from "../theme/index.js";
 import { recordUsage } from "../usage.js";
 import {
   emptyAnswers,
+  languageNote,
   palettesFor,
   type QuickStartAnswers,
   type QuickStartColours,
@@ -85,6 +90,11 @@ export type QuickStartDialogProps = {
    * is on, which drafts the pages' words from it once the site opens.
    */
   readonly askAbout?: boolean;
+  /**
+   * The language a new site starts in, which *Site language* shows first (#3150). Asked with
+   * `askAbout`; not asked while it's unknown.
+   */
+  readonly siteLanguage?: string | undefined;
 };
 
 /**
@@ -138,6 +148,7 @@ function QuickStartBody({
   initialStep = "business",
   initialAnswers,
   askAbout = false,
+  siteLanguage,
   onShown,
 }: Omit<QuickStartDialogProps, "open"> & {
   /** Told each step as it's shown. */
@@ -207,6 +218,7 @@ function QuickStartBody({
           <BusinessStep
             answers={answers}
             askAbout={askAbout}
+            siteLanguage={siteLanguage}
             onChange={change}
             onCategory={(category) => setAnswers((now) => withCategory(now, category, templates))}
           />
@@ -298,16 +310,19 @@ function StepList({
 
 /**
  * *Your business*: the business type, the name and one line of what it does; while the assistant
- * is on, a paragraph about the business, for it to write the pages' words from (QS-7).
+ * is on, a paragraph about the business, for it to write the pages' words from (QS-7), and the
+ * language to write them in (#3150).
  */
 function BusinessStep({
   answers,
   askAbout,
+  siteLanguage,
   onChange,
   onCategory,
 }: {
   readonly answers: QuickStartAnswers;
   readonly askAbout: boolean;
+  readonly siteLanguage: string | undefined;
   readonly onChange: (patch: Partial<QuickStartAnswers>) => void;
   readonly onCategory: (category: QuickStartAnswers["category"]) => void;
 }) {
@@ -362,8 +377,51 @@ function BusinessStep({
             multiline
           />
         ) : null}
+        {askAbout && siteLanguage !== undefined ? (
+          <SiteLanguageField answers={answers} starting={siteLanguage} onChange={onChange} />
+        ) : null}
       </div>
     </ScrollArea>
+  );
+}
+
+/**
+ * *Site language* (#3150): Site Settings' list, on the language the site would start in anyway, and
+ * under any that isn't English, what will be in it.
+ */
+function SiteLanguageField({
+  answers,
+  starting,
+  onChange,
+}: {
+  readonly answers: QuickStartAnswers;
+  readonly starting: string;
+  readonly onChange: (patch: Partial<QuickStartAnswers>) => void;
+}) {
+  const note = languageNote(answers);
+  const hint =
+    note === undefined
+      ? undefined
+      : [
+          t(note.written ? "quickStart.languageNote" : "quickStart.languageNoteEmpty"),
+          ...(note.rightToLeft ? [t("quickStart.languageLeftToRight")] : []),
+        ].join(" ");
+  return (
+    <Field label={t("quickStart.language")} hint={hint}>
+      {(control) => (
+        <Select
+          {...control}
+          options={languageOptions(starting)}
+          value={answers.language ?? starting}
+          onChange={(event) => {
+            const { value } = event.currentTarget;
+            // Back on the one it starts on is no choice: main makes the site as it would have.
+            const chosen = SITE_LANGUAGES.find((each) => each === value && each !== starting);
+            onChange({ language: chosen ?? null });
+          }}
+        />
+      )}
+    </Field>
   );
 }
 

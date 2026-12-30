@@ -21,7 +21,7 @@ import { type RequestFlush, saveFirst } from "./flush-on-close.js";
 import { releasesThatOpen } from "./format-releases.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
-import { makeNewSite, type TemplateReader } from "./new-site.js";
+import { makeNewSite, newSiteLanguage, type TemplateReader } from "./new-site.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
@@ -132,7 +132,7 @@ export type ProjectDeps = {
   readonly template: TemplateReader;
   /**
    * The computer's country (`GB`), for a new site's language (#3092, `new-site.ts`): read as each
-   * site is made, so a change to the computer's settings counts at once.
+   * site is made.
    */
   readonly country: () => string;
   /** Asks the renderer to save its last changes, before a copy of the site is saved (4.7). */
@@ -260,6 +260,8 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             return result;
           }, canceled);
         },
+        // Every template is stored in plain English (`new-site.test.ts`).
+        newSiteLanguage: () => newSiteLanguage("en", country()),
         // Once, and only to the editor of the opening it was given for.
         takeBusinessAbout: (sessionId) => {
           const held = about;

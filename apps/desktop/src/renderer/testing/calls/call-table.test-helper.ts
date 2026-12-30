@@ -124,6 +124,10 @@ export const CALLS: CallTable = {
   },
   project: {
     create: "not covered yet",
+    newSiteLanguage: {
+      nobodyWaits: "work behind the scenes",
+      why: "Start a Site opens without its choice of language, and the site starts as New Site's does",
+    },
     open: "not covered yet",
     saveZip: "not covered yet",
     keptCopy: "not covered yet",
