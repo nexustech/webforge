@@ -17,17 +17,17 @@ After the first trial, the contract said more, and Webforge gained a check that 
 1. **All 38 first answers passed the check with no warning,** and nothing they drew was lost in the export. In the first trial, six of Sonnet's twenty were refused and two lost something without a word.
 2. **A pass doesn't say the answer is what was asked for.** Haiku passed 19 out of 19, and four of those were only partly as asked and one was wrong. The check can't see that.
 3. **One answer misleads visitors.** Asked for a sign that follows the clock, Haiku drew one that says "Open" for good. The product owner has decided what happens: a sentence in contract version 1 and a warning in the check.
-4. **The check's words work, with one gap.** Eight files with mistakes in them were sent back with the check's reply. Six passed cleanly after one reply and the other two after a second. The gap: a mistake made in two places is reported only at the first.
-5. **Being told to fix something isn't harmless.** Four of the eight files came back with something changed or gone that nobody had asked about.
+4. **The check's words work, with one gap.** Files with mistakes in them were given to eight fresh agents with the check's reply. Six agents' files passed cleanly after one reply and the other two after a second. The gap: a mistake made in two places is reported only at the first.
+5. **Being told to fix something isn't harmless.** Four of the eight came back with something changed or gone that nobody had asked about.
 
 ## What was tried
 
 - **The requests and what "as asked" means for each** were written down, and critiqued, before the first was tried (the plan on #3121).
 - **What the model got:** the contract, one request, and a line asking for the file and for anything that can't be done. Each request went to a fresh read-only Claude Code agent. No key, no customer's data. The model also had Claude Code's own instructions, which an AI app's model wouldn't.
 - **The path:** the app's own check, then the canvas and an exported site, opened from disk with no network, at 1280 and 375 px.
-- **How answers were marked:** from the pictures and by working the moving parts, by two readers for each model. The second saw the request, the pictures, what happened when it was worked and what the owner was told, and not the code, the check's words, the first marks or the model's name. The lower mark counts. They differed on 16 for Sonnet, and on 07 and 22 for Haiku.
+- **How answers were marked:** from the pictures and by working the moving parts, by two readers for each model. The first was the session that ran the trial, and the second a fresh Opus agent, so both were AI models. The second saw the request, the pictures, what happened when it was worked and what the owner was told, and not the code, the check's words, the first marks or the model's name. The lower mark counts. They differed on 16 for Sonnet, and on 07 and 22 for Haiku.
 - **What the first trial left untried was tried here:**
-  - Adding and deleting an item in the Edit panel, in all 27 answers with a list. It worked in every one, and the page went back to what it was.
+  - Adding and deleting an item in the Edit panel, in all 27 answers with a list. It worked in every one, and the page went back to what it was. The new item showed on the page in 25: Haiku's sign (29) rightly shows only its word, and its cow (25) has a fault, below.
   - Following a link: the first one in each of the seven answers with a page link, from disk. All opened the page. The two phone links hold the number shown.
   - The arrows of Haiku's slideshow from the first trial (13), with three photos. They work.
 
@@ -50,9 +50,9 @@ The contract said a component is drawn once, and not what that means for the tim
 
 ### Smaller things, in answers marked as asked
 
-- **Haiku's cow (25) has room for seven cuts.** An eighth shows in the Edit panel and nowhere on the page. The numbers follow the list's order, so deleting a cut puts the later ones on the wrong part. The owner was told only that the markers "cover the first seven cuts".
+- **Haiku's cow (25) has room for seven cuts.** An eighth shows in the Edit panel and nowhere on the page. The numbers follow the list's order, so deleting a cut puts the later ones on the wrong part. The owner was told only that the markers "cover the first seven cuts". The drawing is crude too, more like a sheep than a cow; Sonnet's is plainly a cow, with 14 cuts.
 - **Words fixed in the code:** the job names in Haiku's bike services (23) and the words on its stamp (28).
-- **Wide tables on a phone** scroll, as the contract asks, but nothing shows there's more: in Haiku's prices (02) the last column is out of sight.
+- **Wide tables on a phone** scroll, as the contract asks, but nothing shows there's more: in Haiku's prices (02) the last column is out of sight, and in Sonnet's timetable (07) the whole Level column, with the coloured tag the owner asked for.
 
 ### What owners were told
 
@@ -82,9 +82,9 @@ No first answer was refused or warned about, so no model had read the check's wo
 Each final file was drawn and exported, and the cards were worked by mouse, tap and keyboard.
 
 - **One reply was enough for six of the eight.** Haiku's flip cards and Sonnet's prices needed two.
-- **The gap: only the first place is named.** `tabindex` was on two lines of 17, and the check reports the same mistake once, at its first line (`packages/model/src/component-problems.ts`). Haiku removed that one, kept the other, and told the owner that a tap turns the cards. Without `tabindex` they turn for a mouse only, as the first trial saw. The second reply named the other line.
+- **The gap: only the first place is named.** `tabindex` was on two lines of 17, and the check names only the first. Haiku removed that one, kept the other, and told the owner that a tap turns the cards. Without `tabindex` they turn for a mouse only, as the first trial saw. The second reply named the other line. For what it finds in the drawing, such as `tabindex`, it stops at the first match in the source (`problemsFoundIn`, `packages/site-components/src/own-findings.ts`). For what it reads from the code, such as `onClick`, it keeps the first line of each mistake it has a name for (`worstProblems`, `packages/model/src/component-problems.ts`). Filed as #3140.
 - **A refusal hides what comes after it.** In 10 and 11 the refusal kept the second mistake from being reported. Both models found and fixed it anyway.
-- **Sonnet used the refused name `note` once more** (20, in a field it added while rewriting the file), though the contract now lists it. The check's sentence put it right.
+- **Sonnet used the refused name `note` once more** (20, in a field it added while rewriting the file), though the contract now lists it. The check's sentence put it right. Two of its first answers, 10 and 20, also have the odd line `note: undefined as never` among their fields. The check drops a field with no value, so both passed and nothing was lost.
 - **What changed that nobody asked about:**
   - Sonnet, 11: a new look for the "Free" tag, another title colour and other words for the reward.
   - Sonnet, 20: a rewrite with tabs. The booking button, the reviews link and "Prices include VAT" went. It told the owner so.
@@ -104,6 +104,8 @@ All 53 saved answers were run through it. Every refusal and warning was right, a
 
 So the check now catches both of the losses that nothing had mentioned. By the plan's rule, no warning needs taking out.
 
+**It says nothing of width.** Haiku's timetable (07) from the first trial, which runs past a phone's edge where visitors can't scroll to it, still passes and is one of the 20 clean. None of the 38 new answers has that fault: what reaches past the edge is in a box that scrolls or a carousel.
+
 ## What it suggests, and where it goes
 
 **#2165, contract version 1.** The plan's rule: something that caused a refusal or a loss in two or more requests, or for both models, changes the contract first. **Nothing met it.** One thing seen once went to the product owner:
@@ -112,11 +114,11 @@ So the check now catches both of the losses that nothing had mentioned. By the p
 
 **The check,** which can change after version 1 closes:
 
-- Say when a mistake is in more than one place, or name every line.
+- Say when a mistake is in more than one place, or name every line (#3140).
 
 **#2169, the AI's tools:**
 
-- Give the model the check's warnings as well as its refusals, and room for at least three answers, as the first trial also found.
+- Give the model the check's warnings as well as its refusals, and room for up to three answers, as the first trial also suggested.
 - Ask for the smallest change when sending a file back: put right what's named and leave the rest. The trial's request said only "Send the whole file again, put right".
 - Ask for the note to the owner in words an owner would use, and for it to say what can't be added or changed later.
 - Don't take a pass as "done". A person should see it drawn before it goes on their page.
@@ -125,6 +127,8 @@ So the check now catches both of the losses that nothing had mentioned. By the p
 
 ## How far to trust it
 
+- No person marked the answers. Both readers were AI models from the same maker as the two being tried.
+- The files with mistakes went to fresh agents that hadn't written them. An AI app's model will be mending its own file.
 - One answer to each request, from two models of one maker. Counts this small show what happens, not how often.
 - Nine of the requests were chosen because something had gone wrong with them before, and the contract was then changed for just those things. The ten new ones are the fairer test: Sonnet reached 8 of the 8 judged possible, and Haiku 6.
 - The planted mistakes were chosen to be ones the check knows.
