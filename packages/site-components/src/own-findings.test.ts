@@ -1,5 +1,4 @@
-import { OWN_DRAWING_PROBLEMS } from "@webforge/model";
-import { shortLimit } from "@webforge/test-run/limits";
+import { COMPONENT_PROBLEMS_MAX, OWN_DRAWING_PROBLEMS } from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { cleanedDrawing, OWN_DRAWING_MAX } from "./own-cleaned.js";
 import { problemsFoundIn, stoppedBy, takenOutOf, worthSayingOf } from "./own-findings.js";
@@ -39,7 +38,7 @@ describe("what a drawing loses (C8, #2166)", () => {
       '<p class="modal p-4 p-[theme(--a)] bg-[url(a.png)] [body_&amp;]:p-1">a</p>',
       [
         "class-page modal",
-        "class-written p-[theme(--a)]",
+        "class-function p-[theme(--a)]",
         "class-loads bg-[url(a.png)]",
         "class-page [body_&]:p-1",
       ],
@@ -60,6 +59,17 @@ describe("what a drawing loses (C8, #2166)", () => {
     [
       "<a href='https://x.test/a'>a</a><img src=a.png>",
       ["address https://x.test/a", "address-in-text a.png"],
+    ],
+    // Kept with something in them, as a text or a date with nothing yet leaves each: no fault.
+    [
+      '<p title="" id="" lang="" dir="" style="">a</p><time datetime="">b</time><img width=""/>',
+      [],
+    ],
+    ['<a target="" href="#a">a</a><svg><path d="" stroke=""></path></svg>', []],
+    // And these never are.
+    [
+      '<p tabindex="" hidden="" title="">a</p><details open="">b</details>',
+      ["taken-out tabindex", "taken-out hidden", "taken-out open"],
     ],
     // As React writes one with no attributes.
     ["<input/><progress/><br/>", ["form", "taken-out <progress>"]],
@@ -87,6 +97,13 @@ describe("what's worth saying of a drawing (C8, #2166)", () => {
   it.each([
     [`<div class="space-y-4 p-4">${carousel}</div>`, ["class-round-parts space-y-4"]],
     ['<div class="space-y-4"><p>a</p></div>', []],
+    [
+      carousel.replace(
+        '<div data-wf-behaviour="slide',
+        '<div class="mask" data-wf-behaviour="carousel-controls"><button class="btn active:scale-95 *:p-4" data-wf-behaviour="next">a</button></div>$&',
+      ),
+      ["class-arrow mask", "class-arrow active:scale-95", "class-round-parts *:p-4"],
+    ],
     ["<p>a</p><button>b</button>", ["dead-button"]],
     ['<p>a</p><a class="btn">b</a>', ["dead-button"]],
     // The person has yet to choose where it goes.
@@ -108,6 +125,9 @@ describe("what's worth saying of a drawing (C8, #2166)", () => {
     // Nothing to read on it, or only what has a colour of its own.
     ['<div class="bg-primary h-2"></div><p>a</p>', []],
     ['<div class="bg-base-200"><a class="btn" href="tel:1">b</a></div>', []],
+    // An icon's name, which only a screen reader has, and a text by it.
+    ['<div class="bg-primary"><svg><title>a</title><desc>b</desc></svg></div>', []],
+    ['<div class="bg-primary"><svg><title>a</title></svg>b</div>', ["bg-primary"]],
     // A tint, and one that only shows under a pointer.
     ['<div class="bg-primary/10 hover:bg-primary">a</div>', []],
     // What comes after it isn't on it.
@@ -130,6 +150,7 @@ describe("where a thing found is in the source (C8, #2166)", () => {
     [{ code: "taken-out", name: "tabindex" }, 2],
     [{ code: "taken-out", name: "<progress>" }, 3],
     [{ code: "taken-out", name: "stroke-width" }, 5],
+    [{ code: "taken-out", name: "--" }, undefined],
     [{ code: "option-needed", name: "value", field: "Picture" }, 3],
     [{ code: "no-such-option", name: "alt", field: "Picture" }, 4],
     [{ code: "no-such-field", name: "titel" }, 4],
@@ -138,20 +159,24 @@ describe("where a thing found is in the source (C8, #2166)", () => {
     [{ code: "class-page", name: "p-4x" }, undefined],
     [{ code: "dead-button" }, undefined],
   ] as const)("%o", (found, line) => {
-    expect(problemsFoundIn(SOURCE)(found)).toEqual({ ...found, ...(line && { line }) });
+    expect(problemsFoundIn(SOURCE)(found)).toEqual([{ ...found, ...(line && { line }) }]);
   });
 
   it("looks for none too long to be told whole, which could take the browser's reader too far", () => {
     const found = { code: "taken-out", name: `${"a-".repeat(4_000)}a` } as const;
-    expect(problemsFoundIn("a".repeat(90_000))(found)).not.toHaveProperty("line");
+    expect(problemsFoundIn("a".repeat(90_000))(found)[0]).not.toHaveProperty("line");
   });
 
-  it("looks for thousands of things in a long source in good time", () => {
-    const problem = problemsFoundIn(`${"\n".repeat(30_000)}${"a ".repeat(30_000)}`);
-    const began = performance.now();
-    for (let n = 0; n < 8_000; n += 1) problem({ code: "class-written", name: `a${n}` });
-    expect(performance.now() - began).toBeLessThan(
-      shortLimit(10_000, "a speed check: it takes about a second"),
+  it("looks for as many of a code as are told, each once, and gives no more", () => {
+    const problem = problemsFoundIn("a1");
+    const all = Array.from({ length: 30 }, (_, n) =>
+      problem({ code: "class-written", name: `a${n}` }),
     );
+    expect(all.flat()).toHaveLength(COMPONENT_PROBLEMS_MAX);
+    // One it has told, in another draw, and one of another code.
+    expect(problem({ code: "class-written", name: "a1" }, "emptied")).toEqual([
+      { code: "class-written", name: "a1", line: 1, when: "emptied" },
+    ]);
+    expect(problem({ code: "class-page", name: "a1" })).toHaveLength(1);
   });
 });

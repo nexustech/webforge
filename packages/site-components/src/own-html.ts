@@ -54,6 +54,12 @@ const LOADING_CLASS = /(?:url|src|image)\(|image-set|expression\(/i;
  */
 const MADE_UP = /(?:theme|--alpha)\(/i;
 
+/** What could end a rule, or a comment, in the stylesheet: the signs {@link CLASS_TEXT} has none of. */
+const ENDS_A_RULE = /[{};\\]|\/\*|\*\//;
+
+/** A `/` that a quote follows, which {@link CLASS_TEXT} takes for part of an address. */
+const SLASH_THEN_QUOTE = /\/["']/;
+
 /** A `data-[…]` or `aria-[…]` in a variant, whose value Tailwind may put in quotes of its own. */
 const ATTRIBUTE_VARIANT = /(?:^|-)(?:data|aria)-\[(.*)\](?:\/[\w-]+)?$/;
 
@@ -125,20 +131,36 @@ function isOwnVariant(part: string): boolean {
   return selectors?.every((selector) => /^_*&/.test(selector)) ?? false;
 }
 
+/** Why a component may not have a class. */
+export type OwnClassFault =
+  /** It loads something. */
+  | "loads"
+  /** How it's written could change the rest of the stylesheet, by one of these signs or functions. */
+  | "sign"
+  | "slash"
+  | "function"
+  /** Or in a way that has no name. */
+  | "written"
+  /** It styles more of the page than what has it and what's in it, by a rule of its own or not. */
+  | "at-rule"
+  | "page";
+
 /**
- * Why a component may not have the class `name`, or undefined if it may: it `loads` something, how
- * it's `written` could change the rest of the stylesheet, or it styles more of the `page` than what
- * has it and what's in it. It's the first of two checks, on how it's written: the stylesheet's own
+ * Why a component may not have the class `name`, or undefined if it may. It's the first of two checks, on how it's written: the stylesheet's own
  * (`createOwnClassGate` in the pipeline) is on what it compiles to.
  */
-export function ownClassFault(name: string): "loads" | "written" | "page" | undefined {
+export function ownClassFault(name: string): OwnClassFault | undefined {
   if (LOADING_CLASS.test(name)) return "loads";
-  if (!CLASS_TEXT.test(name) || MADE_UP.test(name)) return "written";
+  if (!CLASS_TEXT.test(name)) {
+    if (ENDS_A_RULE.test(name)) return "sign";
+    return SLASH_THEN_QUOTE.test(name) ? "slash" : "written";
+  }
+  if (MADE_UP.test(name)) return "function";
   const parts = partsOfClass(name);
   if (parts === undefined) return "written";
-  return PAGE_CLASSES.has(parts.utility) || !parts.variants.every(isOwnVariant)
-    ? "page"
-    : undefined;
+  const refused = parts.variants.find((part) => !isOwnVariant(part));
+  if (refused?.startsWith("[@")) return "at-rule";
+  return PAGE_CLASSES.has(parts.utility) || refused !== undefined ? "page" : undefined;
 }
 
 /** Each class name in `names`, a `class` as it stands for, or none. */

@@ -476,6 +476,26 @@ describe("createCanvasStyles' item HTML (3.14)", () => {
     next.answer({ type: "css", id: next.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
     expect(await compiled).toMatchObject({ status: "compiled", css: ".btn{}" });
   });
+
+  it("ends a stuck read well before the compile waiting beside it would, which is tried again (#2166)", async () => {
+    vi.useFakeTimers();
+    const [stuck, next] = [fakeWorker(), fakeWorker()];
+    const start = vi.fn().mockReturnValueOnce(stuck.worker).mockReturnValueOnce(next.worker);
+    const styles = createCanvasStyles(start);
+    const job = { source: "a", fields: {}, defaults: {}, draws: [{ html: "<p>a</p>", props: {} }] };
+
+    const read = styles.checkTried(job);
+    const beside = styles.compileCss(request(["btn"]));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(await read).toBeUndefined();
+    expect(await beside).toEqual({ status: "failed", retry: true });
+    const again = styles.compileCss(request(["btn"]));
+    await vi.advanceTimersByTimeAsync(0);
+    next.answer({ type: "css", id: next.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
+    expect(await again).toMatchObject({ status: "compiled" });
+    vi.useRealTimers();
+  });
 });
 
 describe("canvasStylesFeature", () => {

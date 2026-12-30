@@ -95,11 +95,11 @@ export const componentCheck = {
   "componentCheck.fields-too-long":
     "The fields and what they start with can't be kept, as they're too long together. Make them shorter.",
   "componentCheck.drawing-too-long":
-    "It draws too much to be shown. Draw less, or draw only the first items of a long list.",
+    "It draws more than {max} characters of HTML, so it can't be shown. Draw less, or draw only the first items of a long list.",
   "componentCheck.too-many-slides":
     "It has more slides, tabs or carousels than can be shown. Draw {max} of each at most, such as the first items of a long list.",
   "componentCheck.filled-too-long":
-    "It's too long to be shown once its images and texts are in it. Use each of them fewer times.",
+    "It's over {max} characters of HTML once its images and texts are in it, so it can't be shown. Use each of them fewer times.",
   "componentCheck.too-many-classes":
     "It uses too many different classes to be shown. Use {max} at most.",
   "componentCheck.loose-list-item":
@@ -125,14 +125,26 @@ export const componentCheck = {
     "The class “{name}” is written in a way that can't be used here, so it's left out of the website. Write it more simply, or use other classes.",
   "componentCheck.class-loads":
     "The class “{name}” loads something from an address, so it's left out of the website. For an image, add a field the person can fill in.",
+  "componentCheck.class-sign":
+    "The class “{name}” has a curly bracket, a semicolon, a backslash or a comment in it, so it's left out of the website. Write it without, or use other classes.",
+  "componentCheck.class-slash":
+    "The class “{name}” has a / straight before a quotation mark, so it's left out of the website. Put a _ between them, which shows as a space, or write the / as text.",
+  "componentCheck.class-function":
+    "The class “{name}” uses theme() or --alpha(), so it's left out of the website. Use var(--color-primary) for a value of the theme, or bg-primary/50 for a see-through colour.",
+  "componentCheck.class-at-rule":
+    "The class “{name}” uses an at-rule that could change the rest of the page, so it's left out of the website. Use only @media, @supports, @container or @starting-style.",
   "componentCheck.class-page":
     "The class “{name}” could change the rest of the page, so it's left out of the website. Use one that styles only what it's on.",
   "componentCheck.class-round-parts":
     "The class “{name}” styles what's inside or after it, so it can't be used round a carousel or tabs. Put it on something inside a Slide or a Tab instead.",
+  "componentCheck.class-arrow":
+    "The class “{name}” could hide a carousel's arrow or make it too small to press, so it's left out of the website. Use one that changes its colour instead.",
   "componentCheck.dead-button":
     "A button has nothing to do, so it's left out of the website. Use Link with a link field for one that goes somewhere.",
   "componentCheck.background":
-    "“{name}” gives a background colour with no text colour, so its text may be hard to read. Add one that goes with it, such as text-base-content.",
+    "“{name}” gives a background colour with no text colour, so its text may be hard to read. Add “{other}”, which goes with it.",
+  "componentCheck.background.any":
+    "“{name}” gives a background colour with no text colour, so its text may be hard to read. Add a light text colour if it's dark, or a dark one if it's light.",
   "componentCheck.no-such-field":
     "The code uses “{name}”, but there's no field with that name. Check its spelling, or add the field.",
   "componentCheck.no-such-field.item":

@@ -137,7 +137,7 @@ const failed = (reason: "timeout" | "memory", again = false): Compiled => ({
 
 /** `use`, which draws with {@link PARTS}, in a component that has a text, a picture and a link. */
 const withParts = (use: string) =>
-  `import { Carousel, Link, Picture, RichText, Slide, Tab, Tabs } from "@webforge/component";
+  `import { Carousel, CarouselButton, Link, Picture, RichText, Slide, Tab, Tabs } from "@webforge/component";
 ${define(PARTS, '{ title: "Hi" }').replace("() => <p>a</p>", `(values) => { const { title, photo, go } = values;\n return ${use}; }`)}`;
 const PARTS =
   '{ title: { kind: "text", label: "T" }, photo: { kind: "media", label: "P" }, go: { kind: "link", label: "G" } }';
@@ -286,9 +286,26 @@ ${define("fields", "defaults")}`,
     source: drawing('<form>a\n<label>Name <input name="a" /></label><textarea /></form>'),
     is: { line: 6 },
   },
-  "class-written": {
+  // Put together here, so nothing that compiles this file's classes reads one.
+  "class-sign": {
+    source: drawing(`<p className="p-[1px${";"}]">a</p>`),
+    is: { line: 6, name: `p-[1px${";"}]` },
+  },
+  "class-slash": {
+    source: drawing(`<p className="before:content-['/${"'"}]">a</p>`),
+    is: { line: 6, name: `before:content-['/${"'"}]` },
+  },
+  "class-function": {
     source: drawing('<p className="p-[theme(--spacing)]">a</p>'),
     is: { line: 6, name: "p-[theme(--spacing)]" },
+  },
+  "class-written": {
+    source: drawing('<p className="[&_a:p-4">a</p>'),
+    is: { line: 6, name: "[&_a:p-4" },
+  },
+  "class-at-rule": {
+    source: drawing('<p className="[@layer_x]:p-4">a</p>'),
+    is: { line: 6, name: "[@layer_x]:p-4" },
   },
   "class-loads": {
     source: drawing('<p className="bg-[url(a.png)]">a</p>'),
@@ -303,6 +320,12 @@ ${define("fields", "defaults")}`,
       '<div className="space-y-4"><Carousel label="A"><Slide>a</Slide></Carousel></div>',
     ),
     is: { line: 8, name: "space-y-4" },
+  },
+  "class-arrow": {
+    source: withParts(
+      '<Carousel label="A" controls={<CarouselButton goes="next" className="btn active:scale-95">a</CarouselButton>}><Slide>a</Slide></Carousel>',
+    ),
+    is: { line: 8, name: "active:scale-95" },
   },
   "dead-button": { source: drawing("<div>a<button>b</button></div>"), is: {} },
   background: {
@@ -405,6 +428,11 @@ describe("the draws of a check (C8, #2166)", () => {
     expect(problemWords({ code: "threw", when: "emptied" })).toMatch(
       /names\. This happens once its lists and texts are empty\.$/,
     );
+  });
+
+  it("says nothing of an attribute a text with nothing in it yet leaves empty", async () => {
+    const source = withParts("<section title={title}><time dateTime={title}>a</time></section>");
+    expect(await setUp().check(source)).toMatchObject({ status: "passed", warnings: [] });
   });
 
   it("lets one with nothing in its fields show nothing, but not a new one", async () => {

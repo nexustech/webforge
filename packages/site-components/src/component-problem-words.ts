@@ -3,6 +3,7 @@
 
 import { formatList, formatNumber, t } from "@webforge/i18n";
 import {
+  COLOR_ROLES,
   COMPONENT_CATEGORY_MAX,
   COMPONENT_DESCRIPTOR_MAX,
   COMPONENT_FIELDS_MAX,
@@ -24,7 +25,7 @@ import {
   definedDescriptorSchema,
   REFUSED_FIELD_NAMES,
 } from "./defined-descriptor.js";
-import { OWN_CLASSES_MAX } from "./own-cleaned.js";
+import { OWN_CLASSES_MAX, OWN_DRAWING_MAX, OWN_FILLED_MAX } from "./own-cleaned.js";
 import { OWN_SLIDES_MAX } from "./own-parts.js";
 
 /** Another name for a field that can't be called `name`; undefined where that can't be used either. */
@@ -32,6 +33,15 @@ function anotherName(name: string): string | undefined {
   const other = `${name}Text`;
   const taken = REFUSED_FIELD_NAMES.has(other) || !isOwnFieldName(other);
   return taken || !fieldNameSchema.safeParse(other).success ? undefined : other;
+}
+
+/** The text colour the theme has for the background `name`, if that's one of the theme's own. */
+function textOn(name: string): string | undefined {
+  const role = COLOR_ROLES.find((each) => name === `bg-${each}`);
+  if (role === undefined) return undefined;
+  if (role === "base-content") return "text-base-100";
+  if (role.endsWith("-content")) return `text-${role.slice(0, -"-content".length)}`;
+  return `text-${role.startsWith("base-") ? "base" : role}-content`;
 }
 
 /**
@@ -66,12 +76,22 @@ function wordsOf({ code, field = "", name = "" }: ComponentProblem): string {
     case "address-in-text":
     case "handler":
     case "taken-out":
-    case "class-written":
     case "class-loads":
+    case "class-sign":
+    case "class-slash":
+    case "class-function":
+    case "class-written":
+    case "class-at-rule":
     case "class-page":
     case "class-round-parts":
-    case "background":
+    case "class-arrow":
       return t(`componentCheck.${code}`, { name });
+    case "background": {
+      const other = textOn(name);
+      return other === undefined
+        ? t("componentCheck.background.any", { name })
+        : t("componentCheck.background", { name, other });
+    }
     case "own-name": {
       const other = anotherName(name);
       return other === undefined
@@ -95,6 +115,10 @@ function wordsOf({ code, field = "", name = "" }: ComponentProblem): string {
         : t(`componentCheck.${code}.field`, { field, name });
     case "field-option":
       return t("componentCheck.field-option", { field, name });
+    case "drawing-too-long":
+      return t("componentCheck.drawing-too-long", { max: formatNumber(OWN_DRAWING_MAX) });
+    case "filled-too-long":
+      return t("componentCheck.filled-too-long", { max: formatNumber(OWN_FILLED_MAX) });
     case "too-many-slides":
       return t("componentCheck.too-many-slides", { max: OWN_SLIDES_MAX });
     case "too-many-classes":

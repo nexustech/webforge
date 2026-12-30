@@ -86,6 +86,14 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
  */
 const COMPILE_TIMEOUT_MS = 20_000;
 
+/**
+ * How long reading what a component drew may take, for its check (C8, #2166). Nothing else runs in
+ * the worker meanwhile, so it's well under {@link COMPILE_TIMEOUT_MS}: a read that's stuck is what
+ * ends, and a compile waiting beside it is tried again at once. The longest read there can be takes
+ * under 2 s, and loading the pipeline first about as long.
+ */
+const CHECK_TIMEOUT_MS = 10_000;
+
 /** How long any other job may take before it counts as failed, and its worker is stopped. */
 const JOB_TIMEOUT_MS = 60_000;
 
@@ -157,7 +165,11 @@ export function createCanvasStyles(
         ? { status: "html", html: outcome.html }
         : { status: "failed" };
     },
-    checkTried: async (job) => (await request({ type: "check-tried", ...job }))?.problems,
+    checkTried: async (job) => {
+      const limit = Math.min(timeoutMs, CHECK_TIMEOUT_MS);
+      const result = await request.run({ type: "check-tried", ...job }, limit);
+      return result.ok ? result.outcome.problems : undefined;
+    },
   };
 }
 

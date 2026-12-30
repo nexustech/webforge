@@ -70,10 +70,15 @@ export const COMPONENT_PROBLEMS = {
   // What's left out of the website, with the rest as it was drawn.
   "taken-out": "warning",
   form: "warning",
-  "class-written": "warning",
   "class-loads": "warning",
+  "class-sign": "warning",
+  "class-slash": "warning",
+  "class-function": "warning",
+  "class-written": "warning",
+  "class-at-rule": "warning",
   "class-page": "warning",
   "class-round-parts": "warning",
+  "class-arrow": "warning",
   "dead-button": "warning",
   // What's likely a slip.
   background: "warning",

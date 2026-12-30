@@ -3,6 +3,7 @@
 // is told of by itself.
 import {
   COLOR_ROLES,
+  COMPONENT_PROBLEMS_MAX,
   type ComponentProblem,
   type ComponentProblemCode,
   componentProblem,
@@ -23,6 +24,7 @@ import {
   cleanOwnHtml,
   HOLE_ATTRIBUTE,
   OPENING_TAG,
+  type OwnClassFault,
   ownClassFault,
   partsOfClass,
 } from "./own-html.js";
@@ -75,10 +77,14 @@ const FORM_TAGS: ReadonlySet<string> = new Set([
 ]);
 
 const CLASS_PROBLEMS = {
-  written: "class-written",
   loads: "class-loads",
+  sign: "class-sign",
+  slash: "class-slash",
+  function: "class-function",
+  written: "class-written",
+  "at-rule": "class-at-rule",
   page: "class-page",
-} as const satisfies Record<NonNullable<ReturnType<typeof ownClassFault>>, ComponentProblemCode>;
+} as const satisfies Record<OwnClassFault, ComponentProblemCode>;
 
 /** What the cleaning takes off the attribute `name` of a tag, which had `value` and keeps `kept`. */
 function lostOf(name: string, value: string, kept: string | undefined): readonly Found[] {
@@ -100,21 +106,45 @@ function lostOf(name: string, value: string, kept: string | undefined): readonly
   return [{ code: "taken-out", name }];
 }
 
+/** The attributes of `tag`, an opening one inside an `<svg>` or not, as the cleaning leaves it, and its name. */
+function cleanedTag(tag: string, inSvg: boolean): [name: string, kept: Map<string, string>] {
+  const cleaned = cleanOwnHtml(inSvg ? `<svg>${tag}` : tag).slice(inSvg ? "<svg>".length : 0);
+  const [, name = "", text = ""] = cleaned.match(new RegExp(OPENING_TAG.source, "i")) ?? [];
+  // As it's kept, whether or not it had a value.
+  const kept = attributesIn(text).map(([each, value = ""]) => [each, unescapeHtml(value)] as const);
+  return [name.toLowerCase(), new Map(kept)];
+}
+
+/** A value the cleaning keeps, for the attributes that may only have some. */
+const KEPT_VALUES: Readonly<Record<string, string>> = { style: "color:red", target: "_blank" };
+
+/**
+ * Which of `attributes`, empty ones the cleaning took off a tag `name`, it keeps with something in
+ * them: it takes `title=""` off, which only a text with nothing in it yet left empty.
+ */
+function onlyEmpty(name: string, attributes: readonly string[], inSvg: boolean) {
+  if (attributes.length === 0) return new Map<string, string>();
+  const filled = attributes.map((each) => ` ${each}="${KEPT_VALUES[each] ?? "a"}"`).join("");
+  // All at once: a tag can have thousands.
+  return cleanedTag(`<${name}${filled}>`, inSvg)[1];
+}
+
 /** What the cleaning takes off the opening tag `tag`, inside an `<svg>` or not. */
 function lostOfTag(tag: string, name: string, text: string, inSvg: boolean): readonly Found[] {
-  const cleaned = cleanOwnHtml(inSvg ? `<svg>${tag}` : tag).slice(inSvg ? "<svg>".length : 0);
-  const [, keptName = "", keptText = ""] = cleaned.match(new RegExp(OPENING_TAG.source, "i")) ?? [];
+  const [keptName, kept] = cleanedTag(tag, inSvg);
   const lower = name.toLowerCase();
-  if (keptName.toLowerCase() !== lower) {
+  if (keptName !== lower) {
     if (lower === "script") return [{ code: "script" }];
     return [FORM_TAGS.has(lower) ? { code: "form" } : { code: "taken-out", name: `<${name}>` }];
   }
-  const kept = new Map(attributesIn(keptText));
-  return [...writtenIn(text)].flatMap(([attribute, value]) => {
-    // As it's kept, whether or not it had a value.
-    const left = kept.has(attribute) ? unescapeHtml(kept.get(attribute) ?? "") : undefined;
-    return lostOf(attribute, value, left);
-  });
+  const written = [...writtenIn(text)];
+  const empty = written.flatMap(([each, value]) =>
+    value.trim() === "" && !kept.has(each) ? [each] : [],
+  );
+  const fine = onlyEmpty(name, empty, inSvg);
+  return written.flatMap(([attribute, value]) =>
+    value.trim() === "" && fine.has(attribute) ? [] : lostOf(attribute, value, kept.get(attribute)),
+  );
 }
 
 /**
@@ -199,13 +229,18 @@ const setsColour = (name: string): boolean => {
  */
 function groundsOf(html: string): readonly string[] {
   const found = new Set<string>();
-  type Round = { readonly ground: string | undefined; readonly coloured: boolean };
+  type Round = {
+    readonly ground: string | undefined;
+    readonly coloured: boolean;
+    /** A drawing's name or description, which only a screen reader has. */
+    readonly unseen: boolean;
+  };
   const open: Round[] = [];
   let after = 0;
   const text = (round: Round | undefined) => {
-    if (round?.ground !== undefined && !round.coloured) found.add(round.ground);
+    if (round?.ground !== undefined && !round.coloured && !round.unseen) found.add(round.ground);
   };
-  for (const { 0: tag, 1: closing, index } of html.matchAll(ANY_TAG)) {
+  for (const { 0: tag, 1: closing, 2: name = "", index } of html.matchAll(ANY_TAG)) {
     const round = open.at(-1);
     if (plainText(html.slice(after, index)) !== "") text(round);
     after = index + tag.length;
@@ -221,6 +256,7 @@ function groundsOf(html: string): readonly string[] {
         round?.coloured === true ||
         names.some(setsColour) ||
         /(?:^|;)\s*color:/i.test(attributeOf(attributes, "style") ?? ""),
+      unseen: name === "title" || name === "desc",
     };
     // A place for rich text is text.
     if (tag.startsWith("<div") && attributeOf(attributes, HOLE_ATTRIBUTE) !== undefined) text(own);
@@ -235,10 +271,13 @@ function groundsOf(html: string): readonly string[] {
  * with nothing to do, or a colour behind text that has none of its own.
  */
 export function worthSayingOf(html: string, shown: string): readonly Found[] {
-  const round = new Set<string>();
+  const off = new Map<string, Found>();
   // With none, nothing is taken off.
   if (shown.includes(BEHAVIOUR_ATTRIBUTE)) {
-    withPartsReady(cleanOwnHtml(html), (name) => round.add(name));
+    withPartsReady(cleanOwnHtml(html), (name, why) => {
+      const code = why === "hides" ? "class-arrow" : "class-round-parts";
+      off.set(`${code} ${name}`, { code, name });
+    });
   }
   let dead = false;
   replaceDeadButtons(shown, (button, isField) => {
@@ -246,7 +285,7 @@ export function worthSayingOf(html: string, shown: string): readonly Found[] {
     return button;
   });
   return [
-    ...[...round].map((name) => ({ code: "class-round-parts" as const, name })),
+    ...off.values(),
     ...(dead ? [{ code: "dead-button" as const }] : []),
     ...groundsOf(shown).map((name) => ({ code: "background" as const, name })),
   ];
@@ -268,21 +307,28 @@ function patternOf({ code, name = "", field }: Found): RegExp | undefined {
   // A tag as it opens, and an attribute as React spells it: `tabIndex`, `strokeWidth`.
   if (name.startsWith("<")) return new RegExp(`${escapeRegExp(name.slice(0, -1))}(?![\\w-])`, "i");
   if (code === "taken-out") {
-    return new RegExp(`(?<![\\w-])${name.split("-").map(escapeRegExp).join("-?")}(?![\\w-])`, "i");
+    // One `-*` between two words, or a run of hyphens could be matched in too many ways to try.
+    const words = name.split("-").filter((each) => each !== "");
+    if (words.length === 0) return undefined;
+    return new RegExp(`(?<![\\w-])${words.map(escapeRegExp).join("-*")}(?![\\w-])`, "i");
   }
   return new RegExp(`(?<![\\w-])${escapeRegExp(name)}(?![\\w-])`);
 }
 
 /**
- * Makes each thing found in a drawing of `source` a problem, with the first line of `source` that has
+ * Makes each thing found in a drawing of `source` a problem, in a list, with the first line of `source` that has
  * it, if any does: it may be another use of the same thing, so its words name the thing too. `when`,
  * the draw that showed it. Each is looked for once, however many draws have it.
+ *
+ * None for one more of a code that has as many already as a check tells of: a drawing can have
+ * thousands, and looking for each takes longer than all the rest of the reading.
  */
 export function problemsFoundIn(
   source: string,
-): (found: Found, when?: ComponentProblem["when"]) => ComponentProblem {
+): (found: Found, when?: ComponentProblem["when"]) => readonly ComponentProblem[] {
   const ends = [...source.matchAll(/\n/g)].map(({ index }) => index);
   const lines = new Map<string, number | undefined>();
+  const counts = new Map<ComponentProblemCode, number>();
   const lineOf = (found: Found): number | undefined => {
     const match = patternOf(found)?.exec(source);
     if (match == null) return undefined;
@@ -293,7 +339,12 @@ export function problemsFoundIn(
   return (found, when) => {
     const { code, ...about } = found;
     const key = JSON.stringify([code, about.field, about.name]);
-    if (!lines.has(key)) lines.set(key, lineOf(found));
-    return componentProblem(code, { ...about, line: lines.get(key), when });
+    if (!lines.has(key)) {
+      const count = counts.get(code) ?? 0;
+      if (count === COMPONENT_PROBLEMS_MAX) return [];
+      counts.set(code, count + 1);
+      lines.set(key, lineOf(found));
+    }
+    return [componentProblem(code, { ...about, line: lines.get(key), when })];
   };
 }

@@ -233,7 +233,7 @@ export function createComponentCheck({
       }
       draws.push({ html: tried.html, props, when });
       for (const { what, name, of } of tried.missing) {
-        problems.push(problemFound({ code: MISSING[what], name, field: of }, when));
+        problems.push(...problemFound({ code: MISSING[what], name, field: of }, when));
       }
     }
     const { fields, defaults } = descriptor;

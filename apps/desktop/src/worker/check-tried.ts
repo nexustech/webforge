@@ -2,6 +2,7 @@ import {
   type ComponentProblem,
   DEFAULT_THEME,
   type OwnDrawing,
+  unescapeHtml,
   worstProblems,
 } from "@webforge/model";
 import type { DrawingsCheck, StyleResources } from "@webforge/pipeline";
@@ -35,7 +36,7 @@ export async function checkTried(
   const drawn: Record<string, OwnDrawing> = {};
   const problemFound = problemsFoundIn(source);
   const add = (...found: Parameters<typeof problemFound>) => {
-    problems.push(problemFound(...found));
+    problems.push(...problemFound(...found));
   };
   const known: Parameters<typeof takenOutOf>[1] = new Map();
   draws.forEach(({ html, when }, index) => {
@@ -70,7 +71,7 @@ export async function checkTried(
     if (isStopped(shown)) return;
     const left = classesIn(shown.html);
     for (const name of classesIn(cleaned.html)) {
-      if (!left.has(name)) add({ code: "class-page", name }, when);
+      if (!left.has(name)) add({ code: "class-page", name: unescapeHtml(name) }, when);
     }
     for (const found of worthSayingOf(html, shown.html)) add(found, when);
     const nothing = nothingIn(shown.html, def, props);

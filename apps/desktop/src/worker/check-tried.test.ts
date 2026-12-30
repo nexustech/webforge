@@ -37,6 +37,29 @@ describe("the read of what a component drew (C8, #2166)", () => {
     );
   });
 
+  it.each([
+    ["a run of hyphens", `<p a${"-".repeat(60)}b="1">a</p>`, `// a${"-".repeat(99_000)}`],
+    [
+      "thousands of names",
+      `<p ${Array.from({ length: 9_000 }, (_, n) => `a${n}="1"`).join(" ")}>a</p>`,
+      "a ".repeat(49_000),
+    ],
+  ])("finds the lines of what's lost at once: %s", async (_, html, source) => {
+    const same: DrawingsCheck = async (drawings) => drawings;
+    const began = performance.now();
+    const { problems } = await checkTried({ ...job(html, html), source }, same, STYLES);
+    expect(performance.now() - began).toBeLessThan(
+      shortLimit(8_000, "a speed check: it takes about a second"),
+    );
+    expect(problems[0]).toMatchObject({ code: "taken-out" });
+  });
+
+  it("names a class as the code has it, with what HTML writes another way", async () => {
+    const gate: DrawingsCheck = async () => ({ 0: { html: "<p>a</p>" } });
+    const { problems } = await checkTried(job('<p class="[&amp;_a]:p-4">a</p>'), gate, STYLES);
+    expect(problems).toEqual([{ code: "class-page", name: "[&_a]:p-4" }]);
+  });
+
   it("never has one that's too long read", async () => {
     const seen: string[][] = [];
     const gate: DrawingsCheck = async (drawings) => {
