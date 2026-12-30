@@ -443,21 +443,26 @@ describe("the draws of a check (C8, #2166)", () => {
     expect(answer).toEqual({ status: "refused", problems: [{ code: "empty" }] });
   });
 
-  it("names a web address a style only loads as it's drawn", async () => {
-    const parts = 'const at = "url(" + ["https:", "", "x.test", "a.png"].join("/") + ")";\n';
-    const source = parts + drawing("<div style={{ backgroundImage: at }}>a</div>");
-    expect(await setUp().check(source)).toEqual({
-      status: "refused",
-      problems: [{ code: "address", name: "https://x.test/a.png" }],
-    });
+  it("names a web address a style only loads as it's drawn, in quotes or not", async () => {
+    for (const quote of ["", "'", '\\"']) {
+      const at = `const at = "url(${quote}" + ["https:", "", "x.test", "a.png"].join("/") + "${quote})";\n`;
+      const source = at + drawing("<div style={{ backgroundImage: at }}>a</div>");
+      expect(await setUp().check(source)).toMatchObject({
+        status: "refused",
+        problems: [
+          { code: "address", name: "https://x.test/a.png" },
+          { code: "taken-out", name: "style" },
+        ],
+      });
+    }
   });
 
   it("names a web address that only reaches a tag as it's drawn", async () => {
-    const parts = 'const at = ["https:", "", "x.test", "a.png"].join("/");\n';
+    const parts = 'const at = ["https:", "", "x.test", "a.png?b=1&c=2"].join("/");\n';
     const source = parts + drawing("<div>a<img src={at} /><a href={at}>b</a></div>");
     expect(await setUp().check(source)).toEqual({
       status: "refused",
-      problems: [{ code: "address", name: "https://x.test/a.png" }],
+      problems: [{ code: "address", name: "https://x.test/a.png?b=1&c=2" }],
     });
   });
 });

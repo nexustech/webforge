@@ -49,11 +49,17 @@ describe("what a drawing loses (C8, #2166)", () => {
       ["address-in-text /about", "address-in-text a.png"],
     ],
     ['<a href="javascript:a()">a</a>', ["taken-out href"]],
+    ['<a href="">a</a><img src=" "/>', ["taken-out href", "taken-out src"]],
     // A picture in the code is kept, but no SVG.
     ['<img src="data:image/png;base64,AA=="/><img src="data:image/svg+xml,a"/>', ["taken-out src"]],
-    // A style goes whole, but one with a web address in it is told of by that.
+    // A style goes whole.
     ['<p style="color:red;background:url(data:a)">a</p>', ["taken-out style"]],
-    ['<p style="background:url(https://x.test/a.png)">a</p>', []],
+    ['<p style="background:url(&quot;https://x.test/a.png&quot;)">a</p>', ["taken-out style"]],
+    // Its own HTML may quote as it likes.
+    [
+      "<a href='https://x.test/a'>a</a><img src=a.png>",
+      ["address https://x.test/a", "address-in-text a.png"],
+    ],
     // React's own, for a picture with an address.
     ['<link rel="preload" as="image" href="https://x.test/a.png"/><p>a</p>', []],
   ])("%s", (html, expected) => {

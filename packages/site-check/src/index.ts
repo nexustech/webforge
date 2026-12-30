@@ -11,7 +11,7 @@ export {
   type UsedSelectors,
   unusedCssRules,
 } from "./css-rules.js";
-export { cssResources, htmlResources, isAllowed } from "./external.js";
+export { cssResources, isAllowed, tagResources } from "./external.js";
 export { type HardToRead, hardToRead, worstOf } from "./hard-to-read.js";
 export { publishGate } from "./publish-gate.js";
 export { withCodeWords } from "./rules/css.js";

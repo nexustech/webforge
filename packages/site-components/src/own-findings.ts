@@ -29,8 +29,30 @@ type Found = Omit<ComponentProblem, "line" | "when">;
 
 /** A tag as React or the component's own HTML has it: its name and its attributes' text. */
 const RAW_TAG = /<(\/?)([a-z][\w:.-]*)((?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?)>/gi;
-/** An attribute there: its name, and its value still escaped. */
-const RAW_ATTRIBUTE = /\s([^\s"'<>/=]+)(?:="([^"]*)")?/g;
+/** An attribute there: its name, and its value still escaped, however it's quoted. */
+const RAW_ATTRIBUTE = /\s([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g;
+
+/** A tag's attributes' `text` as lower-case names and the values they stand for: the first of each, as a browser has it. */
+function writtenIn(text: string): ReadonlyMap<string, string> {
+  const written = new Map<string, string>();
+  for (const [, name = "", double, single, bare] of text.matchAll(RAW_ATTRIBUTE)) {
+    const lower = name.toLowerCase();
+    if (!written.has(lower)) written.set(lower, unescapeHtml(double ?? single ?? bare ?? ""));
+  }
+  return written;
+}
+
+/**
+ * Each opening tag in `html`, a drawing as the component's code wrote it: its lower-case name and
+ * what its attributes stand for. Its time grows with the length alone, whatever the code wrote.
+ */
+export function* openedIn(
+  html: string,
+): Generator<{ readonly name: string; readonly attributes: ReadonlyMap<string, string> }> {
+  for (const [, closing, name = "", text = ""] of html.matchAll(RAW_TAG)) {
+    if (closing === "") yield { name: name.toLowerCase(), attributes: writtenIn(text) };
+  }
+}
 
 /** The tags of a form, which none of a component's can have. */
 const FORM_TAGS: ReadonlySet<string> = new Set([
@@ -55,9 +77,6 @@ const CLASS_PROBLEMS = {
 
 const wordsOf = (text: string): string[] => text.split(/\s+/).filter((word) => word !== "");
 
-/** A web address a style loads. */
-const LOADS_ADDRESS = /url\(\s*["']?\s*(?:https?:)?\/\//i;
-
 /** What the cleaning takes off the attribute `name` of a tag, which had `value` and keeps `kept`. */
 function lostOf(name: string, value: string, kept: string | undefined): readonly Found[] {
   if (name === "class") {
@@ -66,11 +85,10 @@ function lostOf(name: string, value: string, kept: string | undefined): readonly
       return fault === undefined ? [] : [{ code: CLASS_PROBLEMS[fault], name: each }];
     });
   }
-  // One with a web address in it goes whole, and that address is what's told of.
-  if (name === "style" && LOADS_ADDRESS.test(value)) return [];
   if (kept !== undefined) return [];
-  if (name === "href" || name === "src") {
-    if (isExternalUrl(value)) return [{ code: "address", name: value }];
+  // An empty one, such as a text field's with nothing in it, has no address to name.
+  if ((name === "href" || name === "src") && value.trim() !== "") {
+    if (isExternalUrl(value)) return [{ code: "address", name: value.trim() }];
     // One of the site's own pages or files, which only a field can name.
     if (!/^\s*[a-z][a-z0-9+.-]*:/i.test(value)) return [{ code: "address-in-text", name: value }];
   }
@@ -87,15 +105,10 @@ function lostOfTag(tag: string, name: string, text: string, inSvg: boolean): rea
     return [FORM_TAGS.has(lower) ? { code: "form" } : { code: "taken-out", name: `<${name}>` }];
   }
   const kept = attributesIn(keptText);
-  return [...text.matchAll(RAW_ATTRIBUTE)].flatMap(([, written = "", value = ""]) => {
-    const attribute = written.toLowerCase();
+  return [...writtenIn(text)].flatMap(([attribute, value]) => {
     // As it's kept, whether or not it had a value.
     const left = kept.find(([each]) => each === attribute);
-    return lostOf(
-      attribute,
-      unescapeHtml(value),
-      left === undefined ? undefined : unescapeHtml(left[1] ?? ""),
-    );
+    return lostOf(attribute, value, left === undefined ? undefined : unescapeHtml(left[1] ?? ""));
   });
 }
 

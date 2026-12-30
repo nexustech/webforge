@@ -103,7 +103,7 @@ export {
   ownDrawingElement,
 } from "./own-drawing.js";
 export { enlargeClasses, fillClasses } from "./own-fill.js";
-export { problemFound, stoppedBy, takenOutOf, worthSayingOf } from "./own-findings.js";
+export { openedIn, problemFound, stoppedBy, takenOutOf, worthSayingOf } from "./own-findings.js";
 export { frameClasses } from "./own-frame.js";
 export { classesIn, withoutClasses } from "./own-html.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";

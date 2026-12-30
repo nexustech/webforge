@@ -1,4 +1,5 @@
 import type { DrawingsCheck } from "@webforge/pipeline";
+import { shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import { checkTried } from "./check-tried.js";
 
@@ -24,6 +25,16 @@ describe("the read of what a component drew (C8, #2166)", () => {
       STYLES,
     );
     expect(problems).toEqual([{ code: "moves" }, { code: "class-page", name: "odd", line: 1 }]);
+  });
+
+  it("reads the longest there can be at once, whatever its tags are like", async () => {
+    const same: DrawingsCheck = async (drawings) => drawings;
+    const began = performance.now();
+    // Each tag is looked for to the end, and none of them ends.
+    await checkTried(job(`<div>${"<a".repeat(49_000)}'</div>`), same, STYLES);
+    expect(performance.now() - began).toBeLessThan(
+      shortLimit(5_000, "a speed check: it takes a fraction of a second"),
+    );
   });
 
   it("never has one that's too long read", async () => {

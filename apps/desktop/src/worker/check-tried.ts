@@ -5,12 +5,13 @@ import {
   worstProblems,
 } from "@webforge/model";
 import type { DrawingsCheck, StyleResources } from "@webforge/pipeline";
-import { htmlResources } from "@webforge/site-check";
+import { tagResources } from "@webforge/site-check";
 import {
   classesIn,
   cleanedDrawing,
   nothingIn,
   OWN_DRAWING_MAX,
+  openedIn,
   problemFound,
   stoppedBy,
   takenOutOf,
@@ -41,7 +42,9 @@ export async function checkTried(
       add({ code: "drawing-too-long" });
       return;
     }
-    for (const { url } of htmlResources(html)) add({ code: "address", name: url });
+    for (const { name, attributes } of openedIn(html)) {
+      for (const { url } of tagResources(name, attributes)) add({ code: "address", name: url });
+    }
     for (const found of takenOutOf(html)) add(found);
     drawn[index] = { html };
   });
