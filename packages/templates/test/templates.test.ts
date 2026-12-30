@@ -1297,7 +1297,7 @@ describe("siteFromTemplate with the Pages step's choices (QS-1, QS-3, 3.11)", ()
       pages,
     });
 
-  it("leaves out the pages unticked, from the menu too, and their links go to the home page", () => {
+  it("leaves out the pages unticked, from the menu too, and the buttons to them (#3089)", () => {
     const site = make({ leaveOut: ["trades-contact"], recipes: [] });
 
     expect(siteDocSchema.parse(site)).toEqual(site);
@@ -1306,7 +1306,7 @@ describe("siteFromTemplate with the Pages step's choices (QS-1, QS-3, 3.11)", ()
     expect(JSON.stringify(site.menu)).not.toContain("trades-contact");
     const copy = JSON.stringify([site.pages, site.layout, site.sharedSections]);
     expect(copy).not.toContain("trades-contact");
-    expect(copy).toContain(`"pageId":"${site.homePageId}"`);
+    expect(copy).not.toContain(`"pageId":"${site.homePageId}"`);
     const report = checkSite({ site, catalogue: CATALOGUE }, "export");
     expect(report.results.find((each) => each.rule === "brokenLinks")?.findings).toEqual([]);
   });
