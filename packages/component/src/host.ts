@@ -1,6 +1,9 @@
-import { type ComponentType, createElement, type ReactElement } from "react";
+import { type ComponentType, createElement, type ReactElement, type ReactNode } from "react";
 import { definitionOf } from "./definition.js";
 import { isPlacedKind, placedOf } from "./placed.js";
+import { type Note, watchedAll } from "./watched.js";
+
+export { type Missing, watchedHelpers } from "./watched.js";
 
 // How the hidden view (ADR 0028 point 2) reads a component: `@webforge/component/host`. Only the
 // view loads it, and never gives it to a component. It must be the same copy of this package that
@@ -24,6 +27,8 @@ type ReadComponent = {
    * `render` is called as a React component, so hooks work.
    */
   readonly draw: (values: Named) => ReactElement;
+  /** As `draw`, for a component's check only: `note` hears of each field it reads that isn't there. */
+  readonly drawWatched: (values: Named, note: Note) => ReactElement;
 };
 
 const isNamed = (value: unknown): value is Named => typeof value === "object" && value !== null;
@@ -77,12 +82,14 @@ export function readComponent(exported: unknown): ReadComponent | undefined {
   if (typeof render !== "function") return undefined;
   // Read only as it's drawn, once main has checked it.
   const fields = descriptor.fields as Readonly<Record<string, DrawnField>>;
+  const placed = (values: Named) => placedIn(fields, values, (name) => name);
   return {
     descriptor,
-    draw: (values) =>
-      createElement(
-        render as ComponentType<Named>,
-        placedIn(fields, values, (name) => name),
-      ),
+    draw: (values) => createElement(render as ComponentType<Named>, placed(values)),
+    drawWatched: (values, note) => {
+      const watched = watchedAll(placed(values), note);
+      // Called from a component, not made one: React gives one a copy of its values.
+      return createElement(() => (render as (values: Named) => ReactNode)(watched));
+    },
   };
 }

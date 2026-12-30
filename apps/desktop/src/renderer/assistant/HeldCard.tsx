@@ -1,4 +1,4 @@
-import { Button, RoomFor } from "@webforge/editor-ui";
+import { Button, ErrorText, RoomFor } from "@webforge/editor-ui";
 import { plural, reason, t } from "@webforge/i18n";
 import { useId } from "react";
 
@@ -7,6 +7,17 @@ type Held = { readonly label: string };
 
 /** What became of held changes that aren't waiting any more. */
 export type HeldOutcome = "discarded" | "replaced" | "unavailable";
+
+/** Why changes still waiting weren't applied, or discarded, as the person asked (#3085). */
+export type HeldProblem = "failed" | "busy" | "no-site" | "not-discarded";
+
+/** What each problem says. */
+const PROBLEM_KEYS = {
+  failed: "assistant.held.applyFailed",
+  busy: "assistant.held.applyFailed.busy",
+  "no-site": "assistant.error.no-site",
+  "not-discarded": "assistant.held.discardFailed",
+} as const;
 
 /** Props of {@link HeldCard}. */
 export type HeldCardProps = {
@@ -19,6 +30,8 @@ export type HeldCardProps = {
    * (the site was opened again since).
    */
   readonly outcome?: HeldOutcome | undefined;
+  /** Why they weren't applied or discarded, until either is pressed again. */
+  readonly problem?: HeldProblem | undefined;
   /** _Apply_ is under way. */
   readonly applying: boolean;
   readonly onApply: () => void;
@@ -40,7 +53,15 @@ const LABEL_PREFIX = /^AI \([^)]*\): /;
  * would change, and each link to another website by its host, so a look-alike shows. Nothing in
  * the site has changed yet. _Apply_ makes them, each an undo step; _Discard_ drops them.
  */
-export function HeldCard({ held, links, outcome, applying, onApply, onDiscard }: HeldCardProps) {
+export function HeldCard({
+  held,
+  links,
+  outcome,
+  problem,
+  applying,
+  onApply,
+  onDiscard,
+}: HeldCardProps) {
   const id = useId();
   if (outcome !== undefined) {
     return (
@@ -82,6 +103,7 @@ export function HeldCard({ held, links, outcome, applying, onApply, onDiscard }:
           </ul>
         </div>
       )}
+      {problem === undefined ? null : <ErrorText role="alert" message={t(PROBLEM_KEYS[problem])} />}
       <div className="flex flex-wrap justify-end gap-2">
         <Button
           size="sm"

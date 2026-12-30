@@ -1,24 +1,14 @@
-import {
-  Button,
-  Check,
-  ConfirmDialog,
-  ErrorText,
-  Loading,
-  PasswordInput,
-  Select,
-  useUnsavedChanges,
-} from "@webforge/editor-ui";
-import { formatFacts, reason, t } from "@webforge/i18n";
+import { Check, ConfirmDialog, ErrorText, Loading, Select } from "@webforge/editor-ui";
+import { formatFacts, t } from "@webforge/i18n";
 import { useEffect, useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantModel, AssistantStatus } from "../../shared/ipc/assistant.js";
 import { useLoaded } from "../editor/use-loaded.js";
 import { focusIfFallen } from "../focus-fallen.js";
-import { reportFailure } from "../log.js";
 import { AssistantError } from "./AssistantError.js";
 import { ErrorActions } from "./ErrorActions.js";
 import { errorActions } from "./error-actions.js";
+import { KeyForm } from "./KeyForm.js";
 import { money } from "./money.js";
-import { type SignInStatus, signInKey } from "./sign-in-words.js";
 import { useStatusCall } from "./use-status-call.js";
 
 /** Props of {@link ModelSection}. */
@@ -50,10 +40,6 @@ export function ModelSection({ opened, status, api, onStatus }: ModelSectionProp
   const id = useId();
   const [pricey, setPricey] = useState<AssistantModel | undefined>(undefined);
   const [warning, setWarning] = useState(false);
-  const [key, setKey] = useState("");
-  const [said, setSaid] = useState<SignInStatus | undefined>(undefined);
-  // A key pasted and not used yet: Assistant settings asks before losing it (#1439).
-  useUnsavedChanges(key !== "");
   const ready = status.provider.kind !== "openrouter" || status.provider.signedIn;
   // The whole provider: its kind, address, sign-in and whether it has a key.
   const provider = JSON.stringify(status.provider);
@@ -177,47 +163,8 @@ export function ModelSection({ opened, status, api, onStatus }: ModelSectionProp
             <ErrorText role="alert" message={t("assistant.model.settingFailed")} />
           ) : null}
           {status.provider.kind === "openrouter" ? (
-            <form
-              className="flex items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (key === "") return;
-                setSaid(undefined);
-                void api
-                  .setKey(key)
-                  .catch((error: unknown) => {
-                    reportFailure("assistant.key", error);
-                    return { status: "failed" as const };
-                  })
-                  .then((result) => setSaid(result.status));
-                setKey("");
-              }}
-            >
-              <div className="flex flex-1 flex-col gap-1">
-                {/* Its label beside it, not around it: the show button isn't part of its name. */}
-                <label htmlFor={`${id}-key`}>{t("assistant.model.openRouterKey")}</label>
-                {/* Shown on request, as every secret field is (#1735). */}
-                <PasswordInput
-                  id={`${id}-key`}
-                  what="key"
-                  value={key}
-                  onChange={(event) => setKey(event.currentTarget.value)}
-                />
-              </div>
-              <Button
-                size="sm"
-                type="submit"
-                unavailable={key === "" && reason("assistant.provider.saveKey.empty")}
-              >
-                {t("assistant.provider.saveKey")}
-              </Button>
-            </form>
+            <KeyForm opened={opened} label={t("assistant.model.openRouterKey")} api={api} />
           ) : null}
-          {said === undefined ? null : (
-            <p role="status" className="m-0">
-              {t(signInKey(said))}
-            </p>
-          )}
         </div>
       </details>
       <ConfirmDialog

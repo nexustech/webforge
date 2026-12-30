@@ -41,6 +41,47 @@ test("says what's wrong, and where, whether the code is read or run", async ({ p
   });
 });
 
+test("draws it with other values too, and reads what it drew", async ({ page }) => {
+  // Fails only once a picture is chosen.
+  const later = ownComponent('if (photo) throw new Error("No picture"); return <p>{title}</p>;');
+  expect(await checkOwn(page, later)).toMatchObject({
+    status: "refused",
+    problems: [{ code: "threw", details: "No picture", when: "turned" }],
+  });
+  const loose = ownComponent("return <div><li>{title}</li></div>;");
+  expect(await checkOwn(page, loose)).toEqual({
+    status: "refused",
+    problems: [{ code: "loose-list-item" }],
+  });
+  const loses = ownComponent(
+    'return <div className="modal p-4">{title}<progress /><Picture value={photo} {...{ alt: "" }} /></div>;',
+  );
+  expect(await checkOwn(page, loses)).toMatchObject({
+    status: "passed",
+    warnings: [
+      // All on one line, so in the order they're found.
+      { code: "no-such-option", field: "Picture", name: "alt" },
+      { code: "class-page", name: "modal" },
+      { code: "taken-out", name: "<progress>" },
+    ],
+  });
+});
+
+test("reads the longest there can be, with the most classes, in good time", async ({
+  page,
+}, info) => {
+  const longest = ownComponent(`return <div>{title}
+    {Array.from({ length: 390 }, (_, n) => <div key={n} className={"hover:md:p-[" + (n + (photo ? 1000 : 0)) + "px]"}><i>a</i></div>)}
+    {Array.from({ length: 4500 }, (_, n) => <b key={n}><i>a</i></b>)}</div>;`);
+  await checkOwn(page, CARD);
+  const began = performance.now();
+  expect(await checkOwn(page, longest)).toMatchObject({ status: "passed", warnings: [] });
+  info.annotations.push({
+    type: "The longest read, drawn three times",
+    description: `${Math.round(performance.now() - began)} ms`,
+  });
+});
+
 test("ends one that hangs, while the site's own components are still drawn", async ({ page }) => {
   await trustSources(page, [CARD]);
   let ended = false;
@@ -55,5 +96,11 @@ test("ends one that hangs, while the site's own components are still drawn", asy
   expect(ended).toBe(false);
 
   expect(await hung).toEqual({ status: "refused", problems: [{ code: "timeout" }] });
+  // One that hangs as it's drawn, and only with other values.
+  const later = ownComponent("while (photo); return <p>{title}</p>;");
+  expect(await checkOwn(page, later)).toEqual({
+    status: "refused",
+    problems: [{ code: "timeout", when: "turned" }],
+  });
   expect(await checkOwn(page, CARD)).toMatchObject({ status: "passed" });
 });

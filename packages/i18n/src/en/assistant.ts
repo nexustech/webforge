@@ -104,6 +104,11 @@ export const assistant = {
   "assistant.held.apply": "Apply Changes",
   "assistant.held.applying": "Applying…",
   "assistant.held.discard": "Discard",
+  // Apply Changes or Discard didn't work (#3085): the changes still wait.
+  "assistant.held.applyFailed": "{appName} couldn't apply these changes. Try again.",
+  "assistant.held.applyFailed.busy":
+    "The assistant is still working on this site. Wait a moment, then try again.",
+  "assistant.held.discardFailed": "{appName} couldn't discard these changes. Try again.",
   "assistant.held.discarded": "These changes were discarded. Your site is as it was.",
   "assistant.held.unavailable":
     "These changes aren't available any more. Your site is as it was. Ask again to make them.",
@@ -154,6 +159,14 @@ export const assistant = {
   // The panel (6.9c, UX-28).
   "assistant.panel": "Assistant",
   "assistant.loading": "Loading…",
+  // What the panel's controls say when {appName} couldn't do what they asked (#3085).
+  "assistant.loadFailed": "{appName} couldn't open the assistant for this site. Try again.",
+  "assistant.stop.failed": "{appName} couldn't stop this reply. Try again.",
+  "assistant.newConversation.failed": "{appName} couldn't start a new conversation. Try again.",
+  "assistant.question.failed": "{appName} couldn't send your answer. Try again.",
+  // The reply has ended, or asks something else by now.
+  "assistant.question.failed.notAsked":
+    "The assistant isn't waiting for this answer any more. Send it as a new message.",
   // Assistant settings' status couldn't be read as it opened (#2009): no button there tries again.
   "assistant.settings.unreadable":
     "The assistant's settings couldn't be read. Close this window and open it again.",
@@ -312,14 +325,20 @@ export const assistant = {
   "assistant.provider.saveKey": "Save Key",
   // Why Save Key is off, with no key pasted (#1677).
   "assistant.provider.saveKey.empty": "No key yet: paste it first.",
+  "assistant.provider.saveKey.saving": "Saving…",
+  "assistant.provider.saveKey.saving.reason": "Saving your key: wait for it to be kept.",
+  "assistant.provider.saveKey.failed": "{appName} couldn't save the key. Try again.",
   "assistant.signIn.browser": "Sign In with OpenRouter…",
   "assistant.signIn.code": "Sign In with a Code…",
   "assistant.signIn.waiting": "Finish signing in in your browser.",
   "assistant.signIn.cancel": "Cancel",
+  "assistant.signIn.cancel.failed": "{appName} couldn't cancel signing in. Try again.",
   "assistant.signIn.codeField": "The code OpenRouter shows",
   "assistant.signIn.finish": "Sign In",
   // Why Sign In is off, with no code pasted (#1677).
   "assistant.signIn.finish.empty": "No code yet: paste it first.",
+  "assistant.signIn.finishing": "Signing In…",
+  "assistant.signIn.finishing.reason": "Signing you in: wait for it, or cancel it.",
   "assistant.signIn.done": "Signed in to OpenRouter.",
   "assistant.signIn.signed-in": "Signed in.",
   "assistant.signIn.cancelled": "Sign-in cancelled. Sign in again when you're ready.",

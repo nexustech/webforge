@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
@@ -308,6 +308,7 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
     );
     const view = render(draw(provider));
     return {
+      api,
       closing,
       user: userEvent.setup({ delay: null }),
       redraw: (now: AssistantStatus["provider"]) => view.rerender(draw(now)),
@@ -336,5 +337,195 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
     await user.keyboard("{Escape}");
     expect(question()).not.toBeNull();
     expect(closing).not.toHaveBeenCalled();
+  });
+
+  it("asks about a key not saved, but not while it's being saved (#3085)", async () => {
+    const { api, closing, user } = inDialog({
+      kind: "server",
+      baseUrl: "https://ai.example.org/v1",
+      hasKey: false,
+      onLocalNetwork: false,
+    });
+    const save = Promise.withResolvers<Outcome>();
+    api.setKey.mockReturnValueOnce(save.promise);
+    const field = screen.getByLabelText("Key for this server, if it needs one");
+    await user.type(field, "sample-key");
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    // Discard couldn't stop it: main keeps the key all the same.
+    await user.keyboard("{Escape}");
+    expect(question()).toBeNull();
+    expect(closing).toHaveBeenCalledWith(false);
+
+    // Another key typed meanwhile, or one that couldn't be saved, would be lost.
+    closing.mockClear();
+    await user.type(field, "-2");
+    await user.keyboard("{Escape}");
+    expect(question()).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
+    await user.type(field, "{Backspace}{Backspace}");
+    await act(async () => save.reject(new Error("IPC failed")));
+    await user.keyboard("{Escape}");
+    expect(question()).not.toBeNull();
+    expect(closing).not.toHaveBeenCalled();
+  });
+});
+
+describe("a sign-in step main couldn't take, or takes a while over (#3085)", () => {
+  const withCode = async () => {
+    const set = shown();
+    const start = Promise.withResolvers<Outcome>();
+    set.api.signIn.mockReturnValueOnce(start.promise);
+    await set.user.click(screen.getByRole("button", { name: "Sign In with a Code…" }));
+    await set.user.type(
+      screen.getByRole("textbox", { name: "The code OpenRouter shows" }),
+      "sample-code",
+    );
+    return { ...set, start };
+  };
+
+  it("says Cancel failed until it's pressed again or the sign-in ends", async () => {
+    const { api, user, start } = await withCode();
+    api.cancelSignIn.mockRejectedValue(new Error("IPC failed"));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    await user.click(cancel);
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toMatch(/couldn't cancel signing in/);
+    await user.click(cancel);
+    await waitFor(() => expect(screen.getByRole("alert")).not.toBe(said));
+
+    await act(async () => start.resolve({ status: "timed-out" }));
+    // Only how the sign-in ended is said now.
+    expect(screen.getByRole("alert").textContent).toBe("Signing in took too long. Try again.");
+    // Nor for the next sign-in.
+    api.signIn.mockReturnValueOnce(new Promise(() => undefined));
+    await user.click(screen.getByRole("button", { name: "Sign In with OpenRouter…" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("says that Cancel failed only where Cancel is", async () => {
+    const { api, user } = await withCode();
+    api.cancelSignIn.mockRejectedValue(new Error("IPC failed"));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await screen.findByRole("alert");
+    api.update.mockReturnValueOnce(new Promise(() => undefined));
+    await user.click(screen.getByRole("radio", { name: /Ollama/ }));
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(screen.queryByText(/couldn't cancel signing in/)).toBeNull();
+  });
+
+  it("says Signing In… and sends a code once, however often it's sent", async () => {
+    const { api, user } = await withCode();
+    const finish = Promise.withResolvers<Outcome>();
+    api.finishSignIn.mockReturnValueOnce(finish.promise);
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    const busy = screen.getByRole("button", { name: "Signing In…" });
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    expect(describedText(busy)).toBe("Signing you in: wait for it, or cancel it.");
+    await user.type(screen.getByRole("textbox", { name: "The code OpenRouter shows" }), "{Enter}");
+    expect(api.finishSignIn).toHaveBeenCalledOnce();
+    await act(async () => finish.resolve({ status: "refused" }));
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeDefined();
+  });
+
+  it("says nothing in a later sign-in of what an earlier one answers", async () => {
+    const { api, user, start } = await withCode();
+    const finish = Promise.withResolvers<Outcome>();
+    api.finishSignIn.mockReturnValueOnce(finish.promise);
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => start.resolve({ status: "cancelled" }));
+    api.signIn.mockReturnValueOnce(new Promise(() => undefined));
+    await user.click(screen.getByRole("button", { name: "Sign In with a Code…" }));
+    // The code's own answer, late: this sign-in is still waiting for its code.
+    await act(async () => finish.resolve({ status: "refused" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign In" })).toBeDefined();
+  });
+});
+
+describe("a key being saved (#3085)", () => {
+  const server = (baseUrl: string): AssistantStatus["provider"] => ({
+    kind: "server",
+    baseUrl,
+    hasKey: false,
+    onLocalNetwork: false,
+  });
+  const keyField = () =>
+    screen.getByLabelText<HTMLInputElement>("Key for this server, if it needs one");
+
+  it("keeps a key that couldn't be saved, hidden, and says so", async () => {
+    const { api, user } = shown(server("https://ai.example.org/v1"));
+    const save = Promise.withResolvers<Outcome>();
+    api.setKey.mockReturnValueOnce(save.promise);
+    await user.type(keyField(), "sample-key");
+    await user.click(screen.getByRole("button", { name: "Show key" }));
+    expect(keyField().type).toBe("text");
+
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    expect(keyField().type).toBe("password");
+    const busy = screen.getByRole("button", { name: "Saving…" });
+    expect(describedText(busy)).toBe("Saving your key: wait for it to be kept.");
+    await user.type(keyField(), "{Enter}");
+    expect(api.setKey).toHaveBeenCalledOnce();
+
+    await act(async () => save.reject(new Error("IPC failed")));
+    expect(screen.getByRole("alert").textContent).toMatch(/couldn't save the key\. Try again\./);
+    expect(keyField().value).toBe("sample-key");
+    expect(screen.getByRole("button", { name: "Save Key" }).getAttribute("aria-disabled")).not.toBe(
+      "true",
+    );
+  });
+
+  it("empties the field once saved, but not of a key pasted meanwhile", async () => {
+    const { api, user } = shown(server("https://ai.example.org/v1"));
+    const save = Promise.withResolvers<Outcome>();
+    api.setKey.mockReturnValueOnce(save.promise);
+    await user.type(keyField(), "sample-key");
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    await user.type(keyField(), "-2");
+    await act(async () => save.resolve({ status: "signed-in" }));
+    expect(keyField().value).toBe("sample-key-2");
+
+    api.setKey.mockResolvedValueOnce({ status: "signed-in" });
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    await waitFor(() => expect(keyField().value).toBe(""));
+  });
+
+  it("keeps a key when another provider couldn't be used, and lets it go once one is", async () => {
+    const { api, user } = shown(server("https://ai.example.org/v1"));
+    await user.type(keyField(), "sample-key");
+    api.update.mockRejectedValueOnce(new Error("IPC failed"));
+    await user.click(screen.getByRole("radio", { name: /Ollama/ }));
+    await screen.findByRole("alert");
+    expect(keyField().value).toBe("sample-key");
+
+    const change = Promise.withResolvers<AssistantStatus>();
+    api.update.mockReturnValueOnce(change.promise);
+    await user.click(screen.getByRole("radio", { name: /Ollama/ }));
+    // Out of sight at once, as Ollama takes no key.
+    expect(keyField().closest(".hidden")).not.toBeNull();
+    await act(async () => change.resolve({ ...FAKE_STATUS, provider: OLLAMA }));
+    expect(screen.queryByLabelText("Key for this server, if it needs one")).toBeNull();
+  });
+
+  it("lets a key go once main has another server's address, not before", async () => {
+    const { api, user } = shown(server("https://ai.example.org/v1"));
+    await user.type(keyField(), "sample-key");
+    const address = screen.getByRole("textbox", { name: "Server address" });
+    await user.clear(address);
+    await user.type(address, "https://other.example.org/v1");
+    expect(keyField().value).toBe("sample-key");
+    api.update.mockRejectedValueOnce(new Error("IPC failed"));
+    await user.click(screen.getByRole("button", { name: "Use This Server" }));
+    await screen.findByRole("alert");
+    expect(keyField().value).toBe("sample-key");
+
+    api.update.mockResolvedValueOnce({
+      ...FAKE_STATUS,
+      provider: server("https://other.example.org/v1"),
+    });
+    await user.click(screen.getByRole("button", { name: "Use This Server" }));
+    await waitFor(() => expect(keyField().value).toBe(""));
+    expect(api.setKey).not.toHaveBeenCalled();
   });
 });

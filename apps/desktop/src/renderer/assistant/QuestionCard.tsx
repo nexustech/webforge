@@ -110,7 +110,16 @@ export function QuestionCard({
           <p className="m-0 text-muted-foreground">{t("assistant.question.orType")}</p>
         </>
       ) : (
-        <p className="m-0 text-muted-foreground">{t("assistant.question.unanswered")}</p>
+        <>
+          <p className="m-0 text-muted-foreground">{t("assistant.question.unanswered")}</p>
+          {/* A note written for it and never sent: still there to copy (#3085). */}
+          {note === "" ? null : (
+            <dl className="m-0 flex flex-col gap-1">
+              <dt className="font-semibold">{t("assistant.question.yourNote")}</dt>
+              <dd className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{note}</dd>
+            </dl>
+          )}
+        </>
       )}
     </section>
   );

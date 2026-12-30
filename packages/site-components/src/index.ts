@@ -90,6 +90,7 @@ export { joinedButtonClasses } from "./on-ground.js";
 export { BACKGROUND_DEFAULTS, OVERLAYS } from "./overlay.js";
 export {
   cleanedDrawing,
+  nothingIn,
   OWN_CLASSES_MAX,
   OWN_DRAWING_MAX,
   OWN_FILLED_MAX,
@@ -102,8 +103,9 @@ export {
   ownDrawingElement,
 } from "./own-drawing.js";
 export { enlargeClasses, fillClasses } from "./own-fill.js";
+export { openedIn, problemsFoundIn, stoppedBy, takenOutOf, worthSayingOf } from "./own-findings.js";
 export { frameClasses } from "./own-frame.js";
-export { withoutClasses } from "./own-html.js";
+export { classesIn, withoutClasses } from "./own-html.js";
 export { partnersOf, shownValueOf } from "./partner-fields.js";
 export { type EditPreviews, PREVIEW_ATTRIBUTE, samePreviews } from "./previews.js";
 export { onlyPricesMarked } from "./price-marks.js";

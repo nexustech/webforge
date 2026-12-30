@@ -1,9 +1,11 @@
 import {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_DRAWS_MAX,
   COMPONENT_PLACES_MAX,
   COMPONENT_PROBLEMS_MAX,
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
+  componentDescriptorSchema,
   componentPlaceSchema,
   componentProblemSchema,
   fileTransferSignInSchema,
@@ -154,6 +156,35 @@ export type CheckDrawingsJob = z.infer<typeof checkDrawingsJobSchema>;
 const checkDrawingsOutcomeSchema = z.strictObject({
   type: z.literal("drawings-checked"),
   drawings: ownDrawingsByKeySchema,
+});
+
+/**
+ * Reads what a component drew for its check (C8, #2166): its HTML as its code wrote it, with the
+ * values it was drawn with, and its source, for the lines. Nothing of a site.
+ */
+const checkTriedJobSchema = z.strictObject({
+  type: z.literal("check-tried"),
+  source: z.string().max(COMPONENT_SOURCE_MAX),
+  fields: componentDescriptorSchema.shape.fields,
+  defaults: componentDescriptorSchema.shape.defaults,
+  draws: z
+    .array(
+      z.strictObject({
+        html: z.string(),
+        props: z.record(z.string(), z.unknown()),
+        when: componentProblemSchema.shape.when,
+      }),
+    )
+    .max(COMPONENT_DRAWS_MAX),
+});
+
+/** Reads what a component drew for its check. */
+export type CheckTriedJob = z.infer<typeof checkTriedJobSchema>;
+
+/** What it found: a problem's words are the component's own, never logged. */
+const checkTriedOutcomeSchema = z.strictObject({
+  type: z.literal("tried-checked"),
+  problems: z.array(componentProblemSchema).max(COMPONENT_PROBLEMS_MAX),
 });
 
 /** Publishes a site to a destination. */
@@ -498,6 +529,7 @@ export const WORKER_JOBS = {
   preview: { job: previewJobSchema, outcome: previewOutcomeSchema },
   publish: { job: publishJobSchema, outcome: publishOutcomeSchema },
   "check-drawings": { job: checkDrawingsJobSchema, outcome: checkDrawingsOutcomeSchema },
+  "check-tried": { job: checkTriedJobSchema, outcome: checkTriedOutcomeSchema },
   "compile-css": { job: compileCssJobSchema, outcome: compileCssOutcomeSchema },
   "class-catalogue": { job: classCatalogueJobSchema, outcome: classCatalogueOutcomeSchema },
   "class-css": { job: classCssJobSchema, outcome: classCssOutcomeSchema },
@@ -529,6 +561,7 @@ export const workerJobSchema = z.discriminatedUnion("type", [
   WORKER_JOBS.preview.job,
   WORKER_JOBS.publish.job,
   WORKER_JOBS["check-drawings"].job,
+  WORKER_JOBS["check-tried"].job,
   WORKER_JOBS["compile-css"].job,
   WORKER_JOBS["class-catalogue"].job,
   WORKER_JOBS["class-css"].job,
