@@ -272,5 +272,6 @@ export const CALLS: CallTable = {
   },
   components: {
     draw: "not covered yet",
+    check: { notUsed: "Adding a component calls it once that's built (6.28, #2166)" },
   },
 };
