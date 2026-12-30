@@ -96,14 +96,11 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     });
     expect(screen.getByText("This replaces “Price card”, which is on 3 pages.")).toBeDefined();
     // In the part that scrolls: with the longest names it's as long as the rest of the dialog.
-    const goes = within(screen.getByRole("region")).getByText(
-      /some of what's in “One”, “Two”, “Three” and 4 more/,
-    );
+    const list = within(screen.getByRole("region"));
+    expect(list.getByText(/some of what's in “One”, “Two”, “Three” and 4 more/)).toBeDefined();
+    // Not for whoever made the file, whom the list is sent to.
     await press("Copy the List");
-    expect(copyText.mock.lastCall?.[0].split("\n\n")).toEqual([
-      goes.textContent,
-      expect.stringContaining("This has a form"),
-    ]);
+    expect(copyText.mock.lastCall?.[0]).toMatch(/^This has a form/);
     expect(screen.getByText("Check these before you replace it")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Keep the Code and Add" })).toBeNull();
     await press("Keep the Code and Replace");
@@ -117,6 +114,23 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     show({ ...passed, replaces: { ...replaces, pages: 0 } });
     expect(screen.getByText("isn't on any page yet", { exact: false })).toBeDefined();
     expect(screen.queryByText(/has no place for/)).toBeNull();
+  });
+
+  it("shows the list from its top when it asks again with something else going", () => {
+    const warnings = [componentProblem("dead-button")];
+    const asked = (losing: string[]) => ({
+      ...passed,
+      warnings,
+      replaces: { ...replaces, losing },
+    });
+    const { controller } = show(asked(["One"]));
+    const region = () => screen.getByRole("region");
+    region().scrollTop = 40;
+    act(() => controller.state.setState({ ...asked(["One"]), busy: true }, true));
+    expect(region().scrollTop).toBe(40);
+    act(() => controller.state.setState(asked(["Two"]), true));
+    expect(region().scrollTop).toBe(0);
+    expect(within(region()).getByText(/what's in “Two”/)).toBeDefined();
   });
 
   it("closes from Cancel, Escape and its X alike", async () => {

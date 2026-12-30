@@ -154,7 +154,17 @@ export const Replaces: Story = {
   },
 };
 
-/** The same with everything at its longest: the names, what goes and what to look at, which scrolls. */
+/** One that takes something with it, and nothing else to look at. */
+export const ReplacesAndLoses: Story = {
+  args: {
+    state: {
+      ...passed,
+      replaces: { id: card.id, name: "Price card", pages: 3, losing: ["Small print", "Prices"] },
+    },
+  },
+};
+
+/** The same as _Replaces_ with everything at its longest: the names, what goes and what to look at, which scrolls. */
 export const ReplacesTheMost: Story = {
   args: {
     state: {

@@ -1417,7 +1417,12 @@ export const CASES: readonly FitCase[] = [
         },
       },
     ],
-    after: async () => trustAgain?.(),
+    // Once: the next round in this worker, which may drive no changes, has another app.
+    after: async () => {
+      const again = trustAgain;
+      trustAgain = undefined;
+      await again?.();
+    },
   },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
   // wrapping up over the canvas toolbar (#1577). Near the end, as it adds to the Home page: a

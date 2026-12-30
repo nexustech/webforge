@@ -199,7 +199,8 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
               </div>
               {/* With what goes, whose names can be as long as the rest of the dialog, first in the list. */}
               {others.length === 0 && losing === undefined ? null : (
-                <Problems problems={others} losing={losing} label={label} />
+                // From its top again when what goes has changed since it was read.
+                <Problems key={losing} problems={others} losing={losing} label={label} />
               )}
             </>
           )}
@@ -244,10 +245,11 @@ export function ComponentImportDialog({
   const busy = state.step === "passed" && state.busy;
 
   const copy = () => {
-    // Whoever made the file can give what goes a place too.
-    const losing = losingText(state);
-    const list = [...(losing === undefined ? [] : [losing]), ...problems.map(problemText)];
-    void copyText(list.join("\n\n")).then(() => setCopied(problems), copyFailed);
+    // For whoever made the file, so not what goes, which is about this site.
+    void copyText(problems.map(problemText).join("\n\n")).then(
+      () => setCopied(problems),
+      copyFailed,
+    );
   };
   const primary = (() => {
     switch (state.step) {
