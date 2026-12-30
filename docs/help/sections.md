@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Sections
@@ -76,10 +76,12 @@ What you offer, or the reasons to choose you. Each **Feature** has an icon, a ti
 
 A set of images, each with an optional caption.
 
-- **Layouts:** _Grid_, _Natural shapes_ (each image keeps its own shape) or _First image large_.
+- **Layouts:** _Grid_, _Natural shapes_ (each image keeps its own shape), _First image large_ or _Row_.
+- **Row** puts the images in one line that visitors scroll sideways, with part of the next image showing at the edge. Previous and next buttons move it one image at a time; on a phone, visitors swipe. When all the images fit, there are no buttons and nothing scrolls. While you edit, scroll the row itself to reach its other images; the buttons show in [Preview](preview.md) and on your website.
+- **Text under the title:** turn it on in the **Style** tab to add a line or two. Click the text on the page to change it.
 - In the **Style** tab:
   - **Images across:** two to six on a wide page. A phone shows two, so no image is too small to tap, and a tablet at most three. _First image large_ at four across keeps four on a tablet, as it always has.
-  - **Shape:** for _Grid_ and _First image large_, every image cut to one shape: _Square_, _Landscape (4:3)_, _Wide (16:9)_ or _Portrait (3:4)_, each around its focal point (see [Media](media.md)).
+  - **Shape:** for _Grid_, _First image large_ and _Row_, every image cut to one shape: _Square_, _Landscape (4:3)_, _Wide (16:9)_ or _Portrait (3:4)_, each around its focal point (see [Media](media.md)).
   - **Space between images:** _None_, _Small_ or _Medium_.
 - **A link on an image:** select the image and set its **Image link**, as an [Image's](elements.md#image): a page, an email address, a phone number, a web address or a file. Clicking it goes there, and its alt text names the link, else its caption.
 - On your site, clicking an image without a link opens it larger, with previous and next buttons; visitors can also use the arrow keys or swipe. Images with a link aren't part of it, so previous and next go past them.

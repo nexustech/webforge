@@ -35,6 +35,9 @@ import { puckPrivateApi } from "./puck-dom.js";
 //      it in text-editor.test.ts (#2853).
 //  16. The format toolbar goes with its editor, unless another has the focus: stored-text.test.tsx;
 //      what's typed just before, in apps/desktop's held-text-list.test.tsx (#3077).
+//  17. In the canvas's frame, an element's outline is over the part of it that shows, and moves
+//      with the page's own scroll alone: below; in a Gallery's Row in e2e/app/gallery-row.spec.ts,
+//      a hovered one following the row too (#1667).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;
@@ -391,6 +394,93 @@ describe("our Puck patch (ADR 0007, A9)", () => {
       started.mockRestore();
       cleared.mockRestore();
     }
+  });
+
+  it("17. outlines what shows of an element, by the page's scroll alone (#1667)", async () => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    const root = createRoot(element);
+    let api: ReturnType<ReturnType<typeof useGetPuck>> | undefined;
+    function Probe({ children }: { readonly children: ReactNode }) {
+      api = useGetPuck()();
+      return <>{children}</>;
+    }
+    let shown: DOMRect | null = new DOMRect(30, 40, 200, 100);
+    const config = {
+      components: {
+        // In a box of its own that scrolls, 70 px along.
+        Heading: {
+          inline: true,
+          render: ({ puck }: { readonly puck: { readonly dragRef: null } }) => (
+            <div
+              ref={(box) => {
+                if (box !== null) box.scrollLeft = 70;
+              }}
+            >
+              <h2 ref={puck.dragRef}>Fresh bread</h2>
+            </div>
+          ),
+        },
+      },
+    } as unknown as Config;
+    const iframe = { enabled: true, waitForStyles: false, webforgeShownBox: () => shown };
+    await act(async () => {
+      root.render(
+        <Puck
+          config={config}
+          data={{ root: { props: {} }, content: [{ type: "Heading", props: { id: "h0" } }] }}
+          overrides={{ puck: Probe }}
+          iframe={iframe}
+        />,
+      );
+    });
+    await settle(CANVAS_TIMER_MS);
+    const frame = element.querySelector("iframe")?.contentDocument;
+    if (frame === null || frame === undefined) throw new Error("no frame");
+    frame.documentElement.scrollTop = 500;
+    const select = async (index: number | null) => {
+      await act(async () => {
+        const itemSelector = index === null ? null : { index, zone: "root:default-zone" };
+        api?.dispatch({ type: "setUi", ui: { itemSelector } });
+      });
+      await settle(200);
+    };
+    const style = () => frame.querySelector<HTMLElement>("[data-puck-overlay]")?.style;
+
+    await select(0);
+    expect(style()).toMatchObject({ left: "30px", top: "540px", width: "200px", height: "100px" });
+
+    // The selected one is measured again and again, as it may move by itself. A hovered one's outline
+    // follows a scroll alone, or the canvas would never rest while the pointer is on it.
+    const heading = frame.querySelector("h2");
+    if (heading === null) throw new Error("no heading");
+    const measured = vi.spyOn(heading, "getBoundingClientRect");
+    await settle(400);
+    expect(measured).toHaveBeenCalled();
+    await select(null);
+    await act(async () => {
+      heading.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    await settle(200);
+    expect(style()).toMatchObject({ left: "30px" });
+    measured.mockClear();
+    await settle(400);
+    expect(measured).not.toHaveBeenCalled();
+    shown = new DOMRect(10, 40, 200, 100);
+    heading.parentElement?.dispatchEvent(new Event("scroll"));
+    await settle(200);
+    expect(style()).toMatchObject({ left: "10px" });
+    await act(async () => {
+      heading.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    });
+
+    // None of it shows: no outline, which would widen the page where it was.
+    shown = null;
+    await select(null);
+    await select(0);
+    expect(style()?.display).toBe("none");
+    await act(async () => root.unmount());
+    element.remove();
   });
 
   it("15. gives its rich-text schema by itself, on the Tiptap the engine has (#2853)", () => {

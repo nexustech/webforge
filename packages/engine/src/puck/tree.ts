@@ -18,6 +18,14 @@ export function zoneContent(page: PageDoc, zone: string = ROOT_ZONE): readonly N
   return nodesIn(parent?.props[zone.slice(separator + 1)]);
 }
 
+/** Where element `id` is in `page`: its parent's id, its slot and its place there. */
+export function placeOf(page: PageDoc, id: string): string | undefined {
+  for (const { node, parent, slot, index } of eachNode(page.content)) {
+    if (node.props.id === id) return `${parent?.props.id ?? ""}:${slot ?? ""}:${index}`;
+  }
+  return undefined;
+}
+
 /** The node at `index` of `zone`. */
 export function nodeAt(
   page: PageDoc,

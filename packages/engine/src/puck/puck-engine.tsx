@@ -79,7 +79,9 @@ import { createRenderContextStore } from "./render-context-store.js";
 import { createRichTextTools } from "./rich-text-tools.js";
 import type { CanvasDocs } from "./route-edit.js";
 import { performOnCanvas } from "./selected-actions.js";
+import { shownBox } from "./shown-box.js";
 import { focusedRichTextId, richTextArrived } from "./stale-rich-text.js";
+import { placeOf } from "./tree.js";
 import { typingPauses } from "./typing-pauses.js";
 
 /** Options of {@link createPuckEngine}. */
@@ -329,12 +331,28 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     changeContext({ parts: withParts(parts, { footerColumns }) });
   });
 
+  /** The page as it was when {@link followMoved} last looked. */
+  let placedIn = page.composed();
+  /**
+   * Shows the selected element inside its Gallery's Row, or whatever box scrolls around it, once a
+   * change has put it somewhere else (#1667): moved, duplicated, undone or redone. An edit that
+   * leaves it where it was, typing among them, scrolls nothing.
+   */
+  const followMoved = oncePerTurn(() => {
+    const before = placedIn;
+    placedIn = page.composed();
+    const id = selection.current();
+    if (id === null || placeOf(before, id) === placeOf(placedIn, id)) return;
+    scroll.revealMoved(id);
+  });
+
   /** Finds again all that the page decides, once it or the list of components has changed. */
   const followPage = () => {
     followPageHeading();
     followJoinedHeader();
     followPageFoot();
     followFooterColumns();
+    followMoved();
   };
 
   /** The canvas's width, zoom and size (see `canvas-view.ts`). */
@@ -372,7 +390,12 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
 
   const dictionary = puckDictionary();
   // Kept, not rebuilt per render: Puck resets the canvas width whenever these change.
-  const iframe = { enabled: options.iframe ?? true, syncHostStyles: false };
+  // Our patch to it reads `webforgeShownBox`: the box Puck draws an element's outline over (#1667).
+  const iframe = {
+    enabled: options.iframe ?? true,
+    syncHostStyles: false,
+    webforgeShownBox: shownBox,
+  };
   const viewportOptions = puckViewports();
 
   /** The format toolbar and text keys of rich text on the canvas (see `rich-text-tools.ts`). */
@@ -587,7 +610,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     setUncompiledCss: (css) => frame.setUncompiledCss(css),
 
     perform: (action) =>
-      getPuck !== null && !sync.inAction() && performOnCanvas(getPuck(), canvasDocument(), action),
+      getPuck !== null && !sync.inAction() && performOnCanvas(getPuck, canvasDocument(), action),
 
     onAddRequest: addRequests.add,
 

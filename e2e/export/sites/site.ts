@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { NodeDoc, SiteSnapshot } from "@webforge/model";
+import { testNode } from "@webforge/model/testing";
 import type { TemplateFolder } from "@webforge/templates/node";
 import { sampleSite } from "@webforge/test-utils";
 import { EXPORTED_SITE_DIR } from "../exported-site.js";
@@ -29,6 +30,13 @@ export type FixtureSite = SiteFolder & {
 /** The folder of the fixture site named `name` (`blog`, `hero-height`), under the root. */
 export function siteDir(name: string): string {
   return join(EXPORTED_SITE_DIR, name);
+}
+
+/** Makes a page's elements, each with an id of its own: `prefix` and a number. */
+export function nodesOf(prefix: string) {
+  let ids = 0;
+  return (type: string, props: Readonly<Record<string, unknown>>): NodeDoc =>
+    testNode(type, `${prefix}-${++ids}`, props);
 }
 
 /**

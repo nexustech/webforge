@@ -3,7 +3,7 @@
   "category": "services",
   "example": false,
   "site": {
-    "formatVersion": 30,
+    "formatVersion": 31,
     "settings": {
       "general": {
         "name": "Hobbernook",
@@ -484,6 +484,9 @@
               "type": "Steps",
               "props": {
                 "id": "how",
+                "advanced": {
+                  "anchorId": "how-it-works"
+                },
                 "variant": "steps",
                 "colors": "inverse",
                 "title": "How it works",
@@ -513,10 +516,7 @@
                       "text": "<p>Everyone sees it’s done, so it only gets done once.</p>"
                     }
                   }
-                ],
-                "advanced": {
-                  "anchorId": "how-it-works"
-                }
+                ]
               }
             },
             {
@@ -532,33 +532,33 @@
                     "type": "Stat",
                     "props": {
                       "id": "stat-0",
-                      "number": "1",
-                      "label": "list for the whole home",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "1",
+                      "label": "list for the whole home"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-1",
-                      "number": "3",
-                      "label": "steps, from to-do to done",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "3",
+                      "label": "steps, from to-do to done"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-2",
-                      "number": "7",
-                      "label": "days on one screen",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "7",
+                      "label": "days on one screen"
                     }
                   }
                 ]
@@ -576,42 +576,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "I tried an early version with my sister. It’s nice not to keep the whole list in my head.",
-                      "name": "Jo",
-                      "role": "Tried it early, in a shared flat",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "I tried an early version with my sister. It’s nice not to keep the whole list in my head.",
+                      "name": "Jo",
+                      "role": "Tried it early, in a shared flat"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "I’ve had the early version on the kitchen tablet. Even the children tick things off, and they do enjoy ticking.",
-                      "name": "Dev",
-                      "role": "Tried it early, with a family",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "I’ve had the early version on the kitchen tablet. Even the children tick things off, and they do enjoy ticking.",
+                      "name": "Dev",
+                      "role": "Tried it early, with a family"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "We tested it before it was finished. A few corners were rough, but the list was already better than the fridge door.",
-                      "name": "Carys",
-                      "role": "Tried it early, with housemates",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "We tested it before it was finished. A few corners were rough, but the list was already better than the fridge door.",
+                      "name": "Carys",
+                      "role": "Tried it early, with housemates"
                     }
                   }
                 ]
@@ -675,6 +675,12 @@
               "type": "Newsletter",
               "props": {
                 "id": "newsletter",
+                "examples": {
+                  "text": true
+                },
+                "advanced": {
+                  "anchorId": "waiting-list"
+                },
                 "variant": "split",
                 "colors": "inverse",
                 "title": "Be the first to know",
@@ -683,13 +689,7 @@
                 "buttonLabel": "Join the waiting list",
                 "action": "",
                 "emailName": "email",
-                "consent": "",
-                "examples": {
-                  "text": true
-                },
-                "advanced": {
-                  "anchorId": "waiting-list"
-                }
+                "consent": ""
               }
             }
           ]
@@ -726,6 +726,9 @@
                     "type": "PricingPlan",
                     "props": {
                       "id": "plan-0",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "For two",
                       "price": "£3",
                       "period": "a month",
@@ -739,9 +742,6 @@
                         "pageId": "launch-home",
                         "anchor": "waiting-list",
                         "newTab": false
-                      },
-                      "examples": {
-                        "price": true
                       }
                     }
                   },
@@ -749,6 +749,9 @@
                     "type": "PricingPlan",
                     "props": {
                       "id": "plan-1",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Family",
                       "price": "£5",
                       "period": "a month",
@@ -762,9 +765,6 @@
                         "pageId": "launch-home",
                         "anchor": "waiting-list",
                         "newTab": false
-                      },
-                      "examples": {
-                        "price": true
                       }
                     }
                   },
@@ -772,6 +772,9 @@
                     "type": "PricingPlan",
                     "props": {
                       "id": "plan-2",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Shared house",
                       "price": "£8",
                       "period": "a month",
@@ -785,9 +788,6 @@
                         "pageId": "launch-home",
                         "anchor": "waiting-list",
                         "newTab": false
-                      },
-                      "examples": {
-                        "price": true
                       }
                     }
                   }
@@ -877,16 +877,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-0",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Robin",
                       "role": "Design",
                       "text": "<p>Draws the screens, then takes out half of what’s on them.</p>",
                       "photo": {
                         "mediaId": "launch-robin"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   },
@@ -894,16 +894,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-1",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Imani",
                       "role": "Code",
                       "text": "<p>Builds it, then tries it out on a very untidy kitchen.</p>",
                       "photo": {
                         "mediaId": "launch-imani"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   }
@@ -949,10 +949,10 @@
         "slug": "privacy",
         "title": "Privacy",
         "settings": {
+          "description": "How this site uses the details you give it, and your rights.",
           "hideHeader": false,
           "hideFooter": false,
           "hideFromNavigation": false,
-          "description": "How this site uses the details you give it, and your rights.",
           "privacy": true
         },
         "doc": {

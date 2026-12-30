@@ -18,7 +18,7 @@ import { CHROME_COLOURS } from "./chrome-colours.js";
 /** Marks the element outlined from outside the canvas (`CanvasEngine.outline`). */
 export const OUTLINED_ATTRIBUTE = "data-wf-outlined";
 
-import { followPlacement } from "./bar-placement.js";
+import { followPlacement, keepChipInPage } from "./bar-placement.js";
 import { CANVAS_HINT_CSS } from "./canvas-hint.js";
 import { canvasZoom } from "./canvas-zoom.js";
 import type { PuckApi } from "./engine-support.js";
@@ -40,6 +40,7 @@ import {
   HOVERED_OUTLINE,
   NOT_READY_CLASS,
   NOTE_ATTRIBUTE,
+  OUT_OF_VIEW_ATTRIBUTE,
   OVERLAY,
   OVERLAY_PORTAL,
   RICH_TEXT_MENU,
@@ -318,6 +319,21 @@ ${ACTIONS} {
   margin-top: calc(7px / var(--wf-zoom, 1));
 }
 /*
+ * Nor has Puck's box for a bar or a name chip a width: past the page's right edge, it gave the page
+ * a sideways scroll (#1667). The bar keeps its own, set as it's placed, where the box, a flex one,
+ * would squeeze it. Until it's placed it reaches back from the box, not on past the page's edge: the
+ * scroll bars that would bring, though never seen, leave the page narrower for a moment, and a
+ * Gallery's Row scrolled to its end loses its place.
+ */
+${ACTIONS} {
+  justify-content: flex-end;
+  width: 0 !important;
+  padding-right: 0 !important;
+}
+${ACTIONS} > * {
+  flex-shrink: 0;
+}
+/*
  * The selected element's bar is moved off its text (#1177): Puck's box for it stays where it was,
  * so only the bar itself takes clicks, not that empty box over the page.
  */
@@ -326,6 +342,11 @@ ${SELECTED_COMPONENT} ${ACTIONS} {
 }
 ${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR} {
   pointer-events: auto;
+}
+/* Its element is out of view: its buttons would act on what no one sees (\`followPlacement\`). */
+${SELECTED_COMPONENT} ${ACTIONS} [${OUT_OF_VIEW_ATTRIBUTE}] ${ACTION_BAR} {
+  opacity: 0;
+  pointer-events: none;
 }
 /*
  * A bar wider than the page wraps onto more rows (#1849): \`followPlacement\` keeps it no wider than
@@ -786,12 +807,11 @@ export function QuickActionBar({
     if (next !== size) setSize(next);
   });
   // The selected element's bar keeps off its text (#1177), following the canvas's layout itself, so
-  // only a new selection starts it again. A hovered element's chip stays where Puck puts it.
+  // only a new selection starts it again. A hovered element's chip only keeps inside the page.
   useLayoutEffect(() => {
     const bar = kept.current;
     const overlay = bar?.closest(OVERLAY);
     if (
-      !selected ||
       id === null ||
       bar === null ||
       bar === undefined ||
@@ -800,6 +820,7 @@ export function QuickActionBar({
     ) {
       return undefined;
     }
+    if (!selected) return keepChipInPage(bar, overlay);
     return followPlacement(bar, overlay, bar.ownerDocument.querySelector(componentSelector(id)));
   }, [selected, id]);
   const locked = id !== null && isLocked?.(id) === true;

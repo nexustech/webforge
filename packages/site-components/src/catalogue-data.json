@@ -5084,10 +5084,21 @@
           "label": "Title",
           "inline": true
         },
+        "showText": {
+          "kind": "toggle",
+          "label": "Text under the title",
+          "help": "A line or two under the title. Click it on the page to change its words."
+        },
+        "text": {
+          "kind": "richtext",
+          "label": "Text",
+          "inline": true,
+          "help": "Drawn only while Text under the title is on: to show a text, set both."
+        },
         "across": {
           "kind": "select",
           "label": "Images across",
-          "help": "On a wide page. A phone shows two, and a tablet at most three, but four for First image large at four across.",
+          "help": "On a wide page. A phone shows two, and a tablet at most three, but four for First image large at four across. In Row, visitors scroll sideways to the rest.",
           "options": [
             {
               "label": "2",
@@ -5343,6 +5354,10 @@
             {
               "label": "First image large",
               "value": "featured"
+            },
+            {
+              "label": "Row",
+              "value": "row"
             }
           ]
         }
@@ -5353,6 +5368,8 @@
         "overlay": "60",
         "overlayColor": "base",
         "title": "Our work",
+        "showText": false,
+        "text": "<p>A look at what we do.</p>",
         "contentWidth": "wide",
         "across": "4",
         "shape": "square",
@@ -5369,7 +5386,8 @@
           "field": "backgroundImage"
         }
       ],
-      "titleField": "title"
+      "titleField": "title",
+      "subtitleField": "text"
     },
     "GalleryImage": {
       "label": "Image",

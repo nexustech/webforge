@@ -7,6 +7,7 @@ import {
   type PageDoc,
   PICTURE_PLACE_CLASS,
   PICTURE_ROW_CLASS,
+  PICTURE_STRIP_CLASS,
   TURNED_CARD_CLASS,
   UNPUBLISHED_BADGE_CLASS,
 } from "@webforge/model";
@@ -56,6 +57,7 @@ import {
   RICH_TEXT_MENU,
   ROOT_DROP_ZONE,
   SELECTED_COMPONENT,
+  STACKED_SLIDE,
   TABLE_ROW_WRAPPER,
   UNPUBLISHED_WRAPPER_ATTRIBUTE,
 } from "./puck-dom.js";
@@ -660,6 +662,27 @@ describe("a slot drawn as a list (#1134)", () => {
     engine.destroy();
     await settle();
     element.remove();
+  });
+});
+
+describe("slides on the canvas (#1597, #1667)", () => {
+  it("are apart where they're one under another, not in a Gallery's row of pictures", () => {
+    const strip = document.createElement("div");
+    const slides = `<p ${COMPONENT_ATTRIBUTE}="a"></p><p ${COMPONENT_ATTRIBUTE}="b"></p>`;
+    const zone = COMPONENT_DROP_ZONE.slice(1, -1);
+    strip.innerHTML = [
+      `<div data-wf-carousel-track><div ${zone}="stacked">${slides}</div></div>`,
+      `<div data-wf-carousel-track><div ${zone}="row" class="${PICTURE_STRIP_CLASS}">${slides}</div></div>`,
+    ].join("");
+
+    const apart = [...strip.querySelectorAll(STACKED_SLIDE)];
+
+    expect(
+      apart.map((slide) => [
+        slide.parentElement?.getAttribute(zone),
+        slide.getAttribute(COMPONENT_ATTRIBUTE),
+      ]),
+    ).toEqual([["stacked", "b"]]);
   });
 });
 

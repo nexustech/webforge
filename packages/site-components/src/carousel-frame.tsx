@@ -37,8 +37,8 @@ const FADING_CLASSES =
   "data-fading:grid data-fading:touch-pan-y data-fading:touch-pinch-zoom data-fading:grid-cols-[minmax(0,1fr)] data-fading:overflow-hidden data-fading:*:col-start-1 data-fading:*:row-start-1 data-fading:*:inert:opacity-0 data-fading:*:data-waiting:-translate-x-[9999px] motion-safe:group-data-[current]/carousel:*:transition-opacity motion-safe:group-data-[current]/carousel:*:duration-500";
 
 /**
- * What a slide as wide as the strip needs, on the strip's own child. That child must be a `<div>`:
- * the script gives it `role="group"`, which a `<figure>` with a caption may not take (#1156).
+ * What a slide as wide as the strip needs, on the strip's own child: a `<div>`, which the script gives
+ * `role="group"`, or a `<figure>`, whose own role it keeps (#1156).
  */
 export const CAROUSEL_SLIDE_CLASSES = "flex shrink-0 basis-full snap-start";
 
@@ -121,6 +121,7 @@ export function carouselFrame({
   change = "slide",
   controls,
   stacked = false,
+  strip,
   children,
 }: {
   /** What screen readers call it. Never empty: a nameless region is no landmark (axe). */
@@ -146,6 +147,8 @@ export function carouselFrame({
     | undefined;
   /** For a canvas that draws it whole: each slide under the last, as no one can move the strip there. */
   readonly stacked?: boolean;
+  /** The strip's classes in place of its own space between slides and its round corners. */
+  readonly strip?: string;
   readonly children: ReactNode;
 }) {
   const pause =
@@ -183,16 +186,17 @@ export function carouselFrame({
     </>
   );
   const hasRow = pause !== null || previous !== null || next !== null || dots === "above";
-  const strip = stacked
+  const [space, corners] = strip === undefined ? ["gap-4", " rounded-box"] : [strip, ""];
+  const stripClasses = stacked
     ? // Not a column of flex: a slide's own width (`basis-80`) would be its height there.
-      "relative grid grid-cols-[minmax(0,1fr)] gap-4 rounded-box"
-    : "relative flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth rounded-box motion-reduce:scroll-auto";
+      `relative grid grid-cols-[minmax(0,1fr)] ${space}${corners}`
+    : `relative flex snap-x snap-mandatory ${space} overflow-x-auto scroll-smooth${corners} motion-reduce:scroll-auto`;
   // Focusable, so the keyboard can scroll it without the script too. Positioned, so it clips the
   // names hidden in its slides: they'd widen the page (#2973).
   const track = (
     // biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls.
     <div
-      className={`${RING_CLASS} ${strip}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
+      className={`${RING_CLASS} ${stripClasses}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
       data-wf-carousel-track=""
       role="group"
       aria-label={siteText("siteText.slides")}

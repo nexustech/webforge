@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  type Box,
   followPlacement,
+  keepChipInPage,
   onFrameScrolled,
   placeBar,
   textLines,
 } from "./bar-placement.js";
+import { OUT_OF_VIEW_ATTRIBUTE } from "./puck-dom.js";
+import type { Box } from "./shown-box.js";
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({
   left,
@@ -231,10 +233,10 @@ describe("followPlacement (#1177)", () => {
       return new DOMRect(placed.element.left + x, placed.element.top + top + y, 200, 30);
     });
     bar.getBoundingClientRect = measured;
-    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(
-      () => text as unknown as DOMRectList,
-    );
-    return { overlay, bar, box, wrapper, placed, measured };
+    const texts = vi
+      .spyOn(Range.prototype, "getClientRects")
+      .mockImplementation(() => text as unknown as DOMRectList);
+    return { overlay, bar, box, wrapper, placed, measured, texts };
   }
   const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -259,6 +261,21 @@ describe("followPlacement (#1177)", () => {
 
     stop();
     expect(bar.style.transform).toBe("");
+  });
+
+  it("reads the texts again once a box inside the page scrolls them (#1667)", async () => {
+    // As tall as the view, so the bar goes over it, where its text leaves room.
+    const { overlay, bar, wrapper, texts } = canvas(new DOMRect(0, 0, 800, 600));
+    const stop = followPlacement(bar, overlay, wrapper);
+    await settled();
+    const reads = texts.mock.calls.length;
+    window.dispatchEvent(new Event("scroll"));
+    await settled();
+    expect(texts).toHaveBeenCalledTimes(reads);
+    wrapper.dispatchEvent(new Event("scroll"));
+    await settled();
+    expect(texts.mock.calls.length).toBeGreaterThan(reads);
+    stop();
   });
 
   it("keeps the bar no wider than the page at the zoom shown, from those alone (#1849)", async () => {
@@ -501,16 +518,55 @@ describe("followPlacement (#1177)", () => {
     expect(bar.style.transform).toBe("");
   });
 
-  it("leaves the bar of an element out of view where Puck puts it, taking its move away", async () => {
+  it("hides the bar of an element out of view, where Puck puts it, until it's back (#1667)", async () => {
     const { overlay, bar, wrapper, placed } = canvas(new DOMRect(0, 0, 800, 60));
-    followPlacement(bar, overlay, wrapper);
+    const stop = followPlacement(bar, overlay, wrapper);
     await settled();
     expect(bar.style.transform).not.toBe("");
+    expect(bar.hasAttribute(OUT_OF_VIEW_ATTRIBUTE)).toBe(false);
 
     // Scrolled down to the Footer: the Header is above the view.
     placed.element = new DOMRect(0, -2000, 800, 60);
     window.dispatchEvent(new Event("scroll"));
     await settled();
+    expect(bar.style.transform).toBe("");
+    expect(bar.hasAttribute(OUT_OF_VIEW_ATTRIBUTE)).toBe(true);
+
+    // Just past the right edge: its bar, reaching back from it, would be over what's in view.
+    placed.element = new DOMRect(810, 100, 200, 60);
+    window.dispatchEvent(new Event("scroll"));
+    await settled();
+    expect(bar.hasAttribute(OUT_OF_VIEW_ATTRIBUTE)).toBe(true);
+
+    placed.element = new DOMRect(700, 100, 200, 60);
+    window.dispatchEvent(new Event("scroll"));
+    await settled();
+    expect(bar.hasAttribute(OUT_OF_VIEW_ATTRIBUTE)).toBe(false);
+    placed.element = new DOMRect(810, 100, 200, 60);
+    window.dispatchEvent(new Event("scroll"));
+    await settled();
+    stop();
+    expect(bar.hasAttribute(OUT_OF_VIEW_ATTRIBUTE)).toBe(false);
+  });
+
+  it("keeps a hovered element's chip at its left, inside the page's right edge (#1667)", async () => {
+    // Drawn at half size on screen, so its own pixels are half the page's.
+    const { overlay, bar, placed } = canvas(new DOMRect(300, 100, 200, 60));
+    const width = 100;
+    bar.getBoundingClientRect = () =>
+      // Reaching back from its element's left edge until it's placed.
+      new DOMRect(placed.element.left - width + movedBy(bar).x / 2, 80, width, 15);
+    const stop = keepChipInPage(bar, overlay);
+    // At once, so it's never seen elsewhere.
+    expect(bar.getBoundingClientRect().left).toBe(300);
+
+    // The part of a picture at the row's edge, narrower than its name.
+    placed.element = new DOMRect(760, 100, 40, 60);
+    overlay.setAttribute("style", "left: 760px");
+    await settled();
+    expect(bar.getBoundingClientRect().right).toBe(800);
+
+    stop();
     expect(bar.style.transform).toBe("");
   });
 

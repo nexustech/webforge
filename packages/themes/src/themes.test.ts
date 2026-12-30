@@ -839,6 +839,27 @@ describe("themeCss (2.1)", () => {
     expect(canvas).toContain(`&:has(> :nth-child(5 of ${wrapper})) { columns: 3; }`);
   });
 
+  it("counts a row's pictures from three to seven, and only a visitor's on the canvas (#1667)", () => {
+    const strip = (css: string) =>
+      css.split("@utility wf-picture-strip {")[1]?.split("\n}")[0] ?? "";
+    const site = strip(themeCss(DEFAULT_THEME));
+    const canvas = strip(themeCss(DEFAULT_THEME, { shownCards: ["[data-shown]"] }));
+
+    // Two to six go across, so three to seven are the first too many.
+    expect([...site.matchAll(/--wf-count: (\d);/g)].map(([, count]) => count)).toEqual([
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+    ]);
+    // Firefox ESR 115 has no `:has()`: with it, a site there would show no part of the next one.
+    expect(site).not.toContain(":has(");
+    expect(canvas).toContain("&:has(> :nth-child(3 of [data-shown])) { --wf-count: 3; }");
+    // In the theme's Spacing, which a size in rem wouldn't follow.
+    expect(site).toContain("var(--spacing) * var(--wf-gap)");
+  });
+
   it("gives a card in a Reversed section the page's own palette, whole and alone (#1592)", () => {
     /** What the block opened by `opener` declares. */
     const block = (css: string, opener: string) => {

@@ -1,5 +1,6 @@
 import { canvasZoom, frameZoom } from "./canvas-zoom.js";
 import { elementOf } from "./puck-dom.js";
+import { insideOf, scrollersAround, scrolls } from "./shown-box.js";
 
 /** The room kept above an element shown from outside the canvas, for its selection bar, on screen. */
 export const ROOM_ABOVE = 48;
@@ -50,14 +51,31 @@ function offsetIf(
 }
 
 /**
+ * Scrolls the boxes around `element` that scroll what's in them, a Gallery's Row among them, just
+ * far enough to show it (#1667): never the page. One that shows already doesn't move, nor one that
+ * fills the box from edge to edge, such as a row of a Table wider than its place. At once, however
+ * smoothly the box scrolls for a visitor: what scrolls the page next measures where it ended.
+ */
+export function revealInScrollers(element: Element, hidden = false): void {
+  for (const scroller of scrollersAround(element)) {
+    const box = element.getBoundingClientRect();
+    const view = insideOf(scroller);
+    const along = (start: number, end: number, from: number, to: number) =>
+      start <= from && end >= to ? 0 : offsetIf(hidden, start - from, end - from, to - from, 0, 0);
+    const left = along(box.left, box.right, view.left, view.right);
+    const top = along(box.top, box.bottom, view.top, view.bottom);
+    if (left !== 0 || top !== 0) scroller.scrollBy({ left, top, behavior: "instant" });
+  }
+}
+
+/**
  * Puck's canvas around `frame`: the nearest element that may scroll sideways, whether or not it
  * does now. Never one further out, which isn't the canvas.
  */
 export function canvasScroller(frame: Element): HTMLElement | null {
   const view = frame.ownerDocument.defaultView;
   for (let each = frame.parentElement; each !== null; each = each.parentElement) {
-    const overflow = view?.getComputedStyle(each).overflowX;
-    if (overflow === "auto" || overflow === "scroll") return each;
+    if (scrolls(view?.getComputedStyle(each).overflowX)) return each;
   }
   return null;
 }
@@ -156,6 +174,11 @@ export type CanvasScroll = {
    * and only if none of it shows, and then just enough.
    */
   reveal(id: string, zoom?: number): void;
+  /**
+   * Shows element `id` in the boxes scrolling around it ({@link revealInScrollers}), once the
+   * canvas has drawn the change that moved it there. The page stays where it is.
+   */
+  revealMoved(id: string): void;
   /** Forgets what was still to do: the canvas goes. */
   cancel(): void;
 };
@@ -178,6 +201,9 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
   } | null = null;
   /** Counts the reveals asked for, so a first look still to come knows when it's been replaced. */
   let asked = 0;
+
+  /** The window and timer of the look for an element moved ({@link CanvasScroll.revealMoved}). */
+  let moving: { readonly view: Window; readonly timer: number } | null = null;
 
   const clearWaiting = () => {
     if (waiting === null) return;
@@ -208,6 +234,7 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
       return;
     }
     shown = null;
+    revealInScrollers(element, onlyHidden);
     const box = element.getBoundingClientRect();
     // The rooms are on screen; the canvas's own pixels are smaller when it is zoomed in.
     const zoom = canvasZoom(doc.documentElement);
@@ -289,8 +316,22 @@ export function createCanvasScroll(document: () => Document | undefined): Canvas
         if (look === asked) whenZoomed(0);
       });
     },
+    revealMoved(id) {
+      const view = document()?.defaultView;
+      if (view === null || view === undefined) return;
+      moving?.view.clearTimeout(moving.timer);
+      const look = () => {
+        moving = null;
+        const doc = document();
+        const element = doc === undefined ? null : elementOf(doc, id);
+        if (element !== null && element !== undefined) revealInScrollers(element);
+      };
+      moving = { view, timer: view.setTimeout(look, RETRY_MS) };
+    },
     cancel() {
       stopWaiting();
+      moving?.view.clearTimeout(moving.timer);
+      moving = null;
       shown = null;
     },
   };

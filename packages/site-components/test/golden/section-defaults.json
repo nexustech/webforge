@@ -102,6 +102,8 @@
     "overlay": "60",
     "overlayColor": "base",
     "title": "Our work",
+    "showText": false,
+    "text": "<p>A look at what we do.</p>",
     "contentWidth": "wide",
     "across": "4",
     "shape": "square",
