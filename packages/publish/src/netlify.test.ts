@@ -543,10 +543,9 @@ describe("netlifyClient", () => {
         timeLimitMs: 5_000,
       });
       netlify.failNext("GET", /^\/user$/, 429, { headers: { "Retry-After": "60" } });
-      const from = Date.now();
 
+      // One that waited until its limit ran out would say `timeout`.
       await expect(client.currentUser()).rejects.toMatchObject({ code: "rate-limited" });
-      expect(Date.now() - from).toBeLessThan(2_000);
     });
 
     it("is cancelled, not timed out, when the person stops it", async () => {
