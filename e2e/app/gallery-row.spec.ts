@@ -24,11 +24,11 @@ import { expect, type SiteFile, test } from "./test.js";
 /** The pictures on the page: more than twice what goes across. */
 const PICTURES = 9;
 
-/** A Gallery in *Row* of `count` pictures, `p1` and on, those in `hidden` not published. */
-const gallery = (count: number, hidden: readonly string[] = []): NodeDoc =>
+/** A Gallery of `count` pictures, in *Row* or another layout, `p1` and on, those in `hidden` not published. */
+const gallery = (count: number, hidden: readonly string[] = [], variant = "row"): NodeDoc =>
   testNode("Gallery", "work", {
     title: "Our work",
-    variant: "row",
+    variant,
     across: "4",
     images: Array.from({ length: count }, (_, at) => {
       const id = `p${at + 1}`;
@@ -352,6 +352,31 @@ test.describe("four pictures shown of six", () => {
   });
 });
 
+test.describe("in Grid", () => {
+  test.use({ siteFile: siteOf(gallery(4, [], "grid")) });
+
+  for (const view of VIEWS) {
+    test(`the bar of the picture at the right edge doesn't widen the page, at ${view.name} (#1667)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: view.width, height: view.height });
+      const { canvas, layersRow, left, toolbar } = editor(page);
+      await expect(picture(canvas, "p4").locator("img")).toBeVisible();
+      await toolbar.getByRole("combobox", { name: "Zoom" }).selectOption(view.zoom);
+      await (await layersRow("Gallery")).click();
+      const rows = left.getByRole("treeitem", { name: /^Image/ });
+      if ((await rows.count()) === 0) await page.keyboard.press("ArrowRight");
+      await rows.nth(3).click();
+      await expect(canvas.locator(`${SELECTED_COMPONENT} ${ACTION_BAR}`)).toBeVisible();
+      const sideways = await canvas.locator("body").evaluate((body) => {
+        const root = body.ownerDocument.documentElement;
+        return root.scrollWidth - root.clientWidth;
+      });
+      expect(sideways).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
 /** One of the site's own, whose slides scroll smoothly in a box of its own. */
 const SLIDER = storedOwn(
   "slider0000000000",
@@ -414,7 +439,7 @@ test.describe("other boxes that scroll", () => {
     expect(await boxOf(outline, "the outline")).toEqual(before);
 
     // An element in a box that scrolls down, by a class of the site's own.
-    const box = canvas.locator(componentSelector("boxed"));
+    const box = canvas.locator(".h-64.overflow-y-auto");
     const line = canvas.locator(componentSelector("h3"));
     await (await layersRow("Section")).click();
     await again.keyboard.press("ControlOrMeta+ArrowDown");

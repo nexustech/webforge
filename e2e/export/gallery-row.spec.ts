@@ -146,6 +146,20 @@ test("opens its pictures larger, a link's own aside, wherever the row is", async
   await expect(status).toHaveText("2 to 5 of 6");
 });
 
+test("brings in the picture the keyboard goes to, whole, with its ring (#1667)", async ({
+  page,
+}) => {
+  const { slides, track } = await open(page, "index");
+  await page.keyboard.press("Tab");
+  // From the last whole one: Tab itself passes links by in WebKit on macOS.
+  await slides.nth(3).locator("a").focus();
+  expect((await shown(track))[4]).toBeLessThan(0.5);
+  await slides.nth(4).locator("a").focus();
+  await expect.poll(async () => (await shown(track))[4]).toBe(1);
+  await slides.nth(0).locator("a").focus();
+  await expect.poll(async () => (await shown(track))[0]).toBe(1);
+});
+
 test("passes axe, with buttons and without", async ({ page }) => {
   for (const name of ["index", "pair"]) {
     await open(page, name);

@@ -162,6 +162,11 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         const fail = (what: string) => failures.add(`${name}: ${what}`);
         const isOwn = control.matches(`:is(${own}) *`);
         const isWords = control.textContent.trim() !== "" && !control.querySelector("img, svg");
+        // In a strip that shows part of the next slide, the keyboard brings that slide in
+        // (gallery-row.spec.ts has it do so): done first, so that isn't read as the ring's move.
+        if (control.closest("[data-wf-carousel-track]") !== null) {
+          control.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
+        }
         const before = boxOf(holder);
         const long = document.documentElement.scrollHeight;
         control.focus({ preventScroll: true });
