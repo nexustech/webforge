@@ -44,17 +44,6 @@ export type FakeReply = {
   readonly suggestions?: readonly string[];
 };
 
-/** The calls {@link FakeAssistantOptions.fails} can name: those the person makes from a button. */
-type FakeFailure =
-  | "stop"
-  | "newConversation"
-  | "applyHeld"
-  | "discardHeld"
-  | "answer"
-  | "cancelSignIn"
-  | "setKey"
-  | "conversation";
-
 export type FakeAssistantOptions = {
   readonly status?: Partial<AssistantStatus>;
   readonly models?: readonly AssistantModel[];
@@ -64,12 +53,10 @@ export type FakeAssistantOptions = {
   readonly delayMs?: number;
   /** Each site's consent: `asked`, `allowed`. */
   readonly siteConsent?: { readonly asked: boolean; readonly allowed: boolean };
-  /** A site's answer can't be kept, as when main can't write it (#2749): each one throws. */
-  readonly siteConsentFails?: true;
   /** The settings can't be written, as when the disk is full (#2754): each change throws, after a moment. */
   readonly settingsFail?: true;
-  /** Calls main can't answer (#3085): each one throws. */
-  readonly fails?: readonly FakeFailure[];
+  /** Calls main can't answer (#2749, #3085): each one throws, at once. */
+  readonly fails?: readonly Exclude<keyof AssistantApi, "onEvent">[];
   /** A sign-in waits, as it does for the browser or a code, until it's finished or cancelled. */
   readonly signInWaits?: true;
   /** What each draft is answered with (#873); by default, a text for each one asked. */
@@ -220,11 +207,6 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     await pause();
     throw new Error("The settings couldn't be written.");
   };
-  /** Throws for a call the options say fails: at once, however slowly the replies are written. */
-  const mayFail = async (call: FakeFailure) => {
-    if (options.fails?.includes(call) !== true) return;
-    throw new Error(`Main couldn't answer ${call}.`);
-  };
   /** The sign-in that waits, and what it's told when it ends. */
   let signingIn: ((result: SignInResult) => void) | undefined;
   const endSignIn = (result: SignInResult) => {
@@ -373,7 +355,6 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       return { status: "signed-in" };
     },
     cancelSignIn: async () => {
-      await mayFail("cancelSignIn");
       endSignIn({ status: "cancelled" });
       return null;
     },
@@ -382,14 +363,12 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     gitHubSignedIn: async () => ({ status: "not-offered" }),
     gitHubSignOut: async () => ({ status: "not-offered" }),
     setKey: async () => {
-      await mayFail("setKey");
       return { status: "signed-in" };
     },
     models: async () => ({ status: "ok", models: [...(options.models ?? [FAKE_MODEL])] }),
     siteConsent: async (session) =>
       consent.get(session) ?? options.siteConsent ?? { asked: true, allowed: true },
     setSiteConsent: async (session, allowed) => {
-      if (options.siteConsentFails) throw new Error("The site's answer couldn't be written.");
       consent.set(session, { asked: true, allowed });
       return null;
     },
@@ -421,7 +400,6 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
     },
     cancelDraft: async () => null,
     stop: async (replyId) => {
-      await mayFail("stop");
       const live = replying.get(replyId);
       if (live === undefined) return null;
       live.stopped = true;
@@ -429,7 +407,6 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       return null;
     },
     answer: async (session, replyId, callId, answer) => {
-      await mayFail("answer");
       const live = replying.get(replyId);
       if (live?.session !== session || live.waiting?.callId !== callId) {
         return { status: "not-asked" };
@@ -438,23 +415,19 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       return { status: "answered" };
     },
     newConversation: async (session) => {
-      await mayFail("newConversation");
       // Empty, not gone: a conversation it started with doesn't come back.
       conversations.set(session, []);
       return null;
     },
     conversation: async (session) => {
-      await mayFail("conversation");
       return structuredClone(conversationOf(session));
     },
     // Its own replies apply at once (6.9e's staging is main's): it holds only what a conversation
     // it starts with holds.
     applyHeld: async (session, replyId) => {
-      await mayFail("applyHeld");
       return { status: settleHeld(session, replyId, "applied") ? "applied" : "nothing-held" };
     },
     discardHeld: async (session, replyId) => {
-      await mayFail("discardHeld");
       settleHeld(session, replyId, "discarded");
       return null;
     },
@@ -471,5 +444,11 @@ export function createFakeAssistant(options: FakeAssistantOptions = {}) {
       };
     },
   };
-  return { ...api, emit };
+  const failing = (options.fails ?? []).map((call) => [
+    call,
+    async () => {
+      throw new Error(`Main couldn't answer ${call}.`);
+    },
+  ]);
+  return { ...api, ...(Object.fromEntries(failing) as Partial<AssistantApi>), emit };
 }

@@ -8,19 +8,8 @@ import type { IpcEntry } from "../../../shared/ipc-api.js";
 // the control a person uses, and compares what they see with a good run of the same thing. It
 // knows nothing of any call: what one needs is in its entry (`call-table.test-helper.ts`).
 
-/** Statuses that mean a call did what it was asked, or that the person called it off. */
-const GOOD = new Set([
-  "ok",
-  "opened",
-  "saved",
-  "sending",
-  "answered",
-  "applied",
-  "canceled",
-  "cancelled",
-  "imported",
-  "signed-in",
-]);
+/** The person called it off: never a failure to say. */
+const CALLED_OFF = new Set(["canceled", "cancelled"]);
 
 /** Work that can take long (UI rules §8.1): the button that stops it, or why there's none. */
 type LongWork = { readonly stoppedBy: () => HTMLElement } | { readonly noStop: string };
@@ -162,6 +151,8 @@ const page = () => JSON.stringify([plain(document.body.textContent), [...working
 
 type Seen = {
   readonly calls: number;
+  /** The `status` the stand-in answered with, if its answer has one. */
+  readonly status: unknown;
   readonly said: readonly string[];
   /** Whether there's something to press to go on: the control again, one before it, or a new one. */
   readonly wayOn: boolean;
@@ -179,6 +170,7 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
   vi.useFakeTimers();
   onTheWay = new Set();
   let calls = 0;
+  let status: unknown;
   let args: readonly unknown[] = [];
   const held: (() => void)[] = [];
   const give = (api: object) => {
@@ -190,7 +182,9 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
       if (fault.kind === "fails") throw new Error("The call failed, as the check asked");
       if (fault.kind === "answers") return structuredClone(fault.answer);
       if (fault.kind === "held") await new Promise<void>((resolve) => held.push(resolve));
-      return Reflect.apply(answered, api, given) as unknown;
+      const answer: unknown = await Reflect.apply(answered, api, given);
+      if (typeof answer === "object" && answer !== null) status = Reflect.get(answer, "status");
+      return answer;
     });
   };
   try {
@@ -243,6 +237,7 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
     const now = working();
     return {
       calls,
+      status,
       said: newlySaid(before.said),
       wayOn:
         name === undefined ||
@@ -296,7 +291,7 @@ export async function judge(
 
   add("fails", untold(await run(entry, method, { kind: "fails" }), good, pressed));
   for (const { status, answer } of answersByStatus(contract.response)) {
-    if (GOOD.has(status)) continue;
+    if (status === good.status || CALLED_OFF.has(status)) continue;
     const seen = await run(entry, method, { kind: "answers", answer });
     add(`answers ${status}`, untold(seen, good, pressed));
   }

@@ -112,7 +112,7 @@ export const SiteNotAsked: Story = story({ siteConsent: { asked: false, allowed:
  * the app's smallest window.
  */
 export const SiteAnswerFailed: Story = {
-  ...story({ siteConsent: { asked: false, allowed: false }, siteConsentFails: true }),
+  ...story({ siteConsent: { asked: false, allowed: false }, fails: ["setSiteConsent"] }),
   tags: ["short-window"],
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole("button", { name: "Use on This Site" }));
@@ -128,7 +128,7 @@ export const SiteAnswerFailed: Story = {
 export const StopUsingFailed: Story = {
   // A conversation from before, so Stop Using isn't off while a reply is under way.
   ...story({
-    siteConsentFails: true,
+    fails: ["setSiteConsent"],
     conversation: [
       earlierTurn(
         "Say we open on Saturdays",

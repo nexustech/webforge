@@ -449,6 +449,23 @@ describe("a key being saved (#3085)", () => {
     await waitFor(() => expect(keyField().value).toBe(""));
   });
 
+  it("keeps a key when another provider couldn't be used, and lets it go once one is", async () => {
+    const { api, user } = shown(server("https://ai.example.org/v1"));
+    await user.type(keyField(), "sample-key");
+    api.update.mockRejectedValueOnce(new Error("IPC failed"));
+    await user.click(screen.getByRole("radio", { name: /Ollama/ }));
+    await screen.findByRole("alert");
+    expect(keyField().value).toBe("sample-key");
+
+    const change = Promise.withResolvers<AssistantStatus>();
+    api.update.mockReturnValueOnce(change.promise);
+    await user.click(screen.getByRole("radio", { name: /Ollama/ }));
+    // Out of sight at once, as Ollama takes no key.
+    expect(keyField().closest(".hidden")).not.toBeNull();
+    await act(async () => change.resolve({ ...FAKE_STATUS, provider: OLLAMA }));
+    expect(screen.queryByLabelText("Key for this server, if it needs one")).toBeNull();
+  });
+
   it("lets a key go once main has another server's address, not before", async () => {
     const { api, user } = shown(server("https://ai.example.org/v1"));
     await user.type(keyField(), "sample-key");

@@ -12,6 +12,7 @@ import type {
   ReplyQuestion,
   ReplyStep,
 } from "../../shared/ipc/assistant.js";
+import { callMain } from "../call-main.js";
 import { reportFailure } from "../log.js";
 import { type ConsentReach, reachOf } from "./Consent.js";
 import type { TurnView } from "./ConversationView.js";
@@ -211,14 +212,13 @@ export function createAssistantPanel(
   const discarding = new Set<string>();
   /** What the person sent, until its reply's first event names it. */
   let sending: string | undefined;
-  // Each control's calls, so only its latest press's failure is said.
-  const loads = createLatestPress();
+  // The calls of each control that can be pressed again meanwhile: only its latest press's failure
+  // is said.
   const siteAnswers = createLatestPress();
   const stops = createLatestPress();
   const newConversations = createLatestPress();
   /** Apply Changes and Discard share the card's one place to say it. */
   const settlings = createLatestPress();
-  const answers = createLatestPress();
   /**
    * Replies loaded while under way: words streamed between main's copy and the panel's may be
    * missing, so each is read again once it ends (#993 review).
@@ -452,24 +452,26 @@ export function createAssistantPanel(
   const unsubscribe = api.onEvent(onEvent);
   const load = async () => {
     state.setState({ loadFailed: false });
-    const loaded = await loads("assistant.load", async () => {
-      const [status, site, turns] = await Promise.all([
-        api.status(),
-        api.siteConsent(session),
-        api.conversation(session),
-      ]);
-      // Made ready in here, so an answer that can't be read is a failure to load, and said.
-      return { status, site, turns, shown: turns.map(panelTurn) };
-    });
-    if (!loaded.answered) {
+    const loaded = await callMain(
+      async () => {
+        const [status, site, turns] = await Promise.all([
+          api.status(),
+          api.siteConsent(session),
+          api.conversation(session),
+        ]);
+        // Made ready in here, so an answer that can't be read is a failure to load, and said.
+        return { status, site, turns, shown: turns.map(panelTurn) };
+      },
+      { context: "assistant.load" },
+    );
+    if (loaded === undefined) {
       // Said in place of Loading…, with a way to try again (#3085).
-      if (loaded.latest) state.setState({ loadFailed: true });
+      state.setState({ loadFailed: true });
       return;
     }
-    const { status, site, turns, shown } = loaded.value;
+    const { status, site, turns, shown } = loaded;
     for (const each of turns) if (each.state === "replying") loadedMidStream.add(each.replyId);
     state.setState((now) => ({
-      loadFailed: false,
       status: now.status ?? status,
       site: now.site ?? site,
       // Events that came meanwhile are newer than what was loaded.
@@ -596,11 +598,11 @@ export function createAssistantPanel(
     answer: async (replyId, callId, answer) => {
       if (state.getState().answering !== undefined) return false;
       state.setState({ answering: callId, answerFailed: undefined });
-      const result = await answers("assistant.answer", () =>
-        api.answer(session, replyId, callId, answer),
-      );
+      const result = await callMain(() => api.answer(session, replyId, callId, answer), {
+        context: "assistant.answer",
+      });
       state.setState({ answering: undefined });
-      if (result.answered && result.value.status === "answered") {
+      if (result?.status === "answered") {
         turn(replyId, (each) => ({
           ...each,
           questions: each.questions.map((asked) =>
@@ -611,7 +613,9 @@ export function createAssistantPanel(
       }
       // A call that failed can be made again, but only while the reply still waits for it.
       const { turns, replying } = state.getState();
-      const again = !result.answered && questionWaiting(turns, replying)?.callId === callId;
+      // The conversation has gone on, or started again: it isn't about what's there now.
+      if (sending !== undefined || turns.at(-1)?.replyId !== replyId) return false;
+      const again = result === undefined && questionWaiting(turns, replying)?.callId === callId;
       state.setState({ answerFailed: again ? "failed" : "not-asked" });
       return false;
     },

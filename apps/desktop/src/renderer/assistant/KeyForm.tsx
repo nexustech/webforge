@@ -2,9 +2,9 @@ import { Button, PasswordInput, RoomFor, useUnsavedChanges } from "@webforge/edi
 import { reason, t } from "@webforge/i18n";
 import { useId, useState } from "react";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
+import { callMain } from "../call-main.js";
 import { useOpeningState } from "../shell/command-dialog.js";
 import { useRunning } from "../use-running.js";
-import { createLatestPress } from "./latest-press.js";
 import { SignInOutcome } from "./SignInOutcome.js";
 import type { SignInStatus } from "./sign-in-words.js";
 
@@ -27,7 +27,6 @@ export type KeyFormProps = {
 export function KeyForm({ opened, label, api }: KeyFormProps) {
   const id = useId();
   const [key, setKey] = useState("");
-  const [press] = useState(createLatestPress);
   const [saving, whileSaving] = useRunning();
   // How the last save came out, in this opening of the settings only (#2528).
   const [said, setSaid] = useOpeningState<SignInStatus | undefined>(opened);
@@ -36,8 +35,8 @@ export function KeyForm({ opened, label, api }: KeyFormProps) {
   const save = async () => {
     const sent = key;
     setSaid(undefined);
-    const result = await press("assistant.key", () => api.setKey(sent));
-    const status = result.answered ? result.value.status : "failed";
+    const result = await callMain(() => api.setKey(sent), { context: "assistant.key" });
+    const status = result?.status ?? "failed";
     // Only the key that was saved: one pasted meanwhile stays.
     if (status === "signed-in") setKey((now) => (now === sent ? "" : now));
     setSaid(status);

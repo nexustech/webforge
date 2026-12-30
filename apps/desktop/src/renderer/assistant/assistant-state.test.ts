@@ -516,6 +516,21 @@ describe("a call main couldn't answer (#3085)", () => {
     panel.dispose();
   });
 
+  it("says nothing of an answer that failed once another message has gone", async () => {
+    const { api, panel, question } = await asking();
+    const answer = Promise.withResolvers<never>();
+    vi.spyOn(api, "answer").mockReturnValueOnce(answer.promise);
+    const answered = panel.answer(question.replyId, question.callId, { answer: "Calm" });
+    await panel.stop();
+    await vi.waitFor(() => expect(panel.state.getState().replying).toBeUndefined());
+    expect(await panel.send("Make it warmer", {})).toBe(true);
+
+    answer.reject(new Error("IPC failed"));
+    expect(await answered).toBe(false);
+    expect(panel.state.getState()).toMatchObject({ answering: undefined, answerFailed: undefined });
+    panel.dispose();
+  });
+
   it("says so too when what main answered can't be read", async () => {
     const api = createFakeAssistant({ delayMs: 0 });
     const nothing = (async () => undefined) as unknown as AssistantApi["conversation"];

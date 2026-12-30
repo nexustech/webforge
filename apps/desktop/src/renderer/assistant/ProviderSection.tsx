@@ -2,6 +2,7 @@ import { Button, ErrorText, Input, RoomFor, useUnsavedChanges } from "@webforge/
 import { reason, t } from "@webforge/i18n";
 import { useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
+import { callMain } from "../call-main.js";
 import { useOpeningState } from "../shell/command-dialog.js";
 import { KeyForm } from "./KeyForm.js";
 import { createLatestPress } from "./latest-press.js";
@@ -50,7 +51,6 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
   const [address, setAddress] = useState(
     status.provider.kind === "server" ? status.provider.baseUrl : "",
   );
-  const [press] = useState(createLatestPress);
   const [pressCancel] = useState(createLatestPress);
   const [waiting, setWaiting] = useState<SignIn | undefined>(undefined);
   /** The sign-in under way, as an answer finds it. */
@@ -88,10 +88,10 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
     latest.current = mine;
     setSaid(undefined);
     setWaiting(mine);
-    const result = await press("assistant.signIn", () => api.signIn(mode));
+    const result = await callMain(() => api.signIn(mode), { context: "assistant.signIn" });
     latest.current = undefined;
     setWaiting(undefined);
-    setSaid(result.answered ? result.value.status : "failed");
+    setSaid(result?.status ?? "failed");
   };
   const cancelSignIn = async () => {
     setCancelFailed(undefined);
@@ -103,12 +103,14 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
     if (code.trim() === "") return;
     setSaid(undefined);
     setFinishing(waiting);
-    const result = await press("assistant.signIn", () => api.finishSignIn(code.trim()));
+    const result = await callMain(() => api.finishSignIn(code.trim()), {
+      context: "assistant.signIn",
+    });
     // The sign-in ended, or was cancelled, meanwhile: it has said how, and another may be under way.
     if (latest.current !== waiting) return;
     setFinishing(undefined);
     // A wrong code leaves the sign-in waiting, for the person to paste it again.
-    const status = result.answered ? result.value.status : "failed";
+    const status = result?.status ?? "failed";
     if (status !== "signed-in") setSaid(status);
   };
   // Only a web address: main refuses any other (#1020 review).
@@ -116,6 +118,7 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
   const url = parsed !== undefined && /^https?:$/.test(parsed.protocol) ? parsed : undefined;
   /** Plain http to another computer: a key isn't sent there (insecure-server). */
   const unencrypted = url?.protocol === "http:" && !LOCAL_HOSTS.includes(url.hostname);
+  const sendingCode = finishing === waiting;
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
       <h3 id={`${id}-title`} className="m-0 text-sm font-semibold">
@@ -223,22 +226,16 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
               size="sm"
               type="submit"
               unavailable={
-                (finishing === waiting && reason("assistant.signIn.finishing.reason")) ||
+                (sendingCode && reason("assistant.signIn.finishing.reason")) ||
                 (code.trim() === "" && reason("assistant.signIn.finish.empty"))
               }
             >
               {/* As wide as the longer label, whichever it shows, so nothing beside it moves. */}
               <RoomFor
-                room={
-                  finishing === waiting
-                    ? t("assistant.signIn.finish")
-                    : t("assistant.signIn.finishing")
-                }
+                room={sendingCode ? t("assistant.signIn.finish") : t("assistant.signIn.finishing")}
                 className="text-center"
               >
-                {finishing === waiting
-                  ? t("assistant.signIn.finishing")
-                  : t("assistant.signIn.finish")}
+                {sendingCode ? t("assistant.signIn.finishing") : t("assistant.signIn.finish")}
               </RoomFor>
             </Button>
             <Button size="sm" variant="ghost" onClick={() => void cancelSignIn()}>
@@ -260,16 +257,20 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
       {waiting !== undefined && cancelFailed === waiting ? (
         <ErrorText role="alert" message={t("assistant.signIn.cancel.failed")} />
       ) : null}
-      {status.provider.kind === "server" && chosen === "server" ? (
-        <KeyForm
-          // A server of its own each: a key pasted for one is never saved for another.
-          key={status.provider.baseUrl}
-          opened={opened}
-          label={t(
-            status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key",
-          )}
-          api={api}
-        />
+      {status.provider.kind === "server" ? (
+        // Out of sight, not taken away, until main has made a change of provider: one it couldn't
+        // make comes back here, with the key still in its field (#3085).
+        <div className={chosen === "server" ? "flex flex-col gap-2" : "hidden"}>
+          <KeyForm
+            // A server of its own each: a key pasted for one is never saved for another.
+            key={status.provider.baseUrl}
+            opened={opened}
+            label={t(
+              status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key",
+            )}
+            api={api}
+          />
+        </div>
       ) : null}
       <SignInOutcome said={said} />
     </section>

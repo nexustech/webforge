@@ -267,25 +267,33 @@ export const SignedOut: Story = {
   ),
 };
 
-/** On, not signed in, with `more` of the stand-in's options. */
-const signedOut = (more: FakeAssistantOptions): Pick<Story, "render"> => ({
-  render: () => (
+/** The dialog on the stand-in with `options`, with `more`'s calls in place of its own. */
+const settings =
+  (options: FakeAssistantOptions, more: Partial<AssistantApi> = {}) =>
+  () => (
     <AssistantSettingsDialog
       opened={OPENING}
       onOpenChange={() => undefined}
-      api={createFakeAssistant({
-        status: { ...FAKE_STATUS, provider: { kind: "openrouter", signedIn: false } },
-        ...more,
-      })}
+      api={{ ...createFakeAssistant(options), ...more }}
     />
-  ),
-});
+  );
+
+/** Signing in waits, for the browser or a code. */
+const SIGNING_IN: FakeAssistantOptions = {
+  status: { provider: { kind: "openrouter", signedIn: false } },
+  signInWaits: true,
+};
+
+/** On another server, which takes a key. */
+const ON_SERVER: FakeAssistantOptions = { status: serverStatus("ai.example.org") };
+
+/** A call whose answer never comes. */
+const never = () => new Promise<never>(() => undefined);
 
 /** Signing in couldn't be cancelled (#3085): said under Cancel, which stays to press again. */
 export const CancelSignInFailed: Story = {
-  // Written out here: Storybook reads tags from the file, not from what a helper gives.
   tags: ["short-window"],
-  ...signedOut({ signInWaits: true, fails: ["cancelSignIn"] }),
+  render: settings({ ...SIGNING_IN, fails: ["cancelSignIn"] }),
   play: async () => {
     const { dialog, top } = await openedDialog();
     await userEvent.click(
@@ -303,21 +311,7 @@ export const CancelSignInFailed: Story = {
 /** A code sent (#3085): Sign In says Signing In… in the width it had, so nothing moves. */
 export const SigningInWithCode: Story = {
   tags: ["short-window"],
-  render: () => {
-    const api = createFakeAssistant({
-      status: { ...FAKE_STATUS, provider: { kind: "openrouter", signedIn: false } },
-      signInWaits: true,
-    });
-    // Its answer never comes.
-    const finishSignIn = () => new Promise<never>(() => undefined);
-    return (
-      <AssistantSettingsDialog
-        opened={OPENING}
-        onOpenChange={() => undefined}
-        api={{ ...api, finishSignIn }}
-      />
-    );
-  },
+  render: settings(SIGNING_IN, { finishSignIn: never }),
   play: async () => {
     await openedDialog();
     await userEvent.click(
@@ -331,20 +325,6 @@ export const SigningInWithCode: Story = {
   },
 };
 
-/** Settings on another server, for its key, with `api`'s calls in place of the stand-in's. */
-const keyDialog =
-  (options: FakeAssistantOptions, more: Partial<AssistantApi> = {}) =>
-  () => (
-    <AssistantSettingsDialog
-      opened={OPENING}
-      onOpenChange={() => undefined}
-      api={{
-        ...createFakeAssistant({ status: serverStatus("ai.example.org"), ...options }),
-        ...more,
-      }}
-    />
-  );
-
 /** Types a key in the open dialog; its Save Key button. */
 async function keyTyped() {
   await openedDialog();
@@ -356,7 +336,7 @@ const KEY = /key for this server/i;
 /** A key that couldn't be saved (#3085) stays in its field, hidden, to try again. */
 export const KeyNotSaved: Story = {
   tags: ["short-window"],
-  render: keyDialog({ fails: ["setKey"] }),
+  render: settings({ ...ON_SERVER, fails: ["setKey"] }),
   play: async () => {
     const save = await keyTyped();
     await userEvent.click(save);
@@ -370,7 +350,7 @@ export const KeyNotSaved: Story = {
 /** Save Key pressed (#3085): it says Saving… in the width it had, so the field keeps its own. */
 export const SavingKey: Story = {
   tags: ["short-window"],
-  render: keyDialog({}, { setKey: () => new Promise<never>(() => undefined) }),
+  render: settings(ON_SERVER, { setKey: never }),
   play: async () => {
     const save = await keyTyped();
     await pressKeepsSizes(save, "Saving…", "form");

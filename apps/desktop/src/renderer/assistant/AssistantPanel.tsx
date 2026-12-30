@@ -87,17 +87,13 @@ export function AssistantPanel(props: AssistantPanelProps) {
       ) : loadFailed ? (
         <div className="flex flex-col gap-2 p-3">
           <ErrorText role="alert" message={t("assistant.loadFailed")} />
-          <Button
-            size="sm"
-            variant="outline"
-            className="self-start"
-            onClick={() => {
+          <ErrorActions
+            actions={["retry"]}
+            onRetry={() => {
               void model.load();
               setRetrying(true);
             }}
-          >
-            {t("assistant.error.action.retry")}
-          </Button>
+          />
         </div>
       ) : (
         <Loading className="items-start p-3">{t("assistant.loading")}</Loading>
