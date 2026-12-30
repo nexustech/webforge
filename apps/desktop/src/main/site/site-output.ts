@@ -13,6 +13,7 @@ import type { NativeDialogs } from "../dialogs.js";
 import { netlifyApiFor } from "../e2e-netlify.js";
 import { createExportFeature } from "../export/export-feature.js";
 import { firstUse } from "../first-use.js";
+import type { RequestFlush } from "../flush-on-close.js";
 import { hasAddress, phoneAddressFor } from "../network-address.js";
 import type { PageCapture } from "../preview/page-capture.js";
 import { createPreviewBuilder } from "../preview/preview-builder.js";
@@ -58,7 +59,7 @@ export type SiteOutputDeps = {
   /** How many of Webforge's own versions each site keeps: the person's choice (P3). */
   readonly versionsKept: () => number;
   /** The renderer saves its last changes (`app:flush`). */
-  readonly flush: () => Promise<void>;
+  readonly flush: RequestFlush;
   /** Draws one of the site's own components in the hidden view, if its code is trusted (C3). */
   readonly drawOwn: ComponentDrawing["draw"];
 };

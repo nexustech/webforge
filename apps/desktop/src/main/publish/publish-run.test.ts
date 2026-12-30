@@ -10,7 +10,12 @@ import { publishChannels } from "../../shared/ipc/publish.js";
 import { type DrawnForBuild, drawOwnComponents } from "../component-view/site-drawings.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
-import { type ClosableWindow, createFlushOnClose } from "../flush-on-close.js";
+import {
+  type ClosableWindow,
+  createFlushOnClose,
+  type RequestFlush,
+  SAVE_FIRST_WAIT_MS,
+} from "../flush-on-close.js";
 import { UNWATCHED_CLOSE_STEPS } from "../flush-on-close.test-helper.js";
 import type { SiteStore } from "../site/site-store.js";
 import { saveVersion } from "../site/site-versions.js";
@@ -71,7 +76,7 @@ function handlers({
   readonly siteOpen?: boolean;
   readonly saveFails?: boolean;
   /** How the window's flush goes; at once by default. */
-  readonly flushWith?: () => Promise<void>;
+  readonly flushWith?: RequestFlush;
   readonly saved?: SiteDoc;
   /** What the site's own components draw (C5); nothing by default. */
   readonly drawOwn?: PublishRunDeps["drawOwn"];
@@ -106,9 +111,9 @@ function handlers({
   });
   // What happened, in order: the window's flush, then each read of the site's file.
   const order: string[] = [];
-  const flush = vi.fn(async () => {
+  const flush = vi.fn<RequestFlush>(async (waitMs) => {
     order.push("flush");
-    await flushWith?.();
+    return flushWith?.(waitMs) ?? "saved";
   });
   const siteStore: Pick<SiteStore, "withStore"> = {
     withStore: async (_kind, work, none) => {
@@ -572,10 +577,10 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(order.slice(0, 2)).toEqual(["flush", "read"]);
   });
 
-  it("reads the site anyway once a window that doesn't answer has had the close path's time", async () => {
-    // The close path's own request, with a window that never says it has saved: the flush is
-    // asked for before the gate is taken (autosave commits through it), and never blocks for ever.
-    const flushOnClose = createFlushOnClose({ timeoutMs: 20, ...UNWATCHED_CLOSE_STEPS });
+  it("publishes nothing once a window that doesn't answer has had its time (#3018)", async () => {
+    // The close path's own request, with a window that never says whether it has saved: never
+    // blocks for ever, and never puts out a site it can't vouch for.
+    const flushOnClose = createFlushOnClose({ ...UNWATCHED_CLOSE_STEPS });
     flushOnClose.register(fakeIpc().ipc, trustedSender);
     const silent = {
       on: vi.fn(),
@@ -583,11 +588,32 @@ describe("Publish (4.5, ADR 0018)", () => {
       isDestroyed: () => false,
       webContents: { send: vi.fn(), isCrashed: () => false, on: vi.fn() },
     } satisfies ClosableWindow;
-    const { publish, order } = handlers({ flushWith: () => flushOnClose.requestFlush(silent) });
+    const waits: (number | undefined)[] = [];
+    const { publish, order, runner } = handlers({
+      flushWith: (waitMs) => {
+        waits.push(waitMs);
+        return flushOnClose.requestFlush(silent, 20);
+      },
+    });
 
-    expect(await publish()).toMatchObject({ status: "published" });
+    expect(await publish()).toEqual({ status: "failed", reason: "no-answer" });
     expect(silent.webContents.send).toHaveBeenCalledWith("app:flush", expect.any(Number));
-    expect(order.slice(0, 2)).toEqual(["flush", "read"]);
+    expect(waits).toEqual([SAVE_FIRST_WAIT_MS]);
+    expect(order).toEqual(["flush"]);
+    expect(runner.publish).not.toHaveBeenCalled();
+  });
+
+  it("publishes nothing while the latest changes aren't saved, but still republishes a version (#3018)", async () => {
+    const { publish, republish, order, runner } = handlers({
+      saved: publishable(),
+      flushWith: async () => "not-saved",
+    });
+
+    expect(await publish()).toEqual({ status: "failed", reason: "not-saved" });
+    expect(order).toEqual(["flush"]);
+    expect(runner.publish).not.toHaveBeenCalled();
+
+    expect(await republish()).toMatchObject({ status: "published" });
   });
 
   it.each([

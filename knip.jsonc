@@ -29,8 +29,9 @@
       // code no longer imports it, its tests reading files through @webforge/storage/testing
       // (#2614).
       "ignoreDependencies": ["ssh2", "better-sqlite3"],
-      // A system tool on macOS and Linux: a test makes a named pipe with it (R13b).
-      "ignoreBinaries": ["mkfifo"]
+      // System tools: a test makes a named pipe with mkfifo on macOS and Linux (R13b), and one locks a
+      // file with chflags on macOS, as Finder does (#3060).
+      "ignoreBinaries": ["mkfifo", "chflags"]
     },
     "packages/publish": {
       "includeEntryExports": true,

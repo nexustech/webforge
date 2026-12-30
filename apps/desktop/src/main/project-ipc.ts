@@ -17,6 +17,7 @@ import type { ProjectFailureReason } from "../shared/ipc-contract.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
 import { copyContents } from "./copy-contents.js";
+import { type RequestFlush, saveFirst } from "./flush-on-close.js";
 import { releasesThatOpen } from "./format-releases.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
@@ -26,6 +27,7 @@ import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
 import { samePath } from "./site/site-paths.js";
+import type { LeaveAnswer } from "./site/site-switch.js";
 import { recordUsage, type UsageEvent } from "./usage/usage.js";
 import { staleCanceled, staleFailure, withSite } from "./with-site.js";
 
@@ -122,13 +124,14 @@ export type ProjectDeps = {
   readonly recent: Pick<RecentSites, "list" | "pathOf" | "remove" | "setPinned" | "clearUnpinned">;
   /**
    * Runs before another site replaces the open one: the renderer saves its last changes and
-   * the canvas is captured for the Recent list.
+   * the canvas is captured for the Recent list. `stay` when they can't be saved and the person
+   * kept working (#3018): nothing replaces the site then.
    */
-  readonly beforeSwitch: () => Promise<void>;
+  readonly beforeSwitch: () => Promise<LeaveAnswer>;
   /** Reads a template the app ships, which New Site makes a site from (2.14a, 2.15c). */
   readonly template: TemplateReader;
   /** Asks the renderer to save its last changes, before a copy of the site is saved (4.7). */
-  readonly flush: () => Promise<void>;
+  readonly flush: RequestFlush;
   /**
    * The copies kept from before an update (#1525), and the running version, which names the
    * releases that wrote a copy's format.
@@ -179,8 +182,11 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
       // take it. The new site's file keeps it as its style brief (AS-1, 5.54, `makeNewSite`), which
       // the person sees and changes in Site Settings. Never logged.
       let about: { readonly sessionId: string; readonly text: string } | undefined;
-      /** A switch's result when a later one took its place while it waited (#1778). */
-      const superseded = (): ProjectResult => ({ status: "canceled" });
+      /**
+       * A switch's result when a later one took its place while it waited (#1778), or the person
+       * kept the open site (#3018).
+       */
+      const canceled = (): ProjectResult => ({ status: "canceled" });
       /**
        * A question main asks during an open, with the window's notice hidden while it's up (#1788).
        */
@@ -205,8 +211,8 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
       };
       const open = (path: string) =>
         queue.run(async () => {
+          if ((await beforeSwitch()) === "stay") return canceled();
           about = undefined;
-          await beforeSwitch();
           const began = performance.now();
           const result = await openOrRecover(
             session,
@@ -218,7 +224,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             recordUsage({ kind: "siteOpened", ms: performance.now() - began });
           }
           return result;
-        }, superseded);
+        }, canceled);
       /** The open site's copy from before an update, for the opening `sessionId`, if it has one. */
       const keptCopyOf = (sessionId: string) => {
         const projectId = session.projectId();
@@ -235,7 +241,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
           }
           deps.chosen();
           return queue.run(async () => {
-            await beforeSwitch();
+            if ((await beforeSwitch()) === "stay") return canceled();
             about = undefined;
             const result = await session.create(path, {
               name: request.name,
@@ -246,7 +252,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             }
             if (result.status === "opened") recordUsage(siteStarted(request));
             return result;
-          }, superseded);
+          }, canceled);
         },
         // Once, and only to the editor of the opening it was given for.
         takeBusinessAbout: (sessionId) => {
@@ -269,9 +275,14 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
           async (sessionId) => {
             const current = session.current();
             if (current === null) return { status: "failed", reason: "no-site" };
+            // Before it asks where, so nobody chooses a file for a copy that can't be made (#3018).
+            const unsaved = await saveFirst(flush);
+            if (unsaved !== undefined) return { status: "failed", reason: unsaved };
             const path = await dialogs.chooseSiteZipToSave(current.name);
             if (path === undefined) return { status: "canceled" };
-            await flush();
+            // And again: an AI app can change the site while the dialog is up.
+            const since = await saveFirst(flush);
+            if (since !== undefined) return { status: "failed", reason: since };
             // Asked again after the dialog and the flush, which a hand-off can come during (R6).
             return session.forSession(sessionId).saveSiteZip(path);
           },
@@ -346,13 +357,13 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
           if (path === undefined) return { status: "canceled" };
           deps.chosen();
           return queue.run(async () => {
-            await beforeSwitch();
+            if ((await beforeSwitch()) === "stay") return canceled();
             about = undefined;
             return session.create(path, {
               name: site.name,
               fill: async ({ store }) => fillFromSiteZip(store, site),
             });
-          }, superseded);
+          }, canceled);
         },
         listRecent: () => recent.list(session.currentPath()),
         openRecent: async (id) => {
@@ -383,13 +394,14 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             async () => {
               // Asked again once its turn comes, not before (R6): a site handed over meanwhile is
               // never closed by it.
-              if (session.staleReason(sessionId) !== undefined) return null;
-              await beforeSwitch();
+              if (session.staleReason(sessionId) !== undefined) return "closed";
+              if ((await beforeSwitch()) === "stay") return "kept";
               about = undefined;
               await session.close();
-              return null;
+              return "closed";
             },
-            () => null,
+            // Dropped while it waited: not closed by this, and what took its place says the rest.
+            () => "kept",
           ),
         getCurrent: () => session.current(),
         readSite: () => session.readSite(),

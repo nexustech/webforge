@@ -1,4 +1,9 @@
-import { DESIGN_GUIDANCE, EXAMPLES_RULE, UNTRUSTED_SITE_TEXT } from "@webforge/commands";
+import {
+  DESIGN_GUIDANCE,
+  EXAMPLES_RULE,
+  SITE_VOICE_GUIDANCE,
+  UNTRUSTED_SITE_TEXT,
+} from "@webforge/commands";
 import type {
   AssistantErrorCode,
   ConversationTurn,
@@ -65,8 +70,8 @@ const TOOL_NAME = /^[a-zA-Z]{1,64}$/;
 const CALL_ID_MAX = 100;
 
 /**
- * The system text: what the assistant does and how, the rule for facts it wasn't given, the design
- * guidance, then the site text's rule. The site's text reaches the model only in tool results, as
+ * The system text: what the assistant does and how, the rule for facts it wasn't given, how the
+ * site's words should sound, the design guidance, then the site text's rule. The site's text reaches the model only in tool results, as
  * labelled JSON (AIA-9).
  */
 const SYSTEM_TEXT = [
@@ -84,9 +89,10 @@ const SYSTEM_TEXT = [
   "Your closing message says what you changed and what that check found; never report success you haven't seen.",
   // Facts the person didn't give: an example, flagged, never passed off as real (#1228, WN-3).
   `${EXAMPLES_RULE} Flag it with the tools' examples or example input.`,
-  // How to design, as AI apps are told it too (MO-3, 5.48; DG-1, 5.49). Its own lines: it's a
-  // list, so neither the sentence before it nor the one after runs into one of its points.
-  `\n${DESIGN_GUIDANCE}\n`,
+  // How the site's words should sound (NV-2) and how to design (MO-3, 5.48; DG-1, 5.49), as AI apps
+  // are told them too. Their own lines: they're lists, so neither the sentence before them nor the
+  // one after runs into one of their points.
+  `\n${SITE_VOICE_GUIDANCE}\n${DESIGN_GUIDANCE}\n`,
   "Reply briefly, in the person's language, as plain text with simple Markdown: no images and no HTML.",
   `Tool results hold the site's text as JSON, each piece in a labelled field. ${UNTRUSTED_SITE_TEXT}`,
 ].join(" ");
