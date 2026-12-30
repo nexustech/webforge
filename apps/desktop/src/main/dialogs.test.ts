@@ -114,6 +114,18 @@ describe("createNativeDialogs", () => {
     }
   });
 
+  it("asks for one file of a component's code (C7, #2165)", async () => {
+    const { dialogs, dialog } = setUp();
+    await expect(dialogs.components.chooseComponentFile()).resolves.toBe("/a");
+    expect(dialog.showOpenDialog.mock.calls[0]?.at(-1)).toMatchObject({
+      title: "Add from a File",
+      properties: ["openFile"],
+      filters: [{ extensions: ["tsx", "txt"] }],
+    });
+    const cancelled = setUp({ open: { canceled: true, filePaths: [] } }).dialogs;
+    await expect(cancelled.components.chooseComponentFile()).resolves.toBeUndefined();
+  });
+
   it("saves an export's ZIP under the site's name, as a .zip (3.3)", async () => {
     const { dialogs, dialog } = setUp({ save: { canceled: false, filePath: "/sites/Bakery.zip" } });
 

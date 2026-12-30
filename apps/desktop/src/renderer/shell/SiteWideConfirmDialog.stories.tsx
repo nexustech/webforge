@@ -48,6 +48,20 @@ export const DeletePage: Story = {
   },
 };
 
+/** Deleting a section made for the site, with every use of it (#2165). */
+export const DeleteMadeForSite: Story = {
+  args: {
+    action: {
+      action: plural("add.ownDelete.title", 4, { name: "Price card" }),
+      description: t("add.ownDelete.description"),
+      confirm: t("add.sharedDelete"),
+      destructive: false,
+      affectedPages: 3,
+      skippable: true,
+    },
+  },
+};
+
 /**
  * An AI app's change to every page (D7), offering to let it work without asking (5.35, UA-9):
  * Allow, Allow and don't ask again on this site, or Cancel.

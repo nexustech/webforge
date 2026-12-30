@@ -346,9 +346,14 @@ test("tries the example: a pre-filled site named after it, within its opening bu
 
   const site = await page.evaluate(async () => {
     const read = await (window as unknown as RendererWindow).webforge.project.readSite();
-    return read as { site: { settings: { general: { name: string } }; pageOrder: string[] } };
+    return read as {
+      site: { settings: { general: { name: string; language: string } }; pageOrder: string[] };
+    };
   });
   expect(site.site.settings.general.name).toBe("Café");
+  // The language of the computer the tests stand in for (`electronCommand`), not the template's
+  // plain `en`, which writes times and dates as Americans do (#3092).
+  expect(site.site.settings.general.language).toBe("en-GB");
   expect(site.site.pageOrder.length).toBeGreaterThan(1);
 });
 

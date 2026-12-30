@@ -2,12 +2,15 @@
 // (point 4). Both the editor's list (`withStoredComponents`) and main's catalogue
 // (`catalogueWith`, in catalogue-data) read it here, so the two agree on its fields and defaults.
 
+import { t } from "@webforge/i18n/components";
 import {
+  componentName,
   type FieldData,
   type OwnDrawing,
   type OwnDrawingsByKey,
   ownDrawingKey,
   type SnapshotComponent,
+  type StoredComponent,
   withoutGonePictures,
 } from "@webforge/model";
 import { kindIn } from "./component-facts.js";
@@ -94,9 +97,17 @@ export type StoredData = {
   readonly stored: true;
 };
 
+/**
+ * The name of one of the site's own components as it's shown anywhere, or what it's called when
+ * nothing in its name can be seen: the check of a file refuses one, and a site's file can have it.
+ */
+export const shownComponentName = (
+  descriptor: Pick<StoredComponent["descriptor"], "label" | "place">,
+): string => componentName(descriptor) || t(`add.ownUntitled.${descriptor.place}`);
+
 /** `component`'s {@link StoredData}, from its descriptor. */
 export function storedDataOf(component: SnapshotComponent): StoredData {
-  const { label, place, category, fields: data, defaults } = component.descriptor;
+  const { place, category, fields: data, defaults } = component.descriptor;
   const fields = Object.fromEntries(
     Object.entries(data).map(([name, field]) => [name, storedField(field)]),
   );
@@ -108,7 +119,7 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
     held[name] = withCleanText(field, value);
   }
   return {
-    label,
+    label: shownComponentName(component.descriptor),
     icon: OWN_COMPONENT_ICON,
     place,
     ...(category === undefined ? {} : { category }),

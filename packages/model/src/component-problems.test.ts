@@ -58,6 +58,13 @@ describe("a component's problems (#2166)", () => {
     );
     expect(worstProblems(many)).toHaveLength(COMPONENT_PROBLEMS_MAX);
     expect(worstProblems(many)[0]?.code).toBe("syntax");
+    // A form isn't cut off by the warnings before it.
+    const form = componentProblem("form", { line: 60 });
+    expect(
+      worstProblems([...many, form])
+        .map(({ code }) => code)
+        .slice(0, 3),
+    ).toEqual(["syntax", "form", "handler"]);
   });
 
   it("refuse a component only with an error among them", () => {

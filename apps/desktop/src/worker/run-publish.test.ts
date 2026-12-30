@@ -74,7 +74,7 @@ async function job(doc: SiteDoc): Promise<PublishJob> {
     signIn: { password: "test-only-password" },
     trust: {},
     target: { site: { projectId: "rosas-bakery", destinationId: destination.id } },
-    trustedCode: [codeHash(TRUSTED)],
+    trustedCode: [codeHash(TRUSTED, "site")],
     fonts,
     families: [],
   };

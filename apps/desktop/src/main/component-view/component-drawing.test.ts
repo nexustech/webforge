@@ -38,7 +38,7 @@ function setUp(options: { draw?: Draw } & Partial<ComponentDrawingDeps> = {}) {
   );
   const { draw, ...deps } = options;
   const drawing = createComponentDrawing({
-    trust: { trusted: async () => (text) => text !== "untrusted" },
+    trust: { trusted: async () => (text, kind) => text !== "untrusted" && kind === "component" },
     compiler: { compile },
     mayStart: () => true,
     onSpoiled: () => undefined,

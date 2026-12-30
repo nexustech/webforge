@@ -32,6 +32,8 @@ export type NativeDialogs = {
   readonly publish: Pick<PublishParts, "chooseKeyFile">;
   /** *Import Posts…*'s files (6.10b): Markdown or CSV, several at once. */
   readonly posts: { choosePostFiles(): Promise<readonly string[] | undefined> };
+  /** *Add from a File…*'s file (C7, #2165): a component's code. */
+  readonly components: { chooseComponentFile(): Promise<string | undefined> };
   /** Report a Problem's screenshot (OL-10), saved for the person to attach. */
   readonly report: { chooseScreenshotToSave(): Promise<string | undefined> };
   /** Diagnostics' report (5.41, BD-2): the usage summary and crash reports, to attach. */
@@ -159,6 +161,14 @@ export function createNativeDialogs(parts: DialogParts): NativeDialogs {
           ],
           properties: ["openFile", "multiSelections"],
         }),
+    },
+    components: {
+      // No test answer, as Media's: it's asked for in an open site.
+      chooseComponentFile: async () => {
+        const { componentFileDialogOptions } = await import("./component-view/component-file.js");
+        const result = await open(componentFileDialogOptions());
+        return result.canceled ? undefined : result.filePaths[0];
+      },
     },
     diagnostics: {
       chooseReportToSave: () =>

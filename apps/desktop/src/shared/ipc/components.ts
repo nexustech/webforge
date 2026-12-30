@@ -66,6 +66,40 @@ const checkResultSchema = z.discriminatedUnion("status", [
 /** See {@link checkResultSchema}. */
 export type CheckResult = z.infer<typeof checkResultSchema>;
 
+/**
+ * The endings a component's file may have (C7, #2165): `.txt` too, as code pasted from a chat into
+ * a plain text editor is saved as `price-card.tsx.txt`.
+ */
+export const COMPONENT_FILE_EXTENSIONS = ["tsx", "txt"] as const;
+
+/** The longest a chosen file's name is given, in characters. */
+export const COMPONENT_FILE_NAME_MAX = 260;
+
+/**
+ * What choosing a component's file gave (C7, #2165): its name and its text, never where it is;
+ * nothing, as the dialog was cancelled; or why it can't be a component, found by reading it alone:
+ * - `kind`: another ending, or no ordinary file;
+ * - `too-large`: longer than a component's source may be;
+ * - `not-text`, `empty`, and `unreadable`, for one that couldn't be opened.
+ */
+const chosenComponentFileSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    status: z.literal("chosen"),
+    name: z.string().min(1).max(COMPONENT_FILE_NAME_MAX),
+    source: z.string().min(1).max(COMPONENT_SOURCE_MAX),
+  }),
+  z.strictObject({ status: z.literal("cancelled") }),
+  z.strictObject({
+    status: z.literal("refused"),
+    name: z.string().max(COMPONENT_FILE_NAME_MAX),
+    reason: z.enum(["kind", "too-large", "not-text", "empty", "unreadable"]),
+  }),
+  siteFailure("unknown"),
+]);
+
+/** See {@link chosenComponentFileSchema}. */
+export type ChosenComponentFile = z.infer<typeof chosenComponentFileSchema>;
+
 /** IPC channels of the `components` domain (`components:*`, 6.23). Each one's arguments are checked. */
 export const componentsChannels = {
   /**
@@ -87,6 +121,15 @@ export const componentsChannels = {
     channel: "components:check",
     request: z.tuple([sessionIdSchema, z.string()]),
     response: checkResultSchema,
+  },
+  /**
+   * *Add from a File…*: the person chooses a component's file in the system's dialog, and main reads
+   * its text (C7, #2165). Nothing of it is compiled or run: `check` does that, asked for next.
+   */
+  chooseFile: {
+    channel: "components:choose-file",
+    request: z.tuple([sessionIdSchema]),
+    response: chosenComponentFileSchema,
   },
 } as const;
 

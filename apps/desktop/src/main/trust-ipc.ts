@@ -23,19 +23,21 @@ export function codeTrustFeature(deps: CodeTrustDeps): AppFeature {
     register(ipc, isTrustedSender) {
       const { trust, session } = deps;
       registerDomain(ipc, isTrustedSender, trustChannels, {
-        untrusted: withProject(session, async (projectId, texts) => {
+        untrusted: withProject(session, async (projectId, pieces) => {
           try {
             const trusted = await trust.trusted(projectId);
-            const untrusted = texts.flatMap((text, index) => (trusted(text) ? [] : [index]));
+            const untrusted = pieces.flatMap(({ text, kind }, index) =>
+              trusted(text, kind) ? [] : [index],
+            );
             return { status: "checked", untrusted };
           } catch (error) {
             logFailure("Webforge could not read which code is trusted", error);
             return { status: "failed", reason: "unknown" };
           }
         }),
-        trust: withProject(session, async (projectId, texts) => {
+        trust: withProject(session, async (projectId, pieces) => {
           try {
-            await trust.trust(projectId, texts);
+            await trust.trust(projectId, pieces);
             return { status: "trusted" };
           } catch (error) {
             logFailure("Webforge could not remember which code is trusted", error);

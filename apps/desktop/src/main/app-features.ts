@@ -14,11 +14,12 @@ import type { createCodeTrust } from "./code-trust.js";
 import { type ComponentCompiler, componentCompilerFeature } from "./component-compiler.js";
 import type { componentViewFeature } from "./component-view/component-view-feature.js";
 import type { createNativeDialogs } from "./dialogs.js";
-import type { createFlushOnClose } from "./flush-on-close.js";
+import type { createFlushOnClose, RequestFlush } from "./flush-on-close.js";
 import { createImports } from "./imports-under-way.js";
 import type { createMainWindows } from "./main-window.js";
 import { mediaFeature } from "./media/media-feature.js";
 import type { createMyThemes } from "./my-themes.js";
+import { computerCountry } from "./new-site.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
@@ -74,7 +75,7 @@ export type AppFeatureParts = {
   /** Starts a utility process of the export worker's script, its crash a local report (R3). */
   readonly forkWorker: Parameters<typeof siteOutput>[0]["forkWorker"];
   /** The renderer saves its last changes (`app:flush`). */
-  readonly requestFlush: () => Promise<void>;
+  readonly requestFlush: RequestFlush;
 };
 
 /**
@@ -231,6 +232,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
         recent: recentSites,
         ...siteSwitch.switches,
         template: templates.template,
+        country: () => computerCountry(app),
         flush: requestFlush,
         keptCopies,
       },

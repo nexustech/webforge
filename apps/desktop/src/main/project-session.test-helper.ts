@@ -36,8 +36,10 @@ export function scoped(session: ProjectSession): SessionSite {
  * - **recovery:** offers no backups, so a damaged site fails as it is, and its dialogs throw if
  *   they're asked.
  * - **recent:** empty, and remembers nothing.
- * - **beforeSwitch, flush, chosen, asking:** do nothing.
+ * - **beforeSwitch, flush:** the site's changes are saved, so it may go.
+ * - **chosen, asking:** do nothing.
  * - **template:** throws for every template, as no test's site is made from one unless given.
+ * - **country:** the United States, so a site keeps its template's `en`.
  * - **keptCopies:** no site has a copy from before an update.
  */
 export function projectDepsForTest(
@@ -61,11 +63,12 @@ export function projectDepsForTest(
       setPinned: async () => undefined,
       clearUnpinned: async () => undefined,
     },
-    beforeSwitch: async () => undefined,
+    beforeSwitch: async () => "go",
     template: (id) => {
       throw new Error(`No template ${id} in this test`);
     },
-    flush: async () => undefined,
+    country: () => "US",
+    flush: async () => "saved",
     keptCopies: {
       backups: { keptBeforeUpdate: () => undefined },
       version: "0.0.0-test",

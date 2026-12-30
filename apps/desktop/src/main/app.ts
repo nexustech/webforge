@@ -14,7 +14,7 @@ import { createBackups, createKeptCopies } from "./backups.js";
 import { createCanvasStyles } from "./canvas-css.js";
 import { createElementClipboard, systemClipboard } from "./clipboard.js";
 import { createCodeTrust } from "./code-trust.js";
-import { COMPONENT_COMPILER, createComponentCompiler } from "./component-compiler.js";
+import { createComponentCompiler } from "./component-compiler.js";
 import { componentViewFeature } from "./component-view/component-view-feature.js";
 import { createKeychainCredentialStore } from "./credential-store.js";
 import { createNativeDialogs } from "./dialogs.js";
@@ -39,6 +39,7 @@ import { createSiteSwitch } from "./site/site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
 import { createStorageWriter } from "./storage-writer.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
+import { createUnsavedQuestion } from "./unsaved-question.js";
 import { updatesSupported } from "./updates.js";
 import { createUpdates } from "./updates-ipc.js";
 
@@ -127,23 +128,29 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     pictureOf: (sessionId, site, page, signal) => output.pictureOf(sessionId, site, page, signal),
     isCurrent: (sessionId) => projectSession.site(sessionId).staleReason() === undefined,
   });
+  // Asked before changes that can't be saved are lost, wherever that would happen (#3018).
+  const askUnsaved = createUnsavedQuestion({
+    lifecycle,
+    dialog,
+    siteFile: () => projectSession.current()?.fileName,
+  });
   // Saves the renderer's last changes before its window closes (P2).
   const flushOnClose = createFlushOnClose({
     // The flush has just run; take the site's picture for the Recent list before the window goes.
-    beforeClose: () => siteSwitch.leaveSite(),
+    beforeClose: () => siteSwitch.takePicture(),
+    askUnsaved,
+    onKept: () => lifecycle.keepRunning(),
     onClosed: () => {
       if (lifecycle.quitting) app.quit();
     },
   });
-  // Before another site replaces the open one: save it, and take its picture for Recent.
   /** The renderer saves its last changes (`app:flush`). */
-  const requestFlush = async () => {
-    const window = lifecycle.mainWindow();
-    if (window !== undefined) await flushOnClose.requestFlush(window);
-  };
+  const requestFlush = flushOnClose.requestFrom(() => lifecycle.mainWindow());
+  // Before another site replaces the open one: save it, and take its picture for Recent.
   const siteSwitch = createSiteSwitch({
     currentPath: () => projectSession.currentPath(),
     requestFlush,
+    askUnsaved,
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
@@ -201,10 +208,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   // The site's own components are compiled in a process of their own (6.22), started by the first
   // one that needs it: the hidden view that draws them will ask (C3, #2161).
   const componentCompiler = createComponentCompiler(
-    () =>
-      electron.utilityProcess.fork(componentCompilerScript, [], {
-        serviceName: COMPONENT_COMPILER,
-      }),
+    (serviceName) => electron.utilityProcess.fork(componentCompilerScript, [], { serviceName }),
     (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
   );
   // And drawn, in a hidden view (6.23), which goes with the site and with the window: for the
@@ -219,6 +223,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     pageScript: join(parts.dir, "../preload/component-view.cjs"),
     reportCrash: (exitCode) => crashReports.reportWorkerExit("component-view", exitCode),
     checkTried: (job) => canvasStyles.checkTried(job),
+    chooseFile: dialogs.components.chooseComponentFile,
   });
   // The site's preview, export and publishing (#985).
   const output = siteOutput({

@@ -1,5 +1,6 @@
 import {
   type CheckResult,
+  type ChosenComponentFile,
   componentsChannels,
   componentsEvents,
   type DrawResult,
@@ -9,7 +10,7 @@ import { firstUse } from "../first-use.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
 import { type EventWindow, sendEvent } from "../send-event.js";
-import { type OpenProject, withProject } from "../with-site.js";
+import { type OpenProject, staleFailure, withProject, withSite } from "../with-site.js";
 import type { ComponentDrawing } from "./component-drawing.js";
 import type { DrawingInViewsDeps } from "./drawing-in-views.js";
 
@@ -18,15 +19,18 @@ export type ComponentViewFeatureDeps = Omit<DrawingInViewsDeps, "onSpoiled"> & {
   readonly session: OpenProject;
   /** The editor's window, told when some of what was drawn no longer holds. */
   readonly window: () => EventWindow | undefined;
+  /** Asks the person for a component's file (C7, #2165); undefined when they cancel. */
+  readonly chooseFile: () => Promise<string | undefined>;
 };
 
 /**
  * The drawing of a site's own components as a feature (6.23, ADR 0028): its call, for the site open
- * now (R6), the check of one before it's added (C8, #2166), and the views' end with the site and with the editor's window, so a view never keeps
+ * now (R6), the choice of a file to add one from (C7, #2165), the check of one before it's added (C8,
+ * #2166), and the views' end with the site and with the editor's window, so a view never keeps
  * Webforge open. Its `draw` is for main's own builds too (C5). Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
  */
 export function componentViewFeature(
-  { session, window, ...deps }: ComponentViewFeatureDeps,
+  { session, window, chooseFile, ...deps }: ComponentViewFeatureDeps,
   load = () => import("./drawing-in-views.js"),
 ): AppFeature & Pick<ComponentDrawing, "draw"> {
   const onSpoiled = () => sendEvent(window(), componentsEvents.spoiled);
@@ -57,12 +61,28 @@ export function componentViewFeature(
   const check = (_projectId: string, source: string): Promise<CheckResult> =>
     ofViews((loaded) => loaded.check.check(source));
 
+  const chooseAndRead = async (sessionId: string): Promise<ChosenComponentFile> => {
+    try {
+      const path = await chooseFile();
+      // Another site may have opened while the dialog waited: its file isn't read for that one.
+      const reason = session.staleReason(sessionId);
+      if (reason !== undefined) return staleFailure(reason);
+      if (path === undefined) return { status: "cancelled" };
+      const { readComponentFile } = await import("./component-file.js");
+      return await readComponentFile(path);
+    } catch (error) {
+      logFailure("Webforge could not ask for a component's file", error);
+      return { status: "failed", reason: "unknown" };
+    }
+  };
+
   return {
     draw,
     register(ipc, isTrustedSender) {
       registerDomain(ipc, isTrustedSender, componentsChannels, {
         draw: withProject(session, draw),
         check: withProject(session, check),
+        chooseFile: withSite(session, chooseAndRead, staleFailure),
       });
     },
     site: {

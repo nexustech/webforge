@@ -178,7 +178,37 @@ It's left out of your website when you [preview](preview.md), [export](export.md
 
 ## A section or element made for your site
 
-A site can hold sections and elements made for it alone, kept in its file with a name of their own. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other. Your website has it too when you [preview](preview.md), [export](export.md) or [publish](publish.md), as plain HTML.
+A site can hold sections and elements made for it alone, kept in its file with a name of their own. They're in the Add panel under **Made for your site**, the first group on each tab. The page shows one as it is, and draws it again as you change it in the Edit panel. You can select it, move it, duplicate it, delete it and undo that, like any other. Your website has it too when you [preview](preview.md), [export](export.md) or [publish](publish.md), as plain HTML.
+
+### Adding one from a file
+
+Someone who writes code, or an AI, can make a section or an element for you and send it as a file ending in `.tsx` or `.txt`.
+
+1. Choose **Add from a File…** at the end of either tab of the [Add panel](add-panel.md), or in **Search Commands…**, and pick the file.
+2. {appName} checks it. If something in it may not look or work as you expect, such as a form, which your website leaves out, you're told before you decide.
+3. If you trust whoever made it, choose **Keep the Code and Add**. It's now in the Add panel, under **Made for your site**, ready to place on any page. **Cancel** leaves your site as it was.
+
+**Keep the code only if you trust whoever made it.** {appName} runs it on this computer to draw it, sealed off from your files and the internet. Your visitors get the finished page, with none of this code.
+
+If the file has mistakes, nothing is added and you see a list of them. **Copy the List** copies it, to send to whoever made the file.
+
+A site can't have two sections, or two elements, with the same name made from different code. To use a newer file, delete the old one from the Add panel first, or ask for the new one to have another name.
+
+### On another computer
+
+{appName} remembers whose code you've kept on this computer only. When you open the site on another one, or someone sends you a site, a box stands where it would be until you say you trust its code. Click the box, then **Keep the Code…** in the Edit panel. In the Add panel it says **Code not kept yet** until you do.
+
+### Changing what's in it
+
+Click it on the page, then change it in the Edit panel. Text with paragraphs has a toolbar above it for bold, italic, underline, colours, links, lists and alignment. Unlike {appName}'s own text, you can't type straight onto the page.
+
+Some have a list, such as the people in a team. Click an item in the Edit panel to open it, then write its text, choose its image and add its link. An item is called by its first text, or by its number until it has one. A list holds up to 100 items.
+
+### Deleting it from your site
+
+Deleting one on a page leaves it in the Add panel. To take it out of your site, right-click it there, or choose its **…**, then **Delete**. If any page shows it, {appName} says how many and asks first, as every one of them goes too. **Undo** brings it all back.
+
+### What shows on the page and on your website
 
 If it has a button with no link yet, the page shows the button greyed, and your website leaves it out until you choose a link. [Site Check](site-check.md) lists it under **Buttons without a link**. An image you've deleted from Media counts as one you haven't chosen.
 
@@ -186,10 +216,14 @@ A button that its code gives nothing to do, not even a link round it, is greyed 
 
 It can have slides or tabs, as a **Carousel** or **Tabs** do. The page shows every slide, one under another, and every tab's content under its label, so you can edit them all. A preview and your website show them as visitors get them.
 
+If it shows the date or the time, that's when your website was made, and it never changes for a visitor. So it can't say whether you're open now, or count down to a day.
+
+### When it can't be shown
+
 When {appName} can't show one, a box in its place gives its name and says why:
 
 - **It isn't ready to show yet.** {appName} is still drawing it, or couldn't just then. It tries again after a minute, and as you change the page.
-- **You haven't chosen to keep its code.** The site came from somewhere else, so {appName} doesn't run the code in it.
+- **You haven't chosen to keep its code.** The site came from somewhere else, so {appName} doesn't run the code in it. If you trust it, click the box and choose **Keep the Code…** in the Edit panel.
 - **It can't be shown with what's in it now.** Change it in the Edit panel, or undo your last change.
 - **Something is wrong in its code.** Delete it, or ask whoever made it to fix it. When {appName} can tell what's wrong, such as a list item that isn't in a list or too many classes, the box says so, for whoever fixes it.
 - **It was made for a newer version of {appName}.** It shows again in that version.

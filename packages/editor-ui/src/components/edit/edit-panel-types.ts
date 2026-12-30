@@ -107,6 +107,8 @@ export type EditPanelProps = {
   readonly kind: string;
   /** Drawn at the end of the heading's row: a **?** for the Edit panel (5.4b). */
   readonly headingAside?: ReactNode;
+  /** Said under the heading, on whichever tab: why the element isn't drawn, and what to do (#2165). */
+  readonly notice?: ReactNode;
   readonly fields: readonly EditPanelField[];
   onChange(name: string, value: unknown): void;
   /**

@@ -201,7 +201,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
       runner: { publish: vi.fn() },
       sendProgress: vi.fn(),
       versionsKept: () => 30,
-      flush: async () => undefined,
+      flush: async () => "saved",
       openExternal: async () => undefined,
       holdManifest: () => () => undefined,
     } as never).register?.(ipc, trustedSender);

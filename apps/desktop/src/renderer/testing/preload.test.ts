@@ -16,7 +16,7 @@ describe("fakePreloadApi (2.20, B6)", () => {
   it("gives a subscription an unsubscribe, and keeps each fake for later checks", () => {
     const api = fakePreloadApi();
 
-    const unsubscribe = api.app.onFlushRequest(async () => undefined);
+    const unsubscribe = api.app.onFlushRequest(async () => "saved");
 
     expect(unsubscribe).toBeTypeOf("function");
     expect(api.app.onFlushRequest).toBe(api.app.onFlushRequest);

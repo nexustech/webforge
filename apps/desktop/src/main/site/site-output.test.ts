@@ -36,7 +36,7 @@ function setUp(changes: Partial<SiteOutputDeps> = {}) {
     packaged: true,
     mainWindow: () => undefined,
     versionsKept: () => 10,
-    flush: async () => undefined,
+    flush: async () => "saved",
     drawOwn: vi.fn(),
     ...changes,
   };

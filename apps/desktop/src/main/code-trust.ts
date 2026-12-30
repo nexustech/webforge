@@ -1,7 +1,6 @@
 import { join } from "node:path";
-import type { SiteSnapshot } from "@webforge/model";
-import { sha256HexSchema } from "@webforge/model";
-import { codeHash, runsTrustedCode, withRunnableCode } from "@webforge/pipeline/light";
+import type { CodeKind, KeepsCode, SiteSnapshot } from "@webforge/model";
+import { CODE_HASH, codeHash, runsTrustedCode, withRunnableCode } from "@webforge/pipeline/light";
 import { z } from "zod";
 import { createJsonStore, type JsonStoreFiles } from "./json-store.js";
 import { logFailure } from "./log.js";
@@ -10,13 +9,16 @@ import { logFailure } from "./log.js";
  * The code each site's owner trusts on this computer (#649, S1 and S6): a site's own code runs for
  * its visitors, and in Preview in the owner's browser, only once its owner has written it here or
  * confirmed it. Kept in the app's user data, never in the site's file, so a file can't vouch for
- * itself: by site (its project id) and the SHA-256 of each piece's text, never the text itself.
+ * itself: by site (its project id) and the hash of each piece (`codeHash`), never its text. The hash
+ * says whether the piece is a component's source (#2165), so keeping that trusts no Custom Code of
+ * the same text, nor the other way round. One recorded before it did is a site's code: no released
+ * version had recorded a component's, and one that was is only asked about again.
  */
 
 /** The most pieces kept for one site; the oldest confirmed go first. */
 const MAX_PER_SITE = 1000;
 
-const hashSchema = sha256HexSchema;
+const hashSchema = z.string().regex(CODE_HASH);
 
 const fileSchema = z.strictObject({
   version: z.literal(1),
@@ -29,7 +31,10 @@ type TrustFile = z.infer<typeof fileSchema>;
 const EMPTY: TrustFile = { version: 1, sites: {} };
 
 /** Which of a site's code is trusted, for a build: none of a piece it hasn't seen. */
-export type TrustedCode = (text: string) => boolean;
+export type TrustedCode = KeepsCode;
+
+/** A piece of a site's code to trust: its text, and what it's trusted as. */
+export type CodeToTrust = { readonly text: string; readonly kind: CodeKind };
 
 /** What {@link createCodeTrust} gives. */
 export type CodeTrust = ReturnType<typeof createCodeTrust>;
@@ -64,9 +69,9 @@ export function createCodeTrust(options: {
     async trusted(projectId: string): Promise<TrustedCode> {
       return runsTrustedCode((await read()).sites[projectId] ?? []);
     },
-    /** Trusts `texts` for the site `projectId`, from now on. */
-    async trust(projectId: string, texts: readonly string[]): Promise<void> {
-      const added = texts.map(codeHash);
+    /** Trusts `pieces` for the site `projectId`, each as its own kind, from now on. */
+    async trust(projectId: string, pieces: readonly CodeToTrust[]): Promise<void> {
+      const added = pieces.map(({ text, kind }) => codeHash(text, kind));
       if (added.length === 0) return;
       let next: TrustFile | undefined;
       await store.update((current) => {

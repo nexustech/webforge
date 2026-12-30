@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { type FileHandle, open, stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import type { MessagePort } from "node:worker_threads";
 import { errorCode } from "@webforge/errors";
 import { addedImage, looksLikeHeic } from "@webforge/model";
@@ -18,6 +18,7 @@ import { isTextName } from "../shared/document-files.js";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import { looksLikeImage, sniffMedia } from "../shared/media-files.js";
 import { ownBuffer } from "../shared/own-buffer.js";
+import { readAtMost } from "../shared/read-at-most.js";
 import {
   type BuildSiteOutcome,
   type CleanUpOutcome,
@@ -31,30 +32,6 @@ import {
   type WriterOutcomeOf,
   type WriterRequestOf,
 } from "../shared/storage-writer-protocol.js";
-
-/** How much of a file is read at a time. */
-const CHUNK_BYTES = 1024 * 1024;
-
-/**
- * The bytes of the open file `handle`, read to its end, or `undefined` once there are more than
- * `maxBytes`: a file that grows after its size was checked is never read whole.
- */
-export async function readAtMost(
-  handle: Pick<FileHandle, "read">,
-  maxBytes: number,
-): Promise<Uint8Array | undefined> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const chunk = new Uint8Array(Math.min(CHUNK_BYTES, maxBytes + 1 - total));
-    const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
-    if (bytesRead === 0) break;
-    total += bytesRead;
-    if (total > maxBytes) return undefined;
-    chunks.push(chunk.subarray(0, bytesRead));
-  }
-  return Buffer.concat(chunks, total);
-}
 
 /** A file over the size limit: how it starts, which says whether it's an image, and no more. */
 type TooLarge = { readonly start: Uint8Array };

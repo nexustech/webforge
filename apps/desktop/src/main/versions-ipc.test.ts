@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { versionsChannels } from "../shared/ipc/versions.js";
 import type { ResponseOf } from "../shared/ipc-api.js";
 import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
+import { type FlushAnswer, type RequestFlush, SAVE_FIRST_WAIT_MS } from "./flush-on-close.js";
 import { IPC_FAILED } from "./ipc.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
@@ -60,15 +61,15 @@ afterEach(async () => {
 /** What the app always gives, as stand-ins that do nothing, for the tests that don't check them. */
 const quiet = {
   saved: () => undefined,
-  beforeSwitch: async () => undefined,
+  beforeSwitch: async () => "go",
   chosen: () => undefined,
-  flush: async () => undefined,
+  flush: async () => "saved",
   slowSaveMs: 0,
 } satisfies Partial<VersionsOptions>;
 
 function setUp(options: Partial<VersionsOptions> = {}) {
   const fake = fakeIpc();
-  const beforeSwitch = vi.fn(async () => undefined);
+  const beforeSwitch = vi.fn(async () => "go" as const);
   const versions = versionsFeature({
     ...quiet,
     session,
@@ -247,6 +248,7 @@ describe("the versions IPC calls (4.6)", () => {
     const { invoke, sessionId } = setUp({
       flush: async () => {
         order.push("flush");
+        return "saved";
       },
       saved: () => {
         order.push("saved");
@@ -311,9 +313,9 @@ describe("the versions IPC calls (4.6)", () => {
   it("tries main's own version again at the next change when its save throws (#2737)", async () => {
     // Autosave's last changes can't be saved the first time.
     const flush = vi
-      .fn<() => Promise<void>>()
+      .fn<RequestFlush>()
       .mockRejectedValueOnce(new Error("flush failed"))
-      .mockResolvedValue(undefined);
+      .mockResolvedValue("saved");
     const { versions, sessionId } = setUp({ flush, now: () => 0 });
 
     await expect(versions.saveVersionBefore(sessionId, "Before Claude's changes")).rejects.toThrow(
@@ -344,11 +346,11 @@ describe("the versions IPC calls (4.6)", () => {
 
   it("keeps the gap a later version took when a save that outlived it throws (#2737)", async () => {
     let time = 0;
-    const flushing = Promise.withResolvers<void>();
+    const flushing = Promise.withResolvers<FlushAnswer>();
     const flush = vi
-      .fn<() => Promise<void>>()
+      .fn<RequestFlush>()
       .mockImplementationOnce(() => flushing.promise)
-      .mockResolvedValue(undefined);
+      .mockResolvedValue("saved");
     const { versions, sessionId } = setUp({ flush, now: () => time });
 
     const first = versions.saveVersionBefore(sessionId, "Before Claude's changes");
@@ -365,8 +367,50 @@ describe("the versions IPC calls (4.6)", () => {
     });
   });
 
+  it.each(["not-saved", "no-answer"] as const)(
+    "saves no version, and cleans nothing up, while the changes may be missing from the file (%s, #3018)",
+    async (reason) => {
+      const flush = vi.fn<RequestFlush>(async () => reason);
+      const { invoke, versions, sessionId } = setUp({ flush, now: () => 0 });
+      const cleanUp = vi.spyOn(session, "cleanUp");
+      const failed = { status: "failed", reason };
+
+      expect(
+        await invoke(versionsChannels.save, sessionId, { name: "Mine", reason: "manual" }),
+      ).toEqual(failed);
+      expect(
+        await invoke(versionsChannels.save, sessionId, { name: "", reason: "before-restore" }),
+      ).toEqual(failed);
+      expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toEqual(
+        failed,
+      );
+      expect(await invoke(versionsChannels.cleanUp, sessionId)).toEqual(failed);
+
+      expect(flush.mock.calls).toEqual(Array.from({ length: 4 }, () => [SAVE_FIRST_WAIT_MS]));
+      expect(cleanUp).not.toHaveBeenCalled();
+      expect(await session.forSession(sessionId).listVersions()).toMatchObject({ versions: [] });
+      // It took no gap: the next change's version is saved.
+      flush.mockResolvedValue("saved");
+      expect(await versions.saveVersionBefore(sessionId, "Before Claude's changes")).toMatchObject({
+        status: "saved",
+      });
+    },
+  );
+
+  it("opens no version as a new site when the person keeps working on unsaved changes (#3018)", async () => {
+    const { invoke, sessionId } = setUp({ beforeSwitch: async () => "stay" });
+    const saved = savedOf(
+      await invoke(versionsChannels.save, sessionId, { name: "First", reason: "manual" }),
+    );
+
+    expect(
+      await invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
+    ).toEqual({ status: "canceled" });
+    expect(session.current()?.sessionId).toBe(sessionId);
+  });
+
   it("cleans up once the renderer has saved its last changes, for its own opening only (P3)", async () => {
-    const flush = vi.fn(async () => undefined);
+    const flush = vi.fn<RequestFlush>(async () => "saved");
     const { invoke, sessionId } = setUp({ flush });
 
     expect(await invoke(versionsChannels.cleanUp, sessionId)).toMatchObject({
@@ -600,7 +644,8 @@ describe("the versions IPC calls (4.6)", () => {
     expect(session.current()?.sessionId).not.toBe(sessionId);
     expect(await session.readSite()).toMatchObject({
       status: "ok",
-      site: { settings: { general: { name: "Rosa's Bakery" } } },
+      // Its language the version's too, never the computer's kind of it (#3092).
+      site: { settings: { general: { name: "Rosa's Bakery", language: "en" } } },
     });
     await session.close();
     // A site of its own: no versions of the first, and its own id.
@@ -613,7 +658,7 @@ describe("the versions IPC calls (4.6)", () => {
   });
 
   it("saves main's own version before an app's changes, the last changes saved first (4.9, S20)", async () => {
-    const flush = vi.fn(async () => undefined);
+    const flush = vi.fn<RequestFlush>(async () => "saved");
     const saved = vi.fn();
     const { versions, sessionId } = setUp({ flush, saved });
 

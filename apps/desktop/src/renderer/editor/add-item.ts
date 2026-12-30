@@ -1,4 +1,4 @@
-import type { SharedSectionId } from "@webforge/model";
+import type { ComponentId, SharedSectionId } from "@webforge/model";
 
 /** A component the Add panel offers. */
 export type AddItem = {
@@ -20,6 +20,8 @@ export type AddItem = {
   readonly keywords?: string;
   /** Set for a shared section, which a click places as a linked copy; it can't be dragged. */
   readonly sharedSectionId?: SharedSectionId;
+  /** Set for one of the site's own (C7, #2165), which its "…" menu can delete from the site. */
+  readonly ownComponent?: ComponentId;
   /** Set for an item listed again, among the favourites or recently used. */
   readonly repeat?: true;
   /**

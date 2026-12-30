@@ -125,6 +125,8 @@ describe("the MCP server's instructions (DG-1, 5.49)", () => {
       expect(instructions).toBe(AI_APP_INSTRUCTIONS);
       expect(instructions).toContain(EXAMPLES_RULE);
       expect(instructions).toContain(DESIGN_GUIDANCE);
+      // Claude Code cuts a server's instructions here, so an app would miss the rest.
+      expect(instructions?.length).toBeLessThan(4096);
     }
   });
 

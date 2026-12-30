@@ -3,6 +3,7 @@ import type { ProjectResult } from "../shared/ipc-contract.js";
 import { createHandOff, type HandOffOptions, handOffWindow } from "./hand-off.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { PreferencesStore } from "./preferences.js";
+import type { LeaveAnswer } from "./site/site-switch.js";
 
 const project = {
   name: "Florist",
@@ -17,8 +18,9 @@ function setup(overrides: Partial<HandOffOptions> = {}) {
   const calls: string[] = [];
   const options = {
     currentPath: vi.fn((): string | undefined => "/sites/Bakery.wforge"),
-    leaveSite: vi.fn(async () => {
+    leaveSite: vi.fn(async (): Promise<LeaveAnswer> => {
       calls.push("leave");
+      return "go";
     }),
     open: vi.fn(async (path: string) => {
       calls.push(`open ${path}`);
@@ -85,15 +87,24 @@ describe("createHandOff", () => {
     expect(calls).toEqual(["focus", "leave"]);
   });
 
+  it("leaves the open site, in front, when its changes aren't saved and the person keeps working (#3018)", async () => {
+    const { handOff, calls, options } = setup({ leaveSite: async () => "stay" });
+
+    await handOff.open("/sites/Florist.wforge");
+
+    expect(calls).toEqual(["focus"]);
+    expect(options.open).not.toHaveBeenCalled();
+  });
+
   it("runs hand-offs one at a time, and a failed one doesn't block the next", async () => {
     let release: () => void = () => undefined;
-    const saved = new Promise<void>((resolve) => {
-      release = resolve;
+    const saved = new Promise<LeaveAnswer>((resolve) => {
+      release = () => resolve("go");
     });
     const leaveSite = vi
-      .fn<() => Promise<void>>()
+      .fn<() => Promise<LeaveAnswer>>()
       .mockImplementationOnce(() => saved.then(() => Promise.reject(new Error("no window"))))
-      .mockResolvedValue(undefined);
+      .mockResolvedValue("go");
     const { handOff, options } = setup({ leaveSite });
 
     const first = handOff.open("/sites/One.wforge");
@@ -109,13 +120,13 @@ describe("createHandOff", () => {
 
   it("opens the first and the last of several hand-offs during one open, never those between (#1778)", async () => {
     let release: () => void = () => undefined;
-    const saved = new Promise<void>((resolve) => {
-      release = resolve;
+    const saved = new Promise<LeaveAnswer>((resolve) => {
+      release = () => resolve("go");
     });
     const leaveSite = vi
-      .fn<() => Promise<void>>()
+      .fn<() => Promise<LeaveAnswer>>()
       .mockImplementationOnce(() => saved)
-      .mockResolvedValue(undefined);
+      .mockResolvedValue("go");
     const open = vi.fn(async (_path: string): Promise<ProjectResult> => opened);
     const { handOff } = setup({ leaveSite, open });
 

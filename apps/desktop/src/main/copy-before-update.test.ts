@@ -1,4 +1,5 @@
-import { chmodSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, chmodSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { changedDocuments, type SiteDoc } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
@@ -6,6 +7,7 @@ import { copyWforgeFixture } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createBackups, KeepCopyError } from "./backups.js";
+import type { ProjectSession } from "./project-session.js";
 import { sessionForTest } from "./project-session.test-helper.js";
 
 // A site opened from an older Webforge (#1525, UC-2): its file is kept as it was before the first
@@ -24,6 +26,14 @@ function renamed(site: SiteDoc, name: string) {
     ...site,
     settings: { ...site.settings, general: { ...site.settings.general, name } },
   });
+}
+
+/** Opens the site and changes its name, as autosave saves it. */
+async function openAndRename(session: ProjectSession, path: string) {
+  await session.open(path);
+  const read = await session.readSite();
+  if (read.status !== "ok") throw new Error("Not read");
+  return session.commit(renamed(read.site, "Rosa's"));
 }
 
 describe("the copy kept from before an update, as the session saves (#1525)", () => {
@@ -73,21 +83,14 @@ describe("the copy kept from before an update, as the session saves (#1525)", ()
         },
       },
     );
-    /** Opens the site and changes its name, as autosave saves it. */
-    const openAndRename = async () => {
-      await session.open(path);
-      const read = await session.readSite();
-      if (read.status !== "ok") throw new Error("Not read");
-      return session.commit(renamed(read.site, "Rosa's"));
-    };
     chmodSync(path, 0o444);
     try {
-      expect(await openAndRename()).toEqual({ status: "failed", reason: "read-only" });
+      expect(await openAndRename(session, path)).toEqual({ status: "failed", reason: "read-only" });
       expect(statSync(kept[0] ?? "").mode & 0o200).toBe(0o200);
       await session.close();
       chmodSync(path, 0o644);
 
-      expect(await openAndRename()).toEqual({ status: "saved" });
+      expect(await openAndRename(session, path)).toEqual({ status: "saved" });
 
       expect(kept[1]).toBe(kept[0]);
       expect(readFileSync(kept[0] ?? "").equals(original)).toBe(true);
@@ -96,6 +99,45 @@ describe("the copy kept from before an update, as the session saves (#1525)", ()
       chmodSync(path, 0o644);
     }
   });
+
+  // Only macOS has Finder's Locked (`chflags uchg`); Windows' Read-only is the test above.
+  it.runIf(process.platform === "darwin")(
+    "saves a site locked in Finder once it's unlocked and opened again, its copy never locked (#3060)",
+    async () => {
+      const path = copyWforgeFixture(1, dir);
+      const original = readFileSync(path);
+      const lock = (flag: "uchg" | "nouchg") => execFileSync("chflags", [flag, path]);
+      const backups = createBackups({ root: join(dir, "backups") });
+      const kept: string[] = [];
+      const session = sessionForTest(
+        {},
+        {
+          beforeFormatChange: (sitePath, info) => {
+            kept.push(backups.keepBeforeUpdate(sitePath, info.projectId, info).path);
+          },
+        },
+      );
+      lock("uchg");
+      try {
+        expect(await openAndRename(session, path)).toEqual({
+          status: "failed",
+          reason: "read-only",
+        });
+        // A lock copied with the file would stop every later save, for good.
+        expect(() => appendFileSync(kept[0] ?? "", "")).not.toThrow();
+        await session.close();
+        lock("nouchg");
+
+        expect(await openAndRename(session, path)).toEqual({ status: "saved" });
+
+        expect(kept[1]).toBe(kept[0]);
+        expect(readFileSync(kept[0] ?? "").equals(original)).toBe(true);
+      } finally {
+        await session.close();
+        lock("nouchg");
+      }
+    },
+  );
 
   it("saves nothing, and says why, when the copy can't be kept", async () => {
     const path = copyWforgeFixture(1, dir);

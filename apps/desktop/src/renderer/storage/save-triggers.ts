@@ -1,4 +1,5 @@
 import type { StoreApi } from "zustand/vanilla";
+import type { SaveAnswer } from "../../shared/ipc/project.js";
 import { reportFailure } from "../log.js";
 import type { Autosave } from "./autosave.js";
 
@@ -11,7 +12,7 @@ export type SaveTriggerDeps = {
   readonly autosave: Autosave;
   readonly ui: Pick<StoreApi<{ readonly pageId: string }>, "getState" | "subscribe">;
   /** The main process's save requests (`app.onFlushRequest`). */
-  readonly onFlushRequest: (save: () => Promise<void>) => () => void;
+  readonly onFlushRequest: (save: () => Promise<SaveAnswer>) => () => void;
   /** Whether the app's document (or a frame in it, like the canvas) has focus. */
   readonly hasFocus?: () => boolean;
   /** Settles once the canvas's held rich text has reached the document (#2430). */
@@ -24,7 +25,9 @@ export type SaveTriggerDeps = {
  * main sees even inside the canvas iframe). Returns a function that removes every trigger.
  *
  * When main asks, `beforeSave` runs first: the canvas sends the rich text its editor still holds
- * back, which closing the window would otherwise lose (#2430). If it fails, the save goes ahead.
+ * back, which closing the window would otherwise lose (#2430). If it fails, the save goes ahead, and
+ * the answer is that not everything is saved (#3018). What was typed while a save ran is saved too
+ * before it answers.
  * The other triggers don't wait for it: losing focus sends that text already (the Puck patch's
  * blur). A page change doesn't wait for it either.
  */
@@ -50,11 +53,26 @@ export function installSaveTriggers({
   const unsubscribePage = ui.subscribe((next, previous) => {
     if (next.pageId !== previous.pageId) flush();
   });
+  // Once removed, with the autosave stopped too: a save asked for before then would never end.
+  let removed = false;
+  /** Edited meanwhile, or another flush is already saving that edit: how it ends isn't known yet. */
+  const stillToSave = () => {
+    const { status } = autosave.status.getState();
+    return status === "unsaved" || status === "saving";
+  };
   const stopFlushRequests = onFlushRequest(async () => {
-    await beforeSave().catch((error: unknown) => reportFailure("autosave.sendHeldText", error));
-    await autosave.flush();
+    let textSent = true;
+    do {
+      await beforeSave().catch((error: unknown) => {
+        textSent = false;
+        reportFailure("autosave.sendHeldText", error);
+      });
+      await autosave.flush();
+    } while (!removed && textSent && stillToSave());
+    return textSent && autosave.status.getState().status === "saved" ? "saved" : "not-saved";
   });
   return () => {
+    removed = true;
     clearTimeout(blurCheck);
     target.removeEventListener("blur", onBlur);
     unsubscribePage();
