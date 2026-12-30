@@ -26,6 +26,52 @@ export const EXAMPLES_RULE =
   "opening hours into a text: the site shows them from its Site Settings. A testimonial you " +
   "write is always an example: flag it. Give a star rating only if you were told it.";
 
+/**
+ * How the words an AI writes for a site should sound (NV-2, #3110), for every prompt that writes
+ * some: AI apps, the in-app assistant, and the drafts that `assistant/drafts.ts` says take it. The
+ * tone the person asks for comes first; plain and particular to the business otherwise. It names
+ * two stock phrases only, as a longer list dates and outweighs a short draft's own task. Its
+ * heading keeps it to the site's words, not an assistant's replies. A prompt whose task sets a tone
+ * puts that task after it: before it, a small model wrote "friendlier" flat. English in code, as
+ * {@link EXAMPLES_RULE} is, and it never names the app.
+ */
+export const VOICE_GUIDANCE = [
+  "Words for the site:",
+  "- Write in the tone the person asks for, such as warm or grand, and let it show.",
+  "- Otherwise use plain, everyday words, as the owner would to a customer.",
+  "- Say what the business does, sells or is known for before any praise, and say it once, not in " +
+    "every text.",
+  '- No stock phrases that would fit any business ("nestled in the heart of", "look no further"), ' +
+    "nor their like in other languages.",
+  '- No "not just X, but Y", and few dashes: a full stop or a comma does.',
+  "- Never make up a detail just to sound specific.",
+].join("\n");
+
+/**
+ * The question of a new site's language. Every template is in English, so until its words are
+ * replaced a site says English whatever language its person writes in. `assistant-question.ts` lets
+ * the assistant ask it. The setting takes a tag, so the line shows one.
+ */
+const LANGUAGE_QUESTION =
+  "- Only while the pages still hold the template's English words, and the person writes to you " +
+  "in another language: ask once which they want, or use theirs if you can't ask. If it isn't " +
+  'the site\'s, set it with updateSettings ({ general: { language: "fr" } }).';
+
+/**
+ * {@link VOICE_GUIDANCE} for an AI that works on the whole site: what's written there already, its
+ * tone, a customer's words and its language, comes before plain words. A draft isn't told: a
+ * rewrite is given the words to change, and the others' prompts name the language.
+ */
+export const SITE_VOICE_GUIDANCE = [
+  VOICE_GUIDANCE,
+  "- On a site that already has its own words, match how they sound (or its style brief), grand or " +
+    "chatty, before plain words: a new text should read as if the same person wrote it.",
+  "- Keep a customer's quote, and wording the person gives you to use, as it is.",
+  "- Write in the site's language, which outline gives, unless the person asks for another. Don't " +
+    "ask about it on a site with its own words, whatever language they write to you in.",
+  LANGUAGE_QUESTION,
+].join("\n");
+
 /** The theme's Animations values, as an AI writes them. */
 // pieces: a tool's description for an AI app, in English
 const ANIMATION_VALUES = THEME_ANIMATIONS.map((value) => `"${value}"`).join(", ");
@@ -76,10 +122,12 @@ export const DESIGN_GUIDANCE = [
 
 /**
  * What an AI app is told on connecting, as the MCP server's `instructions` (DG-1, 5.49): the rule
- * for facts it wasn't given and the design guidance, so an app that never uses the build prompt is
- * told both. The prompt carries the same text, for an app that doesn't read `instructions`.
+ * for facts it wasn't given, how the site's words should sound and the design guidance, so an app
+ * that never uses the build prompt is told all three. The prompt carries the same text, for an app
+ * that doesn't read `instructions`. What matters most goes first, as Claude Code cuts a server's
+ * instructions at 4,096 characters.
  */
-export const AI_APP_INSTRUCTIONS = `${EXAMPLES_RULE}\n${DESIGN_GUIDANCE}`;
+export const AI_APP_INSTRUCTIONS = `${EXAMPLES_RULE}\n${SITE_VOICE_GUIDANCE}\n${DESIGN_GUIDANCE}`;
 
 /** A tool's input as JSON Schema: always an object, as MCP's tools take. */
 export type ToolInputSchema = { readonly type: "object" } & Readonly<Record<string, unknown>>;
