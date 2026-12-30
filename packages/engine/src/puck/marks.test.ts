@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { showDropMark, showOutlineChip } from "./marks.js";
 
 /** Element `id`, drawn at `box` by its first child, as Puck wraps each element. */
@@ -21,7 +21,47 @@ const marks = (kind: string) => [
 ];
 
 describe("the canvas's marks (SP-8, SP-10)", () => {
+  // The page, as wide as a browser would have it.
+  beforeEach(() => {
+    Object.defineProperty(document.documentElement, "clientWidth", {
+      value: 1000,
+      configurable: true,
+    });
+  });
   afterEach(() => document.body.replaceChildren());
+
+  it("keeps the chip inside the page's right edge (#1667)", () => {
+    document.body.append(element("a", { x: 980, y: 100, width: 20, height: 50 }));
+    // The chip's own width, which nothing else drawn here asks for.
+    const width = vi
+      .spyOn(Element.prototype, "getBoundingClientRect")
+      .mockReturnValue(new DOMRect(0, 0, 60, 18));
+
+    showOutlineChip(document, "a", "Image", one);
+    width.mockRestore();
+
+    expect(marks("outline")[0]?.style.left).toBe("940px");
+  });
+
+  it("names what shows of an element in a box that scrolls, and nothing out of view (#1667)", () => {
+    const row = document.createElement("div");
+    row.style.overflowX = "auto";
+    row.getBoundingClientRect = () => new DOMRect(100, 0, 400, 300);
+    Object.defineProperty(row, "clientWidth", { value: 400 });
+    Object.defineProperty(row, "clientHeight", { value: 300 });
+    row.append(
+      element("cut", { x: 40, y: 100, width: 200, height: 50 }),
+      element("gone", { x: 900, y: 100, width: 200, height: 50 }),
+    );
+    document.body.append(row);
+
+    showOutlineChip(document, "cut", "Image", one);
+    expect(marks("outline")[0]?.style.left).toBe("100px");
+    showOutlineChip(document, "gone", "Image", one);
+    expect(marks("outline")).toHaveLength(0);
+    showDropMark(document, { nodeId: "gone", place: "before", name: "Image" }, one);
+    expect(marks("drop")).toHaveLength(0);
+  });
 
   it("names an outlined element in a chip above it, one at a time, and none for null", () => {
     document.body.append(

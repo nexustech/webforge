@@ -1,6 +1,7 @@
 import type { DropMark } from "../canvas-engine.js";
 import { CHROME_COLOURS } from "./chrome-colours.js";
 import { COMPONENT, componentSelector, elementOf } from "./puck-dom.js";
+import { shownBox } from "./shown-box.js";
 import { ensureStyle } from "./styles.js";
 
 /**
@@ -58,15 +59,19 @@ function addMark(doc: Document, kind: MarkKind, className: string): HTMLElement 
   return mark;
 }
 
-/** The box element `nodeId` draws on the page, or its wrapper's where it draws none. */
+/**
+ * What shows of the box element `nodeId` draws on the page, or its wrapper's where it draws none:
+ * nothing for one a box round it has scrolled out of view (a Gallery's Row, #1667).
+ */
 function boxOf(doc: Document, nodeId: string): DOMRect | undefined {
   const element = elementOf(doc, nodeId) ?? doc.querySelector(componentSelector(nodeId));
-  return element?.getBoundingClientRect();
+  return element === null ? undefined : (shownBox(element) ?? undefined);
 }
 
 /**
  * A chip naming `name` at (`left`, `top`) in the viewport, `zoom` being the canvas's scale: above
- * that point, or just below it where there is no room above (the top of the page).
+ * that point, or just below it where there is no room above (the top of the page), and inside the
+ * page's right edge, or it would give the page a sideways scroll (#1667).
  */
 function addChip(
   doc: Document,
@@ -81,7 +86,8 @@ function addChip(
   chip.textContent = name;
   const above = CHIP_HEIGHT / zoom;
   const pageTop = top + (view?.scrollY ?? 0);
-  chip.style.left = `${left + (view?.scrollX ?? 0)}px`;
+  const furthest = doc.documentElement.clientWidth - chip.getBoundingClientRect().width;
+  chip.style.left = `${Math.max(0, Math.min(left, furthest)) + (view?.scrollX ?? 0)}px`;
   chip.style.top = `${pageTop >= above ? pageTop - above : pageTop}px`;
 }
 

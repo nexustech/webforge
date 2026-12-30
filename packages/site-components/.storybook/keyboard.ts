@@ -38,11 +38,13 @@ const FOCUS_STYLES = [
 ] as const;
 
 /**
- * How `control` looks, with its two nearest ancestors: daisyUI shows some controls' focus on what
- * holds them (an FAQ question's box), and some by a change of colour (a menu's links), not a ring.
+ * How `control` looks, with what draws its ring, which can be the picture inside it, and its two
+ * nearest ancestors: daisyUI shows some controls' focus on what holds them (an FAQ question's box),
+ * and some by a change of colour (a menu's links), not a ring.
  */
-function looks(control: Element): string {
-  const elements = [control, control.parentElement, control.parentElement?.parentElement];
+function looks(control: HTMLElement): string {
+  const { parentElement } = control;
+  const elements = [control, ringedBy(control), parentElement, parentElement?.parentElement];
   return JSON.stringify(
     elements.map((element) => {
       if (element === null || element === undefined) return null;
