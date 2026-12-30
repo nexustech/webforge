@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n";
 import {
   type Breakpoint,
+  type ComponentDraft,
   type ComponentId,
   eachElement,
   isKeyOf,
@@ -41,9 +42,6 @@ function elementIds(site: SiteDoc): Set<string> {
 
 /** The parts of an editor session these use. */
 type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
-
-/** What a site's own component is made of, as whoever makes it writes it. */
-export type ComponentDraft = Pick<StoredComponent, "source" | "descriptor" | "contract">;
 
 /** The site's own component `id`, if it has it (never `constructor` and the like). */
 const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>

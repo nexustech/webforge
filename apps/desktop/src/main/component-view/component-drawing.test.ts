@@ -26,7 +26,7 @@ type Draw = (job: DrawJob, withinMs: number) => Promise<DrawOutcome> | DrawOutco
 
 /** Each draw gives its source and title, unless `draw` does otherwise. */
 function setUp(options: { draw?: Draw } & Partial<ComponentDrawingDeps> = {}) {
-  const views: { end: (why: ViewEnd) => void; readonly view: ComponentView }[] = [];
+  const views: { end: (why: ViewEnd) => void; readonly view: Omit<ComponentView, "read"> }[] = [];
   const jobs: DrawJob[] = [];
   const compile = vi.fn(async (source: string) =>
     source === "refused"
@@ -46,7 +46,7 @@ function setUp(options: { draw?: Draw } & Partial<ComponentDrawingDeps> = {}) {
         ended ??= why;
         settle?.({ status: "lost", end: ended });
       };
-      const view: ComponentView = {
+      const view: Omit<ComponentView, "read"> = {
         draw: (job, withinMs) =>
           new Promise((resolve) => {
             settle = resolve;

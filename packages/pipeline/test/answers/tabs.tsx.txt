@@ -1,0 +1,104 @@
+import { defineCustomComponent, Link, RichText, Tab, Tabs } from "@webforge/component";
+
+export default defineCustomComponent({
+  label: "Membership tabs",
+  place: "section",
+  fields: {
+    title: { kind: "text", label: "Title" },
+    intro: { kind: "text", label: "Introduction" },
+    memberships: {
+      kind: "list",
+      label: "Memberships",
+      itemLabel: "Membership",
+      fields: {
+        name: { kind: "text", label: "Name" },
+        price: { kind: "text", label: "Price" },
+        period: { kind: "text", label: "How often it's paid" },
+        summary: { kind: "text", label: "Short description" },
+        benefits: { kind: "richtext", label: "What you get" },
+        buttonLabel: { kind: "text", label: "Button words" },
+        button: { kind: "link", label: "Button goes to" },
+      },
+      defaults: {
+        name: "New membership",
+        price: "£0",
+        period: "a month",
+        summary: "Who this membership is for.",
+        benefits: "<ul><li>First benefit</li><li>Second benefit</li></ul>",
+        buttonLabel: "Join now",
+      },
+    },
+  },
+  defaults: {
+    title: "Our memberships",
+    intro: "Choose a membership to see what you get.",
+    memberships: [
+      {
+        id: "1",
+        name: "Basic",
+        price: "£10",
+        period: "a month",
+        summary: "For getting started.",
+        benefits: "<ul><li>Your first benefit</li><li>Your second benefit</li></ul>",
+        buttonLabel: "Join Basic",
+      },
+      {
+        id: "2",
+        name: "Standard",
+        price: "£20",
+        period: "a month",
+        summary: "For regular visitors.",
+        benefits:
+          "<ul><li>Everything in Basic</li><li>Another benefit</li><li>One more benefit</li></ul>",
+        buttonLabel: "Join Standard",
+      },
+      {
+        id: "3",
+        name: "Premium",
+        price: "£30",
+        period: "a month",
+        summary: "For those who want it all.",
+        benefits:
+          "<ul><li>Everything in Standard</li><li>A premium benefit</li><li>Another premium benefit</li></ul>",
+        buttonLabel: "Join Premium",
+      },
+    ],
+  },
+  render: ({ title, intro, memberships }) => (
+    <section className="px-4 py-12">
+      <div className="mx-auto max-w-2xl">
+        {title && <h2 className="text-center text-3xl font-bold">{title}</h2>}
+        {intro && <p className="mt-3 text-center">{intro}</p>}
+        <Tabs className="mt-8">
+          {memberships.slice(0, 100).map((item) => (
+            <Tab key={item.id} label={item.name || "Membership"}>
+              <div className="rounded-box bg-base-200 p-6 text-base-content md:p-8">
+                <h3 className="text-2xl font-bold">{item.name}</h3>
+                {item.price && (
+                  <p className="mt-2">
+                    <span className="text-4xl font-bold">{item.price}</span>
+                    {item.period && <span className="ml-2">{item.period}</span>}
+                  </p>
+                )}
+                {item.summary && <p className="mt-3">{item.summary}</p>}
+                {item.benefits && (
+                  <div className="mt-6">
+                    <h4 className="mb-2 font-semibold">What you get</h4>
+                    <RichText value={item.benefits} />
+                  </div>
+                )}
+                {item.button && (
+                  <p className="mt-6">
+                    <Link value={item.button} className="btn btn-primary">
+                      {item.buttonLabel || "Join"}
+                    </Link>
+                  </p>
+                )}
+              </div>
+            </Tab>
+          ))}
+        </Tabs>
+      </div>
+    </section>
+  ),
+});

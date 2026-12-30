@@ -1,3 +1,5 @@
+import { isExternalUrl } from "@webforge/model";
+
 /**
  * The outside files a site's own code loads (C8, 3.9): what Site Check stops the export for unless
  * Settings allow their address, since a site that loads nothing from elsewhere works from any folder
@@ -10,12 +12,6 @@ type ExternalKind = "script" | "style" | "font" | "image" | "media" | "frame" | 
 
 /** An outside file the code loads: its address as written, and what it is. */
 export type ExternalResource = { readonly url: string; readonly kind: ExternalKind };
-
-/** An address on another website: `https://…`, `http://…` or `//…`. */
-const EXTERNAL = /^(?:https?:)?\/\//i;
-
-/** Whether `url` is on another website. */
-const isExternalUrl = (url: string): boolean => EXTERNAL.test(url.trim());
 
 /** What a file is by its name's extension, for an address a script or a stylesheet names. */
 function kindByExtension(url: string): ExternalKind | undefined {

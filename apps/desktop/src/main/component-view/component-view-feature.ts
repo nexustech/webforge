@@ -1,4 +1,5 @@
 import {
+  type CheckResult,
   componentsChannels,
   componentsEvents,
   type DrawResult,
@@ -21,7 +22,7 @@ export type ComponentViewFeatureDeps = Omit<DrawingInViewsDeps, "onSpoiled"> & {
 
 /**
  * The drawing of a site's own components as a feature (6.23, ADR 0028): its call, for the site open
- * now (R6), and the view's end with the site and with the editor's window, so a view never keeps
+ * now (R6), the check of one before it's added (C8, #2166), and the views' end with the site and with the editor's window, so a view never keeps
  * Webforge open. Its `draw` is for main's own builds too (C5). Nothing starts until the first draw, nor is it loaded: `load` is a test's own.
  */
 export function componentViewFeature(
@@ -29,40 +30,53 @@ export function componentViewFeature(
   load = () => import("./drawing-in-views.js"),
 ): AppFeature & Pick<ComponentDrawing, "draw"> {
   const onSpoiled = () => sendEvent(window(), componentsEvents.spoiled);
-  const drawing = firstUse(async () => (await load()).drawingInViews({ ...deps, onSpoiled }));
-  /** A new one as the site or the window goes: a draw that was still loading is no longer wanted. */
+  const views = firstUse(async () => (await load()).drawingInViews({ ...deps, onSpoiled }));
+  /** A new one as the site or the window goes: what was still loading is no longer wanted. */
   let run = {};
 
-  const draw = async (...asked: Parameters<ComponentDrawing["draw"]>): Promise<DrawResult> => {
+  /** What `ask` gets from the views, or why it can't, for a site and a window still open. */
+  const ofViews = async <R>(
+    ask: (loaded: Awaited<ReturnType<typeof views.get>>) => Promise<R>,
+  ): Promise<R | { status: "failed"; reason: "closed" | "unknown" }> => {
     const mine = run;
     const isClosed = () => mine !== run || !deps.mayStart();
     try {
-      const { draw: drawNow } = await drawing.get();
+      const loaded = await views.get();
       if (isClosed()) return { status: "failed", reason: "closed" };
-      return drawNow(...asked);
+      return await ask(loaded);
     } catch (error) {
       logFailure("Webforge could not load what draws a site's own components", error);
       return { status: "failed", reason: isClosed() ? "closed" : "unknown" };
     }
   };
 
+  const draw = (...asked: Parameters<ComponentDrawing["draw"]>): Promise<DrawResult> =>
+    ofViews(({ drawing }) => drawing.draw(...asked));
+
+  // For the site open now, though nothing of it is read: the check ends as it closes.
+  const check = (_projectId: string, source: string): Promise<CheckResult> =>
+    ofViews((loaded) => loaded.check.check(source));
+
   return {
     draw,
     register(ipc, isTrustedSender) {
       registerDomain(ipc, isTrustedSender, componentsChannels, {
         draw: withProject(session, draw),
+        check: withProject(session, check),
       });
     },
     site: {
       closed: () => {
         run = {};
-        drawing.loaded()?.forget();
+        views.loaded()?.drawing.forget();
+        views.loaded()?.check.stop();
       },
     },
     page: {
       gone: () => {
         run = {};
-        drawing.loaded()?.stop();
+        views.loaded()?.drawing.stop();
+        views.loaded()?.check.stop();
       },
     },
   };

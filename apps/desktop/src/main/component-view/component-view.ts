@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   COMPONENT_VIEW_SCHEME,
+  type DrawAnswer,
+  READ_FAILURES,
+  type ReadAnswer,
   VIEW_ANSWER_MAX,
+  VIEW_ERROR_MAX,
   VIEW_FAILURES,
   VIEW_LOADER,
   VIEW_PATHS,
@@ -40,11 +44,30 @@ const REQUESTS_MAX = 20;
  */
 export type ViewEnd = "start" | "timeout" | "crash" | "memory" | "broken" | "main-memory" | "ended";
 
-/** What came of a draw: the page's answer, or why its view went before there was one. */
-export type DrawOutcome = ViewAnswer | { readonly status: "lost"; readonly end: ViewEnd };
+/**
+ * The ends that are its components' doing. Not `main-memory`: main's own work grows it too, a long
+ * import of pictures or a day's editing.
+ */
+export const COMPONENTS_DOING = [
+  "timeout",
+  "crash",
+  "memory",
+  "broken",
+] as const satisfies ViewEnd[];
 
-/** A component to draw: its compiled code, by its source's SHA-256, and its values. */
-export type DrawJob = Pick<ViewJob, "module" | "values"> & { readonly code: string };
+type Lost = { readonly status: "lost"; readonly end: ViewEnd };
+
+/** What came of a draw: the page's answer, or why its view went before there was one. */
+export type DrawOutcome = DrawAnswer | Lost;
+
+/** What came of reading what a component says of itself, as {@link DrawOutcome} is. */
+export type ReadOutcome = ReadAnswer | Lost;
+
+/** A component to read: its compiled code, by its source's SHA-256. */
+type ReadJob = Pick<ViewJob, "module"> & { readonly code: string };
+
+/** A component to draw, and its values. */
+export type DrawJob = ReadJob & Required<Pick<ViewJob, "values">>;
 
 /** The memory of a view's process and of main, in bytes; undefined for a process not listed. */
 export type MemoryReading = {
@@ -66,6 +89,8 @@ export type ComponentViewDeps = {
 export type ComponentView = {
   /** Draws `job`, within `withinMs` of the page taking it. One at a time. Never rejects. */
   draw(job: DrawJob, withinMs: number): Promise<DrawOutcome>;
+  /** Runs `job`'s code for what the component says of itself, as {@link draw} does, and draws nothing. */
+  read(job: ReadJob, withinMs: number): Promise<ReadOutcome>;
   /** Ends it, whatever it's doing. */
   end(): void;
   /** Why it was ended, once it has been. */
@@ -75,7 +100,18 @@ export type ComponentView = {
 const answerSchema: z.ZodType<ViewAnswer> = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("drawn"), html: z.string(), descriptor: z.unknown() }),
   z.strictObject({ status: z.literal("failed"), reason: z.enum(VIEW_FAILURES) }),
+  z.strictObject({ status: z.literal("read"), descriptor: z.unknown() }),
+  z.strictObject({
+    status: z.literal("unread"),
+    reason: z.enum(READ_FAILURES),
+    details: z.string().max(VIEW_ERROR_MAX).optional(),
+    line: z.int().positive().optional(),
+  }),
 ]);
+
+const isDrawAnswer = (answer: ViewAnswer): answer is DrawAnswer =>
+  answer.status === "drawn" || answer.status === "failed";
+const isReadAnswer = (answer: ViewAnswer): answer is ReadAnswer => !isDrawAnswer(answer);
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title></title><script src="${VIEW_PATHS.script}"></script>`;
 
@@ -124,13 +160,15 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
   let requests = 0;
   /** The page's own ask for a job, held until there is one. */
   let giveNext: ((response: Response) => void) | undefined;
-  /** The draw under way, from when it's asked for. */
+  /** The draw or the read under way, from when it's asked for. */
   let current:
     | {
-        readonly job: DrawJob;
+        readonly job: ReadJob & Pick<ViewJob, "values">;
         readonly id: string;
         readonly withinMs: number;
-        readonly settle: (outcome: DrawOutcome) => void;
+        /** Takes the page's answer, unless it isn't one to this kind of job. */
+        readonly answer: (answer: ViewAnswer) => boolean;
+        readonly lose: (end: ViewEnd) => void;
       }
     | undefined;
 
@@ -145,7 +183,7 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
     clearInterval(watch);
     window?.destroy();
     giveNext?.(refused());
-    current?.settle({ status: "lost", end: why });
+    current?.lose(why);
     current = undefined;
   };
 
@@ -154,11 +192,10 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
     if (giveNext === undefined || current === undefined || doing !== "waiting") return;
     const { id, job } = current;
     const { module, values } = job;
+    const message: ViewJob = { id, module, ...(values === undefined ? {} : { values }) };
     requests = 0;
     now("drawing");
-    giveNext(
-      answered(JSON.stringify({ id, module, values } satisfies ViewJob), "application/json"),
-    );
+    giveNext(answered(JSON.stringify(message), "application/json"));
     giveNext = undefined;
   };
 
@@ -183,13 +220,12 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
     const answer = await answerOf(request);
     // It may have run out of time while its answer was read, or given another meanwhile.
     if (current !== drawn) return refused();
-    if (answer === undefined) {
+    if (answer === undefined || !drawn.answer(answer)) {
       lose("broken");
       return refused();
     }
     current = undefined;
     now("answered");
-    drawn.settle(answer);
     return new Response(null, { status: 204 });
   };
 
@@ -260,16 +296,35 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
   // As many views as there can be are open.
   if (window === undefined) lose("start");
 
+  /** Gives the page `job`, once it's free; `isIts` says which answers are to that kind of job. */
+  const ask = <A extends ViewAnswer>(
+    job: ReadJob & Pick<ViewJob, "values">,
+    withinMs: number,
+    isIts: (answer: ViewAnswer) => answer is A,
+  ): Promise<A | Lost> =>
+    new Promise((settle) => {
+      if (end !== undefined) {
+        settle({ status: "lost", end });
+        return;
+      }
+      current = {
+        job,
+        id: randomUUID(),
+        withinMs,
+        answer: (answer) => {
+          if (!isIts(answer)) return false;
+          settle(answer);
+          return true;
+        },
+        lose: (why) => settle({ status: "lost", end: why }),
+      };
+      give();
+    });
+
   return {
-    draw: (job, withinMs) =>
-      new Promise((settle) => {
-        if (end !== undefined) {
-          settle({ status: "lost", end });
-          return;
-        }
-        current = { job, id: randomUUID(), withinMs, settle };
-        give();
-      }),
+    draw: (job, withinMs) => ask(job, withinMs, isDrawAnswer),
+    // Never with values, whatever the job holds: they'd make it a draw.
+    read: ({ module, code }, withinMs) => ask({ module, code }, withinMs, isReadAnswer),
     end: () => lose("ended"),
     ended: () => end,
   };

@@ -1,4 +1,8 @@
-import { COMPONENT_SOURCE_MAX, componentDescriptorSchema } from "@webforge/model";
+import {
+  COMPONENT_SOURCE_MAX,
+  componentDescriptorSchema,
+  componentVerdictSchema,
+} from "@webforge/model";
 import { z } from "zod";
 import { VIEW_ANSWER_MAX, VIEW_FAILURES } from "../component-view-protocol.js";
 import type { DomainApi } from "../ipc-api.js";
@@ -49,6 +53,19 @@ export type DrawResult = z.infer<typeof drawResultSchema>;
 /** Why a component has no drawing. */
 export type DrawFailure = Extract<DrawResult, { status: "failed" }>["reason"];
 
+/**
+ * What checking a component's source gives (C8, #2166): the verdict, or why there's none, which is
+ * never the component's doing, so it's worth asking again: `start`, what compiles or runs it
+ * couldn't start; `closed`, the site or the window closed first.
+ */
+const checkResultSchema = z.discriminatedUnion("status", [
+  componentVerdictSchema,
+  siteFailure("start", "closed", "unknown"),
+]);
+
+/** See {@link checkResultSchema}. */
+export type CheckResult = z.infer<typeof checkResultSchema>;
+
 /** IPC channels of the `components` domain (`components:*`, 6.23). Each one's arguments are checked. */
 export const componentsChannels = {
   /**
@@ -59,6 +76,17 @@ export const componentsChannels = {
     channel: "components:draw",
     request: z.tuple([sessionIdSchema, drawnComponentSchema, z.record(z.string(), z.unknown())]),
     response: drawResultSchema,
+  },
+  /**
+   * Checks the source of a component that isn't in the site yet, or is about to change there
+   * (ADR 0028 point 8). It reads the code, then runs it once in a sealed view of its own, though
+   * nobody has confirmed it: ask only for a file just picked, or code just written. Passing is no
+   * trust. A source over the limit is refused, saying so, like any other.
+   */
+  check: {
+    channel: "components:check",
+    request: z.tuple([sessionIdSchema, z.string()]),
+    response: checkResultSchema,
   },
 } as const;
 
@@ -71,7 +99,7 @@ export const componentsEvents = {
   spoiled: { channel: "components:spoiled", args: z.tuple([]) },
 } as const satisfies Record<string, IpcEvent>;
 
-/** `window.webforge.components`: draws the site's own components (6.23). One method for each of its calls (#1987). */
+/** `window.webforge.components`: draws the site's own components (6.23), and checks a new one (C8). One method for each of its calls (#1987). */
 export type ComponentsApi = DomainApi<
   typeof componentsChannels,
   {

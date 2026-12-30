@@ -1,0 +1,74 @@
+import { defineCustomComponent, RichText } from "@webforge/component";
+
+export default defineCustomComponent({
+  label: "Worry cards",
+  place: "section",
+  fields: {
+    title: { kind: "text", label: "Title" },
+    hint: {
+      kind: "text",
+      label: "Hint",
+      help: "A short line telling visitors how to turn a card over. Leave it empty to hide it.",
+    },
+    cards: {
+      kind: "list",
+      label: "Cards",
+      itemLabel: "Card",
+      fields: {
+        worry: { kind: "text", label: "Worry (front)" },
+        answer: { kind: "richtext", label: "What you'd say (back)" },
+      },
+      defaults: {
+        worry: "I'm worried that…",
+        answer: "<p>Here's what I'd say to that.</p>",
+      },
+    },
+  },
+  defaults: {
+    title: "What's on your mind?",
+    hint: "Point at a card, or tap it, to turn it over.",
+    cards: [
+      {
+        id: "1",
+        worry: "What if it costs more than I expect?",
+        answer: "<p>Ask me about the price before we start, so you know where you stand.</p>",
+      },
+      {
+        id: "2",
+        worry: "What if I ask a silly question?",
+        answer: "<p>There's no such thing. Ask as many as you like.</p>",
+      },
+      {
+        id: "3",
+        worry: "What if I'm not sure what I need?",
+        answer: "<p>That's fine. We can work it out together.</p>",
+      },
+    ],
+  },
+  render: ({ title, hint, cards }) => (
+    <section tabIndex={-1} className="px-6 py-12 focus:outline-none">
+      <div className="mx-auto max-w-5xl">
+        {title && <h2 className="text-center text-3xl font-bold">{title}</h2>}
+        {hint && <p className="mt-2 text-center">{hint}</p>}
+        <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {cards.map((card) => (
+            <li
+              key={card.id}
+              tabIndex={0}
+              className="group grid cursor-pointer rounded-box perspective-distant focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+            >
+              <div className="grid transform-3d transition-transform duration-700 group-hover:rotate-y-180 group-focus:rotate-y-180 motion-reduce:transition-none">
+                <div className="col-start-1 row-start-1 flex min-h-64 items-center justify-center rounded-box border border-base-300 bg-base-200 p-6 text-center text-base-content backface-hidden">
+                  <p className="text-xl font-semibold">{card.worry}</p>
+                </div>
+                <div className="col-start-1 row-start-1 flex min-h-64 flex-col items-center justify-center rounded-box bg-primary p-6 text-center text-primary-content backface-hidden rotate-y-180">
+                  <RichText value={card.answer} />
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  ),
+});
