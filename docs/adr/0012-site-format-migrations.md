@@ -78,3 +78,8 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
 
 - **A new kind of field in a component's descriptor is a format step** (point 1): the items of a list in a site's own component may have a picture, a link and rich text (`media`, `link`, `richtext`), which an older build's `listItemFieldDataSchema` refuses. Without the step it would refuse such a site as damaged, not as one from a newer version. `MIGRATIONS[28]` (`richListItems`) only raises the number, as no stored site has any, and `test/fixtures/` gains `v29`.
 - It lands before the beta, so the beta ships with format 29. The floor stays at 24.
+
+## Amendment, 30 Dec 2026 (#1634): format 30, a business that is a new app or product
+
+- **A new choice of a stored setting is a format step** (point 1): `Organization` is a value of Site Settings' `businessKind` that an older build's schema refuses. `MIGRATIONS[29]` (`appOrProduct`) only raises the number, as no stored site has it, and `test/fixtures/` gains `v30`.
+- It lands before the beta, so the beta ships with format 30. The floor stays at 24.

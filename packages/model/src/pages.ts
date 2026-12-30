@@ -44,6 +44,10 @@ export function pageSlugFor(
   return uniqueSlug(slugify(name), slugsInFolder(site, folder, except));
 }
 
+/** Whether `page` is one the owner marked as the site's privacy page (#855): Page Settings' own. */
+export const isPrivacyPage = (page: PageEntry): boolean =>
+  page.kind === "page" && page.settings.privacy === true;
+
 /**
  * Adds an empty page `id` called `title` to `draft` (an undo step's), as the Pages panel and AI
  * apps add one (F-ED-13, 4.8): its slug follows the title and is free at the top level, it goes at

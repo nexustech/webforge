@@ -53,7 +53,10 @@ describe("what an error says (UI rules §8.1, #1737)", () => {
   });
 
   it("holds for what the check of a site's own component finds (#2166)", () => {
-    const found = keys.filter((key) => key.startsWith("componentCheck."));
+    // When it happens goes after what it says, so it's no message by itself.
+    const found = keys.filter(
+      (key) => key.startsWith("componentCheck.") && !key.startsWith("componentCheck.when"),
+    );
     expect(found.length).toBeGreaterThan(30);
     expect(found.filter((key) => !saysNextStep(english[key])).map((key) => english[key])).toEqual(
       [],

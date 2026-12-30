@@ -262,10 +262,13 @@ describe("the templates' styling (2.29, ST-8)", () => {
   };
 
   it("keep backgrounds of a template's own readable in every built-in theme, as New Site offers them all (#1556)", () => {
-    const own = templates.filter(({ template }) =>
-      elementsOf(template.site).some(
-        ({ props }) => props.lookGradientTo !== undefined || props.lookBackground !== undefined,
-      ),
+    // Launch has none, but its plans and sign-up sit on reversed colours (#1634).
+    const own = templates.filter(
+      ({ template }) =>
+        template.id === "launch" ||
+        elementsOf(template.site).some(
+          ({ props }) => props.lookGradientTo !== undefined || props.lookBackground !== undefined,
+        ),
     );
     // Repair's gradient is there to be read on, not left out.
     expect(own.map(({ template }) => template.id)).toContain("repair");
@@ -385,6 +388,86 @@ describe("the Restaurant template (#1557)", () => {
     );
     expect(inside).toContain("Form");
     expect(menu.items.filter((item) => item.hidden).map((item) => item.id)).toEqual(["menu-book"]);
+  });
+});
+
+describe("the Launch template (#1634)", () => {
+  const { template, images } = readTemplate("launch");
+  const made = (pages?: PageChoices) =>
+    siteFromTemplate(template, images, {
+      name: "Rosa's",
+      theme: template.site.theme,
+      business: {},
+      ...(pages === undefined ? {} : { pages }),
+    });
+  const others = template.site.pageOrder.filter(
+    (id) => id !== template.site.homePageId && template.site.pages[id]?.kind === "page",
+  );
+
+  it("is a new app or product, with nowhere to visit and nothing on the canvas asking where", () => {
+    const { general, contact } = template.site.settings;
+    expect(general).toMatchObject({ businessType: "services", businessKind: "Organization" });
+    expect(contact).toEqual({ email: "hello@example.com", openingHours: [] });
+    // What shows a detail from Site Settings shows a hint to add it while it's empty.
+    const asking = elementsOf(made()).filter(
+      ({ type, props }) =>
+        CATALOGUE[type]?.showsBusiness !== undefined ||
+        type === "ContactButtons" ||
+        JSON.stringify(props.bindings ?? {}).includes('"contact.'),
+    );
+    expect(asking).toEqual([]);
+  });
+
+  it.each<[string, PageChoices | undefined]>([
+    ["as it is", undefined],
+    ["with every other page left out", { leaveOut: others, recipes: [] }],
+    ["as one page", { leaveOut: [], recipes: [], onePage: true }],
+  ])("sends every waiting-list button to the sign-up on Home, %s", (_, pages) => {
+    const site = made(pages);
+    const signUp = (site.pages[site.homePageId]?.doc.content ?? []).filter(
+      ({ type }) => type === "Newsletter",
+    );
+    expect(signUp).toMatchObject([
+      // No address of a list, so publishing waits for the owner's, and no consent line made up.
+      { props: { action: "", consent: "", advanced: { anchorId: "waiting-list" } } },
+    ]);
+    const links = elementsOf(site).flatMap(({ type, props }) =>
+      type !== "Newsletter" && props.buttonLabel === "Join the waiting list"
+        ? [props.buttonLink ?? props.link]
+        : [],
+    );
+    // The Header's and the Hero's, and the three plans' while there is a Pricing page.
+    expect(links).toHaveLength(pages?.leaveOut.length ? 2 : 5);
+    for (const link of links) {
+      expect(link).toMatchObject({ pageId: site.homePageId, anchor: "waiting-list" });
+    }
+  });
+
+  it("shows no logos of customers it can't have yet, and says its reviews are of an early version", () => {
+    const elements = elementsOf(template.site);
+    expect(elements.filter(({ type }) => type.startsWith("Logo"))).toEqual([]);
+    const reviews = elements.filter(({ type }) => type === "Testimonial");
+    expect(reviews).toHaveLength(3);
+    for (const { props } of reviews) {
+      expect(props.role).toMatch(/^Tried it early/);
+      expect(props.quote).toMatch(/early|before it was finished/);
+      expect(props.quote).not.toMatch(/\d/);
+    }
+  });
+
+  it("marks what the sign-up promises, so the owner confirms it", () => {
+    const signUp = elementsOf(template.site).find(({ type }) => type === "Newsletter");
+    expect(exampleFields(signUp?.props ?? { id: "" })).toEqual(["text"]);
+  });
+
+  it("has a privacy page off the menu, in the Footer's small links", () => {
+    const [privacy] = Object.values(template.site.pages).filter(
+      ({ settings }) => settings.privacy === true,
+    );
+    const hidden = template.site.menu.items.filter(({ hidden }) => hidden);
+    expect(hidden).toMatchObject([{ kind: "page", pageId: privacy?.id }]);
+    const footer = template.site.layout.footer.find(({ type }) => type === "Footer");
+    expect(footer?.props.links).toEqual([privacy?.id]);
   });
 });
 
@@ -733,7 +816,11 @@ describe("every template's placeholders (#1557)", () => {
       const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
       const placeholders = results.find(({ rule }) => rule === "placeholders");
       expect(placeholders).toBeDefined();
-      expect(placeholders?.findings).toEqual([]);
+      // A privacy page opens with a note to its owner, found on purpose until they delete it.
+      const notes = Object.values(site.pages).flatMap(({ id, settings, doc }) =>
+        settings.privacy === true ? [`${id}/${doc.content[0]?.props.id}/text`] : [],
+      );
+      expect(placeholders?.findings.map(({ key }) => key)).toEqual(notes);
     },
   );
 });

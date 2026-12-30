@@ -15,7 +15,8 @@ const templateSummarySchema = z.strictObject({
   pages: z.int().min(1).max(100),
   /**
    * Its pages as the quick start's Pages step lists them (QS-1, 3.11b), in the Pages panel's
-   * order: each page's id and title, and whether it is the home page, which can't be left out.
+   * order: each page's id and title, whether it is the home page, which can't be left out, and
+   * whether it stays a page of its own when the site is one page, as a privacy page does (#1634).
    * "Page not found" isn't listed: every site has one.
    */
   pageList: z
@@ -24,6 +25,7 @@ const templateSummarySchema = z.strictObject({
         id: z.string().max(100),
         title: z.string().max(PAGE_TITLE_MAX),
         home: z.boolean(),
+        staysPage: z.boolean(),
       }),
     )
     .max(100),

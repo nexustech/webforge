@@ -63,6 +63,9 @@ export type AssistantKeys = Pick<
     anyKept(names: readonly string[], chosen: string | undefined): Promise<boolean>;
   };
 
+/** How long the check of a key may take: a server can take the request and never answer. */
+const KEY_CHECK_MS = 30_000;
+
 /** Whether `name` is a key only a newer version knows (#2865). */
 const isUnknown = (name: string) => !PROVIDER_KEYS.some((known) => known === name);
 
@@ -92,7 +95,10 @@ export function createAssistantKeys(options: AssistantKeysOptions): AssistantKey
   /** A key, checked with one request before it's kept: OpenRouter's `/key`, a server's `/models`. */
   const checkKey = async (url: string, key: string) => {
     try {
-      const response = await options.fetchFn(url, { headers: { authorization: `Bearer ${key}` } });
+      const response = await options.fetchFn(url, {
+        headers: { authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(KEY_CHECK_MS),
+      });
       await response.body?.cancel().catch(() => undefined);
       if (response.ok) return "ok";
       return response.status === 401 || response.status === 403 ? "refused" : "failed";

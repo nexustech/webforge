@@ -24,7 +24,7 @@ export function isErrorKey(key: string): boolean {
 
 /** What a next step starts with: something to do. */
 const TO_DO =
-  "(try|choose|check|open|edit|update|restart|free|ask|add|close|save|use|fix|make|paste|sign in|connect|wait|remove|rename|give|type|enter|turn|undo|copy|export|publish|import|install|unlock|delete|move|keep|click|report|replace|select|reload|change|allow|raise|test|read|fill in|leave|find|set|go|drop|accept|look|split)";
+  "(try|choose|check|open|edit|update|restart|free|ask|add|close|save|use|fix|make|paste|sign in|connect|wait|remove|rename|give|type|enter|turn|undo|copy|export|publish|import|install|unlock|delete|move|keep|click|report|replace|select|reload|change|allow|raise|test|read|fill in|leave|find|set|go|drop|accept|look|send|split|draw|put)";
 
 /** A next step: a sentence, or a clause after a comma or colon, that starts with something to do. */
 const NEXT_STEP = new RegExp(

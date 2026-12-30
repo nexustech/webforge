@@ -71,6 +71,7 @@ export {
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
+  COMPONENT_DRAWS_MAX,
   COMPONENT_PLACES_MAX,
   COMPONENT_PROBLEMS,
   COMPONENT_PROBLEMS_MAX,
@@ -82,6 +83,7 @@ export {
   componentProblemSchema,
   isProblemError,
   PROBLEM_NAME_MAX,
+  type ProblemWhen,
   problemParams,
   worstProblems,
 } from "./component-problems.js";
@@ -350,6 +352,7 @@ export {
   deletePageFrom,
   insertPage,
   isPageIn,
+  isPrivacyPage,
   pageEntryOf,
   pageIdsOf,
   pageNeighbour,
@@ -416,10 +419,12 @@ export {
   BUSINESS_KINDS,
   BUSINESS_NAME_MAX,
   BUSINESS_TYPES,
+  businessKindOf,
   CONSENT_MESSAGE_LABEL,
   CONSENT_MESSAGE_MAX,
   DAYS,
   defaultSiteSettings,
+  isPlaceKind,
   languageTagSchema,
   MEASUREMENT_ID_MAX,
   OPENING_HOURS_NOTE_MAX,

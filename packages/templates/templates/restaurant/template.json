@@ -3,7 +3,7 @@
   "category": "food",
   "example": false,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "Tallow & Quince",
@@ -667,42 +667,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "We came for one course and stayed for three. The lamb was wonderful.",
-                      "name": "Priya",
-                      "role": "Dinner for two",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "We came for one course and stayed for three. The lamb was wonderful.",
+                      "name": "Priya",
+                      "role": "Dinner for two"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "Warm, relaxed and delicious. We talked all evening and nobody hurried us.",
-                      "name": "George",
-                      "role": "Birthday dinner",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Warm, relaxed and delicious. We talked all evening and nobody hurried us.",
+                      "name": "George",
+                      "role": "Birthday dinner"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "The kind of place you tell your friends about, then wish you hadn’t.",
-                      "name": "Fern",
-                      "role": "Dinner with friends",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "The kind of place you tell your friends about, then wish you hadn’t.",
+                      "name": "Fern",
+                      "role": "Dinner with friends"
                     }
                   }
                 ]
@@ -963,16 +963,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-0",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Nell",
                       "role": "Head chef",
                       "text": "<p>Happiest with something slow in the oven.</p>",
                       "photo": {
                         "mediaId": "restaurant-nell"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   },
@@ -980,16 +980,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-1",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Tomas",
                       "role": "Front of house",
                       "text": "<p>Looks after the room, and likes to talk about wine.</p>",
                       "photo": {
                         "mediaId": "restaurant-tomas"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   }

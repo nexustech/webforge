@@ -10,6 +10,9 @@ export function codeOf(source: string): string {
   return compiled.code;
 }
 
+/** A job without its id, whichever kind it is. */
+type AskedJob = ViewJob extends infer Job ? (Job extends ViewJob ? Omit<Job, "id"> : never) : never;
+
 /** What a component's code is run as, from `address`, so an error's stack says where in it. */
 type Run = (code: string, address: string) => unknown;
 
@@ -52,7 +55,7 @@ export function page(modules: Readonly<Record<string, string>>, run: Run = asFun
   };
   startView(scope as unknown as Window & typeof globalThis);
   let jobs = 0;
-  const ask = async (job: Omit<ViewJob, "id">) => {
+  const ask = async (job: AskedJob) => {
     await expect.poll(() => waiting.length).toBe(1);
     const answered = new Promise<void>((resolve) => {
       onAnswer = resolve;
@@ -64,8 +67,10 @@ export function page(modules: Readonly<Record<string, string>>, run: Run = asFun
   };
   return {
     draw: (module: string, values: Readonly<Record<string, unknown>> = {}) =>
-      ask({ module, values }),
-    read: (module: string) => ask({ module }),
+      ask({ module, kind: "draw", values }),
+    read: (module: string) => ask({ module, kind: "read" }),
+    tryOut: (module: string, values: Readonly<Record<string, unknown>> = {}) =>
+      ask({ module, kind: "try", values }),
     scope,
   };
 }

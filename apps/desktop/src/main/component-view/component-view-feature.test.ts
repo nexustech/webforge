@@ -53,6 +53,7 @@ describe("componentViewFeature (6.23)", () => {
       mayStart: () => true,
       pageScript,
       reportCrash: vi.fn(),
+      checkTried: vi.fn(),
     });
     const ipc = fakeIpc(APP_URL);
     feature.register?.(ipc.ipc, (url) => url === APP_URL);
@@ -108,6 +109,7 @@ describe("componentViewFeature (6.23)", () => {
       mayStart: () => true,
       pageScript,
       reportCrash: vi.fn(),
+      checkTried: vi.fn(),
     });
     const ipc = fakeIpc(APP_URL);
     feature.register?.(ipc.ipc, (url) => url === APP_URL);
@@ -144,6 +146,7 @@ describe("componentViewFeature (6.23)", () => {
         mayStart: () => !quitting,
         pageScript: "",
         reportCrash: vi.fn(),
+        checkTried: vi.fn(),
       },
       () => {
         const next = Promise.withResolvers<{ drawingInViews: () => typeof views }>();

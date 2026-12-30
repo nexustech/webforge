@@ -59,7 +59,7 @@ function setUp(page?: Page, mayStart: () => boolean = () => true) {
           }),
         end: () => lose("ended"),
         ended: () => ended,
-      } satisfies Omit<ComponentView, "read">;
+      } satisfies Omit<ComponentView, "read" | "tryOut">;
     },
   });
   const draw = (name: string, title: unknown = "", afresh = false) =>

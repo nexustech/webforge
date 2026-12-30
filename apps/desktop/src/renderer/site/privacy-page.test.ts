@@ -2,6 +2,8 @@ import { t } from "@webforge/i18n";
 import { type NodeDoc, type PageId, type SiteDoc, siteDocSchema } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { siteFromTemplate } from "@webforge/templates";
+import { readTemplate } from "@webforge/templates/node";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -63,6 +65,17 @@ const failing = (site: SiteDoc) =>
   checkSite({ site, catalogue: CATALOGUE }, "publish")
     .results.filter((result) => result.findings.length > 0)
     .map((result) => result.rule);
+
+/** A site made from the Launch template, with the details given and without the pages left out. */
+function launchSite(business: { email?: string }, leaveOut: string[] = []): SiteDoc {
+  const { template, images } = readTemplate("launch");
+  return siteFromTemplate(template, images, {
+    name: "Rosa's",
+    theme: template.site.theme,
+    business,
+    pages: { leaveOut, recipes: [] },
+  });
+}
 
 describe("the privacy page (#855, PH5-1)", () => {
   it("says what a site with a contact form collects, from its business name and email", () => {
@@ -131,6 +144,45 @@ describe("the privacy page (#855, PH5-1)", () => {
     ]);
     expect(sections[2]?.text).toEqual([t("privacyPage.collectsNothing")]);
     expect(sections[4]?.text).toEqual([t("privacyPage.contactNoEmail")]);
+  });
+
+  it("is what the Launch template's says, but for its waiting list (#1634)", () => {
+    const site = launchSite({ email: "hello@rosas.example" });
+    const page = Object.values(site.pages).find(({ settings }) => settings.privacy === true);
+    expect(page).toMatchObject({
+      title: t("privacyPage.title"),
+      settings: { description: t("privacyPage.description") },
+    });
+    const own: Readonly<Record<string, string>> = {
+      "When you join our waiting list, we keep the email address you give us, to write to you when the app is ready.":
+        t("privacyPage.collectsSignups"),
+      "We keep your place on the waiting list until you unsubscribe.": t("privacyPage.keepSignups"),
+    };
+    let written = JSON.stringify(page?.doc.content);
+    for (const [waiting, newsletter] of Object.entries(own)) {
+      expect(written).toContain(waiting);
+      written = written.replace(waiting, newsletter);
+    }
+    expect(JSON.parse(written)).toEqual(privacyPageContent(site, CATALOGUE));
+  });
+
+  it.each([
+    ["an email address and the Contact page", "rosa@rosas-list.co.uk", []],
+    ["an email address and no Contact page", "rosa@rosas-list.co.uk", ["launch-contact"]],
+    ["no email address, with the Contact page", undefined, []],
+    ["neither", undefined, ["launch-contact"]],
+  ])("gives Launch's visitors an address to ask at, with %s (#1634)", (_, email, leaveOut) => {
+    const site = launchSite(email === undefined ? {} : { email }, leaveOut);
+    const page = Object.values(site.pages).find(({ settings }) => settings.privacy === true);
+    // The person's own, or the sample's, which Site Check has them put right before publishing.
+    expect(sectionsOf(page?.doc.content ?? []).at(-1)?.text).toEqual([
+      t("privacyPage.contactEmail", { email: email ?? "hello@example.com" }),
+    ]);
+    const { results } = checkSite({ site, catalogue: CATALOGUE }, "publish");
+    const listed = results
+      .flatMap(({ findings }) => findings)
+      .filter(({ key }) => key.includes("privacy-contact"));
+    expect(listed).toHaveLength(email === undefined ? 1 : 0);
   });
 
   it("writes a business name with & or < as text, not HTML", () => {

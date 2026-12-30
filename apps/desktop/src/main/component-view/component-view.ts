@@ -5,10 +5,13 @@ import {
   type DrawAnswer,
   READ_FAILURES,
   type ReadAnswer,
+  type TryAnswer,
   VIEW_ANSWER_MAX,
   VIEW_ERROR_MAX,
   VIEW_FAILURES,
   VIEW_LOADER,
+  VIEW_MISSING_MAX,
+  VIEW_NAME_MAX,
   VIEW_PATHS,
   type ViewAnswer,
   type ViewJob,
@@ -63,11 +66,21 @@ export type DrawOutcome = DrawAnswer | Lost;
 /** What came of reading what a component says of itself, as {@link DrawOutcome} is. */
 export type ReadOutcome = ReadAnswer | Lost;
 
+/** What came of trying a component for its check, as {@link DrawOutcome} is. */
+export type TryOutcome = TryAnswer | Lost;
+
 /** A component to read: its compiled code, by its source's SHA-256. */
 type ReadJob = Pick<ViewJob, "module"> & { readonly code: string };
 
 /** A component to draw, and its values. */
-export type DrawJob = ReadJob & Required<Pick<ViewJob, "values">>;
+export type DrawJob = ReadJob & {
+  readonly values: Readonly<Record<string, unknown>>;
+};
+
+/** A job with what the page is to do with it. */
+type GivenJob =
+  | ({ readonly kind: "read" } & ReadJob)
+  | ({ readonly kind: "draw" | "try" } & DrawJob);
 
 /** The memory of a view's process and of main, in bytes; undefined for a process not listed. */
 export type MemoryReading = {
@@ -91,6 +104,8 @@ export type ComponentView = {
   draw(job: DrawJob, withinMs: number): Promise<DrawOutcome>;
   /** Runs `job`'s code for what the component says of itself, as {@link draw} does, and draws nothing. */
   read(job: ReadJob, withinMs: number): Promise<ReadOutcome>;
+  /** Draws `job` as {@link draw} does, for its check: it says what the code threw, or got wrong. */
+  tryOut(job: DrawJob, withinMs: number): Promise<TryOutcome>;
   /** Ends it, whatever it's doing. */
   end(): void;
   /** Why it was ended, once it has been. */
@@ -107,11 +122,33 @@ const answerSchema: z.ZodType<ViewAnswer> = z.discriminatedUnion("status", [
     details: z.string().max(VIEW_ERROR_MAX).optional(),
     line: z.int().positive().optional(),
   }),
+  z.strictObject({
+    status: z.literal("tried"),
+    html: z.string(),
+    missing: z
+      .array(
+        z.strictObject({
+          what: z.enum(["field", "option", "needed"]),
+          name: z.string().max(VIEW_NAME_MAX),
+          of: z.string().max(VIEW_NAME_MAX).optional(),
+        }),
+      )
+      .max(VIEW_MISSING_MAX),
+  }),
+  z.strictObject({
+    status: z.literal("untried"),
+    reason: z.enum(VIEW_FAILURES),
+    details: z.string().max(VIEW_ERROR_MAX).optional(),
+    line: z.int().positive().optional(),
+  }),
 ]);
 
 const isDrawAnswer = (answer: ViewAnswer): answer is DrawAnswer =>
   answer.status === "drawn" || answer.status === "failed";
-const isReadAnswer = (answer: ViewAnswer): answer is ReadAnswer => !isDrawAnswer(answer);
+const isReadAnswer = (answer: ViewAnswer): answer is ReadAnswer =>
+  answer.status === "read" || answer.status === "unread";
+const isTryAnswer = (answer: ViewAnswer): answer is TryAnswer =>
+  answer.status === "tried" || answer.status === "untried";
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title></title><script src="${VIEW_PATHS.script}"></script>`;
 
@@ -160,10 +197,10 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
   let requests = 0;
   /** The page's own ask for a job, held until there is one. */
   let giveNext: ((response: Response) => void) | undefined;
-  /** The draw or the read under way, from when it's asked for. */
+  /** The job under way, from when it's asked for. */
   let current:
     | {
-        readonly job: ReadJob & Pick<ViewJob, "values">;
+        readonly job: GivenJob;
         readonly id: string;
         readonly withinMs: number;
         /** Takes the page's answer, unless it isn't one to this kind of job. */
@@ -187,12 +224,12 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
     current = undefined;
   };
 
-  /** Gives the page the draw under way, once both are there. */
+  /** Gives the page the job under way, once both are there. */
   const give = () => {
     if (giveNext === undefined || current === undefined || doing !== "waiting") return;
     const { id, job } = current;
-    const { module, values } = job;
-    const message: ViewJob = { id, module, ...(values === undefined ? {} : { values }) };
+    const { code: _, ...given } = job;
+    const message: ViewJob = { id, ...given };
     requests = 0;
     now("drawing");
     giveNext(answered(JSON.stringify(message), "application/json"));
@@ -298,7 +335,7 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
 
   /** Gives the page `job`, once it's free; `isIts` says which answers are to that kind of job. */
   const ask = <A extends ViewAnswer>(
-    job: ReadJob & Pick<ViewJob, "values">,
+    job: GivenJob,
     withinMs: number,
     isIts: (answer: ViewAnswer) => answer is A,
   ): Promise<A | Lost> =>
@@ -322,9 +359,12 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
     });
 
   return {
-    draw: (job, withinMs) => ask(job, withinMs, isDrawAnswer),
-    // Never with values, whatever the job holds: they'd make it a draw.
-    read: ({ module, code }, withinMs) => ask({ module, code }, withinMs, isReadAnswer),
+    draw: ({ module, code, values }, withinMs) =>
+      ask({ kind: "draw", module, code, values }, withinMs, isDrawAnswer),
+    tryOut: ({ module, code, values }, withinMs) =>
+      ask({ kind: "try", module, code, values }, withinMs, isTryAnswer),
+    read: ({ module, code }, withinMs) =>
+      ask({ kind: "read", module, code }, withinMs, isReadAnswer),
     end: () => lose("ended"),
     ended: () => end,
   };

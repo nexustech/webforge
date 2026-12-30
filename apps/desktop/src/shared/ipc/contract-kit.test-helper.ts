@@ -230,6 +230,26 @@ export function sampleOf(schema: z.ZodType): Sample {
   return { ok: false, where: `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}` };
 }
 
+/**
+ * One answer for each `status` that `response` allows, a union's or an object's of its own (#3100):
+ * what main may answer a call with, besides throwing. None for a response without a `status`.
+ */
+export function answersByStatus(
+  response: z.ZodType,
+): readonly { readonly status: string; readonly answer: unknown }[] {
+  const def = defOf(response);
+  if (def.type === "union") return (def.options as z.ZodType[]).flatMap(answersByStatus);
+  const status = (def.shape as Record<string, z.ZodType> | undefined)?.status;
+  if (def.type !== "object" || status === undefined) return [];
+  const { values, entries } = defOf(status);
+  const statuses = (values ?? Object.values((entries ?? {}) as object)) as readonly unknown[];
+  const made = sampleOf(response);
+  if (!made.ok) throw new Error(`No answer can be made for ${statuses.join(", ")}: ${made.where}`);
+  return statuses
+    .filter((each) => typeof each === "string")
+    .map((each) => ({ status: each, answer: { ...(made.value as object), status: each } }));
+}
+
 /** What {@link overLimit} made: `value` with one string or list over its cap, or where it couldn't. */
 export type OverLimit =
   | { readonly ok: true; readonly value: unknown }

@@ -3,7 +3,7 @@ import { pressKeepsSizes } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import { type ReactNode, useState } from "react";
 import { expect, within } from "storybook/test";
-import { HeldCard, type HeldOutcome } from "./HeldCard.js";
+import { HeldCard, type HeldOutcome, type HeldProblem } from "./HeldCard.js";
 
 // The card for a reply's held changes (6.9e, AIA-5's Review before applying), at a side panel's
 // width.
@@ -23,13 +23,18 @@ function Frame({ children }: { readonly children: ReactNode }) {
 }
 
 /** The card waiting, applying, or after the changes went. */
-const card = (options: { applying?: boolean; outcome?: HeldOutcome }): Story => ({
+const card = (options: {
+  applying?: boolean;
+  outcome?: HeldOutcome;
+  problem?: HeldProblem;
+}): Story => ({
   render: () => (
     <Frame>
       <HeldCard
         held={options.outcome === undefined ? HELD : []}
         links={[{ host: "business.example.com", href: "https://business.example.com/bakery" }]}
         outcome={options.outcome}
+        problem={options.problem}
         applying={options.applying === true}
         onApply={() => undefined}
         onDiscard={() => undefined}
@@ -78,6 +83,15 @@ export const PressingApplyChanges: Story = {
     expect(discard.getBoundingClientRect().left, "Discard's left edge after the press").toBe(left);
   },
 };
+
+/** Apply Changes didn't work (#3085): said above the buttons, which are there to press again. */
+export const ApplyFailed: Story = card({ problem: "failed" });
+
+/** The assistant is still at work on the site, so the changes can't be applied yet. */
+export const ApplyBusy: Story = card({ problem: "busy" });
+
+/** Discard didn't work: the changes still wait. */
+export const DiscardFailed: Story = card({ problem: "not-discarded" });
 
 /** Discarded by the person. */
 export const Discarded: Story = card({ outcome: "discarded" });

@@ -22,6 +22,8 @@ import { APPEARANCE_FIELDS, appearanceBoxClasses } from "./appearance.js";
 import { boxClasses } from "./box-classes.js";
 import { textAroundKey } from "./box-text.js";
 import { COLUMN_LAYOUT_CLASS, COLUMN_LAYOUTS } from "./catalogue/column-layouts.js";
+import { siteLibrary } from "./catalogue/index.js";
+import { colorClass } from "./color-class.js";
 import { SECTION_PADDING } from "./frame.js";
 import { joinedButtonClasses } from "./on-ground.js";
 import { DEVICE_RANGE } from "./responsive-classes.js";
@@ -166,6 +168,17 @@ describe("the site Storybook's CSS", () => {
         }
       }
     }
+  });
+
+  it("compiles every theme colour an element's own colour field can have (#2166)", () => {
+    const offered = ["Heading", "Icon", "SocialLinks"].flatMap((type) => {
+      const field = siteLibrary.components[type]?.fields.color;
+      return field?.kind === "color" ? field.options.map(({ value }) => value) : [];
+    });
+    const classes = offered.map((value) => colorClass("text", value)).filter((name) => name !== "");
+    expect(classes.length).toBeGreaterThan(5);
+    // Page isn't offered, but can be stored: "Your colours, reversed" has a title in it.
+    for (const name of [...classes, "text-base-100"]) expect(inline).toContain(name);
   });
 
   it("compiles the classes the components take from the model (#1641, #1589)", () => {

@@ -25,6 +25,7 @@ import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
 import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
+import { useRunning } from "../use-running.js";
 import { addedSomeNotice, addWithProgress, chooseAndImport } from "./choose-media.js";
 import { documentFacts, documentIcon } from "./document-types.js";
 import { importDrop, importOutcome, NOTHING_ADDED, type Notify } from "./import-media.js";
@@ -39,7 +40,6 @@ import {
 } from "./media-commands.js";
 import { mediaUsage, unplacedSharedUsage } from "./media-usage.js";
 import { useGesture } from "./use-gesture.js";
-import { useRunning } from "./use-running.js";
 
 /** Props of {@link MediaPanel}. */
 export type MediaPanelProps = {

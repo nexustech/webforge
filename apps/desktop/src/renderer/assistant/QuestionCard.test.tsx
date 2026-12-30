@@ -38,3 +38,21 @@ describe("the note while an answer is sent (#2801)", () => {
     expect(onNote).toHaveBeenCalledTimes(2);
   });
 });
+
+it("still shows a note written for a question that ended unanswered, to copy (#3085)", () => {
+  const card = (note: string) => (
+    <QuestionCard
+      question="Which look would you like?"
+      answers={["Calm", "Bold"]}
+      waiting={false}
+      busy={false}
+      note={note}
+      onNote={() => undefined}
+      onAnswer={() => undefined}
+    />
+  );
+  const { rerender } = render(card("Keep the logo"));
+  expect(screen.getByText("Your note").nextElementSibling?.textContent).toBe("Keep the logo");
+  rerender(card(""));
+  expect(screen.queryByText("Your note")).toBeNull();
+});

@@ -52,6 +52,33 @@ describe("PasswordInput (#1735)", () => {
     expect(toggle().getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("hides again as what it holds is sent, though it stays (#3085)", async () => {
+    const user = userEvent.setup();
+    const drawn = (sending: boolean, value = MADE_UP) => (
+      <TooltipProvider>
+        <PasswordInput
+          aria-label="Password"
+          value={value}
+          sending={sending}
+          onChange={() => undefined}
+        />
+      </TooltipProvider>
+    );
+    const { rerender } = render(drawn(false));
+    await user.click(toggle());
+    expect(field().type).toBe("text");
+    rerender(drawn(true));
+    expect(field().type).toBe("password");
+    expect(field().value).toBe(MADE_UP);
+
+    // Shown while it's on its way, then taken: the next one starts hidden.
+    await user.click(toggle());
+    expect(field().type).toBe("text");
+    rerender(drawn(false, ""));
+    rerender(drawn(false, "another-made-up"));
+    expect(field().type).toBe("password");
+  });
+
   it("hides again once emptied, by Save Key or by hand, so the next value starts hidden (#1794)", async () => {
     const user = userEvent.setup();
     render(<Field />);

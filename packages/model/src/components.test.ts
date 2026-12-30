@@ -361,6 +361,8 @@ const SHAPES: Readonly<Record<number, string>> = {
   28: "452cb9826104d0d8",
   // A list's items may have pictures, links and rich text (#2942).
   29: "62d0947f25d8a0ad",
+  // A new app or product is a kind of business (#1634): the components part is as it was.
+  30: "62d0947f25d8a0ad",
 };
 
 /** A short hash of `text` (FNV-1a, 32 bits, twice over): enough to tell two shapes apart. */

@@ -26,6 +26,12 @@ describe("the words for a component's problem (#2166)", () => {
     expect(readDefinition(huge)).toEqual({ problems: [{ code: "fields-too-long" }] });
   });
 
+  it("say how much HTML is too much", () => {
+    const told = (code: "drawing-too-long" | "filled-too-long") => problemWords({ code });
+    expect(told("drawing-too-long")).toMatch(/more than \d[\d,]+ characters of HTML/);
+    expect(told("filled-too-long")).toMatch(/over \d[\d,]+ characters of HTML/);
+  });
+
   it.each([
     // Missing, wrongly made, and one that isn't taken: each with its own words.
     [{ a: { kind: "text" } }, "part-missing", "label", /needs “label”, and it's missing\. Add it/],
@@ -87,5 +93,20 @@ describe("the words for a component's problem (#2166)", () => {
   it("say each limit as a number", () => {
     expect(problemWords({ code: "too-long" })).toContain("100,000");
     expect(problemWords({ code: "too-many-fields" })).toContain("100 at most");
+  });
+
+  it("name the text colour that goes with a background of the theme's, and no other's", () => {
+    const words = (name: string) => problemWords({ code: "background", name });
+    for (const [name, other] of [
+      ["bg-base-100", "text-base-content"],
+      ["bg-primary", "text-primary-content"],
+      ["bg-base-content", "text-base-100"],
+      ["bg-primary-content", "text-primary"],
+    ] as const) {
+      expect(words(name)).toContain(`Add “${other}”,`);
+    }
+    for (const name of ["bg-black", "bg-slate-900", "bg-[#fff]"]) {
+      expect(words(name)).toMatch(/Add a light text colour if it's dark, or a dark one/);
+    }
   });
 });

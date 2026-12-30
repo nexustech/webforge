@@ -76,6 +76,21 @@ describe("template placeholders (2.15, Q6 refined)", () => {
     expect(dish(3)).toBe(dish(0));
   });
 
+  it("draws a different screen of an app for each of four seeds, with room at its edges (#1634)", () => {
+    const wide = { ...spec, width: 96, height: 60, motif: "screen" } as const;
+    const screens = [0, 1, 2, 3].map((seed) => drawPlaceholder({ ...wide, seed }));
+    expect(new Set(screens.map((pixels) => Buffer.from(pixels).toString("base64"))).size).toBe(4);
+    for (const pixels of screens) {
+      const corner = pixels.subarray(0, 3).join();
+      const rows = [0, wide.height - 1].map((row) => row * wide.width * 3);
+      for (const start of rows) {
+        for (let at = 0; at < wide.width; at++) {
+          expect(pixels.subarray(start + at * 3, start + at * 3 + 3).join()).toBe(corner);
+        }
+      }
+    }
+  });
+
   it("uses only the colours given, blended at the shapes' edges", () => {
     const pixels = drawPlaceholder({ ...spec, motif: "portrait" });
     // The top-left corner is the background.

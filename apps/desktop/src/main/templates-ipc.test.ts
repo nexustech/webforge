@@ -38,16 +38,25 @@ describe("templatesFeature (2.14a)", () => {
       pages: 4,
       // Its pages for the quick start's Pages step (3.11b), "Page not found" left out.
       pageList: [
-        { id: "cafe-home", title: "Home", home: true },
-        { id: "cafe-menu", title: "Our Menu", home: false },
-        { id: "cafe-about", title: "About us", home: false },
-        { id: "cafe-visit", title: "Visit us", home: false },
+        { id: "cafe-home", title: "Home", home: true, staysPage: false },
+        { id: "cafe-menu", title: "Our Menu", home: false, staysPage: false },
+        { id: "cafe-about", title: "About us", home: false, staysPage: false },
+        { id: "cafe-visit", title: "Visit us", home: false, staysPage: false },
       ],
       theme: "bistro",
       thumbnail: `data:image/png;base64,${readFileSync(cafe?.thumbnail ?? "").toString("base64")}`,
     });
     // Every other template too, in the order the app ships them.
     expect(listed.map((each) => each.id)).toEqual(LISTED);
+  });
+
+  it("says which page stays a page of its own on a one-page site: Launch's privacy page (#1634)", async () => {
+    const listed = (await invoker()()) as {
+      id: string;
+      pageList: { id: string; staysPage: boolean }[];
+    }[];
+    const staying = listed.flatMap(({ pageList }) => pageList.filter((page) => page.staysPage));
+    expect(staying.map(({ id }) => id)).toEqual(["launch-privacy"]);
   });
 
   it("leaves Blank out: New Site offers it on its own (2.15c)", async () => {
