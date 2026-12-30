@@ -501,13 +501,14 @@ function OpenPanel(
           // Grows with its text (#2648) from three lines, to a third of the panel, then scrolls
           // inside itself. While a message waits it keeps to its three lines (its minimum height
           // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow. With a
-          // failure to say as well, it's one line in a panel under 22rem: 307 px at 960 × 600.
+          // failure to say as well, it's one line in a panel up to 352 px tall: three lines need
+          // about 334, and the panel is 307 at 960 × 600.
           grow
           rows={3}
           className={cn(
             waiting === undefined ? "max-h-[33cqh]" : "max-h-0",
             // Over the minimum height that `grow` sets on the element itself.
-            crowded && "[@container(max-height:22rem)]:min-h-[calc(1lh+var(--spacing)*2+2px)]!",
+            crowded && "[@container(max-height:352px)]:min-h-[calc(1lh+var(--spacing)*2+2px)]!",
           )}
           onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {

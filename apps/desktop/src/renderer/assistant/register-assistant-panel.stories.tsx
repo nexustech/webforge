@@ -486,15 +486,15 @@ export const StopFailedWhileOneWaits: Story = stopFailedWhileOneWaits(SMALLEST, 
 export const StopFailedWhileOneWaitsLargerWindow: Story = stopFailedWhileOneWaits(LARGER, 3);
 
 /**
- * New Conversation fails while a brief waits for a reply's changes to be applied, at 960 × 600
- * (#3085): two lines come in under the controls, and the panel still doesn't scroll, the waiting
- * message keeps its buttons inside it, and Send stays in view.
+ * New Conversation fails while a brief waits for a reply's changes to be applied, in the panel
+ * `slot` px tall (#3085): two lines come in under the controls, the box has one line, the panel
+ * doesn't scroll, the waiting message keeps its buttons inside it, and Send stays in view.
  */
-export const NewConversationFailedWhileOneWaits: Story = {
-  ...story({ delayMs: 1_000_000, fails: ["newConversation"] }, undefined, {}, SMALLEST + FRAME),
+const newConversationFailedWhileOneWaits = (slot: number): Story => ({
+  ...story({ delayMs: 1_000_000, fails: ["newConversation"] }, undefined, {}, slot + FRAME),
   play: async (context) => {
     const { canvas, userEvent } = context;
-    const { box, panel } = await sentFromBox(context, "Say we open on Saturdays");
+    const { box, panel, usual, height } = await sentFromBox(context, "Say we open on Saturdays");
     pasteInto(box, BRIEF);
     const sendAfter = await canvas.findByRole("button", { name: "Send After This Reply" });
     await waitFor(() => expect(sendAfter).not.toHaveAttribute("aria-disabled", "true"));
@@ -516,6 +516,8 @@ export const NewConversationFailedWhileOneWaits: Story = {
     await canvas.findByText(/^Sends once you apply or discard/);
     await userEvent.click(canvas.getByRole("button", { name: "New Conversation" }));
     await canvas.findByRole("alert");
+    const line = Number.parseFloat(getComputedStyle(box).lineHeight);
+    await expect(height()).toBeCloseTo(usual - 2 * line, 0);
     const waiting = canvas.getByRole("region", { name: "Message waiting to send" });
     await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
@@ -523,7 +525,15 @@ export const NewConversationFailedWhileOneWaits: Story = {
       canvas.getByRole("button", { name: "Send" }).getBoundingClientRect().bottom,
     ).toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
   },
-};
+});
+
+/** At 960 × 600 there's room for both only with one line for the box. */
+export const NewConversationFailedWhileOneWaits: Story =
+  newConversationFailedWhileOneWaits(SMALLEST);
+
+/** A little taller, as in a window 620 px high, there's still not room for three. */
+export const NewConversationFailedWhileOneWaitsTallerPanel: Story =
+  newConversationFailedWhileOneWaits(325);
 
 // A reply followed while the person is at the conversation's end (#2663), and left alone once they
 // scroll up. The fake writes it a word every 20 ms, so it runs well past the conversation at
