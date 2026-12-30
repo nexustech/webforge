@@ -23,7 +23,7 @@ const GOOD = new Set([
 ]);
 
 /** Work that can take long (UI rules §8.1): the button that stops it, or why there's none. */
-export type LongWork = { readonly stoppedBy: () => HTMLElement } | { readonly noStop: string };
+type LongWork = { readonly stoppedBy: () => HTMLElement } | { readonly noStop: string };
 
 /** One place a call is made from, for the judge to make go wrong. */
 export type CallEntry = {
