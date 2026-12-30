@@ -22,6 +22,7 @@ import type { createMyThemes } from "./my-themes.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
+import { newSiteLanguages } from "./regional-language.js";
 import { sendEvent } from "./send-event.js";
 import { siteCallsFeature } from "./site/site-calls.js";
 import type { siteFontsOf } from "./site/site-fonts.js";
@@ -231,6 +232,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
         recent: recentSites,
         ...siteSwitch.switches,
         template: templates.template,
+        newSiteLanguages: () => newSiteLanguages(app),
         flush: requestFlush,
         keptCopies,
       },

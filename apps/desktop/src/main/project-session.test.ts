@@ -171,6 +171,7 @@ describe("ProjectSession", () => {
             at,
             { name: "Rosa's Bakery", theme: "light" },
             shippedTemplateReader(TEMPLATES_DIR),
+            ["en-US"],
           ),
       });
 

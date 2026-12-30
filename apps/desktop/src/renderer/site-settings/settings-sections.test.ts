@@ -10,7 +10,7 @@ import {
   siteSettingsSpec,
 } from "./settings-sections.js";
 import { CHANGEABLE_LABELS, labelOptions, labelPlace } from "./site-labels.js";
-import { languageOptions, SITE_LANGUAGES } from "./site-languages.js";
+import { languageOptions } from "./site-languages.js";
 
 /** The Forms section's choice of service, for a site with a Netlify destination or not. */
 function serviceChoices(onNetlify: boolean, formService: SettingsForm["formService"] = "") {

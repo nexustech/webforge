@@ -32,6 +32,8 @@ export const E2E_VALUES = {
   netlifyApi: "WEBFORGE_E2E_NETLIFY_API",
   /** How long each version's save waits first, in milliseconds (#1949, `versions-ipc.ts`). */
   slowVersionSave: "WEBFORGE_E2E_SLOW_VERSION_SAVE",
+  /** The computer's languages a new site's is chosen from, with commas (#3092, `regional-language.ts`). */
+  newSiteLanguages: "WEBFORGE_E2E_NEW_SITE_LANGUAGES",
 } as const;
 
 /**

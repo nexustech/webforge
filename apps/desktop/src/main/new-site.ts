@@ -5,12 +5,14 @@ import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/
 import { readTemplate, type TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
 import type { NewSiteRequest } from "../shared/ipc/project.js";
+import { SITE_LANGUAGES } from "../shared/site-languages.js";
 import type {
   BuildSiteOutcome,
   PreparedImport,
   PrepareOutcome,
 } from "../shared/storage-writer-protocol.js";
 import { logFailure } from "./log.js";
+import { regionalLanguageFor } from "./regional-language.js";
 import type { SessionStores } from "./session-stores.js";
 import { recordSteps, timeStep, timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
@@ -129,10 +131,24 @@ export async function newSiteStore(
 }
 
 /**
+ * The language a new site starts in (#3092): the computer's own kind of its template's, so a site
+ * made in the UK writes 17:30 and 29 December 2026 where plain `en` writes them as Americans do.
+ * Only a language with no region is changed, and only to one Site Settings offers.
+ */
+function newSiteLanguage(language: string, computerLanguages: readonly string[]): string {
+  if (language.includes("-")) return language;
+  const regional = regionalLanguageFor(language, SITE_LANGUAGES, computerLanguages);
+  // On purpose: plain `en` writes times and dates as `en-US` does, and says no country. Many
+  // computers outside America are set to `en-US`, and `en-US` would tell search engines that a
+  // business's address is in the United States (`postal-address.ts`). No country beats a wrong one.
+  return regional === undefined || regional === "en-US" ? language : regional;
+}
+
+/**
  * Makes the site New Site asked for at `path` (2.14a, F-SITE-1): the template's pages, Header and
  * Footer, menu and settings, with its images as Media assets, or the Blank template's without one
  * (2.15c). Named as typed, in the chosen theme preset (the default theme for a preset this build
- * doesn't have).
+ * doesn't have), in the computer's own kind of the template's language ({@link newSiteLanguage}).
  *
  * Nothing of it is written on the main thread (#2614): each image is read, checked and hashed by
  * the storage writer, then the writer builds the whole file, images and site, in one transaction
@@ -143,6 +159,7 @@ export async function makeNewSite(
   path: string,
   request: NewSiteRequest,
   template: TemplateReader,
+  computerLanguages: readonly string[],
 ): Promise<void> {
   // The quick start's own colours on the preset (3.11b), or the preset as it is.
   const theme = request.themeTokens ?? themePreset(request.theme) ?? DEFAULT_THEME;
@@ -155,11 +172,13 @@ export async function makeNewSite(
     ...(request.business === undefined ? {} : { business: request.business }),
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
+  const { general } = site.settings;
+  general.language = newSiteLanguage(general.language, computerLanguages);
   // The site's first style brief (AS-1, 5.54), which the person sees and changes in Site Settings:
   // the one an AI app's brief gave (#2773), or the quick start's *Tell us about your business*,
   // sent only with the assistant on. The quick start never sends both; the one named for it wins.
   const styleBrief = request.styleBrief ?? request.about;
-  if (styleBrief !== undefined) site.settings.general.styleBrief = styleBrief;
+  if (styleBrief !== undefined) general.styleBrief = styleBrief;
   const items = await prepareImages(writer, folder);
   const built = await writer.build(path, request.name, site, items);
   // A build that fails throws with the writer's error code, so the log says what it said when

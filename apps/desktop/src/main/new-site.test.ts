@@ -31,6 +31,9 @@ let sitePath: string;
 const opened: ProjectStore[] = [];
 const templates = readTemplates();
 
+/** A computer all in American English, which leaves a new site the template's own `en`. */
+const AMERICAN = ["en-US"];
+
 /** Reads the shipped templates, as main does. */
 const shipped = shippedTemplateReader(TEMPLATES_DIR);
 
@@ -79,6 +82,7 @@ describe("makeNewSite (2.14a)", () => {
       sitePath,
       { name: "Rosa's Bakery", theme: "atelier", template: "cafe" },
       shipped,
+      AMERICAN,
     );
 
     const store = made();
@@ -134,6 +138,7 @@ describe("makeNewSite (2.14a)", () => {
       sitePath,
       { name: "Rosa's Bakery", theme: "atelier", template: "cafe", themeTokens },
       shipped,
+      AMERICAN,
     );
 
     // The quick start's theme as it sent it, with Animations on Subtle, as a brief's site gets too
@@ -152,6 +157,7 @@ describe("makeNewSite (2.14a)", () => {
         business: { phone: "+44 1234 567890" },
       },
       shipped,
+      AMERICAN,
     );
 
     const site = made().readSite();
@@ -169,6 +175,7 @@ describe("makeNewSite (2.14a)", () => {
       sitePath,
       { name: "Rosa's Bakery", theme: "atelier", template: "cafe", about },
       shipped,
+      AMERICAN,
     );
     expect(made().readSite().settings.general.styleBrief).toBe(about);
   });
@@ -186,6 +193,7 @@ describe("makeNewSite (2.14a)", () => {
         styleBrief,
       },
       shipped,
+      AMERICAN,
     );
     const site = made().readSite();
     expect(site.settings.general.styleBrief).toBe(styleBrief);
@@ -208,7 +216,7 @@ describe("makeNewSite (2.14a)", () => {
     ).toBe(true);
     // And one sent past that check anyway gives the writer a site it refuses: no file.
     const into = writer();
-    await expect(makeNewSite(into, sitePath, request, shipped)).rejects.toThrow(
+    await expect(makeNewSite(into, sitePath, request, shipped, AMERICAN)).rejects.toThrow(
       "Template cafe's site couldn't be built",
     );
     expect(existsSync(sitePath)).toBe(false);
@@ -223,7 +231,7 @@ describe("makeNewSite (2.14a)", () => {
 
     const into = writer();
     const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
-    await expect(makeNewSite(into, sitePath, request, only(changed))).rejects.toThrow(
+    await expect(makeNewSite(into, sitePath, request, only(changed), AMERICAN)).rejects.toThrow(
       `image ${first.file} isn't as its manifest says (another hash)`,
     );
     // Checked before anything is written: no file, and the one prepared is let go.
@@ -232,14 +240,16 @@ describe("makeNewSite (2.14a)", () => {
     expect(into.discard).toHaveBeenCalledOnce();
 
     const unread = { ...writer(), prepare: async () => ({ status: "failed" }) as const };
-    await expect(makeNewSite(unread, sitePath, request, shipped)).rejects.toThrow("(failed)");
+    await expect(makeNewSite(unread, sitePath, request, shipped, AMERICAN)).rejects.toThrow(
+      "(failed)",
+    );
 
     const unbuilt = {
       ...writer(),
       build: async () => ({ status: "failed", code: "SqliteError SQLITE_FULL" }) as const,
     };
     // The writer's error, named as main would have named it, for the log.
-    await expect(makeNewSite(unbuilt, sitePath, request, shipped)).rejects.toMatchObject({
+    await expect(makeNewSite(unbuilt, sitePath, request, shipped, AMERICAN)).rejects.toMatchObject({
       message: "Template cafe's site couldn't be built",
       name: "SqliteError",
       code: "SQLITE_FULL",
@@ -252,7 +262,7 @@ describe("makeNewSite (2.14a)", () => {
     const into = writer();
     // Longer than the build's request allows: the thread refuses it before it takes an image.
     const request = { name: "B".repeat(201), theme: "light", template: "cafe" } as const;
-    await expect(makeNewSite(into, sitePath, request, only(folder))).rejects.toThrow(
+    await expect(makeNewSite(into, sitePath, request, only(folder), AMERICAN)).rejects.toThrow(
       "Template cafe's site couldn't be built",
     );
     expect(into.build).toHaveBeenCalledOnce();
@@ -270,7 +280,9 @@ describe("makeNewSite (2.14a)", () => {
 
     const into = writer();
     const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
-    await expect(makeNewSite(into, sitePath, request, only(broken))).rejects.toThrow(TypeError);
+    await expect(makeNewSite(into, sitePath, request, only(broken), AMERICAN)).rejects.toThrow(
+      TypeError,
+    );
     // Nothing held in the writer to let go, and nothing written.
     expect(into.prepare).not.toHaveBeenCalled();
     expect(into.build).not.toHaveBeenCalled();
@@ -308,7 +320,7 @@ describe("makeNewSite (2.14a)", () => {
       staged.place().close();
       // The new way: the writer builds it whole.
       const request = { name: "Rosa's Bakery", theme: "atelier", template: "cafe" } as const;
-      await makeNewSite(writer(), sitePath, request, shipped);
+      await makeNewSite(writer(), sitePath, request, shipped, AMERICAN);
 
       const built = fileRows(sitePath);
       expect(built).toEqual(fileRows(oldPath));
@@ -325,7 +337,13 @@ describe("makeNewSite (2.14a)", () => {
   it("writes the Blank template without a template chosen, named and in the chosen theme (2.15c)", async () => {
     const into = writer();
 
-    await makeNewSite(into, sitePath, { name: "Hightown Plumbing", theme: "workshop" }, shipped);
+    await makeNewSite(
+      into,
+      sitePath,
+      { name: "Hightown Plumbing", theme: "workshop" },
+      shipped,
+      AMERICAN,
+    );
 
     const store = made();
     const site = store.readSite();
@@ -362,6 +380,7 @@ describe("makeNewSite (2.14a)", () => {
         sitePath,
         { name: "Bakery", theme: "light" },
         shippedTemplateReader(empty),
+        AMERICAN,
       ),
     ).rejects.toThrow();
     expect(readdirSync(dir)).toEqual([]);
@@ -374,12 +393,24 @@ describe("makeNewSite (2.14a)", () => {
     writeFileSync(join(copy, "cafe", "template.json"), "{ not json");
     const reader = shippedTemplateReader(copy);
 
-    await makeNewSite(writer(), sitePath, { name: "Hightown Plumbing", theme: "light" }, reader);
+    await makeNewSite(
+      writer(),
+      sitePath,
+      { name: "Hightown Plumbing", theme: "light" },
+      reader,
+      AMERICAN,
+    );
 
     expect(made().readSite().settings.general.name).toBe("Hightown Plumbing");
     const cafe = join(dir, "Cafe.wforge");
     await expect(
-      makeNewSite(writer(), cafe, { name: "Bakery", theme: "light", template: "cafe" }, reader),
+      makeNewSite(
+        writer(),
+        cafe,
+        { name: "Bakery", theme: "light", template: "cafe" },
+        reader,
+        AMERICAN,
+      ),
     ).rejects.toThrow();
     expect(existsSync(cafe)).toBe(false);
   });
@@ -390,8 +421,59 @@ describe("makeNewSite (2.14a)", () => {
       sitePath,
       { name: "Bakery", theme: "from-a-newer-webforge" },
       shipped,
+      AMERICAN,
     );
 
     expect(made().readSite().theme).toEqual(DEFAULT_THEME);
+  });
+
+  // Each computer: how it writes dates, then the languages its person reads (`newSiteLanguages`).
+  it.each([
+    ["the UK", ["en-GB", "en-GB"], "en-GB"],
+    ["American menus, dates as in the UK", ["en-GB", "en-US"], "en-GB"],
+    ["German menus, dates as in the UK", ["en-GB", "de-DE"], "en-GB"],
+    ["German, then British English", ["de-DE", "de-DE", "en-GB"], "en-GB"],
+    ["Australia", ["en-AU", "en-AU"], "en-AU"],
+    ["German alone", ["de-DE", "de-DE"], "en"],
+    ["German in the UK, as a Mac says it", ["de-GB", "de-DE"], "en"],
+    ["a kind of English Site Settings doesn't offer", ["en-IN", "en-IN"], "en"],
+    // Plain `en`, not `en-US`: it writes the same times and dates, and claims no country.
+    ["America", ["en-US", "en-US"], "en"],
+    ["American dates, British menus", ["en-US", "en-GB"], "en"],
+  ])(
+    "starts a site in the computer's own English: %s (#3092)",
+    async (_computer, languages, expected) => {
+      await makeNewSite(writer(), sitePath, { name: "Bakery", theme: "light" }, shipped, languages);
+
+      expect(made().readSite().settings.general.language).toBe(expected);
+    },
+  );
+
+  it("starts a template's site in the computer's own English too, which every template is stored without (#3092)", async () => {
+    for (const { template } of templates) {
+      expect(template.site.settings.general.language, template.id).toBe("en");
+    }
+
+    await makeNewSite(
+      writer(),
+      sitePath,
+      { name: "Bakery", theme: "light", template: "cafe" },
+      shipped,
+      ["en-GB"],
+    );
+
+    expect(made().readSite().settings.general.language).toBe("en-GB");
+  });
+
+  it("leaves a template's language that names its region as it is (#3092)", async () => {
+    const [folder] = templates as [TemplateFolder];
+    const irish = structuredClone(folder.template);
+    irish.site.settings.general.language = "en-IE";
+    const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
+
+    const into = writer();
+    await makeNewSite(into, sitePath, request, only({ ...folder, template: irish }), ["en-GB"]);
+
+    expect(made().readSite().settings.general.language).toBe("en-IE");
   });
 });

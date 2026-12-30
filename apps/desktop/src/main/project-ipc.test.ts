@@ -629,7 +629,7 @@ describe("a site's ZIP (4.7)", () => {
     const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
-      { beforeSwitch, chosen },
+      { beforeSwitch, chosen, newSiteLanguages: () => ["en-GB"] },
     );
 
     await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
@@ -649,6 +649,8 @@ describe("a site's ZIP (4.7)", () => {
     const target = ProjectStore.create(join(tempDir(), "new.wforge"), { name: "Rosa's Bakery" });
     await fill.fill({ store: target });
     expect(target.readSite().settings.general.name).toBe("Rosa's Bakery");
+    // In the language it was saved with, on a computer in the UK too: only New Site's follows it.
+    expect(target.readSite().settings.general.language).toBe("en");
     expect(target.listVersions().map((version) => version.name)).toEqual(["Before the change"]);
     // A project of its own, so publishing never takes it for the site it was saved from (A8).
     const source = ProjectStore.open(join(dirname(zip), "source.wforge"));
