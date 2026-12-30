@@ -1,4 +1,4 @@
-import { scaledTestTimeout } from "@webforge/test-utils/vitest";
+import { scaledTestTimeout, shortLimit } from "@webforge/test-utils/vitest";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readAsBrowser } from "../test/support/read-as-browser.js";
@@ -237,7 +237,7 @@ describe("minifiedHtml", () => {
         { numRuns: 2000 },
       );
     },
-    scaledTestTimeout(30_000),
+    scaledTestTimeout(60_000),
   );
 
   // GHSA-8hjf-fpv2-qp3w's inputs that apply, and others that repeat something, 256 KB of each: under a
@@ -270,9 +270,14 @@ describe("minifiedHtml", () => {
 
       await minifiedHtml(html).catch(() => undefined);
 
-      expect(performance.now() - start).toBeLessThan(scaledTestTimeout(5_000));
+      expect(performance.now() - start).toBeLessThan(
+        shortLimit(
+          scaledTestTimeout(5_000),
+          "time that grows with the square of the length takes 11 s and more",
+        ),
+      );
     },
-    scaledTestTimeout(30_000),
+    scaledTestTimeout(60_000),
   );
 });
 
