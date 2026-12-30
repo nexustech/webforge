@@ -166,6 +166,25 @@ describe("minifiedHtml", () => {
     expect(await minifiedHtml(html)).toBe(html);
   });
 
+  it.each([
+    [
+      "a stray end tag",
+      "<div>a  b</span><p>c  d</div></b>  <!-- e --></p>",
+      "<div>a b</span><p>c d</div></b> </p>",
+    ],
+    ["a p never closed", "<p>a  b\n  <p>c <!-- d --> e<div>", "<p>a b\n<p>c e<div>"],
+    [
+      "loose text in a table",
+      "<table>a  b<tr>c<td>d  e</table><!-- f -->  g",
+      "<table>a  b<tr>c<td>d e</table> g",
+    ],
+    ["no html, head or body", "<title>a</title>  <!-- b --><p>c", "<title>a</title> <p>c"],
+    ["formatting tags that cross", "<b>a  <i>b</b>  c</i>", "<b>a <i>b</b> c</i>"],
+  ])("writes HTML with %s as it was, never as a browser mends it", async (_name, html, small) => {
+    expect(await minifiedHtml(html)).toBe(small);
+    expect(readAsBrowser(small)).toBe(readAsBrowser(html));
+  });
+
   it("leaves out a comment in a table, but not one beside text", async () => {
     expect(await minifiedHtml("<table>\n  <!-- a -->\n  <tr><td>b</td></tr></table>")).toBe(
       "<table>\n<tr><td>b</td></tr></table>",
