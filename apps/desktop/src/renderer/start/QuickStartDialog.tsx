@@ -406,22 +406,36 @@ function SiteLanguageField({
           t(note.written ? "quickStart.languageNote" : "quickStart.languageNoteEmpty"),
           ...(note.rightToLeft ? [t("quickStart.languageLeftToRight")] : []),
         ].join(" ");
+  const field = useRef<HTMLDivElement>(null);
+  // Set as the person chooses, so coming back to the step scrolls nothing.
+  const choosing = useRef(false);
+  const { language } = answers;
+  // The field is the step's last, and its note opens under it: below what's in view in a small
+  // window, unless it's brought there.
+  useEffect(() => {
+    if (language === null || !choosing.current) return;
+    choosing.current = false;
+    field.current?.scrollIntoView?.({ block: "nearest" });
+  }, [language]);
   return (
-    <Field label={t("quickStart.language")} hint={hint}>
-      {(control) => (
-        <Select
-          {...control}
-          options={languageOptions(starting)}
-          value={answers.language ?? starting}
-          onChange={(event) => {
-            const { value } = event.currentTarget;
-            // Back on the one it starts on is no choice: main makes the site as it would have.
-            const chosen = SITE_LANGUAGES.find((each) => each === value && each !== starting);
-            onChange({ language: chosen ?? null });
-          }}
-        />
-      )}
-    </Field>
+    <div ref={field}>
+      <Field label={t("quickStart.language")} hint={hint}>
+        {(control) => (
+          <Select
+            {...control}
+            options={languageOptions(starting)}
+            value={language ?? starting}
+            onChange={(event) => {
+              const { value } = event.currentTarget;
+              // Back on the one it starts on is no choice: main makes the site as it would have.
+              const chosen = SITE_LANGUAGES.find((each) => each === value && each !== starting);
+              choosing.current = true;
+              onChange({ language: chosen ?? null });
+            }}
+          />
+        )}
+      </Field>
+    </div>
   );
 }
 

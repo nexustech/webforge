@@ -14,7 +14,7 @@ import {
 import { openingHoursLines } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
-import { shortName, withoutSpoofs, yesOrNo } from "./command-checks.js";
+import { shortName, shown, withoutSpoofs, yesOrNo } from "./command-checks.js";
 import { defineCommand } from "./define.js";
 import { type Failure, invalid, invalidInput } from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
@@ -149,6 +149,10 @@ function changed(settings: SiteSettings, change: SettingsChange): unknown {
       if (value === null) delete group[key];
       else group[key] = value;
     }
+    // Off is what one never set is already (an older site's): no change, so nothing to ask.
+    if (part === "search" && settings.search.readableByAi === undefined && !group.readableByAi) {
+      delete group.readableByAi;
+    }
     next[part] = group;
   }
   return next;
@@ -200,12 +204,20 @@ function pictureName(site: SiteDoc, id: MediaId | undefined): string {
     : t("ai.confirm.toPicture", { file: shortName(item.fileName) });
 }
 
-/** Setting `field` in the question, from what it was to what it'd be, each already in words. */
-const fromTo = (field: string, from: string, to: string) =>
-  t("ai.confirm.destinationFromTo", { field, from, to });
-
 /** Setting `field` in the question, only said to change. */
 const wouldChange = (field: string) => t("ai.confirm.wouldChange", { field });
+
+/** Characters that join or part letters, which two texts that look the same can differ by. */
+const JOINERS = /[\u200C\u200D]/g;
+
+/**
+ * Setting `field` in the question, from what it was to what it'd be, each already in words; only
+ * said to change if both read the same, as when only a line break or an order nobody sees differs.
+ */
+const fromTo = (field: string, from: string, to: string) =>
+  from.replace(JOINERS, "") === to.replace(JOINERS, "")
+    ? wouldChange(field)
+    : t("ai.confirm.destinationFromTo", { field, from, to });
 
 /**
  * Text a setting holds, quoted, or "none": in full, but on one line and with no quotation marks of
@@ -234,22 +246,44 @@ const kindOf = ({ general: { businessType, businessKind } }: SiteSettings) =>
   businessType === undefined ? undefined : businessKindOf(businessType, businessKind);
 
 /**
+ * Each social network whose profiles change, from and to: the addresses as a browser reads them
+ * ({@link shown}), so one can't hold what looks like another setting's line.
+ */
+function networkChanges(before: SiteSettings, after: SiteSettings): string[] {
+  const urls = (settings: SiteSettings, network: string) =>
+    settings.social.profiles
+      .filter((profile) => profile.network === network)
+      .map((profile) => profile.url);
+  const inWords = (addresses: readonly string[]) =>
+    formatList(addresses.map(shown)) || t("ai.confirm.noAddress");
+  const networks = new Set(
+    [...before.social.profiles, ...after.social.profiles].map((profile) => profile.network),
+  );
+  return [...networks].flatMap((network) => {
+    const [from, to] = [urls(before, network), urls(after, network)];
+    return sameJson(from, to)
+      ? []
+      : [fromTo(t(`site.settings.network.${network}`), inWords(from), inWords(to))];
+  });
+}
+
+/**
  * Every other setting `change` would change (#3151), so the question never leaves out what it
  * allows: named from and to like {@link askedChanges}, but not enough by itself to ask an app that
  * works without asking. Opening hours past {@link HOURS_SHOWN_MAX} and a map position's numbers,
  * which nobody could check at a glance, are only said to change.
  */
 function otherChanges(before: SiteSettings, after: SiteSettings): string[] {
-  /** A setting that changed, its `value` as `shown`; only said to change if both show alike. */
+  /** A setting that changed, its `value` as `inWords`. */
   const named = <T>(
     field: string,
     value: (settings: SiteSettings) => T,
-    shown: (value: T, settings: SiteSettings) => string,
+    inWords: (value: T, settings: SiteSettings) => string,
   ) => {
     const [was, willBe] = [value(before), value(after)];
-    if (sameJson(was, willBe)) return [];
-    const [from, to] = [shown(was, before), shown(willBe, after)];
-    return [from === to ? wouldChange(field) : fromTo(field, from, to)];
+    return sameJson(was, willBe)
+      ? []
+      : [fromTo(field, inWords(was, before), inWords(willBe, after))];
   };
   const [hours, newHours] = [before.contact.openingHours, after.contact.openingHours];
   const hoursField = t("site.settings.openingHours");
@@ -284,6 +318,11 @@ function otherChanges(before: SiteSettings, after: SiteSettings): string[] {
     ),
     ...named(t("site.settings.priceRange"), ({ contact }) => contact.priceRange, quoted),
     ...(sameJson(before.contact.geo, after.contact.geo) ? [] : [wouldChange(t("ai.confirm.geo"))]),
+    // The same addresses in another order across networks: the icons on every page move.
+    ...(networkChanges(before, after).length > 0 ||
+    sameJson(before.social.profiles, after.social.profiles)
+      ? []
+      : [wouldChange(t("site.settings.profiles"))]),
     ...named(t("site.settings.xHandle"), ({ social }) => social.xHandle, quoted),
     ...named(t("site.settings.includeSitemap"), ({ search }) => search.includeSitemap, yesOrNo),
     ...named(
@@ -321,7 +360,13 @@ function askedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
     );
   }
   if (before.address.url !== after.address.url) {
-    lines.push(line(t("site.settings.webAddress"), before.address.url, after.address.url));
+    lines.push(
+      fromTo(
+        t("site.settings.webAddress"),
+        shown(before.address.url ?? ""),
+        shown(after.address.url ?? ""),
+      ),
+    );
   }
   if (before.search.allowIndexing !== after.search.allowIndexing) {
     lines.push(
@@ -338,23 +383,7 @@ function askedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
   if (before.contact.phone !== after.contact.phone) {
     lines.push(line(t("site.settings.phone"), before.contact.phone, after.contact.phone));
   }
-  const urls = (settings: SiteSettings, network: string) =>
-    settings.social.profiles
-      .filter((profile) => profile.network === network)
-      .map((profile) => profile.url);
-  const networks = new Set(
-    [...before.social.profiles, ...after.social.profiles].map((profile) => profile.network),
-  );
-  const beforeNetworks = lines.length;
-  for (const network of networks) {
-    const [from, to] = [formatList(urls(before, network)), formatList(urls(after, network))];
-    if (from !== to) lines.push(line(t(`site.settings.network.${network}`), from, to));
-  }
-  // The same addresses in another order across networks: the icons on every page move.
-  if (lines.length === beforeNetworks && !sameJson(before.social.profiles, after.social.profiles)) {
-    lines.push(wouldChange(t("site.settings.profiles")));
-  }
-  return lines;
+  return [...lines, ...networkChanges(before, after)];
 }
 
 /**

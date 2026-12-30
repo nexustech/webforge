@@ -148,9 +148,9 @@ export const templates = {
   // Under it, for any but English, which the templates are in. A draft doesn't always reach the end
   // of a home page (#3155), so it says "many".
   "quickStart.languageNote":
-    "Once your site opens, the assistant writes many of your home page's words in this language. The template's other words stay in English until you change them.",
+    "Once your site opens, the assistant writes many of your pages' words in this language. The template's other words stay in English until you change them.",
   "quickStart.languageNoteEmpty":
-    "Your site starts with the template's English words. Tell us about your business above, and the assistant writes many of your home page's words in this language.",
+    "Your site starts with the template's English words. Tell us about your business above, and the assistant writes many of your pages' words in this language.",
   // And for Arabic, Hebrew, Persian and Urdu.
   "quickStart.languageLeftToRight": "The layout stays left to right.",
   // A look.

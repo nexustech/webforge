@@ -101,18 +101,20 @@ export const BusinessWithAssistant: Story = {
   args: { askAbout: true, siteLanguage: "en-GB" },
 };
 
-/** *Site language* in view with `language` chosen, what's said beside it whole (#3150). */
+/** `language` chosen in *Site language*, which brings what's said beside it into view (#3150). */
 async function chooseLanguage(canvasElement: HTMLElement, language: string) {
   const choice = await dialog(canvasElement).findByRole("combobox", {
     name: t("quickStart.language"),
   });
   await userEvent.selectOptions(choice, language);
   const hint = document.getElementById(choice.getAttribute("aria-describedby") ?? "");
-  hint?.scrollIntoView({ block: "end" });
-  // The screenshot is taken as the play ends: the hint in view (#1106).
+  const step = hint?.closest("[data-radix-scroll-area-viewport]");
+  // The screenshot is taken as the play ends: the hint in view, by the dialog's own doing (#1106).
   await waitFor(() => {
-    expect(hint).not.toBeNull();
-    expect(hint?.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+    if (!hint || !step) throw new Error("No note under the language.");
+    expect(hint.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      step.getBoundingClientRect().bottom + 1,
+    );
   });
 }
 

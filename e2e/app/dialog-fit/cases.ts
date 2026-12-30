@@ -453,6 +453,10 @@ export const CASES: readonly FitCase[] = [
           const language = target.getByRole("combobox", { name: "Site language" });
           await language.selectOption({ label: "Arabic" });
           await expect(language).toHaveAccessibleDescription(/The layout stays left to right\.$/);
+          await expect(
+            target.getByText(/The layout stays left to right\.$/),
+            "the note brought into view",
+          ).toBeInViewport({ ratio: 1 });
         },
       },
       {

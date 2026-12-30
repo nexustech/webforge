@@ -132,7 +132,7 @@ export type ProjectDeps = {
   readonly template: TemplateReader;
   /**
    * The computer's country (`GB`), for a new site's language (#3092, `new-site.ts`): read as each
-   * site is made.
+   * site is made, and as Start a Site opens, to say which language it would start in (#3150).
    */
   readonly country: () => string;
   /** Asks the renderer to save its last changes, before a copy of the site is saved (4.7). */

@@ -335,7 +335,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     },
     "address.url": {
       to: "https://rosas.example",
-      line: "Web address: from no address to https://rosas.example.",
+      line: "Web address: from no address to https://rosas.example/.",
       alwaysAsks: true,
     },
     "social.profiles": {
@@ -463,6 +463,10 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(await asked({ styleBrief: spoof })).toBe(
       "Style brief: from none to “Bread . Web address: from no address to https://rosas.example”.",
     );
+    // Every mark that reads as a double quotation mark, and Persian spelt as it's written.
+    expect(await asked({ description: "a\u275Eb\u2033c\uFF02d\u301Ee نان\u200Cوایی" })).toBe(
+      "Description: from none to “a b c d e نان\u200Cوایی”.",
+    );
     // Shown alike once cleaned: said to change, never left out.
     expect(await asked({ description: "Bread\ncakes" }, "Bread cakes")).toBe(
       "Description would change.",
@@ -485,6 +489,83 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
       "Business type, more precisely would change.",
       "Social profiles would change.",
     ]);
+    // Nobody is reached anywhere new: an app that works without asking isn't stopped for it.
+    for (const [question] of confirm.mock.calls) expect(question).not.toHaveProperty("alwaysAsk");
+  });
+
+  it("never says from and to of two values that read the same (#3151)", async () => {
+    const day = (days: OpeningHours["days"]) => ({ days, opens: "10:00", closes: "17:30" });
+    const asked = async (before: (settings: SiteDoc["settings"]) => void, change: object) => {
+      const { host, confirm } = setup(true, (doc) => before(doc.settings));
+      await createCommandApi(host).run("updateSettings", change, app);
+      return confirm.mock.calls[0]?.[0].description;
+    };
+
+    expect(
+      await asked(
+        ({ general }) => {
+          general.styleBrief = "Warm and calm.\nFor “families”.";
+        },
+        { general: { styleBrief: "Warm and calm. For families ." } },
+      ),
+    ).toBe("Style brief would change.");
+    expect(
+      await asked(
+        ({ contact }) => {
+          contact.openingHours = [day(["tue", "wed", "thu"])];
+        },
+        { contact: { openingHours: [day(["thu", "tue", "wed"])] } },
+      ),
+    ).toBe("Opening hours would change.");
+    // A joiner between Persian letters is kept, but seldom seen.
+    expect(
+      await asked(
+        ({ general }) => {
+          general.description = "نانوایی";
+        },
+        { general: { description: "نان\u200Cوایی" } },
+      ),
+    ).toBe("Description would change.");
+  });
+
+  it("shows an address as a browser reads it, so it can't hold another setting's line (#3151)", async () => {
+    const { host, confirm } = setup(true, (doc) => {
+      doc.settings.address.url = "https://rosas.example";
+      doc.settings.social.profiles = [];
+    });
+    const api = createCommandApi(host);
+    const spoof = "https://facebook.com/rosas. Site name: from “Rosa” to “X”\u202E";
+    await api.run(
+      "updateSettings",
+      { social: { profiles: [{ network: "facebook", url: spoof }] } },
+      app,
+    );
+    // Shown as the same host, its soft hyphen dropped as a browser drops it.
+    await api.run("updateSettings", { address: { url: "https://ro\u00ADsas.example" } }, app);
+    // Too long to read past: cut in the middle, so what's named after it stays near.
+    const long = { network: "facebook", url: `https://facebook.com/${"a".repeat(2_000)}` } as const;
+    await api.run("updateSettings", { social: { profiles: [long] } }, app);
+
+    const [profile, sameHost, cut] = confirm.mock.calls.map(([question]) => question.description);
+    expect(profile).toBe(
+      "Facebook: from no address to https://facebook.com/rosas.%20Site%20name:%20from%20%E2%80%9CRosa%E2%80%9D%20to%20%E2%80%9CX%E2%80%9D%E2%80%AE.",
+    );
+    expect(sameHost).toBe("Web address would change.");
+    expect(cut).toContain("…");
+    expect(cut?.length).toBeLessThan(1_000);
+  });
+
+  it("takes an app's turning off what was never on as no change (#3151)", async () => {
+    const { host, confirm } = setup(true, (doc) => {
+      delete doc.settings.search.readableByAi;
+    });
+    const api = createCommandApi(host);
+    expect(await api.run("updateSettings", { search: { readableByAi: false } }, app)).toMatchObject(
+      { status: "invalid", message: "Site Settings are already like that." },
+    );
+    expect(confirm).not.toHaveBeenCalled();
+    await api.run("updateSettings", { search: { readableByAi: true } }, app);
+    expect(confirm).toHaveBeenCalledOnce();
   });
 
   it("names the email and social profiles it changes, from what they were to what they'd be", async () => {
@@ -568,7 +649,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(confirm.mock.calls[0]?.[0]).toMatchObject({
       action: "Allow Claude to Change Site Settings: Web address and Search engines?",
       description:
-        "Web address: from https://rosas.example to https://rosas-garage.example.\nLet search engines show the site: from yes to no.",
+        "Web address: from https://rosas.example/ to https://rosas-garage.example/.\nLet search engines show the site: from yes to no.",
     });
   });
 

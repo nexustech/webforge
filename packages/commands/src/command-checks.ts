@@ -3,6 +3,7 @@ import {
   childListsOf,
   colorFieldsIn,
   countOwnColorUses,
+  DOUBLE_QUOTES,
   type FieldKindsOf,
   isChildList,
   isKeyOf,
@@ -494,15 +495,13 @@ function addressOf(value: unknown): string {
 const NAME_MAX_CHARS = 40;
 
 /**
- * Double quotation marks, as a confirmation puts around a name, and line breaks: an app writes the
- * names, so one could close the quotes and write a "from … to …" of its own (#1366 review). An
- * apostrophe (' or ’) stays: it can't close them, and most names that hold one need it (Rosa's Café).
+ * `text` in full, but with no double quotation marks, as a confirmation puts around a name, or line
+ * breaks: an app writes the names, so one could close the quotes and write a "from … to …" of its
+ * own (#1366 review). An apostrophe (' or ’) stays: it can't close them, and most names that hold
+ * one need it (Rosa's Café).
  */
-const NAME_SPOOFS = /["“”„‟«»\r\n\u2028\u2029]/g;
-
-/** `text` in full, but with nothing of {@link NAME_SPOOFS}, its spaces run together. */
 export const withoutSpoofs = (text: string): string =>
-  text.replace(NAME_SPOOFS, " ").replace(/\s+/g, " ").trim();
+  text.replace(DOUBLE_QUOTES, " ").replace(/\s+/g, " ").trim();
 
 /** Whether a setting is on, as a confirmation says it. */
 export const yesOrNo = (on: boolean): string => t(on ? "ai.confirm.yes" : "ai.confirm.no");
@@ -575,7 +574,7 @@ const SHOWN_MAX_CHARS = 400;
  * `address` as a confirmation names it: as a browser reads it, and cut in the middle past
  * {@link SHOWN_MAX_CHARS}, keeping its start (the host) and its end (where on the host).
  */
-function shown(address: string): string {
+export function shown(address: string): string {
   if (address === "") return t("ai.confirm.noAddress");
   const read = webAddress(address)?.href ?? address;
   if (read.length <= SHOWN_MAX_CHARS) return read;

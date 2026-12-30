@@ -601,6 +601,29 @@ describe("the site's language (#3150)", () => {
     }
   });
 
+  it("brings what's said beside it into view as it's chosen, and not on coming back to the step", async () => {
+    const seen: string[] = [];
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      seen.push(this.textContent ?? "");
+    });
+    try {
+      await render(assistantOn);
+      await chooseLanguage("fr");
+      expect(seen).toEqual([expect.stringContaining(t("quickStart.languageNoteEmpty"))]);
+      expect(scroll).toHaveBeenLastCalledWith({ block: "nearest" });
+      await render({
+        ...assistantOn,
+        initialAnswers: { ...emptyAnswers(), language: "fr" },
+      });
+      expect(languageHint()).toBe(t("quickStart.languageNoteEmpty"));
+      expect(seen).toHaveLength(1);
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
   it("says what will be in it, by whether the business is described, and nothing for an English", async () => {
     await render(assistantOn);
     expect(languageHint()).toBeUndefined();
