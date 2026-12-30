@@ -319,10 +319,14 @@ ${ACTIONS} {
 }
 /*
  * The selected element's bar is moved off its text (#1177): Puck's box for it stays where it was,
- * so only the bar itself takes clicks, not that empty box over the page.
+ * so only the bar itself takes clicks, not that empty box over the page. Nor has it a width: past the
+ * page's right edge, it gave the page a sideways scroll (#1667). The bar has its own, set as it's
+ * placed.
  */
 ${SELECTED_COMPONENT} ${ACTIONS} {
   pointer-events: none !important;
+  width: 0 !important;
+  padding-right: 0 !important;
 }
 ${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR} {
   pointer-events: auto;

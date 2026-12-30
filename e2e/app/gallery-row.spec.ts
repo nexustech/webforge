@@ -207,6 +207,16 @@ for (const view of VIEWS) {
       await expect.poll(() => outlined(canvas, "p3", HOVERED_COMPONENT)).toBe("on what shows");
       await scrollTo(canvas, 90);
       await expect.poll(() => outlined(canvas, "p3", HOVERED_COMPONENT)).toBe("on what shows");
+      // The part of the next at the row's edge: its name is wider than it is.
+      await scrollTo(canvas, 0);
+      const [part, row] = [
+        await boxOf(picture(canvas, "p5"), "the fifth picture"),
+        await boxOf(strip(canvas), "the row"),
+      ];
+      if (part.x + 8 < (await edge(page, "right"))) {
+        await page.mouse.move(part.x + 6, row.y + row.height / 3, { steps: 5 });
+        await expect.poll(() => outlined(canvas, "p5", HOVERED_COMPONENT)).toBe("on what shows");
+      }
     });
 
     test("a picture added, moved, duplicated, undone or redone is shown in the row (#1667)", async ({
