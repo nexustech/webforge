@@ -141,6 +141,10 @@ export function ownClassFault(name: string): "loads" | "written" | "page" | unde
     : undefined;
 }
 
+/** Each class name in `names`, a `class` as it stands for, or none. */
+export const classNamesIn = (names = ""): string[] =>
+  names.split(/\s+/).filter((name) => name !== "");
+
 /** Whether a component may have the class `name`; see {@link ownClassFault}. */
 export const isOwnClass = (name: string): boolean => ownClassFault(name) === undefined;
 

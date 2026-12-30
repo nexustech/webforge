@@ -197,7 +197,7 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
   let requests = 0;
   /** The page's own ask for a job, held until there is one. */
   let giveNext: ((response: Response) => void) | undefined;
-  /** The draw or the read under way, from when it's asked for. */
+  /** The job under way, from when it's asked for. */
   let current:
     | {
         readonly job: GivenJob;
@@ -224,7 +224,7 @@ export function createComponentView(deps: ComponentViewDeps): ComponentView {
     current = undefined;
   };
 
-  /** Gives the page the draw under way, once both are there. */
+  /** Gives the page the job under way, once both are there. */
   const give = () => {
     if (giveNext === undefined || current === undefined || doing !== "waiting") return;
     const { id, job } = current;

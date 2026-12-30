@@ -19,6 +19,7 @@ import {
   attributeOf,
   attributesIn,
   BEHAVIOUR_ATTRIBUTE,
+  classNamesIn,
   HOLE_ATTRIBUTE,
   HOLE_TAGS,
   hiddenAsIn,
@@ -163,8 +164,6 @@ function deadLink(attributes: readonly Attribute[]): Attribute[] {
 const ENLARGE_LINK_CLASSES =
   "outline-none [&:focus-visible_img]:-outline-offset-4 [&:focus-visible_img]:[outline-style:auto]";
 
-const classesOf = (names = ""): string[] => names.split(/\s+/).filter((name) => name !== "");
-
 /**
  * The classes {@link fillHoles} gives the link round each picture in `html`, cleaned, that opens
  * larger, by the picture's own: the canvas's styles are compiled for them with the drawing's.
@@ -174,7 +173,7 @@ export const enlargeClasses = (html: string): string[] =>
     if (!text.includes(BEHAVIOUR_ATTRIBUTE)) return [];
     const attributes = attributesIn(text);
     if (attributeOf(attributes, BEHAVIOUR_ATTRIBUTE) !== "lightbox") return [];
-    return hiddenAsIn(classesOf(unescapeHtml(attributeOf(attributes, "class") ?? "")));
+    return hiddenAsIn(classNamesIn(unescapeHtml(attributeOf(attributes, "class") ?? "")));
   });
 
 /** The attributes of a `<button>` that does nothing (#2164), greyed: only the canvas shows one. */
@@ -330,7 +329,7 @@ export function fillHoles(
         href={picture.image.src}
         name={picture.alt.trim()}
         siteText={context.siteText}
-        className={[ENLARGE_LINK_CLASSES, ...hiddenAsIn(classesOf(className))].join(" ")}
+        className={[ENLARGE_LINK_CLASSES, ...hiddenAsIn(classNamesIn(className))].join(" ")}
         alone
       >
         {drawn}

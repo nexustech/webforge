@@ -1,5 +1,6 @@
 import {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_DRAWS_MAX,
   COMPONENT_PLACES_MAX,
   COMPONENT_PROBLEMS_MAX,
   COMPONENT_REFUSALS_MAX,
@@ -174,7 +175,7 @@ const checkTriedJobSchema = z.strictObject({
         when: componentProblemSchema.shape.when,
       }),
     )
-    .max(3),
+    .max(COMPONENT_DRAWS_MAX),
 });
 
 /** Reads what a component drew for its check. */

@@ -6,10 +6,10 @@ import type * as contract from "./contract.js";
 
 /** A name the code uses that isn't there. */
 export type Missing =
-  /** A field of the component's, or of an item of its list `field`. */
-  | { readonly what: "field"; readonly name: string; readonly field?: string }
-  /** Something `helper` was given that it doesn't take, or needs and wasn't given. */
-  | { readonly what: "option" | "needed"; readonly name: string; readonly helper: string };
+  /** A field of the component's, or of an item of its list `of`. */
+  | { readonly what: "field"; readonly name: string; readonly of?: string }
+  /** Something the helper `of` was given that it doesn't take, or needs and wasn't given. */
+  | { readonly what: "option" | "needed"; readonly name: string; readonly of: string };
 
 /** Told of each name that isn't there, as often as it's used. */
 export type Note = (missing: Missing) => void;
@@ -17,12 +17,12 @@ export type Note = (missing: Missing) => void;
 /** The names React and JavaScript ask any object for, whatever the component's code does. */
 const ASKED_OF_ANYTHING = /^(?:\$\$|@@|then$|toJSON$)/;
 
-/** `values`, or an item of the list `field`, noting each name read from it that it hasn't got. */
-function watchedValues<T extends object>(values: T, note: Note, field?: string): T {
+/** `values`, or an item of the list `of`, noting each name read from it that it hasn't got. */
+function watchedValues<T extends object>(values: T, note: Note, of?: string): T {
   return new Proxy(values, {
     get: (target, name, receiver) => {
       if (typeof name === "string" && !(name in target) && !ASKED_OF_ANYTHING.test(name)) {
-        note({ what: "field", name, ...(field === undefined ? {} : { field }) });
+        note({ what: "field", name, ...(of === undefined ? {} : { of }) });
       }
       return Reflect.get(target, name, receiver);
     },
@@ -44,12 +44,15 @@ export const watchedAll = (values: Readonly<Record<string, unknown>>, note: Note
 /** The parts a component draws with: all the contract offers but what defines one. */
 type Helpers = Omit<typeof contract, "defineCustomComponent">;
 
-/** Each helper's options, and whether it needs it: its types hold this to all of them. */
-const OPTIONS: {
-  readonly [Name in keyof Helpers]: Readonly<
-    Record<keyof Parameters<Helpers[Name]>[0], "needs" | "may">
-  >;
-} = {
+/** What the options `Given` are to a helper: one its types let be left out, it may have. */
+type Told<Given> = {
+  readonly [Name in keyof Given]-?: Record<never, never> extends Pick<Given, Name>
+    ? "may"
+    : "needs";
+};
+
+/** Each helper's options, and whether it needs it: its types hold this to them. */
+const OPTIONS: { readonly [Name in keyof Helpers]: Told<Parameters<Helpers[Name]>[0]> } = {
   RichText: { value: "needs" },
   Picture: { value: "needs", className: "may", sizes: "may", enlarge: "may" },
   Link: { value: "needs", className: "may", children: "may" },
@@ -78,11 +81,11 @@ export function watchedHelpers<Offered extends typeof contract>(
     const Watched = (props: Readonly<Record<string, unknown>>) => {
       for (const [name, given] of Object.entries(props)) {
         if (given !== undefined && !Object.hasOwn(options, name)) {
-          note({ what: "option", name, helper });
+          note({ what: "option", name, of: helper });
         }
       }
       for (const [name, need] of Object.entries(options)) {
-        if (need === "needs" && !(name in props)) note({ what: "needed", name, helper });
+        if (need === "needs" && !(name in props)) note({ what: "needed", name, of: helper });
       }
       return draw(props);
     };

@@ -2,25 +2,29 @@
 // (C8, #2166). The rules are the cleaning's, asked and never written again here, so one it gains
 // is told of by itself.
 import {
+  COLOR_ROLES,
   type ComponentProblem,
   type ComponentProblemCode,
   componentProblem,
+  escapeRegExp,
   isExternalUrl,
   type OwnDrawingProblem,
+  PROBLEM_NAME_MAX,
   plainText,
   unescapeHtml,
 } from "@webforge/model";
-import { OWN_DRAWING_MAX, replaceDeadButtons } from "./own-cleaned.js";
+import { keptOf, replaceDeadButtons } from "./own-cleaned.js";
 import {
   ANY_TAG,
   attributeOf,
   attributesIn,
+  BEHAVIOUR_ATTRIBUTE,
+  classNamesIn,
   cleanOwnHtml,
   HOLE_ATTRIBUTE,
   OPENING_TAG,
   ownClassFault,
   partsOfClass,
-  pressedAsOne,
 } from "./own-html.js";
 import { withPartsReady } from "./own-parts.js";
 
@@ -28,9 +32,10 @@ import { withPartsReady } from "./own-parts.js";
 type Found = Omit<ComponentProblem, "line" | "when">;
 
 /** A tag as React or the component's own HTML has it: its name and its attributes' text. */
-const RAW_TAG = /<(\/?)([a-z][\w:.-]*)((?:\s[^"<>]*(?:"[^"]*"[^"<>]*)*)?)>/gi;
+const RAW_TAG = /<(\/?)([a-z][\w:.-]*)((?:[\s/][^"<>]*(?:"[^"]*"[^"<>]*)*)?)>/gi;
 /** An attribute there: its name, and its value still escaped, however it's quoted. */
-const RAW_ATTRIBUTE = /\s([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g;
+const RAW_ATTRIBUTE =
+  /(?<![^\s"'/])([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g;
 
 /** A tag's attributes' `text` as lower-case names and the values they stand for: the first of each, as a browser has it. */
 function writtenIn(text: string): ReadonlyMap<string, string> {
@@ -75,14 +80,14 @@ const CLASS_PROBLEMS = {
   page: "class-page",
 } as const satisfies Record<NonNullable<ReturnType<typeof ownClassFault>>, ComponentProblemCode>;
 
-const wordsOf = (text: string): string[] => text.split(/\s+/).filter((word) => word !== "");
-
 /** What the cleaning takes off the attribute `name` of a tag, which had `value` and keeps `kept`. */
 function lostOf(name: string, value: string, kept: string | undefined): readonly Found[] {
   if (name === "class") {
-    return wordsOf(value).flatMap((each) => {
+    const left = new Set(classNamesIn(kept));
+    return classNamesIn(value).flatMap((each) => {
+      if (left.has(each)) return [];
       const fault = ownClassFault(each);
-      return fault === undefined ? [] : [{ code: CLASS_PROBLEMS[fault], name: each }];
+      return [{ code: fault === undefined ? "taken-out" : CLASS_PROBLEMS[fault], name: each }];
     });
   }
   if (kept !== undefined) return [];
@@ -104,19 +109,23 @@ function lostOfTag(tag: string, name: string, text: string, inSvg: boolean): rea
     if (lower === "script") return [{ code: "script" }];
     return [FORM_TAGS.has(lower) ? { code: "form" } : { code: "taken-out", name: `<${name}>` }];
   }
-  const kept = attributesIn(keptText);
+  const kept = new Map(attributesIn(keptText));
   return [...writtenIn(text)].flatMap(([attribute, value]) => {
     // As it's kept, whether or not it had a value.
-    const left = kept.find(([each]) => each === attribute);
-    return lostOf(attribute, value, left === undefined ? undefined : unescapeHtml(left[1] ?? ""));
+    const left = kept.has(attribute) ? unescapeHtml(kept.get(attribute) ?? "") : undefined;
+    return lostOf(attribute, value, left);
   });
 }
 
 /**
  * What the cleaning ({@link cleanOwnHtml}) takes out of `html`, a drawing as the component's code
- * wrote it: each different tag is cleaned by itself, and what comes back compared.
+ * wrote it: each different tag is cleaned by itself, and what comes back compared. `known` has what
+ * each tag lost, for the next drawing of the same component, which has most of them again.
  */
-export function takenOutOf(html: string): readonly Found[] {
+export function takenOutOf(
+  html: string,
+  known: Map<string, readonly Found[]> = new Map(),
+): readonly Found[] {
   const found = new Map<string, Found>();
   const seen = new Set<string>();
   let svgs = 0;
@@ -133,7 +142,9 @@ export function takenOutOf(html: string): readonly Found[] {
     const key = `${inSvg} ${tag}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    for (const each of lostOfTag(tag, name, text, inSvg)) {
+    const lost = known.get(key) ?? lostOfTag(tag, name, text, inSvg);
+    known.set(key, lost);
+    for (const each of lost) {
       found.set(`${each.code} ${each.name}`, each);
     }
   }
@@ -162,18 +173,17 @@ export function stoppedBy(problem: OwnDrawingProblem, html: string): Found | und
     const code = STOPPED[problem];
     return code === undefined ? undefined : { code };
   }
-  const isLong =
-    html.length > OWN_DRAWING_MAX || pressedAsOne(cleanOwnHtml(html)).length > OWN_DRAWING_MAX;
-  return { code: isLong ? "drawing-too-long" : "too-many-slides" };
+  return { code: keptOf(html) === undefined ? "drawing-too-long" : "too-many-slides" };
 }
 
 /** A class that colours what's behind a text, whole: a tint or a colour on hover isn't one. */
-const GROUND =
-  /^bg-(?:base-[123]00|primary|secondary|accent|neutral|info|success|warning|error|white|black|[a-z]+-\d{2,3}|\[#\w+\])$/;
+const GROUND = new RegExp(
+  `^bg-(?:${COLOR_ROLES.join("|")}|white|black|[a-z]+-\\d{2,3}|\\[#\\w+\\])$`,
+);
 
 /** `text-…` that says how large a text is or where it goes, and not its colour. */
 const NO_COLOUR =
-  /^text-(?:xs|sm|base|lg|\d?xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip)$/;
+  /^text-(?:xs|sm|base|lg|\d?xl|left|center|right|justify|start|end|wrap|nowrap|balance|pretty|ellipsis|clip|\[(?:length:|[\d.]|calc|clamp|min|max)[^\]]*\])$/;
 
 /** daisyUI's that give what has them a text colour of its own. */
 const COLOURED = /^(?:btn|badge|alert|link)(?:-|$)/;
@@ -204,7 +214,7 @@ function groundsOf(html: string): readonly string[] {
       continue;
     }
     const attributes = attributesIn(tag);
-    const names = wordsOf(unescapeHtml(attributeOf(attributes, "class") ?? ""));
+    const names = classNamesIn(unescapeHtml(attributeOf(attributes, "class") ?? ""));
     const own: Round = {
       ground: names.find((name) => GROUND.test(name)) ?? round?.ground,
       coloured:
@@ -226,7 +236,10 @@ function groundsOf(html: string): readonly string[] {
  */
 export function worthSayingOf(html: string, shown: string): readonly Found[] {
   const round = new Set<string>();
-  withPartsReady(cleanOwnHtml(html), (name) => round.add(name));
+  // With none, nothing is taken off.
+  if (shown.includes(BEHAVIOUR_ATTRIBUTE)) {
+    withPartsReady(cleanOwnHtml(html), (name) => round.add(name));
+  }
   let dead = false;
   replaceDeadButtons(shown, (button, isField) => {
     dead ||= !isField;
@@ -239,37 +252,48 @@ export function worthSayingOf(html: string, shown: string): readonly Found[] {
   ];
 }
 
-const escaped = (text: string) => text.replace(/[\\^$.*+?()[\]{}|/-]/g, "\\$&");
+/** A form's first tag. */
+const FORM_TAG = new RegExp(`<(?:${[...FORM_TAGS].join("|")})\\b`);
 
 /** Where `found` is likely to be written in a source: its name as code has it. */
 function patternOf({ code, name = "", field }: Found): RegExp | undefined {
-  if (name === "") return code === "form" ? /<(?:form|input|select|textarea|label)\b/ : undefined;
+  if (name === "") return code === "form" ? FORM_TAG : undefined;
+  // Cut as it's told, so it isn't in the source as it is, and a long one takes too long to find.
+  if (name.length > PROBLEM_NAME_MAX) return undefined;
   // What isn't there has no line: its helper's first is near it.
-  if (code === "option-needed") return new RegExp(`<${escaped(field ?? "")}\\b`);
+  if (code === "option-needed") return new RegExp(`<${escapeRegExp(field ?? "")}\\b`);
   if (code === "no-such-option") {
-    return new RegExp(`<${escaped(field ?? "")}\\b[^<>]*?\\b${escaped(name)}(?![\\w-])`);
+    return new RegExp(`<${escapeRegExp(field ?? "")}\\b[^<>]*?\\b${escapeRegExp(name)}(?![\\w-])`);
   }
   // A tag as it opens, and an attribute as React spells it: `tabIndex`, `strokeWidth`.
-  if (name.startsWith("<")) return new RegExp(`${escaped(name.slice(0, -1))}(?![\\w-])`, "i");
+  if (name.startsWith("<")) return new RegExp(`${escapeRegExp(name.slice(0, -1))}(?![\\w-])`, "i");
   if (code === "taken-out") {
-    return new RegExp(`(?<![\\w-])${name.split("-").map(escaped).join("-?")}(?![\\w-])`, "i");
+    return new RegExp(`(?<![\\w-])${name.split("-").map(escapeRegExp).join("-?")}(?![\\w-])`, "i");
   }
-  return new RegExp(`(?<![\\w-])${escaped(name)}(?![\\w-])`);
+  return new RegExp(`(?<![\\w-])${escapeRegExp(name)}(?![\\w-])`);
 }
 
 /**
- * `found` as a problem, with the first line of `source` that has it, if any does: it may be another
- * use of the same thing, so its words name the thing too. `when`, the draw that showed it.
+ * Makes each thing found in a drawing of `source` a problem, with the first line of `source` that has
+ * it, if any does: it may be another use of the same thing, so its words name the thing too. `when`,
+ * the draw that showed it. Each is looked for once, however many draws have it.
  */
-export function problemFound(
-  found: Found,
+export function problemsFoundIn(
   source: string,
-  when?: ComponentProblem["when"],
-): ComponentProblem {
-  const pattern = patternOf(found);
-  const match = pattern?.exec(source);
-  const end = match == null ? undefined : match.index + match[0].length;
-  const line = end === undefined ? undefined : source.slice(0, end).split("\n").length;
-  const { code, ...about } = found;
-  return componentProblem(code, { ...about, line, when });
+): (found: Found, when?: ComponentProblem["when"]) => ComponentProblem {
+  const ends = [...source.matchAll(/\n/g)].map(({ index }) => index);
+  const lines = new Map<string, number | undefined>();
+  const lineOf = (found: Found): number | undefined => {
+    const match = patternOf(found)?.exec(source);
+    if (match == null) return undefined;
+    const end = match.index + match[0].length;
+    const after = ends.findIndex((each) => each >= end);
+    return (after === -1 ? ends.length : after) + 1;
+  };
+  return (found, when) => {
+    const { code, ...about } = found;
+    const key = JSON.stringify([code, about.field, about.name]);
+    if (!lines.has(key)) lines.set(key, lineOf(found));
+    return componentProblem(code, { ...about, line: lines.get(key), when });
+  };
 }

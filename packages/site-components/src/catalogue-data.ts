@@ -72,7 +72,7 @@ export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 // Where in its source a component's check says a thing is (#2166).
-export { problemFound } from "./own-findings.js";
+export { problemsFoundIn } from "./own-findings.js";
 export { ratingOf } from "./ratings.js";
 export { withCleanText } from "./rich-text-html.js";
 export { type DrawingsOf, drawnForBuild } from "./stored-data.js";

@@ -1,7 +1,8 @@
 import { OWN_DRAWING_PROBLEMS } from "@webforge/model";
+import { shortLimit } from "@webforge/test-run/limits";
 import { describe, expect, it } from "vitest";
 import { cleanedDrawing, OWN_DRAWING_MAX } from "./own-cleaned.js";
-import { problemFound, stoppedBy, takenOutOf, worthSayingOf } from "./own-findings.js";
+import { problemsFoundIn, stoppedBy, takenOutOf, worthSayingOf } from "./own-findings.js";
 
 /** Each thing found, as `code name`. */
 const told = (found: ReturnType<typeof takenOutOf>) =>
@@ -60,6 +61,8 @@ describe("what a drawing loses (C8, #2166)", () => {
       "<a href='https://x.test/a'>a</a><img src=a.png>",
       ["address https://x.test/a", "address-in-text a.png"],
     ],
+    // As React writes one with no attributes.
+    ["<input/><progress/><br/>", ["form", "taken-out <progress>"]],
     // React's own, for a picture with an address.
     ['<link rel="preload" as="image" href="https://x.test/a.png"/><p>a</p>', []],
   ])("%s", (html, expected) => {
@@ -97,6 +100,7 @@ describe("what's worth saying of a drawing (C8, #2166)", () => {
     ['<div class="bg-base-100 text-lg"><p>a</p></div>', ["bg-base-100"]],
     ['<div class="bg-primary"><div data-wf-field="blurb"></div></div>', ["bg-primary"]],
     ['<div class="bg-slate-900 p-4">a</div>', ["bg-slate-900"]],
+    ['<div class="bg-base-content text-[1.5rem]">a</div>', ["bg-base-content"]],
     ['<div class="bg-base-100 text-base-content"><p>a</p></div>', []],
     ['<div class="bg-base-100"><p class="text-base-content">a</p></div>', []],
     ['<div class="text-base-content"><div class="bg-base-200">a</div></div>', []],
@@ -134,6 +138,20 @@ describe("where a thing found is in the source (C8, #2166)", () => {
     [{ code: "class-page", name: "p-4x" }, undefined],
     [{ code: "dead-button" }, undefined],
   ] as const)("%o", (found, line) => {
-    expect(problemFound(found, SOURCE)).toEqual({ ...found, ...(line && { line }) });
+    expect(problemsFoundIn(SOURCE)(found)).toEqual({ ...found, ...(line && { line }) });
+  });
+
+  it("looks for none too long to be told whole, which could take the browser's reader too far", () => {
+    const found = { code: "taken-out", name: `${"a-".repeat(4_000)}a` } as const;
+    expect(problemsFoundIn("a".repeat(90_000))(found)).not.toHaveProperty("line");
+  });
+
+  it("looks for thousands of things in a long source in good time", () => {
+    const problem = problemsFoundIn(`${"\n".repeat(30_000)}${"a ".repeat(30_000)}`);
+    const began = performance.now();
+    for (let n = 0; n < 8_000; n += 1) problem({ code: "class-written", name: `a${n}` });
+    expect(performance.now() - began).toBeLessThan(
+      shortLimit(10_000, "a speed check: it takes about a second"),
+    );
   });
 });

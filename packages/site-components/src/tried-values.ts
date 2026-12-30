@@ -1,6 +1,8 @@
 // The values a component is drawn with for its check (C8, #2166): nobody has placed one yet.
 import type { FieldData, ProblemWhen } from "@webforge/model";
+import type { DEFINED_FIELD_OPTIONS } from "./defined-descriptor.js";
 import { type DrawnFields, drawnValues } from "./drawn-values.js";
+import { SAMPLE_LINK } from "./field-values.js";
 
 type Values = Readonly<Record<string, unknown>>;
 type Fields = Readonly<Record<string, FieldData>>;
@@ -12,6 +14,12 @@ export type TriedDraw = {
   /** Its fields' values, as a placed element holds them. */
   readonly props: Values;
 };
+
+/** `given`, for a field of a `kind` no component has: one it gains doesn't compile until it's told of. */
+const untouched = (
+  _kind: Exclude<FieldData["kind"], keyof typeof DEFINED_FIELD_OPTIONS>,
+  given: unknown,
+) => given;
 
 /** `field`'s value, `given` as it starts, with what it can hide shown: all chosen, each switch turned. */
 function turned(field: FieldData, given: unknown): unknown {
@@ -31,7 +39,7 @@ function turned(field: FieldData, given: unknown): unknown {
     case "media":
       return { mediaId: "picture" };
     case "link":
-      return { kind: "url", href: "https://example.com" };
+      return SAMPLE_LINK;
     case "list": {
       const items = Array.isArray(given) && given.length > 0 ? given : [{ id: "1" }];
       return items.map((item: Values) => ({
@@ -40,7 +48,7 @@ function turned(field: FieldData, given: unknown): unknown {
       }));
     }
     default:
-      return given;
+      return untouched(field.kind, given);
   }
 }
 
@@ -51,9 +59,22 @@ const turnedAll = (fields: Fields, values: Values): Values =>
 
 /** `field`'s value, `given` as it starts, with nothing in it, where a person can empty it. */
 function emptied(field: FieldData, given: unknown): unknown {
-  if (field.kind === "list") return [];
-  if (field.kind === "text" || field.kind === "richtext") return "";
-  return field.kind === "media" || field.kind === "link" ? undefined : given;
+  switch (field.kind) {
+    case "list":
+      return [];
+    case "text":
+    case "richtext":
+      return "";
+    case "media":
+    case "link":
+      return undefined;
+    case "toggle":
+    case "select":
+    case "slider":
+      return given;
+    default:
+      return untouched(field.kind, given);
+  }
 }
 
 /**
@@ -77,6 +98,8 @@ export function triedDraws(def: DrawnFields): readonly TriedDraw[] {
   const seen = new Set<string>();
   return draws.filter(({ props }) => {
     const drawn = JSON.stringify(drawnValues(def, props));
-    return !seen.has(drawn) && seen.add(drawn) !== undefined;
+    if (seen.has(drawn)) return false;
+    seen.add(drawn);
+    return true;
   });
 }

@@ -211,10 +211,11 @@ export function createComponentCheck({
     { source, code, found, view, isStopped }: Run,
     descriptor: ComponentDraft["descriptor"],
   ): Promise<CheckResult> => {
-    const { drawnValues, problemFound, triedDraws } = await import(
+    const { drawnValues, problemsFoundIn, triedDraws } = await import(
       "@webforge/site-components/catalogue-data"
     );
     const module = sha256(source);
+    const problemFound = problemsFoundIn(source);
     const problems = [...found];
     const draws: Parameters<typeof checkTried>[0]["draws"] = [];
     for (const { props, when } of triedDraws(descriptor)) {
@@ -232,7 +233,7 @@ export function createComponentCheck({
       }
       draws.push({ html: tried.html, props, when });
       for (const { what, name, of } of tried.missing) {
-        problems.push(problemFound({ code: MISSING[what], name, field: of }, source, when));
+        problems.push(problemFound({ code: MISSING[what], name, field: of }, when));
       }
     }
     const { fields, defaults } = descriptor;

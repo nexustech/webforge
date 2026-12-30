@@ -71,6 +71,7 @@ export {
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
+  COMPONENT_DRAWS_MAX,
   COMPONENT_PLACES_MAX,
   COMPONENT_PROBLEMS,
   COMPONENT_PROBLEMS_MAX,

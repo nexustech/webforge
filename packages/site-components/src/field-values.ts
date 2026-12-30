@@ -6,6 +6,7 @@ import {
   boxValueSchema,
   colorRefSchema,
   imageValueSchema,
+  type LinkValue,
   linkValueSchema,
   pageIdSchema,
 } from "@webforge/model";
@@ -25,6 +26,9 @@ export const MAX_TEXT_LENGTH = 20_000;
 
 /** The most items a list field holds. */
 export const LIST_ITEMS_MAX = 100;
+
+/** A link for a sample, as nobody has chosen one: `withSampleLinks`, and a component's check. */
+export const SAMPLE_LINK: LinkValue = { kind: "url", href: "https://example.com" };
 
 /** The longest id a list's item has. */
 export const ITEM_ID_MAX = 64;

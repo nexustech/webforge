@@ -92,6 +92,9 @@ export type ComponentProblemCode = keyof typeof COMPONENT_PROBLEMS;
  */
 const PROBLEM_WHENS = ["turned", "emptied"] as const;
 
+/** The most draws one check has: a new component's, and one for each of {@link PROBLEM_WHENS}. */
+export const COMPONENT_DRAWS_MAX = PROBLEM_WHENS.length + 1;
+
 /** One of {@link PROBLEM_WHENS}. */
 export type ProblemWhen = (typeof PROBLEM_WHENS)[number];
 

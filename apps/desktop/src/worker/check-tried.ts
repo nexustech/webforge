@@ -12,7 +12,7 @@ import {
   nothingIn,
   OWN_DRAWING_MAX,
   openedIn,
-  problemFound,
+  problemsFoundIn,
   stoppedBy,
   takenOutOf,
   worthSayingOf,
@@ -33,19 +33,22 @@ export async function checkTried(
   const def = { fields, defaults };
   const problems: ComponentProblem[] = [];
   const drawn: Record<string, OwnDrawing> = {};
+  const problemFound = problemsFoundIn(source);
+  const add = (...found: Parameters<typeof problemFound>) => {
+    problems.push(problemFound(...found));
+  };
+  const known: Parameters<typeof takenOutOf>[1] = new Map();
   draws.forEach(({ html, when }, index) => {
-    const add = (found: Parameters<typeof problemFound>[0]) => {
-      problems.push(problemFound(found, source, when));
-    };
     // First, or reading it would be what takes too long.
     if (html.length > OWN_DRAWING_MAX) {
-      add({ code: "drawing-too-long" });
+      add({ code: "drawing-too-long" }, when);
       return;
     }
     for (const { name, attributes } of openedIn(html)) {
-      for (const { url } of tagResources(name, attributes)) add({ code: "address", name: url });
+      for (const { url } of tagResources(name, attributes))
+        add({ code: "address", name: url }, when);
     }
-    for (const found of takenOutOf(html)) add(found);
+    for (const found of takenOutOf(html, known)) add(found, when);
     drawn[index] = { html };
   });
   const checked = await checkDrawings(drawn, DEFAULT_THEME, styles);
@@ -53,33 +56,30 @@ export async function checkTried(
   /** Whether each draw that should show something does. */
   const shows: boolean[] = [];
   draws.forEach(({ html, props, when }, index) => {
-    const add = (found: Parameters<typeof problemFound>[0]) => {
-      problems.push(problemFound(found, source, when));
-    };
     const drawing = drawn[index];
     const kept = checked[index];
     if (drawing === undefined || kept === undefined) return;
+    const isStopped = (given: OwnDrawing): given is Extract<OwnDrawing, { problem: unknown }> => {
+      const found = "problem" in given ? stoppedBy(given.problem, html) : undefined;
+      if (found !== undefined) add(found, when);
+      return "problem" in given;
+    };
     const cleaned = cleanedDrawing(drawing);
-    const shown = "problem" in cleaned ? cleaned : cleanedDrawing(kept);
-    if ("problem" in shown) {
-      const found = stoppedBy(shown.problem, html);
-      if (found !== undefined) add(found);
-      return;
+    if (isStopped(cleaned)) return;
+    const shown = cleanedDrawing(kept);
+    if (isStopped(shown)) return;
+    const left = classesIn(shown.html);
+    for (const name of classesIn(cleaned.html)) {
+      if (!left.has(name)) add({ code: "class-page", name }, when);
     }
-    if (!("problem" in cleaned)) {
-      const left = classesIn(shown.html);
-      for (const name of classesIn(cleaned.html)) {
-        if (!left.has(name)) add({ code: "class-page", name });
-      }
-    }
-    for (const found of worthSayingOf(html, shown.html)) add(found);
+    for (const found of worthSayingOf(html, shown.html)) add(found, when);
     const nothing = nothingIn(shown.html, def, props);
-    if (nothing === "values") add({ code: "filled-too-long" });
+    if (nothing === "values") add({ code: "filled-too-long" }, when);
     // With nothing in its fields, it may well show nothing.
     if (when !== "emptied") shows.push(nothing !== "empty");
   });
   if (shows.length > 0 && !shows.includes(true)) {
-    problems.push(problemFound({ code: "empty" }, source));
+    add({ code: "empty" });
   }
   return { type: "tried-checked", problems: worstProblems(problems) };
 }

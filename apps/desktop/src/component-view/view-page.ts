@@ -211,10 +211,8 @@ export function startView(scope: Window & typeof globalThis): void {
     const missing = new Map<string, Extract<TryAnswer, { status: "tried" }>["missing"][number]>();
     note = (found) => {
       if (missing.size === VIEW_MISSING_MAX) return;
-      const { what } = found;
       const name = found.name.slice(0, VIEW_NAME_MAX);
-      const of = what === "field" ? found.field : found.helper;
-      missing.set(`${what} ${of} ${name}`, { what, name, ...(of === undefined ? {} : { of }) });
+      missing.set(`${found.what} ${found.of} ${name}`, { ...found, name });
     };
     try {
       const html = renderToStaticMarkup(component.draw(values));

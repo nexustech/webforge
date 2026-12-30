@@ -97,7 +97,7 @@ export const componentCheck = {
   "componentCheck.drawing-too-long":
     "It draws too much to be shown. Draw less, or draw only the first items of a long list.",
   "componentCheck.too-many-slides":
-    "It has more slides or tabs than can be shown. Draw only the first {max} items of a list in a Carousel or Tabs.",
+    "It has more slides, tabs or carousels than can be shown. Draw {max} of each at most, such as the first items of a long list.",
   "componentCheck.filled-too-long":
     "It's too long to be shown once its images and texts are in it. Use each of them fewer times.",
   "componentCheck.too-many-classes":
