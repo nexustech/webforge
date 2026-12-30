@@ -68,10 +68,11 @@ export async function failSaves(
  * Has main leave every save unanswered until the function it returns lets them go, so the save
  * status stays "Saving…" (#2515): saved then, or refused with `thenRefused`.
  */
-export function holdSaves(
+export async function holdSaves(
   app: WebforgeApp,
   { thenRefused = false } = {},
 ): Promise<() => Promise<void>> {
+  if (thenRefused) await answerUnsaved(app, "Close Without Saving");
   return answerInMain(app, COMMIT, { held: true, ...(thenRefused ? refused("no-copy") : {}) });
 }
 
