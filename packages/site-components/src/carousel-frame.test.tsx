@@ -67,6 +67,15 @@ describe("the carousel's frame (#1646)", () => {
     expect(group?.getAttribute("aria-label")).toBe("Choose a slide");
   });
 
+  // A ring 4 px out from a dot's button, which the next one's mark comes to within 2 px of the edge of
+  // when it's the slide shown (20 px in 24).
+  it("has each dot's ring stop short of the next dot (#3087)", () => {
+    const { document } = frame({ dots: "under" });
+    const classes = document.querySelector("[data-wf-carousel-dots]")?.classList;
+    expect(classes).toContain("[--wf-ring-reach:4px]");
+    expect(classes).toContain("gap-0.5");
+  });
+
   it("draws no dots unless asked", () => {
     expect(frame().document.querySelector("[data-wf-carousel-dots]")).toBeNull();
   });

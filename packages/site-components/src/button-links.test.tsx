@@ -77,6 +77,34 @@ describe("a button with text and no link (#1256)", () => {
     expect(blank).not.toContain("[buttonLink]");
     expect(blank).not.toContain("btn");
   });
+
+  it("shows nothing on the canvas where a page left out took its text and link (#3089)", () => {
+    const empty: readonly NodeDoc[] = [
+      {
+        type: "Hero",
+        props: { id: "hero", title: "Cakes", buttonLabel: "", secondButtonLabel: "" },
+      },
+      {
+        type: "Faq",
+        props: { id: "faq", title: "Cakes", buttonLine: "", buttonLabel: "", items: [] },
+      },
+      {
+        type: "Pricing",
+        props: {
+          id: "plans",
+          items: [{ type: "PricingPlan", props: { id: "plan", name: "Basic", buttonLabel: "" } }],
+        },
+      },
+      // Switched off, its words kept.
+      { type: "Header", props: { id: "header", button: false, buttonLabel: "Order now" } },
+    ];
+    for (const node of empty) {
+      const shown = html(node, canvas);
+      expect(shown, node.type).not.toContain("[buttonLink]");
+      expect(shown, node.type).not.toContain("btn-primary");
+      expect(shown, node.type).not.toContain("Order now");
+    }
+  });
 });
 
 describe("a sample's buttons (#1256)", () => {

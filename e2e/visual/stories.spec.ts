@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
+import { colourReader } from "../drawn-colour.js";
 import { controlEdgeFaults } from "./control-edges.js";
 import { type CutTextFault, cutTextFaults } from "./cut-text-faults.js";
 import { DESKTOP, type Device, MOBILE, TABLET, WIDE } from "./devices.js";
@@ -544,7 +545,7 @@ for (const build of BUILDS) {
         if (build.package === "editor-ui") {
           await page.mouse.move(0, 0);
           expect(
-            await page.evaluate(controlEdgeFaults),
+            await page.evaluate(controlEdgeFaults, await colourReader(page)),
             `${story.title} › ${story.name}: controls' edges under 3:1`,
           ).toEqual([]);
 

@@ -218,11 +218,14 @@ describe("mergeIntoHome on the Trades template", () => {
     });
   });
 
-  it("leaves out the pages unticked, whose links go to the top of the home page", () => {
+  it("leaves out the pages unticked, with the buttons to them (#3089)", () => {
     const site = make(["trades-contact"]);
 
     expect(site.menu.items.map((item) => item.label)).not.toContain("Contact");
     expect(JSON.stringify(site.pages)).not.toContain("trades-contact");
+    const hero = site.pages[site.homePageId]?.doc.content.find((node) => node.type === "Hero");
+    expect(hero?.props).toMatchObject({ buttonLabel: "" });
+    expect(hero?.props).not.toHaveProperty("buttonLink");
     expect(brokenLinks(site)).toEqual([]);
   });
 
@@ -318,11 +321,9 @@ describe("retargetLinks", () => {
       `${RICH_TEXT_PAGE_LINK}${lost.homePageId}#about-us"`,
     );
 
-    const top = linking();
-    retargetLinks(top, new Map([["about" as PageId, undefined]]));
-    expect(top.pages[top.homePageId]?.doc.content[0]?.props.link).toEqual({
-      kind: "page",
-      pageId: top.homePageId,
-    });
+    // A page it has no section for keeps its links: they never go to the top of the home page.
+    const other = linking();
+    retargetLinks(other, new Map([["contact", "contact"]]));
+    expect(other).toEqual(linking());
   });
 });

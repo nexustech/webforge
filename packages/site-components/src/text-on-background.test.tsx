@@ -490,18 +490,11 @@ describe("what draws in a colour of the page's own (#2974)", () => {
   const TICK = "input[type=checkbox]";
   const STAR = "label span[aria-hidden=true], .site-form [aria-hidden=true]";
 
-  it("fills a tick box off the page's surfaces, a Text colour chosen or not", () => {
-    for (const ground of [NEUTRAL, BRAND, { ...NEUTRAL, lookColor: "base-100" }]) {
-      expect(has(section(ground, FORM), TICK, "bg-base-100")).toBe(true);
-    }
-    for (const ground of [{}, { lookColor: "accent" }, { lookBackground: "base-200" }]) {
-      expect(has(section(ground, FORM), TICK, "bg-base-100")).toBe(false);
-    }
-    const phone = section(
-      { lookBackground: perDevice({ mobile: "primary", desktop: "default" }) },
-      FORM,
+  it("draws a tick box alike on every ground, as the theme's rule fills it (#3093)", () => {
+    const drawn = [{}, NEUTRAL, BRAND, { ...NEUTRAL, lookColor: "base-100" }].map(
+      (ground) => section(ground, FORM).querySelector(TICK)?.className,
     );
-    expect(has(phone, TICK, "max-md:bg-base-100")).toBe(true);
+    expect(new Set(drawn)).toEqual(new Set(["checkbox mt-1"]));
   });
 
   it("draws a required field's mark red on the page's surfaces only", () => {

@@ -10,6 +10,11 @@ interface ImportMeta {
     pattern: string,
     options: { readonly query: "?raw"; readonly import: "default"; readonly eager: true },
   ): Record<string, string>;
+  // As the modules themselves, each to be checked for what it exports (focus-rings.test.tsx).
+  glob(
+    patterns: readonly string[],
+    options: { readonly eager: true },
+  ): Record<string, Readonly<Record<string, unknown>>>;
 }
 
 // Each theme preset's compiled stylesheet, by preset name, for the theme stories (2.13; written by

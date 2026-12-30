@@ -15,8 +15,8 @@ export type Shortfall = {
   /** Text on a gradient, measured at its end where it's hardest to read (CT-13). */
   readonly gradient?: boolean | undefined;
   /**
-   * Text that's hard to read only with the pointer on it, or in the boxes a Text colour goes into
-   * (#2980); on its Background or gradient while not given.
+   * A text or an icon that's hard to see only with the pointer on it, or in the boxes a Text colour
+   * goes into (#2980); on its Background or gradient while not given.
    */
   readonly where?: "hovered" | "inBox" | undefined;
   /** By name, a theme colour that reads on both ends of the gradient, when one does. */
@@ -24,7 +24,15 @@ export type Shortfall = {
 };
 
 /** The ways a colour falls short, each worded on its own. */
-type ShortfallKind = "text" | "graphic" | "gradient" | "gradientSuggested" | "hovered" | "inBox";
+type ShortfallKind =
+  | "text"
+  | "hovered"
+  | "inBox"
+  | "graphic"
+  | "graphicHovered"
+  | "graphicInBox"
+  | "gradient"
+  | "gradientSuggested";
 
 /** For each kind, its words in Simple mode (none, to say nothing more) and in Advanced mode. */
 export type ShortfallWords = {
@@ -34,9 +42,15 @@ export type ShortfallWords = {
   };
 };
 
-/** Which `shortfall` is: an icon's first, then where the text is, then on a gradient, with a suggestion. */
+/**
+ * Which `shortfall` is: where the text or the icon is, then on a gradient, with a suggestion. An icon's
+ * are kinds of their own (#3091), so every place that words one has to say where it is.
+ */
 function shortfallKind(shortfall: Shortfall): ShortfallKind {
-  if (shortfall.graphic === true) return "graphic";
+  if (shortfall.graphic === true) {
+    if (shortfall.where === undefined) return "graphic";
+    return shortfall.where === "hovered" ? "graphicHovered" : "graphicInBox";
+  }
   if (shortfall.where !== undefined) return shortfall.where;
   if (shortfall.gradient !== true) return "text";
   return shortfall.suggested === undefined ? "gradient" : "gradientSuggested";

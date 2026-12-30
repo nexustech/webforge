@@ -286,10 +286,10 @@ describe("a button and a mark straight on a section", () => {
     ]);
   });
 
-  it("leave a Button's own colours alone, but for its focus ring", () => {
+  it("leave a Button's own colours alone, its focus ring being the theme's (#3087)", () => {
     for (const own of [{ lookBackground: "accent" }, { lookColor: "accent" }]) {
       const page = section(BRAND, button({ style: "outline", ...own }));
-      expect(ground(page)).toEqual(["[outline-color:var(--color-primary-content)]!"]);
+      expect(ground(page)).toEqual([]);
     }
   });
 
@@ -298,14 +298,14 @@ describe("a button and a mark straight on a section", () => {
       const over = { ...NEUTRAL_PICTURE, overlay, overlayColor: "base" };
       for (const own of [{ lookBackground: "accent" }, { lookColor: "accent" }]) {
         const page = section(over, button({ style: "outline", ...own }));
-        expect(ground(page), overlay).toEqual(["[outline-color:var(--color-base-content)]!"]);
+        expect(ground(page), overlay).toEqual([]);
       }
     }
   });
 
   it("leave a filled button its look over a picture with a Page overlay (#3026)", () => {
     // `wf-on-ground` draws outlined buttons alone: a theme's own, or one someone set so. A filled
-    // one has it for its focus ring, and none of the classes that would fill or colour it.
+    // one has the class and changes nothing by it, and none that would fill or colour it.
     const page = section(
       { ...NEUTRAL_PICTURE, overlayColor: "base" },
       button({ style: "primary" }),

@@ -7,7 +7,12 @@ import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
 import { Lightbox } from "../lightbox.js";
 import { Picture, pictureField, pictureRatio, placedImage, placedPicture } from "../picture.js";
-import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
+import {
+  opensLarger,
+  PICTURE_LINK_FIELD,
+  pictureLinkAttributes,
+  pictureLinkClasses,
+} from "../picture-link.js";
 import type { RenderContext } from "../schema.js";
 import { starterItems } from "../section-items.js";
 import { SectionTitle } from "../typography.js";
@@ -401,7 +406,7 @@ const galleryImage = defineComponent({
         ) : (
           <a
             href={image.src}
-            className="block"
+            className={pictureLinkClasses("rounded-box")}
             aria-label={context.siteText("siteText.openLarger", { name })}
             data-wf-lightbox-item=""
           >

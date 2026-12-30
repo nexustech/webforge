@@ -40,7 +40,9 @@ describe("boxFieldClasses (#1944)", () => {
         );
         const drawn = [...html.matchAll(/\sclass="([^"]*)"/g)]
           .flatMap((match) => (match[1] ?? "").split(" "))
-          .filter((each) => each.endsWith("px]") || each.endsWith("px)]"));
+          .filter((each) => each.endsWith("px]") || each.endsWith("px)]"))
+          // How far out a focus ring goes isn't a box's (#3087).
+          .filter((each) => !each.startsWith("[--wf-ring-reach:"));
         expect(boxFieldClasses(field.property, value), `${type}'s ${name}`).toEqual(
           expect.arrayContaining(drawn),
         );

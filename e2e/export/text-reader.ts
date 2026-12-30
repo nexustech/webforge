@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { AA_TEXT, type Srgb, srgbContrast } from "@webforge/themes";
+import { colourReader } from "../drawn-colour.js";
 
 // Reads every text on an exported page with what's behind it, as the browser draws both, for the
 // tests that a chosen colour leaves it readable (#2965, #2974).
@@ -25,37 +26,17 @@ type Drawn = {
  * is read at full strength: the least a picture under it can do to a text. What a visitor types is
  * read on its field, and what the script writes (a lightbox's caption) where it will be. Returns
  * those under AA's contrast, how many were read, and which of the `boxes` hold none. With `within`,
- * only what's in an element it matches; with `rings`, each button's focus ring too; with
+ * only what's in an element it matches; with
  * `everywhere`, the Header and Footer too. And all that was `drawn`, for a test of its own.
  */
 export async function readTexts(
   page: Page,
   boxes: readonly string[] = [],
-  {
-    within,
-    rings = false,
-    everywhere = false,
-  }: { readonly within?: string; readonly rings?: boolean; readonly everywhere?: boolean } = {},
+  { within, everywhere = false }: { readonly within?: string; readonly everywhere?: boolean } = {},
 ) {
+  const reader = await colourReader(page);
   const { drawn, missing } = await page.evaluate(
-    ({ known, within, rings, everywhere }) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      if (context === null) throw new Error("No canvas to read colours with");
-      const pixels = new Map<string, readonly number[]>();
-      // As a pixel: browsers write the same colour in different spaces.
-      const pixel = (color: string): readonly number[] => {
-        const kept = pixels.get(color);
-        if (kept !== undefined) return kept;
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = color;
-        context.fillRect(0, 0, 1, 1);
-        const read = [...context.getImageData(0, 0, 1, 1).data];
-        pixels.set(color, read);
-        return read;
-      };
+    ({ pixel, known, within, everywhere }) => {
       /** `top` over `under` at `strength`, as channels from 0 to 1. */
       const over = (top: readonly number[], under: readonly number[], strength = 1): Srgb => {
         const [r = 0, g = 0, b = 0] = top.map(
@@ -189,12 +170,6 @@ export async function readTexts(
           const ink = getComputedStyle(item, "::before").backgroundColor;
           check(item, section, "a mark", ink, true);
         }
-        for (const button of rings ? section.querySelectorAll(".btn") : []) {
-          const { parentElement } = button;
-          if (parentElement === null || button.closest(unseen) !== null) continue;
-          const ring = getComputedStyle(button).outlineColor;
-          check(parentElement, section, `the ring of ${button.className}`, ring, true);
-        }
         for (const tick of section.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) {
           tick.checked = true;
           const ink = getComputedStyle(tick, "::before").backgroundColor;
@@ -203,7 +178,7 @@ export async function readTexts(
       }
       return { drawn, missing: known.filter((selector) => !found.has(selector)) };
     },
-    { known: [...boxes], within, rings, everywhere },
+    { pixel: reader, known: [...boxes], within, everywhere },
   );
   const failures = drawn
     .map(({ ink, ground, mark, where }) => ({ contrast: srgbContrast(ink, ground), mark, where }))

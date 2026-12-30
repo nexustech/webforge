@@ -338,6 +338,13 @@ export const siteCheck = {
   "siteCheck.detail.contrastHoveredSimple": "Hard to read with the pointer on it",
   "siteCheck.detail.contrastInBox": "{ratio}:1 in the boxes inside it, needs {required}:1",
   "siteCheck.detail.contrastInBoxSimple": "Hard to read in the boxes inside it",
+  // The same of an icon (#3091), which is seen, not read.
+  "siteCheck.detail.contrastGraphicHovered":
+    "{ratio}:1 with the pointer on it, needs {required}:1 for an icon or logo",
+  "siteCheck.detail.contrastGraphicHoveredSimple": "Hard to see with the pointer on it",
+  "siteCheck.detail.contrastGraphicInBox":
+    "{ratio}:1 in the boxes inside it, needs {required}:1 for an icon or logo",
+  "siteCheck.detail.contrastGraphicInBoxSimple": "Hard to see in the boxes inside it",
   "siteCheck.detail.size": "{width} × {height} pixels",
   "siteCheck.detail.linkedPicture":
     "This image is a link, and without alt text its link has no name",

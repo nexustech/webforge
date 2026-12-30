@@ -1,5 +1,5 @@
 import type { SiteText } from "@webforge/i18n/site-text";
-import { escapeHtml, plainText, unescapeHtml } from "@webforge/model";
+import { escapeHtml, plainText, RING_CLASS, unescapeHtml } from "@webforge/model";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TextAroundIs, textAroundKey } from "./box-text.js";
@@ -71,8 +71,7 @@ function arrowTag(part: OwnPart, inner: string, siteText: SiteText): string {
 
 /**
  * What each arrow of a component's own has: large enough, pressed over the slides, its focus seen.
- * That's a white ring in a black one, as Webforge doesn't know the arrow's colour or what's behind
- * it: one of the two shows on any.
+ * The ring is the one every control of a site has, which shows on any colour.
  */
 const ARROW_CLASSES = [
   "pointer-events-auto",
@@ -80,10 +79,7 @@ const ARROW_CLASSES = [
   "min-w-8",
   "cursor-pointer",
   "focus-visible:opacity-100!",
-  "focus-visible:outline-2",
-  "focus-visible:outline-offset-0",
-  "focus-visible:outline-white",
-  "focus-visible:shadow-[0_0_0_4px_black]!",
+  RING_CLASS,
 ];
 
 /**

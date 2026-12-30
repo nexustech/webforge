@@ -323,7 +323,7 @@ describe("an Image that opens larger (3.20)", () => {
       '<figure class="site-image w-full mx-auto max-w-none" data-wf-enlarge="">',
     );
     expect(html).toContain(
-      '<a href="assets/img/shop-640.jpg" class="block" aria-label="Open a larger image: The window" data-wf-lightbox-item="">',
+      '<a href="assets/img/shop-640.jpg" class="block wf-ring" aria-label="Open a larger image: The window" data-wf-lightbox-item="">',
     );
     // No lightbox of its own: the export adds one a page's Images share.
     expect(html).not.toContain("<dialog");
@@ -369,9 +369,7 @@ describe("an Image with a link (CP-9, #1541)", () => {
       linking,
     );
 
-    expect(html).toContain(
-      '<a href="about.html" class="block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"><picture>',
-    );
+    expect(html).toContain('<a href="about.html" class="block wf-ring"><picture>');
     expect(html).toContain('alt="The window"');
     expect(html).not.toContain("aria-label");
     expect(html).toMatch(
@@ -386,7 +384,7 @@ describe("an Image with a link (CP-9, #1541)", () => {
       linking,
     );
     expect(html).toContain('target="_blank" rel="noopener"');
-    expect(html).toContain("focus-visible:outline-current rounded-box");
+    expect(html).toContain("block wf-ring rounded-box");
   });
 
   it("goes where it links rather than opening larger, the toggle's value kept", () => {
@@ -789,7 +787,7 @@ describe("Social links (2.9b, PH2-4)", () => {
       /^<ul class="site-social flex flex-wrap gap-3 justify-start [^"]*" role="list">/,
     );
     expect(html).toContain(
-      '<a href="https://www.facebook.com/ourbakery" rel="me" aria-label="Facebook" title="Facebook"><svg',
+      '<a class="block wf-ring" href="https://www.facebook.com/ourbakery" rel="me" aria-label="Facebook" title="Facebook"><svg',
     );
     expect(html).toContain(
       'fill="currentColor" class="size-6 text-primary" aria-hidden="true"><path d="M9.101',
