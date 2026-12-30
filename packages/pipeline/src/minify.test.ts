@@ -1,4 +1,7 @@
+import { scaledTestTimeout } from "@webforge/test-utils/vitest";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { readAsBrowser } from "../test/support/read-as-browser.js";
 import { minifiedCss, minifiedHtml, minifiedJs } from "./minify.js";
 
 describe("minifiedCss", () => {
@@ -68,6 +71,184 @@ describe("minifiedHtml", () => {
 
     expect(await minifiedHtml(html)).toBe(html);
   });
+
+  it("copies tags and attributes as they are", async () => {
+    const html = `<p  class=" a  b "\n  title='x  y'>a</p ><br/><input disabled><time dateTime="09:00">`;
+
+    expect(await minifiedHtml(html)).toBe(html);
+  });
+
+  it("collapses HTML's whitespace only: a non-breaking or thin space is text", async () => {
+    expect(await minifiedHtml("<p>£5\u00a0\u00a0000 \u2009 a\t\t\fb</p>")).toBe(
+      "<p>£5\u00a0\u00a0000 \u2009 a b</p>",
+    );
+  });
+
+  it("makes a run with a line break one line feed, a Windows line break too", async () => {
+    // After a character of two code units, so what's changed is where it says it is.
+    expect(await minifiedHtml("<p>😀 a\r\n\r\n  b\r\n</p>\r\n<p>c  d</p>")).toBe(
+      "<p>😀 a\nb\n</p>\n<p>c d</p>",
+    );
+  });
+
+  it.each([
+    ["a name in capitals", "<PRE>a\n  b</PRE><TextArea>a  b</TextArea><STYLE>a  b</STYLE>"],
+    ["a pre in a pre", "<pre>a  <pre>b  c</pre>  d  </pre>"],
+    ["a pre never closed", "<pre>a  b<p>c  d</p>  e"],
+    ["a textarea in a pre", "<pre><textarea>a  b</textarea>  c  </pre>"],
+    // The browser takes no notice of this `</pre>`: the cell is in the way.
+    ["a pre with a table in it", "<pre><table><tr><td></pre>a  b</td></tr></table>  c</pre>"],
+    ["a comment in a pre", "<pre>a  <!-- b -->  c</pre>"],
+    ["an SVG's style and script", "<svg><style>a  b</style><script>a  b</script></svg>"],
+    ["an SVG's kept text", '<svg><text xml:space="preserve">a  b<tspan>c  d</tspan></text></svg>'],
+    ["raw text", "<iframe>a  b</iframe><xmp>a  b</xmp><plaintext>a  b"],
+  ])("keeps %s as written", async (_name, html) => {
+    expect(await minifiedHtml(html)).toBe(html);
+  });
+
+  it("tells an SVG's elements from the page's, as a browser does", async () => {
+    // Closed by its own tag in an SVG, and not in the page, where the rest is then the script's.
+    expect(await minifiedHtml("<svg><script/><text>a  b</text></svg>")).toBe(
+      "<svg><script/><text>a b</text></svg>",
+    );
+    expect(await minifiedHtml("<script/><p>a  b</p>")).toBe("<script/><p>a  b</p>");
+    // A `div` ends the SVG, so this is the page's style.
+    const ended = "<svg><div><style>a  <!-- b --></style>";
+    expect(await minifiedHtml(ended)).toBe(ended);
+    expect(await minifiedHtml("<svg><title>a  b</title></svg>")).toBe(
+      "<svg><title>a b</title></svg>",
+    );
+  });
+
+  it("reads the text of an SVG's CDATA section the same after", async () => {
+    const html = "<svg><style><![CDATA[a  <b>  c]]></style><text><![CDATA[a  <b> c]]></text></svg>";
+
+    const small = await minifiedHtml(html);
+
+    expect(small).toContain("<style><![CDATA[a  <b>  c]]></style>");
+    expect(readAsBrowser(small)).toBe(readAsBrowser(html));
+  });
+
+  it("keeps the comments that do something: conditional, for a server, and notices", async () => {
+    const html =
+      "<!--[if IE]>  <p>a</p>  <![endif]--><!--#include file='a' --><!--! notice  --><p>a</p>";
+
+    expect(await minifiedHtml(html)).toBe(html);
+  });
+
+  it("makes the whitespace either side of a comment one", async () => {
+    expect(await minifiedHtml("<p>a <!-- b --> c <!-- d -->\n<!-- e --> f</p>")).toBe(
+      "<p>a c\nf</p>",
+    );
+    expect(await minifiedHtml("<p>a\n<!-- b --> <!-- c --> d</p>")).toBe("<p>a\nd</p>");
+    expect(await minifiedHtml("<p>a<!-- b --> c<!-- d --></p>")).toBe("<p>a c</p>");
+  });
+
+  it.each([
+    ["a character", "<p>&am<!-- a -->p;</p>", "<p>&am<!---->p;</p>"],
+    ["a tag", "<p><<!-- a -->b>c</p>", "<p><<!---->b>c</p>"],
+    ["a template's mark", "<p>{<!-- a --><!-- b -->{a}}</p>", "<p>{<!---->{a}}</p>"],
+    ["what a table moved", "<table>a &am<!-- a -->p;</table>", "<table>a &am<!-- a -->p;</table>"],
+  ])("doesn't let what a comment kept apart join into %s", async (_name, html, small) => {
+    expect(await minifiedHtml(html)).toBe(small);
+  });
+
+  it("leaves text with a tag in the middle of it, which a browser moves or passes over", async () => {
+    // Read as one text, `a  c`, put before the table.
+    const html = `<table>a <tr title="b  b"> c</table>`;
+
+    expect(await minifiedHtml(html)).toBe(html);
+  });
+
+  it("leaves out a comment in a table, but not one beside text", async () => {
+    expect(await minifiedHtml("<table>\n  <!-- a -->\n  <tr><td>b</td></tr></table>")).toBe(
+      "<table>\n<tr><td>b</td></tr></table>",
+    );
+    // The browser puts the text before the table, and the whitespace only if they are one text.
+    const beside = "<table>a<!-- b --> <tr><td>c</td></tr></table>";
+    expect(await minifiedHtml(beside)).toBe(beside);
+  });
+
+  it.each([
+    ["a broken tag", "<a <b>Sale</b>"],
+    ["a tag never ended", "<p>a</p><a href='b"],
+    ["a comment never ended", "<p>a</p><!-- b"],
+  ])("refuses %s", async (_name, html) => {
+    await expect(minifiedHtml(html)).rejects.toThrow("The HTML can't be read");
+  });
+
+  it("refuses more elements inside one another than a browser nests", async () => {
+    await expect(minifiedHtml("<div>".repeat(600))).rejects.toThrow("too many elements");
+  });
+
+  it(
+    "means the same to a browser, whatever the tags",
+    async () => {
+      const piece = fc.constantFrom(
+        ..."a|b| |  |\n|\r\n|\u00a0|&|amp;|<|x < y|<!-- c -->|<!---->|<!--[if IE]> <![endif]-->".split(
+          "|",
+        ),
+        ..."<b>|</b>|<p>|</p>|<i>|</i>|<div>|</div>|<pre>|</pre>|<textarea>|</textarea>|<br>".split(
+          "|",
+        ),
+        ..."<table>|<tr>|<td>|</td>|</table>|<svg>|</svg>|<title>|</title>|<style>|</style>".split(
+          "|",
+        ),
+        ..."<script>|<script/>|</script>|<template>|</template>|<noscript>|</noscript>|<select>".split(
+          "|",
+        ),
+        ..."<option>|</select>|<![CDATA[|]]>|<text xml:space='preserve'>|</text>|<body>|</html>".split(
+          "|",
+        ),
+      );
+      await fc.assert(
+        fc.asyncProperty(fc.array(piece, { maxLength: 25 }), async (pieces) => {
+          const html = pieces.join("");
+          const small = await minifiedHtml(html).catch(() => undefined);
+          if (small === undefined) return;
+          expect(small.length).toBeLessThanOrEqual(html.length);
+          expect(readAsBrowser(small)).toBe(readAsBrowser(html));
+        }),
+        { numRuns: 2000 },
+      );
+    },
+    scaledTestTimeout(30_000),
+  );
+
+  // GHSA-8hjf-fpv2-qp3w's inputs that apply, and others that repeat something, 256 KB of each: a tenth
+  // of a second or so each, and at most half of one. Time that grew with the square of the length
+  // took 11 seconds and more, so the limit tells the two apart on a busy machine too.
+  it.each<[string, (length: number) => string]>([
+    ["spaces in a srcset", (n) => `<img srcset="a${" ".repeat(n)}b">`],
+    ["spaces in a style", (n) => `<p style="a:b${" ".repeat(n)}c;">x</p>`],
+    ["spaces in a comment", (n) => `<!--a${" ".repeat(n)}b-->`],
+    ["spaces in a script's type", (n) => `<script type="a${" ".repeat(n)}b"></script>`],
+    ["a long viewport", (n) => `<meta name="viewport" content="${"1".repeat(n)}">`],
+    ["commas in a srcset", (n) => `<img srcset="a${",".repeat(n)}b, c">`],
+    ["non-breaking spaces", (n) => `<p>a${"\u00a0".repeat(n)}b</p>`],
+    ["spaces in text", (n) => `<p>a${" ".repeat(n)}b</p>`],
+    ["nested elements", (n) => ("<div> ".repeat(400) + " </div>".repeat(400)).repeat(n / 5200)],
+    ["comments between text", (n) => "a<!---->".repeat(n / 8)],
+    ["comments between spaces", (n) => " <!---->".repeat(n / 8)],
+    ["comments never ended", (n) => "<!--".repeat(n / 4)],
+    ["end tags alone", (n) => "a</b>".repeat(n / 5)],
+    ["less-than signs", (n) => "<".repeat(n)],
+    ["elements side by side", (n) => "<p>a  b</p>".repeat(n / 11)],
+    ["formatting left open", (n) => "<b><p>".repeat(n / 6)],
+    ["text a table moves", (n) => `<table>${"a<tr>".repeat(n / 5)}`],
+    ["elements a table moves", (n) => `<table>${"<b></b>".repeat(n / 7)}`],
+  ])(
+    "takes time in step with the length of %s",
+    async (_name, make) => {
+      const html = make(262_144);
+      const start = performance.now();
+
+      await minifiedHtml(html).catch(() => undefined);
+
+      expect(performance.now() - start).toBeLessThan(scaledTestTimeout(5_000));
+    },
+    scaledTestTimeout(30_000),
+  );
 });
 
 describe("minifiedJs", () => {

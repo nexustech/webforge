@@ -1,4 +1,4 @@
-import { minify as minifyHtml } from "html-minifier-terser";
+import type { DefaultTreeAdapterMap, DefaultTreeAdapterTypes } from "parse5";
 import { minify as minifyJs } from "terser";
 
 /**
@@ -6,23 +6,190 @@ import { minify as minifyJs } from "terser";
  * are readable unless the person asks for this.
  */
 
+type HtmlNode = DefaultTreeAdapterTypes.Node;
+type HtmlElement = DefaultTreeAdapterTypes.Element;
+
+/** A piece of the source: from `start` to before `end`. */
+type Span = { readonly start: number; readonly end: number };
+
+/** What a browser takes as written, whitespace and all; and what isn't read as HTML. */
+const KEPT_AS_WRITTEN: ReadonlySet<string> = new Set([
+  "pre",
+  "textarea",
+  "script",
+  "style",
+  "listing",
+  "xmp",
+  "plaintext",
+  "iframe",
+  "noembed",
+  "noframes",
+]);
+
+/** What may hold only parts of a table: a browser puts text in one of these before the table. */
+const TABLE_PARTS: ReadonlySet<string> = new Set(["table", "tbody", "thead", "tfoot", "tr"]);
+
+/** Mistakes in the HTML after which what the person meant can't be told: a broken tag or comment. */
+const UNREADABLE: ReadonlySet<string> = new Set([
+  "unexpected-character-in-attribute-name",
+  "eof-in-tag",
+  "eof-in-comment",
+]);
+
+/** How many elements may be inside one another: as many as Chromium nests. */
+const MAX_DEPTH = 512;
+
 /**
  * `html` without comments and with runs of whitespace collapsed to one space or line break (never
- * removed, so inline text keeps its spacing). What's in `script`, `style`, `pre` and `textarea` stays as it is:
- * Custom Code runs as written (F-ED-15).
+ * removed, so inline text keeps its spacing). Everything else is copied as it is, tags and
+ * attributes included, and so is what's in `script`, `style`, `pre` and `textarea`: Custom Code
+ * runs as written (F-ED-15). Only the elements' names tell what keeps its whitespace: text that
+ * CSS lays out as written (`white-space: pre-wrap`) is collapsed too.
+ *
+ * Throws for HTML with a broken tag or comment, or with too many elements inside one another.
  */
 export async function minifiedHtml(html: string): Promise<string> {
-  return minifyHtml(html, {
-    collapseWhitespace: true,
-    conservativeCollapse: true,
-    // A run with a line break becomes the line break: no bigger than a space, and what a script's
-    // last line or a comment there needs.
-    preserveLineBreaks: true,
-    removeComments: true,
-    decodeEntities: false,
-    minifyCSS: false,
-    minifyJS: false,
+  // Loaded only for a build that minifies.
+  const { defaultTreeAdapter, parse } = await import("parse5");
+  // A browser's own rules say which element each text is in, however the tags are nested.
+  let depth = 0;
+  const page = parse<DefaultTreeAdapterMap>(html, {
+    sourceCodeLocationInfo: true,
+    onParseError: ({ code }) => {
+      if (UNREADABLE.has(code)) throw new Error(`The HTML can't be read: ${code}`);
+    },
+    treeAdapter: {
+      ...defaultTreeAdapter,
+      // Stopped as it's read: the time to read each element grows with how many it is in.
+      onItemPush: () => {
+        depth += 1;
+        if (depth > MAX_DEPTH) throw new Error("The HTML has too many elements inside another");
+      },
+      onItemPop: () => {
+        depth -= 1;
+      },
+    },
   });
+
+  const edits: (Span & { readonly text: string })[] = [];
+  // Not by calling itself, as other walks of a page's HTML.
+  const left: HtmlNode[] = [page];
+  for (let node = left.pop(); node !== undefined; node = left.pop()) {
+    if ("tagName" in node && keepsWhitespace(node)) continue;
+    const children = "content" in node ? node.content.childNodes : childrenOf(node);
+    let run: HtmlNode[] = [];
+    const endRun = () => {
+      const edit = run.length === 0 ? undefined : collapsed(run, html);
+      const isInTable = TABLE_PARTS.has(node.nodeName);
+      if (edit !== undefined && (!isInTable || standsApart(run, edit, html))) edits.push(edit);
+      run = [];
+    };
+    for (const child of children) {
+      if (!isEditable(child, html)) {
+        left.push(child);
+        continue;
+      }
+      // Text and comments that follow one another in the source are made smaller as one.
+      if (spanOf(run.at(-1))?.end !== spanOf(child)?.start) endRun();
+      run.push(child);
+    }
+    endRun();
+  }
+
+  let out = "";
+  let at = 0;
+  for (const { start, end, text } of edits.toSorted((a, b) => a.start - b.start)) {
+    out += html.slice(at, start) + text;
+    at = end;
+  }
+  return out + html.slice(at);
+}
+
+const childrenOf = (node: HtmlNode): readonly HtmlNode[] =>
+  "childNodes" in node ? node.childNodes : [];
+
+/** Whether what's in `element` stays as written: by its name, or an SVG's `xml:space`. */
+function keepsWhitespace(element: HtmlElement): boolean {
+  return (
+    KEPT_AS_WRITTEN.has(element.tagName) ||
+    element.attrs.some(
+      ({ prefix, name, value }) => prefix === "xml" && name === "space" && value === "preserve",
+    )
+  );
+}
+
+function spanOf(node: HtmlNode | undefined): Span | undefined {
+  const at = node?.sourceCodeLocation;
+  return at ? { start: at.startOffset, end: at.endOffset } : undefined;
+}
+
+/**
+ * Whether `node` is a comment to leave out, or text whose whitespace can be collapsed. A comment
+ * for old browsers (`[if IE]`) or a server (`#include`), or a notice (`!`), stays. So does text with
+ * a `<` in its source: a tag is in the middle of it, which a browser moved or passed over.
+ */
+function isEditable(node: HtmlNode, html: string): boolean {
+  const span = spanOf(node);
+  if (span === undefined) return false;
+  if (node.nodeName === "#text") return !html.slice(span.start, span.end).includes("<");
+  if (!("data" in node) || !html.startsWith("<!--", span.start)) return false;
+  return !/^(?:!|\s*#|\[if\s)/.test(node.data) && !node.data.endsWith("[endif]");
+}
+
+/**
+ * Whether `run`, in a table, has no text just before or after it. Without a comment between them,
+ * its whitespace would join that text, and a browser would move it before the table too. A run that
+ * starts with whitespace has none before, or that whitespace would have been moved.
+ */
+const standsApart = (run: readonly HtmlNode[], { end }: Span, html: string): boolean =>
+  run[0]?.nodeName === "#text" && /^<[a-z/!?]/i.test(html.slice(end, end + 2));
+
+/** HTML's whitespace. Not `\s`: a non-breaking space, say, is text. */
+const WHITESPACE = /[ \t\n\f\r]+/g;
+
+/** What's left of a comment that keeps apart the text either side of it. */
+const SEPARATOR = "<!---->";
+
+/**
+ * Whether text that ends in `before` and text that starts with `after`, a comment between them left
+ * out, could be read as something else: a tag, or a character (`&am` and `p;`).
+ */
+const couldJoin = (before: string, after: string): boolean =>
+  /[^ \t\n\f\r>]/.test(before) && /[^ \t\n\f\r<]/.test(after);
+
+/** `run`, texts and comments that follow one another in `html`, as one edit. */
+function collapsed(run: readonly HtmlNode[], html: string): Span & { readonly text: string } {
+  const start = spanOf(run[0])?.start ?? 0;
+  const end = spanOf(run.at(-1))?.end ?? start;
+  // Put together at the end: reading the end of a text as it grows takes longer each time.
+  const pieces: string[] = [];
+  // The character before, and whether a comment between it and here was left out.
+  let before = html.charAt(start - 1);
+  let leftOut = false;
+  for (const node of run) {
+    const span = spanOf(node);
+    if (span === undefined || node.nodeName !== "#text") {
+      leftOut = true;
+      continue;
+    }
+    const next = html
+      .slice(span.start, span.end)
+      .replace(WHITESPACE, (spaces) => (/[\n\r]/.test(spaces) ? "\n" : " "));
+    const last = pieces.at(-1);
+    if (last !== undefined && /[ \n]/.test(before) && /^[ \n]/.test(next)) {
+      // The whitespace either side of a comment is one run without it.
+      const space = before === "\n" || next.startsWith("\n") ? "\n" : " ";
+      pieces[pieces.length - 1] = last.slice(0, -1);
+      pieces.push(space + next.slice(1));
+    } else {
+      if (leftOut && couldJoin(before, next.charAt(0))) pieces.push(SEPARATOR);
+      pieces.push(next);
+    }
+    before = pieces.at(-1)?.slice(-1) ?? before;
+    leftOut = false;
+  }
+  if (leftOut && couldJoin(before, html.charAt(end))) pieces.push(SEPARATOR);
+  return { start, end, text: pieces.join("") };
 }
 
 /** `script`, a classic script, compressed and with its local names shortened; its globals kept. */
