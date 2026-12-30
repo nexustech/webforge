@@ -1,5 +1,6 @@
 import {
   allowListText,
+  codeKindOf,
   type PublishDestination,
   type SiteDoc,
   siteCodePieces,
@@ -185,7 +186,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               const toCheck = {
                 site: kept,
                 destination,
-                allowListConfirmed: allowed.length === 0 || trusted(allowListText(allowed)),
+                allowListConfirmed: allowed.length === 0 || trusted(allowListText(allowed), "site"),
                 signal,
                 onProgress,
               };
@@ -207,7 +208,11 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                   site: { projectId, destinationId },
                   ...(replaceOtherSite ? { replaceOtherSite: true } : {}),
                 },
-                trustedCode: siteCodePieces(kept).map((piece) => codeHash(piece.text)),
+                // What the worker writes in the pages: it runs no component's source, and gets none.
+                trustedCode: siteCodePieces(kept).flatMap((piece) => {
+                  const kind = codeKindOf(piece);
+                  return kind === "site" ? [codeHash(piece.text, kind)] : [];
+                }),
                 ...(await deps.fontsOf(kept.theme)),
                 ...(destination.kind === "netlify" && deps.netlifyApi !== undefined
                   ? { netlifyApi: deps.netlifyApi }

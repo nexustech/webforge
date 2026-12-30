@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
 import type { SharedSectionId } from "@webforge/model";
-import { siteLibrary } from "@webforge/site-components";
+import { testComponent } from "@webforge/model/testing";
+import { siteLibrary, withStoredComponents } from "@webforge/site-components";
 import { userEvent, within } from "storybook/test";
+import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { AddPanel } from "./AddPanel.js";
 import { addItems, suggestedItems, withFavourites } from "./add-items.js";
 
@@ -64,6 +66,31 @@ export const Suggested: Story = {
   args: {
     tab: "elements",
     elements: [...suggestedItems(siteLibrary, ["ListItem"]), ...addItems(siteLibrary, "elements")],
+  },
+};
+
+const OWN = ["Price card", LONGEST_COMPONENT_NAME].map((label, index) =>
+  testComponent(`card00000000000${index}`, { label, place: "section" }),
+);
+
+/**
+ * What's made for the site, in a group of its own (#2165): one whose code isn't kept on this
+ * computer, one under the longest name.
+ */
+export const MadeForYourSite: Story = {
+  args: {
+    sections: addItems(withStoredComponents(siteLibrary, OWN), "sections").slice(0, 4),
+    ownActions: { addFromFile: noop, remove: noop },
+    notKept: new Set(OWN.slice(0, 1).map(({ id }) => id)),
+  },
+};
+
+/** The menu of one of them, and Add from a File… at the list's end. */
+export const MadeForYourSiteMenu: Story = {
+  args: MadeForYourSite.args ?? {},
+  play: async ({ canvasElement }) => {
+    const more = { name: "Actions for “Price card”" };
+    await userEvent.click(within(canvasElement).getByRole("button", more));
   },
 };
 

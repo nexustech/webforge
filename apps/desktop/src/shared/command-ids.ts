@@ -123,6 +123,8 @@ export const COMMAND_IDS = {
   renameSharedSection: "edit.renameSharedSection",
   deleteSharedSection: "edit.deleteSharedSection",
   detachSharedSection: "edit.detachSharedSection",
+  // The Add panel's Add from a File… (C7, #2165).
+  addFromFile: "add.fromFile",
   // Site › Theme and Theme Studio (3.3).
   showTheme: "theme.show",
   themeStudio: "theme.studio",

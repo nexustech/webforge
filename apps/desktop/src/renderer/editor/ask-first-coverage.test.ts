@@ -29,6 +29,11 @@ const COVERED: readonly {
     reach: "pages",
   },
   {
+    question: "Delete a section or an element made for the site that's on a page (#2165)",
+    in: "add/remove-own-component.ts",
+    reach: "pages",
+  },
+  {
     question:
       "Remove an element from the shared Header or Footer, a blog's design or a linked copy",
     in: "editor/shared-confirmations.ts",
@@ -79,6 +84,10 @@ const DIALOGS: readonly {
     in: "assistant/ModelSection.tsx",
     decided: "always asks: a model's price and what it keeps are the person's to agree to",
     count: 2,
+  },
+  {
+    in: "code-trust/KeepCodeDialog.tsx",
+    decided: "always asks: whose code to run is the person's to say, and Undo doesn't take it back",
   },
   { in: "publish/PublishDialog.tsx", decided: "always asks: a destination removed isn't undone" },
   {

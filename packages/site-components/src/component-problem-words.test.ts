@@ -26,6 +26,19 @@ describe("the words for a component's problem (#2166)", () => {
     expect(readDefinition(huge)).toEqual({ problems: [{ code: "fields-too-long" }] });
   });
 
+  it("refuse a name with nothing in it that can be seen, on its line", () => {
+    const named = (label: string) =>
+      readDefinition({ label, place: "section", fields: {}, defaults: {} }, [
+        { path: "label", line: 4 },
+      ]);
+    for (const label of ["\u200B\u2060", "\u3164", "\u2800 \uFE0F", "\u202E"]) {
+      expect(named(label)).toEqual({ problems: [{ code: "label", line: 4 }] });
+    }
+    for (const label of ["Price card", "❤️", "価格", "."]) {
+      expect(named(label)).toMatchObject({ descriptor: { label } });
+    }
+  });
+
   it("say how much HTML is too much", () => {
     const told = (code: "drawing-too-long" | "filled-too-long") => problemWords({ code });
     expect(told("drawing-too-long")).toMatch(/more than \d[\d,]+ characters of HTML/);

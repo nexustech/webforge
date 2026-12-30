@@ -95,7 +95,7 @@ function failureOf(reason: JobFailure): CompileFailure | "again" {
  * the crash handlers leave the process's `child-process-gone` to it.
  */
 export function createComponentCompiler(
-  startWorker: () => WorkerProcess,
+  startWorker: (serviceName: string) => WorkerProcess,
   onCrash: (exitCode: number) => void,
 ): ComponentCompiler {
   let compiling = false;
@@ -104,7 +104,7 @@ export function createComponentCompiler(
   const channel = createWorkerChannel(
     () => {
       answered = false;
-      return startWorker();
+      return startWorker(COMPONENT_COMPILER);
     },
     (code) => {
       if (!compiling) onCrash(code);

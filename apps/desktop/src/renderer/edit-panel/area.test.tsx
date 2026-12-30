@@ -12,10 +12,16 @@ import {
   OwnDrawings,
   OwnThemes,
   SiteWide,
+  TrustedCode,
 } from "../editor/window-services.js";
 import { CommandRegistryProvider } from "../shell/command-context.js";
 import { editorContextForTest } from "../testing/editor-context.js";
-import { ownDrawingsForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
+import {
+  codeTrustForTest,
+  ownDrawingsForTest,
+  registriesForTest,
+  sessionWith,
+} from "../testing/fixtures.js";
 import { servicesForTest } from "../testing/services.js";
 import { ownThemesForTest } from "../testing/theme-fixtures.js";
 import { editPanelArea } from "./area.js";
@@ -31,6 +37,7 @@ describe("editPanelArea (#668)", () => {
         [SiteWide, registries.siteWide],
         [OwnThemes, ownThemesForTest()],
         [OwnDrawings, ownDrawingsForTest(sessionWith())],
+        [TrustedCode, codeTrustForTest(sessionWith())],
         [ItemToShow, createStore(() => ({}))],
       ),
     });
@@ -63,6 +70,7 @@ describe("editPanelArea (#668)", () => {
           [SiteWide, registries.siteWide],
           [OwnThemes, ownThemesForTest()],
           [OwnDrawings, ownDrawingsForTest(session)],
+          [TrustedCode, codeTrustForTest(session)],
           [ItemToShow, itemToShow],
         ),
       }),

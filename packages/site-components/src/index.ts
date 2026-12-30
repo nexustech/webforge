@@ -144,7 +144,7 @@ export { siteContentFor, siteSnapshotFor } from "./site-content.js";
 export { holdsOverfullSlot, overfillsSlots, slotComponent } from "./slots.js";
 export { codeSetsMargins, keepsFlow, spareHeightOf } from "./spare-height.js";
 export { withoutUndrawn, withStoredComponents } from "./stored-component.js";
-export { drawnForBuild, storedDataOf } from "./stored-data.js";
+export { drawnForBuild, shownComponentName, storedDataOf } from "./stored-data.js";
 export { siteWithCleanRichText, withCleanRichText } from "./stored-rich-text.js";
 export {
   followsGround,

@@ -1,6 +1,7 @@
 import type { internalChannels, ipcDomains, windowChannels } from "../../../shared/ipc-contract.js";
 import { assistantEntries } from "./assistant-entries.test-helper.js";
 import type { CallEntry } from "./call-judge.test-helper.js";
+import { componentEntries } from "./component-entries.test-helper.js";
 import { mediaEntries } from "./media-entries.test-helper.js";
 
 // Every call the editor makes to main, and what the person is told when it goes wrong (#3100): a
@@ -286,7 +287,8 @@ export const CALLS: CallTable = {
   },
   components: {
     draw: "not covered yet",
-    check: { notUsed: "Adding a component calls it once that's built (6.28, #2166)" },
+    check: { covered: componentEntries.check },
+    chooseFile: { covered: componentEntries.chooseFile },
   },
 };
 

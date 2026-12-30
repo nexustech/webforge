@@ -173,7 +173,8 @@ export const isProblemError = ({ code }: ComponentProblem): boolean =>
 
 /**
  * `problems` as a check gives them: each once, by the first line and then the first draw that has it,
- * the errors first, then by line, and {@link COMPONENT_PROBLEMS_MAX} at most.
+ * the errors first, then a form, which visitors would lose the most by, then the rest, each by
+ * line, and {@link COMPONENT_PROBLEMS_MAX} at most.
  */
 export function worstProblems(problems: readonly ComponentProblem[]): ComponentProblem[] {
   const byLine = (a: ComponentProblem, b: ComponentProblem) => (a.line ?? 0) - (b.line ?? 0);
@@ -190,11 +191,9 @@ export function worstProblems(problems: readonly ComponentProblem[]): ComponentP
     ]);
     if (!first.has(key)) first.set(key, problem);
   }
-  const found = [...first.values()];
-  return [...found.filter(isProblemError), ...found.filter((each) => !isProblemError(each))].slice(
-    0,
-    COMPONENT_PROBLEMS_MAX,
-  );
+  const rank = (problem: ComponentProblem) =>
+    isProblemError(problem) ? 0 : problem.code === "form" ? 1 : 2;
+  return [...first.values()].toSorted((a, b) => rank(a) - rank(b)).slice(0, COMPONENT_PROBLEMS_MAX);
 }
 
 /** What a schema of a component's description says with an issue: which problem it is. */

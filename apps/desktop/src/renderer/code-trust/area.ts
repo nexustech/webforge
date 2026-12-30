@@ -11,6 +11,7 @@ import { TrustedCode } from "../editor/window-services.js";
 import { describePlace, jumpTo } from "../site-check/index.js";
 import { siteSession } from "../storage/index.js";
 import { CodeTrustDialog } from "./CodeTrustDialog.js";
+import { KeepCodeDialog } from "./KeepCodeDialog.js";
 
 /**
  * Where the prompt says a Custom Code element is: as Site Check says, but "Custom Code element on
@@ -50,7 +51,12 @@ export const codeTrustArea: Area<WindowContext> = {
               : { kind: "code", part: piece.kind === "code" ? piece.part : "head" },
             { session, panels, settings, commands, openGuide: () => {} },
           ),
-        notify: () => toast.error(t("site.code.trust.failed")),
+        notify: (message) =>
+          toast.error(
+            message === "code-changed"
+              ? t("componentImport.keep.changed")
+              : t("site.code.trust.failed"),
+          ),
       }),
     ),
   ],
@@ -67,6 +73,12 @@ export const codeTrustArea: Area<WindowContext> = {
         }),
       close: () => codeTrust.question.getState().question?.answer("cancel"),
     });
-    return disposers(disconnect, removeDialog).dispose;
+    const answerNo = () => codeTrust.componentQuestion.getState().question?.answer(false);
+    const removeKeepDialog = windowDialogs.register({
+      id: "keepCode",
+      component: () => createElement(KeepCodeDialog, { state: codeTrust.componentQuestion }),
+      close: answerNo,
+    });
+    return disposers(disconnect, removeDialog, removeKeepDialog).dispose;
   },
 };

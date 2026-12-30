@@ -93,10 +93,13 @@ export const editorUsageSchema = z.discriminatedUnion("kind", [
     kind: z.literal("command"),
     id: z.enum(USAGE_COMMANDS as [string, ...string[]]),
   }),
-  /** A section or element added, by its type; a shared section's copy as `shared`. */
+  /**
+   * A section or element added, by its type; a shared section's copy as `shared`, and one of the
+   * site's own as `custom`, whichever it is: which one is the person's content (#2165).
+   */
   z.strictObject({
     kind: z.literal("added"),
-    type: z.union([componentTypeSchema, z.literal("shared")]),
+    type: z.union([componentTypeSchema, z.enum(["shared", "custom"])]),
   }),
   /** Site Check run, and each rule that found something, by its level. */
   z.strictObject({

@@ -5,7 +5,7 @@ title: Custom Code
 summary: Add your own HTML, CSS or JavaScript, and what {appName} asks when code comes from somewhere else.
 components: [CustomCode]
 related: [elements, site-settings, edit-panel, export, stylesheet]
-updated: 2026-12-27
+updated: 2026-12-30
 ---
 
 # Custom Code
@@ -36,5 +36,7 @@ Code runs for everyone who visits your website. Before you preview or export a s
 - **Review:** shows you the code first.
 
 The Stylesheet counts as code when it can load files (with `url()`, `image-set()` or `@import`) or add words to your pages (with `content:`, a list's markers in quotes, or `@counter-style`), as either could change what visitors see or tell another website they visited. CSS that only changes colours, sizes and spacing is never asked about.
+
+To keep the code of one section or element made for your site without previewing or exporting, click it on the page and choose **Keep the Code…** in the Edit panel. See [On another computer](elements.md#on-another-computer).
 
 Code you type into {appName} yourself never needs this.
