@@ -1,0 +1,1133 @@
+{
+  "id": "launch",
+  "category": "services",
+  "example": false,
+  "site": {
+    "formatVersion": 30,
+    "settings": {
+      "general": {
+        "name": "Hobbernook",
+        "language": "en",
+        "businessType": "services",
+        "businessKind": "Organization"
+      },
+      "address": {},
+      "social": {
+        "profiles": []
+      },
+      "contact": {
+        "email": "hello@example.com",
+        "openingHours": []
+      },
+      "search": {
+        "allowIndexing": true,
+        "includeSitemap": true
+      },
+      "analytics": {
+        "consentBanner": true
+      },
+      "forms": {},
+      "allowedExternalUrls": []
+    },
+    "theme": {
+      "preset": "clarity",
+      "scheme": "light",
+      "colors": {
+        "base-100": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "base-200": {
+          "l": 0.97,
+          "c": 0,
+          "h": 0
+        },
+        "base-300": {
+          "l": 0.925,
+          "c": 0,
+          "h": 0
+        },
+        "base-content": {
+          "l": 0.2,
+          "c": 0,
+          "h": 0
+        },
+        "primary": {
+          "l": 0.5,
+          "c": 0.2,
+          "h": 262
+        },
+        "primary-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "secondary": {
+          "l": 0.3,
+          "c": 0,
+          "h": 0
+        },
+        "secondary-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "accent": {
+          "l": 0.42,
+          "c": 0,
+          "h": 0
+        },
+        "accent-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "neutral": {
+          "l": 0.2,
+          "c": 0,
+          "h": 0
+        },
+        "neutral-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "info": {
+          "l": 0.45,
+          "c": 0.14,
+          "h": 245
+        },
+        "info-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "success": {
+          "l": 0.45,
+          "c": 0.12,
+          "h": 150
+        },
+        "success-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "warning": {
+          "l": 0.84,
+          "c": 0.15,
+          "h": 85
+        },
+        "warning-content": {
+          "l": 0.2,
+          "c": 0.02,
+          "h": 85
+        },
+        "error": {
+          "l": 0.48,
+          "c": 0.19,
+          "h": 27
+        },
+        "error-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        }
+      },
+      "inverse": {
+        "base-100": {
+          "l": 0.18,
+          "c": 0,
+          "h": 0
+        },
+        "base-200": {
+          "l": 0.22,
+          "c": 0,
+          "h": 0
+        },
+        "base-300": {
+          "l": 0.27,
+          "c": 0,
+          "h": 0
+        },
+        "base-content": {
+          "l": 1,
+          "c": 0,
+          "h": 0
+        },
+        "primary": {
+          "l": 0.78,
+          "c": 0.12,
+          "h": 262
+        },
+        "primary-content": {
+          "l": 0.2,
+          "c": 0.04,
+          "h": 262
+        },
+        "secondary": {
+          "l": 0.92,
+          "c": 0,
+          "h": 0
+        },
+        "secondary-content": {
+          "l": 0.2,
+          "c": 0,
+          "h": 0
+        },
+        "accent": {
+          "l": 0.82,
+          "c": 0,
+          "h": 0
+        },
+        "accent-content": {
+          "l": 0.2,
+          "c": 0,
+          "h": 0
+        },
+        "neutral": {
+          "l": 0.95,
+          "c": 0,
+          "h": 0
+        },
+        "neutral-content": {
+          "l": 0.18,
+          "c": 0,
+          "h": 0
+        },
+        "info": {
+          "l": 0.78,
+          "c": 0.1,
+          "h": 245
+        },
+        "info-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 245
+        },
+        "success": {
+          "l": 0.78,
+          "c": 0.12,
+          "h": 150
+        },
+        "success-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 150
+        },
+        "warning": {
+          "l": 0.84,
+          "c": 0.15,
+          "h": 85
+        },
+        "warning-content": {
+          "l": 0.2,
+          "c": 0.02,
+          "h": 85
+        },
+        "error": {
+          "l": 0.75,
+          "c": 0.13,
+          "h": 27
+        },
+        "error-content": {
+          "l": 0.2,
+          "c": 0.03,
+          "h": 27
+        }
+      },
+      "fonts": {
+        "heading": {
+          "family": "Inter",
+          "fallback": "sans-serif"
+        },
+        "body": {
+          "family": "Inter",
+          "fallback": "sans-serif"
+        },
+        "accent": {
+          "family": "Inter",
+          "fallback": "sans-serif"
+        }
+      },
+      "radius": {
+        "box": "m",
+        "field": "s",
+        "selector": "s"
+      },
+      "border": "thin",
+      "effects": {
+        "depth": false,
+        "noise": false
+      },
+      "spacing": "normal",
+      "typeScale": {
+        "h1": {
+          "size": "5xl",
+          "weight": 800,
+          "leading": "tight"
+        },
+        "h2": {
+          "size": "3xl",
+          "weight": 800,
+          "leading": "tight"
+        },
+        "h3": {
+          "size": "xl",
+          "weight": 800,
+          "leading": "tight"
+        },
+        "h4": {
+          "size": "lg",
+          "weight": 800,
+          "leading": "normal"
+        },
+        "h5": {
+          "size": "base",
+          "weight": 800,
+          "leading": "normal"
+        },
+        "h6": {
+          "size": "sm",
+          "weight": 800,
+          "leading": "normal"
+        },
+        "body": {
+          "size": "lg",
+          "weight": 400,
+          "leading": "relaxed"
+        },
+        "small": {
+          "size": "sm",
+          "weight": 400,
+          "leading": "normal"
+        }
+      },
+      "links": {
+        "underline": "always"
+      },
+      "buttons": {
+        "shape": "rounded",
+        "size": "m",
+        "style": "filled"
+      },
+      "shadow": "soft",
+      "headings": {
+        "case": "normal",
+        "tracking": "tight"
+      },
+      "cards": {
+        "style": "outlined"
+      },
+      "images": {
+        "corners": "rounded"
+      },
+      "sections": {
+        "rhythm": "plain"
+      }
+    },
+    "layout": {
+      "header": [
+        {
+          "type": "Header",
+          "props": {
+            "id": "header",
+            "contentWidth": "wide",
+            "siteName": "Hobbernook",
+            "bindings": {
+              "siteName": "general.name"
+            },
+            "button": true,
+            "buttonLabel": "Join the waiting list",
+            "buttonLink": {
+              "kind": "page",
+              "pageId": "launch-home",
+              "anchor": "waiting-list",
+              "newTab": false
+            }
+          }
+        }
+      ],
+      "footer": [
+        {
+          "type": "Footer",
+          "props": {
+            "id": "footer",
+            "contentWidth": "wide",
+            "text": "Hobbernook · One shared list for the jobs round the house",
+            "variant": "columns",
+            "columns": [
+              {
+                "type": "FooterColumn",
+                "props": {
+                  "id": "footer-links",
+                  "content": [
+                    {
+                      "type": "Heading",
+                      "props": {
+                        "id": "footer-links-title",
+                        "text": "Explore",
+                        "size": "small"
+                      }
+                    },
+                    {
+                      "type": "MenuLinks",
+                      "props": {
+                        "id": "footer-menu"
+                      }
+                    }
+                  ]
+                }
+              }
+            ],
+            "links": ["launch-privacy"]
+          }
+        }
+      ]
+    },
+    "pages": {
+      "launch-home": {
+        "id": "launch-home",
+        "kind": "page",
+        "slug": "home",
+        "title": "Home",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Hero",
+              "props": {
+                "id": "hero",
+                "variant": "split",
+                "colors": "page",
+                "alignment": "left",
+                "eyebrow": "A new app, on its way",
+                "title": "The house jobs, in one shared list",
+                "text": "Hobbernook shows everyone at home what needs doing, and who’s doing it.",
+                "under": "buttons",
+                "buttonLabel": "Join the waiting list",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "launch-home",
+                  "anchor": "waiting-list",
+                  "newTab": false
+                },
+                "secondButtonLabel": "See how it works",
+                "secondButtonLink": {
+                  "kind": "page",
+                  "pageId": "launch-home",
+                  "anchor": "how-it-works",
+                  "newTab": false
+                },
+                "image": {
+                  "mediaId": "launch-list"
+                },
+                "frame": "browser",
+                "contentWidth": "wide"
+              }
+            },
+            {
+              "type": "Features",
+              "props": {
+                "id": "features",
+                "variant": "rows",
+                "colors": "page",
+                "frame": "browser",
+                "firstImageRight": false,
+                "title": "Less asking, less forgetting",
+                "text": "<p>What it does, one screen at a time.</p>",
+                "items": [
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-0",
+                      "title": "Everyone sees the same list",
+                      "text": "<p>Add a job once, and it’s there for the whole home. Nobody has to ask who’s doing what.</p>",
+                      "image": {
+                        "mediaId": "launch-people"
+                      }
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-1",
+                      "title": "Jobs that come round again",
+                      "text": "<p>Bins, bedding, the filter nobody remembers. Say how often, and they come back by themselves.</p>",
+                      "image": {
+                        "mediaId": "launch-repeat"
+                      }
+                    }
+                  },
+                  {
+                    "type": "Feature",
+                    "props": {
+                      "id": "feature-2",
+                      "title": "A week you can see at once",
+                      "text": "<p>See which days are full and which are clear, and share the jobs out before they pile up.</p>",
+                      "image": {
+                        "mediaId": "launch-week"
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Steps",
+              "props": {
+                "id": "how",
+                "variant": "steps",
+                "colors": "inverse",
+                "title": "How it works",
+                "text": "<p>From a job in your head to a job that’s done.</p>",
+                "items": [
+                  {
+                    "type": "Step",
+                    "props": {
+                      "id": "step-0",
+                      "title": "Add a job",
+                      "text": "<p>Type it in, and choose a day if it needs one.</p>"
+                    }
+                  },
+                  {
+                    "type": "Step",
+                    "props": {
+                      "id": "step-1",
+                      "title": "Say who’s doing it",
+                      "text": "<p>Pick someone, or leave it for whoever gets there first.</p>"
+                    }
+                  },
+                  {
+                    "type": "Step",
+                    "props": {
+                      "id": "step-2",
+                      "title": "Tick it off",
+                      "text": "<p>Everyone sees it’s done, so it only gets done once.</p>"
+                    }
+                  }
+                ],
+                "advanced": {
+                  "anchorId": "how-it-works"
+                }
+              }
+            },
+            {
+              "type": "Stats",
+              "props": {
+                "id": "stats",
+                "variant": "cards",
+                "colors": "page",
+                "title": "At a glance",
+                "text": "",
+                "items": [
+                  {
+                    "type": "Stat",
+                    "props": {
+                      "id": "stat-0",
+                      "number": "1",
+                      "label": "list for the whole home",
+                      "examples": {
+                        "number": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "Stat",
+                    "props": {
+                      "id": "stat-1",
+                      "number": "3",
+                      "label": "steps, from to-do to done",
+                      "examples": {
+                        "number": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "Stat",
+                    "props": {
+                      "id": "stat-2",
+                      "number": "7",
+                      "label": "days on one screen",
+                      "examples": {
+                        "number": true
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Testimonials",
+              "props": {
+                "id": "testimonials",
+                "variant": "cards",
+                "colors": "page",
+                "title": "From people who tried it early",
+                "items": [
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-0",
+                      "quote": "I tried an early version with my sister. It’s nice not to keep the whole list in my head.",
+                      "name": "Jo",
+                      "role": "Tried it early, in a shared flat",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-1",
+                      "quote": "I’ve had the early version on the kitchen tablet. Even the children tick things off, and they do enjoy ticking.",
+                      "name": "Dev",
+                      "role": "Tried it early, with a family",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "Testimonial",
+                    "props": {
+                      "id": "testimonial-2",
+                      "quote": "We tested it before it was finished. A few corners were rough, but the list was already better than the fridge door.",
+                      "name": "Carys",
+                      "role": "Tried it early, with housemates",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Faq",
+              "props": {
+                "id": "faq",
+                "variant": "accordion",
+                "colors": "page",
+                "title": "Questions so far",
+                "titlePlace": "beside",
+                "questionStyle": "lines",
+                "showText": false,
+                "contentWidth": "wide",
+                "items": [
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-0",
+                      "question": "When will it be ready?",
+                      "answer": "<p>It’s still being built. Join the waiting list, and we’ll write to you when it’s ready.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-1",
+                      "question": "What will it work on?",
+                      "answer": "<p>Ask us, and we’ll tell you what it works on so far.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-2",
+                      "question": "Does everyone at home need to sign up?",
+                      "answer": "<p>Hobbernook is made for one list that the whole home shares. Ask us how sharing it will work.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "faq-3",
+                      "question": "Can I use it on my own?",
+                      "answer": "<p>It’s made with a shared home in mind, but a home of one has its jobs too.</p>"
+                    }
+                  }
+                ],
+                "buttonLine": "Something else you’d like to know?",
+                "buttonLabel": "Ask us",
+                "buttonLink": {
+                  "kind": "page",
+                  "pageId": "launch-contact",
+                  "newTab": false
+                }
+              }
+            },
+            {
+              "type": "Newsletter",
+              "props": {
+                "id": "newsletter",
+                "variant": "split",
+                "colors": "inverse",
+                "title": "Be the first to know",
+                "text": "<p>Leave your email address, and we’ll write to you when it’s ready.</p>",
+                "askName": false,
+                "buttonLabel": "Join the waiting list",
+                "action": "",
+                "emailName": "email",
+                "consent": "",
+                "examples": {
+                  "text": true
+                },
+                "advanced": {
+                  "anchorId": "waiting-list"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "launch-pricing": {
+        "id": "launch-pricing",
+        "kind": "page",
+        "slug": "pricing",
+        "title": "Pricing",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Pricing",
+              "props": {
+                "id": "plans",
+                "variant": "cards",
+                "colors": "page",
+                "title": "Pricing",
+                "text": "<p>Pick the plan that fits your home.</p>",
+                "listStyle": "ticks",
+                "highlightStyle": "reversed",
+                "hover": "lift",
+                "items": [
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "plan-0",
+                      "name": "For two",
+                      "price": "£3",
+                      "period": "a month",
+                      "description": "For a couple, or a pair of flatmates",
+                      "details": "<ul><li><p>One shared list</p></li><li><p>Jobs that repeat</p></li><li><p>The week on one screen</p></li></ul>",
+                      "featured": false,
+                      "badge": "",
+                      "buttonLabel": "Join the waiting list",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "launch-home",
+                        "anchor": "waiting-list",
+                        "newTab": false
+                      },
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "plan-1",
+                      "name": "Family",
+                      "price": "£5",
+                      "period": "a month",
+                      "description": "For a home with more going on",
+                      "details": "<ul><li><p>Everything in the plan for two</p></li><li><p>Room for everyone at home</p></li><li><p>A list for each room</p></li></ul>",
+                      "featured": true,
+                      "badge": "Our pick",
+                      "buttonLabel": "Join the waiting list",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "launch-home",
+                        "anchor": "waiting-list",
+                        "newTab": false
+                      },
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "plan-2",
+                      "name": "Shared house",
+                      "price": "£8",
+                      "period": "a month",
+                      "description": "For housemates who split the work",
+                      "details": "<ul><li><p>Everything in the family plan</p></li><li><p>Jobs that take turns</p></li><li><p>A list each, as well as the shared one</p></li></ul>",
+                      "featured": false,
+                      "badge": "",
+                      "buttonLabel": "Join the waiting list",
+                      "link": {
+                        "kind": "page",
+                        "pageId": "launch-home",
+                        "anchor": "waiting-list",
+                        "newTab": false
+                      },
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Faq",
+              "props": {
+                "id": "plan-faq",
+                "variant": "accordion",
+                "colors": "page",
+                "title": "About the plans",
+                "titlePlace": "beside",
+                "questionStyle": "lines",
+                "showText": false,
+                "contentWidth": "wide",
+                "items": [
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "plan-faq-0",
+                      "question": "Do I pay to join the waiting list?",
+                      "answer": "<p>The form asks for your email address and nothing else, so we can write to you when the app is ready.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "plan-faq-1",
+                      "question": "Can I change my plan later?",
+                      "answer": "<p>Ask us, and we’ll tell you how changing plans will work.</p>"
+                    }
+                  },
+                  {
+                    "type": "FaqItem",
+                    "props": {
+                      "id": "plan-faq-2",
+                      "question": "Who can use the list?",
+                      "answer": "<p>It’s made for everyone at home to share. If you’re not sure which plan fits yours, ask us.</p>"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "launch-about": {
+        "id": "launch-about",
+        "kind": "page",
+        "slug": "about",
+        "title": "About us",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "TextImage",
+              "props": {
+                "id": "story",
+                "variant": "imageRight",
+                "colors": "page",
+                "title": "Why one list",
+                "text": "<p>The jobs round the house end up on the fridge, in a group chat and in one person’s head, so it’s easy to miss one.</p><p>Hobbernook is for keeping them in one place: a list that everyone at home can see, and anyone can tick off.</p>",
+                "image": {
+                  "mediaId": "launch-desk"
+                }
+              }
+            },
+            {
+              "type": "Team",
+              "props": {
+                "id": "team",
+                "variant": "cards",
+                "colors": "page",
+                "title": "Who’s making it",
+                "text": "<p>The people to ask about Hobbernook.</p>",
+                "items": [
+                  {
+                    "type": "TeamMember",
+                    "props": {
+                      "id": "member-0",
+                      "name": "Robin",
+                      "role": "Design",
+                      "text": "<p>Draws the screens, then takes out half of what’s on them.</p>",
+                      "photo": {
+                        "mediaId": "launch-robin"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "TeamMember",
+                    "props": {
+                      "id": "member-1",
+                      "name": "Imani",
+                      "role": "Code",
+                      "text": "<p>Builds it, then tries it out on a very untidy kitchen.</p>",
+                      "photo": {
+                        "mediaId": "launch-imani"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "launch-contact": {
+        "id": "launch-contact",
+        "kind": "page",
+        "slug": "contact",
+        "title": "Contact",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "ContactForm",
+              "props": {
+                "id": "contact-form",
+                "variant": "split",
+                "colors": "page",
+                "title": "Get in touch",
+                "text": "<p>Ask us about the app, or tell us what you’d like it to do.</p>",
+                "askPhone": false,
+                "buttonLabel": "Send"
+              }
+            }
+          ]
+        }
+      },
+      "launch-privacy": {
+        "id": "launch-privacy",
+        "kind": "page",
+        "slug": "privacy",
+        "title": "Privacy",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": false,
+          "description": "How this site uses the details you give it, and your rights.",
+          "privacy": true
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Hero",
+              "props": {
+                "id": "privacy",
+                "variant": "minimal",
+                "colors": "page",
+                "title": "Privacy",
+                "text": "This page is a starting point, not legal advice. Check that each part matches how your business works, change what doesn't, then delete this paragraph.",
+                "buttonLabel": ""
+              }
+            },
+            {
+              "type": "TextSection",
+              "props": {
+                "id": "privacy-who",
+                "colors": "page",
+                "title": "Who we are",
+                "text": "<p>This website is run by Hobbernook.</p>"
+              }
+            },
+            {
+              "type": "TextSection",
+              "props": {
+                "id": "privacy-collects",
+                "colors": "page",
+                "title": "What we collect",
+                "text": "<p>When you send us a message through this site, we receive what you write, with the name, email address and phone number you give us.</p><p>When you join our waiting list, we keep the email address you give us, to write to you when the app is ready.</p>"
+              }
+            },
+            {
+              "type": "TextSection",
+              "props": {
+                "id": "privacy-why",
+                "colors": "page",
+                "title": "Why we collect it",
+                "text": "<p>We use the details you give us only to reply to you and to send you what you asked for.</p><p>We don't sell your details or use them for advertising.</p>"
+              }
+            },
+            {
+              "type": "TextSection",
+              "props": {
+                "id": "privacy-keep",
+                "colors": "page",
+                "title": "How long we keep it",
+                "text": "<p>We keep your messages for as long as we need them to help you, then delete them.</p><p>We keep your place on the waiting list until you unsubscribe.</p>"
+              }
+            },
+            {
+              "type": "TextSection",
+              "props": {
+                "id": "privacy-rights",
+                "colors": "page",
+                "title": "Your rights",
+                "text": "<p>You can ask us what details we hold about you, and ask us to correct them or delete them.</p>"
+              }
+            },
+            {
+              "type": "TextSection",
+              "props": {
+                "id": "privacy-contact",
+                "colors": "page",
+                "title": "Contact us",
+                "text": "<p>To ask about your details, email us at hello@example.com.</p>"
+              }
+            }
+          ]
+        }
+      },
+      "launch-not-found": {
+        "id": "launch-not-found",
+        "kind": "not-found",
+        "slug": "page-not-found",
+        "title": "Page not found",
+        "settings": {
+          "hideHeader": false,
+          "hideFooter": false,
+          "hideFromNavigation": true
+        },
+        "doc": {
+          "root": {
+            "props": {}
+          },
+          "content": [
+            {
+              "type": "Section",
+              "props": {
+                "id": "section-1",
+                "padding": {
+                  "top": "l",
+                  "bottom": "l"
+                },
+                "contentWidth": "medium",
+                "content": [
+                  {
+                    "type": "Heading",
+                    "props": {
+                      "id": "heading-1",
+                      "text": "This one isn’t on the list",
+                      "size": "large"
+                    }
+                  },
+                  {
+                    "type": "Text",
+                    "props": {
+                      "id": "text-1",
+                      "text": "<p>The page doesn’t exist, or it has moved. Use the menu above to find what you’re looking for.</p>"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pageOrder": [
+      "launch-home",
+      "launch-pricing",
+      "launch-about",
+      "launch-contact",
+      "launch-privacy",
+      "launch-not-found"
+    ],
+    "homePageId": "launch-home",
+    "media": {},
+    "code": {
+      "css": "",
+      "js": "",
+      "head": "",
+      "bodyEnd": ""
+    },
+    "menu": {
+      "follows": "pages",
+      "items": [
+        {
+          "id": "menu-home",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "launch-home"
+        },
+        {
+          "id": "menu-pricing",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "launch-pricing"
+        },
+        {
+          "id": "menu-about",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "launch-about"
+        },
+        {
+          "id": "menu-contact",
+          "hidden": false,
+          "kind": "page",
+          "pageId": "launch-contact"
+        },
+        {
+          "id": "menu-privacy",
+          "hidden": true,
+          "kind": "page",
+          "pageId": "launch-privacy"
+        }
+      ]
+    },
+    "sharedSections": {},
+    "collections": {},
+    "components": {}
+  }
+}

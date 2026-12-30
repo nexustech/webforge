@@ -294,6 +294,19 @@ describe("business details (3.17)", () => {
     });
     expect(findIn(businessDetailsRule, personal)).toEqual([]);
   });
+
+  it("asks a new app or product for none, as it has nowhere to visit (#1634)", () => {
+    const app = business((draft) => {
+      draft.settings.general.businessType = "services";
+      draft.settings.general.businessKind = "Organization";
+    });
+    expect(findIn(businessDetailsRule, app)).toEqual([]);
+    // Left over from another type, the kind says nothing.
+    const trades = changed(app, (draft) => {
+      draft.settings.general.businessType = "trades";
+    });
+    expect(findIn(businessDetailsRule, trades)).toHaveLength(3);
+  });
 });
 
 describe("the one-time tips (3.17)", () => {
@@ -319,6 +332,12 @@ describe("the one-time tips (3.17)", () => {
       draft.settings.general.businessType = "personal";
     });
     expect(findIn(businessProfileRule, personal)).toEqual([]);
+    // Nor for a new app or product, which has no place on Google's map (#1634).
+    const app = online((draft) => {
+      draft.settings.general.businessType = "services";
+      draft.settings.general.businessKind = "Organization";
+    });
+    expect(findIn(businessProfileRule, app)).toEqual([]);
     const verified = online((draft) => {
       draft.settings.search.verification = { google: "abcdefgh1234" };
     });

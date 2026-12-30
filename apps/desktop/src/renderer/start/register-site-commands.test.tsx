@@ -29,7 +29,7 @@ const trades: TemplateSummary = {
   category: "trades",
   example: false,
   pages: 1,
-  pageList: [{ id: "home", title: "Home", home: true }],
+  pageList: [{ id: "home", title: "Home", home: true, staysPage: false }],
   theme: "workshop",
   thumbnail: null,
 };

@@ -3,7 +3,7 @@
   "category": "beauty",
   "example": false,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "Willow Hair & Beauty",
@@ -559,42 +559,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "They listened to exactly what I wanted, and it's the best my hair has looked in years.",
-                      "name": "Rachel",
-                      "role": "Cut and colour",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "They listened to exactly what I wanted, and it's the best my hair has looked in years.",
+                      "name": "Rachel",
+                      "role": "Cut and colour"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "Relaxed, welcoming and never rushed. My nails lasted three weeks.",
-                      "name": "Holly",
-                      "role": "Gel nails",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Relaxed, welcoming and never rushed. My nails lasted three weeks.",
+                      "name": "Holly",
+                      "role": "Gel nails"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "I came in for my brows and had my lashes done too. So glad I did.",
-                      "name": "Sophie",
-                      "role": "Brows and lashes",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "I came in for my brows and had my lashes done too. So glad I did.",
+                      "name": "Sophie",
+                      "role": "Brows and lashes"
                     }
                   }
                 ]
@@ -651,64 +651,64 @@
                     "type": "PricingPlan",
                     "props": {
                       "id": "hair-0",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Cut and finish",
                       "price": "from £38",
                       "period": "",
                       "details": "<p>Includes a consultation, wash and blow-dry.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "hair-1",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Restyle",
                       "price": "from £48",
                       "period": "",
                       "details": "<p>For a big change, with extra time to plan it.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "hair-2",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Blow-dry",
                       "price": "from £25",
                       "period": "",
                       "details": "<p>Smooth, curled or textured.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "hair-3",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Children's cut",
                       "price": "from £18",
                       "period": "",
                       "details": "<p>Up to the age of 12.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   }
                 ]
@@ -726,64 +726,64 @@
                     "type": "PricingPlan",
                     "props": {
                       "id": "colour-0",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Root tint",
                       "price": "from £55",
                       "period": "",
                       "details": "<p>Covers up to an inch of regrowth.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "colour-1",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Half head of highlights",
                       "price": "from £70",
                       "period": "",
                       "details": "<p>Foils through the top and sides.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "colour-2",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Balayage",
                       "price": "from £95",
                       "period": "",
                       "details": "<p>Hand-painted, soft colour that grows out gently.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "colour-3",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Gloss",
                       "price": "from £30",
                       "period": "",
                       "details": "<p>Adds shine and tones brassiness between colours.</p>",
                       "buttonLabel": "",
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   }
                 ]
@@ -818,39 +818,39 @@
                           "type": "TableRow",
                           "props": {
                             "id": "beauty-prices-0",
+                            "examples": {
+                              "cell4": true
+                            },
                             "cell1": "Gel manicure",
                             "cell2": "Shaping, cuticle care and gel colour",
                             "cell3": "2 to 3 weeks",
-                            "cell4": "£30",
-                            "examples": {
-                              "cell4": true
-                            }
+                            "cell4": "£30"
                           }
                         },
                         {
                           "type": "TableRow",
                           "props": {
                             "id": "beauty-prices-1",
+                            "examples": {
+                              "cell4": true
+                            },
                             "cell1": "Brow shape and tint",
                             "cell2": "Waxed and tinted to suit your face",
                             "cell3": "4 to 6 weeks",
-                            "cell4": "£20",
-                            "examples": {
-                              "cell4": true
-                            }
+                            "cell4": "£20"
                           }
                         },
                         {
                           "type": "TableRow",
                           "props": {
                             "id": "beauty-prices-2",
+                            "examples": {
+                              "cell4": true
+                            },
                             "cell1": "Lash lift and tint",
                             "cell2": "Curls and darkens your own lashes",
                             "cell3": "6 to 8 weeks",
-                            "cell4": "£45",
-                            "examples": {
-                              "cell4": true
-                            }
+                            "cell4": "£45"
                           }
                         }
                       ]
@@ -939,16 +939,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-0",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Ella",
                       "role": "Owner and senior stylist",
                       "text": "<p>Cuts, restyles and bridal hair.</p>",
                       "photo": {
                         "mediaId": "salon-ella"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   },
@@ -956,16 +956,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-1",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Maya",
                       "role": "Colourist",
                       "text": "<p>Balayage, highlights and colour corrections.</p>",
                       "photo": {
                         "mediaId": "salon-maya"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   },
@@ -973,16 +973,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-2",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Jess",
                       "role": "Beauty therapist",
                       "text": "<p>Nails, brows and lashes.</p>",
                       "photo": {
                         "mediaId": "salon-jess"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   }

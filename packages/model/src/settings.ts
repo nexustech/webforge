@@ -189,7 +189,14 @@ export const BUSINESS_KINDS = {
     // One that isn't a building trade, such as the Repair template's phone and laptop shop (#1556).
     "LocalBusiness",
   ],
-  services: ["ProfessionalService", "AccountingService", "LegalService", "FinancialService"],
+  services: [
+    "ProfessionalService",
+    "AccountingService",
+    "LegalService",
+    "FinancialService",
+    // An app, an online service or a product, with nowhere to visit (#1634): see isPlaceKind.
+    "Organization",
+  ],
   creative: ["LocalBusiness"],
   shop: ["Store", "ClothingStore", "BookStore", "Florist", "GiftShop", "HomeGoodsStore"],
   personal: [],
@@ -200,6 +207,24 @@ const ALL_BUSINESS_KINDS = Object.values(BUSINESS_KINDS).flat() as [string, ...s
 
 /** One of {@link BUSINESS_KINDS}' types. */
 export type BusinessKind = (typeof BUSINESS_KINDS)[BusinessType][number];
+
+/**
+ * The schema.org type a business of `type` is marked up as: `kind` when it's one of its type's,
+ * else the type's first; none for a personal site, which is no business.
+ */
+export function businessKindOf(
+  type: BusinessType,
+  kind: string | undefined,
+): BusinessKind | undefined {
+  const kinds: readonly BusinessKind[] = BUSINESS_KINDS[type];
+  return kinds.find((each) => each === kind) ?? kinds[0];
+}
+
+/**
+ * Whether a business of `kind` is somewhere people go: every kind but a new app or product
+ * (#1634), which has no opening hours, price range or place on a map to tell search engines.
+ */
+export const isPlaceKind = (kind: BusinessKind): boolean => kind !== "Organization";
 
 /** The longest price range a business may give (Google's `priceRange`): "££", "£10–£30". */
 export const PRICE_RANGE_MAX = 30;
