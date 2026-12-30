@@ -500,13 +500,20 @@ const NAME_MAX_CHARS = 40;
  */
 const NAME_SPOOFS = /["“”„‟«»\r\n\u2028\u2029]/g;
 
+/** `text` in full, but with nothing of {@link NAME_SPOOFS}, its spaces run together. */
+export const withoutSpoofs = (text: string): string =>
+  text.replace(NAME_SPOOFS, " ").replace(/\s+/g, " ").trim();
+
+/** Whether a setting is on, as a confirmation says it. */
+export const yesOrNo = (on: boolean): string => t(on ? "ai.confirm.yes" : "ai.confirm.no");
+
 /**
  * `name` as a confirmation quotes it: with no quotation marks or line breaks, its spaces run
  * together, cut short past {@link NAME_MAX_CHARS}. Names an app writes (an element's, a page's
  * title, a file's or a list's) can't then read as part of the question around them.
  */
 export function shortName(name: string): string {
-  const plain = name.replace(NAME_SPOOFS, " ").replace(/\s+/g, " ").trim();
+  const plain = withoutSpoofs(name);
   return plain.length <= NAME_MAX_CHARS ? plain : `${plain.slice(0, NAME_MAX_CHARS - 1)}…`;
 }
 

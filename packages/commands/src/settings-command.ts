@@ -14,7 +14,7 @@ import {
 import { openingHoursLines } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
-import { shortName } from "./command-checks.js";
+import { shortName, withoutSpoofs, yesOrNo } from "./command-checks.js";
 import { defineCommand } from "./define.js";
 import { type Failure, invalid, invalidInput } from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
@@ -204,20 +204,18 @@ function pictureName(site: SiteDoc, id: MediaId | undefined): string {
 const fromTo = (field: string, from: string, to: string) =>
   t("ai.confirm.destinationFromTo", { field, from, to });
 
+/** Setting `field` in the question, only said to change. */
+const wouldChange = (field: string) => t("ai.confirm.wouldChange", { field });
+
 /**
  * Text a setting holds, quoted, or "none": in full, but on one line and with no quotation marks of
  * its own, so what an app writes can't pass for another setting's line (as {@link shortName}).
  */
 const quoted = (text: string | undefined) =>
-  text
-    ? t("ai.confirm.quoted", { text: oneLine(text.replace(/["“”]/g, " "), text.length) })
-    : none();
+  text ? t("ai.confirm.quoted", { text: oneLine(withoutSpoofs(text), text.length) }) : none();
 
 /** What an empty setting is shown as. */
 const none = () => t("ai.confirm.none");
-
-/** Whether a setting is on. */
-const yesOrNo = (on: boolean) => t(on ? "ai.confirm.yes" : "ai.confirm.no");
 
 /** The most opening hours, before or after, that the question shows in full (#3151). */
 const HOURS_SHOWN_MAX = 2;
@@ -242,16 +240,15 @@ const kindOf = ({ general: { businessType, businessKind } }: SiteSettings) =>
  * which nobody could check at a glance, are only said to change.
  */
 function otherChanges(before: SiteSettings, after: SiteSettings): string[] {
-  const wouldChange = (field: string) => t("ai.confirm.wouldChange", { field });
   /** A setting that changed, its `value` as `shown`; only said to change if both show alike. */
   const named = <T>(
     field: string,
     value: (settings: SiteSettings) => T,
-    shown: (value: T) => string,
+    shown: (value: T, settings: SiteSettings) => string,
   ) => {
     const [was, willBe] = [value(before), value(after)];
     if (sameJson(was, willBe)) return [];
-    const [from, to] = [shown(was), shown(willBe)];
+    const [from, to] = [shown(was, before), shown(willBe, after)];
     return [from === to ? wouldChange(field) : fromTo(field, from, to)];
   };
   const [hours, newHours] = [before.contact.openingHours, after.contact.openingHours];
@@ -265,11 +262,14 @@ function otherChanges(before: SiteSettings, after: SiteSettings): string[] {
       ({ general }) => general.businessType,
       (type) => (type === undefined ? none() : t(`template.category.${type}`)),
     ),
-    ...(before.general.businessKind === after.general.businessKind
-      ? []
-      : named(t("ai.confirm.businessKind"), kindOf, (kind) =>
-          kind === undefined ? none() : t(`site.settings.businessKind.${kind}`),
-        )),
+    ...named(
+      t("ai.confirm.businessKind"),
+      ({ general }) => general.businessKind,
+      (_, settings) => {
+        const kind = kindOf(settings);
+        return kind === undefined ? none() : t(`site.settings.businessKind.${kind}`);
+      },
+    ),
     ...named(t("site.settings.businessName"), ({ contact }) => contact.businessName, quoted),
     ...named(t("site.settings.address"), ({ contact }) => contact.address, quoted),
     ...(sameJson(hours, newHours)
@@ -345,9 +345,14 @@ function askedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
   const networks = new Set(
     [...before.social.profiles, ...after.social.profiles].map((profile) => profile.network),
   );
+  const beforeNetworks = lines.length;
   for (const network of networks) {
     const [from, to] = [formatList(urls(before, network)), formatList(urls(after, network))];
     if (from !== to) lines.push(line(t(`site.settings.network.${network}`), from, to));
+  }
+  // The same addresses in another order across networks: the icons on every page move.
+  if (lines.length === beforeNetworks && !sameJson(before.social.profiles, after.social.profiles)) {
+    lines.push(wouldChange(t("site.settings.profiles")));
   }
   return lines;
 }

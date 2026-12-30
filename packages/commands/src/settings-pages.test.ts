@@ -469,6 +469,24 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     );
   });
 
+  it("says a kind search engines aren't told, or profiles only reordered, would change (#3151)", async () => {
+    const facebook = { network: "facebook", url: "https://facebook.com/rosas" } as const;
+    const x = { network: "x", url: "https://x.com/rosas" } as const;
+    const { host, confirm } = setup(true, (doc) => {
+      delete doc.settings.general.businessType;
+      doc.settings.social.profiles = [facebook, x];
+    });
+    const api = createCommandApi(host);
+    // No business type to be a kind of, so search engines are told neither.
+    await api.run("updateSettings", { general: { businessKind: "Bakery" } }, app);
+    await api.run("updateSettings", { social: { profiles: [x, facebook] } }, app);
+
+    expect(confirm.mock.calls.map(([question]) => question.description)).toEqual([
+      "Business type, more precisely would change.",
+      "Social profiles would change.",
+    ]);
+  });
+
   it("names the email and social profiles it changes, from what they were to what they'd be", async () => {
     const { host, confirm } = setup(true, (doc) => {
       doc.settings.contact.email = "rosa@example.com";

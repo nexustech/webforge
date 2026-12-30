@@ -3,6 +3,7 @@ import { type PageId, type SiteDoc, shortened } from "@webforge/model";
 import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
 import { z } from "zod";
+import { yesOrNo } from "./command-checks.js";
 import { type CommandDef, defineCommand } from "./define.js";
 import {
   type ClearedAlt,
@@ -32,7 +33,6 @@ const SWITCHES = [
  * and to: the switches that decide whether it's found at all, whichever command changed them.
  */
 function switchesChanged(before: SiteDoc, after: SiteDoc): string[] {
-  const shown = (on: boolean) => t(on ? "ai.confirm.yes" : "ai.confirm.no");
   const lines: string[] = [];
   for (const id of before.pageOrder) {
     const [from, to] = [before.pages[id], after.pages[id]];
@@ -43,8 +43,8 @@ function switchesChanged(before: SiteDoc, after: SiteDoc): string[] {
         t("ai.plan.pageSwitch", {
           page: to.title,
           field: t(field),
-          from: shown(on(from)),
-          to: shown(on(to)),
+          from: yesOrNo(on(from)),
+          to: yesOrNo(on(to)),
         }),
       );
     }
