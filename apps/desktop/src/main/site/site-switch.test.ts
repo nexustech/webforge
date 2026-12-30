@@ -1,16 +1,25 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { appEvents } from "../../shared/ipc/app.js";
+import type { ProjectEvent } from "../../shared/ipc/project.js";
 import type { EventArgs } from "../../shared/ipc-event.js";
+import type { FlushAnswer } from "../flush-on-close.js";
+import type { UnsavedChoice } from "../unsaved-question.js";
 import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
 
 function setUp(
   path: string | undefined,
   capture: (signal: AbortSignal) => Promise<Uint8Array | undefined>,
   captureTimeoutMs?: number,
+  unsaved: { flush?: FlushAnswer; choice?: UnsavedChoice } = {},
 ) {
   const order: string[] = [];
   const requestFlush = vi.fn(async () => {
     order.push("flush");
+    return unsaved.flush ?? "saved";
+  });
+  const askUnsaved = vi.fn(async () => {
+    order.push("ask");
+    return unsaved.choice ?? "stay";
   });
   const saveThumbnail = vi.fn(async () => {
     order.push("thumbnail");
@@ -18,11 +27,16 @@ function setUp(
   const siteSwitch = createSiteSwitch({
     currentPath: () => path,
     requestFlush,
+    askUnsaved,
     capture,
     recent: { saveThumbnail },
+    // Told only where a question can come: a window is optional.
+    ...(unsaved.choice === undefined
+      ? {}
+      : { tellWindow: (event: ProjectEvent) => order.push(event.channel) }),
     ...(captureTimeoutMs === undefined ? {} : { captureTimeoutMs }),
   });
-  return { siteSwitch, requestFlush, saveThumbnail, order };
+  return { siteSwitch, requestFlush, askUnsaved, saveThumbnail, order };
 }
 
 describe("createSiteSwitch", () => {
@@ -46,6 +60,45 @@ describe("createSiteSwitch", () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
+  it("asks before unsaved changes are lost, and pictures nothing the file lacks (#3018)", async () => {
+    const jpeg = async () => new Uint8Array([0xff, 0xd8]);
+    const path = "/sites/a.wforge";
+    const kept = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "stay" });
+    expect(await kept.siteSwitch.switches.beforeSwitch()).toBe("stay");
+    // The window's "Opening…" notice hides under the question (#1788).
+    expect(kept.order).toEqual(["flush", "project:asking", "ask"]);
+
+    const left = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "leave" });
+    expect(await left.siteSwitch.switches.beforeSwitch()).toBe("left-unsaved");
+    expect(left.order).toEqual(["flush", "project:asking", "ask", "project:chosen"]);
+  });
+
+  it("drops the switch that waited while it asked, once the person keeps working (#3018)", async () => {
+    const unsaved = { flush: "not-saved", choice: "stay" } as const;
+    const { siteSwitch, askUnsaved } = setUp(
+      "/a.wforge",
+      async () => undefined,
+      undefined,
+      unsaved,
+    );
+    const { beforeSwitch, queue } = siteSwitch.switches;
+    const handOver = () => queue.run<string>(beforeSwitch, () => "dropped");
+
+    // A site double-clicked twice.
+    expect(await Promise.all([handOver(), handOver()])).toEqual(["stay", "dropped"]);
+    expect(askUnsaved).toHaveBeenCalledOnce();
+
+    // Asked for after that, it's a new wish: saved and asked afresh.
+    expect(await handOver()).toBe("stay");
+    expect(askUnsaved).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes on without asking when the window doesn't answer, as nobody knows (#3018)", async () => {
+    const hung = setUp("/sites/a.wforge", async () => undefined, undefined, { flush: "no-answer" });
+    expect(await hung.siteSwitch.leaveSite()).toBe("go");
+    expect(hung.askUnsaved).not.toHaveBeenCalled();
+  });
+
   it("goes on without a thumbnail when there is none or capturing fails", async () => {
     const none = setUp("/sites/a.wforge", async () => undefined);
     await none.siteSwitch.leaveSite();
@@ -54,13 +107,13 @@ describe("createSiteSwitch", () => {
     const failing = setUp("/sites/a.wforge", async () => {
       throw new Error("window gone");
     });
-    await expect(failing.siteSwitch.leaveSite()).resolves.toBeUndefined();
+    await expect(failing.siteSwitch.leaveSite()).resolves.toBe("go");
   });
 
   it("goes on without a thumbnail when a hung renderer never answers the capture (#121)", async () => {
     const hung = setUp("/sites/a.wforge", () => new Promise(() => undefined), 10);
 
-    await expect(hung.siteSwitch.leaveSite()).resolves.toBeUndefined();
+    await expect(hung.siteSwitch.leaveSite()).resolves.toBe("go");
     expect(hung.saveThumbnail).not.toHaveBeenCalled();
   });
 
@@ -101,7 +154,8 @@ describe("createSiteSwitch", () => {
     const told: string[] = [];
     const withWindow = createSiteSwitch({
       currentPath: () => undefined,
-      requestFlush: async () => undefined,
+      requestFlush: async () => "saved",
+      askUnsaved: async () => "leave",
       capture: async () => undefined,
       recent: { saveThumbnail: async () => undefined },
       tellWindow: (event) => told.push(event.channel),

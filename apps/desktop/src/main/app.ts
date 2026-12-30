@@ -39,6 +39,7 @@ import { createSiteSwitch } from "./site/site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
 import { createStorageWriter } from "./storage-writer.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
+import { createUnsavedQuestion } from "./unsaved-question.js";
 import { updatesSupported } from "./updates.js";
 import { createUpdates } from "./updates-ipc.js";
 
@@ -127,23 +128,29 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     pictureOf: (sessionId, site, page, signal) => output.pictureOf(sessionId, site, page, signal),
     isCurrent: (sessionId) => projectSession.site(sessionId).staleReason() === undefined,
   });
+  // Asked before changes that can't be saved are lost, wherever that would happen (#3018).
+  const askUnsaved = createUnsavedQuestion({
+    lifecycle,
+    dialog,
+    siteFile: () => projectSession.current()?.fileName,
+  });
   // Saves the renderer's last changes before its window closes (P2).
   const flushOnClose = createFlushOnClose({
     // The flush has just run; take the site's picture for the Recent list before the window goes.
-    beforeClose: () => siteSwitch.leaveSite(),
+    beforeClose: () => siteSwitch.takePicture(),
+    askUnsaved,
+    onKept: () => lifecycle.keepRunning(),
     onClosed: () => {
       if (lifecycle.quitting) app.quit();
     },
   });
-  // Before another site replaces the open one: save it, and take its picture for Recent.
   /** The renderer saves its last changes (`app:flush`). */
-  const requestFlush = async () => {
-    const window = lifecycle.mainWindow();
-    if (window !== undefined) await flushOnClose.requestFlush(window);
-  };
+  const requestFlush = flushOnClose.requestFrom(() => lifecycle.mainWindow());
+  // Before another site replaces the open one: save it, and take its picture for Recent.
   const siteSwitch = createSiteSwitch({
     currentPath: () => projectSession.currentPath(),
     requestFlush,
+    askUnsaved,
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),

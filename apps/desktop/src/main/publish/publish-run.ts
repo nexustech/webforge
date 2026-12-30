@@ -16,6 +16,7 @@ import type { AppFeature } from "../app-feature.js";
 import type { TrustedCode } from "../code-trust.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
 import { failedRunResult } from "../failed-run.js";
+import { type RequestFlush, saveFirst } from "../flush-on-close.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
@@ -41,9 +42,9 @@ export type PublishRunDeps = Pick<PublishCheckDeps, "drawOwn"> & {
   readonly runner: Pick<ExportRunner, "publish" | "checkDrawings">;
   /**
    * Asks the window to save its last changes (`app:flush`), as closing and Ctrl/Cmd+S do; resolves
-   * once autosave has written them, or the window didn't answer in time.
+   * with whether autosave has written them, or `no-answer` when the window didn't say in time.
    */
-  readonly flush: () => Promise<void>;
+  readonly flush: RequestFlush;
   /**
    * Holds a publish's manifest until the returned release is called: Version History's Clean up
    * keeps every blob it reaches, for the build's images and the version it saves
@@ -84,10 +85,11 @@ const LIVE_KEPT = 5;
  * (4.6b) is the same flow with a saved version's id: it reads that version rather than the working
  * copy (so nothing needs saving first), and records where it went on it rather than saving another.
  * A publish:
- * 1. asks the window to flush autosave (the window ended its text session before calling), then
- *    reads the site, the manifest of its documents and the destination in one turn of main's
- *    event loop, so no autosave commit lands between them (§3), from the opening the call names
- *    (R6), and holds the manifest until the publish ends, so Clean up keeps what it reaches;
+ * 1. asks the window to flush autosave (the window ended its text session before calling), stops
+ *    if the last changes aren't saved or the window doesn't say (#3018), then reads the site, the
+ *    manifest of its documents and the destination in one turn of main's event loop, so no autosave
+ *    commit lands between them (§3), from the opening the call names (R6), and holds the manifest
+ *    until the publish ends, so Clean up keeps what it reaches;
  * 2. leaves out the code its owner hasn't trusted here (#649), and runs Site Check's publish gate
  *    on what is left (§4), with what the site's own components drew, checked as the build has it
  *    (C5, #2163): any *Must fix* stops it, with nothing built or saved, and so does one that
@@ -133,7 +135,12 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               );
               // 1. What the person sees, saved (a saved version needs nothing saved); then all at
               // once: `work` is synchronous, so nothing commits in between.
-              if (versionId === undefined) await deps.flush();
+              if (versionId === undefined) {
+                // Never the older site as if it were the one the person sees (#3018).
+                const unsaved = await saveFirst(deps.flush);
+                if (signal.aborted) return cancelled;
+                if (unsaved !== undefined) return { status: "failed", reason: unsaved };
+              }
               const read = await site.withStore<Read | Unread>(
                 "shared",
                 (store) => {

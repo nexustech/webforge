@@ -10,12 +10,13 @@ import { THEME_PRESETS, themePreset } from "@webforge/themes";
 import { transform } from "lightningcss";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildSiteCss, classCandidates } from "../src/css.js";
-import { minifiedCss } from "../src/minify.js";
+import { minifiedCss, minifiedHtml } from "../src/minify.js";
 import { loadNodeResources } from "../src/node-resources.js";
 import { postalAddressOf } from "../src/postal-address.js";
 import type { ImageCache, PipelineResources } from "../src/resources.js";
 import { buildSite } from "../src/site-build/run.js";
 import { businessDataSchema, websiteDataSchema } from "../src/structured-data.js";
+import { readAsBrowser } from "./support/read-as-browser.js";
 
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
@@ -155,6 +156,11 @@ describe.each(readTemplates().map((folder) => [folder.template.id, folder] as co
             expect(normalised(minifiedCss(text)), path).toBe(normalised(text));
           }
           if (!path.endsWith(".html")) continue;
+          // So does its page (#3127).
+          const small = await minifiedHtml(text);
+          expect(small.length, path).toBeLessThan(text.length);
+          expect(small, path).not.toContain("<!--");
+          expect(readAsBrowser(small), path).toBe(readAsBrowser(text));
           for (const name of classCandidates(text)) everyClass.add(name);
           await expect(text).toMatchFileSnapshot(`golden/templates/${id}/${path}`);
         }

@@ -15,7 +15,7 @@ let container: HTMLDivElement;
 let root: Root;
 let session: EditorSession;
 let api: AutosaveApi & { project: { commit: ReturnType<typeof vi.fn> } };
-let flushRequest: (() => Promise<void>) | undefined;
+let flushRequest: (() => Promise<"saved" | "not-saved">) | undefined;
 let returned: StoreApi<{ readonly status: Status }> | undefined;
 
 function Harness({ loaded }: { loaded: LoadedSite | undefined }) {
@@ -71,6 +71,8 @@ describe("useAutosave", () => {
     await act(async () => window.dispatchEvent(new Event("blur")));
 
     expect(container.textContent).toBe("");
+    // Main isn't kept waiting for an answer: there's nothing to save (#3018).
+    expect(await flushRequest?.()).toBe("saved");
     expect(api.project.commit).not.toHaveBeenCalled();
   });
 

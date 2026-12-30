@@ -122,7 +122,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   const theme = useShownTheme(preferenceStore);
 
   // Nothing to save here: answer at once, so closing the window never waits for a timeout.
-  useEffect(() => api.app.onFlushRequest(async () => undefined), [api]);
+  useEffect(() => api.app.onFlushRequest(async () => "saved"), [api]);
 
   // The notice after a crash (#1733), at once: there's no tour here. Asked once per screen.
   const askedForCrash = useRef(false);

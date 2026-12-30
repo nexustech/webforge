@@ -27,10 +27,12 @@ export function useAutosave(
   const [status, setStatus] = useState<StoreApi<{ readonly status: SaveStatus }>>();
 
   useEffect(() => {
-    if (loaded?.kind !== "file") {
-      return undefined;
-    }
+    if (loaded === undefined) return undefined;
     const { project, app } = api ?? window.webforge;
+    if (loaded.kind === "memory") {
+      // Nothing to save, which main asks all the same: a copy of a site that can't be read (#3018).
+      return app.onFlushRequest(async () => "saved");
+    }
     const autosave = createAutosave({
       document: session.history.document,
       saved: loaded.saved,

@@ -163,6 +163,30 @@ describe("Version History's actions (4.6)", () => {
     expect(toast.error).toHaveBeenCalledWith(t("versionHistory.saveFailed"));
   });
 
+  it.each(["not-saved", "no-answer"] as const)(
+    "says why the latest changes stopped a version, a restore and Clean Up (%s, #3018)",
+    async (reason) => {
+      const words = reason === "not-saved" ? "notSaved" : "noAnswer";
+      const { site, version } = siteAndVersion();
+      const { actions, session } = setUp(
+        fakeVersions({
+          readSite: async () => ({ status: "ok", site: version }),
+          save: async () => ({ status: "failed", reason }),
+          cleanUp: async () => ({ status: "failed", reason }),
+        }),
+        site,
+      );
+
+      expect(await actions.save("Mine")).toBe(false);
+      expect(toast.error).toHaveBeenLastCalledWith(t(`versionHistory.${words}.save`));
+      expect(await actions.restore(summary())).toBe(false);
+      expect(toast.error).toHaveBeenLastCalledWith(t(`versionHistory.${words}.restore`));
+      expect(session.history.entries()).toEqual([]);
+      expect(await actions.cleanUp()).toBe(false);
+      expect(toast.error).toHaveBeenLastCalledWith(t(`versionHistory.${words}.cleanUp`));
+    },
+  );
+
   it("restores a version as one undo step, after a version of the site as it is now (F-SITE-4)", async () => {
     const { site, version, about: gone } = siteAndVersion();
     const order: string[] = [];

@@ -455,6 +455,7 @@ describe("handleQuitting (#2003)", () => {
     const step = (name: string) => async () => {
       order.push(name);
     };
+    const lifecycle = new AppLifecycle(() => []);
     handleQuitting({
       app: {
         on: (event: string, handler: (event: { preventDefault(): void }) => void) => {
@@ -469,7 +470,7 @@ describe("handleQuitting (#2003)", () => {
         isPackaged: false,
         // Only what quitting calls: Electron's `App` has far more, which nothing here reaches.
       } as unknown as QuittingDeps["app"],
-      lifecycle: new AppLifecycle(() => []),
+      lifecycle,
       primaryInstance,
       session: { close: step("close site") },
       // As the app lists them: the clipboards, then AI apps' server (#2003).
@@ -482,7 +483,7 @@ describe("handleQuitting (#2003)", () => {
     });
     const fire = (event: string) =>
       handlers.get(event)?.({ preventDefault: () => order.push(`held ${event}`) });
-    return { order, fire, exit };
+    return { order, fire, exit, lifecycle };
   }
 
   it("forgets copied images, clears the secret, closes AI apps' server, then the site, then the rest", async () => {
@@ -512,6 +513,24 @@ describe("handleQuitting (#2003)", () => {
 
     expect(order).not.toContain("release");
     expect(order.at(-1)).toBe("exit 0");
+  });
+
+  it("closes nothing and installs no update once the person has kept working (#3018)", async () => {
+    const { order, fire, exit, lifecycle } = quitting(true);
+
+    // The window holds its close back, so Electron never says it will quit.
+    fire("before-quit");
+    expect(lifecycle.quitting).toBe(true);
+    lifecycle.keepRunning();
+    expect(lifecycle.quitting).toBe(false);
+    expect(order).toEqual([]);
+
+    // The next quit goes through, and installs it once.
+    fire("before-quit");
+    expect(lifecycle.quitting).toBe(true);
+    fire("will-quit");
+    await exit;
+    expect(order.filter((step) => step === "install update")).toHaveLength(1);
   });
 
   it("quits once, however often Electron says it will", async () => {

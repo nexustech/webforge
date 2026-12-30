@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n/main";
-import { BrowserWindow, dialog, type MessageBoxOptions, type OpenDialogOptions } from "electron";
+import { BrowserWindow, dialog, type OpenDialogOptions } from "electron";
+import { messageBox } from "./message-box.js";
 import { type RecoveryChoice, type RecoveryDialogs, recoveryMessage } from "./recovery.js";
 import { PROJECT_EXTENSION } from "./site/site-paths.js";
 
@@ -8,20 +9,12 @@ import { PROJECT_EXTENSION } from "./site/site-paths.js";
 
 const CHOICES: readonly RecoveryChoice[] = ["latest", "choose", "cancel"];
 
-async function showMessageBox(options: MessageBoxOptions): Promise<number> {
-  const parent = BrowserWindow.getFocusedWindow();
-  const result = await (parent === null
-    ? dialog.showMessageBox(options)
-    : dialog.showMessageBox(parent, options));
-  return result.response;
-}
-
 /** The native dialogs of the damaged-site recovery (1.7). */
 export const recoveryDialogs: RecoveryDialogs = {
   ask: async (backups) => {
     const latest = backups[0];
     if (latest === undefined) return "cancel";
-    const response = await showMessageBox({
+    const response = await messageBox(dialog, BrowserWindow.getFocusedWindow() ?? undefined, {
       type: "warning",
       ...recoveryMessage(latest),
       defaultId: 0,

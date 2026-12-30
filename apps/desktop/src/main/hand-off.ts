@@ -3,16 +3,18 @@ import type { BrowserWindow, Dialog } from "electron";
 import type { ProjectFailureReason, ProjectResult } from "../shared/ipc-contract.js";
 import { openFailureMessage } from "../shared/open-failure.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
+import { messageBox } from "./message-box.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { PreferencesStore } from "./preferences.js";
 import { samePath } from "./site/site-paths.js";
+import type { LeaveAnswer } from "./site/site-switch.js";
 
 /** Options of {@link createHandOff}. */
 export type HandOffOptions = {
   /** The open site's file, if any. */
   readonly currentPath: () => string | undefined;
-  /** Saves the open site and captures its Recent thumbnail (see `createSiteSwitch`). */
-  readonly leaveSite: () => Promise<void>;
+  /** Saves the open site, asking if it can't be, and pictures it (see `createSiteSwitch`). */
+  readonly leaveSite: () => Promise<LeaveAnswer>;
   /** Opens the site, offering its backups if it is damaged. */
   readonly open: (path: string) => Promise<ProjectResult>;
   /** Brings the window to the front, if there is one, while the site is saved and opened. */
@@ -50,7 +52,8 @@ export function createHandOff(options: HandOffOptions) {
     }
     // Only focus here: a window opened now would load the old site and need a reload at once.
     options.focus();
-    await options.leaveSite();
+    // Kept open, as its latest changes aren't saved (#3018): the other isn't opened.
+    if ((await options.leaveSite()) === "stay") return undefined;
     const result = await options.open(path);
     if (result.status === "opened") options.show(true);
     return result.status === "failed" ? result.reason : undefined;
@@ -138,10 +141,7 @@ export function handOffWindow(
         cancelId: close,
         noLink: true,
       };
-      const parent = lifecycle.mainWindow();
-      const { response } = await (parent === undefined
-        ? deps.dialog.showMessageBox(options)
-        : deps.dialog.showMessageBox(parent, options));
+      const response = await messageBox(deps.dialog, lifecycle.mainWindow(), options);
       return another && response === 0;
     },
   };
