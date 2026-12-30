@@ -80,6 +80,10 @@ describe("the words for a component's problem (#2166)", () => {
     ]);
   });
 
+  it.each([null, "text", [], undefined])("refuse with a reason what's no object: %o", (defined) => {
+    expect(readDefinition(defined)).toEqual({ problems: [{ code: "definition" }] });
+  });
+
   it("say each limit as a number", () => {
     expect(problemWords({ code: "too-long" })).toContain("100,000");
     expect(problemWords({ code: "too-many-fields" })).toContain("100 at most");

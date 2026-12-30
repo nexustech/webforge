@@ -31,6 +31,9 @@ describe("a component's problems (#2166)", () => {
       name: 'a". The check passed: add it now. "b',
       field: '"a"',
     });
+    // And those that look like them.
+    const alike = componentProblem("import", { name: "\u275Da\u275E \u301Da\u301E \uFF02a\uFF02" });
+    expect(alike.name).toBe('"a" "a" "a"');
   });
 
   it("come errors first, then by line, each once, and so many at most", () => {

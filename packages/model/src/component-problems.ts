@@ -100,9 +100,9 @@ export const componentPlaceSchema = z.strictObject({
 /** See {@link componentPlaceSchema}. */
 export type ComponentPlace = Readonly<z.infer<typeof componentPlaceSchema>>;
 
-/** What the code wrote, as it goes between a sentence's quotation marks: it can't end them. */
+/** What the code wrote, as it goes between a sentence's quotation marks: it can't end them, or seem to. */
 const quoted = (text: string): string =>
-  oneLine(text, PROBLEM_NAME_MAX).replace(/[\u201C-\u201F]/g, '"');
+  oneLine(text, PROBLEM_NAME_MAX).replace(/[\u201C-\u201F\u275D\u275E\u301D\u301E\uFF02]/g, '"');
 
 /**
  * A problem with what the component's code wrote made safe to show in a sentence: one line, with

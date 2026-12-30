@@ -359,7 +359,7 @@ Building the view showed that point 2's settings let data out, and that point 3'
 
 - **Time is counted in main's own ticks,** so a computer that slept, or a busy main, uses up none of a component's time.
 - **Components take turns,** and each one's own draws keep their order. While they don't share, one draws up to ten in a row, as each change starts a view.
-- **There are never more than two views:** the shared one, or the one that took its place, and C12's for an AI's unkept component.
+- **There are never more than two views:** the shared one, or the one that took its place, and one more. That was C12's, for an AI's unkept component; the check takes it now while it runs (#2166), so C12 has to settle who has the second.
 
 Measured in CI, on unpackaged Electron (24 Dec 2026):
 
