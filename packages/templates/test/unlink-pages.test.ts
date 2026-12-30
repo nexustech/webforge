@@ -27,7 +27,9 @@ const templates = readTemplates();
 
 /** A new site from template `id` without the pages `leaveOut`. */
 function made(id: string, leaveOut: readonly string[], onePage = false): SiteDoc {
-  const { template, images } = readTemplate(id);
+  const found = templates.find(({ template }) => template.id === id);
+  if (found === undefined) throw new Error(`No template ${id}`);
+  const { template, images } = found;
   return siteFromTemplate(template, images, {
     name: "Rosa's",
     theme: DEFAULT_THEME,
@@ -71,6 +73,7 @@ describe("a template without some of its pages (#3089)", () => {
       (id) => id !== own.homePageId && own.pages[id]?.kind === "page",
     );
     const whole = made(template.id, []);
+    const wholeFaults = faults(whole);
     it.each([...pages.map((id) => [id]), pages])(`${template.id} without %s`, (...without) => {
       const isOut = (id: string) => without.some((each) => each === id);
 
@@ -81,7 +84,7 @@ describe("a template without some of its pages (#3089)", () => {
       const kept = all.filter(({ on, pageId }) => !isOut(on) && !isOut(pageId));
       expect(pageLinks(separate)).toEqual(kept);
       expect(kept.length).toBeLessThan(all.length);
-      expect(faults(separate)).toEqual(faults(whole));
+      expect(faults(separate)).toEqual(wholeFaults);
 
       // As one page, each link goes to a section, never only to the top of the home page.
       const onePage = made(template.id, without, true);
@@ -90,7 +93,7 @@ describe("a template without some of its pages (#3089)", () => {
         ({ on, anchor }) => on !== "menu" && anchor === undefined,
       );
       expect(toTop).toEqual([]);
-      expect(faults(onePage)).toEqual(faults(whole));
+      expect(faults(onePage)).toEqual(wholeFaults);
     });
   }
 
@@ -137,7 +140,7 @@ describe("a template without some of its pages (#3089)", () => {
       ["Get a quote", "", undefined],
     ]);
     expect(faq?.props).toMatchObject({ buttonLabel: "", buttonLine: "" });
-    const [before] = [pageOf(made("repair", []), "repair-prices")[1]];
+    const before = pageOf(made("repair", []), "repair-prices")[1];
     expect(before?.props.buttonLine).not.toBe("");
     expect(faq?.props.items).toEqual(before?.props.items);
     expect(pageOf(site, "repair-fix").map(({ type }) => type)).not.toContain("CallToAction");

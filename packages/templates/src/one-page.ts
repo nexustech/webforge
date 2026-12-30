@@ -50,8 +50,6 @@ export function mergeIntoHome(site: SiteDoc): void {
   const taken = pageAnchors(home.doc.content, site.sharedSections, site.layout);
   let hero = home.doc.content.some((node) => node.type === HERO);
   const targets = new Map<PageId, string>();
-  // The pages that leave nothing on the home page to link to, such as one with only a banner.
-  const gone = new Set<PageId>();
   // Each page's anchors that came along with its sections: a link to one of them still goes there.
   const moved = new Map<string, ReadonlySet<string>>();
   const sections: MenuItem[] = [];
@@ -83,9 +81,7 @@ export function mergeIntoHome(site: SiteDoc): void {
     // A linked copy of a shared section shows its section's anchor, not its own: name the first
     // section of the page's own instead.
     const first = repeated ?? copies.find((node) => !isSharedCopy(node));
-    if (first === undefined) {
-      gone.add(id);
-    } else {
+    if (first !== undefined) {
       const name = page.navLabel ?? page.title;
       const anchor = first.props.advanced?.anchorId ?? anchorFrom(name, (each) => taken.has(each));
       first.props.advanced = { ...first.props.advanced, anchorId: anchor };
@@ -118,5 +114,6 @@ export function mergeIntoHome(site: SiteDoc): void {
   for (const node of site.layout.header) {
     if (node.type === "Header") node.props.sticky = true;
   }
-  unlinkPages(site, gone);
+  // The pages that leave nothing on the home page to link to, such as one with only a banner.
+  unlinkPages(site, new Set(merged.filter((id) => !targets.has(id))));
 }

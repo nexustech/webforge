@@ -9,7 +9,7 @@ import {
   markExamples,
   type NodeDoc,
   pageIdSchema,
-  richTextLinkValue,
+  richTextPageLinks,
   type SiteDoc,
 } from "@webforge/model";
 
@@ -56,18 +56,19 @@ const isGoneLink = (value: unknown, isGone: IsGone): boolean => {
   return link.success && link.data.kind === "page" && isGone(link.data);
 };
 
-/** A link in rich text: its address, and the words it's on. */
-const RICH_TEXT_LINK = /<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g;
+/** A link in rich text, and the words it's on. */
+const RICH_TEXT_LINK = /<a\b[^>]*>([\s\S]*?)<\/a>/g;
 
 /**
  * `value`, a prop's, without its links that are `isGone`: the words of one in rich text stay, and a
  * list of pages loses those that went. `undefined` for a link itself, and `value` itself when
- * nothing in it goes. Elements in it are left as they are: {@link mapSiteElements} comes to them.
+ * nothing in it goes. Elements in it have lost theirs by then: {@link mapSiteElements} changes
+ * those first.
  */
 function withoutLinks(value: unknown, isGone: IsGone): unknown {
   if (typeof value === "string") {
-    return value.replace(RICH_TEXT_LINK, (link: string, href: string, words: string) =>
-      isGoneLink(richTextLinkValue({ href, newTab: false }), isGone) ? words : link,
+    return value.replace(RICH_TEXT_LINK, (link: string, words: string) =>
+      richTextPageLinks(link).some(isGone) ? words : link,
     );
   }
   if (typeof value !== "object" || value === null) return value;
@@ -84,7 +85,6 @@ function withoutLinks(value: unknown, isGone: IsGone): unknown {
       ? value
       : kept;
   }
-  if ("type" in value && "props" in value) return value;
   let changed = false;
   const next: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
