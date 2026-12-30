@@ -18,7 +18,7 @@ export type Note = (missing: Missing) => void;
 const ASKED_OF_ANYTHING = /^(?:\$\$|@@|then$|toJSON$)/;
 
 /** `values`, or an item of the list `field`, noting each name read from it that it hasn't got. */
-export function watchedValues<T extends object>(values: T, note: Note, field?: string): T {
+function watchedValues<T extends object>(values: T, note: Note, field?: string): T {
   return new Proxy(values, {
     get: (target, name, receiver) => {
       if (typeof name === "string" && !(name in target) && !ASKED_OF_ANYTHING.test(name)) {
