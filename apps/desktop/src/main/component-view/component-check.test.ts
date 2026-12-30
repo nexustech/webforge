@@ -47,17 +47,20 @@ const checkedHere = async (job: Omit<Parameters<typeof checkTried>[0], "type">) 
 
 /**
  * A check whose compiler and view are here. `compiled` and `lost` stand in for what can't be done
- * in this process: a compile that hangs, a view that's ended, as it reads or at the draw `lostAt`.
+ * in this process: a compile that hangs, a view that's ended, as it reads or at the draw `lostAt`,
+ * by Webforge's quitting if it `quits`.
  */
 function setUp({
   compiled = [],
   lost,
   lostAt,
+  quits = false,
   checkTried: read = checkedHere,
 }: {
   compiled?: Compiled[];
   lost?: ViewEnd;
   lostAt?: number;
+  quits?: boolean;
   checkTried?: Parameters<typeof createComponentCheck>[0]["checkTried"];
 } = {}) {
   const compile = vi.fn(async (source: string) => compiled.shift() ?? compiledHere(source));
@@ -70,16 +73,19 @@ function setUp({
     makeView: () => {
       let its: ReturnType<typeof page> | undefined;
       let draws = 0;
-      const gone = { status: "lost", end: lost ?? "ended" } as const;
+      const gone = () => {
+        if (quits) mayStart = false;
+        return { status: "lost", end: lost ?? "ended" } as const;
+      };
       const view = {
         read: vi.fn(async ({ module, code }: Parameters<ComponentView["read"]>[0]) => {
-          if (lost !== undefined && lostAt === undefined) return gone satisfies ReadOutcome;
+          if (lost !== undefined && lostAt === undefined) return gone() satisfies ReadOutcome;
           its = page({ [module]: code }, asInAWindow);
           return (await its.read(module)) as ReadAnswer;
         }),
         tryOut: vi.fn(async ({ module, values }: Parameters<ComponentView["tryOut"]>[0]) => {
           draws += 1;
-          if (draws === lostAt) return gone satisfies TryOutcome;
+          if (draws === lostAt) return gone() satisfies TryOutcome;
           return (await its?.tryOut(module, values)) as TryAnswer;
         }),
         end: vi.fn(),
@@ -177,8 +183,10 @@ const BROKEN: Readonly<Record<ComponentProblemCode, Case>> = {
   "not-a-component": { source: "export default () => <p>a</p>;", is: {} },
   definition: {
     source: define("{}", "{}", 'label: "Card", place: "section",\n  colour: "red"'),
-    is: {},
+    is: { line: 4, name: "colour" },
   },
+  "part-missing": { source: define().replace("  defaults: {},\n", ""), is: { name: "defaults" } },
+  "part-wrong": { source: define("[]"), is: { line: 4, name: "fields" } },
   label: { source: define("{}", "{}", 'label: "", place: "section"'), is: { line: 3 } },
   place: { source: define("{}", "{}", 'label: "Card",\n  place: "page"'), is: { line: 4 } },
   category: {
@@ -340,7 +348,7 @@ describe("what the check says of a broken component (C8, #2166)", () => {
     const { check } = setUp();
     const cases = [
       [list("a: { kind: 'icon', label: 'A' }"), "{ rows: [] }", "field-kind", "rows.a"],
-      [list("a: { kind: 'text' }", '{ a: "" }'), "{ rows: [] }", "field-option", "rows.a"],
+      [list("a: { kind: 'text' }", '{ a: "" }'), "{ rows: [] }", "part-missing", "rows.a"],
       [list(`a: ${text}`), "{ rows: [] }", "no-default", "rows.a"],
       [list(`a: ${text}`, '{ a: "", b: "" }'), "{ rows: [] }", "stray-default", "rows.b"],
       [list(`a: ${text}`, '{ a: "" }'), '{ rows: [{ id: "1" }] }', "no-default", "rows.a"],
@@ -554,6 +562,21 @@ describe("the check of a component (C8, #2166)", () => {
     // The second never started.
     expect(compile).toHaveBeenCalledTimes(2);
     expect(views).toHaveLength(2);
+  });
+
+  it("blames no code for a view that Webforge's quitting closed", async () => {
+    for (const lostAt of [undefined, 1]) {
+      const { check } = setUp({ lost: "broken", quits: true, ...(lostAt && { lostAt }) });
+      expect(await check(define())).toEqual({ status: "failed", reason: "closed" });
+    }
+    // Its worker goes with it too.
+    const read = setUp({
+      checkTried: async () => {
+        read.quit();
+        return undefined;
+      },
+    });
+    expect(await read.check(define())).toEqual({ status: "failed", reason: "closed" });
   });
 
   it("starts nothing once Webforge is closing", async () => {

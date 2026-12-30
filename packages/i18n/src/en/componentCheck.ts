@@ -14,7 +14,7 @@ export const componentCheck = {
   "componentCheck.too-large":
     "The code can't be used, as it grows too long once it's made ready to run. Split up its longest parts, or make them shorter.",
   "componentCheck.tags":
-    "“{name}” closes a tag that isn't open here. Close each tag in the order it was opened.",
+    "“{name}” doesn't close the tag that was opened last. Close that one first, or remove this one.",
   // words: the module's name, as the code writes it.
   "componentCheck.import":
     "The code uses “{name}”, which isn't available here. Use only React and @webforge/component.",
@@ -51,7 +51,18 @@ export const componentCheck = {
   "componentCheck.not-a-component":
     "The code's default export isn't made with defineCustomComponent, or has no render function. Use export default defineCustomComponent, and give it both.",
   "componentCheck.definition":
-    "Something given to defineCustomComponent isn't what it takes. Use only label, place, category, fields, defaults and render.",
+    "Something given to defineCustomComponent can't be kept, such as a value that holds itself. Use only text, numbers, true or false, lists and objects.",
+  "componentCheck.definition.extra":
+    "“{name}” isn't something defineCustomComponent takes. Use only label, place, category, fields, defaults and render.",
+  "componentCheck.part-missing":
+    "“{name}” is missing from what defineCustomComponent is given. Add it.",
+  "componentCheck.part-missing.field":
+    "The field “{field}” needs “{name}”, and it's missing. Add it.",
+  "componentCheck.part-wrong":
+    "“{name}” can't be what it's set to. Give it an object, with each field by its name.",
+  // words: the module's name, as the code writes it.
+  "componentCheck.part-wrong.field":
+    "“{name}” can't be what it's set to in the field “{field}”. Check how @webforge/component has it written.",
   "componentCheck.label":
     "The label is missing or can't be used. Give it a name of {max} characters at most.",
   "componentCheck.place": "The place isn't one there is. Use “section” or “element”.",
@@ -66,7 +77,7 @@ export const componentCheck = {
   "componentCheck.field-kind":
     "The field “{field}” isn't of a kind that can be used there. Use one of these: {kinds}.",
   "componentCheck.field-option":
-    "“{name}” isn't right in the field “{field}”. Check its spelling and what it's set to, or leave it out.",
+    "“{name}” isn't something the field “{field}” takes. Check its spelling, or leave it out.",
   "componentCheck.choices":
     "The field “{field}” can't be chosen from: it has no choices, or two with the same value. Give each choice a value of its own.",
   "componentCheck.no-default":

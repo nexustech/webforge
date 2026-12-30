@@ -154,7 +154,8 @@ export function createComponentCheck({
 
   /** The answer for a view that went, with what was `found` before it did. */
   const lost = (end: ViewEnd, found: readonly ComponentProblem[], when?: ProblemWhen) => {
-    if (end === "ended") return failed("closed");
+    // Webforge quitting closes a view too, which is nobody's doing.
+    if (end === "ended" || !mayStart()) return failed("closed");
     if (end === "start") return failed("start");
     if (!isKeyOf(LOST, end)) return failed("unknown");
     return refused([...found, componentProblem(LOST[end], { when })]);
@@ -237,7 +238,7 @@ export function createComponentCheck({
     const { fields, defaults } = descriptor;
     const read = await checkTried({ source, fields, defaults, draws });
     if (isStopped()) return failed("closed");
-    if (read === undefined) return failed("unknown");
+    if (read === undefined) return failed(mayStart() ? "unknown" : "closed");
     problems.push(...read);
     return problems.some(isProblemError)
       ? refused(problems)
