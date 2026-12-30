@@ -116,7 +116,7 @@ const coloursOn = (on: TextOn) => [
  * makes it readable on what's around it, on the devices where that isn't one of the page's surfaces.
  * There an outlined button is in the colour of the text around it and, hovered, filled with that
  * colour; a filled one keeps its look, with an edge where that can't be told from what it's on
- * (#3015), and its focus ring is in that colour.
+ * (#3015).
  *
  * ```tsx
  * const button = useOnGround();
@@ -126,8 +126,8 @@ const coloursOn = (on: TextOn) => [
  * Read where it's called: an element whose own Background is round its button calls it in a component
  * of its own inside, as the element's `render` is still outside that Background.
  *
- * `own` is for an element that is a button itself: its values. Colours of its own stay, so it's only
- * the focus ring and the edge that change; and with a colour of its own for when it's hovered, in place
+ * `own` is for an element that is a button itself: its values. Colours of its own stay, so only its
+ * edge changes; and with a colour of its own for when it's hovered, in place
  * of the text's, its label stays in that colour then. A border of its own is never an edge.
  */
 export function useOnGround(
@@ -165,9 +165,7 @@ function onGroundClasses(
     const edge = hasBorderOn(own, device)
       ? []
       : edgeClasses(own, texts[device], device, fill, place);
-    if (hasColourOn(own, device)) {
-      return [`[outline-color:${colourValue(rest.text, "text")}]!`, ...edge].join(" ");
-    }
+    if (hasColourOn(own, device)) return edge.join(" ");
     const atRest = coloursOn(rest);
     // With the pointer on the button it's on what's around it too, which may have another colour.
     const [ink = "", paper = ""] = coloursOn(hovered);

@@ -1,7 +1,7 @@
 import type { SiteText } from "@webforge/i18n/site-text";
 import { type FormService, formServiceUnset, httpsAddress, THANKS_FIELD } from "@webforge/model";
 import type { ReactNode } from "react";
-import { useBox, useByText } from "./box-text.js";
+import { useBox } from "./box-text.js";
 import { type ButtonPlace, useMarkColour, useOnGround } from "./on-ground.js";
 import type { FormUnset } from "./schema.js";
 import { BUTTON_CLASSES, SmallLine } from "./typography.js";
@@ -82,9 +82,6 @@ export function FormField({
   siteText,
 }: FormFieldProps) {
   const box = useBox();
-  // A tick box has no fill, and its tick and outline are the page's text colour whatever Text
-  // colour is chosen, so off the page's surfaces it gets one (#2974).
-  const tickFill = useByText(({ colour }) => (colour === "page" ? "" : "bg-base-100"));
   if (kind === "checkbox") {
     return (
       <label className="site-form-field flex items-start gap-3" htmlFor={id}>
@@ -92,7 +89,7 @@ export function FormField({
           id={id}
           name={name}
           type="checkbox"
-          className={tickFill === "" ? "checkbox mt-1" : `checkbox mt-1 ${tickFill}`}
+          className="checkbox mt-1"
           required={required}
           {...requiredAttributes(required)}
         />

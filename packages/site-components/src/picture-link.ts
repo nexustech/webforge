@@ -1,5 +1,5 @@
 import { t } from "@webforge/i18n/components";
-import { hasLink } from "@webforge/model";
+import { hasLink, RING_CLASS } from "@webforge/model";
 import { type LinkAttributes, linkAttributes } from "./bindings.js";
 import type { FieldDef, RenderContext } from "./schema.js";
 
@@ -18,17 +18,16 @@ export const PICTURE_LINK_FIELD = {
 } as const satisfies FieldDef;
 
 /**
- * The classes of a picture's link: as large as the picture, with a ring the keyboard's focus shows
- * outside it, round where the picture's corners are.
+ * The classes of the link round a picture, whether it goes somewhere or opens the picture larger: as
+ * large as the picture, its ring round where the picture's corners are, `corners` being theirs.
  */
-function linkClasses(corners: string): string {
-  return `block focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current${corners === "" ? "" : ` ${corners}`}`;
-}
+export const pictureLinkClasses = (corners: string): string =>
+  `block ${RING_CLASS}${corners === "" ? "" : ` ${corners}`}`;
 
 /**
  * The `<a>`'s attributes for a picture's set link, as {@link linkAttributes} makes any link's, with
- * its focus ring's classes, `corners` those of the picture's corners, if it has any; `undefined` without a link, for the component's own fallback (the
- * picture itself, or its Open larger link).
+ * its classes ({@link pictureLinkClasses}); `undefined` without a link, for the component's own
+ * fallback (the picture itself, or its Open larger link).
  */
 export function pictureLinkAttributes(
   value: unknown,
@@ -36,7 +35,7 @@ export function pictureLinkAttributes(
   corners: string,
 ): (LinkAttributes & { readonly className: string }) | undefined {
   if (!hasLink(value)) return undefined;
-  return { ...linkAttributes(value, context), className: linkClasses(corners) };
+  return { ...linkAttributes(value, context), className: pictureLinkClasses(corners) };
 }
 
 /** Whether a picture opens larger when clicked: asked to, and with no link, which wins (#1541). */

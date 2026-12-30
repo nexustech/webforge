@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { colourReader } from "../drawn-colour.js";
 import { HERO_OVERLAY_SITE } from "./sites/hero-overlay.js";
 import { colourOf, expect, openSite, test } from "./test.js";
 
@@ -112,23 +113,13 @@ test("draws a Hero's two buttons beside each other, each to its link, the second
   // Outlined, in the text's colour on the picture, not the brand colour, once it has settled:
   // daisyUI's buttons ease their colour and border over 0.2 s, and WebKit can be read mid-way
   // (#1488). As pixels: browsers write the same colour in different spaces (oklab, oklch).
+  const reader = await colourReader(page);
   const looks = () =>
-    second.evaluate((link) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      const pixel = (color: string) => {
-        if (context === null) return [];
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = color;
-        context.fillRect(0, 0, 1, 1);
-        return [...context.getImageData(0, 0, 1, 1).data];
-      };
+    second.evaluate((link, pixel) => {
       const style = getComputedStyle(link);
       const text = getComputedStyle(link.closest(".hero-content") ?? link).color;
       return { color: pixel(style.color), border: pixel(style.borderTopColor), text: pixel(text) };
-    });
+    }, reader);
   const near = (a: readonly number[], b: readonly number[]) =>
     a.length === 4 && a.every((channel, at) => Math.abs(channel - (b[at] ?? -10)) <= 2);
   await expect

@@ -733,7 +733,7 @@ describe("renderNodesToHtml", () => {
     const instead = renderNodesToHtml(header({}), siteLibrary, withLogo);
     // In its place by default, medium, the site's name its description; the name isn't repeated.
     expect(instead).toContain(
-      '<a class="font-heading text-xl font-bold flex items-center gap-2" href="index.html"><picture>',
+      '<a class="font-heading text-xl font-bold flex items-center gap-2 wf-ring" href="index.html"><picture>',
     );
     expect(instead).toContain('alt="Rosa&#x27;s Bakery"');
     expect(instead).toContain('class="h-10 md:h-12 w-auto max-w-48 object-contain md:max-w-64"');
@@ -1825,7 +1825,7 @@ describe("renderNodesToHtml", () => {
       const html = galleryHtml();
 
       expect(html).toContain(
-        '<a href="assets/img/hero-640.jpg" class="block" aria-label="Open larger: Our bakery" data-wf-lightbox-item="">',
+        '<a href="assets/img/hero-640.jpg" class="block wf-ring rounded-box" aria-label="Open larger: Our bakery" data-wf-lightbox-item="">',
       );
       expect(html).toContain('<figcaption class="text-sm empty:hidden">The shop</figcaption>');
       expect(html.match(/data-wf-lightbox-item/g)).toHaveLength(1);

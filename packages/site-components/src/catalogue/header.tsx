@@ -1,5 +1,5 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { hasLink, INVERSE_THEME } from "@webforge/model";
+import { hasLink, INVERSE_THEME, RING_CLASS } from "@webforge/model";
 import type { ReactNode } from "react";
 import { boundString, boundText } from "../bindings.js";
 import { TextAroundIs } from "../box-text.js";
@@ -253,7 +253,7 @@ const header = defineComponent({
     );
     const name = (
       <a
-        className={`font-heading text-xl font-bold${logos === null ? "" : " flex items-center gap-2"}`}
+        className={`font-heading text-xl font-bold${logos === null ? "" : ` flex items-center gap-2 ${RING_CLASS}`}`}
         href={context.link("index")}
       >
         {logos === null ? null : logos.scrolled === undefined ? (
