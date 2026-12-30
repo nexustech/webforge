@@ -467,13 +467,14 @@ describe("makeNewSite (2.14a)", () => {
 
   it("leaves a template's language that names its region as it is (#3092)", async () => {
     const [folder] = templates as [TemplateFolder];
-    const irish = structuredClone(folder.template);
-    irish.site.settings.general.language = "en-IE";
+    // One Site Settings doesn't offer, so only its having a region keeps it.
+    const indian = structuredClone(folder.template);
+    indian.site.settings.general.language = "en-IN";
     const request = { name: "Bakery", theme: "light", template: "cafe" } as const;
 
     const into = writer();
-    await makeNewSite(into, sitePath, request, only({ ...folder, template: irish }), ["en-GB"]);
+    await makeNewSite(into, sitePath, request, only({ ...folder, template: indian }), ["en-GB"]);
 
-    expect(made().readSite().settings.general.language).toBe("en-IE");
+    expect(made().readSite().settings.general.language).toBe("en-IN");
   });
 });

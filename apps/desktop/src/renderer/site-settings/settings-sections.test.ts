@@ -1,6 +1,7 @@
 import type { SiteTextKey } from "@webforge/i18n/site-text";
 import { CONSENT_MESSAGE_LABEL, defaultSiteSettings } from "@webforge/model";
 import { describe, expect, it } from "vitest";
+import { SITE_LANGUAGES } from "../../shared/site-languages.js";
 import { type SettingsForm, toSettingsForm } from "./settings-form.js";
 import {
   contactDetailFields,

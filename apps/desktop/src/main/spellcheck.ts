@@ -10,7 +10,7 @@ import type {
 import { appChannels } from "../shared/ipc/app.js";
 import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
-import { regionalLanguageFor, sameLanguage } from "./regional-language.js";
+import { baseOf, regionalLanguageFor } from "./regional-language.js";
 
 /**
  * Spell check while editing text (F-ED-19, G5). Windows and macOS use their own system checkers,
@@ -92,7 +92,9 @@ export function spellCheckLanguageFor(
 ): string | undefined {
   return (
     regionalLanguageFor(siteLanguage, available, systemLanguages) ??
-    available.find((language) => language.includes("-") && sameLanguage(language, siteLanguage))
+    available.find(
+      (language) => language.includes("-") && baseOf(language) === baseOf(siteLanguage),
+    )
   );
 }
 

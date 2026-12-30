@@ -35,11 +35,22 @@ describe("regionalLanguageFor (#3092)", () => {
 describe("newSiteLanguages (#3092)", () => {
   const app = {
     getSystemLocale: () => "en-GB",
+    getLocaleCountryCode: () => "GB",
     getPreferredSystemLanguages: () => ["en-US", "de-DE"],
   };
 
   it("puts how the computer writes dates before the languages its person reads", () => {
     expect(newSiteLanguages(app)).toEqual(["en-GB", "en-US", "de-DE"]);
+  });
+
+  it("takes the region a Mac keeps beside its language", () => {
+    // As GitHub's macOS runner answered, set to American English with the UK as its region.
+    const mac = {
+      getSystemLocale: () => "en-US@rg=gbzzzz",
+      getLocaleCountryCode: () => "GB",
+      getPreferredSystemLanguages: () => ["en-US"],
+    };
+    expect(newSiteLanguages(mac)).toEqual(["en-GB", "en-US"]);
   });
 
   it("is the E2E tests' whole list when they give one", () => {
