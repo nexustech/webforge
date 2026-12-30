@@ -3,6 +3,7 @@ import type { BrowserWindow, Dialog } from "electron";
 import type { ProjectFailureReason, ProjectResult } from "../shared/ipc-contract.js";
 import { openFailureMessage } from "../shared/open-failure.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
+import { messageBox } from "./message-box.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { PreferencesStore } from "./preferences.js";
 import { samePath } from "./site/site-paths.js";
@@ -140,10 +141,7 @@ export function handOffWindow(
         cancelId: close,
         noLink: true,
       };
-      const parent = lifecycle.mainWindow();
-      const { response } = await (parent === undefined
-        ? deps.dialog.showMessageBox(options)
-        : deps.dialog.showMessageBox(parent, options));
+      const response = await messageBox(deps.dialog, lifecycle.mainWindow(), options);
       return another && response === 0;
     },
   };

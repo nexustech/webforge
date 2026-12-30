@@ -1,6 +1,7 @@
 import { t } from "@webforge/i18n/main";
 import type { BrowserWindow, Dialog } from "electron";
 import type { AppLifecycle } from "./app-lifecycle.js";
+import { messageBox } from "./message-box.js";
 
 /** What the person chose: to stay with the open site, or to leave it without its last changes. */
 export type UnsavedChoice = "stay" | "leave";
@@ -36,10 +37,7 @@ export function createUnsavedQuestion(deps: UnsavedQuestionDeps): () => Promise<
       cancelId: 0,
       noLink: true,
     };
-    const parent = deps.lifecycle.focusMainWindow();
-    const { response } = await (parent === undefined
-      ? deps.dialog.showMessageBox(options)
-      : deps.dialog.showMessageBox(parent, options));
+    const response = await messageBox(deps.dialog, deps.lifecycle.focusMainWindow(), options);
     return response === 1 ? "leave" : "stay";
   };
   let asking: Promise<UnsavedChoice> | undefined;
