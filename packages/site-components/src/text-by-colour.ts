@@ -310,7 +310,10 @@ function mainMarkOf(nodes: readonly NodeDoc[], facts: TextFacts) {
   const component = node && facts.componentOf(node.type);
   if (node === undefined || component === undefined) return undefined;
   const values = { ...component.defaults, ...facts.valuesOf(node) };
-  if (!followsGround(component, values)) return undefined;
+  // One with a Text colour of its own is drawn in that, at rest and hovered (#3091).
+  if (!followsGround(component, values) || textColourOn(values, "desktop") !== undefined) {
+    return undefined;
+  }
   return isMainMark(values, textDownTo(nodes.slice(0, -1), facts), "desktop");
 }
 

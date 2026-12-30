@@ -5,6 +5,7 @@ import {
   type Lab,
   labDistance,
   laidOver,
+  mixed,
   oklchToSrgb,
   resolveColorRef,
   rgbToOklch,
@@ -140,12 +141,6 @@ const pairsOf = (points: readonly Lab[]): readonly Line[] =>
   points.length === 1
     ? points.map((point) => [point, point])
     : points.flatMap((from, at) => points.slice(at + 1).map((to): Line => [from, to]));
-
-const mixed = ([from, to]: Line, share: number): Lab => ({
-  l: from.l + (to.l - from.l) * share,
-  a: from.a + (to.a - from.a) * share,
-  b: from.b + (to.b - from.b) * share,
-});
 
 /** Points along a line close enough together that none between them matters. */
 const alongLine = (line: Line): readonly Lab[] =>

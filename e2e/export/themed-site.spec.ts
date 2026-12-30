@@ -1,3 +1,4 @@
+import { colourReader } from "../drawn-colour.js";
 import { THEMED_SITE } from "./sites/themed.js";
 import { expect, openSite, test } from "./test.js";
 
@@ -69,26 +70,17 @@ test("draws a Hero's second button as a link beside the theme's outlined buttons
   const hero = page.locator(".site-hero");
 
   // Each colour's opacity, read as a pixel: browsers write colours in different spaces.
+  const reader = await colourReader(page);
   const look = (name: string) =>
-    hero.getByRole("link", { name }).evaluate((element) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 1;
-      canvas.height = 1;
-      const context = canvas.getContext("2d", { willReadFrequently: true });
-      const alpha = (color: string) => {
-        if (context === null) return Number.NaN;
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = color;
-        context.fillRect(0, 0, 1, 1);
-        return (context.getImageData(0, 0, 1, 1).data[3] ?? 0) / 255;
-      };
+    hero.getByRole("link", { name }).evaluate((element, read) => {
+      const alpha = (color: string) => read(color)[3] / 255;
       const style = getComputedStyle(element);
       return {
         background: alpha(style.backgroundColor),
         border: alpha(style.borderTopColor),
         underline: style.textDecorationLine,
       };
-    });
+    }, reader);
   // The first is outlined, as the theme's main buttons are; the second, a link, never alike.
   const first = await look("About us");
   expect(first.border).toBeGreaterThan(0.9);

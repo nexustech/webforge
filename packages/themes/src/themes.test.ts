@@ -885,8 +885,10 @@ describe("themeCss (2.1)", () => {
           );
           expect(missing, theme.preset).toEqual([]);
           expect(card.has("--wf-color-own-sky-300")).toBe(true);
-          // Nothing but colours: a hover set to Slow on the card would lose its speed (#1592).
-          const others = [...card.keys()].filter((name) => !/colou?r|^--wf-ground-own-/.test(name));
+          // Nothing but colours, and how much of one is in a field's edge: a hover set to Slow on the card would lose its speed (#1592).
+          const others = [...card.keys()].filter(
+            (name) => !/colou?r|^--wf-ground-own-|^--wf-field-edge$/.test(name),
+          );
           expect(others).toEqual([]);
         }
       }

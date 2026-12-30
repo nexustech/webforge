@@ -114,8 +114,7 @@ export function Disclosure({
       className={
         look === "boxes"
           ? box(`${root} border border-base-300 bg-base-100`)
-          : // Straight on the section, so its focus ring is in the text's colour, as that reads there.
-            `${root} rounded-none outline-current`
+          : `${root} rounded-none`
       }
       name={group}
       open={openFirst === "first" && first}

@@ -1,3 +1,4 @@
+import { CUSTOM_CODE_CLASS, OWN_DRAWING_CLASS, RING_INSIDE_CLASS } from "@webforge/model";
 import { expect, userEvent } from "storybook/test";
 
 /** What a keyboard user can reach with Tab: links, form controls, a `<details>`' summary. */
@@ -51,6 +52,46 @@ function looks(control: Element): string {
   );
 }
 
+/** `value`, a colour, as `getComputedStyle` writes it for `element`. */
+function computed(element: HTMLElement, value: string): string {
+  const probe = document.createElement("span");
+  probe.style.color = value;
+  element.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
+
+/** What draws `control`'s focus: the picture inside a link that opens it larger, a question's box. */
+function ringedBy(control: HTMLElement): Element {
+  if (control.matches(`.${RING_INSIDE_CLASS}`)) return control.querySelector("img") ?? control;
+  return control.matches(".collapse > summary") ? (control.parentElement ?? control) : control;
+}
+
+/**
+ * What's wrong with the line round `control`, which has the focus (#3087): it's the browser's own two
+ * colours, which are seen on anything, or, round words alone, in the words' colour. Words in what the
+ * site's own code wrote have the browser's ring.
+ */
+function ringFault(control: HTMLElement): string | undefined {
+  const by = ringedBy(control);
+  const line = getComputedStyle(by);
+  const own = `:is(.${OWN_DRAWING_CLASS}, .${CUSTOM_CODE_CLASS}) *`;
+  if (line.outlineStyle === "auto" && control.matches(own)) return undefined;
+  if (line.outlineStyle !== "solid" || line.outlineWidth !== "2px") {
+    return `its line is ${line.outlineWidth} ${line.outlineStyle}`;
+  }
+  const holder = by.parentElement ?? control;
+  const [dark, light] = [computed(holder, "CanvasText"), computed(holder, "Canvas")];
+  const both = [line.boxShadow, `${line.borderTopColor} ${line.borderTopWidth}`];
+  if (line.outlineColor === dark && both.some((beside) => beside.includes(light))) return undefined;
+  const isWords =
+    (control.textContent ?? "").trim() !== "" && control.querySelector("img, svg") === null;
+  return isWords && line.outlineColor === getComputedStyle(control).color
+    ? undefined
+    : `its line is ${line.outlineColor}, with ${both.join(" and ")} beside it`;
+}
+
 /** Whether `element` is inside a closed `<details>`, not its summary: hidden until it opens. */
 function shut(element: Element): boolean {
   for (let details = element.closest("details"); details !== null; ) {
@@ -69,7 +110,7 @@ const STILL = "*, *::before, *::after { transition: none !important; animation: 
  * visitor without a mouse meets the export, before its script runs:
  * - Tab reaches every control on the page, in the page's order, and nothing hidden (a closed
  *   menu's links), nor a tab that isn't chosen;
- * - each control shows that it has the focus;
+ * - each control shows that it has the focus, by a line that can be seen on anything (#3087);
  * - a `<details>` (an FAQ question, a dropdown, the phone menu) opens and closes from its summary,
  *   which browsers do with Enter and Space as with a click. Synthetic key presses can't do that,
  *   so the check makes sure the summary is its `<details>`' own, then clicks it.
@@ -103,6 +144,7 @@ export async function checkKeyboard(root: HTMLElement): Promise<void> {
       await userEvent.tab();
       await expect(document.activeElement, "Tab reaches the next control").toBe(control);
       await expect(looks(control), `${describe(control)} shows its focus`).not.toBe(before);
+      await expect(ringFault(control), `${describe(control)}'s focus is seen`).toBeUndefined();
       if (control.tagName === "SUMMARY") {
         const details = control.parentElement;
         await expect(

@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { boxOf } from "./exported-site.js";
 import { OWN_COMPONENT_SITE } from "./sites/own-component.js";
+import { RINGS_SITE } from "./sites/rings.js";
 import { expect, openSite, test } from "./test.js";
 
 // What components of the site's own drew, on an exported page opened from disk with the network
@@ -155,7 +156,7 @@ test.describe("a picture that opens larger (#2164)", () => {
         await link.focus();
         // On the picture, inside its edge: this one is placed apart from its link, in a box that clips.
         const ring = link.getByRole("img");
-        await expect(ring).toHaveCSS("outline-style", "auto");
+        await expect(ring).toHaveCSS("outline-style", "solid");
         await expect(ring).toHaveCSS("outline-offset", /^-/);
         await page.keyboard.press("Enter");
       }
@@ -169,6 +170,66 @@ test.describe("a picture that opens larger (#2164)", () => {
       await expect(dialog).toHaveCount(0);
       await expect(link).toBeFocused();
     }
+  });
+
+  test("stays the size it is with the keyboard on it, its height its own or its width's (#3087)", async ({
+    page,
+  }) => {
+    const link = linkOf(page, "Our shop");
+    const picture = link.getByRole("img");
+    for (const height of ["160px", "auto"]) {
+      await picture.evaluate((image, height) => {
+        image.setAttribute("class", "");
+        image.style.cssText = `width: 400px; height: ${height}`;
+      }, height);
+      await page.keyboard.press("Tab");
+      await link.blur();
+      const before = await boxOf(picture);
+      await link.focus();
+      await expect(picture).toHaveCSS("border-top-width", "6px");
+      const after = await boxOf(picture);
+      expect(after.width).toBeCloseTo(before.width, 0);
+      expect(after.height).toBeCloseTo(before.height, 0);
+    }
+  });
+
+  test("stays the size it is with the keyboard on it, as wide as its file (#3087)", async ({
+    page,
+  }) => {
+    await openSite(page, RINGS_SITE, "index.html");
+    const link = linkOf(page, "As wide as it is");
+    const picture = link.getByRole("img");
+    await picture.scrollIntoViewIfNeeded();
+    await expect.poll(async () => (await boxOf(picture)).width).toBeGreaterThan(100);
+    const { width, height } = await boxOf(picture);
+    await page.keyboard.press("Tab");
+    await link.focus();
+    await expect(picture).toHaveCSS("outline-style", "solid");
+    expect(await boxOf(picture)).toMatchObject({ width, height });
+  });
+
+  test("rings the whole of a picture that a link in a line is round (#3087)", async ({ page }) => {
+    // As a component's own logo: the link is as high as its line, whatever is in it.
+    await page
+      .locator(".wf-own img")
+      .first()
+      .evaluate((image) => {
+        const link = document.createElement("a");
+        link.href = "#";
+        const logo = document.createElement("img");
+        logo.src = (image as HTMLImageElement).currentSrc;
+        logo.style.cssText = "display: inline; width: 150px; height: 90px";
+        logo.alt = "Logo";
+        link.append(logo);
+        (image.closest(".wf-own") ?? document.body).append(link);
+      });
+    const link = page.getByRole("link", { name: "Logo", exact: true });
+    const logo = link.getByRole("img");
+    await expect(logo).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
+    await link.focus();
+    await expect(logo).toHaveCSS("outline", /solid/);
+    await expect(logo).toHaveCSS("box-shadow", /0px 0px 0px 6px/);
   });
 
   test("is laid out as one that doesn't, and isn't a link of its own in a link", async ({
@@ -256,10 +317,10 @@ test.describe("carousels and tabs (#2164)", () => {
     // With the keyboard in use, or its focus isn't shown. WebKit's Tab passes buttons by.
     await page.keyboard.press("Tab");
     await next.focus();
-    // White in black, so it shows on whatever colour is behind it.
+    // The browser's own two colours, so it shows on whatever is behind it (#3087).
     await expect(next).toHaveCSS("outline-style", "solid");
-    await expect(next).toHaveCSS("outline-color", "rgb(255, 255, 255)");
-    await expect(next).toHaveCSS("box-shadow", /rgb\(0, 0, 0\) 0px 0px 0px 4px/);
+    await expect(next).toHaveCSS("outline-color", "rgb(0, 0, 0)");
+    await expect(next).toHaveCSS("box-shadow", /rgb\(255, 255, 255\) 0px 0px 0px 6px/);
     await page.keyboard.press("Enter");
     const link = own.getByRole("link", { name: "Own link Three" });
     await isAt(own, 2);

@@ -1,5 +1,6 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { SiteText } from "@webforge/i18n/site-text";
+import { RING_CLASS } from "@webforge/model";
 import type { ReactNode } from "react";
 import { IconButton } from "./icon-button.js";
 import { PauseButton } from "./pause-button.js";
@@ -42,6 +43,12 @@ const FADING_CLASSES =
 export const CAROUSEL_SLIDE_CLASSES = "flex shrink-0 basis-full snap-start";
 
 /**
+ * On what holds a carousel's own buttons, which are too close together for a whole ring: it stops at
+ * its dark line, so it's never over the next one.
+ */
+const CLOSE_RING = "[--wf-ring-reach:4px]";
+
+/**
  * The carousel's dots, hidden until the script runs: one, which it copies for each place the arrows
  * stop, names ("Slide 2 of 5") and marks. A ring in the text's colour, so it shows on any
  * background; the one in view is filled and wider, not told by colour alone.
@@ -50,7 +57,7 @@ function Dots({ siteText }: { readonly siteText: SiteText }) {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a named group of buttons, not a <fieldset> of form controls.
     <div
-      className="flex flex-wrap items-center justify-center"
+      className={`flex flex-wrap items-center justify-center gap-0.5 ${CLOSE_RING}`}
       data-wf-carousel-dots=""
       data-label-one={siteText("siteText.goToSlide", { n: "{n}", total: "{total}" })}
       data-label-several={siteText("siteText.goToSlides", {
@@ -75,7 +82,7 @@ function Dots({ siteText }: { readonly siteText: SiteText }) {
 }
 
 /** The row of a carousel's own buttons. */
-const ROW_CLASSES = "flex items-center justify-end gap-1";
+const ROW_CLASSES = `flex items-center justify-end gap-1 ${CLOSE_RING}`;
 
 /**
  * What lets buttons drawn some other way be over the slides, and the slides' links still be clicked
@@ -185,7 +192,7 @@ export function carouselFrame({
   const track = (
     // biome-ignore lint/a11y/useSemanticElements: a named strip of slides, not a <fieldset> of form controls.
     <div
-      className={`${strip}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
+      className={`${RING_CLASS} ${strip}${change === "fade" && !stacked ? ` ${FADING_CLASSES}` : ""}${controls === undefined ? "" : ` ${OVER_SLIDES.strip}`}`}
       data-wf-carousel-track=""
       role="group"
       aria-label={siteText("siteText.slides")}

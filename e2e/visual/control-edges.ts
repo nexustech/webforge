@@ -1,24 +1,20 @@
+import type { ColourReader } from "../drawn-colour.js";
+
 /**
  * The editor's controls whose edge is under 3:1 against what they sit on (WCAG 1.4.11, #1683),
  * as "what: ratio": every visible text field, select, text area, toggle row and switch in the page,
  * and every colour's swatch (`[data-swatch]`, #1786), by its edge or its fill.
- * Run in the page (`page.evaluate(controlEdgeFaults)`), so it's self-contained. Disabled and
+ * Run in the page (`page.evaluate(controlEdgeFaults, await colourReader(page))`), so it's
+ * self-contained but for that. Disabled and
  * hidden controls are left out, as 1.4.11 leaves out inactive ones, and so is one showing a
  * problem (its edge is the problem's colour); the browser's own checkboxes, radios and sliders
  * aren't ours to draw. Measured at rest: the caller moves the pointer away first.
  */
-export function controlEdgeFaults(): string[] {
+export function controlEdgeFaults(read: ColourReader): string[] {
   type Rgba = readonly [number, number, number, number];
-  // Any CSS colour (rgb(), color(srgb …), oklch()…) as the browser draws it, through one pixel.
-  const pixel = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
-  const parse = (colour: string): Rgba | undefined => {
-    if (pixel === null || colour === "" || colour === "transparent") return undefined;
-    pixel.clearRect(0, 0, 1, 1);
-    pixel.fillStyle = "#000";
-    pixel.fillStyle = colour;
-    pixel.fillRect(0, 0, 1, 1);
-    const [r = 0, g = 0, b = 0, a = 0] = pixel.getImageData(0, 0, 1, 1).data;
-    return [r, g, b, a / 255];
+  const parse = (colour: string): Rgba => {
+    const [r, g, b, alpha] = read(colour);
+    return [r, g, b, alpha / 255];
   };
   const over = (top: Rgba, under: Rgba): Rgba => {
     const a = top[3];
@@ -34,7 +30,7 @@ export function controlEdgeFaults(): string[] {
     const layers: Rgba[] = [];
     for (let at = element.parentElement; at !== null; at = at.parentElement) {
       const fill = parse(getComputedStyle(at).backgroundColor);
-      if (fill === undefined || fill[3] === 0) continue;
+      if (fill[3] === 0) continue;
       layers.push(fill);
       if (fill[3] >= 1) break;
     }
@@ -74,7 +70,6 @@ export function controlEdgeFaults(): string[] {
       return;
     }
     const edge = parse(style.borderTopColor);
-    if (edge === undefined) return;
     const under = backdrop(edgeOf);
     const value = ratio(over(edge, under), under);
     if (value < 3) faults.push(`${what} "${name}": ${value.toFixed(2)}:1`);
@@ -101,7 +96,7 @@ export function controlEdgeFaults(): string[] {
     const under = backdrop(swatch);
     const against = (colour: string) => {
       const drawn = parse(colour);
-      return drawn === undefined || drawn[3] === 0 ? 1 : ratio(over(drawn, under), under);
+      return drawn[3] === 0 ? 1 : ratio(over(drawn, under), under);
     };
     const edge = Number.parseFloat(style.borderTopWidth) > 0 ? against(style.borderTopColor) : 1;
     const best = Math.max(edge, against(style.backgroundColor));

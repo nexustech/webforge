@@ -368,10 +368,16 @@ describe("describeDetail", () => {
       "1.1:1, needs 3:1 for an icon or logo",
     );
     expect(inSimple(at(theme, { ...icon, how: "hovered" }))).toBe(
-      "Hard to read with the pointer on it",
+      "Hard to see with the pointer on it",
     );
     expect(inAdvanced(at(theme, { ...icon, how: "hovered" }))).toBe(
-      "1.1:1 with the pointer on it, needs 3:1",
+      "1.1:1 with the pointer on it, needs 3:1 for an icon or logo",
+    );
+    expect(inSimple(at(theme, { ...icon, how: "inBox" }))).toBe(
+      "Hard to see in the boxes inside it",
+    );
+    expect(inAdvanced(at(theme, { ...icon, how: "inBox" }))).toBe(
+      "1.1:1 in the boxes inside it, needs 3:1 for an icon or logo",
     );
     // Advanced mode names the file, as before.
     expect(describeDetail(same, doc, siteLibrary, true)).toBe("The same as “index.html”");

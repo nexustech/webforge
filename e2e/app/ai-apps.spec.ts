@@ -6,6 +6,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { chromium, type Page } from "@playwright/test";
 import { heroPhoto } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
+import { colourReader } from "../drawn-colour.js";
 import { aiAppRow } from "./ai-apps-rows.js";
 import { editor, showUndoHistoryAtStart } from "./editor.js";
 import { fitFaults, fitOf, sizeWindow } from "./fits.js";
@@ -702,19 +703,20 @@ const RAPIDFIX = {
 };
 
 /** The colour `css` is drawn in, as red, green and blue from 0 to 255. */
-const drawn = (site: Page, css: string) =>
-  site.evaluate((colour) => {
-    const context = document.createElement("canvas").getContext("2d");
-    if (context === null) throw new Error("no canvas");
-    const probe = document.createElement("div");
-    probe.style.color = colour;
-    document.body.append(probe);
-    context.fillStyle = getComputedStyle(probe).color;
-    probe.remove();
-    context.fillRect(0, 0, 1, 1);
-    const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
-    return { r, g, b };
-  }, css);
+const drawn = async (site: Page, css: string) => {
+  const reader = await colourReader(site);
+  return site.evaluate(
+    ({ read, colour }) => {
+      const probe = document.createElement("div");
+      probe.style.color = colour;
+      document.body.append(probe);
+      const [r, g, b] = read(getComputedStyle(probe).color);
+      probe.remove();
+      return { r, g, b };
+    },
+    { read: reader, colour: css },
+  );
+};
 
 test("Rapidfix: an AI app builds a garage's site from a brief and one plan, with its refusals (4.12b, AIB-9)", async ({
   app,
