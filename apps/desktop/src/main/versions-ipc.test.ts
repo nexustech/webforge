@@ -644,7 +644,8 @@ describe("the versions IPC calls (4.6)", () => {
     expect(session.current()?.sessionId).not.toBe(sessionId);
     expect(await session.readSite()).toMatchObject({
       status: "ok",
-      site: { settings: { general: { name: "Rosa's Bakery" } } },
+      // Its language the version's too, never the computer's kind of it (#3092).
+      site: { settings: { general: { name: "Rosa's Bakery", language: "en" } } },
     });
     await session.close();
     // A site of its own: no versions of the first, and its own id.

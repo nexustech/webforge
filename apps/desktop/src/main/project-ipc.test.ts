@@ -2,6 +2,7 @@ import { chmodSync, linkSync, readdirSync, readFileSync, statSync, writeFileSync
 import { basename, dirname, join } from "node:path";
 import { createSite, type SiteDocumentChange } from "@webforge/model";
 import { ProjectStore, writeSiteZip } from "@webforge/storage";
+import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
 import type { NewSiteRequest } from "../shared/ipc/project.js";
@@ -11,6 +12,7 @@ import { fakeIpc, trustedSender } from "./fake-ipc.test-helper.js";
 import { type RequestFlush, SAVE_FIRST_WAIT_MS } from "./flush-on-close.js";
 import { createHandOff } from "./hand-off.js";
 import { IPC_FAILED } from "./ipc.js";
+import { type NewSiteWriter, shippedTemplateReader } from "./new-site.js";
 import { createOpenQueue } from "./open-queue.js";
 import { type ProjectDeps, type ProjectDialogs, projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
@@ -118,6 +120,33 @@ describe("projectFeature", () => {
       name: "Rosa's Bakery",
       build: expect.any(Function),
     });
+  });
+
+  it("gives each new site the computer's country as it is when it's made (#3092)", async () => {
+    let country = "GB";
+    const { invoke, session } = setUp(
+      {},
+      { country: () => country, template: shippedTemplateReader(TEMPLATES_DIR) },
+    );
+    /** The language of the site New Site has the storage writer build. */
+    const languageMade = async () => {
+      await invoke(projectChannels.create, { name: "Bakery", theme: "bistro" });
+      const [, newSite] = session.create.mock.lastCall as unknown as [
+        string,
+        { build: (writer: NewSiteWriter, path: string) => Promise<void> },
+      ];
+      const built = vi.fn<NewSiteWriter["build"]>(async () => ({ status: "built", steps: [] }));
+      const prepare = async () => ({ status: "failed" }) as const;
+      await newSite.build(
+        { prepare, build: built, discard: () => undefined },
+        "/sites/Bakery.wforge",
+      );
+      return built.mock.lastCall?.[2].settings.general.language;
+    };
+
+    await expect(languageMade()).resolves.toBe("en-GB");
+    country = "IE";
+    await expect(languageMade()).resolves.toBe("en-IE");
   });
 
   it("refuses a New Site request without a name, or for a template the app doesn't have", async () => {
@@ -629,7 +658,7 @@ describe("a site's ZIP (4.7)", () => {
     const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
-      { beforeSwitch, chosen },
+      { beforeSwitch, chosen, country: () => "GB" },
     );
 
     await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
@@ -649,6 +678,8 @@ describe("a site's ZIP (4.7)", () => {
     const target = ProjectStore.create(join(tempDir(), "new.wforge"), { name: "Rosa's Bakery" });
     await fill.fill({ store: target });
     expect(target.readSite().settings.general.name).toBe("Rosa's Bakery");
+    // In the language it was saved with, on a computer in the UK too: only New Site's follows it.
+    expect(target.readSite().settings.general.language).toBe("en");
     expect(target.listVersions().map((version) => version.name)).toEqual(["Before the change"]);
     // A project of its own, so publishing never takes it for the site it was saved from (A8).
     const source = ProjectStore.open(join(dirname(zip), "source.wforge"));
