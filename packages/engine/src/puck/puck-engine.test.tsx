@@ -4,6 +4,7 @@ import { siteTextFor } from "@webforge/i18n/site-text";
 import {
   copiedNodeId,
   DEFAULT_THEME,
+  type NodeDoc,
   type PageDoc,
   SHARED_COPY_TYPE,
   type SharedSectionId,
@@ -81,6 +82,21 @@ const library: ComponentLibrary = {
       fields: { text: { kind: "text", label: "Text", inline: true } },
       defaults: { text: "Heading" },
       render: ({ values }) => <p className="t-heading">{textValue(values.text)}</p>,
+    },
+    // A price and words that may hold one, for #3068.
+    Dish: {
+      label: "Dish",
+      fields: {
+        price: { kind: "text", label: "Price", inline: true },
+        text: { kind: "text", label: "Text", inline: true },
+      },
+      defaults: { price: "", text: "" },
+      prices: ["price"],
+      render: ({ values }) => (
+        <p className="t-dish">
+          {textValue(values.price)} {textValue(values.text)}
+        </p>
+      ),
     },
     Bound: {
       label: "Bound",
@@ -772,6 +788,32 @@ describe("createPuckEngine", () => {
     expect(headings()).toEqual(before);
   });
 
+  it("doesn't outline an element whose examples are its prices alone (#3068)", async () => {
+    const dish = (id: string, text: string, examples: Record<string, true>) => ({
+      type: "Dish",
+      props: { id, price: "£4.50", text, examples },
+    });
+    await act(async () =>
+      engine.applyChange({
+        page: {
+          ...page,
+          content: [
+            dish("tea", "Loose leaf", { price: true }),
+            dish("roll", "£1 each", { price: true, text: true }),
+            dish("egg", "Voted best in Kendal. Add an egg for £1", { price: true, text: true }),
+            dish("cake", "Baked by Nell at 9am", { price: true, text: true }),
+          ],
+        },
+      }),
+    );
+    await settle();
+
+    const marked = [...element.querySelectorAll(".t-dish")].map((each) =>
+      each.hasAttribute("data-webforge-example"),
+    );
+    expect(marked).toEqual([false, false, true, true]);
+  });
+
   it("shows a bound element's Site Settings value, or the hint, as they change (1.17)", async () => {
     const bound = (bindings?: Record<string, string>): PageDoc => ({
       ...page,
@@ -1428,6 +1470,38 @@ describe("createPuckEngine with a shared Header and Footer (F-ED-7)", () => {
 
     expect(edits[0]?.shared).toBeUndefined();
     expect(edits[0]?.page.content.map((node) => node.props.text)).toEqual(["Changed", "Second"]);
+  });
+
+  it("lets go of a mark the app cleared as its text was typed over, and never gives it back (#3062)", async () => {
+    const [first, second] = page.content;
+    if (first === undefined || second === undefined) throw new Error("unexpected page");
+    const marked: NodeDoc = { ...first, props: { ...first.props, examples: { text: true } } };
+    await act(async () => engine.applyChange({ page: { ...page, content: [marked, second] } }));
+    await settle();
+    const outlined = () =>
+      [...element.querySelectorAll(".t-heading")].map((heading) =>
+        heading.hasAttribute("data-webforge-example"),
+      );
+    expect(outlined()).toEqual([false, true, false, false]);
+    // As the app takes an edit over: the edited text's mark goes with it.
+    const edits: EngineEdit[] = [];
+    engine.onUserEdit((edit) => {
+      edits.push(edit);
+      const content = edit.page.content.map((node) => {
+        const { examples: _cleared, ...props } = node.props;
+        return node.props.id === edit.nodeId ? { ...node, props } : node;
+      });
+      engine.applyChange({ page: { ...edit.page, content } });
+    });
+
+    await typeInto(1, "Mine");
+
+    expect(edits[0]).toMatchObject({ nodeId: "a", field: "text" });
+    expect(headings()).toEqual(["Shop", "Mine", "Second", "Thanks"]);
+    expect(outlined()).toEqual([false, false, false, false]);
+    // The next edit's page, which the app may record whole, hasn't got it either.
+    await typeInto(2, "Next");
+    expect(edits[1]?.page.content[0]?.props.examples).toBeUndefined();
   });
 
   it("doesn't let the Footer itself be deleted, and keeps showing it", async () => {

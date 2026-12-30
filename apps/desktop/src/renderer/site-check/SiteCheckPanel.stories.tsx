@@ -10,8 +10,13 @@ import {
   type SearchGuide,
   SITE_CHECK_RULES,
 } from "@webforge/site-check";
-import { siteLibrary, withStoredComponents } from "@webforge/site-components";
-import { catalogueWith } from "@webforge/site-components/catalogue-data";
+import {
+  type ComponentLibrary,
+  siteLibrary,
+  withStoredComponents,
+} from "@webforge/site-components";
+import { CATALOGUE, type Catalogue, catalogueWith } from "@webforge/site-components/catalogue-data";
+import type { ComponentProps } from "react";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { describeDetail, describePlace } from "./describe.js";
 import { SiteCheckPanel } from "./SiteCheckPanel.js";
@@ -98,7 +103,10 @@ const PLACES: Readonly<Record<string, { place: string; detail?: string }>> = {
     place: "Testimonial “Owen” on “Home”",
     detail: "Marked as an example until you check it",
   },
-  phone: { place: "Button on “Home”" },
+  phone: {
+    place: "Button on “Home”",
+    detail: "+44 1632 960 123 looks like an example",
+  },
 };
 
 /** Links to sections the website doesn't have, as the panel words them. */
@@ -263,14 +271,16 @@ function siteWithItems(): SiteDoc {
   return site;
 }
 
-/** The rows of {@link Items} as Site Check finds and words them, for it at each width. */
-function itemsArgs(): NonNullable<Story["args"]> {
-  const site = siteWithItems();
-  const library = withStoredComponents(siteLibrary, [TEAM]);
+/** The examples to check in `site` as Site Check finds and words them. */
+function foundIn(
+  site: SiteDoc,
+  library: ComponentLibrary,
+  catalogue: Catalogue,
+): NonNullable<Story["args"]> {
   return {
     ignored: 0,
     report: checkSite(
-      { site, catalogue: catalogueWith([TEAM]) },
+      { site, catalogue },
       "publish",
       undefined,
       SITE_CHECK_RULES.filter(({ id }) => id === "sampleDetails"),
@@ -285,7 +295,18 @@ function itemsArgs(): NonNullable<Story["args"]> {
     confirmFor: () => noop,
   };
 }
-const ITEMS = itemsArgs();
+const ITEMS = foundIn(
+  siteWithItems(),
+  withStoredComponents(siteLibrary, [TEAM]),
+  catalogueWith([TEAM]),
+);
+
+/** The panel in its narrowest place, a side column. */
+const InSideColumn = (args: ComponentProps<typeof SiteCheckPanel>) => (
+  <div className="h-[32rem] w-56 border border-border-strong bg-panel">
+    <SiteCheckPanel {...args} />
+  </div>
+);
 
 /**
  * Examples in lists (#2942): an item's row names each detail in it, or as many as fit and how many
@@ -296,12 +317,38 @@ export const Items: Story = { args: ITEMS };
 /** The same in the panel's narrowest place, a side column. */
 export const ItemsNarrow: Story = {
   args: ITEMS,
-  render: (args) => (
-    <div className="h-[32rem] w-56 border border-border-strong bg-panel">
-      <SiteCheckPanel {...args} />
-    </div>
-  ),
+  render: InSideColumn,
 };
+
+/** Prices as Café's menu has them, each marked: the most a template has in one section. */
+const MENU_PRICES = [
+  ...["£3.20", "£2.60", "£3.10", "£3.40", "£2.20", "£3.00", "£4.20", "£4.50", "£1", "£6.50"],
+  ...["£7.50", "£8.50", "£9.50", "£3.80"],
+];
+
+/** A site whose menu's prices are all made up, and one of its Pricing section's two (#3068). */
+function siteWithPrices(): SiteDoc {
+  const priced = (type: string, id: string, price: string, isMarked = true) =>
+    testNode(type, id, { name: id, price, ...(isMarked ? { examples: { price: true } } : {}) });
+  return testSite([
+    testNode("Menu", "menu", {
+      title: "Our menu",
+      items: MENU_PRICES.map((price, index) => priced("MenuItem", `dish-${index}`, price)),
+    }),
+    testNode("Pricing", "parties", {
+      title: "Parties",
+      items: [priced("PricingPlan", "tea", "£18", false), priced("PricingPlan", "lunch", "£24")],
+    }),
+  ]);
+}
+
+const PRICES = foundIn(siteWithPrices(), siteLibrary, CATALOGUE);
+
+/** A section's made-up prices are one row, however many a menu has (#3068). */
+export const Prices: Story = { args: PRICES };
+
+/** The same in the panel's narrowest place, a side column. */
+export const PricesNarrow: Story = { args: PRICES, render: InSideColumn };
 
 /** The words {@link LINKS} has for a finding's place. */
 const describeLink = ({ key }: Finding) => LINKS[key] ?? { place: key };

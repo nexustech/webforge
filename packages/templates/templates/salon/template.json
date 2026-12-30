@@ -405,7 +405,7 @@
                       "props": {
                         "id": "footer-contact-details",
                         "title": "Visit us",
-                        "text": "<p>Book online, or call us.</p>",
+                        "text": "<p>Call us, or send a message.</p>",
                         "showHours": true,
                         "showContact": true
                       }
@@ -442,7 +442,7 @@
                 "colors": "page",
                 "alignment": "left",
                 "title": "Hair and beauty, with time to talk",
-                "text": "A friendly salon on Harrogate high street, for cuts, colour, nails, brows and lashes.",
+                "text": "A friendly salon for cuts, colour, nails, brows and lashes.",
                 "buttonLabel": "See treatments",
                 "buttonLink": {
                   "kind": "page",
@@ -489,7 +489,7 @@
                       "id": "feature-2",
                       "icon": "calendar-check",
                       "title": "Easy to book",
-                      "text": "<p>Ring us, send a message, or ask at the desk. Late appointments on Thursdays.</p>"
+                      "text": "<p>Ring us, send a message, or ask at the desk.</p>"
                     }
                   }
                 ],
@@ -502,7 +502,7 @@
                 "id": "gallery",
                 "variant": "grid",
                 "colors": "page",
-                "title": "Recent work",
+                "title": "A little of what we do",
                 "images": [
                   {
                     "type": "GalleryImage",
@@ -559,9 +559,14 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "Ella listened to exactly what I wanted, and it's the best my hair has looked in years.",
+                      "quote": "They listened to exactly what I wanted, and it's the best my hair has looked in years.",
                       "name": "Rachel",
-                      "role": "Cut and colour"
+                      "role": "Cut and colour",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
@@ -570,16 +575,26 @@
                       "id": "testimonial-1",
                       "quote": "Relaxed, welcoming and never rushed. My nails lasted three weeks.",
                       "name": "Holly",
-                      "role": "Gel nails"
+                      "role": "Gel nails",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "The Thursday evening slots are a lifesaver when you work full time.",
+                      "quote": "I came in for my brows and had my lashes done too. So glad I did.",
                       "name": "Sophie",
-                      "role": "Brows and lashes"
+                      "role": "Brows and lashes",
+                      "examples": {
+                        "quote": true,
+                        "name": true,
+                        "role": true
+                      }
                     }
                   }
                 ]
@@ -591,7 +606,7 @@
                 "id": "call-to-action",
                 "variant": "banner",
                 "colors": "page",
-                "title": "New to Willow?",
+                "title": "New here?",
                 "text": "Tell us what you'd like and we'll find a time that suits you.",
                 "buttonLabel": "Book an appointment",
                 "buttonLink": {
@@ -625,21 +640,153 @@
           },
           "content": [
             {
-              "type": "TextSection",
+              "type": "Pricing",
               "props": {
                 "id": "hair",
+                "variant": "list",
                 "colors": "page",
                 "title": "Hair",
-                "text": "<p><strong>Cut and finish</strong> · from £38<br>Includes a consultation, wash and blow-dry.</p><p><strong>Restyle</strong> · from £48<br>For a big change, with extra time to plan it.</p><p><strong>Blow-dry</strong> · from £25<br>Smooth, curled or textured.</p><p><strong>Children's cut</strong> · from £18<br>Up to the age of 12.</p>"
+                "items": [
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "hair-0",
+                      "name": "Cut and finish",
+                      "price": "from £38",
+                      "period": "",
+                      "details": "<p>Includes a consultation, wash and blow-dry.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "hair-1",
+                      "name": "Restyle",
+                      "price": "from £48",
+                      "period": "",
+                      "details": "<p>For a big change, with extra time to plan it.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "hair-2",
+                      "name": "Blow-dry",
+                      "price": "from £25",
+                      "period": "",
+                      "details": "<p>Smooth, curled or textured.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "hair-3",
+                      "name": "Children's cut",
+                      "price": "from £18",
+                      "period": "",
+                      "details": "<p>Up to the age of 12.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  }
+                ]
               }
             },
             {
-              "type": "TextSection",
+              "type": "Pricing",
               "props": {
                 "id": "colour",
+                "variant": "list",
                 "colors": "inverse",
                 "title": "Colour",
-                "text": "<p><strong>Root tint</strong> · from £55<br>Covers up to an inch of regrowth.</p><p><strong>Half head of highlights</strong> · from £70<br>Foils through the top and sides.</p><p><strong>Balayage</strong> · from £95<br>Hand-painted, soft colour that grows out gently.</p><p><strong>Gloss</strong> · from £30<br>Adds shine and tones brassiness between colours.</p>"
+                "items": [
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "colour-0",
+                      "name": "Root tint",
+                      "price": "from £55",
+                      "period": "",
+                      "details": "<p>Covers up to an inch of regrowth.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "colour-1",
+                      "name": "Half head of highlights",
+                      "price": "from £70",
+                      "period": "",
+                      "details": "<p>Foils through the top and sides.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "colour-2",
+                      "name": "Balayage",
+                      "price": "from £95",
+                      "period": "",
+                      "details": "<p>Hand-painted, soft colour that grows out gently.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  },
+                  {
+                    "type": "PricingPlan",
+                    "props": {
+                      "id": "colour-3",
+                      "name": "Gloss",
+                      "price": "from £30",
+                      "period": "",
+                      "details": "<p>Adds shine and tones brassiness between colours.</p>",
+                      "buttonLabel": "",
+                      "featured": false,
+                      "badge": "",
+                      "examples": {
+                        "price": true
+                      }
+                    }
+                  }
+                ]
               }
             },
             {
@@ -653,7 +800,8 @@
                     "props": {
                       "id": "beauty-title",
                       "text": "Nails, brows and lashes",
-                      "size": "medium"
+                      "size": "medium",
+                      "lookAlign": "centre"
                     }
                   },
                   {
@@ -673,7 +821,10 @@
                             "cell1": "Gel manicure",
                             "cell2": "Shaping, cuticle care and gel colour",
                             "cell3": "2 to 3 weeks",
-                            "cell4": "£30"
+                            "cell4": "£30",
+                            "examples": {
+                              "cell4": true
+                            }
                           }
                         },
                         {
@@ -683,7 +834,10 @@
                             "cell1": "Brow shape and tint",
                             "cell2": "Waxed and tinted to suit your face",
                             "cell3": "4 to 6 weeks",
-                            "cell4": "£20"
+                            "cell4": "£20",
+                            "examples": {
+                              "cell4": true
+                            }
                           }
                         },
                         {
@@ -693,7 +847,10 @@
                             "cell1": "Lash lift and tint",
                             "cell2": "Curls and darkens your own lashes",
                             "cell3": "6 to 8 weeks",
-                            "cell4": "£45"
+                            "cell4": "£45",
+                            "examples": {
+                              "cell4": true
+                            }
                           }
                         }
                       ]
@@ -724,15 +881,15 @@
                     "props": {
                       "id": "faq-1",
                       "question": "How much notice do you need to cancel?",
-                      "answer": "<p>Please give us 24 hours, so someone else can have the appointment.</p>"
+                      "answer": "<p>As much as you can, please, so someone else can have the appointment.</p>"
                     }
                   },
                   {
                     "type": "FaqItem",
                     "props": {
                       "id": "faq-2",
-                      "question": "Do you do bridal hair?",
-                      "answer": "<p>We do. Get in touch with the date and we'll plan a trial with you.</p>"
+                      "question": "Can you do my hair for a wedding?",
+                      "answer": "<p>Ask us about your date, and we'll talk it through.</p>"
                     }
                   }
                 ]
@@ -763,7 +920,7 @@
                 "variant": "imageLeft",
                 "colors": "page",
                 "title": "Our salon",
-                "text": "<p>Ella opened Willow in 2018 after twelve years of working in city salons. She wanted somewhere calmer, where every appointment comes with a cup of tea and nobody is rushed.</p><p>We use cruelty-free products, recycle our foils and colour tubes, and keep learning: every one of us trains for at least a week a year.</p>",
+                "text": "<p>Willow Hair & Beauty is a calm place to have your hair, nails, brows and lashes done. We start with a chat about what you'd like, and nobody is rushed.</p><p>Not sure what to ask for? Bring a photo, or come in and talk it over.</p>",
                 "image": {
                   "mediaId": "salon-salon"
                 }
@@ -776,7 +933,7 @@
                 "variant": "cards",
                 "colors": "page",
                 "title": "Meet the team",
-                "text": "<p>Three of us, and a very good kettle.</p>",
+                "text": "<p>The people you'll see when you come in.</p>",
                 "items": [
                   {
                     "type": "TeamMember",
@@ -787,6 +944,11 @@
                       "text": "<p>Cuts, restyles and bridal hair.</p>",
                       "photo": {
                         "mediaId": "salon-ella"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   },
@@ -799,6 +961,11 @@
                       "text": "<p>Balayage, highlights and colour corrections.</p>",
                       "photo": {
                         "mediaId": "salon-maya"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   },
@@ -811,6 +978,11 @@
                       "text": "<p>Nails, brows and lashes.</p>",
                       "photo": {
                         "mediaId": "salon-jess"
+                      },
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
                       }
                     }
                   }
@@ -853,7 +1025,7 @@
                 "id": "contact-form",
                 "colors": "inverse",
                 "title": "Ask for an appointment",
-                "text": "<p>Tell us the treatment and a few times that suit you. We'll reply within a working day.</p>",
+                "text": "<p>Tell us the treatment and a few times that suit you.</p>",
                 "askPhone": true,
                 "buttonLabel": "Send"
               }

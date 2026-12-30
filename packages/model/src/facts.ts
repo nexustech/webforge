@@ -6,8 +6,16 @@
  * "09:00", "+44 1632 960123" and "01632 960123"), to compare with.
  */
 
+import {
+  currencyAmountKeys,
+  givenAmountKeys,
+  hasCurrencyBeside,
+  priceAmountKeys,
+  writtenPriceKeys,
+} from "./amounts.js";
 import type { NodeDoc } from "./documents.js";
 import { isExample, itemExampleKey } from "./examples.js";
+import { type ItemFieldsShape, itemFieldsOfKind, listItemValues, TEXTS } from "./list-items.js";
 import { plainText } from "./plain-text.js";
 import type { SiteSettings } from "./settings.js";
 import type { SiteDoc } from "./site-doc.js";
@@ -41,6 +49,9 @@ const POSTCODE = /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/g;
 
 /** The fewest digits a phone number has: fewer is a year, a count or a date. */
 const PHONE_DIGITS_MIN = 9;
+
+/** Whether `digits`, found by {@link PHONE}, has enough of them. */
+const isPhone = (digits: string) => digits.replace(/\D/g, "").length >= PHONE_DIGITS_MIN;
 
 /** A phone number's key: its digits, a UK one written from abroad as written at home. */
 function phoneKey(number: string): string {
@@ -92,9 +103,14 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
   }
   rest = rest.replace(PRICE, " ");
   for (const [phone] of rest.matchAll(PHONE)) {
-    if (phone.replace(/\D/g, "").length >= PHONE_DIGITS_MIN) add("phone", phone, phoneKey(phone));
+    if (isPhone(phone)) add("phone", phone, phoneKey(phone));
   }
-  for (const time of rest.matchAll(TIME)) add("time", time[0], timeKey(time));
+  for (const time of rest.matchAll(TIME)) {
+    // "CHF 45 pm" is a price a month.
+    if (!hasCurrencyBeside(rest, time.index, time.index + time[0].length)) {
+      add("time", time[0], timeKey(time));
+    }
+  }
   for (const [day] of rest.matchAll(DAY)) add("day", day, dayKey(day));
   for (const [postcode] of rest.matchAll(POSTCODE)) {
     add("postcode", postcode, postcode.replace(/\s/g, ""));
@@ -102,13 +118,112 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
   return found;
 }
 
-/** The keys of every detail in `texts`: what the person gave, to compare a generated text with. */
-export const factKeysIn = (texts: Iterable<string>): ReadonlySet<string> =>
-  new Set([...texts].flatMap((text) => factDetailsIn(text).map(({ key }) => key)));
+/** The keys of every detail in `texts` but the prices, which are compared as amounts. */
+const detailsIn = (texts: readonly string[]): readonly string[] =>
+  texts.flatMap((text) =>
+    factDetailsIn(text).flatMap(({ kind, key }) => (kind === "price" ? [] : [key])),
+  );
 
-/** The details in `text` that appear nowhere in `known` (from {@link factKeysIn}): made up. */
-export const unknownFactsIn = (text: string, known: ReadonlySet<string>): readonly FactDetail[] =>
-  factDetailsIn(text).filter(({ key }) => !known.has(key));
+/**
+ * The keys of every detail in `texts`, to compare a generated text's with ({@link detailKeysOf}).
+ * An amount counts only with a currency beside it: a bare number here may be an address's or a
+ * name's.
+ */
+export const factKeysIn = (texts: Iterable<string>): ReadonlySet<string> => {
+  const all = [...texts];
+  return new Set([
+    ...detailsIn(all),
+    ...all.flatMap((text) => currencyAmountKeys(withoutNumbersOfOtherKinds(text))),
+  ]);
+};
+
+/**
+ * {@link factKeysIn} of `texts`, someone's own words: every number in them that isn't clearly
+ * something else is an amount they gave as well (#3069), so "Flat white 4.50" gives a price of it.
+ */
+export const givenKeysIn = (texts: Iterable<string>): ReadonlySet<string> => {
+  const said = [...texts];
+  return new Set([
+    ...factKeysIn(said),
+    ...said.flatMap((text) => givenAmountKeys(withoutNumbersOfOtherKinds(text))),
+  ]);
+};
+
+/** What may stand between two digits of one phone number: never a sentence's end, or " - ". */
+const IN_PHONE = String.raw`(?:[\s().-]|\)\s|\s\()?`;
+/**
+ * A phone number written as one: from abroad, with its leading 0, unbroken, or as in the US.
+ * {@link PHONE} takes any run of figures, which can be a list of prices, "45 - 60 - 85 - 120", or
+ * start with one, "£850. 0113 496 0071" (PR 3107's review).
+ */
+const WRITTEN_PHONE = new RegExp(
+  String.raw`(?<![\d.,'’])(?:(?:\+|00)[1-9](?:${IN_PHONE}\d){7,13}|\(?0[1-9](?:${IN_PHONE}\d){7,9}|\d{9,}|\(?\d{3}\)?[\s.-]\d{3}[.-]\d{4})(?!\d)`,
+  "g",
+);
+
+/**
+ * Whether the detail `text`, found as a time, says it's one: by a colon, or by "am" or "pm" after an
+ * hour there is, so not "45 pm", a price a month.
+ */
+const saysTime = (text: string) =>
+  text.includes(":") || (/[ap]\.?m/i.test(text) && Number.parseInt(text, 10) <= 12);
+
+/**
+ * `text` with what holds figures and is no amount taken out: email and web addresses, phone numbers,
+ * postcodes, and times that say they are. "4.50" stays, though it may be a time too, and so does
+ * whatever has a currency beside it: "£9 pm" is a price a month.
+ */
+function withoutNumbersOfOtherKinds(text: string): string {
+  let rest = text.replace(EMAIL, " · ").replace(WEB, " · ").replace(POSTCODE, " · ");
+  for (const [kind, isOne] of [
+    [TIME, saysTime],
+    [WRITTEN_PHONE, () => true],
+  ] as const) {
+    const from = rest;
+    rest = Array.from(from.matchAll(kind)).reduceRight(
+      (left, { 0: found, index }) =>
+        isOne(found) && !hasCurrencyBeside(from, index, index + found.length)
+          ? `${left.slice(0, index)} · ${left.slice(index + found.length)}`
+          : left,
+      from,
+    );
+  }
+  return rest;
+}
+
+/**
+ * The keys to look for in what the person gave (from {@link siteFactKeys} and the others here), of
+ * every detail in `text`, plain text: one that isn't there was made up. Prices are compared as
+ * amounts, whatever is written round them (#3069), so "£850" is given by "850". In a price field
+ * (`price`) any number is one, and "4.50" is never a time; in any other text those written as a
+ * price is, and "4.50" is compared as the time it may be. What a site's text gives is what would be
+ * looked for in it, or a made-up price would vouch for the next.
+ */
+export function detailKeysOf(text: string, price: boolean): readonly string[] {
+  const details = factDetailsIn(text).filter(({ kind }) => kind !== "price");
+  const amounts = withoutNumbersOfOtherKinds(text);
+  /** Whether the detail is a number that's compared as an amount here: "4.50". */
+  const maybeTime = ({ kind, text: written }: FactDetail) => kind === "time" && !saysTime(written);
+  if (!price) {
+    const asTimes = new Set(
+      details.filter(maybeTime).flatMap((each) => priceAmountKeys(each.text)),
+    );
+    return [
+      ...details.map(({ key }) => key),
+      ...currencyAmountKeys(amounts),
+      ...writtenPriceKeys(amounts).filter((key) => !asTimes.has(key)),
+    ];
+  }
+  return [
+    ...details.flatMap((each) =>
+      maybeTime(each) ||
+      (each.kind === "phone" && withoutNumbersOfOtherKinds(each.text) === each.text)
+        ? []
+        : [each.key],
+    ),
+    ...priceAmountKeys(amounts),
+  ];
+}
 
 /** Every string in `value`, at any depth. */
 function stringsIn(value: unknown): string[] {
@@ -123,6 +238,8 @@ function stringsIn(value: unknown): string[] {
  * profiles as written, and its opening hours' days and times as they're stored (`tue`, `07:00`).
  * Not the style brief's (AS-1): it's how the site should look, not a fact about the business, so a
  * phone number or price written there doesn't stop an invented one being marked as an example.
+ * Its amounts are for the words of a new site, whose settings the person has just given:
+ * {@link siteFactKeys} leaves them out.
  */
 export function settingsFactKeys(settings: SiteSettings): ReadonlySet<string> {
   const { styleBrief: _, ...general } = settings.general;
@@ -168,18 +285,66 @@ function givenTextsOf(node: NodeDoc): string[] {
   return texts;
 }
 
+/** What a component says of its fields, as {@link siteFactKeys} reads it: a catalogue's entry. */
+type FieldsShape = {
+  readonly fields: Readonly<Record<string, ItemFieldsShape>>;
+  readonly prices?: readonly string[] | undefined;
+};
+
+/**
+ * The keys of the amounts `node`'s own words give (#3069), but those marked as holding an example:
+ * any number in its price fields, and in its other texts those written as a price is. Only from a
+ * text that could have been marked: not another setting, such as a grid's `columns: "4"` or a
+ * picture's alt text, or an app could write a price there and have it count as given.
+ */
+function givenAmountsOf({ props }: NodeDoc, component: FieldsShape): readonly string[] {
+  const written = (value: string) => writtenPriceKeys(withoutNumbersOfOtherKinds(plainText(value)));
+  return Object.entries(component.fields).flatMap(([name, field]) => {
+    const value = Object.hasOwn(props, name) ? props[name] : undefined;
+    if (typeof value === "string") {
+      if (!TEXTS.has(field.kind) || isExample(props, name)) return [];
+      return component.prices?.includes(name) === true
+        ? priceAmountKeys(withoutNumbersOfOtherKinds(plainText(value)))
+        : written(value);
+    }
+    return [...listItemValues(value, itemFieldsOfKind(field, TEXTS))].flatMap((each) =>
+      typeof each.value !== "string" ||
+      (each.id !== undefined && isExample(props, itemExampleKey(name, each.id, each.field)))
+        ? []
+        : written(each.value),
+    );
+  });
+}
+
+/** Whether `key` is of a detail other than an amount. */
+const isNoAmount = (key: string) => !key.startsWith("amount:");
+
 /**
  * The keys of every detail the site as it is gives: its Site Settings', its pages' titles and
  * descriptions, and those written in its elements, on its pages, in its Header, Footer, shared
  * sections and Blogs' designs, but never a text marked as holding an example. What a generated
- * change to it may repeat without having made it up (#1228).
+ * change to it may repeat without having made it up (#1228). `components` are the site's, by type,
+ * for the amounts in their texts, which a price may repeat (#3069): a number counts there only where
+ * it's a price or is written as one, unlike in what the person says ({@link givenKeysIn}). None
+ * counts in Site Settings or a page's title or description: an app can write those, and they hold
+ * no mark, so a price it made up there would vouch for the next.
  */
-export function siteFactKeys(site: SiteDoc): ReadonlySet<string> {
-  const keys = new Set(settingsFactKeys(site.settings));
-  const texts = Object.values(site.pages).flatMap(({ doc: _doc, ...page }) => stringsIn(page));
+export function siteFactKeys(
+  site: SiteDoc,
+  components: Readonly<Record<string, FieldsShape | undefined>>,
+): ReadonlySet<string> {
+  const keys = new Set<string>();
+  const add = (found: Iterable<string>) => {
+    for (const key of found) keys.add(key);
+  };
+  add([...settingsFactKeys(site.settings)].filter(isNoAmount));
+  for (const { doc: _doc, ...page } of Object.values(site.pages)) {
+    add(detailsIn(stringsIn(page).map(plainText)));
+  }
   eachElement(site, (node) => {
-    texts.push(...givenTextsOf(node));
+    add(detailsIn(givenTextsOf(node).map(plainText)));
+    const component = Object.hasOwn(components, node.type) ? components[node.type] : undefined;
+    if (component !== undefined) add(givenAmountsOf(node, component));
   });
-  for (const key of factKeysIn(texts.map(plainText))) keys.add(key);
   return keys;
 }

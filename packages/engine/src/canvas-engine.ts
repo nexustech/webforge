@@ -322,7 +322,8 @@ export interface CanvasEngine {
    *
    * Called while an {@link onUserEdit} listener runs, it is that edit's echo: the canvas shows it
    * already, so it shows nothing new, whatever the change holds. That makes the echo contract
-   * (A24): the change must be the edit's result unchanged. A development or test build throws when
+   * (A24): the change must be the edit's result unchanged, but for the edited text's mark as an
+   * example, which goes (#1228). A development or test build throws when
    * it isn't. Any other change, at any other time, is shown as it is.
    */
   applyChange(change: DocChange): void;

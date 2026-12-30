@@ -66,6 +66,7 @@ const buyButton = defineComponent({
   icon: "shopping-cart",
   // Its payment link, which Site Check checks (#1995).
   sells: { linkField: "link" },
+  prices: ["price"],
   category: t("category.shop"),
   fields: {
     label: { kind: "text", label: t("field.buyLabel") },

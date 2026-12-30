@@ -406,6 +406,7 @@ const pricingPlan = defineComponent({
     { draws: "flipped", when: { featured: true }, whenParent: { highlightStyle: "reversed" } },
     { draws: { box: "base-200" }, when: { featured: true } },
   ],
+  prices: ["price"],
   fields: {
     image: pictureField(t("field.image")),
     icon: {

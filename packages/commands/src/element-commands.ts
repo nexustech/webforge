@@ -31,10 +31,34 @@ import {
   withNewIds,
 } from "./command-checks.js";
 import { defineCommand } from "./define.js";
-import { EXAMPLES_FIELD, examplesInput, knownFacts, markWritten } from "./examples.js";
+import {
+  type Before,
+  EXAMPLES_FIELD,
+  examplesInput,
+  givenBy,
+  lateFlags,
+  markWritten,
+  type Written,
+} from "./examples.js";
 import { fieldInLabel } from "./field-label.js";
-import { holds, locate, locationSchema, nodesAt, targetAt } from "./locations.js";
-import { type ClearedAlt, failed, invalid, notFound, refused } from "./plan.js";
+import {
+  holds,
+  type Location,
+  locate,
+  locationSchema,
+  nodesAt,
+  type Placed,
+  targetAt,
+} from "./locations.js";
+import {
+  type ClearedAlt,
+  failed,
+  invalid,
+  notFound,
+  type Plan,
+  type PlanContext,
+  refused,
+} from "./plan.js";
 import {
   builtNode,
   confirmationOf,
@@ -68,6 +92,22 @@ function clearedIn(
   );
 }
 
+/** `placed`'s values before the command planned with `context` writes to it, and its plan (#3081). */
+function beforeOf(placed: Placed, location: Location, { before }: PlanContext): Before {
+  const nodes = before === undefined ? undefined : nodesAt(before, location);
+  const { props } = placed.node;
+  return {
+    step: props,
+    request: nodes === undefined ? undefined : locate(nodes, props.id)?.node.props,
+  };
+}
+
+/** What to say of the flags in `written`, to the element `nodeId`, that came too late (#3081). */
+const lateFlagsOf = (nodeId: string, written: Written): Pick<Plan, "lateFlags"> => {
+  const late = lateFlags(written).map((field) => ({ nodeId, field }));
+  return late.length === 0 ? {} : { lateFlags: late };
+};
+
 /** The commands that add, change, move and remove sections and elements (F-AI-1). */
 export const ELEMENT_COMMANDS = {
   /** Adds a section to a page, or an element to a slot, with `values` over its defaults. */
@@ -83,7 +123,8 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.added += 1;
     },
-    plan(site, input, { catalogue }) {
+    plan(site, input, context) {
+      const { catalogue } = context;
       const nodes = nodesAt(site, input.location);
       if (nodes === undefined) return notFound("That page or shared section isn't there.");
       const parent = input.parentId === null ? null : locate(nodes, input.parentId)?.node;
@@ -99,7 +140,7 @@ export const ELEMENT_COMMANDS = {
       // Its values, and the items of each slot they name in place of its samples (#1249).
       const built = builtNode(
         site,
-        catalogue,
+        context,
         input.location,
         input.type,
         component,
@@ -142,7 +183,8 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.changed += 1;
     },
-    plan(site, input, { catalogue }) {
+    plan(site, input, context) {
+      const { catalogue } = context;
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       const component = componentOfNode(catalogue, placed.node, site.sharedSections);
@@ -156,8 +198,12 @@ export const ELEMENT_COMMANDS = {
       const [only] = fields;
       const onlyName = names.find((name) => component.fields[name] === only) ?? "";
       const { location, nodeId: id } = input;
-      // The facts the site gives as it is, to tell what the text made up (#1228).
-      const known = knownFacts(site);
+      const written: Written = {
+        component,
+        values,
+        flagged: input.examples,
+        before: beforeOf(placed, location, context),
+      };
       // A new picture's placement loses the alt text that described the old one (#1371).
       const cleared = names.flatMap((name) =>
         clearedIn(site, component, name, placed.node.props[name], values[name]),
@@ -166,6 +212,7 @@ export const ELEMENT_COMMANDS = {
         ...(cleared.length === 0
           ? {}
           : { clearedAlt: cleared.map((each) => ({ nodeId: id, ...each })) }),
+        ...lateFlagsOf(id, written),
         action:
           fields.length === 1 && only !== undefined
             ? t("history.editedField", {
@@ -188,7 +235,8 @@ export const ELEMENT_COMMANDS = {
           const node = top === undefined ? undefined : locate(top, id)?.node;
           if (node === undefined) return;
           Object.assign(node.props, structuredClone(values));
-          markWritten(node, component, values, input.examples, known, placed.node.props);
+          // Judged by the facts the site gives as it is, to tell what the text made up (#1228).
+          markWritten(node, written, givenBy(site, context));
         },
       };
     },
@@ -196,7 +244,7 @@ export const ELEMENT_COMMANDS = {
   /** Replaces an element's text, or rich text's HTML. */
   editText: defineCommand({
     description:
-      "Replaces an element's text, or a rich-text field's HTML (cleaned). Rich text links to one of the site's pages as <a href=\"webforge:page/<pageId>\">, as fields describes. One undo step. Set example to true if the new text holds an example for a fact you weren't given.",
+      "Replaces an element's text, or a rich-text field's HTML (cleaned). Rich text links to one of the site's pages as <a href=\"webforge:page/<pageId>\">, as fields describes. One undo step. Set example to true if the new text holds an example for a fact you weren't given; a text sent back as it was keeps the mark it has, or stays without one.",
     input: z.strictObject({
       location: locationSchema,
       nodeId,
@@ -207,7 +255,8 @@ export const ELEMENT_COMMANDS = {
     summarize(summary) {
       summary.elements.changed += 1;
     },
-    plan(site, input, { catalogue }) {
+    plan(site, input, context) {
+      const { catalogue } = context;
       const placed = find(site, input.location, input.nodeId);
       if (failed(placed)) return placed;
       const component = componentOfNode(catalogue, placed.node, site.sharedSections);
@@ -221,9 +270,14 @@ export const ELEMENT_COMMANDS = {
       if (failed(stored)) return stored;
       const text = stored.values[input.field];
       const { location, nodeId: id } = input;
-      // The facts the site gives as it is, to tell what the text made up (#1228).
-      const known = knownFacts(site);
+      const written: Written = {
+        component,
+        values: { [input.field]: text },
+        flagged: input.example === true ? [input.field] : [],
+        before: beforeOf(placed, location, context),
+      };
       return {
+        ...lateFlagsOf(id, written),
         action: t("history.editedText", { item: component.label }),
         structural: false,
         kind: "text",
@@ -236,13 +290,7 @@ export const ELEMENT_COMMANDS = {
           const node = top === undefined ? undefined : locate(top, id)?.node;
           if (node === undefined) return;
           node.props[input.field] = text;
-          markWritten(
-            node,
-            component,
-            { [input.field]: text },
-            input.example === true ? [input.field] : [],
-            known,
-          );
+          markWritten(node, written, givenBy(site, context));
         },
       };
     },

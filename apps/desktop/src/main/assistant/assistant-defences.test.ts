@@ -86,12 +86,12 @@ async function assistant(
       projectOf: (session) => (session === SESSION ? PROJECT : undefined),
       emit: (event) => events.push(event),
       openExternal: async () => undefined,
-      connectTools: (beforeCommand) =>
+      connectTools: (beforeCommand, carried) =>
         assistantClient(async (request) => {
           if (request.kind === "command") await beforeCommand();
           asked.push(request);
           return window(request);
-        }),
+        }, carried),
       saveVersionBefore: async () => ({ status: "saved", versionId: "version-1" }),
       cancelQuestions: () => undefined,
     },
@@ -291,7 +291,7 @@ describe.each(ENGINES)("a reply's content in logs and files %s (ADR 0026 §6)", 
 
   it("finds the marker in no log, console or file, however the reply goes", async () => {
     let entry = 0;
-    const { send, dir } = await assistant(
+    const { send, dir, asked } = await assistant(
       engine,
       (call) =>
         call === 1
@@ -320,8 +320,79 @@ describe.each(ENGINES)("a reply's content in logs and files %s (ADR 0026 §6)", 
         return { status: "done", label: `AI (Assistant): Edited ${MARKER}`, entryId: `h${entry}` };
       },
     );
-    await send(`Please change ${MARKER}`);
-    expect(written.join("\n")).not.toContain(MARKER);
-    expect(readFileSync(join(dir, "assistant.json"), "utf8")).not.toContain(MARKER);
+    await send(`Please change ${MARKER} and ring 0113 496 0071`);
+    // The number goes to the window with each command, to tell what the reply makes up (#3075).
+    const commands = asked.filter((request) => request.kind === "command");
+    expect(commands.length).toBeGreaterThan(0);
+    for (const command of commands) expect(JSON.stringify(command)).toContain("1134960071");
+    const kept = readFileSync(join(dir, "assistant.json"), "utf8");
+    for (const secret of [MARKER, "4960071", "496 0071"]) {
+      expect(written.join("\n")).not.toContain(secret);
+      expect(kept).not.toContain(secret);
+    }
+  });
+});
+
+describe.each(ENGINES)("what the person told the assistant %s (#3075)", (engine) => {
+  const QUESTION = {
+    topic: "wording",
+    question: "How much is it?",
+    answers: ["£850", "£900"],
+  };
+  const edit: [string, unknown] = ["editText", { ...HERO, text: "The full service is £850" }];
+  /** Each command's details, as the window gets them. */
+  const toldIn = (asked: readonly AiRequest[]) =>
+    asked.flatMap((request) =>
+      request.kind === "command" ? [[...(request.told ?? [])].toSorted()] : [],
+    );
+
+  it("goes with each command: messages, then an answer given in between; a new conversation has none", async () => {
+    const { service, send, asked, events } = await assistant(
+      engine,
+      (call) =>
+        call === 1 || call === 5
+          ? { tools: [edit] }
+          : call === 2
+            ? { tools: [["askPerson", QUESTION]] }
+            : call === 3
+              ? { tools: [edit] }
+              : { text: "Done." },
+      windowWith("Fresh bread"),
+    );
+    const sending = send("We open at 9am");
+    await vi.waitFor(() => expect(events.some((each) => each.type === "question")).toBe(true), {
+      timeout: 15_000,
+    });
+    const asks = events.find((each) => each.type === "question");
+    if (asks?.type !== "question") throw new Error("nothing asked");
+    await service.answer(SESSION, asks.replyId, asks.callId, { answer: "£850" });
+    await sending;
+    expect(toldIn(asked)).toEqual([["time:09:00"], ["amount:850.00", "time:09:00"]]);
+
+    await service.newConversation(SESSION);
+    await send("Make it friendlier");
+    expect(toldIn(asked).at(-1)).toEqual([]);
+  });
+
+  it("goes with held changes, and again as they're applied", async () => {
+    const { service, send, asked } = await assistant(
+      engine,
+      (call) => (call === 1 ? { tools: [edit] } : { text: "Done." }),
+      (request) => {
+        const answer = windowWith("Fresh bread")(request);
+        if (request.stage === undefined || !("entryId" in answer)) return answer;
+        // A draft's step isn't the site's: the window names none.
+        const { entryId: _draft, ...held } = answer;
+        return held;
+      },
+    );
+    await service.update({ reviewBeforeApplying: true });
+    const done = (await send("Make it £850")).at(-1);
+    if (done?.type !== "reply-done") throw new Error("not done");
+    expect(await service.applyHeld(SESSION, done.replyId)).toEqual({ status: "applied" });
+    const commands = asked.filter((request) => request.kind === "command");
+    expect(commands.map((request) => request.stage !== undefined)).toEqual([true, false]);
+    const told = ["amount:850.00"];
+    expect(toldIn(asked)).toEqual([told, told]);
   });
 });

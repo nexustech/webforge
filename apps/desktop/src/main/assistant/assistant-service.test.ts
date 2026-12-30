@@ -172,7 +172,7 @@ function setUp(
       opened.push(url);
     },
     now: () => month,
-    connectTools: async (beforeCommand, stage) => {
+    connectTools: async (beforeCommand, { stage }) => {
       connections.open += 1;
       const answers = options.tools ?? {};
       return {

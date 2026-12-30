@@ -1,9 +1,10 @@
 import { t } from "@webforge/i18n";
 import {
+  detailKeysOf,
   escapeHtmlText,
-  factDetailsIn,
   factKeysIn,
   findNode,
+  givenKeysIn,
   isChildList,
   itemExampleKey,
   languageTagSchema,
@@ -30,6 +31,8 @@ export type BusinessText = TextFieldRef & {
   readonly pageId: PageId;
   readonly nodeId: string;
   readonly rich: boolean;
+  /** Whether it's a price by what it's for (#3069): a plan's, a dish's. */
+  readonly price: boolean;
   /** The page, the element and the field, for the model and the review. */
   readonly role: string;
   readonly sample: string;
@@ -89,6 +92,7 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
             field: field.field,
             ...(field.item === undefined ? {} : { item: field.item }),
             rich: field.rich,
+            price: field.item === undefined && component.prices?.includes(field.field) === true,
             pageId,
             nodeId,
             role: [page.title, component.label, fieldLabel].join(" · ").slice(0, ROLE_MAX),
@@ -163,10 +167,15 @@ const markOf = (text: TextFieldRef) =>
  * flagged it, or it has a detail shaped like a fact that nobody gave, neither the person (in what
  * they told the quick start, or Site Settings) nor the draft's request.
  */
-function holdsExample(draft: BusinessDraft, index: number, known: () => ReadonlySet<string>) {
+function holdsExample(
+  draft: BusinessDraft,
+  index: number,
+  price: boolean,
+  known: () => ReadonlySet<string>,
+) {
   if (draft.examples[index] === true) return true;
-  const details = factDetailsIn(plainText(draft.texts[index] ?? ""));
-  return details.some(({ key }) => !known().has(key));
+  const details = detailKeysOf(plainText(draft.texts[index] ?? ""), price);
+  return details.some((key) => !known().has(key));
 }
 
 /** The facts the person gave, to tell a draft's examples by: what they told it, and Site Settings. */
@@ -175,7 +184,8 @@ function givenFacts(site: SiteDoc, told: string): () => ReadonlySet<string> {
   return () => {
     known ??= new Set([
       ...settingsFactKeys(site.settings),
-      ...factKeysIn([told, site.settings.general.name]),
+      ...givenKeysIn([told]),
+      ...factKeysIn([site.settings.general.name]),
     ]);
     return known;
   };
@@ -185,9 +195,15 @@ function givenFacts(site: SiteDoc, told: string): () => ReadonlySet<string> {
  * For each of `draft`'s texts, whether it holds an example, kept as drafted (#1228, WN-3): what
  * the review lists, and what {@link keepBusinessWords} marks.
  */
-export function draftExamples(site: SiteDoc, draft: BusinessDraft): boolean[] {
+export function draftExamples(
+  site: SiteDoc,
+  texts: readonly BusinessText[],
+  draft: BusinessDraft,
+): boolean[] {
   const known = givenFacts(site, draft.told);
-  return draft.texts.map((_, index) => holdsExample(draft, index, known));
+  return draft.texts.map((_, index) =>
+    holdsExample(draft, index, texts[index]?.price === true, known),
+  );
 }
 
 /**
@@ -216,7 +232,8 @@ export function keepBusinessWords(
       setTextField(node, text, value);
       if (node.type === TESTIMONIAL_EXAMPLE.type) markTestimonial(node.props);
       const asDrafted = draft !== undefined && word === draft.texts[index]?.trim();
-      if (asDrafted && holdsExample(draft, index, facts)) markExamples(node.props, [markOf(text)]);
+      if (asDrafted && holdsExample(draft, index, text.price, facts))
+        markExamples(node.props, [markOf(text)]);
     });
   });
 }

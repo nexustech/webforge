@@ -8,6 +8,12 @@ import { createAssistantReplies } from "./assistant-replies.js";
 import { emptyFile } from "./assistant-settings.js";
 import type { ChatEndpoint } from "./chat-client.js";
 import { cuttingServer, json } from "./cut-call.test-helper.js";
+import { createTold } from "./told.js";
+
+vi.mock("./told.js", async (original) => {
+  const actual = await original<typeof import("./told.js")>();
+  return { ...actual, createTold: vi.fn(actual.createTold) };
+});
 
 const PROJECT = "3f1b7c9e-0000-4000-8000-000000000001";
 const SESSION = "session";
@@ -165,6 +171,16 @@ describe("the assistant's replies (6.9b, #2004)", () => {
     // Refused before anything else: no reply is taken, and no model asked.
     expect(endpoint).not.toHaveBeenCalled();
     expect(replies.replyingIn(PROJECT)).toBe(false);
+  });
+});
+
+describe("what the person told the assistant (#3075)", () => {
+  it("is forgotten with its conversation: nothing of it stays in memory", async () => {
+    const forget = vi.fn<(project: string) => void>();
+    vi.mocked(createTold).mockReturnValueOnce({ in: () => [], forget });
+    const { replies } = setUp({});
+    await replies.newConversation(SESSION);
+    expect(forget.mock.calls).toEqual([[PROJECT]]);
   });
 });
 
