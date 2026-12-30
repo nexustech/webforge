@@ -29,6 +29,12 @@ const ALLOWED: Readonly<Record<string, string>> = {
     "the regions' names",
   'packages/pipeline/src/html.ts: ${sharedRegion("Header", page.header)}': "a region's name",
   'packages/pipeline/src/html.ts: ${sharedRegion("Footer", page.footer)}': "a region's name",
+  // What a site's own component is written with, from `@webforge/component`, and the browser's Image.
+  'packages/pipeline/src/component-findings.ts: "Carousel",': "a name of the module's",
+  'packages/pipeline/src/component-findings.ts: "Tab",': "a name of the module's",
+  'packages/pipeline/src/component-findings.ts: "Tabs",': "a name of the module's",
+  'packages/pipeline/src/component-findings.ts: if (isGlobal(callee, "Image")) add("network", node, "new Image");':
+    "the browser's own",
 };
 
 describe("Site Check's rules and the export", () => {

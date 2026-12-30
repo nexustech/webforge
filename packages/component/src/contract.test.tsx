@@ -2,14 +2,16 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { COMPONENT_CONTRACT, type FieldData, type ListItemFieldData } from "@webforge/model";
+import { COMPONENT_NAMES } from "@webforge/pipeline/compile-component";
 import { runComponent } from "@webforge/pipeline/testing";
-import { OWN_DRAWING_MAX, OWN_FILLED_MAX } from "@webforge/site-components";
+import { OWN_DRAWING_CLASSES, OWN_DRAWING_MAX, OWN_FILLED_MAX } from "@webforge/site-components";
 import {
   type DEFINED_COMMON_OPTIONS,
   type DEFINED_FIELD_OPTIONS,
   type DEFINED_ITEM_OPTIONS,
   definedDescriptorSchema,
   drawnValues,
+  REFUSED_FIELD_NAMES,
 } from "@webforge/site-components/catalogue-data";
 import * as react from "react";
 import * as jsxRuntime from "react/jsx-runtime";
@@ -62,6 +64,27 @@ describe("the contract's types and the module's code (#2803)", () => {
     expect(CONTRACT).toContain(`up to ${OWN_FILLED_MAX.toLocaleString("en-GB")}:`);
   });
 
+  it("say how far past itself a component shows, as its box has it (#2166)", () => {
+    const [, past] = /overflow-clip-margin:(\d+)px/.exec(OWN_DRAWING_CLASSES.join(" ")) ?? [];
+    expect(CONTRACT).toContain(`more than ${past} pixels past the`);
+  });
+
+  it("name each field name that's refused, and refuse it (#2166)", () => {
+    // `look…` by its form, and no code can write `__proto__` as a name of its own.
+    const names = [...REFUSED_FIELD_NAMES].filter(
+      (name) => !/^look[A-Z0-9]/.test(name) && name !== "__proto__",
+    );
+    const [, said = ""] =
+      /These are Webforge's own, and are refused: ([\s\S]*?)and any that/.exec(CONTRACT) ?? [];
+    expect([...said.matchAll(/`(\w+)`/g)].map(([, name]) => name).sort()).toEqual(names.sort());
+    const [, typed = ""] = /type RefusedName =([^;]*);/.exec(code) ?? [];
+    expect([...typed.matchAll(/"(\w+)"/g)].map(([, name]) => name).sort()).toEqual(names.sort());
+  });
+
+  it("offer what the check knows of the module (#2166)", () => {
+    expect(Object.keys(component).sort()).toEqual([...COMPONENT_NAMES].sort());
+  });
+
   it("offer the same names, and none of the contract's private ones", () => {
     const declared = [...code.matchAll(/export declare (?:function|const) (\w+)/g)].map(
       ([, name]) => name,
@@ -93,7 +116,7 @@ describe("the contract's types and the module's code (#2803)", () => {
 
   it("change only with the contract's number", () => {
     /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
-    const CONTRACTS: Readonly<Record<number, string>> = { 1: "6ba30150f7eb5c91" };
+    const CONTRACTS: Readonly<Record<number, string>> = { 1: "2f952cfa940be049" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
@@ -159,6 +182,20 @@ describe("the contract's example, which an AI app copies", () => {
     expect(drawn(draw(drawnValues(definedDescriptorSchema.parse(descriptor), {})))).toBe(
       '<section class="p-8"><h2 class="text-3xl font-bold">Our prices</h2><div data-wf-field="blurb"></div><ul><li><img data-wf-field="-" class="h-12 w-12 object-cover"/>Sourdough: £4</li></ul></section>',
     );
+  });
+});
+
+describe("a component the types take", () => {
+  it("has its choices in a list of the code's own, and Webforge takes it (#2167)", () => {
+    const months = ["1", "2"].map((value) => ({ value, label: `Month ${value}` }));
+    const made = defineCustomComponent({
+      label: "Own",
+      place: "element",
+      fields: { month: { kind: "select", label: "Month", options: months } },
+      defaults: { month: "1" },
+      render: ({ month }) => month,
+    });
+    expect(definedDescriptorSchema.safeParse(readOf(made).descriptor).success).toBe(true);
   });
 });
 
@@ -374,6 +411,40 @@ describe("a component the types refuse", () => {
     });
     defineCustomComponent({ ...about, fields: {}, defaults: {}, render: () => null });
     // The compiler is the check: each line above fails the typecheck if it's accepted.
+    expect.assertions(0);
+  });
+
+  it("has a field of its own named as Webforge names one (#2166)", () => {
+    defineCustomComponent({
+      ...about,
+      // @ts-expect-error An element's own note.
+      fields: { note: title },
+      defaults: { note: "" },
+      render: () => null,
+    });
+    defineCustomComponent({
+      ...about,
+      // @ts-expect-error The Appearance group's.
+      fields: { lookSize: title },
+      defaults: { lookSize: "" },
+      render: () => null,
+    });
+    // Only the names, and only the component's own fields.
+    defineCustomComponent({
+      ...about,
+      fields: {
+        looks: title,
+        rows: {
+          kind: "list",
+          label: "R",
+          itemLabel: "I",
+          fields: { note: title },
+          defaults: { note: "" },
+        },
+      },
+      defaults: { looks: "", rows: [] },
+      render: () => null,
+    });
     expect.assertions(0);
   });
 

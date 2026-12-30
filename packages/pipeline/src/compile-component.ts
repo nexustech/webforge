@@ -2,19 +2,20 @@ import {
   COMPILED_COMPONENT_MAX,
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
+  type ComponentPlace,
+  type ComponentProblem,
+  componentProblem,
   REFUSED_MODULE_NAME_MAX,
+  worstProblems,
 } from "@webforge/model";
-import {
-  type AnyNode,
-  type Expression,
-  type PrivateIdentifier,
-  type Program,
-  parse,
-  type Super,
-} from "acorn";
+import { type AnyNode, type Expression, type Program, parse, type Super } from "acorn";
 import { full } from "acorn-walk";
 import { transform } from "sucrase/dist/index.js";
+import { findingsIn } from "./component-findings.js";
 import { readyForSucrase } from "./component-source.js";
+import { nameOf } from "./node-name.js";
+
+export { COMPONENT_NAMES } from "./component-findings.js";
 
 // Compiles one of a site's own components (ADR 0028 point 1): its TSX to a CommonJS module, after
 // checking what it imports and calls. Text in, text out: nothing here runs what it reads. At
@@ -76,9 +77,15 @@ type ComponentRefusal = {
 type LineRefusal = ComponentRefusal & { readonly line: number };
 
 /** What compiling a component gives: its module's code, or why it's refused. */
-type CompiledComponent =
+type CompiledComponent = (
   | { readonly status: "compiled"; readonly code: string }
-  | { readonly status: "refused"; readonly refusals: readonly ComponentRefusal[] };
+  | { readonly status: "refused"; readonly refusals: readonly ComponentRefusal[] }
+) & {
+  /** What else is wrong with it, for the check of it alone (C8): it draws all the same. */
+  readonly found?: readonly ComponentProblem[];
+  /** The line of each part of its definition. */
+  readonly places?: readonly ComponentPlace[];
+};
 
 /**
  * Compiles a component's TSX to the body of a CommonJS module, in strict mode, which `require`s
@@ -92,7 +99,7 @@ type CompiledComponent =
 export function compileComponent(source: string): CompiledComponent {
   if (source.length > COMPONENT_SOURCE_MAX) return refused([{ reason: "too-long" }]);
   try {
-    const { text, namespaces } = readyForSucrase(source);
+    const { text, namespaces, badTag } = readyForSucrase(source);
     // Plain JavaScript, still a module, each line where it was.
     const plain = transform(text, {
       transforms: ["typescript", "jsx"],
@@ -101,12 +108,21 @@ export function compileComponent(source: string): CompiledComponent {
       disableESTransforms: true,
     }).code;
     const tree = parse(plain, { ...JS, sourceType: "module" });
+    const { found: inCode, places } = findingsIn(tree);
+    const found = [...(badTag === undefined ? [] : [componentProblem("tags", badTag)]), ...inCode];
+    const read = {
+      ...(found.length === 0 ? {} : { found: worstProblems(found) }),
+      ...(places.length === 0 ? {} : { places }),
+    };
     const refusals = [
       ...refusalsIn(tree),
       ...namespaces.map((line) => ({ reason: "namespace", line }) as const),
     ];
     if (refusals.length > 0) {
-      return refused(refusals.sort((a, b) => a.line - b.line).slice(0, COMPONENT_REFUSALS_MAX));
+      return {
+        ...refused(refusals.sort((a, b) => a.line - b.line).slice(0, COMPONENT_REFUSALS_MAX)),
+        ...read,
+      };
     }
     const { code } = transform(importsFirst(plain, tree), {
       transforms: ["imports"],
@@ -129,7 +145,7 @@ export function compileComponent(source: string): CompiledComponent {
       },
     });
     return htmlComment === undefined
-      ? { status: "compiled", code }
+      ? { status: "compiled", code, ...read }
       : refused([{ reason: "syntax", line: htmlComment }]);
   } catch (error) {
     if (error instanceof RangeError) {
@@ -248,11 +264,3 @@ const isRunner = (name: string | undefined): boolean => name !== undefined && RU
 /** Something's `constructor`, by that name: a function's is `Function`, or its async like. */
 const isConstructor = (callee: Expression | Super): boolean =>
   callee.type === "MemberExpression" && nameOf(callee.property, callee.computed) === "constructor";
-
-/** The name a property is read by, where the code itself says it: `a.b`, `a["b"]`, `` a[`b`] ``. */
-function nameOf(key: Expression | PrivateIdentifier, computed: boolean): string | undefined {
-  if (key.type === "Identifier") return computed ? undefined : key.name;
-  if (key.type === "Literal") return typeof key.value === "string" ? key.value : undefined;
-  if (key.type !== "TemplateLiteral" || key.expressions.length > 0) return undefined;
-  return key.quasis[0]?.value.cooked ?? undefined;
-}

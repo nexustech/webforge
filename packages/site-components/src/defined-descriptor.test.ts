@@ -97,7 +97,7 @@ describe("a site's own component as it's defined (#2803)", () => {
     ]);
     const select = { kind: "select", label: "Tone", options: [{ value: "a", label: "A" }] };
     expect(refusedAt(component({ own: select }, { own: "z" }))).toEqual(["defaults.own"]);
-    expect(refusedAt(component({ own: text }, { own: "x", more: "y" }))).toEqual(["more"]);
+    expect(refusedAt(component({ own: text }, { own: "x", more: "y" }))).toEqual(["defaults.more"]);
   });
 
   it.each([
@@ -148,7 +148,7 @@ describe("a site's own component as it's defined (#2803)", () => {
       ],
       "defaults.own.1.id",
     ],
-    ["an item without an id", listOf(), [{ caption: "One" }], "defaults.own"],
+    ["an item without an id", listOf(), [{ caption: "One" }], "defaults.own.0"],
     [
       "a list's own default of the wrong kind",
       listOf({ defaults: { caption: 5 } }),

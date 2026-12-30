@@ -1,0 +1,71 @@
+import { compileComponent } from "@webforge/pipeline/compile-component";
+import { expect } from "vitest";
+import type { ViewAnswer, ViewJob } from "../shared/component-view-protocol.js";
+import { startView } from "./view-page.js";
+
+/** Compiled as main has it compiled; `any` source that isn't one is given as it is. */
+export function codeOf(source: string): string {
+  const compiled = compileComponent(source);
+  if (compiled.status !== "compiled") throw new Error(JSON.stringify(compiled.refusals));
+  return compiled.code;
+}
+
+/** What a component's code is run as, from `address`, so an error's stack says where in it. */
+type Run = (code: string, address: string) => unknown;
+
+/** Two lines further down than in a window, as `Function` puts two of its own first. */
+const asFunction: Run = (code, address) =>
+  new Function("module", "exports", "require", `${code}\n//# sourceURL=${address}`);
+
+/** A window as the page uses it, and main at the other end of its `fetch`. */
+export function page(modules: Readonly<Record<string, string>>, run: Run = asFunction) {
+  const answers: ViewAnswer[] = [];
+  const waiting: ((response: Response) => void)[] = [];
+  let onAnswer: () => void = () => undefined;
+  const scope: Record<string, unknown> = {
+    JSON: { ...JSON, parse: JSON.parse, stringify: JSON.stringify },
+    Reflect,
+    TextEncoder,
+    Response: class extends Response {},
+    Blob: class {},
+    Navigator: class {
+      sendBeacon() {}
+    },
+    fetch: async (path: string, init?: { body: Uint8Array }) => {
+      if (path === "/next") return new Promise<Response>((resolve) => waiting.push(resolve));
+      answers.push(JSON.parse(new TextDecoder().decode(init?.body)));
+      onAnswer();
+      return new Response(null, { status: 204 });
+    },
+    document: {
+      createElement: () => ({}),
+      head: {
+        append: (script: { src: string; onload(): void; onerror(): void }) => {
+          const code = modules[script.src.slice("/c/".length, -".js".length)];
+          if (code === undefined) return script.onerror();
+          const loader = scope.__webforgeComponent as (body: unknown) => void;
+          loader(run(code, script.src));
+          script.onload();
+        },
+      },
+    },
+  };
+  startView(scope as unknown as Window & typeof globalThis);
+  let jobs = 0;
+  const ask = async (job: Omit<ViewJob, "id">) => {
+    await expect.poll(() => waiting.length).toBe(1);
+    const answered = new Promise<void>((resolve) => {
+      onAnswer = resolve;
+    });
+    jobs += 1;
+    waiting.shift()?.(new Response(JSON.stringify({ id: String(jobs), ...job })));
+    await answered;
+    return answers.at(-1);
+  };
+  return {
+    draw: (module: string, values: Readonly<Record<string, unknown>> = {}) =>
+      ask({ module, values }),
+    read: (module: string) => ask({ module }),
+    scope,
+  };
+}

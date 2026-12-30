@@ -71,13 +71,36 @@ export {
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";
 export {
+  COMPONENT_PLACES_MAX,
+  COMPONENT_PROBLEMS,
+  COMPONENT_PROBLEMS_MAX,
+  type ComponentPlace,
+  type ComponentProblem,
+  type ComponentProblemCode,
+  componentPlaceSchema,
+  componentProblem,
+  componentProblemSchema,
+  isProblemError,
+  PROBLEM_NAME_MAX,
+  problemParams,
+  worstProblems,
+} from "./component-problems.js";
+export { componentVerdictSchema } from "./component-verdict.js";
+export {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_CATEGORY_MAX,
   COMPONENT_CONTRACT,
+  COMPONENT_DESCRIPTOR_MAX,
+  COMPONENT_FIELDS_MAX,
+  COMPONENT_LABEL_MAX,
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
+  type ComponentDraft,
   componentDescriptorSchema,
   gonePictures,
+  isOwnFieldName,
   isStoredComponentType,
+  jsonLength,
   OWN_DRAWING_PROBLEMS,
   type OwnDrawing,
   type OwnDrawingProblem,
@@ -85,6 +108,7 @@ export {
   ownDrawingKey,
   ownDrawingsByKeySchema,
   REFUSED_MODULE_NAME_MAX,
+  RESERVED_COMPONENT_FIELDS,
   type SnapshotComponent,
   type StoredComponent,
   storableComponent,
@@ -137,6 +161,7 @@ export {
 export type { ExportChoices } from "./export-choices.js";
 export { DEFAULT_EXPORT_CHOICES, exportChoicesSchema } from "./export-choices.js";
 export { exportedAddress, exportedSiteAddress, exportedTitle } from "./exported-page.js";
+export { isExternalUrl } from "./external-url.js";
 export {
   detailKeysOf,
   factDetailsIn,
@@ -147,6 +172,7 @@ export {
 } from "./facts.js";
 export {
   choicesOf,
+  FIELD_NAME_MAX,
   type FieldData,
   fieldDataSchema,
   fieldNameSchema,
@@ -305,6 +331,7 @@ export {
   removeNode,
   slotFieldsOf,
 } from "./node-tree.js";
+export { oneLine } from "./one-line.js";
 export { oneOffColours } from "./one-off-colours.js";
 export {
   colorFieldsIn,

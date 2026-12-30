@@ -9,12 +9,18 @@
 
 import { z } from "zod";
 import { BOX_SIDES } from "./box.js";
+import { problemParams } from "./component-problems.js";
+
+/** The longest a field's name is. */
+export const FIELD_NAME_MAX = 40;
 
 /**
  * A field's name: a letter, then letters and digits. Bindings name a collection's field by it
  * (`item.summary`), and a site's own component its fields.
  */
-export const fieldNameSchema = z.string().regex(/^[a-z][a-zA-Z0-9]{0,39}$/);
+export const fieldNameSchema = z
+  .string()
+  .regex(new RegExp(`^[a-z][a-zA-Z0-9]{0,${FIELD_NAME_MAX - 1}}$`));
 
 const optionSchema = z.strictObject({ label: z.string(), value: z.string() });
 
@@ -45,6 +51,7 @@ export const RESERVED_ITEM_FIELDS: ReadonlySet<string> = new Set(["id", "type", 
 /** A list item's field's name: a field's, and none of {@link RESERVED_ITEM_FIELDS}. */
 const listItemFieldNameSchema = fieldNameSchema.refine((name) => !RESERVED_ITEM_FIELDS.has(name), {
   message: "A list item's field can't take this name",
+  ...problemParams("own-name"),
 });
 
 /** The kinds that are the same in a list's item as on a component: each a choice (C4). */
@@ -131,13 +138,17 @@ export const fieldDataSchema = z.discriminatedUnion("kind", [
       defaults: z.record(z.string(), z.unknown()),
     })
     // Only for its items' fields: any other key would go into each item added, `props` included.
-    .refine(
-      (list) => Object.keys(list.defaults).every((name) => Object.hasOwn(list.fields, name)),
-      {
-        message: "A list's default is for one of its items' fields",
-        path: ["defaults"],
-      },
-    ),
+    .superRefine((list, ctx) => {
+      for (const name of Object.keys(list.defaults)) {
+        if (Object.hasOwn(list.fields, name)) continue;
+        ctx.addIssue({
+          code: "custom",
+          message: "A list's default is for one of its items' fields",
+          ...problemParams("stray-default"),
+          path: ["defaults", name],
+        });
+      }
+    }),
 ]);
 
 /** See {@link fieldDataSchema}. */

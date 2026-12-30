@@ -46,6 +46,8 @@ export {
   itemName,
   quotedName,
 } from "./component-label.js";
+// What the check of a site's own component says of it (C8, #2166).
+export { problemWords, readDefinition } from "./component-problem-words.js";
 export { countedSections } from "./counted-sections.js";
 // A site's own component as its source defines it, checked before it's kept (#2803).
 export {
@@ -53,6 +55,7 @@ export {
   DEFINED_FIELD_OPTIONS,
   DEFINED_ITEM_OPTIONS,
   definedDescriptorSchema,
+  REFUSED_FIELD_NAMES,
 } from "./defined-descriptor.js";
 // The values a site's own component is drawn with (6.23).
 export { drawnValues } from "./drawn-values.js";

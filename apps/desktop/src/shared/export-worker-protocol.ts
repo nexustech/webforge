@@ -1,7 +1,11 @@
 import {
   COMPILED_COMPONENT_MAX,
+  COMPONENT_PLACES_MAX,
+  COMPONENT_PROBLEMS_MAX,
   COMPONENT_REFUSALS_MAX,
   COMPONENT_SOURCE_MAX,
+  componentPlaceSchema,
+  componentProblemSchema,
   fileTransferSignInSchema,
   fileTransferTrustSchema,
   IMAGE_MIME_TYPES,
@@ -307,6 +311,16 @@ const classCssOutcomeSchema = z.discriminatedUnion("type", [
 export type ClassCssOutcome = z.infer<typeof classCssOutcomeSchema>;
 
 /**
+ * What else a read of a component's code gives, for its check only (C8, #2166): what's wrong with it
+ * though it draws, and the line of each part of its definition. Left out when there's nothing. A
+ * problem's `name` is the code's own text: never logged.
+ */
+const componentRead = {
+  found: z.array(componentProblemSchema).max(COMPONENT_PROBLEMS_MAX).readonly().optional(),
+  places: z.array(componentPlaceSchema).max(COMPONENT_PLACES_MAX).readonly().optional(),
+};
+
+/**
  * A component's compiled module, or why it's refused, by the line of its source. A refusal's `name`
  * is the module an import names, the person's own text: never logged.
  */
@@ -314,6 +328,7 @@ const compileComponentOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("component-compiled"),
     code: z.string().max(COMPILED_COMPONENT_MAX),
+    ...componentRead,
   }),
   z.strictObject({
     type: z.literal("component-refused"),
@@ -338,6 +353,7 @@ const compileComponentOutcomeSchema = z.discriminatedUnion("type", [
       .min(1)
       .max(COMPONENT_REFUSALS_MAX)
       .readonly(),
+    ...componentRead,
   }),
 ]);
 

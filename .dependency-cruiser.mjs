@@ -68,7 +68,7 @@ export default {
       severity: "error",
       comment:
         "The hidden view's page (C3, ADR 0028) runs beside code someone else may have written, so it loads React, @webforge/component and what it and main say to each other, and nothing else of the app's. Its tests may compile a component.",
-      from: { path: "^apps/desktop/src/component-view/", pathNot: "\\.test\\.ts$" },
+      from: { path: "^apps/desktop/src/component-view/", pathNot: "\\.test(-helper)?\\.ts$" },
       to: {
         path: ".",
         pathNot: [
@@ -432,12 +432,12 @@ export default {
         "load without " +
         "React or the components (4.8).",
       from: {
-        path: "^packages/site-components/src/(background-values|catalogue-data|color-class|component-label|counted-sections|defined-descriptor|custom-code|drawn-values|own-cleaned|own-html|own-parts|rich-text-html|document-path|field-values|held-once|hidden-fields|left-out|main-heading|collects|component-facts|overlay|own-surface|picture-behind|placed-slots|price-marks|ratings|responsive-classes|shown-header|stored-data|text-around|text-by-colour|text-colour-fields)\\.ts$",
+        path: "^packages/site-components/src/(background-values|catalogue-data|color-class|component-label|component-problem-words|counted-sections|defined-descriptor|custom-code|drawn-values|own-cleaned|own-html|own-parts|rich-text-html|document-path|field-values|held-once|hidden-fields|left-out|main-heading|collects|component-facts|overlay|own-surface|picture-behind|placed-slots|price-marks|ratings|responsive-classes|shown-header|stored-data|text-around|text-by-colour|text-colour-fields)\\.ts$",
       },
       to: {
         path: [REACT, "^packages/site-components/src/"],
         pathNot:
-          "^packages/site-components/src/(background-values\\.ts|catalogue-data\\.(ts|json)|color-class\\.ts|component-label\\.ts|counted-sections\\.ts|custom-code\\.ts|defined-descriptor\\.ts|own-cleaned\\.ts|own-html\\.ts|own-parts\\.ts|drawn-values\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|left-out\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|overlay\\.ts|own-surface\\.ts|picture-behind\\.ts|placed-slots\\.ts|price-marks\\.ts|ratings\\.ts|responsive-classes\\.ts|shown-header\\.ts|stored-data\\.ts|text-around\\.ts|text-by-colour\\.ts|text-colour-fields\\.ts)$",
+          "^packages/site-components/src/(background-values\\.ts|catalogue-data\\.(ts|json)|color-class\\.ts|component-label\\.ts|component-problem-words\\.ts|counted-sections\\.ts|custom-code\\.ts|defined-descriptor\\.ts|own-cleaned\\.ts|own-html\\.ts|own-parts\\.ts|drawn-values\\.ts|icon-names-offered\\.json|rich-text-html\\.ts|document-path\\.ts|field-values\\.ts|held-once\\.ts|hidden-fields\\.ts|left-out\\.ts|main-heading\\.ts|collects\\.ts|component-facts\\.ts|overlay\\.ts|own-surface\\.ts|picture-behind\\.ts|placed-slots\\.ts|price-marks\\.ts|ratings\\.ts|responsive-classes\\.ts|shown-header\\.ts|stored-data\\.ts|text-around\\.ts|text-by-colour\\.ts|text-colour-fields\\.ts)$",
       },
     },
     {
