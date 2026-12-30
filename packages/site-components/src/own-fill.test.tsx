@@ -147,7 +147,7 @@ describe("a picture that opens larger in a component's drawing (#2164)", () => {
   it("is in a link to its file, named by its alt text, and laid out as without it", () => {
     const plain = filled('<img data-wf-field="photo" class="h-48">', { photo });
     expect(filled(LARGER, { photo })).toBe(
-      `<a href="../images/cake.jpg" class="outline-none [&amp;:focus-visible_img]:-outline-offset-4 [&amp;:focus-visible_img]:[outline-style:auto]" aria-label="Open a larger image: A cake" data-wf-lightbox-item="" data-wf-enlarge="">${plain}</a>`,
+      `<a href="../images/cake.jpg" class="wf-ring-inside" style="--wf-ratio:1200/800" aria-label="Open a larger image: A cake" data-wf-lightbox-item="" data-wf-enlarge="">${plain}</a>`,
     );
     expect(filled(LARGER, { photo: { ...photo, alt: '"><b>' } })).toContain(
       'aria-label="Open a larger image: &quot;&gt;&lt;b&gt;"',
@@ -155,9 +155,7 @@ describe("a picture that opens larger in a component's drawing (#2164)", () => {
     expect(filled(LARGER, { photo: { ...photo, alt: " " } })).toContain(
       'aria-label="Open a larger image"',
     );
-    expect(fillClasses(DEF, {})).toEqual(
-      expect.arrayContaining(["outline-none", "[&:focus-visible_img]:[outline-style:auto]"]),
-    );
+    expect(fillClasses(DEF, {})).toEqual(expect.arrayContaining(["wf-ring-inside"]));
   });
 
   it("has its link hidden wherever it is, on the canvas too", () => {
@@ -166,6 +164,17 @@ describe("a picture that opens larger in a component's drawing (#2164)", () => {
     expect(filled(html, { photo })).toContain('class="hidden h-48 md:block"');
     expect(enlargeClasses(html)).toEqual(["hidden", "md:inline"]);
     expect(enlargeClasses(html.replace(' data-wf-behaviour="lightbox"', ""))).toEqual([]);
+  });
+
+  it("has the ring inside only a picture whose size is set, as a line in one as wide as its file makes it wider (#3087)", () => {
+    const linkRound = (names: string) =>
+      (filled(LARGER.replace("h-48", names), { photo }) ?? "").split("<picture")[0];
+    for (const names of ["h-48", "h-auto w-full", "size-40", "max-w-auto"]) {
+      expect(linkRound(names), names).toMatch(/class="wf-ring-inside" style="--wf-ratio/);
+    }
+    for (const names of ["w-auto", "h-40 w-fit", "w-full md:w-auto", "w-max!", "size-auto"]) {
+      expect(linkRound(names), names).not.toMatch(/wf-ring|class|style/);
+    }
   });
 
   it("is only the picture in a link, whether or not the link is chosen", () => {

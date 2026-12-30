@@ -11,6 +11,7 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { retargetLinks } from "./retarget-links.js";
+import { unlinkPages } from "./unlink-pages.js";
 
 /** The section a page starts with, which a one-page site keeps only once: its first. */
 const HERO = "Hero";
@@ -33,8 +34,9 @@ const alreadySays = (shown: NodeDoc, node: NodeDoc): boolean =>
  * becomes a section link for each (the template's buttons kept after them), and the Header stays
  * at the top when scrolling, so the menu is always at hand. Only the site's first Hero is kept:
  * each page's own would repeat it. So would the hours and contact details of a page whose Home has
- * them already: a page that starts with them has its links go to Home's. The person deletes any
- * other section they don't want.
+ * them already: a page that starts with them has its links go to Home's. A page that leaves nothing
+ * there loses the links to it ({@link unlinkPages}). The person deletes any other section they
+ * don't want.
  */
 export function mergeIntoHome(site: SiteDoc): void {
   const home = site.pages[site.homePageId];
@@ -47,7 +49,7 @@ export function mergeIntoHome(site: SiteDoc): void {
   );
   const taken = pageAnchors(home.doc.content, site.sharedSections, site.layout);
   let hero = home.doc.content.some((node) => node.type === HERO);
-  const targets = new Map<PageId, string | undefined>();
+  const targets = new Map<PageId, string>();
   // Each page's anchors that came along with its sections: a link to one of them still goes there.
   const moved = new Map<string, ReadonlySet<string>>();
   const sections: MenuItem[] = [];
@@ -79,12 +81,12 @@ export function mergeIntoHome(site: SiteDoc): void {
     // A linked copy of a shared section shows its section's anchor, not its own: name the first
     // section of the page's own instead.
     const first = repeated ?? copies.find((node) => !isSharedCopy(node));
-    let anchor: string | undefined;
     if (first !== undefined) {
       const name = page.navLabel ?? page.title;
-      anchor = first.props.advanced?.anchorId ?? anchorFrom(name, (each) => taken.has(each));
+      const anchor = first.props.advanced?.anchorId ?? anchorFrom(name, (each) => taken.has(each));
       first.props.advanced = { ...first.props.advanced, anchorId: anchor };
       taken.add(anchor);
+      targets.set(id, anchor);
       // A page with nothing left but Home's own section needs no menu item of its own.
       if (copies.length > 0) {
         sections.push({
@@ -96,7 +98,6 @@ export function mergeIntoHome(site: SiteDoc): void {
         });
       }
     }
-    targets.set(id, anchor);
   }
   for (const id of merged) {
     delete site.pages[id];
@@ -113,4 +114,6 @@ export function mergeIntoHome(site: SiteDoc): void {
   for (const node of site.layout.header) {
     if (node.type === "Header") node.props.sticky = true;
   }
+  // The pages that leave nothing on the home page to link to, such as one with only a banner.
+  unlinkPages(site, new Set(merged.filter((id) => !targets.has(id))));
 }

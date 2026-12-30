@@ -3,6 +3,7 @@ import {
   itemFieldsOfKind,
   PICTURES,
   RICH_TEXT,
+  RING_INSIDE_CLASS,
   rewriteRichTextLinks,
   TEXT_MARK_CLASSES,
   unescapeHtml,
@@ -102,7 +103,7 @@ export function fillClasses(
   });
   return [
     ...(hasPicture
-      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${ENLARGE_LINK_CLASSES} size-6 sr-only`.split(
+      ? `${EMPTY_PICTURE_CLASSES} ${EMPTY_PICTURE_OWN} ${RING_INSIDE_CLASS} size-6 sr-only`.split(
           " ",
         )
       : []),
@@ -118,6 +119,9 @@ const DISABLED_BUTTON = "btn-disabled";
 /** What it gives a `<button>` without daisyUI's look, which that does nothing for. */
 const FADED_BUTTON = "opacity-50";
 const BUTTON_HINT = "mt-2 block text-sm";
+
+/** A class that leaves a picture the width of its file or of its `sizes`, on any device. */
+const OWN_WIDTH = /^(?:.+:)?!?(?:(?:w|size)-(?:auto|fit|min|max)|\[width:.+\])!?$/;
 
 /** The classes that make a link look like one, or answer the pointer: `link`, `hover:underline`. */
 const LINK_LOOK = /^(?:link(?:-.*)?|underline|cursor-pointer|(?:.*:)?(?:group-)?hover:.*)$/;
@@ -155,14 +159,6 @@ function deadLink(attributes: readonly Attribute[]): Attribute[] {
       : [name, value],
   );
 }
-
-/**
- * The link round that picture shows the keyboard's focus on the picture itself, inside its edge: a
- * component can place it apart from its link (`absolute`), or in a box that cuts off what's outside.
- * The browser's own ring, which reads on any picture.
- */
-const ENLARGE_LINK_CLASSES =
-  "outline-none [&:focus-visible_img]:-outline-offset-4 [&:focus-visible_img]:[outline-style:auto]";
 
 /**
  * The classes {@link fillHoles} gives the link round each picture in `html`, cleaned, that opens
@@ -323,13 +319,20 @@ export function fillHoles(
     );
     if (attributeOf(all, BEHAVIOUR_ATTRIBUTE) !== "lightbox") return renderToStaticMarkup(drawn);
     // As an Image that opens larger: the page gets one lightbox for them all. The link takes the
-    // `<picture>`'s place in what's round it, whose classes may style what's straight in it.
+    // `<picture>`'s place in what's round it, whose classes may style what's straight in it. Its ring
+    // is inside the picture's edge: a component can place the picture apart from its link
+    // (`absolute`), or in a box that cuts off what's outside.
+    // But outside one as wide as its file, which a line inside would make wider.
+    const names = classNamesIn(className);
+    const inside = !names.some((each) => OWN_WIDTH.test(each));
+    const linkNames = [...(inside ? [RING_INSIDE_CLASS] : []), ...hiddenAsIn(names)].join(" ");
     return renderToStaticMarkup(
       <EnlargeLink
         href={picture.image.src}
         name={picture.alt.trim()}
         siteText={context.siteText}
-        className={[ENLARGE_LINK_CLASSES, ...hiddenAsIn(classNamesIn(className))].join(" ")}
+        {...(linkNames === "" ? {} : { className: linkNames })}
+        {...(inside ? { ratio: picture.image } : {})}
         alone
       >
         {drawn}

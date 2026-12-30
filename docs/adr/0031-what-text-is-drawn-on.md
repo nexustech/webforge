@@ -33,4 +33,5 @@ They disagreed. A colour warned about could read well as drawn, and one that cou
 - **Warnings change.** Text that reads as drawn loses its warning; text on a stripe, a card or a see-through Background gains one where it can't be read.
 - **Ticks and outlined buttons over a picture take the text's colour under a Page overlay too,** as they did under a Neutral one: the picture shows through either.
 - **A site's own component** draws itself on something no one here knows, so its text counts as on what's round it.
+- **Nor is a focus ring or a form field's edge** (#3087, #3093): the ring is a dark and a light line together, seen on anything, and the edge stands on the field's own fill, so neither needs to know what it's on.
 - **What isn't asked of it:** which ground a section fills its own edges with (`section-ground.ts`); what a Header joined to a section is on, which the Edit panel and Site Check measure on the Header's own colour; and the _Overlay_ setting's own warning, which measures the worst a picture can be.

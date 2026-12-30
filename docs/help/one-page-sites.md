@@ -4,7 +4,7 @@ id: one-page-sites
 title: One-page sites
 summary: A whole site on one page, with a menu that scrolls to each section.
 related: [getting-started, pages, links, header-and-footer]
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # One-page sites
@@ -21,7 +21,7 @@ The pages you keep ticked, the template's and any you added from **More pages fo
 - keeps one big banner (Hero) at the top: the other pages' banners would repeat it;
 - shows your opening hours and contact details once, if your home page has them already;
 - makes the menu a link to each section, named after its page;
-- points the template's buttons and links at the sections, so _Get a quote_ scrolls to your contact details;
+- points the template's buttons and links to the pages you keep at their sections, so _Get a quote_ scrolls to your contact details;
 - keeps the Header at the top as visitors scroll, so the menu is always in reach.
 
 Your site still has a **Page not found** page, for visitors who mistype an address.

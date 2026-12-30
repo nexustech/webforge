@@ -26,7 +26,12 @@ import {
   PICTURE_HOVER_FIELDS,
 } from "../motion.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureRatio, placedPicture } from "../picture.js";
-import { opensLarger, PICTURE_LINK_FIELD, pictureLinkAttributes } from "../picture-link.js";
+import {
+  opensLarger,
+  PICTURE_LINK_FIELD,
+  pictureLinkAttributes,
+  pictureLinkClasses,
+} from "../picture-link.js";
 import { responsiveClasses } from "../responsive-value-classes.js";
 import type { ResolvedImage } from "../schema.js";
 import { ALIGNMENT_FIELD } from "./button.js";
@@ -326,7 +331,7 @@ const image = defineComponent({
             href={resolved.src}
             name={name}
             siteText={context.siteText}
-            className="block"
+            className={pictureLinkClasses(corners)}
           >
             {picture}
           </EnlargeLink>

@@ -196,6 +196,10 @@ export const shared = {
     "The icon is hard to see with the pointer on it: contrast {ratio}:1, less than the {needed}:1 it needs. Choose another colour.",
   "field.color.iconHoveredSimple":
     "The icon is hard to see with the pointer on it. Choose another colour.",
+  "field.color.iconInBox":
+    "Icons are hard to see in the boxes inside it: contrast {ratio}:1, less than the {needed}:1 they need. Choose another colour.",
+  "field.color.iconInBoxSimple":
+    "Icons are hard to see in the boxes inside it. Choose another colour.",
   "field.color.textOnGradient":
     "The text is hard to read on one end of the gradient: contrast {ratio}:1, less than the {needed}:1 it needs. Choose two colours that are closer to each other.",
   "field.color.textOnGradientSimple":

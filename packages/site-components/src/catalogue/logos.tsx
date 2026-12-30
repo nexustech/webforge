@@ -1,5 +1,5 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import type { ImageValue, LinkValue } from "@webforge/model";
+import { type ImageValue, type LinkValue, RING_CLASS } from "@webforge/model";
 import { linkAttributes, linkValue } from "../bindings.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
@@ -123,7 +123,7 @@ function LogoView({
       : "site-logo flex items-center justify-center";
   if (attributes === undefined) return <div className={tile}>{picture}</div>;
   return (
-    <a className={tile} {...attributes}>
+    <a className={`${tile} ${RING_CLASS}`} {...attributes}>
       {picture}
     </a>
   );

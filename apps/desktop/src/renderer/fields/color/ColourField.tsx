@@ -217,6 +217,14 @@ const FIELD_WORDS: ShortfallWords = {
     simple: () => t("field.color.lowContrastGraphicSimple"),
     advanced: ({ ratio, needed }) => t("field.color.lowContrastGraphic", { ratio, needed }),
   },
+  graphicHovered: {
+    simple: () => t("field.color.iconHoveredSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.iconHovered", { ratio, needed }),
+  },
+  graphicInBox: {
+    simple: () => t("field.color.iconInBoxSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.iconInBox", { ratio, needed }),
+  },
   gradient: {
     simple: () => t("field.color.lowContrastGradientSimple"),
     advanced: ({ ratio, needed }) => t("field.color.lowContrastGradient", { ratio, needed }),
@@ -245,10 +253,8 @@ const GROUND_WORDS: ShortfallWords = {
     advanced: ({ ratio, needed }) => t("field.color.textOn", { ratio, needed }),
   },
   graphic: {
-    simple: ({ where }) =>
-      where === "hovered" ? t("field.color.iconHoveredSimple") : t("field.color.iconOnSimple"),
-    advanced: ({ ratio, needed, where }) =>
-      t(where === "hovered" ? "field.color.iconHovered" : "field.color.iconOn", { ratio, needed }),
+    simple: () => t("field.color.iconOnSimple"),
+    advanced: ({ ratio, needed }) => t("field.color.iconOn", { ratio, needed }),
   },
   gradient: {
     simple: () => t("field.color.textOnGradientSimple"),
