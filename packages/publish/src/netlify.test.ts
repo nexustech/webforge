@@ -306,6 +306,30 @@ describe("netlifyPublisher.restore (#70)", () => {
     expect(netlify.live(siteId, "index.html")).toBe("<h1>New menu</h1>");
     expect(netlify.requests.some(({ path }) => path.endsWith("/restore"))).toBe(false);
   });
+
+  it("gives nothing for another site's deploy, or one that isn't ready (#3145)", async () => {
+    const { netlify, client, publisher, siteId } = await setUp();
+    const other = await client.createSite("the-other-shop");
+    const theirs = await deployOf(publisher, other.id, site);
+    const waiting = await client.createDeploy(siteId, { "/a.txt": "not-sent" });
+
+    expect(await publisher.restore?.(theirs, { siteId }, signal())).toBeUndefined();
+    expect(await publisher.restore?.(waiting.id, { siteId }, signal())).toBeUndefined();
+    expect(netlify.requests.some(({ path }) => path.endsWith("/restore"))).toBe(false);
+  });
+
+  it("fails, never building again, when Netlify can't say whether it has it (#3145)", async () => {
+    const { netlify, publisher, siteId } = await setUp();
+    const first = await deployOf(publisher, siteId, site);
+    const restoring = () => publisher.restore?.(first, { siteId }, signal());
+
+    netlify.failNext("GET", /^\/deploys\//, 401);
+    await expect(restoring()).rejects.toMatchObject({ code: "unauthorized" });
+    netlify.failNext("GET", /^\/deploys\//, "network", { times: 4 });
+    await expect(restoring()).rejects.toMatchObject({ code: "network" });
+    // Answering again, it's restored.
+    await expect(restoring()).resolves.toMatchObject({ restored: true });
+  });
 });
 
 describe("netlifySiteAccess (4.4b's warning, #70)", () => {
@@ -418,6 +442,133 @@ describe("netlifyClient", () => {
     ]);
   });
 
+  /** A Netlify that answers its list of sites with `pageOf`, and every request it was sent. */
+  const listing = (pageOf: (page: number) => Response) => {
+    const asked: { url: string; token: string | null }[] = [];
+    const client = netlifyClient({
+      token: FAKE_TOKEN,
+      retryBaseMs: 1,
+      fetch: async (input, init) => {
+        const url = String(input);
+        asked.push({ url, token: new Headers(init?.headers).get("Authorization") });
+        return pageOf(Number(new URL(url).searchParams.get("page")));
+      },
+    });
+    return { client, asked };
+  };
+  const NEXT = { Link: '<https://elsewhere.example/sites?page=2>; rel="next"' };
+  const sitesPage = (names: readonly string[], headers: Record<string, string> = {}) =>
+    Response.json(
+      names.map((name) => ({ id: name, name })),
+      { headers },
+    );
+
+  it("lists every site of an account that has more than 100 (#3145)", async () => {
+    const { netlify, client } = await setUp();
+    for (let made = 1; made < 201; made++) await client.createSite(`shop-${made}`);
+    netlify.requests.length = 0;
+
+    const names = (await client.listSites()).map(({ name }) => name);
+
+    expect(names).toHaveLength(201);
+    expect(names.at(-1)).toBe("shop-200");
+    expect(netlify.requests).toHaveLength(3);
+  });
+
+  it("asks Netlify alone for the next page, whatever address its answer names (#3145)", async () => {
+    // "a" moved to the second page as the first was read.
+    const { client, asked } = listing((page) =>
+      page === 1 ? sitesPage(["a", "b"], NEXT) : sitesPage(["a", "c"], { Link: '<x>; rel="prev"' }),
+    );
+
+    expect((await client.listSites()).map(({ name }) => name)).toEqual(["a", "b", "c"]);
+    expect(asked.map(({ url }) => new URL(url).origin)).toEqual([
+      "https://api.netlify.com",
+      "https://api.netlify.com",
+    ]);
+  });
+
+  it("gives no part of a list whose next page fails (#3145)", async () => {
+    const { client } = listing((page) =>
+      page === 1 ? sitesPage(["a"], NEXT) : new Response("{}", { status: 401 }),
+    );
+
+    await expect(client.listSites()).rejects.toMatchObject({ code: "unauthorized" });
+  });
+
+  it("gives up on a list that never ends (#3145)", async () => {
+    const { client, asked } = listing((page) => sitesPage([`site-${page}`], NEXT));
+
+    await expect(client.listSites()).rejects.toMatchObject({ code: "failed" });
+    expect(asked).toHaveLength(100);
+  });
+
+  describe("with a time limit, for a call somebody waits for (#3138)", () => {
+    /** Takes the connection and never answers, until the call is given up. */
+    const silent: typeof fetch = (_input, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+
+    it("fails as a timeout when Netlify never answers", async () => {
+      const client = netlifyClient({ token: FAKE_TOKEN, fetch: silent, timeLimitMs: 20 });
+
+      for (const call of [
+        client.currentUser(),
+        client.listSites(),
+        client.getSite("s"),
+        client.createSite("shop"),
+      ]) {
+        await expect(call).rejects.toMatchObject({ code: "timeout" });
+      }
+    });
+
+    it("gives every page of a list the one limit", async () => {
+      let answered = 0;
+      const slow: typeof fetch = async (input, init) => {
+        if (answered++ < 2) return sitesPage(["a"], NEXT);
+        return silent(input, init);
+      };
+      const client = netlifyClient({ token: FAKE_TOKEN, fetch: slow, timeLimitMs: 50 });
+
+      await expect(client.listSites()).rejects.toMatchObject({ code: "timeout" });
+      expect(answered).toBe(3);
+    });
+
+    it("ends at once when Netlify asks for a longer wait than is left, saying so", async () => {
+      const netlify = fakeNetlify();
+      const client = netlifyClient({
+        token: FAKE_TOKEN,
+        fetch: netlify.fetch,
+        timeLimitMs: 5_000,
+      });
+      netlify.failNext("GET", /^\/user$/, 429, { headers: { "Retry-After": "60" } });
+      const from = Date.now();
+
+      await expect(client.currentUser()).rejects.toMatchObject({ code: "rate-limited" });
+      expect(Date.now() - from).toBeLessThan(2_000);
+    });
+
+    it("is cancelled, not timed out, when the person stops it", async () => {
+      const client = netlifyClient({ token: FAKE_TOKEN, fetch: silent, timeLimitMs: 5_000 });
+      const stop = new AbortController();
+      const call = client.currentUser(stop.signal);
+      stop.abort();
+
+      await expect(call).rejects.toMatchObject({ code: "cancelled" });
+    });
+
+    it("has none for a publish, whose requests are never given up on", async () => {
+      const signals: unknown[] = [];
+      const watching: typeof fetch = async (_input, init) => {
+        signals.push(init?.signal);
+        return Response.json({ id: "u" });
+      };
+      await netlifyClient({ token: FAKE_TOKEN, fetch: watching }).currentUser();
+      expect(signals).toEqual([undefined]);
+    });
+  });
+
   it("checks through Netlify that the deploy just made is the one the site serves (#600 review)", async () => {
     const { netlify, client, publisher, siteId } = await setUp();
     const last = async (files: Record<string, string>) => {
@@ -444,14 +595,13 @@ describe("netlifyClient", () => {
 
   it("restores an earlier deploy", async () => {
     const { netlify, client, publisher, siteId } = await setUp();
-    await collect(publisher.publish(build(site), { siteId }, signal()));
+    const [first] = (await collect(publisher.publish(build(site), { siteId }, signal()))).slice(-1);
     await collect(
       publisher.publish(build({ ...site, "index.html": "<h1>New</h1>" }), { siteId }, signal()),
     );
-    const [latest, first] = await client.listDeploys(siteId);
-    expect(latest?.id).not.toBe(first?.id);
 
-    const restored = await client.restoreDeploy(siteId, first?.id ?? "");
+    const version = first?.type === "published" ? first.version : undefined;
+    const restored = await client.restoreDeploy(siteId, version ?? "");
 
     expect(restored.state).toBe("current");
     expect(netlify.live(siteId, "index.html")).toBe(site["index.html"]);

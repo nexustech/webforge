@@ -1,6 +1,8 @@
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import type { Finding } from "@webforge/site-check";
 import { describe, expect, it, type Mock, vi } from "vitest";
 import type { BundleResult } from "../../shared/ipc/site.js";
+import { setFailureLog } from "../log.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { type BundleActions, canBundle, createBundleConfirm, downloadAndBundle } from "./bundle.js";
 
@@ -88,6 +90,32 @@ describe("downloadAndBundle (3.9)", () => {
       "The file is over 10 MB, too large to keep with your site. Use a smaller copy of it.",
     );
     expect(session.history.state.getState().entries).toEqual([]);
+  });
+
+  it("says it's downloading once that takes a while, and why when it can't be asked (#3138)", async () => {
+    vi.useFakeTimers();
+    const loading = vi.spyOn(toast, "loading").mockImplementation(() => "");
+    const dismiss = vi.spyOn(toast, "dismiss").mockImplementation(() => "");
+    const logged = vi.fn(async () => undefined);
+    setFailureLog(logged);
+    let refuse: (error: Error) => void = () => undefined;
+    const bundle = bundleWith(true, { status: "failed", reason: "unknown" });
+    bundle.download.mockImplementation(() => new Promise((_, reject) => (refuse = reject)));
+    const asked = downloadAndBundle(sessionWith(), bundle, WIDGET);
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS - 1);
+    expect(loading).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(loading).toHaveBeenCalledExactlyOnceWith("Downloading the file…");
+    refuse(new Error("IPC failed"));
+    await asked;
+    expect(dismiss).toHaveBeenCalled();
+    expect(bundle.notify).toHaveBeenCalledWith(
+      "The file couldn't be kept with your site. Check your internet connection, then try again.",
+    );
+    expect(logged).toHaveBeenCalledWith("siteCheck.bundle", "Error");
+    setFailureLog(undefined);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 });
 

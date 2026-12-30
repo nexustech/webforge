@@ -358,7 +358,7 @@ describe("Publish's controller (#2007)", () => {
       await vi.waitFor(() => expect(told).toHaveBeenCalledExactlyOnceWith(DRAWN.drawings));
     });
 
-    it("isn't asked for a saved version, and says nothing more when it fails", async () => {
+    it("isn't asked for a saved version, and is said when it fails, until it's asked again (#3138)", async () => {
       const failures: string[] = [];
       setFailureLog(async (context) => {
         failures.push(context);
@@ -371,6 +371,13 @@ describe("Publish's controller (#2007)", () => {
       await vi.waitFor(() => expect(controller.state.getState().checking).toBe(false));
       expect(failures).toEqual(["publish.drawings"]);
       expect(told).not.toHaveBeenCalled();
+      expect(controller.state.getState().unchecked).toBe(true);
+      controller.open();
+      expect(controller.state.getState().unchecked).toBe(false);
+      answers[1]?.resolve({ status: "unknown" });
+      await vi.waitFor(() => expect(controller.state.getState().unchecked).toBe(true));
+      requests.republish(VERSION);
+      expect(controller.state.getState().unchecked).toBe(false);
       controller.dispose();
     });
   });
@@ -393,7 +400,7 @@ describe("Publish's controller (#2007)", () => {
       await vi.waitFor(() =>
         expect(controller.outcomes.state.getState().shown).toMatchObject({
           kind: "live",
-          protected: true,
+          visitors: "protected",
         }),
       );
       expect(api.netlify.checkAccess).toHaveBeenCalledWith(
@@ -403,17 +410,36 @@ describe("Publish's controller (#2007)", () => {
       );
     });
 
-    it("says nothing when the check fails, and logs it", async () => {
+    it("says so when that couldn't be checked, a call that fails logged too (#3138)", async () => {
       const failures: string[] = [];
       setFailureLog(async (context) => {
         failures.push(context);
       });
+      for (const fails of [true, false]) {
+        const { api, controller } = setUp();
+        const { checkAccess } = api.netlify;
+        if (fails) vi.mocked(checkAccess).mockRejectedValue(new Error("offline"));
+        else vi.mocked(checkAccess).mockResolvedValue({ status: "failed", reason: "timeout" });
+        controller.publish(NETLIFY);
+        await vi.waitFor(() =>
+          expect(controller.outcomes.state.getState().shown).toMatchObject({
+            kind: "live",
+            visitors: "unchecked",
+          }),
+        );
+      }
+      expect(failures).toEqual(["publish.netlify.access"]);
+    });
+
+    it("says nothing when visitors can see it", async () => {
       const { api, controller } = setUp();
-      vi.mocked(api.netlify.checkAccess).mockRejectedValue(new Error("offline"));
+      vi.mocked(api.netlify.checkAccess).mockResolvedValue({ status: "checked", protected: false });
       controller.publish(NETLIFY);
-      await vi.waitFor(() => expect(failures).toContain("publish.netlify.access"));
-      expect(controller.outcomes.state.getState().shown).toMatchObject({ kind: "live" });
-      expect(controller.outcomes.state.getState().shown).not.toMatchObject({ protected: true });
+      await vi.waitFor(() => expect(api.netlify.checkAccess).toHaveBeenCalled());
+      await new Promise((done) => setTimeout(done, 0));
+      const { shown } = controller.outcomes.state.getState();
+      expect(shown).toMatchObject({ kind: "live" });
+      expect(shown).not.toHaveProperty("visitors");
     });
   });
 });

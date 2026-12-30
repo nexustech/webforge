@@ -68,6 +68,17 @@ const soFar = (
     ? latest
     : { status: "partly", ...brought(sum), reason: latest.reason };
 
+/** A request's answer, or `failed` when it couldn't be asked: what came in before it stays. */
+const answerOf = async <Answer>(request: Promise<Answer>, failed: Answer): Promise<Answer> => {
+  try {
+    return await request;
+  } catch (error) {
+    reportFailure("media.import", error);
+    return failed;
+  }
+};
+const NOT_ASKED: MediaImportResult = { status: "failed", reason: "unknown" };
+
 /** What a drop's import can be told and asked (#1745). */
 export type ImportOptions = {
   /** Called as files are done, so the count can show. */
@@ -196,7 +207,7 @@ export async function importDroppedFiles(
     if (stopped()) break;
     const payload = read.filter((file) => file !== undefined);
     if (payload.length > 0) {
-      const result = await media.import(siteSession(), operationId, payload);
+      const result = await answerOf(media.import(siteSession(), operationId, payload), NOT_ASKED);
       if (result.status !== "imported") {
         return soFar(sum, result);
       }
@@ -231,10 +242,9 @@ export async function importDrop(
   for (let start = 0; start < files.length; start += most) {
     if (signal?.aborted === true) break;
     const group = files.slice(start, start + most);
-    const { result, withoutPath: left } = await media.importFiles(
-      siteSession(),
-      operationId,
-      group,
+    const { result, withoutPath: left } = await answerOf(
+      media.importFiles(siteSession(), operationId, group),
+      { result: NOT_ASKED, withoutPath: [] },
     );
     if (result.status !== "imported") {
       return soFar(sum, result);

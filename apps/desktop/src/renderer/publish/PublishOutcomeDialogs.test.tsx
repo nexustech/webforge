@@ -27,12 +27,22 @@ describe("Your site is live, for a Netlify site visitors can't see (4.4b, #826 r
     expect(screen.queryByRole("alert")).toBeNull();
 
     // A check for an earlier publish, answering late: not this one's.
-    act(() => outcomes.markProtected("9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a"));
+    act(() => outcomes.markVisitors("9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a", "protected"));
     expect(screen.queryByRole("alert")).toBeNull();
 
-    act(() => outcomes.markProtected(LIVE.operationId));
+    act(() => outcomes.markVisitors(LIVE.operationId, "protected"));
     expect(screen.getByRole("alert").textContent).toContain(
       "Visitors have to sign in to see this site",
+    );
+  });
+
+  it("says when that couldn't be checked (#3138)", () => {
+    const outcomes = createPublishOutcomes();
+    outcomes.showLive(LIVE);
+    render(<PublishOutcomeDialogs state={outcomes.state} openLive={vi.fn()} copyLink={vi.fn()} />);
+    act(() => outcomes.markVisitors(LIVE.operationId, "unchecked"));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Webforge couldn't check whether visitors can see it. Open it in a private browser window to make sure.",
     );
   });
 });

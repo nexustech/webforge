@@ -66,6 +66,8 @@ export const publish = {
   "publish.leftOut.one": "1 item will be left out of your website.",
   "publish.leftOut.other": "{count} items will be left out of your website.",
   "publish.leftOut.checking": "Checking what can be shown…",
+  "publish.leftOut.unchecked":
+    "{appName} couldn't check what will be left out of your website. Close Publish and open it again to check.",
   "publish.destinations.unreadable":
     "The destinations couldn't be read. Close Publish and open it again.",
   // A site with no destinations yet: where it's hosted, as cards (#1014, product owner).
@@ -194,6 +196,8 @@ export const publish = {
   "publish.netlify.protected.body":
     "Visitors get Netlify's sign-in page instead of your site. If your site is for everyone, open it on Netlify and choose Make public (once it's been published), or turn off its visitor access or password protection.",
   "publish.netlify.cancelSignIn": "Cancel Sign-In",
+  "publish.netlify.cancelSignIn.failed":
+    "{appName} couldn't cancel the sign-in. Try Cancel Sign-In again.",
   "publish.netlify.failed.not-set-up":
     "This copy of {appName} can't sign in through Netlify's page yet. Paste a personal access token instead.",
   "publish.netlify.failed.unauthorized":
@@ -203,6 +207,11 @@ export const publish = {
     "Signing in was cancelled. Sign in again, or paste a token instead.",
   "publish.netlify.failed.network":
     "Netlify couldn't be reached. Check your internet connection and try again.",
+  "publish.netlify.failed.rate-limited":
+    "Netlify asked {appName} to wait. Try again in a few minutes.",
+  // A new site asked for, and no answer: it may be there, so trying again could make a second.
+  "publish.netlify.createTimedOut":
+    "Netlify didn't answer in time, and may have made the site already. Look for it under Netlify site before you try again.",
   "publish.netlify.failed.signed-out": "The sign-in has run out. Sign in to Netlify again.",
   "publish.netlify.failed.failed": "Netlify didn't answer as expected. Try again.",
   "publish.netlify.error.signIn": "Sign in to Netlify, or paste a token and choose Connect.",
@@ -268,6 +277,9 @@ export const publish = {
   "publish.live.at": "Visitors can see it at {url}.",
   "publish.live.noAddress":
     "It's on your host now. Edit the destination to add its web address, so {appName} can check it and link to it.",
+  // Whether visitors can see a site on Netlify couldn't be checked.
+  "publish.live.visitorsUnchecked":
+    "{appName} couldn't check whether visitors can see it. Open it in a private browser window to make sure.",
   "publish.live.check.different":
     "That address shows another page for now. Your host may take a few minutes, or the address may point somewhere else.",
   "publish.live.check.unreachable":

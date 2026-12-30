@@ -142,8 +142,11 @@ export function registerPreviewCommands(
   deps: PreviewCommandsDeps,
 ): () => void {
   const { session, library, api, sessionId, phone, tell, confirmCode, onCodeTrusted } = deps;
-  /** Runs `start` once code to trust is confirmed (#649); `notStarted` when it's declined. */
-  const afterCode = (start: () => void, notStarted?: () => void) => {
+  /**
+   * Runs `start` once code to trust is confirmed (#649). Declined, or when it couldn't be asked,
+   * which says `failed` (#3138), nothing starts, which `notStarted` hears.
+   */
+  const afterCode = (failed: string, start: () => void, notStarted?: () => void) => {
     confirmCode(site())
       .then((code) => {
         if (code.go) start();
@@ -151,6 +154,7 @@ export function registerPreviewCommands(
       })
       .catch((error: unknown) => {
         reportFailure("preview.code", error);
+        toast.error(failed);
         notStarted?.();
       });
   };
@@ -363,38 +367,42 @@ export function registerPreviewCommands(
       label: t("command.preview"),
       menu: "file",
       run: () =>
-        afterCode(() => {
-          follow();
-          const shown = session.ui.getState().pageId;
-          const failed = t("preview.failed");
-          void callMain(() => api.open(sessionId(), content(), page()), {
-            context: "preview.open",
-            failed,
-          }).then((opened) => {
-            // A failed call has been said; an AI app waiting for the address hears none follows.
-            if (opened === undefined) {
-              cancelNext();
-              return;
-            }
-            if (opened !== "opened") {
-              toast.error(failed);
-              return;
-            }
-            // The browser may open behind the window: the app says it did (#1009), and what the
-            // page leaves out, which the preview doesn't show (#1512).
-            const leftOut = leftOutOf(shown);
-            if (leftOut === undefined) tell(t("preview.opened"));
-            else tell(t("preview.opened"), leftOut);
-          });
-          // Declined: no open follows, and an AI app waiting for its address hears so at once.
-        }, cancelNext),
+        afterCode(
+          t("preview.failed"),
+          () => {
+            follow();
+            const shown = session.ui.getState().pageId;
+            const failed = t("preview.failed");
+            void callMain(() => api.open(sessionId(), content(), page()), {
+              context: "preview.open",
+              failed,
+            }).then((opened) => {
+              // A failed call has been said; an AI app waiting for the address hears none follows.
+              if (opened === undefined) {
+                cancelNext();
+                return;
+              }
+              if (opened !== "opened") {
+                toast.error(failed);
+                return;
+              }
+              // The browser may open behind the window: the app says it did (#1009), and what the
+              // page leaves out, which the preview doesn't show (#1512).
+              const leftOut = leftOutOf(shown);
+              if (leftOut === undefined) tell(t("preview.opened"));
+              else tell(t("preview.opened"), leftOut);
+            });
+            // Declined: no open follows, and an AI app waiting for its address hears so at once.
+          },
+          cancelNext,
+        ),
     }),
     registry.register({
       id: COMMAND_IDS.previewOnPhone,
       label: t("command.previewOnPhone"),
       menu: "file",
       run: () =>
-        afterCode(() => {
+        afterCode(t("preview.phone.failed"), () => {
           follow();
           phoneRuns.end();
           const set = phoneRuns.setter();

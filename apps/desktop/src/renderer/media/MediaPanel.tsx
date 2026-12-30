@@ -22,6 +22,7 @@ import type { FileMeta, ImageMeta, MediaId, MediaMeta } from "@webforge/model";
 import { ImageIcon, ImagePlusIcon } from "lucide-react";
 import { type DragEvent, type KeyboardEvent, type PointerEvent, useId, useState } from "react";
 import { type MediaApi, mediaImageUrl } from "../../shared/ipc/media.js";
+import { callMain } from "../call-main.js";
 import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
@@ -163,7 +164,9 @@ export function MediaPanel({
     const result = await addWithProgress({
       cancel: () => {
         stop.abort();
-        return media.cancelImport(operationId);
+        // The files after the one being added stop all the same, so a call that fails is only
+        // logged: "it's still going" wouldn't be so.
+        return callMain(() => media.cancelImport(operationId), { context: "media.import.cancel" });
       },
       run: (onProgress) =>
         importOutcome(

@@ -18,10 +18,10 @@ import type { EditorSession } from "../editor/editor-session.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
 import type { EditorSelection } from "../editor/selection.js";
 import type { VersionActions, VersionList } from "../editor/version-history.js";
+import { workingNotice } from "../editor/working-notice.js";
 import { contentToDraw } from "../preview/index.js";
 import { openSiteWith } from "../start/index.js";
 import { fit, newSiteName, previewFailure, savedName, versionName } from "./version-words.js";
-import { workingNotice } from "./working-notice.js";
 
 /** After the next frame is drawn, or at once where nothing is drawn, as in tests without a page. */
 const nextFrame = () =>

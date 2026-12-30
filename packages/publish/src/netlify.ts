@@ -40,6 +40,12 @@ export type NetlifyOptions = {
   readonly pollTimeoutMs?: number;
   /** First retry delay after a network error or a 5xx; doubles each time. Default 1 s. */
   readonly retryBaseMs?: number;
+  /**
+   * How long each call somebody waits for may take, its retries, the waits between them and every
+   * page of a list included (#3138): then it fails as `timeout`. None for a publish, whose files
+   * take as long as they do.
+   */
+  readonly timeLimitMs?: number;
 };
 
 /** How long the check after a publish may wait for Netlify's answers. */
@@ -49,6 +55,10 @@ const VERIFY_TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 3;
 /** The longest we wait before a retry, whatever Netlify's headers ask for. */
 const MAX_RETRY_DELAY_MS = 60_000;
+/** How many sites are asked for at once: the most Netlify gives. */
+const SITES_PER_PAGE = 100;
+/** Far more pages than any account has (10,000 sites), so a list that never ends does. */
+const MAX_SITE_PAGES = 100;
 /** How much of a file `fetch` takes at once. */
 const PIECE_BYTES = 64 * 1024;
 
@@ -148,30 +158,39 @@ function retryDelay(response: Response | null, attempt: number, baseMs: number):
   return Math.min(Math.max(ms, 0), MAX_RETRY_DELAY_MS);
 }
 
+/** Whether `Link`, the header of a page of a list, names one after it. */
+const hasNextPage = (link: string | null) => /;\s*rel="?next\b/i.test(link ?? "");
+
+/** Stops a call, and says when it's to end: a retry that would wait past it isn't waited for. */
+type Within = { readonly signal?: AbortSignal | undefined; readonly endsAt?: number | undefined };
+
+/** What a request sends, and how it's stopped. */
+type RequestInit = Within & {
+  readonly body?: unknown;
+  /** A file to send, in pieces; `movedOn` is called as they go. */
+  readonly bytes?: Uint8Array;
+  readonly movedOn?: (() => void) | undefined;
+};
+
 /** Options of {@link netlifyRequester}: as {@link NetlifyOptions}, but signing in has no token yet. */
 export type NetlifyRequestOptions = Omit<NetlifyOptions, "token"> & { readonly token?: string };
 
 /**
  * Makes validated Netlify API requests: retries rate limits and transient errors, maps failures
- * to {@link PublishError} codes, and keeps the token out of every message.
+ * to {@link PublishError} codes, and keeps the token out of every message. `page` is one page of
+ * a list, with whether there's another.
  */
 export function netlifyRequester(options: NetlifyRequestOptions) {
   const doFetch = options.fetch ?? fetch;
   const base = options.apiBase ?? NETLIFY_API;
   const retryBaseMs = options.retryBaseMs ?? 1_000;
 
-  return async function request<T>(
+  const page = async <T>(
     method: string,
     path: string,
     schema: z.ZodType<T>,
-    init: {
-      body?: unknown;
-      /** A file to send, in pieces; `movedOn` is called as they go. */
-      bytes?: Uint8Array;
-      movedOn?: (() => void) | undefined;
-      signal?: AbortSignal | undefined;
-    } = {},
-  ): Promise<T> {
+    init: RequestInit = {},
+  ): Promise<{ readonly data: T; readonly more: boolean }> => {
     throwIfCancelled(init.signal);
     const headers: Record<string, string> =
       options.token === undefined ? {} : { Authorization: `Bearer ${options.token}` };
@@ -189,6 +208,12 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
     // GET and PUT (file uploads) are safe to repeat; a POST that failed with a 5xx may have
     // happened, so only a 429 (refused before doing anything) retries it.
     const repeatable = method === "GET" || method === "PUT";
+    /** Waits before trying again, or fails with `why` when the call would end first. */
+    const waitToRetry = async (from: Response | null, attempt: number, why: PublishError) => {
+      const ms = retryDelay(from, attempt, retryBaseMs);
+      if (init.endsAt !== undefined && Date.now() + ms >= init.endsAt) throw why;
+      await sleep(ms, init.signal);
+    };
     let response: Response;
     for (let attempt = 0; ; attempt++) {
       // A stream is read once: each try sends the file from its start.
@@ -205,24 +230,22 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
         }).finally(() => file?.ended());
       } catch (error) {
         throwIfCancelled(init.signal);
-        if (!repeatable || attempt >= MAX_RETRIES) {
-          throw new PublishError("network", `Netlify could not be reached (${what})`, {
-            cause: error,
-          });
-        }
-        await sleep(retryDelay(null, attempt, retryBaseMs), init.signal);
+        const unreachable = new PublishError("network", `Netlify could not be reached (${what})`, {
+          cause: error,
+        });
+        if (!repeatable || attempt >= MAX_RETRIES) throw unreachable;
+        await waitToRetry(null, attempt, unreachable);
         continue;
       }
       if (response.ok) break;
       const retry =
         response.status === 429 || (repeatable && response.status >= 500 && response.status < 600);
-      if (!retry || attempt >= MAX_RETRIES) {
-        throw new PublishError(
-          codeForStatus(response.status),
-          `Netlify answered ${response.status} to ${what}`,
-        );
-      }
-      await sleep(retryDelay(response, attempt, retryBaseMs), init.signal);
+      const refused = new PublishError(
+        codeForStatus(response.status),
+        `Netlify answered ${response.status} to ${what}`,
+      );
+      if (!retry || attempt >= MAX_RETRIES) throw refused;
+      await waitToRetry(response, attempt, refused);
     }
     const parsed = schema.safeParse(await response.json().catch(() => undefined));
     if (!parsed.success) {
@@ -230,23 +253,67 @@ export function netlifyRequester(options: NetlifyRequestOptions) {
         cause: parsed.error,
       });
     }
-    return parsed.data;
+    return { data: parsed.data, more: hasNextPage(response.headers.get("Link")) };
   };
+  const request = async <T>(
+    method: string,
+    path: string,
+    schema: z.ZodType<T>,
+    init?: RequestInit,
+  ): Promise<T> => (await page(method, path, schema, init)).data;
+  return { request, page };
 }
 
 /** A small, typed client for the Netlify endpoints Webforge uses. */
 export function netlifyClient(options: NetlifyOptions) {
-  const request = netlifyRequester(options);
+  const { request, page } = netlifyRequester(options);
+  const { timeLimitMs } = options;
+  /** Runs `call`, all its requests within the time limit, if there's one. */
+  const limited = async <T>(
+    signal: AbortSignal | undefined,
+    call: (within: Within) => Promise<T>,
+  ): Promise<T> => {
+    if (timeLimitMs === undefined) return call({ signal });
+    const timeout = AbortSignal.timeout(timeLimitMs);
+    const either = signal === undefined ? timeout : AbortSignal.any([signal, timeout]);
+    try {
+      return await call({ signal: either, endsAt: Date.now() + timeLimitMs });
+    } catch (error) {
+      throwIfCancelled(signal);
+      if (!timeout.aborted) throw error;
+      throw new PublishError("timeout", "Netlify did not answer in time", { cause: error });
+    }
+  };
   const site = (siteId: string) => `/sites/${encodeURIComponent(siteId)}`;
   const deploy = (deployId: string) => `/deploys/${encodeURIComponent(deployId)}`;
 
   return {
     /** The signed-in user; fails with `unauthorized` if the token is invalid. */
-    currentUser: (signal?: AbortSignal) => request("GET", "/user", userSchema, { signal }),
+    currentUser: (signal?: AbortSignal) =>
+      limited(signal, (within) => request("GET", "/user", userSchema, within)),
+    /**
+     * Every site of the account (#3145), a page at a time by its number: never the address the
+     * answer's `Link` header gives, as the token goes with each request. A page that fails fails
+     * it all, so a part of the list never passes for the whole.
+     */
     listSites: (signal?: AbortSignal) =>
-      request("GET", "/sites?filter=all", z.array(siteSchema), { signal }),
+      limited(signal, async (within) => {
+        // By id: one that moves to the next page meanwhile comes twice.
+        const sites = new Map<string, NetlifySite>();
+        for (let number = 1; number <= MAX_SITE_PAGES; number++) {
+          const { data, more } = await page(
+            "GET",
+            `/sites?filter=all&per_page=${SITES_PER_PAGE}&page=${number}`,
+            z.array(siteSchema),
+            within,
+          );
+          for (const each of data) if (!sites.has(each.id)) sites.set(each.id, each);
+          if (!more) return [...sites.values()];
+        }
+        throw new PublishError("failed", "Netlify's list of sites did not end");
+      }),
     getSite: (siteId: string, signal?: AbortSignal) =>
-      request("GET", site(siteId), siteSchema, { signal }),
+      limited(signal, (within) => request("GET", site(siteId), siteSchema, within)),
     /**
      * Creates a site; Netlify picks a random name if `name` is not given or taken. With its form
      * detection on if Netlify takes it (ADR 0006 decision 6): new sites have it off, and Netlify
@@ -254,18 +321,19 @@ export function netlifyClient(options: NetlifyOptions) {
      * refused with it (`rejected`: 400 or 422) is made once more without it, and the site is
      * created either way.
      */
-    createSite: async (name?: string, signal?: AbortSignal) => {
-      const named = name === undefined ? {} : { name };
-      try {
-        return await request("POST", "/sites", siteSchema, {
-          body: { ...named, processing_settings: { ignore_html_forms: false } },
-          signal,
-        });
-      } catch (error) {
-        if (!(error instanceof PublishError) || error.code !== "rejected") throw error;
-        return request("POST", "/sites", siteSchema, { body: named, signal });
-      }
-    },
+    createSite: (name?: string, signal?: AbortSignal) =>
+      limited(signal, async (within) => {
+        const named = name === undefined ? {} : { name };
+        try {
+          return await request("POST", "/sites", siteSchema, {
+            body: { ...named, processing_settings: { ignore_html_forms: false } },
+            ...within,
+          });
+        } catch (error) {
+          if (!(error instanceof PublishError) || error.code !== "rejected") throw error;
+          return request("POST", "/sites", siteSchema, { body: named, ...within });
+        }
+      }),
     /** Starts a file-digest deploy; `files` maps `/path` to SHA-1. */
     createDeploy: (siteId: string, files: Record<string, string>, signal?: AbortSignal) =>
       request("POST", `${site(siteId)}/deploys`, deploySchema, { body: { files }, signal }),
@@ -284,8 +352,6 @@ export function netlifyClient(options: NetlifyOptions) {
         movedOn,
         signal,
       }),
-    listDeploys: (siteId: string, signal?: AbortSignal) =>
-      request("GET", `${site(siteId)}/deploys`, z.array(deploySchema), { signal }),
     /** Makes an earlier deploy live again (rollback). */
     restoreDeploy: (siteId: string, deployId: string, signal?: AbortSignal) =>
       request(
@@ -433,13 +499,17 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
     },
 
     /**
-     * Restores `version`, an earlier deploy of the site, if Netlify still lists it as ready (it
+     * Restores `version`, an earlier deploy of the site, if Netlify still has it as ready (it
      * keeps deploys for a time that depends on the account): the site serves it again at once,
-     * with nothing sent. A deploy it no longer lists gives `undefined`, to rebuild instead.
+     * with nothing sent. One it no longer has gives `undefined`, to rebuild instead. Asked for by
+     * its id, so however many have been made since, it's found (#3145).
      */
     async restore(version, dest, signal): Promise<PublishedEvent | undefined> {
-      const deploys = await client.listDeploys(dest.siteId, signal);
-      if (!deploys.some(({ id, state }) => id === version && state === "ready")) return undefined;
+      const deploy = await client.getDeploy(version, signal).catch((error: unknown) => {
+        if (error instanceof PublishError && error.code === "not-found") return undefined;
+        throw error;
+      });
+      if (deploy?.state !== "ready" || deploy.site_id !== dest.siteId) return undefined;
       const restored = await client.restoreDeploy(dest.siteId, version, signal);
       const site = await client.getSite(dest.siteId, signal);
       return {

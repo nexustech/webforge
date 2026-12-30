@@ -32,10 +32,10 @@ const liveState = (live: LivePublish, toFix = 0) => {
 };
 
 /** *Your site is live* with every note it can have, and `leftOut`. */
-const withEveryNote = (leftOut: ReportLines) => {
+const withEveryNote = (leftOut: ReportLines, visitors: "protected" | "unchecked" = "protected") => {
   const outcomes = createPublishOutcomes();
   outcomes.showLive({ ...LIVE, check: "different", versionSaved: false, leftOut }, 15);
-  outcomes.markProtected(LIVE.operationId);
+  outcomes.markVisitors(LIVE.operationId, visitors);
   return outcomes.state;
 };
 
@@ -145,10 +145,28 @@ export const LiveButProtected: Story = {
     state: (() => {
       const outcomes = createPublishOutcomes();
       outcomes.showLive({ ...LIVE, url: "https://rosas-bakery.netlify.app" });
-      outcomes.markProtected(LIVE.operationId);
+      outcomes.markVisitors(LIVE.operationId, "protected");
       return outcomes.state;
     })(),
   },
+};
+
+/** Live on Netlify, but whether visitors can see it couldn't be checked (#3138). */
+export const LiveVisitorsUnchecked: Story = {
+  args: {
+    state: (() => {
+      const outcomes = createPublishOutcomes();
+      outcomes.showLive({ ...LIVE, url: "https://rosas-bakery.netlify.app" });
+      outcomes.markVisitors(LIVE.operationId, "unchecked");
+      return outcomes.state;
+    })(),
+  },
+};
+
+/** That with every other note, in the smallest window: the list scrolls, not the dialog. */
+export const LiveVisitorsUncheckedAndNotes: Story = {
+  ...LiveWithManyLeftOutAndNotes,
+  args: { state: withEveryNote(MANY_LEFT_OUT, "unchecked") },
 };
 
 /** Live on a host without a web address: nothing to open or copy yet. */

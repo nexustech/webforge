@@ -51,7 +51,7 @@ function fakeNetlify(overrides: Partial<NetlifyDestinationApi> = {}) {
       status: "signed-in",
       handle: HANDLE,
     })),
-    cancelSignIn: vi.fn(),
+    cancelSignIn: vi.fn(async () => undefined),
     forgetSignIn: vi.fn(),
     signInWithToken: vi.fn<NetlifyDestinationApi["signInWithToken"]>(async () => ({
       status: "signed-in",
@@ -168,7 +168,7 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
           answer = resolve;
         }),
     );
-    const cancelSignIn = vi.fn(() => answer({ status: "failed", reason: "cancelled" }));
+    const cancelSignIn = vi.fn(async () => answer({ status: "failed", reason: "cancelled" }));
     const netlify = fakeNetlify({ canSignIn: true, signIn, cancelSignIn });
     const { user } = setUp(netlify);
     await user.click(screen.getByRole("button", { name: "Sign In with Netlify" }));
@@ -186,6 +186,47 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
       screen.queryByText("Signing in was cancelled. Sign in again, or paste a token instead."),
     ).toBeNull();
     expect(screen.queryByText(/Approve Webforge/)).toBeNull();
+  });
+
+  it("says when a sign-in couldn't be cancelled, still waiting, and can be asked again (#3138)", async () => {
+    const cancelSignIn = vi.fn(async () => Promise.reject(new Error("IPC failed")));
+    const signIn = vi.fn<NetlifyDestinationApi["signIn"]>(() => new Promise(() => undefined));
+    const { user } = setUp(fakeNetlify({ canSignIn: true, signIn, cancelSignIn }));
+    await user.click(screen.getByRole("button", { name: "Sign In with Netlify" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel Sign-In" }));
+
+    const said = "Webforge couldn't cancel the sign-in. Try Cancel Sign-In again.";
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.getByText(/Approve Webforge/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel Sign-In" }));
+    expect(cancelSignIn).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(said)).toBeTruthy();
+  });
+
+  it("reads the sites again when a new one may have been made (#3138)", async () => {
+    const netlify = fakeNetlify();
+    const form = (refused?: NetlifyDestinationFormProps["refused"]) => (
+      <InPublish
+        form={(back) => (
+          <NetlifyDestinationForm
+            netlify={netlify}
+            refused={refused}
+            onSave={() => undefined}
+            onBack={back}
+          />
+        )}
+      />
+    );
+    const { rerender } = render(form());
+    const user = userEvent.setup({ delay: null });
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await screen.findByLabelText("Netlify site");
+    expect(netlify.sites).toHaveBeenCalledTimes(1);
+    rerender(form({ message: "Not saved." }));
+    expect(netlify.sites).toHaveBeenCalledTimes(1);
+    rerender(form({ message: "It may be there.", readSites: true }));
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(2));
   });
 
   it("makes a new site, named or left for Netlify to name", async () => {

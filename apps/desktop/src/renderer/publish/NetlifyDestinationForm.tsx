@@ -14,6 +14,7 @@ import { callMain } from "../call-main.js";
 import type { Loaded } from "../editor/loaded.js";
 import { useLatest } from "../editor/use-latest.js";
 import { useLoaded } from "../editor/use-loaded.js";
+import { reportFailure } from "../log.js";
 import "../shell/form-messages.js";
 
 /**
@@ -26,6 +27,7 @@ export type NetlifyFailure =
   | "timeout"
   | "cancelled"
   | "network"
+  | "rate-limited"
   | "signed-out"
   | "failed";
 
@@ -59,8 +61,11 @@ export type NetlifyDestinationApi = {
   readonly canSignIn: boolean;
   /** Signs in in the person's browser, through Netlify's page, until approved or cancelled. */
   readonly signIn: () => Promise<SignInResult>;
-  /** Stops waiting for the browser: the sign-in answers `cancelled`. Nothing when none waits. */
-  readonly cancelSignIn: () => void;
+  /**
+   * Stops waiting for the browser: the sign-in answers `cancelled`. Nothing when none waits. Fails
+   * when main couldn't be asked: it's still waiting.
+   */
+  readonly cancelSignIn: () => Promise<void>;
   /** Checks a pasted personal access token, and holds it as a sign-in. */
   readonly signInWithToken: (token: string) => Promise<SignInResult>;
   /**
@@ -133,7 +138,12 @@ type Sites = Loaded<Awaited<ReturnType<NetlifyDestinationApi["sites"]>>> | undef
 /** What signing in is doing. */
 type Signing =
   | { readonly status: "idle" }
-  | { readonly status: "waiting"; readonly via: "browser" | "token" }
+  | {
+      readonly status: "waiting";
+      readonly via: "browser" | "token";
+      /** Cancel Sign-In failed: it's still waiting. */
+      readonly notCancelled?: true;
+    }
   | { readonly status: "failed"; readonly reason: NetlifyFailure };
 
 export type NetlifyDestinationFormProps = {
@@ -149,7 +159,7 @@ export type NetlifyDestinationFormProps = {
   /** Saves it; a promise holds the form's Save until it settles (#2522). */
   readonly onSave: (saved: NetlifySaved) => FormSaveReturn;
   /** Why the last Save was refused, said by the form's buttons (#1737). */
-  readonly refused?: { readonly message: string } | undefined;
+  readonly refused?: { readonly message: string; readonly readSites?: true } | undefined;
   /** Back to Publish's list, which asks first when a value changed (#1456). */
   readonly onBack: () => void;
 };
@@ -186,7 +196,8 @@ export function NetlifyDestinationForm({
     return () => {
       closed.current = true;
       const { account: made, netlify: calls } = last.current;
-      calls.cancelSignIn();
+      // Only logged: the form has gone, and main stops waiting after 5 minutes anyway.
+      void callMain(() => calls.cancelSignIn(), { context: "publish.netlify.cancel" });
       if (made !== undefined && "handle" in made) calls.forgetSignIn(made.handle);
     };
   }, []);
@@ -196,10 +207,12 @@ export function NetlifyDestinationForm({
   // logged (#2009). The key and the load come from the one sign-in: without it there's no key, so
   // nothing is asked.
   const { sites: listSites } = netlify;
+  // Read again when a new site may have been made though Netlify didn't answer (#3138).
+  const again = refused?.readSites === true ? refused : undefined;
   const listing =
     account === undefined
       ? undefined
-      : { key: [account, listSites], load: () => listSites(account) };
+      : { key: [account, listSites, again], load: () => listSites(account) };
   const read = useLoaded(listing?.key, listing?.load ?? unasked, {
     context: "publish.netlify.sites",
   });
@@ -233,6 +246,19 @@ export function NetlifyDestinationForm({
     }
   };
 
+  /** Cancel Sign-In: the sign-in then answers that it was cancelled, or it says it couldn't. */
+  const cancelSignIn = async () => {
+    // Said again, and read out, when it fails again; and only of the sign-in it was pressed in.
+    const waiting: Signing = { status: "waiting", via: "browser" };
+    setSigning(waiting);
+    try {
+      await netlify.cancelSignIn();
+    } catch (error) {
+      reportFailure("publish.netlify.cancel", error);
+      setSigning((now) => (now === waiting ? { ...waiting, notCancelled: true } : now));
+    }
+  };
+
   const listed = listedIn(sites) ?? [];
   const siteOf = (id: string) => listed.find((site) => site.id === id);
 
@@ -249,7 +275,7 @@ export function NetlifyDestinationForm({
             connected={account !== undefined}
             tokenTyped={values.token.trim() !== ""}
             onSignIn={() => void signIn("browser")}
-            onCancel={netlify.cancelSignIn}
+            onCancel={() => void cancelSignIn()}
             onConnect={() => void signIn("token", values.token.trim())}
           />
           {/* The picker shows once they're listed: until then, loading, or why it couldn't. */}
@@ -444,6 +470,11 @@ function SignIn({
                 ? "publish.netlify.waitingBrowser"
                 : "publish.netlify.connecting",
             )}
+          </span>
+        )}
+        {waiting && signing.notCancelled === true && (
+          <span className="block text-destructive-text">
+            {t("publish.netlify.cancelSignIn.failed")}
           </span>
         )}
         {signing.status === "failed" && (

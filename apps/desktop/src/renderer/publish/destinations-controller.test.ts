@@ -589,6 +589,20 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(onSaved).toHaveBeenCalled();
     });
 
+    it("says a new site may be there when Netlify didn't answer, for its form to look (#3138)", async () => {
+      const netlify = fakeNetlifySaves();
+      netlify.createSite.mockResolvedValueOnce({ status: "failed", reason: "timeout" });
+      const { controller, state } = await setUp([], { netlify });
+      controller.edit({ kind: "netlify", listed: undefined });
+      void controller.saveNetlify(NEW_SITE);
+      await settle();
+      expect(state().refused).toEqual({
+        message: t("publish.netlify.createTimedOut"),
+        readSites: true,
+      });
+      expect(netlify.save).not.toHaveBeenCalled();
+    });
+
     it("makes a new site once: a second Save, or one after a failed save, uses it (#826 review)", async () => {
       const netlify = fakeNetlifySaves();
       netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });

@@ -68,6 +68,13 @@ export type Editing = {
 /** Each destination's last test, by its id: running, or what it found. */
 type Tests = Readonly<Record<string, ConnectionResult | "testing">>;
 
+/** Why a save was refused, for its form to say. */
+export type Refused = {
+  readonly message: string;
+  /** A Netlify site may have been made all the same: its form reads the sites again (#3138). */
+  readonly readSites?: true;
+};
+
 /** What the Publish dialog's destinations show (see {@link createDestinationsController}). */
 type DestinationsState = {
   /**
@@ -93,7 +100,7 @@ type DestinationsState = {
   readonly removing: ListedDestination | undefined;
   readonly tests: Tests;
   /** Why the destination being edited couldn't be saved (#1737): said in its form, by its buttons. */
-  readonly refused: { readonly message: string } | undefined;
+  readonly refused: Refused | undefined;
   /**
    * The destination last saved as its form went, and the read of the list that will hold it: the
    * focus goes to its row then (#1456). A new one for each save.
@@ -274,8 +281,8 @@ export function createDestinationsController(
    * dialog is open, as the person started that save and a Netlify site may have been made for it
    * (#2474). Once the dialog has closed, it's dropped.
    */
-  const refuse = (set: FormSetter, message: string) => {
-    if (set.live()) set({ refused: { message } });
+  const refuse = (set: FormSetter, message: string, more: Omit<Refused, "message"> = {}) => {
+    if (set.live()) set({ refused: { message, ...more } });
     else if (isOpen) notify(message);
   };
   /**
@@ -358,6 +365,13 @@ export function createDestinationsController(
     }
   };
 
+  /** Says why a site couldn't be made; given up on, it may be there, so the sites are read again. */
+  const refuseSite = (set: FormSetter, reason: NetlifyFailure) => {
+    if (reason === "timeout") {
+      refuse(set, t("publish.netlify.createTimedOut"), { readSites: true });
+    } else refuse(set, netlifyFailureMessage(reason));
+  };
+
   /** Makes a site named `asked` in `account` (`by`, as JSON), kept from then on. */
   const make = async (account: NetlifyAccount, by: string, asked: string | undefined) => {
     const alive = setter();
@@ -421,7 +435,7 @@ export function createDestinationsController(
     const makeOne = async () => {
       const created = await make(account, by, asked);
       if (created.status === "failed") {
-        refuse(set, netlifyFailureMessage(created.reason));
+        refuseSite(set, created.reason);
         return undefined;
       }
       // Its form has gone: the site is kept for trying again, and nothing is saved for a form
@@ -435,7 +449,7 @@ export function createDestinationsController(
     // Being made under this sign-in already, for a form since left: this save's too, or its failure.
     const joined = await making.find((each) => each.signIn === by)?.created;
     if (joined?.status === "failed") {
-      refuse(set, netlifyFailureMessage(joined.reason));
+      refuseSite(set, joined.reason);
       return undefined;
     }
     const known = await keptSite(set, asked, id, (each) => each.signIns.has(by));

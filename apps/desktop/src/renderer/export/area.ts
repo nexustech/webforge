@@ -43,7 +43,8 @@ export function openExported(open: OpenExported, sessionId: string): void {
     context: "export.open",
     failed: t("export.report.openFailed"),
   }).then((opened) => {
-    if (opened === "missing") toast.error(t("export.report.missing"));
+    // `none`: no export of the site as it's open now, which is to export it again too (#3138).
+    if (opened === "missing" || opened === "none") toast.error(t("export.report.missing"));
   });
 }
 

@@ -120,13 +120,14 @@ export type ExportFlow = {
 /**
  * Exports `site` with `choices`, drawn with `library`'s components, showing its progress as a
  * toast whose Cancel button stops it (3.1, `runWithProgress`); the outcome comes back for the
- * report.
+ * report. `keep` is whether main remembers the choices for the next export.
  */
 function exportWithProgress(
   flow: ExportFlow,
   site: SiteDoc,
   library: ComponentLibrary,
   choices: ExportChoices,
+  keep: boolean,
 ): Promise<{ readonly result: ExportResult; readonly progress: string | number }> {
   // Simple mode doesn't offer developer files, so it writes none, while the site keeps Advanced
   // mode's choice (T2).
@@ -143,7 +144,11 @@ function exportWithProgress(
     cancelling: t("export.cancelling"),
     cancel: () => flow.cancel(operationId),
     run: (onProgress) =>
-      flow.exportSite(exportRequestFor(site, library, choices, output), operationId, onProgress),
+      flow.exportSite(
+        { ...exportRequestFor(site, library, choices, output), ...(keep ? {} : { forget: true }) },
+        operationId,
+        onProgress,
+      ),
     failed: { status: "failed", reason: "build-failed" },
     failureKey: "export",
   });
@@ -178,10 +183,11 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
             catalogue: flow.catalogue(),
           };
           if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
-          // A site whose choices can't be read exports from the defaults.
-          let last =
-            (await callMain(() => flow.choices(), { context: "export.choices" })) ??
-            DEFAULT_EXPORT_CHOICES;
+          // A site whose choices can't be read exports from the defaults, and keeps nothing of this
+          // export: they'd take the place of the person's own for good (#3138).
+          const read = await callMain(() => flow.choices(), { context: "export.choices" });
+          const keep = read !== undefined;
+          let last = read ?? DEFAULT_EXPORT_CHOICES;
           if (last.askWebAddress && !hasWebAddress(flow.site())) {
             const answer = await flow.dialogs.askWebAddress();
             if (answer === "cancel") return;
@@ -190,15 +196,18 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
               // it can't be: this export goes on, and it's asked again next time.
               const remembered = { ...last, askWebAddress: false };
               last = remembered;
-              await callMain(() => flow.saveChoices(remembered), { context: "export.choices" });
+              if (keep) {
+                await callMain(() => flow.saveChoices(remembered), { context: "export.choices" });
+              }
             }
             if (answer === "add" && !(await flow.showSettings("site", "address"))) return;
           }
+          if (!keep) toast.error(t("export.choicesUnread"));
           const chosen = await flow.dialogs.chooseOptions(last, flow.advanced());
           if (chosen === undefined) return;
           // As it is now: Site Settings may have just been saved.
           const site = flow.site();
-          const { result, progress } = await exportWithProgress(flow, site, library, chosen);
+          const { result, progress } = await exportWithProgress(flow, site, library, chosen, keep);
           if (result.status === "exported") {
             toast.dismiss(progress);
             flow.dialogs.showReport(exportReport(result, site, flow.toFix()));

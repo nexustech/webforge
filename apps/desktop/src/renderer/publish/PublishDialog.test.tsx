@@ -58,7 +58,7 @@ function fakeNetlify() {
       status: "failed",
       reason: "not-set-up",
     })),
-    cancelSignIn: vi.fn(),
+    cancelSignIn: vi.fn(async () => undefined),
     forgetSignIn: vi.fn(),
     signInWithToken: vi.fn<NetlifyPublishApi["signInWithToken"]>(async () => ({
       status: "signed-in",
@@ -147,6 +147,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     setUp([], undefined, undefined, undefined, undefined, {
       count: 2,
       checking: true,
+      unchecked: false,
       show: vi.fn(),
     });
     const dialog = await screen.findByRole("dialog");
@@ -155,6 +156,20 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(await within(dialog).findByText("Checking what can be shown…")).toBeTruthy();
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(document.activeElement?.textContent).not.toBe("Show in Site Check");
+  });
+
+  it("says what's left out couldn't be checked, over the count known so far (#3138)", async () => {
+    setUp([], undefined, undefined, undefined, undefined, {
+      count: 2,
+      checking: false,
+      unchecked: true,
+      show: vi.fn(),
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("2 items will be left out of your website.")).toBeTruthy();
+    expect(within(dialog).getByRole("alert").textContent).toBe(
+      "Webforge couldn't check what will be left out of your website. Close Publish and open it again to check.",
+    );
   });
 
   it("lists each destination by name, where it is, and whether its password is here", async () => {

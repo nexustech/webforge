@@ -1,14 +1,14 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import { Dialog, DialogContent, LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { screen, waitFor } from "storybook/test";
+import { screen, userEvent, waitFor } from "storybook/test";
 import { type NetlifyDestinationApi, NetlifyDestinationForm } from "./NetlifyDestinationForm.js";
 
 /** A Netlify account with two sites, the second with visitor access on. */
 const netlify: NetlifyDestinationApi = {
   canSignIn: true,
   signIn: async () => ({ status: "signed-in", handle: "8d2c1f0e-1111-4222-8333-444455556666" }),
-  cancelSignIn: () => undefined,
+  cancelSignIn: async () => undefined,
   forgetSignIn: () => undefined,
   signInWithToken: async () => ({
     status: "signed-in",
@@ -100,5 +100,31 @@ export const ReadingSites: Story = {
   play: async () => {
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS));
     await waitFor(() => screen.getByText(t("publish.netlify.loadingSites")));
+  },
+};
+
+/** Cancel Sign-In failed (#3138): still waiting for the browser, with what to do. */
+export const SignInNotCancelled: Story = {
+  args: {
+    netlify: {
+      ...netlify,
+      signIn: () => new Promise(() => undefined),
+      cancelSignIn: async () => Promise.reject(new Error("Not reached")),
+    },
+  },
+  play: async () => {
+    const press = async (name: string) =>
+      userEvent.click(await screen.findByRole("button", { name }));
+    await press(t("publish.netlify.signIn"));
+    await press(t("publish.netlify.cancelSignIn"));
+    await screen.findByText(/couldn't cancel the sign-in/);
+  },
+};
+
+/** A new site Netlify didn't answer for (#3138): it may be in the list. */
+export const NewSiteTimedOut: Story = {
+  args: {
+    ...Editing.args,
+    refused: { message: t("publish.netlify.createTimedOut"), readSites: true },
   },
 };

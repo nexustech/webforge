@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Toaster, toast } from "@webforge/editor-ui";
 import { vi } from "vitest";
-import { answersByStatus } from "../../../shared/ipc/contract-kit.test-helper.js";
+import { answersByKind, kindOfAnswer } from "../../../shared/ipc/contract-kit.test-helper.js";
 import type { IpcEntry } from "../../../shared/ipc-api.js";
 
 // The judge of the calls check (#3100): it makes one call to main go wrong in each way it can, from
@@ -28,8 +28,21 @@ export type CallEntry = {
   readonly draw: (give: (api: object) => void) => { readonly site: () => unknown } | undefined;
   /** What the person does first: what they open and type. */
   readonly before?: () => Promise<void>;
+  /**
+   * The API's method that makes the call, when it isn't the call's own name: a hand-written one,
+   * what it gives back when main answers `answer`, and main's answer read from that.
+   */
+  readonly through?: {
+    readonly method: string;
+    readonly gives: (answer: unknown) => unknown;
+    readonly reads: (given: unknown) => unknown;
+  };
+  /** Reasons a failure is tried with besides the first, for those with words of their own. */
+  readonly reasons?: readonly string[];
   /** The control that makes the call. Left out for one made as the place is drawn. */
   readonly press?: () => HTMLElement;
+  /** For a select, the value picked in it, in place of a press. */
+  readonly picks?: string;
   /** What main sends while it works, for a call that waits for a system dialog first. */
   readonly meanwhileSent?: (args: readonly unknown[]) => void;
   /** Given when the work can take long; without it, how long it takes isn't checked. */
@@ -39,6 +52,23 @@ export type CallEntry = {
   /** What the judge finds that is right all the same. One that excuses nothing is a finding. */
   readonly excused?: readonly Excuse[];
 };
+
+/** Excuses a second press that reaches main too, for `why`. */
+export const twice = (why: string) => ({
+  when: "pressed twice",
+  what: "main is asked 2 times",
+  why,
+});
+
+/** Excuses a call that did nothing and doesn't say so, for `why`. */
+export const quiet = (why: string) => ({
+  when: "does nothing",
+  what: "it looks as if the button is broken",
+  why,
+});
+
+/** Work that never answers, for an entry of what stops it. */
+export const underWay = () => new Promise<never>(() => undefined);
 
 /** Something the person isn't told, or loses. */
 export type Finding = {
@@ -70,7 +100,10 @@ const nameOf = (element: Element): string => {
         .join(" "),
     );
   }
-  const labelled = element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
+  const labelled =
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement;
   return plain(
     element.getAttribute("aria-label") ??
       (labelled ? element.labels?.[0]?.textContent : undefined) ??
@@ -103,6 +136,19 @@ const field = (name: string) => named(all("input, textarea"), name);
 export const type = (name: string, text: string) =>
   act(async () => void fireEvent.change(field(name), { target: { value: text } }));
 
+/** Chooses `value` in the select named `name`; without one, the card or option that `name` starts. */
+export const choose = (name: string, value?: string) =>
+  act(async () => {
+    if (value !== undefined) {
+      fireEvent.change(named(all("select"), name), { target: { value } });
+      return;
+    }
+    const options = all('input[type="radio"]');
+    const one = options.find((each) => nameOf(each).startsWith(name));
+    if (one === undefined) throw new Error(`No option starts ${name}: ${options.map(nameOf)}`);
+    fireEvent.click(one);
+  });
+
 /** The names pressed on the way to the control: any of them there again is a way to go on. */
 let onTheWay = new Set<string>();
 
@@ -110,6 +156,23 @@ let onTheWay = new Set<string>();
 export const click = async (element: HTMLElement) => {
   onTheWay.add(nameOf(element));
   await act(async () => void fireEvent.click(element));
+};
+
+/** Opens the menu of the button named `name`, on the way to one of its items. */
+export const openMenu = async (name: string) => {
+  onTheWay.add(name);
+  await act(async () => void fireEvent.keyDown(button(name), { key: "Enter" }));
+};
+
+/** The item named `name` in the menu that's open. */
+export const menuItem = (name: string) => named(all('[role="menuitem"]'), name);
+
+/** The radio button, tick box or select whose name starts with `name`. */
+export const control = (name: string) => {
+  const found = all('select, input[type="radio"], input[type="checkbox"], [role="switch"]');
+  const one = found.find((each) => nameOf(each).startsWith(name));
+  if (one === undefined) throw new Error(`No control starts ${name}: ${found.map(nameOf)}`);
+  return one;
 };
 
 const isOff = (element: Element) =>
@@ -143,17 +206,19 @@ const typed = () =>
     }),
   );
 
-/** The names of the buttons and links that work now. */
-const working = () =>
-  new Set(all("button, a").flatMap((each) => (isOff(each) ? [] : nameOf(each))));
+/** What a person presses or picks from. */
+const CONTROLS = 'button, a, select, input[type="radio"], input[type="checkbox"]';
+
+/** The names of the controls that work now. */
+const working = () => new Set(all(CONTROLS).flatMap((each) => (isOff(each) ? [] : nameOf(each))));
 
 /** The page as the person sees it: its words, and which controls work. */
 const page = () => JSON.stringify([plain(document.body.textContent), [...working()]]);
 
 type Seen = {
   readonly calls: number;
-  /** The `status` the stand-in answered with, if its answer has one. */
-  readonly status: unknown;
+  /** The kind of answer the stand-in gave (`kindOfAnswer`), if it has one. */
+  readonly kind: string | undefined;
   readonly said: readonly string[];
   /** Whether the control works, or one pressed before it: made again, the call may go well. */
   readonly again: boolean;
@@ -170,12 +235,14 @@ type Seen = {
 };
 
 /** Draws `entry`, makes its call go wrong by `fault`, and sees what the person sees. */
-async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen> {
+async function run(entry: CallEntry, call: string, fault: Fault): Promise<Seen> {
   // The clock is the test's own, so ten seconds of waiting take none.
   vi.useFakeTimers();
   onTheWay = new Set();
+  const same = (answer: unknown) => answer;
+  const { method, gives, reads } = entry.through ?? { method: call, gives: same, reads: same };
   let calls = 0;
-  let status: unknown;
+  let kind: string | undefined;
   let args: readonly unknown[] = [];
   const held: (() => void)[] = [];
   const give = (api: object) => {
@@ -185,10 +252,10 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
       calls++;
       args = given;
       if (fault.kind === "fails") throw new Error("The call failed, as the check asked");
-      if (fault.kind === "answers") return structuredClone(fault.answer);
+      if (fault.kind === "answers") return gives(structuredClone(fault.answer));
       if (fault.kind === "held") await new Promise<void>((resolve) => held.push(resolve));
       const answer: unknown = await Reflect.apply(answered, api, given);
-      if (typeof answer === "object" && answer !== null) status = Reflect.get(answer, "status");
+      kind = kindOfAnswer(reads(answer));
       return answer;
     });
   };
@@ -212,7 +279,9 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
     // Whatever holds the control now, as a person would press it: nothing, once it has gone.
     const go = () =>
       act(async () => {
-        if (control?.isConnected) fireEvent.click(control);
+        if (!control?.isConnected) return;
+        if (entry.picks === undefined) fireEvent.click(control);
+        else fireEvent.change(control, { target: { value: entry.picks } });
       });
     await go();
     await settle();
@@ -250,7 +319,7 @@ async function run(entry: CallEntry, method: string, fault: Fault): Promise<Seen
     const now = working();
     return {
       calls,
-      status,
+      kind,
       said: newlySaid(before.said),
       again: name === undefined || now.has(name) || [...now].some((each) => onTheWay.has(each)),
       newControls: newControls(),
@@ -312,10 +381,10 @@ export async function judge(
 
   const held = await run(entry, method, { kind: "held", meanwhile: pressed ? "press" : "wait" });
   add("fails", untold(await run(entry, method, { kind: "fails" }), good, held, pressed));
-  for (const { status, answer } of answersByStatus(contract.response)) {
-    if (status === good.status || CALLED_OFF.has(status)) continue;
+  for (const { kind, answer } of answersByKind(contract.response, entry.reasons)) {
+    if (kind === good.kind || CALLED_OFF.has(kind)) continue;
     const seen = await run(entry, method, { kind: "answers", answer });
-    add(`answers ${status}`, untold(seen, good, held, pressed));
+    add(`answers ${kind}`, untold(seen, good, held, pressed));
   }
   // A call that answers nothing can't say that it did nothing.
   if (pressed && contract.response.safeParse(null).success) {

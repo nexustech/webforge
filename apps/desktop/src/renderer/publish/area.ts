@@ -95,7 +95,7 @@ export const publishArea: Area<WindowContext> = {
         versionUnpublished.id === version?.id ? loadedOr(versionUnpublished.count, 0) : 0,
       );
       // What a publish leaves out (#2937), as Site Check lists it: more is known as drawings come.
-      const checking = useStore(publish.state, (state) => state.checking);
+      const { checking, unchecked } = useStore(publish.state);
       useStore(drawings.count, (drawn) => (open && version === undefined ? drawn : 0));
       const ignoredNow = useStore(ignored);
       const leftOut = useStore(session.history.document, (site) =>
@@ -106,7 +106,7 @@ export const publishArea: Area<WindowContext> = {
       return createElement(PublishDialog, {
         open,
         ...(version === undefined
-          ? { leftOut: { count: leftOut, checking, show: showLeftOut } }
+          ? { leftOut: { count: leftOut, checking, unchecked, show: showLeftOut } }
           : {}),
         unpublished:
           version === undefined
