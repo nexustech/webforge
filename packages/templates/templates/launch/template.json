@@ -755,7 +755,7 @@
                       "description": "For a home with more going on",
                       "details": "<ul><li><p>Everything in the plan for two</p></li><li><p>As many people as you like</p></li><li><p>A list for each room</p></li></ul>",
                       "featured": true,
-                      "badge": "Start here",
+                      "badge": "Our pick",
                       "buttonLabel": "Join the waiting list",
                       "link": {
                         "kind": "page",
