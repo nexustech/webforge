@@ -9,7 +9,7 @@ import {
   DialogTitle,
   Loading,
 } from "@webforge/editor-ui";
-import { t } from "@webforge/i18n";
+import { formatList, plural, t } from "@webforge/i18n";
 import type { ComponentId, ComponentProblem } from "@webforge/model";
 import { problemWords } from "@webforge/site-components/catalogue-data";
 import { TriangleAlertIcon } from "lucide-react";
@@ -88,6 +88,16 @@ function Problems({
   );
 }
 
+/** The most field names the dialog says: the rest are counted. */
+const NAMES_MAX = 5;
+
+/** `names` as a list a person reads, each in quotes. */
+const namesOf = (names: readonly string[]) =>
+  formatList(
+    names.slice(0, NAMES_MAX).map((name) => t("history.namedItem", { name })),
+    { more: Math.max(0, names.length - NAMES_MAX) },
+  );
+
 /** What went wrong, read out as it comes. */
 function Failure({ children }: { readonly children: ReactNode }) {
   return (
@@ -118,9 +128,9 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
       return <Failure>{t("componentImport.failed")}</Failure>;
     case "unread":
       return <Failure>{t(`componentImport.file.${state.reason}`, { file: state.file })}</Failure>;
-    case "sameName":
+    case "severalNamed":
       return (
-        <Failure>{t(`componentImport.sameName.${state.place}`, { name: state.name })}</Failure>
+        <Failure>{t(`componentImport.severalNamed.${state.place}`, { name: state.name })}</Failure>
       );
     case "already":
       return (
@@ -141,24 +151,36 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
         </>
       );
     case "passed": {
-      const { draft, name, warnings, failed } = state;
+      const { draft, name, warnings, replaces, failed } = state;
+      const kind = replaces === undefined ? "add" : "replace";
       // A form is in view whatever else there is: the rest scroll under it.
       const forms = warnings.filter(({ code }) => code === "form");
       const others = warnings.filter(({ code }) => code !== "form");
       return (
         <>
           <p role="status" className="m-0 text-sm [overflow-wrap:anywhere]">
-            {t(`componentImport.passed.${draft.descriptor.place}`, { name })}
+            {replaces === undefined
+              ? t(`componentImport.passed.${draft.descriptor.place}`, { name })
+              : replaces.pages === 0
+                ? t("componentImport.replaces.unused", { name: replaces.name })
+                : plural("componentImport.replaces", replaces.pages, { name: replaces.name })}
           </p>
+          {replaces === undefined || replaces.losing.length === 0 ? null : (
+            <p className="m-0 text-sm [overflow-wrap:anywhere]">
+              {t("componentImport.replaces.losing", { fields: namesOf(replaces.losing) })}
+            </p>
+          )}
           {warnings.length === 0 ? null : (
             <>
               <div className="flex gap-2 text-sm">
                 <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
                 <div className="min-w-0">
                   <h3 id={label} className="m-0 text-sm font-medium">
-                    {t("componentImport.warnings")}
+                    {t(`componentImport.warnings.${kind}`)}
                   </h3>
-                  <p className="m-0 text-muted-foreground">{t("componentImport.warningsBody")}</p>
+                  <p className="m-0 text-muted-foreground">
+                    {t(`componentImport.warningsBody.${kind}`)}
+                  </p>
                   {forms.length === 0 ? null : (
                     <ul className="m-0 mt-2 list-none space-y-2 p-0">
                       {forms.map((problem) => (
@@ -174,7 +196,11 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
           <p className="m-0 text-sm">{t("componentImport.trust")}</p>
           {failed === undefined ? null : (
             <Failure>
-              {t(failed === "trust" ? "componentImport.trustFailed" : "componentImport.failed.add")}
+              {t(
+                failed === "trust"
+                  ? `componentImport.trustFailed.${kind}`
+                  : `componentImport.failed.${kind}`,
+              )}
             </Failure>
           )}
         </>
@@ -185,7 +211,8 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
 
 /**
  * *Add from a File…* (C7, #2165): the check of the file the person picked, what it found, and what
- * keeping its code means. Closing it any way adds nothing and trusts nothing.
+ * keeping its code means, or which one it replaces and what goes with that. Closing it any way
+ * changes nothing and trusts nothing.
  */
 export function ComponentImportDialog({
   controller,
@@ -217,7 +244,11 @@ export function ComponentImportDialog({
       case "passed":
         return (
           <Button type="button" onClick={() => void controller.keepAndAdd()}>
-            {t("componentImport.keepAndAdd")}
+            {t(
+              state.replaces === undefined
+                ? "componentImport.keepAndAdd"
+                : "componentImport.keepAndReplace",
+            )}
           </Button>
         );
       case "unchecked":

@@ -22,6 +22,9 @@ const CARD = ownComponent(
   "Price card",
 );
 
+/** A newer file of it, which shows one thing more. */
+const NEWER = CARD.replace("<form>", "<p>Baked today</p><form>");
+
 /** How long a check may take: a compiler and a hidden view start for the first. */
 const CHECK = { timeout: timeForRun(30_000) };
 
@@ -101,6 +104,22 @@ test("adds a section from its file once its code is kept, draws it, and exports 
   // The same file again: it's there already.
   await pick(app, page, folder, "price-card.tsx", CARD);
   await expect(dialog.getByText("“Price card” is already in this site.")).toBeVisible(CHECK);
+  await page.keyboard.press("Escape");
+
+  // A newer file of it takes its place on the page, once its code is kept; Undo brings the old back.
+  await pick(app, page, folder, "newer.tsx", NEWER);
+  await expect(dialog.getByText("which is on 1 page.")).toBeVisible(CHECK);
+  await expect(canvas.getByText("Baked today")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Keep the Code and Replace" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(canvas.getByText("Baked today")).toBeVisible(CHECK);
+  await expect(drawn).toBeVisible();
+  await expect(row).toHaveCount(1);
+  await page.locator(CANVAS_AREA).focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(canvas.getByText("Baked today")).toHaveCount(0);
+  await expect(drawn).toBeVisible(CHECK);
+  await expect.poll(components).toMatchObject([{ source: CARD }]);
 });
 
 test("adds nothing from a file with mistakes, or from one that isn't code", async ({

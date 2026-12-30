@@ -1341,6 +1341,19 @@ export const CASES: readonly FitCase[] = [
       return shown(page.getByRole("alertdialog", { name: /^Delete “Price card”/ }));
     },
   },
+  // A newer file of the one the case before left on the Home page.
+  {
+    name: "Add from a File: one that replaces another",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await addFromFile(app, page, "newer.tsx", LOSES.replace("<progress />", "<hr />"));
+      const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
+      await expect(dialog.getByText(/^This replaces “Price card”/)).toBeVisible({
+        timeout: CHECK_MS,
+      });
+      return dialog;
+    },
+  },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never
   // wrapping up over the canvas toolbar (#1577). Near the end, as it adds to the Home page: a
   // Section, as the seeded page has none an element can go in, then Columns in it. The Add panel

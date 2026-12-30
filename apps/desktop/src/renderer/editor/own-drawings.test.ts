@@ -291,6 +291,33 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     },
   );
 
+  it("says which on the page go without some of their styles, only past what the canvas takes", async () => {
+    const ids = ["a", "b", "c"];
+    const { asks, drawings, setTitle } = setUp(ids.map((id) => of(card, id, { title: id })));
+    const lacking = () => [...drawings.unstyled.getState()];
+    const always = OWN_DRAWING_CLASSES.filter((name) => name.includes(":")).length;
+    const second = 400;
+    const first = VARIANT_CLASSES_MAX - always - second;
+    const html = (from: number, count: number) =>
+      drawn(`<p class="${Array.from({ length: count }, (_, n) => `md:p-${from + n}`).join(" ")}">`);
+    await asks[0]?.answer(html(0, first));
+    await asks[1]?.answer(html(first, second));
+    // At the very most, none does.
+    expect(drawings.classes.getState()).toContain(`md:p-${first + second - 1}`);
+    expect(lacking()).toEqual([]);
+
+    // One more: the first that no longer fits beside the one that's edited goes without.
+    await asks[2]?.answer(html(first + second, 1));
+    expect(lacking()).toEqual(["b"]);
+    expect(drawings.classes.getState()).not.toContain(`md:p-${first}`);
+
+    // Back within it, all are styled again.
+    setTitle("c", "Less");
+    await asks[3]?.answer(drawn("<p>Less</p>"));
+    expect(lacking()).toEqual([]);
+    expect(drawings.classes.getState()).toContain(`md:p-${first}`);
+  });
+
   it("keeps nothing of a drawing too long to show", async () => {
     const { asks, shown } = setUp([of(card, "a")]);
     await asks[0]?.answer(drawn(`<p>${"x".repeat(OWN_DRAWING_MAX)}</p>`));

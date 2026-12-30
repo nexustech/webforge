@@ -35,28 +35,42 @@ export const componentImport = {
   // Passed: what is added, what to look at first, and what keeping its code means.
   "componentImport.passed.section": "“{name}” is a section. It will be in the Add panel.",
   "componentImport.passed.element": "“{name}” is an element. It will be in the Add panel.",
-  "componentImport.warnings": "Check these before you add it",
-  "componentImport.warningsBody":
+  // Passed, and the site has an older one by its name: that one is replaced, wherever it is.
+  "componentImport.replaces.unused": "This replaces “{name}”, which isn't on any page yet.",
+  "componentImport.replaces.one": "This replaces “{name}”, which is on {count} page.",
+  "componentImport.replaces.other": "This replaces “{name}”, which is on {count} pages.",
+  "componentImport.replaces.losing":
+    "The new one has no place for some of what's in {fields}, so that goes. Undo brings it back.",
+  "componentImport.warnings.add": "Check these before you add it",
+  "componentImport.warnings.replace": "Check these before you replace it",
+  "componentImport.warningsBody.add":
     "You can still add it, but it may not look or work as you expect. Whoever made it can fix it.",
+  "componentImport.warningsBody.replace":
+    "You can still replace it, but the new one may not look or work as you expect. Whoever made it can fix it.",
   "componentImport.trust":
     "Keep the code only if you trust whoever made it. {appName} runs it on this computer to draw it, sealed off from your files and the internet. Your visitors get the finished page, with none of this code.",
   "componentImport.keepAndAdd": "Keep the Code and Add",
-  "componentImport.trustFailed":
+  "componentImport.keepAndReplace": "Keep the Code and Replace",
+  "componentImport.trustFailed.add":
     "{appName} couldn't remember that you trust this code, so nothing was added. Try again.",
+  "componentImport.trustFailed.replace":
+    "{appName} couldn't remember that you trust this code, so nothing was replaced. Try again.",
   "componentImport.failed": "{appName} couldn't check this file, so nothing was added. Try again.",
   "componentImport.failed.pick": "{appName} couldn't open a file. Try again.",
   "componentImport.failed.add":
     "{appName} couldn't add this, and your site hasn't changed. Try again.",
+  "componentImport.failed.replace":
+    "{appName} couldn't replace this, and your site hasn't changed. Try again.",
   "componentImport.tryAgain": "Try Again",
-  // The site has it already, or has another by its name.
+  // The site has it already, or has more than one by its name.
   "componentImport.already":
     "“{name}” is already in this site. It's in the Add panel, under Made for your site.",
   "componentImport.alreadyUntrusted":
     "“{name}” is already in this site, but its code hasn't been kept on this computer, so it isn't drawn.",
-  "componentImport.sameName.section":
-    "This site already has a section called “{name}”, made from other code. Delete that one from the Add panel first, or ask whoever made this file to give it another name.",
-  "componentImport.sameName.element":
-    "This site already has an element called “{name}”, made from other code. Delete that one from the Add panel first, or ask whoever made this file to give it another name.",
+  "componentImport.severalNamed.section":
+    "This site has more than one section called “{name}”, so {appName} can't tell which one to replace. Delete one from the Add panel first, or ask whoever made this file to give it another name.",
+  "componentImport.severalNamed.element":
+    "This site has more than one element called “{name}”, so {appName} can't tell which one to replace. Delete one from the Add panel first, or ask whoever made this file to give it another name.",
   // Keep the Code… for one that came with the site (Edit panel).
   "componentImport.keep.notice": "This isn't drawn, as its code hasn't been kept on this computer.",
   "componentImport.keep.command": "Keep the Code…",
@@ -66,4 +80,7 @@ export const componentImport = {
   "componentImport.keep.cancel": "Not Now",
   "componentImport.keep.changed":
     "The code has changed since you were asked, so it wasn't kept. Choose Keep the Code… again if you trust it.",
+  // One the page view shows without its styles (Edit panel): its limit, never the website's.
+  "componentImport.unstyled":
+    "This page has more styles than can be shown here, so “{name}” is shown without some of its own. Your website isn't affected.",
 } as const;

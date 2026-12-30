@@ -13,6 +13,7 @@ afterEach(cleanup);
 const card = testComponent("made000000000000", { label: "Price card", place: "section" });
 const draft = { source: card.source, descriptor: card.descriptor, contract: card.contract };
 const passed = { step: "passed", draft, name: "Price card", warnings: [], busy: false } as const;
+const replaces = { id: card.id, name: "Price card", pages: 3, losing: [] };
 
 function show(state: ImportState, untrusted = false) {
   const controller = {
@@ -85,6 +86,26 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     expect(controller.keepAndAdd).toHaveBeenCalledOnce();
   });
 
+  it("says which one it replaces, on how many pages, and whose contents go", async () => {
+    const warnings = [componentProblem("form")];
+    const losing = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
+    const { controller } = show({ ...passed, warnings, replaces: { ...replaces, losing } });
+    expect(screen.getByRole("status").textContent).toBe(
+      "This replaces “Price card”, which is on 3 pages.",
+    );
+    expect(
+      screen.getByText(/some of what's in “One”, “Two”, “Three”, “Four”, “Five” and 2 more/),
+    ).toBeDefined();
+    expect(screen.getByText("Check these before you replace it")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Keep the Code and Add" })).toBeNull();
+    await press("Keep the Code and Replace");
+    expect(controller.keepAndAdd).toHaveBeenCalledOnce();
+    cleanup();
+    show({ ...passed, replaces: { ...replaces, pages: 0 } });
+    expect(screen.getByRole("status").textContent).toContain("isn't on any page yet");
+    expect(screen.queryByText(/has no place for/)).toBeNull();
+  });
+
   it("closes from Cancel, Escape and its X alike", async () => {
     const { controller } = show(passed);
     await press("Cancel");
@@ -114,11 +135,13 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     [{ step: "notPicked" }, "couldn't open a file"],
     [{ step: "unread", file: "a.png", reason: "kind" }, "“a.png” can't be added. Choose a .tsx"],
     [
-      { step: "sameName", id: card.id, name: "Price card", place: "section" },
-      "already has a section called “Price card”",
+      { step: "severalNamed", name: "Price card", place: "section" },
+      "more than one section called “Price card”",
     ],
     [{ ...passed, failed: "trust" }, "nothing was added"],
-    [{ ...passed, failed: "add" }, "your site hasn't changed"],
+    [{ ...passed, failed: "add" }, "couldn't add this, and your site hasn't changed"],
+    [{ ...passed, replaces, failed: "trust" }, "nothing was replaced"],
+    [{ ...passed, replaces, failed: "add" }, "couldn't replace this, and your site hasn't changed"],
   ] as const)("says what went wrong: %o", (state, words) => {
     show(state);
     expect(screen.getByRole("alert").textContent).toContain(words);

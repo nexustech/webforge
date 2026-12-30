@@ -116,9 +116,20 @@ export const NotChecked: Story = {
   args: { state: { step: "unchecked", picked: { name: "price-card.tsx", source: "" } } },
 };
 
-/** The site has another by its name. */
-export const SameName: Story = {
-  args: { state: { step: "sameName", id: card.id, name: "Price card", place: "section" } },
+/** A newer file of one the site has: which it replaces, and what goes, over something to look at. */
+export const Replaces: Story = {
+  args: {
+    state: {
+      ...passed,
+      warnings: [componentProblem("form", { line: 48 }), componentProblem("dead-button")],
+      replaces: { id: card.id, name: "Price card", pages: 3, losing: ["Small print", "Prices"] },
+    },
+  },
+};
+
+/** The site has two by its name. */
+export const SeveralNamed: Story = {
+  args: { state: { step: "severalNamed", name: "Price card", place: "section" } },
 };
 
 /** The site has it already, from another computer: its code can be kept here. */

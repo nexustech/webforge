@@ -1,5 +1,10 @@
-import { type ComponentDraft, componentProblem, type SiteDoc } from "@webforge/model";
-import { testComponent } from "@webforge/model/testing";
+import {
+  type ComponentDraft,
+  componentProblem,
+  type SiteDoc,
+  storedComponentType,
+} from "@webforge/model";
+import { testComponent, testNode } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { ComponentsApi } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
@@ -150,54 +155,119 @@ describe("adding one from a file (C7, #2165)", () => {
     expect(own()).toHaveLength(1);
   });
 
-  it("says when the site has it already, or another by its name for the same place", async () => {
-    const { controller, session, check, trustSource, own } = setUp();
-    const other = { ...DRAFT, source: "other code" };
-    const id = await addComponent(session, other);
+  /** Has the check pass `draft` for the next file picked. */
+  const passing = (check: ReturnType<typeof setUp>["check"], draft: ComponentDraft) =>
+    check.mockResolvedValueOnce({ status: "passed", draft, warnings: [] });
+
+  /** An older Price card, with a field the picked one hasn't. */
+  const OLDER: ComponentDraft = {
+    ...DRAFT,
+    source: "other code",
+    descriptor: {
+      ...made.descriptor,
+      fields: { ...made.descriptor.fields, extra: { kind: "text", label: "Extra" } },
+    },
+  };
+
+  /** {@link setUp}, with {@link OLDER} in the site and one of it on the Home page. */
+  async function withOlder() {
+    const kit = setUp();
+    const { session } = kit;
+    const id = await addComponent(session, OLDER);
     if (id === undefined) throw new Error("not added");
-    await controller.pick();
-    expect(controller.state.getState()).toMatchObject({ step: "sameName", id, place: "section" });
-    check.mockResolvedValueOnce({ status: "passed", draft: other, warnings: [] });
+    session.edit("insert", "Placed", (doc) => {
+      doc.pages[doc.homePageId]?.doc.content.push(
+        testNode(storedComponentType(id), "placed", { extra: "Fresh daily" }),
+      );
+    });
+    return { ...kit, id };
+  }
+
+  it("says when the site has it already, and takes an element by a section's name as another", async () => {
+    const { controller, session, check, trustSource, own } = setUp();
+    const id = await addComponent(session, OLDER);
+    passing(check, OLDER);
     await controller.pick();
     expect(controller.state.getState()).toMatchObject({ step: "already", id });
-    // An element by a section's name is another thing.
-    const element = { ...DRAFT, descriptor: { ...DRAFT.descriptor, place: "element" as const } };
-    check.mockResolvedValueOnce({ status: "passed", draft: element, warnings: [] });
+    passing(check, { ...DRAFT, descriptor: { ...DRAFT.descriptor, place: "element" } });
     await controller.pick();
-    expect(controller.state.getState()).toMatchObject({ step: "passed" });
-    controller.close();
-    // Whatever its name's case, and the spaces and unseen characters in it.
-    for (const label of [" PRICE card", "Price  card", "Price\u200B card", "\u202EPrice card"]) {
-      const descriptor = { ...DRAFT.descriptor, label };
-      check.mockResolvedValueOnce({
-        status: "passed",
-        draft: { ...DRAFT, descriptor },
-        warnings: [],
-      });
-      await controller.pick();
-      expect(controller.state.getState()).toMatchObject({ step: "sameName" });
-    }
+    const passed = controller.state.getState();
+    expect(passed).toMatchObject({ step: "passed" });
+    expect(passed).not.toHaveProperty("replaces");
     expect([trustSource.mock.calls.length, own().length]).toEqual([0, 1]);
   });
 
-  it("looks again as it's accepted, and once its code is trusted", async () => {
-    const { controller, session, trustSource, own } = setUp();
-    const other = { ...DRAFT, source: "other code" };
+  it("replaces another by its name: says where it is and what goes, then does it in one step", async () => {
+    const { controller, session, trustSource, onAdded, steps, own, id } = await withOlder();
     await controller.pick();
-    const id = await addComponent(session, other);
-    if (id === undefined) throw new Error("not added");
-    await controller.keepAndAdd();
-    expect(controller.state.getState()).toMatchObject({ step: "sameName" });
+    expect(controller.state.getState()).toMatchObject({
+      step: "passed",
+      replaces: { id, name: "Price card", pages: 1, losing: ["Extra"] },
+    });
     expect(trustSource).not.toHaveBeenCalled();
+    const announced = vi.fn();
+    session.onEntryAdded((_entry, _kind, announcement) => announced(announcement));
+    const before = session.history.document.getState();
+    await controller.keepAndAdd();
+    expect(trustSource).toHaveBeenCalledExactlyOnceWith(DRAFT.source);
+    expect(own()).toMatchObject([{ ...DRAFT, id, kept: true }]);
+    expect(steps().at(-1)).toBe("Replaced “Price card” from a file");
+    expect(steps()).toHaveLength(3);
+    expect(announced).toHaveBeenCalledExactlyOnceWith(true);
+    // It's on its pages already: the Add panel isn't opened for it.
+    expect(onAdded).not.toHaveBeenCalled();
+    expect(controller.state.getState()).toEqual({ step: "closed" });
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(before);
+  });
 
-    await removeComponent(session, id);
+  it("knows it by its name as it's shown, whatever its case, spaces and unseen characters", async () => {
+    const { controller, session, check } = setUp();
+    const id = await addComponent(session, OLDER);
+    for (const label of [" PRICE card", "Price  card", "Price\u200B card", "\u202EPrice card"]) {
+      passing(check, { ...DRAFT, descriptor: { ...DRAFT.descriptor, label } });
+      await controller.pick();
+      expect(controller.state.getState()).toMatchObject({ replaces: { id, pages: 0 } });
+    }
+  });
+
+  it("can't tell which of two by its name to replace", async () => {
+    const { controller, session, trustSource } = setUp();
+    await addComponent(session, OLDER);
+    await addComponent(session, { ...OLDER, source: "more code" });
     await controller.pick();
-    trustSource.mockImplementationOnce(async () => {
-      await addComponent(session, other);
-      return true;
+    expect(controller.state.getState()).toEqual({
+      step: "severalNamed",
+      name: "Price card",
+      place: "section",
     });
     await controller.keepAndAdd();
-    expect(controller.state.getState()).toMatchObject({ step: "sameName" });
-    expect(own().map(({ source }) => source)).toEqual(["other code"]);
+    expect(trustSource).not.toHaveBeenCalled();
+  });
+
+  it("does only what it said: it shows what's so now when the site changed meanwhile", async () => {
+    const { controller, session, trustSource, own, steps } = setUp();
+    // One by its name came before the button was pressed, and went as its code was trusted.
+    await controller.pick();
+    const id = await addComponent(session, OLDER);
+    if (id === undefined) throw new Error("not added");
+    await controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ step: "passed", replaces: { id } });
+    expect(trustSource).not.toHaveBeenCalled();
+    trustSource.mockImplementationOnce(async () => removeComponent(session, id));
+    await controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ step: "passed", busy: false });
+    expect(controller.state.getState()).not.toHaveProperty("replaces");
+    expect(controller.state.getState()).not.toHaveProperty("failed");
+    expect(own()).toEqual([]);
+
+    // One came as its code was trusted.
+    trustSource.mockImplementationOnce(
+      async () => (await addComponent(session, OLDER)) !== undefined,
+    );
+    await controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ step: "passed", replaces: { pages: 0 } });
+    expect(own().map(({ source }) => source)).toEqual([OLDER.source]);
+    expect(steps().filter((label) => label.startsWith("Replaced"))).toEqual([]);
   });
 });

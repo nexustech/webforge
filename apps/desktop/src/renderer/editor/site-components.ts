@@ -1,6 +1,7 @@
 import { plural, t } from "@webforge/i18n";
 import {
   type Breakpoint,
+  COMPONENT_LABEL_MAX,
   type ComponentDraft,
   type ComponentId,
   componentName,
@@ -10,6 +11,7 @@ import {
   mapSiteElements,
   type NodeDoc,
   newId,
+  oneLine,
   restoreSite,
   type SiteDoc,
   type StoredComponent,
@@ -50,13 +52,13 @@ type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHel
 export const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
   isKeyOf(site.components, id) ? site.components[id] : undefined;
 
-/** How {@link addComponent} adds one. */
-type AddOptions = {
-  /** Kept from the start, as one the person added from a file is (C7); not, when left out (C12). */
+/** How {@link addComponent} adds one, and {@link changeComponent} changes one. */
+type StepOptions = {
+  /** Kept, as one the person took from a file is (C7). Left out, a new one isn't (C12), and another stays as it was. */
   readonly kept?: boolean;
   /** Read just before the step: `false` for a site it no longer belongs in, which stays as it is. */
   readonly fits?: (site: SiteDoc) => boolean;
-  /** Its step's label, when it isn't "Added “Price card”". */
+  /** Its step's label, when it isn't "Added “Price card”" or "Changed “Price card”". */
   readonly label?: string;
   /** Says the step in a notice, with Undo. */
   readonly announce?: boolean;
@@ -65,12 +67,12 @@ type AddOptions = {
 /**
  * Adds `draft` as one of the site's own components in one step ("Added “Price card”"). Its id, and
  * so its type, are new. Returns its id, or nothing for a draft no file could hold, or that doesn't
- * fit ({@link AddOptions}).
+ * fit ({@link StepOptions}).
  */
 export async function addComponent(
   session: ComponentSession,
   draft: ComponentDraft,
-  { kept = false, fits, label, announce = false }: AddOptions = {},
+  { kept = false, fits, label, announce = false }: StepOptions = {},
 ): Promise<ComponentId | undefined> {
   await session.sendHeldText();
   if (fits?.(session.history.document.getState()) === false) return undefined;
@@ -221,29 +223,69 @@ function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
 }
 
 /**
- * Gives component `id` a new source and descriptor together (ADR 0028 point 4), in one step
- * ("Changed “Price card”"). Each use of it, anywhere in the site, loses the values the new
- * descriptor can't hold, in the same step. Its place stays: a section's uses are where sections
+ * The labels of the fields of `site`'s own component `component` that hold something, in any use of
+ * it, that `descriptor` in its place would keep only some of, or none: each once, in the fields' order.
+ */
+export function fieldsLosing(
+  site: SiteDoc,
+  component: StoredComponent,
+  descriptor: StoredComponent["descriptor"],
+): readonly string[] {
+  const before = storedDataOf(component).fields;
+  const after = storedDataOf({ ...component, descriptor }).fields;
+  const losing = new Set<string>();
+  eachElement(site, (node) => {
+    if (node.type !== component.type) return;
+    for (const name of Object.keys(before)) {
+      const value = Object.hasOwn(node.props, name) ? node.props[name] : undefined;
+      if (value === undefined || value === "" || (Array.isArray(value) && value.length === 0)) {
+        continue;
+      }
+      if (valueFor(value, fieldIn(before, name), fieldIn(after, name)) !== value) losing.add(name);
+    }
+  });
+  const labels = Object.entries(component.descriptor.fields).flatMap(([name, { label }]) =>
+    losing.has(name) ? [oneLine(label, COMPONENT_LABEL_MAX)] : [],
+  );
+  return [...new Set(labels)];
+}
+
+/**
+ * Gives component `id` a new source, descriptor and contract number together (ADR 0028 point 4), in
+ * one step ("Changed “Price card”"). Each use of it, anywhere in the site, loses the values the new
+ * descriptor can't hold ({@link fieldsLosing}), in the same step. Its place stays: a section's uses are where sections
  * go, an element's where elements go, so a change of place is a new component. Returns whether it
- * changed: not for a component the site lacks, a change of place, or a change no file could hold.
+ * changed: not for a component the site lacks, a change of place, a change no file could hold, or one
+ * that doesn't fit ({@link StepOptions}).
  */
 export async function changeComponent(
   session: ComponentSession,
   id: ComponentId,
-  change: Pick<StoredComponent, "source" | "descriptor">,
+  change: ComponentDraft,
+  { kept, fits, label, announce = false }: StepOptions = {},
 ): Promise<boolean> {
   await session.sendHeldText();
   const site = session.history.document.getState();
+  if (fits?.(site) === false) return false;
   const old = componentOf(site, id);
   if (old === undefined) return false;
   if (change.descriptor.place !== old.descriptor.place) return false;
   // Nothing to change: no step (as keepComponent).
-  if (change.source === old.source && sameJson(change.descriptor, old.descriptor)) return true;
-  // Only these two: whatever else the object carries (an id, `kept`) is never taken from it.
+  if (
+    change.source === old.source &&
+    change.contract === old.contract &&
+    (kept ?? old.kept) === old.kept &&
+    sameJson(change.descriptor, old.descriptor)
+  ) {
+    return true;
+  }
+  // Only these: whatever else the object carries (an id, `kept`) is never taken from it.
   const next = storableComponent({
     ...old,
     source: change.source,
     descriptor: change.descriptor,
+    contract: change.contract,
+    kept: kept ?? old.kept,
   });
   if (next === undefined) return false;
   const before = storedDataOf(old).fields;
@@ -253,12 +295,13 @@ export async function changeComponent(
   );
   session.edit(
     "props",
-    t("history.changedComponent", { name: componentName(next.descriptor) }),
+    label ?? t("history.changedComponent", { name: componentName(next.descriptor) }),
     (doc) => {
       // The elements as a whole, the one component by itself: a step holds only what changed.
       restoreSite(doc, cleaned);
       doc.components[id] = next;
     },
+    { announce },
   );
   return true;
 }

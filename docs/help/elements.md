@@ -191,7 +191,11 @@ Someone who writes code, or an AI, can make a section or an element for you and 
 
 If the file has mistakes, nothing is added and you see a list of them. **Copy the List** copies it, to send to whoever made the file.
 
-A site can't have two sections, or two elements, with the same name made from different code. To use a newer file, delete the old one from the Add panel first, or ask for the new one to have another name.
+### Replacing one with a newer file
+
+Add the newer file in the same way. If your site already has a section, or an element, with that name, the new one replaces it. {appName} says so first, with how many pages it's on, and names anything in it that would lose some of what you wrote or chose, because the new one has no place for it. If you trust whoever made it, choose **Keep the Code and Replace**.
+
+Every page that has it shows the new one, in the same place, with the rest of what's in it as you left it. **Undo** brings back the old one and everything in it. To have both, ask for the new one to have another name.
 
 ### On another computer
 
@@ -216,6 +220,10 @@ A button that its code gives nothing to do, not even a link round it, is greyed 
 It can have slides or tabs, as a **Carousel** or **Tabs** do. The page shows every slide, one under another, and every tab's content under its label, so you can edit them all. A preview and your website show them as visitors get them.
 
 If it shows the date or the time, that's when your website was made, and it never changes for a visitor. So it can't say whether you're open now, or count down to a day.
+
+### When a page has too many styles
+
+A page with a great many of these can have more styles than the page view can show at once. One of them is then shown without some of its own, and the Edit panel says so when you click it. Your website isn't affected: a [preview](preview.md) shows it as visitors get it.
 
 ### When it can't be shown
 

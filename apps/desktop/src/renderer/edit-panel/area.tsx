@@ -25,6 +25,7 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type PreferencesStore, usePreferences } from "../shell/preferences-store.js";
 import { oneOffToOwn, THEME_PANEL_ID } from "../theme/index.js";
 import { KeepCodeNotice } from "./KeepCodeNotice.js";
+import { UnstyledNotice } from "./UnstyledNotice.js";
 
 /** `preferences` with `closed` as the option groups closed for component `type` (UX-13). */
 function withClosedGroups(
@@ -162,7 +163,12 @@ export const editPanelArea: Area<EditorContext> = {
             preferences={preferences}
             itemCss={itemCss}
             itemToShow={itemToShow}
-            notice={(id) => <KeepCodeNotice id={id} trust={trust} />}
+            notice={(id) => (
+              <>
+                <KeepCodeNotice id={id} trust={trust} />
+                <UnstyledNotice id={id} session={session} unstyled={drawings.unstyled} />
+              </>
+            )}
             flush={() => engine.flush()}
             // An Appearance field's source shows in the Theme tab, or a kind's look in Theme
             // Studio, which the Theme tab's registration opens (3.12, CT-3).
