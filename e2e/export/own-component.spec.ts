@@ -192,6 +192,30 @@ test.describe("a picture that opens larger (#2164)", () => {
     }
   });
 
+  test("rings the whole of a picture that a link in a line is round (#3087)", async ({ page }) => {
+    // As a component's own logo: the link is as high as its line, whatever is in it.
+    await page
+      .locator(".wf-own img")
+      .first()
+      .evaluate((image) => {
+        const link = document.createElement("a");
+        link.href = "#";
+        const logo = document.createElement("img");
+        logo.src = (image as HTMLImageElement).currentSrc;
+        logo.style.cssText = "display: inline; width: 150px; height: 90px";
+        logo.alt = "Logo";
+        link.append(logo);
+        (image.closest(".wf-own") ?? document.body).append(link);
+      });
+    const link = page.getByRole("link", { name: "Logo", exact: true });
+    const logo = link.getByRole("img");
+    await expect(logo).toHaveCSS("outline-style", "none");
+    await page.keyboard.press("Tab");
+    await link.focus();
+    await expect(logo).toHaveCSS("outline", /solid/);
+    await expect(logo).toHaveCSS("box-shadow", /0px 0px 0px 6px/);
+  });
+
   test("is laid out as one that doesn't, and isn't a link of its own in a link", async ({
     page,
   }) => {

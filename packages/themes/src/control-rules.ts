@@ -28,6 +28,9 @@ const RING = [
   "    box-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;",
 ] as const;
 
+/** A card or a logo that a component of the site's own makes a link of. */
+const OWN_PICTURE_LINK = `.${OWN_DRAWING_CLASS} a:not(.${RING_INSIDE_CLASS}):has(img, svg):focus-visible`;
+
 /** What the ring goes round, while the keyboard is on it; a field, however it was reached. */
 const RINGED = [
   `.${RING_CLASS}:focus-visible`,
@@ -35,8 +38,10 @@ const RINGED = [
   ".checkbox:focus-visible",
   ".collapse:has(> summary:focus-visible)",
   ":is(.input, .textarea, .select):focus",
-  // A card or a logo that a component of the site's own makes a link of.
-  `.${OWN_DRAWING_CLASS} a:not(.${RING_INSIDE_CLASS}):has(img, svg):focus-visible`,
+  OWN_PICTURE_LINK,
+  // Its one picture too: a link that's part of a line is only as high as that, whatever is in it.
+  `${OWN_PICTURE_LINK} > img:only-child`,
+  `${OWN_PICTURE_LINK} > picture:only-child > img`,
 ] as const;
 
 /**
@@ -47,11 +52,11 @@ const RINGED = [
  * - What has only its words, a link in a text above all, has a line in their colour: where they can be
  *   read, so can it, and a whole ring would cover the words beside it. As a base rule, so it's in place
  *   of the browser's own ring, which WebKit draws in one blue whatever is behind it. daisyUI takes it
- *   from a menu's links, so they have it again, inside them.
+ *   from a menu's links, so they have it again, inside them. Not a text being edited on the canvas.
  */
 export const RING_RULES: readonly string[] = [
   "@layer base {",
-  "  :focus-visible {",
+  "  :focus-visible:not([contenteditable]) {",
   "    outline: 2px solid currentColor;",
   "    outline-offset: 2px;",
   "  }",

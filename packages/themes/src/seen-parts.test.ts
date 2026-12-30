@@ -10,7 +10,13 @@ import {
   SURFACES,
   shownColors,
 } from "./colors.js";
-import { FIELD_EDGE_SHARE, fieldEdge, fieldEdgeShare, fieldEdgeValue } from "./control-rules.js";
+import {
+  FIELD_EDGE_SHARE,
+  fieldEdge,
+  fieldEdgeShare,
+  fieldEdgeValue,
+  RING_RULES,
+} from "./control-rules.js";
 import { THEME_PRESETS } from "./presets.js";
 
 // That the parts of a control can be told from what's behind them (WCAG 1.4.11), as sums. What a
@@ -39,6 +45,12 @@ describe("the focus ring (#3087)", () => {
         expect(best, `${pair.join(" and ")} on grey ${grey}`).toBeGreaterThan(4);
       }
     }
+  });
+
+  it("isn't drawn round a text being edited on the canvas, which has the same stylesheet", () => {
+    expect(RING_RULES.filter((line) => line.startsWith("  :focus-visible"))).toEqual([
+      "  :focus-visible:not([contenteditable]) {",
+    ]);
   });
 });
 
