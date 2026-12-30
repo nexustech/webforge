@@ -410,6 +410,20 @@ describe("a message typed while a reply runs (5.19, OL-4)", () => {
     await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
     expect(send).toHaveBeenLastCalledWith("site-1", "And on Sundays", expect.anything());
   });
+
+  it("gives the box a line less while something couldn't be done too, so both fit (#3085)", async () => {
+    const { user } = shown({ delayMs: 1_000_000, fails: ["stop"] });
+    const box = await screen.findByRole("textbox", { name: "Message the assistant" });
+    await user.type(box, "Say we open on Saturdays{Enter}");
+    const stop = await screen.findByRole("button", { name: "Stop" });
+    await user.type(box, "And on Sundays");
+    await user.click(screen.getByRole("button", { name: "Send After This Reply" }));
+    expect(box.getAttribute("rows")).toBe("3");
+
+    await user.click(stop);
+    await screen.findByRole("alert");
+    expect(box.getAttribute("rows")).toBe("2");
+  });
 });
 
 describe("a question before acting (5.16, OL-1)", () => {

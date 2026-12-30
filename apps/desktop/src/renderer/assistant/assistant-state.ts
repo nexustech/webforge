@@ -452,22 +452,28 @@ export function createAssistantPanel(
   const unsubscribe = api.onEvent(onEvent);
   const load = async () => {
     state.setState({ loadFailed: false });
-    const loaded = await loads("assistant.load", () =>
-      Promise.all([api.status(), api.siteConsent(session), api.conversation(session)]),
-    );
+    const loaded = await loads("assistant.load", async () => {
+      const [status, site, turns] = await Promise.all([
+        api.status(),
+        api.siteConsent(session),
+        api.conversation(session),
+      ]);
+      // Made ready in here, so an answer that can't be read is a failure to load, and said.
+      return { status, site, turns, shown: turns.map(panelTurn) };
+    });
     if (!loaded.answered) {
       // Said in place of Loading…, with a way to try again (#3085).
       if (loaded.latest) state.setState({ loadFailed: true });
       return;
     }
-    const [status, site, turns] = loaded.value;
+    const { status, site, turns, shown } = loaded.value;
     for (const each of turns) if (each.state === "replying") loadedMidStream.add(each.replyId);
     state.setState((now) => ({
       loadFailed: false,
       status: now.status ?? status,
       site: now.site ?? site,
       // Events that came meanwhile are newer than what was loaded.
-      turns: now.turns.length > 0 ? now.turns : turns.map(panelTurn),
+      turns: now.turns.length > 0 ? now.turns : shown,
       replying: turns.find((each) => each.state === "replying")?.replyId ?? now.replying,
       // The safety version a reply saved before this conversation's first change (S20).
       safetyVersionId:

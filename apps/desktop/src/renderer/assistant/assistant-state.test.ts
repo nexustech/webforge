@@ -516,6 +516,14 @@ describe("a call main couldn't answer (#3085)", () => {
     panel.dispose();
   });
 
+  it("says so too when what main answered can't be read", async () => {
+    const api = createFakeAssistant({ delayMs: 0 });
+    const nothing = (async () => undefined) as unknown as AssistantApi["conversation"];
+    const panel = panelOn({ ...api, conversation: nothing }, "site-1");
+    await vi.waitFor(() => expect(panel.state.getState().loadFailed).toBe(true));
+    panel.dispose();
+  });
+
   it("says Stop failed until it's pressed again or the reply ends", async () => {
     const { api, panel, question } = await asking();
     const stop = vi.spyOn(api, "stop").mockRejectedValue(new Error("IPC failed"));
