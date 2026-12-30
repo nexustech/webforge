@@ -2,6 +2,8 @@ import { t } from "@webforge/i18n";
 import { type NodeDoc, type PageId, type SiteDoc, siteDocSchema } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
+import { siteFromTemplate } from "@webforge/templates";
+import { readTemplate } from "@webforge/templates/node";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -131,6 +133,31 @@ describe("the privacy page (#855, PH5-1)", () => {
     ]);
     expect(sections[2]?.text).toEqual([t("privacyPage.collectsNothing")]);
     expect(sections[4]?.text).toEqual([t("privacyPage.contactNoEmail")]);
+  });
+
+  it("is what the Launch template's says, but for its waiting list (#1634)", () => {
+    const { template, images } = readTemplate("launch");
+    const site = siteFromTemplate(template, images, {
+      name: "Rosa's",
+      theme: template.site.theme,
+      business: {},
+    });
+    const page = Object.values(site.pages).find(({ settings }) => settings.privacy === true);
+    expect(page).toMatchObject({
+      title: t("privacyPage.title"),
+      settings: { description: t("privacyPage.description") },
+    });
+    const own: Readonly<Record<string, string>> = {
+      "When you join our waiting list, we keep the email address you give us, to tell you when there is news of it.":
+        t("privacyPage.collectsSignups"),
+      "We keep your place on the waiting list until you unsubscribe.": t("privacyPage.keepSignups"),
+    };
+    let written = JSON.stringify(page?.doc.content);
+    for (const [waiting, newsletter] of Object.entries(own)) {
+      expect(written).toContain(waiting);
+      written = written.replace(waiting, newsletter);
+    }
+    expect(JSON.parse(written)).toEqual(privacyPageContent(site, CATALOGUE));
   });
 
   it("writes a business name with & or < as text, not HTML", () => {

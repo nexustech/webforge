@@ -218,6 +218,27 @@ describe("structured data (3.15, SEO-1)", () => {
     ).toMatchObject({ "@type": "AutoRepair" });
   });
 
+  it("marks a new app or product up as an Organization, without what only a place has (#1634)", () => {
+    const app = (kind: string) =>
+      site({
+        business: {
+          type: "services",
+          kind,
+          priceRange: "££",
+          geo: { latitude: 51.5, longitude: -0.1 },
+        },
+      });
+    // The page that shows the hours and contact details: an organisation may have the last.
+    const [data] = dataOn(app("Organization"), "visit");
+    expect(data).toMatchObject({ "@type": "Organization", telephone: "+44 1234 567890" });
+    // Still in Site Settings, so there again with a kind that has them.
+    const [accountant] = dataOn(app("AccountingService"), "visit");
+    for (const key of ["openingHoursSpecification", "priceRange", "geo"]) {
+      expect(data).not.toHaveProperty(key);
+      expect(accountant).toHaveProperty(key);
+    }
+  });
+
   it("marks a personal site up as a website only", () => {
     const data = dataOn(site({ business: { type: "personal" } }), "index");
 

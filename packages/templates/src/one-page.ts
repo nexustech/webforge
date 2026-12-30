@@ -5,6 +5,7 @@ import {
   type MenuItem,
   type NodeDoc,
   newId,
+  type PageEntry,
   type PageId,
   pageAnchors,
   pastedCopies,
@@ -19,6 +20,13 @@ const HERO = "Hero";
 /** _Opening hours and contact_, which a one-page site shows only once too (#1558). */
 const CONTACT_DETAILS = "ContactDetails";
 
+/**
+ * Whether `page` stays a page of its own on a one-page site (#1634): the privacy page, which the
+ * Footer links to and Site Check looks for. The quick start says so too, by this.
+ */
+export const staysPage = (page: PageEntry): boolean =>
+  page.kind === "page" && page.settings.privacy === true;
+
 /** Whether `shown`, already on the home page, says all that `node`, a page's own, would repeat. */
 const alreadySays = (shown: NodeDoc, node: NodeDoc): boolean =>
   shown.type === CONTACT_DETAILS &&
@@ -28,8 +36,8 @@ const alreadySays = (shown: NodeDoc, node: NodeDoc): boolean =>
   );
 
 /**
- * Makes `site`, a new site, a one-page site (GA10, 5.9): every page but the home page and "Page
- * not found" becomes sections at the end of the home page, in page order, the first of each named
+ * Makes `site`, a new site, a one-page site (GA10, 5.9): every page but the home page, "Page
+ * not found" and a privacy page ({@link staysPage}) becomes sections at the end of the home page, in page order, the first of each named
  * after its page with an anchor (`our-menu`). Links to a page go to its section instead, the menu
  * becomes a section link for each (the template's buttons kept after them), and the Header stays
  * at the top when scrolling, so the menu is always at hand. Only the site's first Hero is kept:
@@ -41,9 +49,10 @@ const alreadySays = (shown: NodeDoc, node: NodeDoc): boolean =>
 export function mergeIntoHome(site: SiteDoc): void {
   const home = site.pages[site.homePageId];
   if (home === undefined) return;
-  const merged = site.pageOrder.filter(
-    (id) => id !== site.homePageId && site.pages[id]?.kind === "page",
-  );
+  const merged = site.pageOrder.filter((id) => {
+    const page = site.pages[id];
+    return id !== site.homePageId && page?.kind === "page" && !staysPage(page);
+  });
   const shownInMenu = new Set(
     site.menu.items.flatMap((item) => (item.kind === "page" && !item.hidden ? [item.pageId] : [])),
   );

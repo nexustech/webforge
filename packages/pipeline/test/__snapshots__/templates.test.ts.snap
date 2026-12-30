@@ -92,6 +92,48 @@ exports[`the consultant template's export > writes the reviewed pages and files 
 ]
 `;
 
+exports[`the launch template's export > writes the reviewed pages and files 1`] = `
+[
+  "404.html",
+  "about.html",
+  "assets/css/site.edb13ff78e.css",
+  "assets/fonts/inter-latin-ext-wght-italic.woff2",
+  "assets/fonts/inter-latin-ext-wght-normal.woff2",
+  "assets/fonts/inter-latin-wght-italic.woff2",
+  "assets/fonts/inter-latin-wght-normal.woff2",
+  "assets/img/desk-1000.jpg",
+  "assets/img/desk-1000.webp",
+  "assets/img/desk-640.jpg",
+  "assets/img/desk-640.webp",
+  "assets/img/imani-640.jpg",
+  "assets/img/imani-640.webp",
+  "assets/img/list-1280.jpg",
+  "assets/img/list-1280.webp",
+  "assets/img/list-640.jpg",
+  "assets/img/list-640.webp",
+  "assets/img/people-1280.jpg",
+  "assets/img/people-1280.webp",
+  "assets/img/people-640.jpg",
+  "assets/img/people-640.webp",
+  "assets/img/repeat-1280.jpg",
+  "assets/img/repeat-1280.webp",
+  "assets/img/repeat-640.jpg",
+  "assets/img/repeat-640.webp",
+  "assets/img/robin-640.jpg",
+  "assets/img/robin-640.webp",
+  "assets/img/week-1280.jpg",
+  "assets/img/week-1280.webp",
+  "assets/img/week-640.jpg",
+  "assets/img/week-640.webp",
+  "assets/js/webforge.8f7de2e772.js",
+  "contact.html",
+  "index.html",
+  "pricing.html",
+  "privacy.html",
+  "robots.txt",
+]
+`;
+
 exports[`the personal template's export > writes the reviewed pages and files 1`] = `
 [
   "404.html",

@@ -35,6 +35,7 @@ describe("the template index (#983)", () => {
     // template is listed here, so its first is chosen and not left to the alphabet.
     const first: Readonly<Record<string, string>> = {
       food: "cafe",
+      services: "consultant",
       trades: "trades",
     };
     const typeOf = new Map(folders.map(({ id, category }) => [id, category]));

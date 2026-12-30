@@ -4,7 +4,7 @@ id: site-settings
 title: Site Settings
 summary: Your site's name, web address, business details, social profiles, search engine and analytics settings, and form service.
 related: [settings, forms, pages, site-check, custom-code, moving-from-another-builder]
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 
 # Site Settings
@@ -27,7 +27,7 @@ If something can't be saved yet, {appName} marks it and says what to change: a f
 
   An [AI app](ai-apps.md) can set or clear the **Logo**, the **Logo for dark backgrounds** and the **Site icon** too, choosing among your images in Media, but only once you allow it: its question shows the new image, even while it works without asking. It can't add an image itself.
 - **Show a back-to-top button:** a button that appears once visitors scroll down. It isn't shown in the editor.
-- **Business type** and **More precisely:** what kind of business this is, such as _Restaurant_, _Plumber_ or _Vehicle repair_. Search engines use it.
+- **Business type** and **More precisely:** what kind of business this is, such as _Restaurant_, _Plumber_ or _Vehicle repair_. Search engines use it. If what you offer isn't a place people visit, such as an app, choose _Services_, then _A new app or product_: search engines are then told nothing about opening hours, prices or a place on the map, and [Site Check](site-check.md) doesn't ask for them.
 - **Help AI tools read your site:** adds a plain-text copy of each page to your website, for AI tools that read them. Search engines don't read them. Off unless you turn it on.
 - **Ask AI companies not to train on this site:** asks the crawlers of OpenAI, Anthropic, Google, Apple and other AI companies not to use your site to train their AI. It's a request, not a block: well-behaved crawlers follow it, others may not. It turns off **Help AI tools read your site**, which would invite them in. Off unless you turn it on.
 - **Labels on your site:** the words your site writes itself, in your own wording. Click **Change a Label**, choose one by where it shows, such as _Header and Footer: Menu_, and type what it should say. Remove it to go back to the standard label. The cookie banner's text is under **Analytics**.

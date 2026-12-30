@@ -1,6 +1,6 @@
 # The templates catalogue: which starting sites to add, and in what order
 
-**Status:** 🟡 Proposed 2026-11-27: TC-1 to TC-8 await the product owner, who chose on the day to decide them later ([§8](#8-decisions))
+**Status:** 🟡 Proposed 2026-11-27: TC-1 to TC-8 await the product owner, who chose on the day to decide them later ([§8](#8-decisions)). TC-9 to TC-15, the Launch template's, are ✅ decided ([§8.1](#81-launch-a-new-app-product-or-service))
 **Date:** 2026-11-27
 **Question:** Webforge ships eight templates and planned to add two to four with each release (S2). Which kinds of business and group should the next ones be for, how large should the catalogue grow, and how should it be organised?
 
@@ -170,6 +170,29 @@ Rules that would shape a template's sample content. Each is the owner's to check
 | TC-6 | 🟡 Proposed; awaits the product owner |
 | TC-7 | 🟡 Proposed; awaits the product owner |
 | TC-8 | 🟡 Proposed; awaits the product owner |
+
+### 8.1 Launch: a new app, product or service
+
+Added 30 Dec 2026 with the template ([#1634](https://github.com/nexustech/webforge/issues/1634)). Every other template is for a business people already visit or call; this one is for something that isn't out yet. It isn't one of §7's proposals, and where it stands among them is decided with TC-1.
+
+**What One Page Love showed (28 Nov 2026):** 25 startup, app and launching-soon sites, and five kinds of section. Patterns only, never wording or artwork.
+
+- A short title, one sentence, and one or two buttons ([Muesli](https://onepagelove.com/muesli/), [Hoy](https://onepagelove.com/hoy/), [Congrue](https://onepagelove.com/congrue/)).
+- A screenshot in a browser window or a phone, under or beside the title ([Muesli](https://onepagelove.com/muesli/), [Tiny Computer Co.](https://onepagelove.com/tiny-computer-co/), [Fonting](https://onepagelove.com/fonting/)).
+- A row of logos under it ([Langbase](https://onepagelove.com/langbase/), [Config](https://onepagelove.com/config/), [BlockJoy](https://onepagelove.com/blockjoy/)). Not copied: TC-10.
+- Rows of features, the picture changing sides ([Juggle](https://onepagelove.com/juggle/), [Plastic](https://onepagelove.com/plastic/)).
+- How it works in three or four steps ([Flashform](https://onepagelove.com/flashform/), [Granola](https://onepagelove.com/granola/)), and big numbers in cards ([Midday Pitch](https://onepagelove.com/midday-pitch/), [Beacon](https://onepagelove.com/beacon/)).
+- A waiting list as the main button, or as an email box under the title ([Soma](https://onepagelove.com/soma/), [F13](https://onepagelove.com/f13/), [ARCHIV](https://onepagelove.com/archiv/)).
+
+| ID    | Decision                                                                                                                                                                                                                                                                                                                               |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TC-9  | ✅ **A Launch template,** in the Services type and the Clarity theme (filed by the product owner's "All four", 28 Nov 2026). Its main button is _Join the waiting list_, and every one goes to one sign-up on Home. **Try an Example** doesn't offer it, as its point is the owner's own product                                       |
+| TC-10 | ✅ **No logos of customers,** and reviews only from people who tried it early (coordinating session, 29 Dec 2026): "used by" beside a waiting list contradicts it. Help says how to add a Logos section later                                                                                                                          |
+| TC-11 | ✅ **Three sample prices, marked as examples** (product owner, 30 Dec 2026: "Yes, marked samples"), so publishing waits for them                                                                                                                                                                                                       |
+| TC-12 | ✅ **A new kind, _A new app or product_,** in Services' **More precisely** (coordinating session, 29 Dec 2026), stored as schema.org's `Organization`: a business with no premises. Its structured data leaves out opening hours, price range and map position, and Site Check doesn't ask for an address or a Google Business Profile |
+| TC-13 | ✅ **A privacy page stays a page of its own on a one-page site** (coordinating session, 29 Dec 2026), linked in the Footer and not in the menu. The template comes with one, as it collects email addresses                                                                                                                            |
+| TC-14 | ✅ **The consent line starts empty,** as in every template ([#1638](https://github.com/nexustech/webforge/issues/1638)); what the text beside the form promises is marked as an example                                                                                                                                                |
+| TC-15 | ✅ **No address, phone number or opening hours in the sample,** and no section that asks for them (coordinating session, 29 Dec 2026)                                                                                                                                                                                                  |
 
 ## 9. Sources
 

@@ -1,6 +1,8 @@
 import {
+  businessKindOf,
   collectionOf,
   expandSharedCopies,
+  isPlaceKind,
   type PageEntry,
   type PageId,
   pagePath,
@@ -163,10 +165,15 @@ export const mainHeadingRule: CheckRule = {
     }),
 };
 
-/** Whether the site is for a business, as Site Settings' business type says (SEO-1). */
-const isBusiness = (site: SiteDoc) => {
-  const type = site.settings.general.businessType;
-  return type !== undefined && type !== "personal";
+/**
+ * Whether the site is for somewhere people go, as Site Settings' business type says (SEO-1): not a
+ * personal site, nor a new app or product (#1634). `undefined` when it doesn't say.
+ */
+const isPlace = (site: SiteDoc): boolean | undefined => {
+  const { businessType, businessKind } = site.settings.general;
+  if (businessType === undefined) return undefined;
+  const kind = businessKindOf(businessType, businessKind);
+  return kind !== undefined && isPlaceKind(kind);
 };
 
 /**
@@ -179,7 +186,7 @@ export const businessDetailsRule: CheckRule = {
   level: "tip",
   group: "found",
   check: ({ site }) => {
-    if (!listed(site) || !isBusiness(site)) return [];
+    if (!listed(site) || isPlace(site) !== true) return [];
     const { contact } = site.settings;
     // The ones search engines show; an email address isn't one of them.
     const missing: Readonly<Record<Exclude<ContactField, "email">, boolean>> = {
@@ -198,7 +205,7 @@ const hasAddress = (site: SiteDoc) => (site.settings.address.url ?? "") !== "";
 
 /**
  * A one-time tip once the site has its web address: set up or check the business's Google Business
- * Profile, what ranks a local business most. Not for a personal site.
+ * Profile, what ranks a local business most. Not for a personal site, nor a new app or product.
  */
 export const businessProfileRule: CheckRule = {
   id: "businessProfile",
@@ -206,7 +213,7 @@ export const businessProfileRule: CheckRule = {
   group: "found",
   oneTime: true,
   check: ({ site }) =>
-    listed(site) && hasAddress(site) && site.settings.general.businessType !== "personal"
+    listed(site) && hasAddress(site) && isPlace(site) !== false
       ? [{ key: "businessProfile", place: { kind: "guide", guide: "businessProfile" } }]
       : [],
 };

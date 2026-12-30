@@ -188,7 +188,7 @@ Most small businesses already have a site, so the usual job is replacing one. No
 
 **Added since S1–S5** (the catalogue in `packages/site-components` on 27 Dec 2026: Header, Footer, 23 other sections and 21 elements). Sections: Section (blank), Announcement bar, Latest posts, Contact buttons, Steps, Food and drink menu. Elements: Accordion, Table, Post tags, Share buttons.
 
-**Templates (10, S2; Repair added 28 Dec 2026, #1556; Restaurant 29 Dec 2026, #1557):**
+**Templates (11, S2; Repair added 28 Dec 2026, #1556; Restaurant 29 Dec 2026, #1557; Launch 30 Dec 2026, #1634):**
 
 1. Café (Café / Restaurant until #1557)
 2. Salon / Beauty
@@ -199,7 +199,8 @@ Most small businesses already have a site, so the usual job is replacing one. No
 7. Personal / CV
 8. Repair: phones, laptops and consoles, listed after Trades (2026-12-28, [product/34](../research/product/34-repair-template.md))
 9. Restaurant: an evening restaurant, its menu without prices and a page to ask for a table, listed after Café (2026-12-29)
-10. Blank: Home, About and Contact as short skeletons in the chosen theme, what New Site makes when no template is chosen (2026-10-26)
+10. Launch: a new app, product or service with a waiting list, in the Clarity theme, listed after Personal / CV (2026-12-30, [product/30 §8.1](../research/product/30-templates-catalogue.md#81-launch-a-new-app-product-or-service))
+11. Blank: Home, About and Contact as short skeletons in the chosen theme, what New Site makes when no template is chosen (2026-10-26)
 
 **Template images (S5):** public-domain (CC0) photos only, no bundled Unsplash or Pexels photos (Q6, decided 2026-10-23), with source and licence recorded per image in a manifest; the product owner does the final licence review. Until the product owner approves each template's photo shortlist, templates ship generated placeholders, also CC0 (Q6, refined 2026-10-26).
 
@@ -416,6 +417,7 @@ The detailed work breakdown (one GitHub issue per item), schedule, risks and ope
 124. ~~What the beta's survey asks about what's missing~~ → ✅ **Decided (BD-4 amended, product owner, 2026-12-27):** "Ask every tester", answered in the coordinating session: every tester is asked which sections or elements they looked for and didn't find. See [the beta's sessions and survey](../docs/beta/sessions-and-survey.md).
 125. ~~Copy that sounds like an AI wrote it~~ → ✅ **Decided (NV-1…NV-6, product owner, 2026-12-29):** "Accept all six". Webforge helps with wording and never says that a text looks AI-written (NV-1). Before the beta, every AI that writes for a site is told one set of voice rules (NV-2, [#3110](https://github.com/nexustech/webforge/issues/3110)). After v1.0, Site Check gains a tip for wording that could be more natural, on by default (NV-3, [#3113](https://github.com/nexustech/webforge/issues/3113)), once its rules have been measured on people's copy (NV-5, [#3112](https://github.com/nexustech/webforge/issues/3112)), and Rewrite gains _More natural_ (NV-4, [#3114](https://github.com/nexustech/webforge/issues/3114)). A rewrite that keeps bold and links (NV-6) is two issues: what it loses without saying so, before v1.0 ([#3111](https://github.com/nexustech/webforge/issues/3111)), then keeping it, in Phase 6 ([#3115](https://github.com/nexustech/webforge/issues/3115)). All are out of plan. See [natural voice](../research/product/35-natural-voice.md).
 126. ~~May a component be checked before its owner confirms it?~~ → ✅ **Decided (product owner, 2026-12-29, [#2166](https://github.com/nexustech/webforge/issues/2166)):** "Yes sealed off". The check runs an imported component's code once, before its owner is asked about it, within four limits: in a sealed view of its own, ended with the check, its drawing shown to nobody and kept nowhere; only for a file just picked or code just written; never for code that the read of it refuses; and passing isn't trust, so it is drawn only once confirmed. See [ADR 0028](../docs/adr/0028-custom-components.md), the amendment of 29 Dec 2026 on the check.
+127. ~~Whether the Launch template shows sample prices~~ → ✅ **Decided (TC-11, product owner, 2026-12-30, [#1634](https://github.com/nexustech/webforge/issues/1634)):** "Yes, marked samples". Its three plans keep sample prices, each marked as an example, so publishing waits until they're checked. Repair and Restaurant still show none. The template's other decisions are TC-9, TC-10 and TC-12 to TC-15 in [product/30 §8.1](../research/product/30-templates-catalogue.md#81-launch-a-new-app-product-or-service).
 
 ## 8. Business & licensing model (decided 2026-10-19)
 

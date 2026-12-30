@@ -438,6 +438,7 @@ export const site = {
   "site.settings.businessKind.AccountingService": "Accountant",
   "site.settings.businessKind.LegalService": "Solicitor or legal services",
   "site.settings.businessKind.FinancialService": "Financial services",
+  "site.settings.businessKind.Organization": "A new app or product",
   "site.settings.businessKind.LocalBusiness": "Local business",
   "site.settings.businessKind.Store": "Shop",
   "site.settings.businessKind.ClothingStore": "Clothes shop",

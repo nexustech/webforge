@@ -3,7 +3,7 @@
   "category": "trades",
   "example": false,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "Circuit Lab Repairs",
@@ -592,42 +592,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "I thought my phone was finished after I dropped it. New screen, and it’s like nothing happened.",
-                      "name": "Leila",
-                      "role": "Phone screen",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "I thought my phone was finished after I dropped it. New screen, and it’s like nothing happened.",
+                      "name": "Leila",
+                      "role": "Phone screen"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "They explained what was wrong with my laptop without any jargon, and what my choices were.",
-                      "name": "Owen",
-                      "role": "Laptop repair",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "They explained what was wrong with my laptop without any jargon, and what my choices were.",
+                      "name": "Owen",
+                      "role": "Laptop repair"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "My controller had a mind of its own. It does what I tell it to again.",
-                      "name": "Marcus",
-                      "role": "Console repair",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "My controller had a mind of its own. It does what I tell it to again.",
+                      "name": "Marcus",
+                      "role": "Console repair"
                     }
                   }
                 ]
@@ -954,28 +954,28 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-0",
-                      "name": "Sam",
-                      "role": "Phones and tablets",
-                      "text": "<p>Small screws, steady hands and a very bright lamp.</p>",
                       "examples": {
                         "name": true,
                         "role": true,
                         "text": true
-                      }
+                      },
+                      "name": "Sam",
+                      "role": "Phones and tablets",
+                      "text": "<p>Small screws, steady hands and a very bright lamp.</p>"
                     }
                   },
                   {
                     "type": "TeamMember",
                     "props": {
                       "id": "member-1",
-                      "name": "Asha",
-                      "role": "Computers and consoles",
-                      "text": "<p>Fans, drives, and anything that whirrs when it shouldn’t.</p>",
                       "examples": {
                         "name": true,
                         "role": true,
                         "text": true
-                      }
+                      },
+                      "name": "Asha",
+                      "role": "Computers and consoles",
+                      "text": "<p>Fans, drives, and anything that whirrs when it shouldn’t.</p>"
                     }
                   }
                 ]

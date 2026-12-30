@@ -1,8 +1,11 @@
 import {
   BUSINESS_KINDS,
+  type BusinessKind,
   bindingOf,
+  businessKindOf,
   type Day,
   exportedAddress,
+  isPlaceKind,
   type NodeDoc,
   type SitePage,
   type SiteSnapshot,
@@ -141,16 +144,14 @@ function shownOn(nodes: readonly NodeDoc[], library: ComponentLibrary): Shown {
  * no type, as a site from the blank template, `LocalBusiness` only when the site has an address
  * or opening hours, the signs of a place: a CV or a hobby site is a website only.
  */
-function businessKindOf(site: SiteSnapshot): string | undefined {
+function markedUpAs(site: SiteSnapshot): BusinessKind | undefined {
   const type = site.business?.type;
   if (type === undefined) {
     const placed =
       site.settings?.["contact.address"] !== undefined || (site.openingHours ?? []).length > 0;
     return placed ? "LocalBusiness" : undefined;
   }
-  const kinds: readonly string[] = BUSINESS_KINDS[type];
-  const kind = site.business?.kind;
-  return kind !== undefined && kinds.includes(kind) ? kind : kinds[0];
+  return businessKindOf(type, site.business?.kind);
 }
 
 /**
@@ -309,14 +310,16 @@ export function structuredData({
       ),
     );
   }
-  const kind = businessKindOf(site);
+  const kind = markedUpAs(site);
   if (kind === undefined) return tags;
+  // Hours, prices and a place on the map are a place's, which an app or a product isn't (#1634).
+  const place = isPlaceKind(kind);
   const shown = shownOn(nodes, library);
   /** A contact detail from Site Settings, when the page shows it. */
   const shownValue = (key: ContactKey) => (shown.contact.has(key) ? settings[key] : undefined);
   const typed = shownValue("contact.address");
   const postal = typed === undefined ? undefined : postalAddressOf(typed, site.language);
-  const hours = shown.hours ? (site.openingHours ?? []) : [];
+  const hours = place && shown.hours ? (site.openingHours ?? []) : [];
   const menuPage = address === undefined ? undefined : menuPageOf(site, library, kind);
   const sameAs = (site.socialProfiles ?? []).map((profile) => profile.url);
   const business = businessDataSchema.safeParse({
@@ -346,8 +349,10 @@ export function structuredData({
       : { image: `${address}/${shareImage}` }),
     ...(address === undefined || logo === undefined ? {} : { logo: `${address}/${logo}` }),
     ...(sameAs.length === 0 ? {} : { sameAs }),
-    ...(site.business?.priceRange === undefined ? {} : { priceRange: site.business.priceRange }),
-    ...(site.business?.geo === undefined
+    ...(!place || site.business?.priceRange === undefined
+      ? {}
+      : { priceRange: site.business.priceRange }),
+    ...(!place || site.business?.geo === undefined
       ? {}
       : {
           geo: {

@@ -19,10 +19,10 @@ const cafe: TemplateSummary = {
   example: true,
   pages: 4,
   pageList: [
-    { id: "cafe-home", title: "Home", home: true },
-    { id: "cafe-menu", title: "Menu", home: false },
-    { id: "cafe-about", title: "About us", home: false },
-    { id: "cafe-visit", title: "Visit us", home: false },
+    { id: "cafe-home", title: "Home", home: true, staysPage: false },
+    { id: "cafe-menu", title: "Menu", home: false, staysPage: false },
+    { id: "cafe-about", title: "About us", home: false, staysPage: false },
+    { id: "cafe-visit", title: "Visit us", home: false, staysPage: false },
   ],
   theme: "bistro",
   thumbnail: null,
@@ -34,10 +34,23 @@ const trades: TemplateSummary = {
   example: false,
   pages: 2,
   pageList: [
-    { id: "trades-home", title: "Home", home: true },
-    { id: "trades-quote", title: "Free quote", home: false },
+    { id: "trades-home", title: "Home", home: true, staysPage: false },
+    { id: "trades-quote", title: "Free quote", home: false, staysPage: false },
   ],
   theme: "workshop",
+};
+const launch: TemplateSummary = {
+  ...cafe,
+  id: "launch",
+  category: "services",
+  example: false,
+  pages: 3,
+  pageList: [
+    { id: "launch-home", title: "Home", home: true, staysPage: false },
+    { id: "launch-pricing", title: "Pricing", home: false, staysPage: false },
+    { id: "launch-privacy", title: "Privacy", home: false, staysPage: true },
+  ],
+  theme: "clarity",
 };
 
 let container: HTMLDivElement;
@@ -71,7 +84,7 @@ async function render(
     root.render(
       <QuickStartDialog
         open
-        templates={[cafe, trades]}
+        templates={[cafe, trades, launch]}
         onCreate={onCreate}
         onTryExample={onTryExample}
         onChooseTemplate={onChooseTemplate}
@@ -254,6 +267,20 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
       recipes: [],
       onePage: true,
     });
+  });
+
+  it("says a privacy page stays a page of its own on one page, while it's kept (#1634)", async () => {
+    await render();
+    await click(t("template.category.services"));
+    await goTo(t("quickStart.step.pages"));
+    const says = (key: "quickStart.onePageText" | "quickStart.onePageTextPrivacy") =>
+      [...document.querySelectorAll("p")].some((each) => each.textContent === t(key));
+
+    expect(says("quickStart.onePageTextPrivacy")).toBe(false);
+    await act(async () => check(t("quickStart.layout.onePage"))?.click());
+    expect(says("quickStart.onePageTextPrivacy")).toBe(true);
+    await act(async () => check("Privacy")?.click());
+    expect(says("quickStart.onePageText")).toBe(true);
   });
 
   it("keeps a template of the type chosen, and changes one of another type", async () => {
