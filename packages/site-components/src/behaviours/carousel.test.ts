@@ -574,6 +574,13 @@ describe("the carousel behaviour (2.10)", () => {
       expect(track.tabIndex).toBe(-1);
     });
 
+    it("says no slide is current when a picture that arrives late only makes the strip longer", () => {
+      const { root, track, resize } = logos(384);
+      layOut(track, 220, 384);
+      resize();
+      expect(root.dataset.current).toBeUndefined();
+    });
+
     it("moves the focus to the strip when the button it's on goes", () => {
       const { document, track, button, resize } = logos(384);
       button("next").focus();

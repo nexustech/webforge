@@ -103,7 +103,16 @@ const outlined = (canvas: FrameLocator, id: string, overlay: string) =>
       const outline = doc.querySelector(`${overlaySelector} .wf-outline`);
       const barBox = doc.querySelector(`${overlaySelector} ${bar}`)?.getBoundingClientRect();
       const root = doc.documentElement;
-      const wide = root.scrollWidth > root.clientWidth ? "the page scrolls sideways; " : "";
+      const past = [...doc.body.querySelectorAll("*")]
+        .filter(
+          (each) =>
+            !row.contains(each) && each.getBoundingClientRect().right > root.clientWidth + 0.5,
+        )
+        .map((each) => `${each.localName}.${each.getAttribute("class")}`);
+      const wide =
+        root.scrollWidth > root.clientWidth
+          ? `the page scrolls sideways for ${past.join(", ")}; `
+          : "";
       if (image === null || image === undefined) return `${wide}no picture`;
       const inside = row.getBoundingClientRect();
       const box = image.getBoundingClientRect();

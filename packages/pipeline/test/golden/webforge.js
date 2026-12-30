@@ -485,7 +485,8 @@
       const observer = new ResizeObserver(() => {
         if (widths() === known) return;
         known = widths();
-        setCurrent(heading === null ? nearestTo(track.scrollLeft) : Math.min(current, lastStart()));
+        const at = heading === null ? nearestTo(track.scrollLeft) : Math.min(current, lastStart());
+        if (at !== current) setCurrent(at);
         updateControls();
       });
       for (const each of [track, ...slides]) observer.observe(each);
