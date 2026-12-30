@@ -435,7 +435,8 @@ export function AddPanel({
                     <li
                       key={item.type}
                       ref={item.type === reveal?.type && !item.repeat ? revealed : undefined}
-                      className="group relative"
+                      // Brought into view with its group's heading above it.
+                      className="group relative scroll-mt-8"
                     >
                       <AddButton
                         item={item}

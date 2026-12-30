@@ -359,6 +359,22 @@ describe("a site's own components in the editor (C1)", () => {
     expect(order).toEqual(["sent", "edit", "sent", "edit", "sent", "edit", "sent", "edit"]);
   });
 
+  it("names each step with nothing in the name that turns or hides the words round it", async () => {
+    const session = sessionWith();
+    const descriptor = { ...CARD.descriptor, label: "Price\n\u202Ecard" };
+    const id = await addComponent(session, { source: CARD.source, descriptor, contract: 1 });
+    if (id === undefined) throw new Error("not added");
+    await changeComponent(session, id, { source: "changed()", descriptor });
+    await keepComponent(session, id);
+    await removeComponent(session, id);
+    expect(labels(session)).toEqual([
+      "Added “Price card”",
+      "Changed “Price card”",
+      "Kept “Price card”",
+      "Deleted “Price card”",
+    ]);
+  });
+
   it("holds in a step only the component it changes, never another's source", async () => {
     const session = placedSession();
     session.edit("insert", "Another", (doc) => {

@@ -438,6 +438,17 @@ describe("the code of the site's own components (C7, #2165)", () => {
   it("follows which aren't trusted, as the site changes and code is kept", async () => {
     const window = setUp(withOwn(), [other.source]);
     await vi.waitFor(() => expect(untrusted(window)).toEqual([card.id]));
+    // The same answer again is no change, which would draw the Add panel for nothing.
+    const said = window.codeTrust.untrustedComponents.getState();
+    const asked = window.api.untrusted.mock.calls.length;
+    window.session.edit("props", "Changed", (draft) => {
+      const own = draft.components[card.id];
+      if (own !== undefined) own.kept = true;
+    });
+    await vi.waitFor(() => expect(window.api.untrusted.mock.calls.length).toBeGreaterThan(asked));
+    await window.api.untrusted.mock.results.at(-1)?.value;
+    await Promise.resolve();
+    expect(window.codeTrust.untrustedComponents.getState()).toBe(said);
     expect(await window.codeTrust.trustSource(card.source)).toBe(true);
     await vi.waitFor(() => expect(untrusted(window)).toEqual([]));
     window.session.edit("props", "Changed", (draft) => {

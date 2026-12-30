@@ -99,6 +99,12 @@ describe("the site's own components among the code to confirm (C5, #2163)", () =
     ]);
     expect(siteCodePieces(withKeptCode(doc, () => false))).toEqual([]);
   });
+
+  it("names one with nothing in it that turns or hides the words round it", () => {
+    const card = testComponent("card000000000000", { label: "Price\n\u202Ecard" });
+    const doc = testSite([testNode(card.type, "one")], { components: { [card.id]: card } });
+    expect(siteCodePieces(doc)).toMatchObject([{ name: "Price card" }]);
+  });
 });
 
 describe("ownCodeIn (#1995)", () => {
