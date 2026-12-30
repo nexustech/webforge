@@ -1,9 +1,13 @@
-import { Button, ErrorText, Input, PasswordInput, useUnsavedChanges } from "@webforge/editor-ui";
+import { Button, ErrorText, Input, RoomFor, useUnsavedChanges } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { AssistantApi, AssistantStatus } from "../../shared/ipc/assistant.js";
-import { reportFailure } from "../log.js";
-import { type SignInStatus, signInKey } from "./sign-in-words.js";
+import { callMain } from "../call-main.js";
+import { useOpeningState } from "../shell/command-dialog.js";
+import { KeyForm } from "./KeyForm.js";
+import { createLatestPress } from "./latest-press.js";
+import { SignInOutcome } from "./SignInOutcome.js";
+import type { SignInStatus } from "./sign-in-words.js";
 import { useStatusCall } from "./use-status-call.js";
 
 /** The providers the person can choose (ADR 0026 §2). */
@@ -12,6 +16,9 @@ type ProviderKind = (typeof PROVIDERS)[number];
 
 /** The names this computer goes by, where a plain http:// server is safe for a key. */
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
+
+/** A sign-in under way: a new one each time it's started, so an earlier one's answers can tell. */
+type SignIn = { readonly mode: "browser" | "code" };
 
 /** Props of {@link ProviderSection}. */
 export type ProviderSectionProps = {
@@ -44,18 +51,21 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
   const [address, setAddress] = useState(
     status.provider.kind === "server" ? status.provider.baseUrl : "",
   );
-  const [waiting, setWaiting] = useState<"browser" | "code" | undefined>(undefined);
+  const [pressCancel] = useState(createLatestPress);
+  const [waiting, setWaiting] = useState<SignIn | undefined>(undefined);
+  /** The sign-in under way, as an answer finds it. */
+  const latest = useRef<SignIn>(undefined);
+  /** The sign-in whose code is on its way, and the one that couldn't be cancelled (#3085). */
+  const [finishing, setFinishing] = useState<SignIn | undefined>(undefined);
+  const [cancelFailed, setCancelFailed] = useState<SignIn | undefined>(undefined);
   const [code, setCode] = useState("");
-  const [key, setKey] = useState("");
-  const [said, setSaid] = useState<SignInStatus | undefined>(undefined);
-  // A code, key or address typed and not used yet: Assistant settings asks before losing it (#1439).
+  const [said, setSaid] = useOpeningState<SignInStatus | undefined>(opened);
+  // A code or address typed and not used yet: Assistant settings asks before losing it (#1439).
   // The address only while another server is chosen: with another provider it's put aside, not
   // waiting to be used.
   const savedAddress = status.provider.kind === "server" ? status.provider.baseUrl : "";
   useUnsavedChanges(
-    (waiting === "code" && code !== "") ||
-      key !== "" ||
-      (chosen === "server" && address !== savedAddress),
+    (waiting?.mode === "code" && code !== "") || (chosen === "server" && address !== savedAddress),
   );
   /**
    * Changes the provider in main, keeping the status it answers. One main couldn't make leaves
@@ -69,34 +79,46 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
         // Every change main made is kept; only the last one asked for moves the choice.
         if (failed) setPicked(undefined);
       });
-  /** Says how a sign-in step came out; one that fails in IPC is *failed*, logged without content. */
-  const outcome = (step: Promise<{ status: SignInStatus }>) =>
-    step.catch((error: unknown) => {
-      reportFailure("assistant.signIn", error);
-      return { status: "failed" as const };
-    });
   /**
    * Starts OpenRouter's sign-in (ADR 0026 §3): it waits, in main, for the browser's callback or a
    * pasted code, and ends signed in, cancelled, timed out or failed.
    */
-  const cancelSignIn = () => {
-    void api
-      .cancelSignIn()
-      .catch((error: unknown) => reportFailure("assistant.signIn.cancel", error));
-  };
-  const startSignIn = (mode: "browser" | "code") => {
+  const startSignIn = async (mode: SignIn["mode"]) => {
+    const mine: SignIn = { mode };
+    latest.current = mine;
     setSaid(undefined);
-    setWaiting(mode);
-    void outcome(api.signIn(mode)).then((result) => {
-      setWaiting(undefined);
-      setSaid(result.status);
+    setWaiting(mine);
+    const result = await callMain(() => api.signIn(mode), { context: "assistant.signIn" });
+    latest.current = undefined;
+    setWaiting(undefined);
+    setSaid(result?.status ?? "failed");
+  };
+  const cancelSignIn = async () => {
+    setCancelFailed(undefined);
+    const result = await pressCancel("assistant.signIn.cancel", () => api.cancelSignIn());
+    if (!result.answered && result.latest) setCancelFailed(waiting);
+  };
+  /** Signs in with the code typed. Sign In is off meanwhile, so Enter sends it once too. */
+  const finish = async () => {
+    if (code.trim() === "") return;
+    setSaid(undefined);
+    setFinishing(waiting);
+    const result = await callMain(() => api.finishSignIn(code.trim()), {
+      context: "assistant.signIn",
     });
+    // The sign-in ended, or was cancelled, meanwhile: it has said how, and another may be under way.
+    if (latest.current !== waiting) return;
+    setFinishing(undefined);
+    // A wrong code leaves the sign-in waiting, for the person to paste it again.
+    const status = result?.status ?? "failed";
+    if (status !== "signed-in") setSaid(status);
   };
   // Only a web address: main refuses any other (#1020 review).
   const parsed = URL.canParse(address) ? new URL(address) : undefined;
   const url = parsed !== undefined && /^https?:$/.test(parsed.protocol) ? parsed : undefined;
   /** Plain http to another computer: a key isn't sent there (insecure-server). */
   const unencrypted = url?.protocol === "http:" && !LOCAL_HOSTS.includes(url.hostname);
+  const sendingCode = finishing === waiting;
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
       <h3 id={`${id}-title`} className="m-0 text-sm font-semibold">
@@ -175,97 +197,88 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
       {status.provider.kind === "openrouter" && chosen === "openrouter" ? (
         status.provider.signedIn ? (
           <p className="m-0 text-xs">{t("assistant.signIn.done")}</p>
-        ) : waiting === "browser" ? (
-          <div className="flex items-center gap-2">
-            <p role="status" className="m-0 flex-1 text-xs">
-              {t("assistant.signIn.waiting")}
-            </p>
-            <Button size="sm" variant="ghost" onClick={cancelSignIn}>
-              {t("assistant.signIn.cancel")}
-            </Button>
-          </div>
-        ) : waiting === "code" ? (
-          <form
-            className="flex items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (code.trim() === "") return;
-              // A wrong code leaves the sign-in waiting, for the person to paste it again.
-              void outcome(api.finishSignIn(code.trim())).then((result) => {
-                if (result.status !== "signed-in") setSaid(result.status);
-              });
-            }}
-          >
-            <label className="flex flex-1 flex-col gap-1 text-xs">
-              {t("assistant.signIn.codeField")}
-              <Input
-                value={code}
-                autoComplete="off"
-                onChange={(event) => setCode(event.currentTarget.value)}
-              />
-            </label>
-            <Button
-              size="sm"
-              type="submit"
-              unavailable={code.trim() === "" && reason("assistant.signIn.finish.empty")}
-            >
-              {t("assistant.signIn.finish")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={cancelSignIn}>
-              {t("assistant.signIn.cancel")}
-            </Button>
-          </form>
-        ) : (
+        ) : waiting === undefined ? (
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={() => startSignIn("browser")}>
+            <Button size="sm" onClick={() => void startSignIn("browser")}>
               {t("assistant.signIn.browser")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => startSignIn("code")}>
+            <Button size="sm" variant="ghost" onClick={() => void startSignIn("code")}>
               {t("assistant.signIn.code")}
             </Button>
           </div>
+        ) : (
+          <>
+            {waiting.mode === "browser" ? (
+              <div className="flex items-center gap-2">
+                <p role="status" className="m-0 flex-1 text-xs">
+                  {t("assistant.signIn.waiting")}
+                </p>
+                <Button size="sm" variant="ghost" onClick={() => void cancelSignIn()}>
+                  {t("assistant.signIn.cancel")}
+                </Button>
+              </div>
+            ) : (
+              <form
+                className="flex items-end gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void finish();
+                }}
+              >
+                <label className="flex flex-1 flex-col gap-1 text-xs">
+                  {t("assistant.signIn.codeField")}
+                  <Input
+                    value={code}
+                    autoComplete="off"
+                    onChange={(event) => setCode(event.currentTarget.value)}
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  type="submit"
+                  unavailable={
+                    (sendingCode && reason("assistant.signIn.finishing.reason")) ||
+                    (code.trim() === "" && reason("assistant.signIn.finish.empty"))
+                  }
+                >
+                  {/* As wide as the longer label, whichever it shows, so nothing beside it moves. */}
+                  <RoomFor
+                    room={
+                      sendingCode ? t("assistant.signIn.finish") : t("assistant.signIn.finishing")
+                    }
+                    className="text-center"
+                  >
+                    {sendingCode ? t("assistant.signIn.finishing") : t("assistant.signIn.finish")}
+                  </RoomFor>
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => void cancelSignIn()}>
+                  {t("assistant.signIn.cancel")}
+                </Button>
+              </form>
+            )}
+            {/* Under Cancel, until it's pressed again or the sign-in ends (#3085). */}
+            {cancelFailed === waiting ? (
+              <ErrorText role="alert" message={t("assistant.signIn.cancel.failed")} />
+            ) : null}
+          </>
         )
       ) : null}
-      {status.provider.kind === "server" && chosen === "server" ? (
-        <form
-          className="flex items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (key === "") return;
-            setSaid(undefined);
-            void outcome(api.setKey(key)).then((result) => setSaid(result.status));
-            setKey("");
-          }}
-        >
-          <div className="flex flex-1 flex-col gap-1 text-xs">
-            {/* Its label beside it, not around it: the show button isn't part of its name. */}
-            <label htmlFor={`${id}-key`}>
-              {t(
-                status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key",
-              )}
-            </label>
-            {/* Shown on request, as every secret field is (#1735). */}
-            <PasswordInput
-              id={`${id}-key`}
-              what="key"
-              value={key}
-              onChange={(event) => setKey(event.currentTarget.value)}
-            />
-          </div>
-          <Button
-            size="sm"
-            type="submit"
-            unavailable={key === "" && reason("assistant.provider.saveKey.empty")}
-          >
-            {t("assistant.provider.saveKey")}
-          </Button>
-        </form>
+      {status.provider.kind === "server" ? (
+        // Out of sight, not taken away, until main has made a change of provider: one it couldn't
+        // make comes back here, with the key still in its field (#3085).
+        <div className={chosen === "server" ? "flex flex-col gap-2" : "hidden"}>
+          <KeyForm
+            // A server of its own each: a key pasted for one is never saved for another.
+            key={status.provider.baseUrl}
+            opened={opened}
+            label={t(
+              status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key",
+            )}
+            api={api}
+          />
+        </div>
       ) : null}
-      {said === undefined ? null : (
-        <p role="status" className="m-0 text-xs">
-          {t(signInKey(said))}
-        </p>
-      )}
+      <SignInOutcome said={said} />
     </section>
   );
 }

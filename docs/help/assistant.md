@@ -34,6 +34,8 @@ Under **Advanced**:
 - **Allow models that may keep requests:** off at first, so only models whose providers don't keep or train on what you send are offered. Turning it on warns you first.
 - **An OpenRouter key, instead of signing in:** paste a key from your OpenRouter account and click **Save Key**. The eye button in a key's field shows what you pasted, to check it first, and once the key is saved the field is hidden again.
 
+While {appName} signs you in with a code, or saves a key, the button says so and waits. If a key can't be saved, it stays in its box, hidden, so you can click **Save Key** again: nothing you pasted is lost. If signing in can't be cancelled, {appName} says so under **Cancel**: click it again.
+
 If {appName} can't turn the assistant on, or can't change the model, the limit or a setting under **Advanced**, it says so beside it, and what you had before stays. Try again.
 
 Each of these buttons, and **Set Limit**, waits for what it needs: until then it's greyed out, and says what to type when you point at it or reach it with Tab.
@@ -85,14 +87,14 @@ Before you use the words for your pages, {appName} says how many hold examples, 
 The **Assistant** panel is a tab in the left column, after **Version History**: the sparkles.
 
 1. Select the section or element you mean, if there is one: the assistant is told what's selected and which page you're on.
-2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line. The box grows as you type, so you can read a long message before you send it. Once it's a third of the panel's height, it scrolls instead, and while a message waits to send (below) it keeps to three lines.
+2. Type what you'd like in **Message the assistant**, and press Enter or click **Send**. Shift+Enter starts a new line. The box grows as you type, so you can read a long message before you send it. Once it's a third of the panel's height, it scrolls instead, and while a message waits to send (below) it keeps to three lines. In a small window it keeps to one line while the panel also says that something couldn't be done.
 3. The reply appears as it's written, with what it changed. While you're at the end of the conversation, it keeps to the end as the reply is written, as the changes are shown and as the box below grows. Scroll up to read something earlier and it stays where you are; scroll back to the end and it follows again. When you come back to the panel, or open the site again, the conversation shows its end. Click **Stop** to stop it: changes it has made stay, and can be undone. A question it's waiting on closes, as if you'd clicked **Cancel**. A model on this computer or your local network (Ollama, LM Studio, or _Another server_ at a local address) can take a few minutes to start its first reply, while it reads what {appName} sends: the panel shows _Replying…_ until it starts, and **Stop** ends the wait.
 
 Not sure what to ask? Click **Things You Can Ask…** under the box, or choose **Help › Things You Can Ask the Assistant…**: examples by topic (words, images, sections, pages, the theme with its colours, fonts, corners and animations, and search engines), with a box to search them. **Try It** puts an example in the assistant's box without sending it, so you can change it first. If the assistant isn't set up yet, the panel asks for that first.
 
 While a reply is being written, you can type your next message. Press Enter or click **Send After This Reply**: it waits above the box, under _Sends when this reply finishes_, and is sent by itself when the reply is done. Type another and it's added to the one waiting. Click **Edit** to take it back into the box, or **Remove** to drop it. If you stop the reply, or it fails or reaches your monthly limit, the waiting message goes back into the box, unsent. If the reply holds changes for you to review (see [Reviewing changes first](#reviewing-changes-first)), the message waits until you apply or discard them, under _Sends once you apply or discard this reply's changes_.
 
-Each reply says what it cost, and the top of the panel shows this month's spend against your limit. A reply you stopped, or one that failed part-way, says it cost _at least_ that much: what it was writing when it ended is counted toward the month once OpenRouter says what it charged, or as an estimate when it can't. **New Conversation** starts again, once there's something to start again from.
+Each reply says what it cost, and the top of the panel shows this month's spend against your limit. A reply you stopped, or one that failed part-way, says it cost _at least_ that much: what it was writing when it ended is counted toward the month once OpenRouter says what it charged, or as an estimate when it can't. **New Conversation** starts again, once there's something to start again from. A message that was waiting for you to apply or discard changes goes back into the box.
 
 ### When the assistant asks first
 
@@ -150,6 +152,13 @@ If a message can't be sent, or a reply stops part way, the panel says why, and a
 - **Try Again** sends the message again: after the assistant couldn't be reached, too many messages at once, or another problem with the service. A message that wasn't sent stays in the box, and **Try Again** sends it from there. If the reply changed your site before it stopped, there's no **Try Again**, so nothing is made twice: look at what it changed, each a step in [Undo History](undo-and-history.md), then ask for what's left.
 - **Assistant Settings…** opens Settings › Assistant: to sign in, or sign in again; to choose a model, or another one when yours isn't available; to raise your monthly limit; or to use a secure (https://) address for your server.
 - **Add Credit on OpenRouter** opens OpenRouter's page in your browser when your account there has run out of credit. With your own server, the message says the server refused, and its account is the place to look.
+
+If {appName} can't do what you clicked in the panel, it says so there, and what you had stays, so you can try again:
+
+- **The panel can't open:** click **Try Again**.
+- **Stop** or **New Conversation** didn't work: click it again.
+- **Apply Changes** or **Discard** didn't work: the changes still wait on their card, and nothing on your site has changed. If the assistant is still working on the site, wait a moment first.
+- **Your answer to a question** wasn't sent: send it again. If the assistant isn't waiting for it any more, {appName} says that instead: send it as a new message.
 
 Only the last reply's problem has buttons. While the assistant is still replying, use **Stop**.
 

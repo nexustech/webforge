@@ -8,6 +8,7 @@ import {
   publishCredentialKey,
 } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
+import { fakeTime } from "../fake-time.test-helper.js";
 import { loggedLines, MARKER } from "../log-capture.test-helper.js";
 import { createAssistantKeys } from "./assistant-keys.js";
 import { COPILOT_KEY, OPENROUTER_KEY, providersWith, SERVER_KEY } from "./assistant-providers.js";
@@ -82,6 +83,29 @@ describe("the assistant's keys (#2004)", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(fetchFn.mock.calls[0]?.[0]).toBe("https://models.example/v1/models");
     expect(await credentials.get(SERVER_KEY)).toBe("sk-secret");
+  });
+
+  it("gives up on a server that never answers, and keeps no key (#3085)", async () => {
+    const { keys, set, fetchFn } = await setUp({
+      kind: "server",
+      baseUrl: "https://models.example/v1",
+    });
+    fakeTime();
+    try {
+      fetchFn.mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          }),
+      );
+      const saving = keys.setKey("sk-secret");
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(await saving).toEqual({ status: "offline" });
+      expect(set).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      vi.mocked(AbortSignal.timeout).mockRestore();
+    }
   });
 
   it("forgets a server's key on leaving that server or going to one, and nothing otherwise", async () => {
