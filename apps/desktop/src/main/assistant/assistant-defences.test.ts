@@ -367,10 +367,7 @@ describe.each(ENGINES)("what the person told the assistant %s (#3075)", (engine)
     if (asks?.type !== "question") throw new Error("nothing asked");
     await service.answer(SESSION, asks.replyId, asks.callId, { answer: "£850" });
     await sending;
-    expect(toldIn(asked)).toEqual([
-      ["time:09:00"],
-      ["amount:850.00", "price:850.00", "time:09:00"],
-    ]);
+    expect(toldIn(asked)).toEqual([["time:09:00"], ["amount:850.00", "time:09:00"]]);
 
     await service.newConversation(SESSION);
     await send("Make it friendlier");
@@ -395,7 +392,7 @@ describe.each(ENGINES)("what the person told the assistant %s (#3075)", (engine)
     expect(await service.applyHeld(SESSION, done.replyId)).toEqual({ status: "applied" });
     const commands = asked.filter((request) => request.kind === "command");
     expect(commands.map((request) => request.stage !== undefined)).toEqual([true, false]);
-    const told = ["amount:850.00", "price:850.00"];
+    const told = ["amount:850.00"];
     expect(toldIn(asked)).toEqual([told, told]);
   });
 });

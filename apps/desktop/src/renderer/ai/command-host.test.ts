@@ -465,7 +465,7 @@ describe("what the person told the assistant (#3075)", () => {
       session.history.undo();
       return props?.examples;
     };
-    expect(await marks(["price:850.00"])).toBeUndefined();
+    expect(await marks(["amount:850.00"])).toBeUndefined();
     expect(await marks()).toEqual({ title: true });
   });
 });

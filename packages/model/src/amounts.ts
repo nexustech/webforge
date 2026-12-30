@@ -30,7 +30,7 @@ const NUMBER =
  * A currency's sign, code or short name. Not every one: a price in another is read without it. Not
  * "CAD" before a word it describes, "3 CAD drawings", nor "Fr", a Friday in "Mo–Fr 9–17".
  */
-const CURRENCY = String.raw`(?:\p{Sc}|\b(?:GBP|USD|EUR|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|AUD|CAD(?!\s+(?!each|per|an?|or|and|to|for|plus)\p{L})|NZD|ZAR|INR|JPY)\b|(?<!\p{L})(?:kr|zł|Kč)(?!\p{L})\.?)`;
+const CURRENCY = String.raw`(?:\p{Sc}|\b(?:GBP|USD|EUR|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|AUD|CAD(?!\s+(?:animations?|courses?|designs?|drawings?|files?|jobs?|layouts?|licen[cs]es?|models?|operators?|packages?|plans?|programs?|projects?|renders?|software|work)\b)|NZD|ZAR|INR|JPY)\b|(?<!\p{L})(?:kr|zł|Kč|quid)(?!\p{L})\.?)`;
 const CURRENCY_BEFORE = new RegExp(String.raw`${CURRENCY}\s?$`, "u");
 const CURRENCY_AFTER = new RegExp(String.raw`^\s?${CURRENCY}`, "u");
 /** What joins the two ends of a range, "£45–60" and "850 to 1,200", with a currency or without. */
@@ -48,12 +48,23 @@ const PENCE_MAX = 480;
  * English only, and short on purpose: a number it lets through is taken for an amount.
  */
 const COUNTS =
-  /^\+?[\s-]?(?:%|(?:years?|months?|weeks?|days?|nights?|hours?|hrs?|h|minutes?|mins?|miles?|people|staff|seats?|rooms?|customers?|reviews?|stars?|points?|(?:milli|centi|kilo)?(?:met(?:re|er)s?|grams?|grammes?)|(?:milli|centi)?lit(?:re|er)s?|inch(?:es)?|f(?:oo|ee)t|yards?|acres?|ounces?|pints?|gallons?|tonnes?|[mck]?m|[mc]?l|k?g|ft|oz|lbs?)\b)/i;
+  /^\+?[\s-]?(?:%|(?:years?|months?|weeks?|days?|nights?|hours?|hrs?|h|minutes?|mins?|miles?|people|staff|seats?|rooms?|customers?|reviews?|stars?|points?|(?:milli|centi|kilo)?(?:met(?:re|er)s?|grams?|grammes?)|(?:milli|centi)?lit(?:re|er)s?|inch(?:es)?|f(?:oo|ee)t|yards?|acres?|ounces?|pints?|gallons?|tons?|tonnes?|[mck]?m|[mc]?l|k?g|ft|oz|lbs?)\b)/i;
+
+/** What a price is for, written against it: "85pp", "85ph" and "£850pcm" are no words. */
+const PER = String.raw`(?:pp|pppn|pn|ph|pd|pw|pm|pcm|pa)(?!\p{L})`;
+const LETTER_AFTER = new RegExp(String.raw`^(?!${PER})\p{L}`, "iu");
+/** A unit of time in the singular, as in "250 day rate": what a price is for, not how many. */
+const RATE = /^\s(?:year|month|week|day|night|hour)\b/i;
 
 /** The most characters a currency beside a number takes, its space included. */
 const CURRENCY_ROOM = 6;
 /** How far after a number its currency is looked for, with the start of the word after it. */
-const AFTER_ROOM = 12;
+const AFTER_ROOM = 24;
+
+/** Whether a currency is beside what's from `start` to `end` of `text`, so it's an amount. */
+export const hasCurrencyBeside = (text: string, start: number, end: number): boolean =>
+  CURRENCY_BEFORE.test(text.slice(Math.max(0, start - CURRENCY_ROOM), start)) ||
+  CURRENCY_AFTER.test(text.slice(end, end + AFTER_ROOM));
 
 /** Every amount in `text`, in its order. */
 function amountsIn(text: string): readonly Amount[] {
@@ -80,7 +91,7 @@ function amountsIn(text: string): readonly Amount[] {
       currency,
       start,
       end,
-      inWord: (/\p{L}$/u.test(before) && !signed) || (/^\p{L}/u.test(rest) && !named),
+      inWord: (/\p{L}$/u.test(before) && !signed) || (LETTER_AFTER.test(rest) && !named),
       decimals: decimals?.length ?? 0,
       counts: !currency && COUNTS.test(text.slice(end)),
     });
@@ -114,12 +125,13 @@ export const currencyAmountKeys = (text: string): readonly string[] =>
 /**
  * The keys of the amounts in `text`, a price field's: those beside a currency, so that "£24, serves
  * 10" is about 24, or every one in a price written without any, but what it's for: the 60 minutes
- * of "85 for 60 minutes".
+ * of "85 for 60 minutes". All of them if that leaves none: "250 day rate" is a price of 250.
  */
 export function priceAmountKeys(text: string): readonly string[] {
   const amounts = amountsIn(text);
   const priced = amounts.filter(({ currency }) => currency);
-  return (priced.length > 0 ? priced : amounts.filter(({ counts }) => !counts)).map(amountKey);
+  const uncounted = amounts.filter(({ counts }) => !counts);
+  return [priced, uncounted, amounts].find((some) => some.length > 0)?.map(amountKey) ?? [];
 }
 
 const MONTH =
@@ -141,7 +153,7 @@ function amountsSaid(text: string): readonly Amount[] {
   return amountsIn(said).filter(({ currency, counts, inWord, start, end }) => {
     if (currency) return true;
     const year = YEAR.test(said.slice(start, end)) && YEAR_AFTER.test(said.slice(0, start));
-    return !(inWord || year || counts);
+    return !(inWord || year || (counts && !RATE.test(said.slice(end))));
   });
 }
 
@@ -153,11 +165,14 @@ export const givenAmountKeys = (text: string): readonly string[] =>
   amountsSaid(text).map(amountKey);
 
 /**
- * The keys of the amounts in `text` that are written as a price is: with a currency, or with two
+ * The keys of the amounts in `text` that are written as a price is: with a currency
+ * ({@link currencyAmountKeys}), or with two
  * decimals, "Flat white 4.50". A bare whole number in a sentence, a list or a title counts something
  * as often as not ("60 edited photos"), so it's none (PR 3107's review).
  */
-export const writtenPriceKeys = (text: string): readonly string[] =>
-  amountsSaid(text)
-    .filter(({ currency, decimals }) => currency || decimals === 2)
-    .map(amountKey);
+export const writtenPriceKeys = (text: string): readonly string[] => [
+  ...currencyAmountKeys(text),
+  ...amountsSaid(text)
+    .filter(({ currency, decimals }) => !currency && decimals === 2)
+    .map(amountKey),
+];

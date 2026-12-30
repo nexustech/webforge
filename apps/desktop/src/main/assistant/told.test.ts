@@ -48,7 +48,7 @@ describe("the details the person told the assistant (#3075)", () => {
           },
         ],
       });
-    expect(told(asked("£850"))).toEqual(["amount:850.00", "price:850.00"]);
+    expect(told(asked("£850"))).toEqual(["amount:850.00"]);
     expect(told(asked("About 820", "£20 off on Tuesdays"))).toEqual(
       expect.arrayContaining(["amount:820.00", "amount:20.00", "day:tue"]),
     );

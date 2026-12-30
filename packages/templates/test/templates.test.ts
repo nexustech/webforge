@@ -4,6 +4,7 @@ import { join } from "node:path";
 import {
   addedImage,
   DEFAULT_THEME,
+  detailKeysOf,
   eachElement,
   escapeHtmlText,
   exampleFields,
@@ -578,8 +579,17 @@ describe("what a new site gives before anyone has written on it (#3069)", () => 
   /** The amounts from 1 to 200 that `site` would vouch for. */
   const vouchedBy = (site: SiteDoc) => {
     const keys = siteFactKeys(site, CATALOGUE);
-    return Array.from({ length: 200 }, (_, index) => index + 1).filter(
-      (amount) => keys.has(`amount:${amount}.00`) || keys.has(`price:${amount}.00`),
+    // Asked as an app writes one: in a price field and in a sentence.
+    const made = (text: string, price: boolean) =>
+      detailKeysOf(text, price).some((key) => !keys.has(key));
+    return Array.from({ length: 200 }, (_, index) => index + 1).filter((amount) =>
+      [
+        made(`${amount}`, true),
+        ...[`£${amount}`, `from £${amount}.00`, `£${amount} pm`, `${amount} kr`].flatMap((text) => [
+          made(text, true),
+          made(text, false),
+        ]),
+      ].includes(false),
     );
   };
 

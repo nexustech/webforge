@@ -680,7 +680,7 @@ describe("every way an app adds a testimonial marks it (#3081)", () => {
 });
 
 describe("what the person told the app that asks (#3075)", () => {
-  const told = ["price:850.00", "amount:850.00", "time:09:00", "phone:01134960001"];
+  const told = ["amount:850.00", "time:09:00", "phone:01134960001"];
   const telling = { ...app, told };
   const input = (location: object, nodeId: string, values: object) => ({
     location,

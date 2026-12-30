@@ -207,7 +207,7 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       return nodes.find((node) => node.props.id === id)?.props.examples;
     };
     // The one told nothing of it first: once written unmarked, the draft itself gives it.
-    expect(await marks(["price:900.00"])).toEqual({ title: true });
-    expect(await marks(["price:850.00"])).toBeUndefined();
+    expect(await marks(["amount:900.00"])).toEqual({ title: true });
+    expect(await marks(["amount:850.00"])).toBeUndefined();
   });
 });

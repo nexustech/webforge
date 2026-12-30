@@ -9,6 +9,7 @@
 import {
   currencyAmountKeys,
   givenAmountKeys,
+  hasCurrencyBeside,
   priceAmountKeys,
   writtenPriceKeys,
 } from "./amounts.js";
@@ -104,7 +105,12 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
   for (const [phone] of rest.matchAll(PHONE)) {
     if (isPhone(phone)) add("phone", phone, phoneKey(phone));
   }
-  for (const time of rest.matchAll(TIME)) add("time", time[0], timeKey(time));
+  for (const time of rest.matchAll(TIME)) {
+    // "CHF 45 pm" is a price a month.
+    if (!hasCurrencyBeside(rest, time.index, time.index + time[0].length)) {
+      add("time", time[0], timeKey(time));
+    }
+  }
   for (const [day] of rest.matchAll(DAY)) add("day", day, dayKey(day));
   for (const [postcode] of rest.matchAll(POSTCODE)) {
     add("postcode", postcode, postcode.replace(/\s/g, ""));
@@ -112,14 +118,16 @@ export function factDetailsIn(text: string): readonly FactDetail[] {
   return found;
 }
 
-/** The keys of every detail in `texts`, their amounts apart. */
+/** The keys of every detail in `texts` but the prices, which are compared as amounts. */
 const detailsIn = (texts: readonly string[]): readonly string[] =>
-  texts.flatMap((text) => factDetailsIn(text).map(({ key }) => key));
+  texts.flatMap((text) =>
+    factDetailsIn(text).flatMap(({ kind, key }) => (kind === "price" ? [] : [key])),
+  );
 
 /**
  * The keys of every detail in `texts`, to compare a generated text's with ({@link detailKeysOf}).
- * An amount counts for a price field only with a currency beside it: a bare number here may be an
- * address's or a name's.
+ * An amount counts only with a currency beside it: a bare number here may be an address's or a
+ * name's.
  */
 export const factKeysIn = (texts: Iterable<string>): ReadonlySet<string> => {
   const all = [...texts];
@@ -153,47 +161,65 @@ const WRITTEN_PHONE = new RegExp(
   "g",
 );
 
-/** Whether the detail `text`, found as a time, says it's one: by a colon, or "am" or "pm". */
-const saysTime = (text: string) => text.includes(":") || /[ap]\.?m/i.test(text);
+/**
+ * Whether the detail `text`, found as a time, says it's one: by a colon, or by "am" or "pm" after an
+ * hour there is, so not "45 pm", a price a month.
+ */
+const saysTime = (text: string) =>
+  text.includes(":") || (/[ap]\.?m/i.test(text) && Number.parseInt(text, 10) <= 12);
 
 /**
  * `text` with what holds figures and is no amount taken out: email and web addresses, phone numbers,
- * postcodes, and times that say they are. "4.50" stays, though it may be a time too.
+ * postcodes, and times that say they are. "4.50" stays, though it may be a time too, and so does
+ * whatever has a currency beside it: "£9 pm" is a price a month.
  */
 function withoutNumbersOfOtherKinds(text: string): string {
   let rest = text.replace(EMAIL, " · ").replace(WEB, " · ").replace(POSTCODE, " · ");
-  rest = rest.replace(TIME, (time) => (saysTime(time) ? " · " : time));
-  return rest.replace(WRITTEN_PHONE, " · ");
+  for (const [kind, isOne] of [
+    [TIME, saysTime],
+    [WRITTEN_PHONE, () => true],
+  ] as const) {
+    const from = rest;
+    rest = Array.from(from.matchAll(kind)).reduceRight(
+      (left, { 0: found, index }) =>
+        isOne(found) && !hasCurrencyBeside(from, index, index + found.length)
+          ? `${left.slice(0, index)} · ${left.slice(index + found.length)}`
+          : left,
+      from,
+    );
+  }
+  return rest;
 }
 
 /**
  * The keys to look for in what the person gave (from {@link siteFactKeys} and the others here), of
- * every detail in `text`, plain text: one that isn't there was made up. In a price field (`price`)
- * the amounts are compared as amounts, whatever is written round them (#3069), and "4.50" is one,
- * never a time. In any other text so is a price {@link factDetailsIn} doesn't know, "45 €": what a
- * site's text gives is what would be looked for in it, or a made-up one would vouch for the next.
+ * every detail in `text`, plain text: one that isn't there was made up. Prices are compared as
+ * amounts, whatever is written round them (#3069), so "£850" is given by "850". In a price field
+ * (`price`) any number is one, and "4.50" is never a time; in any other text those written as a
+ * price is, and "4.50" is compared as the time it may be. What a site's text gives is what would be
+ * looked for in it, or a made-up price would vouch for the next.
  */
 export function detailKeysOf(text: string, price: boolean): readonly string[] {
-  const details = factDetailsIn(text);
+  const details = factDetailsIn(text).filter(({ kind }) => kind !== "price");
   const amounts = withoutNumbersOfOtherKinds(text);
+  /** Whether the detail is a number that's compared as an amount here: "4.50". */
+  const maybeTime = ({ kind, text: written }: FactDetail) => kind === "time" && !saysTime(written);
   if (!price) {
-    const known = new Set(
-      details.flatMap(({ kind, text: written }) =>
-        kind === "price" || (kind === "time" && !saysTime(written)) ? priceAmountKeys(written) : [],
-      ),
+    const asTimes = new Set(
+      details.filter(maybeTime).flatMap((each) => priceAmountKeys(each.text)),
     );
     return [
       ...details.map(({ key }) => key),
-      ...writtenPriceKeys(amounts).filter((key) => !known.has(key)),
+      ...currencyAmountKeys(amounts),
+      ...writtenPriceKeys(amounts).filter((key) => !asTimes.has(key)),
     ];
   }
   return [
-    ...details.flatMap(({ kind, text: written, key }) =>
-      kind === "price" ||
-      (kind === "time" && !saysTime(written)) ||
-      (kind === "phone" && withoutNumbersOfOtherKinds(written) === written)
+    ...details.flatMap((each) =>
+      maybeTime(each) ||
+      (each.kind === "phone" && withoutNumbersOfOtherKinds(each.text) === each.text)
         ? []
-        : [key],
+        : [each.key],
     ),
     ...priceAmountKeys(amounts),
   ];
@@ -290,8 +316,8 @@ function givenAmountsOf({ props }: NodeDoc, component: FieldsShape): readonly st
   });
 }
 
-/** Whether `key` is of a detail other than an amount, as a price or by itself. */
-const isNoAmount = (key: string) => !/^(?:price|amount):/.test(key);
+/** Whether `key` is of a detail other than an amount. */
+const isNoAmount = (key: string) => !key.startsWith("amount:");
 
 /**
  * The keys of every detail the site as it is gives: its Site Settings', its pages' titles and
@@ -313,7 +339,7 @@ export function siteFactKeys(
   };
   add([...settingsFactKeys(site.settings)].filter(isNoAmount));
   for (const { doc: _doc, ...page } of Object.values(site.pages)) {
-    add(detailsIn(stringsIn(page).map(plainText)).filter(isNoAmount));
+    add(detailsIn(stringsIn(page).map(plainText)));
   }
   eachElement(site, (node) => {
     add(detailsIn(givenTextsOf(node).map(plainText)));

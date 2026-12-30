@@ -64,7 +64,7 @@ export const TOLD_KEY_MAX = 300;
 
 /**
  * The details the person told the assistant in the conversation (#3075), as the keys the check for
- * made-up details compares ("price:850.00"): never their messages. Only the assistant's server sets
+ * made-up details compares ("amount:850.00"): never their messages. Only the assistant's server sets
  * it. None is ever logged or stored, nor said in why a request was refused.
  */
 const toldSchema = z.array(z.string().min(1).max(TOLD_KEY_MAX)).max(TOLD_MAX);
