@@ -104,6 +104,8 @@ If what you asked could mean several things, such as "Make it look more professi
 - Or type your own answer in **Message the assistant** and press Enter or click **Send as Your Answer**.
 - The same reply then carries on with your answer, and the card keeps what you chose.
 
+It may also ask which language your site should be in, if you write to it in another language while your pages still hold a template's English words. If you choose another, it changes **Language** in [Site Settings](site-settings.md) too.
+
 Nothing on your site changes while it waits, and it asks about each thing once in a reply. Click **Stop** to end the reply without answering: the card then says _Not answered_. A question doesn't ask your permission for a change: changes that need it ask as they always do.
 
 While it works:
