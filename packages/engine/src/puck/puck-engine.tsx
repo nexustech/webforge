@@ -610,7 +610,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     setUncompiledCss: (css) => frame.setUncompiledCss(css),
 
     perform: (action) =>
-      getPuck !== null && !sync.inAction() && performOnCanvas(getPuck(), canvasDocument(), action),
+      getPuck !== null && !sync.inAction() && performOnCanvas(getPuck, canvasDocument(), action),
 
     onAddRequest: addRequests.add,
 
