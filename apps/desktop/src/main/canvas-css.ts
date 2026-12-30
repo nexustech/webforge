@@ -87,10 +87,12 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
 const COMPILE_TIMEOUT_MS = 20_000;
 
 /**
- * How long reading what a component drew may take, for its check (C8, #2166). Nothing else runs in
- * the worker meanwhile, so it's well under {@link COMPILE_TIMEOUT_MS}: a read that's stuck is what
- * ends, and a compile waiting beside it is tried again at once. The longest read there can be takes
- * under 2 s, and loading the pipeline first about as long.
+ * How long reading what a component drew may take, for its check (C8, #2166), from when it's sent:
+ * after a compile under way, whose time would count and which a timeout would end too. Nothing else
+ * runs in the worker meanwhile, so it's well under {@link COMPILE_TIMEOUT_MS}: a read that's stuck is
+ * what ends, and a compile waiting beside it is tried again at once. HTML written to be slow took up
+ * to 4.7 s on a busy computer, an ordinary component's under 1 s, and loading the pipeline first
+ * takes about 2 s.
  */
 const CHECK_TIMEOUT_MS = 10_000;
 
@@ -116,9 +118,11 @@ export function createCanvasStyles(
   // answers a failure rather than rejecting, but a rejection would still pass the turn on, never
   // stopping every compile after it.
   let compiling: Promise<unknown> | undefined;
+  const afterCompiles = <T>(send: () => Promise<T>): Promise<T> =>
+    compiling === undefined ? send() : compiling.then(send, send);
   const compileInTurn = (job: JobOf<"compile-css">) => {
-    const send = () => request.run(job, Math.min(timeoutMs, COMPILE_TIMEOUT_MS));
-    const turn = compiling === undefined ? send() : compiling.then(send, send);
+    const limit = Math.min(timeoutMs, COMPILE_TIMEOUT_MS);
+    const turn = afterCompiles(() => request.run(job, limit));
     compiling = turn;
     const ended = () => {
       if (compiling === turn) compiling = undefined;
@@ -167,7 +171,7 @@ export function createCanvasStyles(
     },
     checkTried: async (job) => {
       const limit = Math.min(timeoutMs, CHECK_TIMEOUT_MS);
-      const result = await request.run({ type: "check-tried", ...job }, limit);
+      const result = await afterCompiles(() => request.run({ type: "check-tried", ...job }, limit));
       return result.ok ? result.outcome.problems : undefined;
     },
   };

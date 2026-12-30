@@ -496,6 +496,26 @@ describe("createCanvasStyles' item HTML (3.14)", () => {
     expect(await again).toMatchObject({ status: "compiled" });
     vi.useRealTimers();
   });
+
+  it("times a read from when the compile under way ends, which it can't end (#2166)", async () => {
+    vi.useFakeTimers();
+    const fake = fakeWorker();
+    const styles = createCanvasStyles(() => fake.worker);
+    const job = { source: "a", fields: {}, defaults: {}, draws: [{ html: "<p>a</p>", props: {} }] };
+
+    const slow = styles.compileCss(request(["btn"]));
+    const read = styles.checkTried(job);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fake.jobs).toHaveLength(1);
+    fake.answer({ type: "css", id: fake.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
+    expect(await slow).toMatchObject({ status: "compiled" });
+
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(fake.jobs[1]).toMatchObject({ type: "check-tried" });
+    fake.answer({ type: "tried-checked", id: fake.jobs[1]?.id, problems: [] });
+    expect(await read).toEqual([]);
+    vi.useRealTimers();
+  });
 });
 
 describe("canvasStylesFeature", () => {

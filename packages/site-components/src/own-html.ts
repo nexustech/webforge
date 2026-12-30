@@ -146,8 +146,9 @@ export type OwnClassFault =
   | "page";
 
 /**
- * Why a component may not have the class `name`, or undefined if it may. It's the first of two checks, on how it's written: the stylesheet's own
- * (`createOwnClassGate` in the pipeline) is on what it compiles to.
+ * Why a component may not have the class `name`, or undefined if it may. It's the first of two
+ * checks, on how it's written: the stylesheet's own (`createOwnClassGate` in the pipeline) is on what
+ * it compiles to.
  */
 export function ownClassFault(name: string): OwnClassFault | undefined {
   if (LOADING_CLASS.test(name)) return "loads";

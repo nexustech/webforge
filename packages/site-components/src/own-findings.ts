@@ -316,9 +316,9 @@ function patternOf({ code, name = "", field }: Found): RegExp | undefined {
 }
 
 /**
- * Makes each thing found in a drawing of `source` a problem, in a list, with the first line of `source` that has
- * it, if any does: it may be another use of the same thing, so its words name the thing too. `when`,
- * the draw that showed it. Each is looked for once, however many draws have it.
+ * Makes each thing found in a drawing of `source` a problem, in a list, with the first line of
+ * `source` that has it, if any does: it may be another use of the same thing, so its words name the
+ * thing too. `when`, the draw that showed it. Each is looked for once, however many draws have it.
  *
  * None for one more of a code that has as many already as a check tells of: a drawing can have
  * thousands, and looking for each takes longer than all the rest of the reading.
