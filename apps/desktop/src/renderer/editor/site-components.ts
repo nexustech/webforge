@@ -4,6 +4,7 @@ import {
   COMPONENT_LABEL_MAX,
   type ComponentDraft,
   type ComponentId,
+  clearEditedExamples,
   eachElement,
   isEmptyValue,
   isKeyOf,
@@ -13,6 +14,7 @@ import {
   type NodeDoc,
   newId,
   oneLine,
+  plainText,
   restoreSite,
   type SiteDoc,
   type StoredComponent,
@@ -128,8 +130,8 @@ export function componentReach(
 /** A component's fields, as its list of components has them, or a list field's item fields. */
 type Fields = ReturnType<typeof storedDataOf>["fields"];
 
-/** Field `name` of `fields`, if it has it as its own (never `constructor` and the like). */
-const fieldIn = (fields: Fields, name: string) =>
+/** What `fields`, or an element's values, has as its own at `name` (never `constructor` and the like). */
+const fieldIn = <T>(fields: Readonly<Record<string, T>>, name: string): T | undefined =>
   Object.hasOwn(fields, name) ? fields[name] : undefined;
 
 /**
@@ -219,16 +221,39 @@ function valuesFor(
 
 /** `node` with what fits the fields `after` of the component it uses, which were `before`. */
 function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
-  const props = valuesFor(node.props, before, after);
-  return props === node.props ? node : { ...node, props: props as NodeDoc["props"] };
+  const values = valuesFor(node.props, before, after);
+  if (values === node.props) return node;
+  const props = { ...values } as NodeDoc["props"];
+  // An example's mark goes with the text it was on (#1228).
+  for (const name of Object.keys(before)) {
+    clearEditedExamples(props, name, fieldIn(node.props, name), fieldIn(props, name));
+  }
+  return { ...node, props };
 }
 
-/** `value`, a list's without what's empty in its items: each has a value for a field left empty. */
-const filledIn = (value: unknown): unknown =>
-  Array.isArray(value)
+/**
+ * Whether `value`, held by `field`, is nothing a person would miss: rich text is empty when there's
+ * nothing in it to read, as it's drawn (`placedValue`): one that's been emptied is `<p></p>`.
+ */
+const holdsNothing = (field: Fields[string], value: unknown): boolean =>
+  isEmptyValue(value) ||
+  (field.kind === "richtext" && typeof value === "string" && plainText(value) === "");
+
+/**
+ * `value`, held by `field`, a list's with only what's filled in in its items: each has a value for a
+ * field left empty, and one pasted from an older copy may have some no field names, which nothing
+ * shows.
+ */
+const filledIn = (field: Fields[string], value: unknown): unknown =>
+  field.kind === "list" && Array.isArray(value)
     ? value.map((item: unknown) =>
         isRecord(item)
-          ? Object.fromEntries(Object.entries(item).filter(([, part]) => !isEmptyValue(part)))
+          ? Object.fromEntries(
+              Object.entries(item).filter(([name, part]) => {
+                const itemField = fieldIn(field.fields, name);
+                return name === "id" || (itemField !== undefined && !holdsNothing(itemField, part));
+              }),
+            )
           : item,
       )
     : value;
@@ -248,10 +273,10 @@ export function fieldsLosing(
   const losing = new Set<string>();
   eachElement(site, (node) => {
     if (node.type !== component.type) return;
-    for (const name of Object.keys(before)) {
-      const value = Object.hasOwn(node.props, name) ? filledIn(node.props[name]) : undefined;
-      if (isEmptyValue(value)) continue;
-      if (valueFor(value, fieldIn(before, name), fieldIn(after, name)) !== value) losing.add(name);
+    for (const [name, field] of Object.entries(before)) {
+      const value = filledIn(field, fieldIn(node.props, name));
+      if (holdsNothing(field, value)) continue;
+      if (valueFor(value, field, fieldIn(after, name)) !== value) losing.add(name);
     }
   });
   const labels = Object.entries(component.descriptor.fields).flatMap(([name, { label }]) =>

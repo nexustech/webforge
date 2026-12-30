@@ -43,6 +43,17 @@ function problemText(problem: ComponentProblem): string {
   ].join("\n");
 }
 
+/** The most field names the dialog says, so the longest fit the smallest window: the rest are counted. */
+const NAMES_MAX = 3;
+
+/** What goes with the one `state`'s file replaces, or undefined for nothing. */
+function losingText(state: ImportState): string | undefined {
+  const losing = state.step === "passed" ? (state.replaces?.losing ?? []) : [];
+  return losing.length === 0
+    ? undefined
+    : t("componentImport.replaces.losing", { fields: formatNames(losing, { max: NAMES_MAX }) });
+}
+
 function Problem({ problem }: { readonly problem: ComponentProblem }) {
   const { line, details } = problem;
   return (
@@ -65,9 +76,12 @@ function Problem({ problem }: { readonly problem: ComponentProblem }) {
 /** What a check found, in a list that scrolls by itself, so what's round it stays in view. */
 function Problems({
   problems,
+  losing,
   label,
 }: {
   readonly problems: readonly ComponentProblem[];
+  /** What a replacement takes with it, said first. */
+  readonly losing?: string | undefined;
   /** The id of the words that name the list. */
   readonly label: string;
 }) {
@@ -80,6 +94,9 @@ function Problems({
       className="min-h-16 shrink overflow-y-auto rounded-md border border-border bg-panel p-2 outline-none focus-visible:focus-ring"
     >
       <ul className="m-0 list-none space-y-2 p-0 text-sm">
+        {losing === undefined ? null : (
+          <li className="[overflow-wrap:anywhere] select-text">{losing}</li>
+        )}
         {problems.map((problem) => (
           <Problem key={problemText(problem)} problem={problem} />
         ))}
@@ -87,9 +104,6 @@ function Problems({
     </section>
   );
 }
-
-/** The most field names the dialog says, so the longest fit the smallest window: the rest are counted. */
-const NAMES_MAX = 3;
 
 /** What went wrong, read out as it comes. */
 function Failure({ children }: { readonly children: ReactNode }) {
@@ -149,6 +163,7 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
       // A form is in view whatever else there is: the rest scroll under it.
       const forms = warnings.filter(({ code }) => code === "form");
       const others = warnings.filter(({ code }) => code !== "form");
+      const losing = losingText(state);
       return (
         <>
           <p role="status" className="m-0 text-sm [overflow-wrap:anywhere]">
@@ -158,14 +173,11 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
                 ? t("componentImport.replaces.unused", { name: replaces.name })
                 : plural("componentImport.replaces", replaces.pages, { name: replaces.name })}
           </p>
-          {replaces === undefined || replaces.losing.length === 0 ? null : (
-            <p className="m-0 text-sm [overflow-wrap:anywhere]">
-              {t("componentImport.replaces.losing", {
-                fields: formatNames(replaces.losing, { max: NAMES_MAX }),
-              })}
-            </p>
-          )}
-          {warnings.length === 0 ? null : (
+          {warnings.length === 0 ? (
+            losing === undefined ? null : (
+              <p className="m-0 text-sm [overflow-wrap:anywhere]">{losing}</p>
+            )
+          ) : (
             <>
               <div className="flex gap-2 text-sm">
                 <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
@@ -185,7 +197,10 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
                   )}
                 </div>
               </div>
-              {others.length === 0 ? null : <Problems problems={others} label={label} />}
+              {/* With what goes, whose names can be as long as the rest of the dialog, first in the list. */}
+              {others.length === 0 && losing === undefined ? null : (
+                <Problems problems={others} losing={losing} label={label} />
+              )}
             </>
           )}
           <p className="m-0 text-sm">{t("componentImport.trust")}</p>
@@ -229,10 +244,10 @@ export function ComponentImportDialog({
   const busy = state.step === "passed" && state.busy;
 
   const copy = () => {
-    void copyText(problems.map(problemText).join("\n\n")).then(
-      () => setCopied(problems),
-      copyFailed,
-    );
+    // Whoever made the file can give what goes a place too.
+    const losing = losingText(state);
+    const list = [...(losing === undefined ? [] : [losing]), ...problems.map(problemText)];
+    void copyText(list.join("\n\n")).then(() => setCopied(problems), copyFailed);
   };
   const primary = (() => {
     switch (state.step) {

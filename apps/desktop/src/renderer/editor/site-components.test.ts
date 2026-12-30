@@ -3,6 +3,7 @@ import {
   type ComponentId,
   copiedNodeId,
   eachElement,
+  itemExampleKey,
   type NodeDoc,
   restoreSite,
   SHARED_COPY_TYPE,
@@ -11,7 +12,7 @@ import {
   type StoredComponent,
   storedComponentType,
 } from "@webforge/model";
-import { testComponent, testNode, testSite } from "@webforge/model/testing";
+import { teamComponent, testComponent, testNode, testSite } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -474,6 +475,75 @@ describe("a site's own components in the editor (C1)", () => {
     };
     expect(losing("")).toEqual([]);
     expect(losing("Baked today")).toEqual(["Prices"]);
+  });
+
+  it("counts an emptied rich text as nothing, in a use and in a list's items", () => {
+    const team = teamComponent();
+    const old = {
+      ...team,
+      descriptor: {
+        ...team.descriptor,
+        fields: { ...team.descriptor.fields, about: { kind: "richtext" as const, label: "About" } },
+      },
+    };
+    const { members } = team.descriptor.fields;
+    if (members?.kind !== "list") throw new Error("no list");
+    const { bio: _gone, ...left } = members.fields;
+    const next = {
+      ...team.descriptor,
+      fields: { members: { ...members, fields: left } },
+    };
+    const losing = (text: string) => {
+      const props = { about: text, members: [{ id: "a", name: "Rosa", bio: text }] };
+      const doc = testSite([testNode(old.type, "one", props)], { components: { [old.id]: old } });
+      return fieldsLosing(doc, old, next);
+    };
+    expect(losing("<p></p>")).toEqual([]);
+    expect(losing("<p>Bakes</p>")).toEqual([members.label, "About"]);
+  });
+
+  it("counts nothing an item holds under a name no field has as lost", () => {
+    const session = listSession();
+    const doc = structuredClone(site(session));
+    eachElement(doc, (node) => {
+      if (node.props.id === "list-card") node.props.prices = [{ id: "p1", name: "Loaf", old: "x" }];
+    });
+    const old = doc.components[CARD_ID];
+    if (old === undefined) throw new Error("no card");
+    const fields = { prices: pricesField({ name: { kind: "text", label: "Name" } }) };
+    expect(fieldsLosing(doc, old, { ...old.descriptor, fields })).toEqual([]);
+  });
+
+  it("clears the example marks of what goes with it, and no other; Undo brings them back", async () => {
+    const session = listSession();
+    const marks = {
+      title: true,
+      [itemExampleKey("prices", "p1", "name")]: true,
+      [itemExampleKey("prices", "p1", "note")]: true,
+    } as const;
+    session.edit("props", "Marked", (doc) => {
+      const card = doc.components[CARD_ID];
+      if (card !== undefined) card.descriptor.fields.title = { kind: "text", label: "Title" };
+      eachElement(doc, (node) => {
+        if (node.props.id !== "list-card") return;
+        node.props.title = "Cakes";
+        node.props.examples = marks;
+      });
+    });
+    const marked = () => uses(site(session))["list-card"]?.examples;
+
+    await changeComponent(session, CARD_ID, {
+      ...CARD,
+      descriptor: {
+        ...CARD.descriptor,
+        fields: { prices: pricesField({ name: { kind: "text", label: "Name" } }) },
+        defaults: {},
+      },
+    });
+    expect(marked()).toEqual({ [itemExampleKey("prices", "p1", "name")]: true });
+
+    session.history.undo();
+    expect(marked()).toEqual(marks);
   });
 
   it("holds in a step only the component it changes, never another's source", async () => {

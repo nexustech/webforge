@@ -89,13 +89,30 @@ describe("ComponentImportDialog (C7, #2165)", () => {
   it("says which one it replaces, on how many pages, and whose contents go", async () => {
     const warnings = [componentProblem("form")];
     const losing = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
-    const { controller } = show({ ...passed, warnings, replaces: { ...replaces, losing } });
+    const { controller, copyText } = show({
+      ...passed,
+      warnings,
+      replaces: { ...replaces, losing },
+    });
     expect(screen.getByText("This replaces “Price card”, which is on 3 pages.")).toBeDefined();
-    expect(screen.getByText(/some of what's in “One”, “Two”, “Three” and 4 more/)).toBeDefined();
+    // In the part that scrolls: with the longest names it's as long as the rest of the dialog.
+    const goes = within(screen.getByRole("region")).getByText(
+      /some of what's in “One”, “Two”, “Three” and 4 more/,
+    );
+    await press("Copy the List");
+    expect(copyText.mock.lastCall?.[0].split("\n\n")).toEqual([
+      goes.textContent,
+      expect.stringContaining("This has a form"),
+    ]);
     expect(screen.getByText("Check these before you replace it")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Keep the Code and Add" })).toBeNull();
     await press("Keep the Code and Replace");
     expect(controller.keepAndAdd).toHaveBeenCalledOnce();
+    cleanup();
+    // With nothing else to check, it's said by itself.
+    show({ ...passed, replaces: { ...replaces, losing: ["One"] } });
+    expect(screen.getByText(/has no place for some of what's in “One”/)).toBeDefined();
+    expect(screen.queryByRole("region")).toBeNull();
     cleanup();
     show({ ...passed, replaces: { ...replaces, pages: 0 } });
     expect(screen.getByText("isn't on any page yet", { exact: false })).toBeDefined();
