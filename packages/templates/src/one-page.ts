@@ -1,6 +1,7 @@
 import {
   anchorFrom,
   anchorsIn,
+  isPrivacyPage,
   isSharedCopy,
   type MenuItem,
   type NodeDoc,
@@ -24,8 +25,7 @@ const CONTACT_DETAILS = "ContactDetails";
  * Whether `page` stays a page of its own on a one-page site (#1634): the privacy page, which the
  * Footer links to and Site Check looks for. The quick start says so too, by this.
  */
-export const staysPage = (page: PageEntry): boolean =>
-  page.kind === "page" && page.settings.privacy === true;
+export const staysPage = (page: PageEntry): boolean => isPrivacyPage(page);
 
 /** Whether `shown`, already on the home page, says all that `node`, a page's own, would repeat. */
 const alreadySays = (shown: NodeDoc, node: NodeDoc): boolean =>

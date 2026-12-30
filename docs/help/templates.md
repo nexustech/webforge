@@ -35,7 +35,7 @@ In **Café**, the Header's **Find us** button goes to your opening hours and add
 
 In **Restaurant**, the Header's **Book a table** button goes to a page with a form. The form asks for a table: it doesn't book one, so reply to each person who fills it in. The menu shows no prices, and you can add one to any dish.
 
-**Launch** is for an app, a service or a product that isn't out yet. Its buttons all go to a **waiting list** at the end of the Home page. Before you publish:
+**Launch** is for an app, a service or a product that isn't out yet. Its **Join the waiting list** buttons all go to the sign-up at the end of the Home page. Before you publish:
 
 - **Set up the waiting list.** Select it and paste your email service's address into **Form address** (see [Newsletter signup](sections.md#newsletter-signup)). In its **Consent line**, say what you'll send and how to leave the list.
 - **Check the sample prices, figures, people and reviews.** The reviews are from people who tried an early version. If nobody has yet, delete that section.

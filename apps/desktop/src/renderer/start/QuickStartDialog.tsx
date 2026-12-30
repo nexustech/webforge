@@ -476,11 +476,11 @@ function PagesStep({
 }) {
   const template = templates.find((each) => each.id === answers.template);
   const offered = recipesOffered(answers.category);
-  const keepsOne = template?.pageList.some(
+  const onePageText = template?.pageList.some(
     (page) => page.staysPage && !answers.leaveOut.includes(page.id),
-  );
-  const onePageText =
-    keepsOne === true ? "quickStart.onePageTextPrivacy" : "quickStart.onePageText";
+  )
+    ? "quickStart.onePageTextPrivacy"
+    : "quickStart.onePageText";
   const leaveOut = (id: string, out: boolean) =>
     onChange({
       leaveOut: out ? [...answers.leaveOut, id] : answers.leaveOut.filter((each) => each !== id),

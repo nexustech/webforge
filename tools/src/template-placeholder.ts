@@ -91,6 +91,25 @@ function random(seed: number): () => number {
 const colourAt = (colours: readonly Rgb[], index: number): Rgb =>
   colours[index % colours.length] ?? [128, 128, 128];
 
+/** A rectangle from its top-left corner. */
+const rectAt = (x: number, y: number, w: number, h: number, colour: Rgb): Shape => ({
+  kind: "rect",
+  x,
+  y,
+  w,
+  h,
+  colour,
+});
+
+/** A circle round its centre. */
+const dotAt = (x: number, y: number, r: number, colour: Rgb): Shape => ({
+  kind: "circle",
+  x,
+  y,
+  r,
+  colour,
+});
+
 /** The shapes of `spec`'s motif, back to front; `aspect` is width over height. */
 function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
   const [, a = colourAt(spec.colours, 0), b = a, c = b, d = c] = spec.colours;
@@ -163,21 +182,9 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
     case "device": {
       // One device lying on a plain ground, by the seed: a phone, a laptop, a games controller, a
       // tablet, a computer or a circuit board.
-      const rect = (x: number, y: number, w: number, h: number, colour: Rgb): Shape => ({
-        kind: "rect",
-        x: middle + x,
-        y,
-        w,
-        h,
-        colour,
-      });
-      const dot = (x: number, y: number, r: number, colour: Rgb): Shape => ({
-        kind: "circle",
-        x: middle + x,
-        y,
-        r,
-        colour,
-      });
+      const rect = (x: number, y: number, w: number, h: number, colour: Rgb) =>
+        rectAt(middle + x, y, w, h, colour);
+      const dot = (x: number, y: number, r: number, colour: Rgb) => dotAt(middle + x, y, r, colour);
       const kinds: readonly Shape[][] = [
         [
           rect(-0.18, 0.14, 0.36, 0.72, a),
@@ -255,21 +262,10 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
     }
     case "plate": {
       // A plate from above with a knife and fork, and by the seed a soup, a main or a slice of tart.
-      const at = (x: number, y: number, r: number, colour: Rgb): Shape => ({
-        kind: "circle",
-        x: middle + x,
-        y: 0.5 + y,
-        r,
-        colour,
-      });
-      const bar = (x: number, y: number, w: number, h: number, colour: Rgb): Shape => ({
-        kind: "rect",
-        x: middle + x,
-        y: 0.5 + y,
-        w,
-        h,
-        colour,
-      });
+      const at = (x: number, y: number, r: number, colour: Rgb) =>
+        dotAt(middle + x, 0.5 + y, r, colour);
+      const bar = (x: number, y: number, w: number, h: number, colour: Rgb) =>
+        rectAt(middle + x, 0.5 + y, w, h, colour);
       const dishes: readonly Shape[][] = [
         [
           at(0, 0, 0.21, a),
@@ -298,63 +294,44 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
     case "screen": {
       // A made-up app's screen, edge to edge, for a frame to go round: by the seed, a shared list,
       // a column of jobs for each person, a job that comes back every week, or a week of days.
-      const rect = (x: number, y: number, w: number, h: number, colour: Rgb): Shape => ({
-        kind: "rect",
-        x,
-        y,
-        w,
-        h,
-        colour,
-      });
-      const dot = (x: number, y: number, r: number, colour: Rgb): Shape => ({
-        kind: "circle",
-        x,
-        y,
-        r,
-        colour,
-      });
       const ground = spec.colours[0] ?? a;
       const edge = 0.08;
       const wide = aspect - 2 * edge;
       /** The screen's title, and the people who share it. */
       const top = [
-        rect(edge, 0.08, 0.42, 0.05, b),
+        rectAt(edge, 0.08, 0.42, 0.05, b),
         ...[0, 1, 2].map((at) =>
-          dot(aspect - edge - 0.04 - at * 0.1, 0.105, 0.036, at < 1 ? c : a),
+          dotAt(aspect - edge - 0.04 - at * 0.1, 0.105, 0.036, at < 1 ? c : a),
         ),
       ];
       /** A box to tick, done or not. */
       const tick = (x: number, y: number, done: boolean) =>
-        done ? [dot(x, y, 0.026, c)] : [dot(x, y, 0.026, b), dot(x, y, 0.019, ground)];
+        done ? [dotAt(x, y, 0.026, c)] : [dotAt(x, y, 0.026, b), dotAt(x, y, 0.019, ground)];
       const grid = (columns: number, rows: number, gap: number) => {
         const w = (wide - gap * (columns - 1)) / columns;
         const h = (0.72 - gap * (rows - 1)) / rows;
-        return Array.from({ length: columns * rows }, (_, at) => ({
-          column: at % columns,
-          row: Math.floor(at / columns),
-          x: edge + (at % columns) * (w + gap),
-          y: 0.2 + Math.floor(at / columns) * (h + gap),
-          w,
-          h,
-        }));
+        return Array.from({ length: columns * rows }, (_, at) => {
+          const [column, row] = [at % columns, Math.floor(at / columns)];
+          return { column, row, x: edge + column * (w + gap), y: 0.2 + row * (h + gap), w, h };
+        });
       };
       const screens: readonly (() => Shape[])[] = [
         () =>
           grid(1, 5, 0.03).flatMap(({ row, x, y, w, h }) => [
-            rect(x, y, w, h, row === 1 ? d : a),
+            rectAt(x, y, w, h, row === 1 ? d : a),
             ...tick(x + 0.07, y + h / 2, row > 2),
-            rect(x + 0.14, y + h / 2 - 0.016, [0.52, 0.68, 0.4, 0.6, 0.34][row] ?? 0.5, 0.032, b),
-            dot(x + w - 0.07, y + h / 2, 0.032, row % 2 === 0 ? b : c),
+            rectAt(x + 0.14, y + h / 2 - 0.016, [0.52, 0.68, 0.4, 0.6, 0.34][row] ?? 0.5, 0.032, b),
+            dotAt(x + w - 0.07, y + h / 2, 0.032, row % 2 === 0 ? b : c),
           ]),
         () =>
           grid(3, 1, 0.05).flatMap(({ column, x, y, w, h }) => [
-            rect(x, y, w, h, a),
-            dot(x + 0.06, y + 0.07, 0.034, column === 1 ? c : b),
-            rect(x + 0.12, y + 0.055, w * 0.4, 0.03, b),
+            rectAt(x, y, w, h, a),
+            dotAt(x + 0.06, y + 0.07, 0.034, column === 1 ? c : b),
+            rectAt(x + 0.12, y + 0.055, w * 0.4, 0.03, b),
             ...Array.from({ length: 4 - column }, (_, at) => at).flatMap((at) => [
-              rect(x + 0.03, y + 0.14 + at * 0.14, w - 0.06, 0.11, ground),
+              rectAt(x + 0.03, y + 0.14 + at * 0.14, w - 0.06, 0.11, ground),
               ...tick(x + 0.075, y + 0.195 + at * 0.14, at === 0),
-              rect(
+              rectAt(
                 x + 0.12,
                 y + 0.182 + at * 0.14,
                 w * (0.36 + ((at + column) % 3) * 0.08),
@@ -365,16 +342,16 @@ function shapes(spec: PlaceholderSpec, aspect: number): Shape[] {
           ]),
         () =>
           grid(7, 5, 0.02).flatMap(({ column, x, y, w, h }) => [
-            rect(x, y, w, h, column === 2 ? d : a),
-            rect(x + 0.02, y + 0.022, 0.03, 0.016, b),
-            ...(column === 2 ? [rect(x + 0.02, y + h - 0.055, w - 0.04, 0.032, c)] : []),
+            rectAt(x, y, w, h, column === 2 ? d : a),
+            rectAt(x + 0.02, y + 0.022, 0.03, 0.016, b),
+            ...(column === 2 ? [rectAt(x + 0.02, y + h - 0.055, w - 0.04, 0.032, c)] : []),
           ]),
         () =>
           grid(7, 1, 0.025).flatMap(({ column, x, y, w, h }) => [
-            rect(x, y, w, h, column === 3 ? d : a),
-            rect(x + 0.02, y + 0.03, w * 0.45, 0.024, b),
+            rectAt(x, y, w, h, column === 3 ? d : a),
+            rectAt(x + 0.02, y + 0.03, w * 0.45, 0.024, b),
             ...Array.from({ length: [3, 1, 2, 4, 1, 3, 2][column] ?? 2 }, (_, at) => at).map((at) =>
-              rect(x + 0.02, y + 0.1 + at * 0.13, w - 0.04, 0.1, at === column % 3 ? c : ground),
+              rectAt(x + 0.02, y + 0.1 + at * 0.13, w - 0.04, 0.1, at === column % 3 ? c : ground),
             ),
           ]),
       ];

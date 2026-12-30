@@ -350,6 +350,7 @@ export {
   deletePageFrom,
   insertPage,
   isPageIn,
+  isPrivacyPage,
   pageEntryOf,
   pageIdsOf,
   pageNeighbour,

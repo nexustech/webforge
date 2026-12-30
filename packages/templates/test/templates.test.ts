@@ -262,15 +262,16 @@ describe("the templates' styling (2.29, ST-8)", () => {
   };
 
   it("keep backgrounds of a template's own readable in every built-in theme, as New Site offers them all (#1556)", () => {
-    const own = templates.filter(({ template }) =>
-      elementsOf(template.site).some(
-        ({ props }) => props.lookGradientTo !== undefined || props.lookBackground !== undefined,
-      ),
+    // Launch has none, but its plans and sign-up sit on reversed colours (#1634).
+    const own = templates.filter(
+      ({ template }) =>
+        template.id === "launch" ||
+        elementsOf(template.site).some(
+          ({ props }) => props.lookGradientTo !== undefined || props.lookBackground !== undefined,
+        ),
     );
     // Repair's gradient is there to be read on, not left out.
     expect(own.map(({ template }) => template.id)).toContain("repair");
-    // Launch has none, but its plans and sign-up sit on reversed colours (#1634).
-    own.push(...templates.filter(({ template }) => template.id === "launch"));
     for (const source of own) {
       for (const theme of THEME_PRESETS) {
         const name = `${source.template.id} in ${theme.preset}`;

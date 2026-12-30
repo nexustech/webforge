@@ -314,6 +314,7 @@ export function structuredData({
   if (kind === undefined) return tags;
   // Hours, prices and a place on the map are a place's, which an app or a product isn't (#1634).
   const place = isPlaceKind(kind);
+  const visited = place ? site.business : undefined;
   const shown = shownOn(nodes, library);
   /** A contact detail from Site Settings, when the page shows it. */
   const shownValue = (key: ContactKey) => (shown.contact.has(key) ? settings[key] : undefined);
@@ -349,16 +350,14 @@ export function structuredData({
       : { image: `${address}/${shareImage}` }),
     ...(address === undefined || logo === undefined ? {} : { logo: `${address}/${logo}` }),
     ...(sameAs.length === 0 ? {} : { sameAs }),
-    ...(!place || site.business?.priceRange === undefined
-      ? {}
-      : { priceRange: site.business.priceRange }),
-    ...(!place || site.business?.geo === undefined
+    ...(visited?.priceRange === undefined ? {} : { priceRange: visited.priceRange }),
+    ...(visited?.geo === undefined
       ? {}
       : {
           geo: {
             "@type": "GeoCoordinates",
-            latitude: site.business.geo.latitude,
-            longitude: site.business.geo.longitude,
+            latitude: visited.geo.latitude,
+            longitude: visited.geo.longitude,
           },
         }),
     ...(menuPage === undefined || address === undefined

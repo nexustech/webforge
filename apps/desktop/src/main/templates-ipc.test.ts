@@ -50,6 +50,15 @@ describe("templatesFeature (2.14a)", () => {
     expect(listed.map((each) => each.id)).toEqual(LISTED);
   });
 
+  it("says which page stays a page of its own on a one-page site: Launch's privacy page (#1634)", async () => {
+    const listed = (await invoker()()) as {
+      id: string;
+      pageList: { id: string; staysPage: boolean }[];
+    }[];
+    const staying = listed.flatMap(({ pageList }) => pageList.filter((page) => page.staysPage));
+    expect(staying.map(({ id }) => id)).toEqual(["launch-privacy"]);
+  });
+
   it("leaves Blank out: New Site offers it on its own (2.15c)", async () => {
     const listed = (await invoker()()) as { id: string }[];
     expect(listed.map((each) => each.id)).not.toContain("blank");
