@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import type { TemplateCategory } from "@webforge/templates";
+import { staysPage, type TemplateCategory } from "@webforge/templates";
 import { readTemplates, type TemplateFolder } from "@webforge/templates/node";
 import type { TemplateSummary } from "../shared/ipc/templates.js";
 import { templatesChannels } from "../shared/ipc/templates.js";
@@ -30,6 +30,7 @@ function templateSummary(
       id: page.id,
       title: page.title,
       home: page.id === site.homePageId,
+      staysPage: staysPage(page),
     })),
     theme: template.site.theme.preset,
     thumbnail: existsSync(thumbnail)

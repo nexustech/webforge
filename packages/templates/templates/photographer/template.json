@@ -3,7 +3,7 @@
   "category": "creative",
   "example": false,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "Rowan Hale Photography",
@@ -488,14 +488,14 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "We were all at ease in minutes, even the dog. The photos are on every wall of the house now.",
-                      "name": "Ellie Ward",
-                      "role": "Family portrait session",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "We were all at ease in minutes, even the dog. The photos are on every wall of the house now.",
+                      "name": "Ellie Ward",
+                      "role": "Family portrait session"
                     }
                   }
                 ]
@@ -723,33 +723,33 @@
                     "type": "Stat",
                     "props": {
                       "id": "stat-0",
-                      "number": "15",
-                      "label": "years behind the camera",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "15",
+                      "label": "years behind the camera"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-1",
-                      "number": "300+",
-                      "label": "portrait sessions",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "300+",
+                      "label": "portrait sessions"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-2",
-                      "number": "40",
-                      "label": "weddings",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "40",
+                      "label": "weddings"
                     }
                   }
                 ],
@@ -787,6 +787,9 @@
                     "type": "PricingPlan",
                     "props": {
                       "id": "plan-0",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Portrait session",
                       "price": "£180",
                       "period": "one hour",
@@ -798,16 +801,16 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "plan-1",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Family half-day",
                       "price": "£350",
                       "period": "four hours",
@@ -819,16 +822,16 @@
                         "newTab": false
                       },
                       "featured": true,
-                      "badge": "For all the family",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": "For all the family"
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "plan-2",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Fine art print",
                       "price": "From £65",
                       "period": "",
@@ -840,10 +843,7 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   }
                 ]

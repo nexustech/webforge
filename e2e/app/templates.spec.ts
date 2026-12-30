@@ -111,9 +111,9 @@ for (const template of TEMPLATES) {
     );
 
     const results = await canvasAxe(page);
-    // Repair's home page has the only Steps section here, whose list the canvas's own wrappers
-    // break up (#3054): those two rules are left out for it, and nothing else.
-    const known = template.title === "Repair" ? ["list", "listitem"] : [];
+    // Repair's and Launch's home pages have a Steps section, whose list the canvas's own wrappers
+    // break up (#3054): those two rules are left out for them, and nothing else.
+    const known = ["Repair", "Launch"].includes(template.title) ? ["list", "listitem"] : [];
     expect(
       results.violations
         .filter(({ id }) => !known.includes(id))

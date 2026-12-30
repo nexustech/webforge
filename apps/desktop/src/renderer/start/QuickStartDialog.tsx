@@ -476,6 +476,11 @@ function PagesStep({
 }) {
   const template = templates.find((each) => each.id === answers.template);
   const offered = recipesOffered(answers.category);
+  const onePageText = template?.pageList.some(
+    (page) => page.staysPage && !answers.leaveOut.includes(page.id),
+  )
+    ? "quickStart.onePageTextPrivacy"
+    : "quickStart.onePageText";
   const leaveOut = (id: string, out: boolean) =>
     onChange({
       leaveOut: out ? [...answers.leaveOut, id] : answers.leaveOut.filter((each) => each !== id),
@@ -510,7 +515,7 @@ function PagesStep({
           </div>
         </fieldset>
         <p className="m-0 text-sm text-muted-foreground">
-          {t(answers.onePage ? "quickStart.onePageText" : "quickStart.pagesText")}
+          {t(answers.onePage ? onePageText : "quickStart.pagesText")}
         </p>
         <section className="flex flex-col gap-2">
           <h3 className="m-0 text-sm font-semibold">

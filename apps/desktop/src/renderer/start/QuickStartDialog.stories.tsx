@@ -17,10 +17,10 @@ const cafe: TemplateSummary = {
   example: true,
   pages: 4,
   pageList: [
-    { id: "cafe-home", title: "Home", home: true },
-    { id: "cafe-menu", title: "Menu", home: false },
-    { id: "cafe-about", title: "About us", home: false },
-    { id: "cafe-visit", title: "Visit us", home: false },
+    { id: "cafe-home", title: "Home", home: true, staysPage: false },
+    { id: "cafe-menu", title: "Menu", home: false, staysPage: false },
+    { id: "cafe-about", title: "About us", home: false, staysPage: false },
+    { id: "cafe-visit", title: "Visit us", home: false, staysPage: false },
   ],
   theme: "bistro",
   thumbnail: null,
@@ -32,10 +32,23 @@ const salon: TemplateSummary = {
   example: false,
   pages: 2,
   pageList: [
-    { id: "salon-home", title: "Home", home: true },
-    { id: "salon-book", title: "Book", home: false },
+    { id: "salon-home", title: "Home", home: true, staysPage: false },
+    { id: "salon-book", title: "Book", home: false, staysPage: false },
   ],
   theme: "atelier",
+};
+const launch: TemplateSummary = {
+  ...cafe,
+  id: "launch",
+  category: "services",
+  example: false,
+  pages: 3,
+  pageList: [
+    { id: "launch-home", title: "Home", home: true, staysPage: false },
+    { id: "launch-pricing", title: "Pricing", home: false, staysPage: false },
+    { id: "launch-privacy", title: "Privacy", home: false, staysPage: true },
+  ],
+  theme: "clarity",
 };
 
 const meta = {
@@ -137,6 +150,20 @@ export const PagesOnOnePage: Story = {
     const body = dialog(canvasElement);
     await userEvent.click(body.getByText(t("quickStart.layout.onePage"), { exact: true }));
     await body.findByText(t("quickStart.onePageText"));
+  },
+};
+
+/** One page of a template with a privacy page, which stays a page of its own (#1634). */
+export const PagesOnOnePageWithPrivacy: Story = {
+  args: { templates: [cafe, salon, launch] },
+  play: async ({ canvasElement }) => {
+    const body = dialog(canvasElement);
+    await userEvent.click(
+      await takingClicks(body.findByRole("radio", { name: t("template.category.services") })),
+    );
+    await goTo(canvasElement, t("quickStart.step.pages"));
+    await userEvent.click(body.getByText(t("quickStart.layout.onePage"), { exact: true }));
+    await body.findByText(t("quickStart.onePageTextPrivacy"));
   },
 };
 

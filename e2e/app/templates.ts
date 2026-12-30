@@ -13,6 +13,7 @@ export const TEMPLATES = [
   // Last: the start screen's tests pick some of the others by their place.
   { title: "Repair", theme: "Neon", heading: "Broken tech, working again" },
   { title: "Restaurant", theme: "Ember", heading: "Stay for dinner" },
+  { title: "Launch", theme: "Clarity", heading: "The house jobs, in one shared list" },
 ] as const;
 
 /** One of {@link TEMPLATES}. */

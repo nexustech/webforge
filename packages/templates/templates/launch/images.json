@@ -1,0 +1,93 @@
+[
+  {
+    "file": "list.png",
+    "mediaId": "launch-list",
+    "name": "list",
+    "mimeType": "image/png",
+    "hash": "16c14322292664e8ce14263be3991fa2e9bcbee9a228e94ae89b565bb2b2fac8",
+    "width": 1280,
+    "height": 800,
+    "alt": "Placeholder: a shared list of jobs on an app’s screen",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (screen, seed 0)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "people.png",
+    "mediaId": "launch-people",
+    "name": "people",
+    "mimeType": "image/png",
+    "hash": "4f375d5cde1fa6f7a5dfc99766c15e46d9bbb6cbe432ffa46c7dca36ae7a41f5",
+    "width": 1280,
+    "height": 800,
+    "alt": "Placeholder: a column of jobs for each person at home",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (screen, seed 1)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "repeat.png",
+    "mediaId": "launch-repeat",
+    "name": "repeat",
+    "mimeType": "image/png",
+    "hash": "e619b2db55fe7ff93b5a3083b4960e33f282755465992ff67e071e1fd97652ff",
+    "width": 1280,
+    "height": 800,
+    "alt": "Placeholder: a job that comes back every week on a calendar",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (screen, seed 2)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "week.png",
+    "mediaId": "launch-week",
+    "name": "week",
+    "mimeType": "image/png",
+    "hash": "35a2398c47b1cca01985a9276fa762479193a41c7a396d99da2a626e6b1ec5cc",
+    "width": 1280,
+    "height": 800,
+    "alt": "Placeholder: a week of jobs, a column for each day",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (screen, seed 3)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "desk.png",
+    "mediaId": "launch-desk",
+    "name": "desk",
+    "mimeType": "image/png",
+    "hash": "e0e63697fc6dd839f483f7061d2a2db26b98f5955245765ac722663bda7a64f0",
+    "width": 1000,
+    "height": 750,
+    "alt": "Placeholder: a desk with a laptop",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (desk, seed 1)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "robin.png",
+    "mediaId": "launch-robin",
+    "name": "robin",
+    "mimeType": "image/png",
+    "hash": "a8ba751a5e4a18418deb1a4cf6bf70c4cd6a09de432040835db518a7c50bfaaf",
+    "width": 640,
+    "height": 640,
+    "alt": "Placeholder: a person",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (portrait, seed 1)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  },
+  {
+    "file": "imani.png",
+    "mediaId": "launch-imani",
+    "name": "imani",
+    "mimeType": "image/png",
+    "hash": "34e4b1c7b8ed2e30a748448e558b8861bf057a973bb5c5ebe5bdbcd8a96d27cd",
+    "width": 640,
+    "height": 640,
+    "alt": "Placeholder: a person",
+    "source": "Generated for Webforge by tools/src/template-placeholder.ts (portrait, seed 2)",
+    "author": "Webforge",
+    "licence": "CC0-1.0"
+  }
+]

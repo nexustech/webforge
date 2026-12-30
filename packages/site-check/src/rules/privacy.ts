@@ -1,4 +1,4 @@
-import { eachElement, type SiteDoc } from "@webforge/model";
+import { eachElement, isPrivacyPage, type SiteDoc } from "@webforge/model";
 import { type Catalogue, kindIn } from "@webforge/site-components/catalogue-data";
 import { collectedBy } from "../collected.js";
 import { exportedPlaces } from "../fields.js";
@@ -75,7 +75,7 @@ export function siteEmbeds(site: SiteDoc, catalogue: Catalogue): boolean {
 export function hasPrivacyPage(site: SiteDoc): boolean {
   return site.pageOrder.some((id) => {
     const page = site.pages[id];
-    return page?.kind === "page" && page.settings.privacy === true;
+    return page !== undefined && isPrivacyPage(page);
   });
 }
 

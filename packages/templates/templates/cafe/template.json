@@ -3,7 +3,7 @@
   "category": "food",
   "example": true,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "The Copper Kettle",
@@ -675,42 +675,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "The best breakfast in town, and they always remember how I take my coffee.",
-                      "name": "Margaret",
-                      "role": "Comes in every Saturday",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "The best breakfast in town, and they always remember how I take my coffee.",
+                      "name": "Margaret",
+                      "role": "Comes in every Saturday"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "We stop here after every walk. The dog gets a biscuit and we get the cake.",
-                      "name": "Owen",
-                      "role": "Walks the river path",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "We stop here after every walk. The dog gets a biscuit and we get the cake.",
+                      "name": "Owen",
+                      "role": "Walks the river path"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "Friendly, quick and never rushed. Lovely spot to work for an hour.",
-                      "name": "Aisha",
-                      "role": "Works from the window seat",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Friendly, quick and never rushed. Lovely spot to work for an hour.",
+                      "name": "Aisha",
+                      "role": "Works from the window seat"
                     }
                   }
                 ]
@@ -767,209 +767,209 @@
                     "type": "MenuItem",
                     "props": {
                       "id": "breakfast-0",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "Breakfast",
                       "name": "Full breakfast",
                       "price": "£10.50",
-                      "description": "<p>Two eggs, bacon or mushrooms, sausage, beans, tomato and sourdough toast.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Two eggs, bacon or mushrooms, sausage, beans, tomato and sourdough toast.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "breakfast-1",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Eggs on toast",
                       "price": "£6.50",
-                      "description": "<p>Poached, fried or scrambled, on sourdough or seeded toast.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Poached, fried or scrambled, on sourdough or seeded toast.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "breakfast-2",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Porridge",
                       "price": "£5.00",
-                      "description": "<p>With berries and honey, or brown sugar and cream.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>With berries and honey, or brown sugar and cream.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "breakfast-3",
-                      "heading": "",
-                      "name": "Bacon roll",
-                      "price": "£4.50",
-                      "description": "<p>Smoked bacon in a soft white roll. Add an egg for £1.</p>",
                       "examples": {
                         "price": true,
                         "description": true
-                      }
+                      },
+                      "heading": "",
+                      "name": "Bacon roll",
+                      "price": "£4.50",
+                      "description": "<p>Smoked bacon in a soft white roll. Add an egg for £1.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "lunch-0",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "Lunch",
                       "name": "Soup of the day",
                       "price": "£6.50",
-                      "description": "<p>Ask what's in the pot today. With bread and butter.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Ask what's in the pot today. With bread and butter.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "lunch-1",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Toasted sandwiches",
                       "price": "£7.50",
-                      "description": "<p>Cheese and onion, ham and mustard, or mushroom and spinach.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Cheese and onion, ham and mustard, or mushroom and spinach.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "lunch-2",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Jacket potato",
                       "price": "£7.00",
-                      "description": "<p>With cheese and beans, tuna mayonnaise or chilli.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>With cheese and beans, tuna mayonnaise or chilli.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "lunch-3",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Ploughman's",
                       "price": "£9.50",
-                      "description": "<p>Cheese, ham, pickle, apple and a crusty roll.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Cheese, ham, pickle, apple and a crusty roll.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "cakes-0",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "Cakes and bakes",
                       "name": "Scone with jam and cream",
                       "price": "£4.00",
-                      "description": "<p>Plain or fruit.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Plain or fruit.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "cakes-1",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Lemon drizzle",
                       "price": "£3.50",
-                      "description": "<p>Sharp, sweet and sticky on top.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Sharp, sweet and sticky on top.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "cakes-2",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Chocolate brownie",
                       "price": "£3.50",
-                      "description": "<p>Dark, soft in the middle, and good with a coffee.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Dark, soft in the middle, and good with a coffee.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "cakes-3",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Cake of the day",
                       "price": "£3.75",
-                      "description": "<p>Ask at the counter, or look at the board.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Ask at the counter, or look at the board.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "drinks-0",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "Drinks",
                       "name": "Coffee",
                       "price": "from £2.80",
-                      "description": "<p>Espresso, americano, flat white, latte and cappuccino. Ask if you'd like oat milk.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Espresso, americano, flat white, latte and cappuccino. Ask if you'd like oat milk.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "drinks-1",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Tea",
                       "price": "£2.50",
-                      "description": "<p>A pot of breakfast tea, Earl Grey, green or peppermint.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>A pot of breakfast tea, Earl Grey, green or peppermint.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "drinks-2",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Hot chocolate",
                       "price": "£3.50",
-                      "description": "<p>With cream and marshmallows if you like.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>With cream and marshmallows if you like.</p>"
                     }
                   },
                   {
                     "type": "MenuItem",
                     "props": {
                       "id": "drinks-3",
+                      "examples": {
+                        "price": true
+                      },
                       "heading": "",
                       "name": "Cold drinks",
                       "price": "from £2.20",
-                      "description": "<p>Orange juice, apple juice and sparkling water.</p>",
-                      "examples": {
-                        "price": true
-                      }
+                      "description": "<p>Orange juice, apple juice and sparkling water.</p>"
                     }
                   }
                 ]
@@ -1028,16 +1028,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-0",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Hannah",
                       "role": "Owner",
                       "text": "<p>Makes the coffee, knows everyone's order, and bakes the scones.</p>",
                       "photo": {
                         "mediaId": "cafe-hannah"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   },
@@ -1045,16 +1045,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-1",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Sam",
                       "role": "Cook",
                       "text": "<p>Runs the kitchen, and has opinions about how to fry an egg.</p>",
                       "photo": {
                         "mediaId": "cafe-sam"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   }
