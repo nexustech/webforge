@@ -51,6 +51,9 @@ describe("what a drawing loses (C8, #2166)", () => {
     ['<a href="javascript:a()">a</a>', ["taken-out href"]],
     // A picture in the code is kept, but no SVG.
     ['<img src="data:image/png;base64,AA=="/><img src="data:image/svg+xml,a"/>', ["taken-out src"]],
+    // A style goes whole, but one with a web address in it is told of by that.
+    ['<p style="color:red;background:url(data:a)">a</p>', ["taken-out style"]],
+    ['<p style="background:url(https://x.test/a.png)">a</p>', []],
     // React's own, for a picture with an address.
     ['<link rel="preload" as="image" href="https://x.test/a.png"/><p>a</p>', []],
   ])("%s", (html, expected) => {

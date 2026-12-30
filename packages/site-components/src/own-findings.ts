@@ -55,9 +55,8 @@ const CLASS_PROBLEMS = {
 
 const wordsOf = (text: string): string[] => text.split(/\s+/).filter((word) => word !== "");
 
-/** The properties a `style` sets. */
-const propertiesOf = (style: string): string[] =>
-  style.split(";").flatMap((part) => /^\s*([\w-]+)\s*:/.exec(part)?.[1]?.toLowerCase() ?? []);
+/** A web address a style loads. */
+const LOADS_ADDRESS = /url\(\s*["']?\s*(?:https?:)?\/\//i;
 
 /** What the cleaning takes off the attribute `name` of a tag, which had `value` and keeps `kept`. */
 function lostOf(name: string, value: string, kept: string | undefined): readonly Found[] {
@@ -67,13 +66,8 @@ function lostOf(name: string, value: string, kept: string | undefined): readonly
       return fault === undefined ? [] : [{ code: CLASS_PROBLEMS[fault], name: each }];
     });
   }
-  if (name === "style") {
-    // One with an address in it has gone whole, and the address is what's told of.
-    if (/url\(/i.test(value) && kept === undefined) return [];
-    const left = new Set(propertiesOf(kept ?? ""));
-    const lost = propertiesOf(value).filter((each) => !left.has(each));
-    return lost.map((each) => ({ code: "taken-out", name: each }));
-  }
+  // One with a web address in it goes whole, and that address is what's told of.
+  if (name === "style" && LOADS_ADDRESS.test(value)) return [];
   if (kept !== undefined) return [];
   if (name === "href" || name === "src") {
     if (isExternalUrl(value)) return [{ code: "address", name: value }];

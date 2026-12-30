@@ -59,9 +59,10 @@ test("draws it with other values too, and reads what it drew", async ({ page }) 
   expect(await checkOwn(page, loses)).toMatchObject({
     status: "passed",
     warnings: [
-      { code: "taken-out", name: "<progress>" },
-      { code: "class-page", name: "modal" },
+      // All on one line, so in the order they're found.
       { code: "no-such-option", field: "Picture", name: "alt" },
+      { code: "class-page", name: "modal" },
+      { code: "taken-out", name: "<progress>" },
     ],
   });
 });

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { VIEW_ANSWER_MAX, VIEW_ERROR_MAX } from "../shared/component-view-protocol.js";
+import {
+  VIEW_ANSWER_MAX,
+  VIEW_ERROR_MAX,
+  VIEW_MISSING_MAX,
+  VIEW_NAME_MAX,
+} from "../shared/component-view-protocol.js";
 import { codeOf, page } from "./view-page.test-helper.js";
 
 const define = (render: string, before = "") => `
@@ -65,7 +70,9 @@ describe("the hidden view's page (6.23)", () => {
   it("names what the code uses that isn't there, as it's tried for its check (#2166)", async () => {
     const { tryOut, draw } = page({
       card: codeOf(
-        define("<p>{title}{(more as any).nope}<Picture value={photo} {...{ alt: 1 }} /></p>"),
+        define(
+          "<p>{title}{(more as any).nope}<Picture value={photo} {...{ alt: 1, title: undefined }} /></p>",
+        ),
       ),
       odd: codeOf(define("<Link {...({} as any)}>{title}</Link>")),
       fine: codeOf(define("<p>{Object.keys({ title }).length}{JSON.stringify(title)}</p>")),
@@ -83,6 +90,28 @@ describe("the hidden view's page (6.23)", () => {
     ).toMatchObject({ missing: [] });
     // The canvas's own drawing says nothing of it.
     expect(await draw("fine", { title: "Hi" })).not.toHaveProperty("missing");
+  });
+
+  it("watches a list's items too, and no name that isn't the code's own (#2166)", async () => {
+    const rows = [{ id: "1", name: "Ann" }];
+    const drawn = (render: string) =>
+      codeOf(define(render).replace("title, blurb, photo, more }", "rows, ...rest }: any"));
+    const { tryOut } = page({
+      item: drawn("<p>{rows[0].name}{rows[0].nmae}</p>"),
+      asked: drawn("<p>{JSON.stringify(rows[0])}{JSON.stringify(rest)}</p>"),
+      many: drawn('<p>{Array.from({ length: 30 }, (_, n) => rows[0]["a" + n])}</p>'),
+      long: drawn(`<p>{rows[0]["a".repeat(${VIEW_NAME_MAX + 1})]}</p>`),
+    });
+    expect(await tryOut("item", { rows })).toMatchObject({
+      missing: [{ what: "field", name: "nmae", of: "rows" }],
+    });
+    expect(await tryOut("asked", { rows })).toMatchObject({ status: "tried", missing: [] });
+    expect(await tryOut("many", { rows })).toMatchObject({
+      missing: { length: VIEW_MISSING_MAX },
+    });
+    expect(await tryOut("long", { rows })).toMatchObject({
+      missing: [{ name: "a".repeat(VIEW_NAME_MAX) }],
+    });
   });
 
   it("says where a try threw, with the error (#2166)", async () => {

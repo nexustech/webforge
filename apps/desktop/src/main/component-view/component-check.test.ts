@@ -438,6 +438,20 @@ describe("the draws of a check (C8, #2166)", () => {
     expect(await closed.check(define())).toEqual({ status: "failed", reason: "closed" });
   });
 
+  it("refuses one that shows something only once it's emptied", async () => {
+    const answer = await setUp().check(withParts("!title && <p>None</p>"));
+    expect(answer).toEqual({ status: "refused", problems: [{ code: "empty" }] });
+  });
+
+  it("names a web address a style only loads as it's drawn", async () => {
+    const parts = 'const at = "url(" + ["https:", "", "x.test", "a.png"].join("/") + ")";\n';
+    const source = parts + drawing("<div style={{ backgroundImage: at }}>a</div>");
+    expect(await setUp().check(source)).toEqual({
+      status: "refused",
+      problems: [{ code: "address", name: "https://x.test/a.png" }],
+    });
+  });
+
   it("names a web address that only reaches a tag as it's drawn", async () => {
     const parts = 'const at = ["https:", "", "x.test", "a.png"].join("/");\n';
     const source = parts + drawing("<div>a<img src={at} /><a href={at}>b</a></div>");

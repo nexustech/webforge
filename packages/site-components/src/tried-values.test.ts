@@ -100,6 +100,20 @@ describe("what a component is tried with (C8, #2166)", () => {
     ]);
   });
 
+  it("turns a switch of a list's new item from what the list starts it with", () => {
+    const rows = {
+      kind: "list",
+      label: "L",
+      itemLabel: "I",
+      fields: { on: { kind: "toggle", label: "O" } },
+      defaults: { on: true },
+    } as const satisfies FieldData;
+    expect(drawn({ fields: { rows }, defaults: { rows: [] } }).at(-1)).toEqual({
+      when: "turned",
+      values: { rows: [{ id: "1", on: false }] },
+    });
+  });
+
   it("is once for a component with nothing to change", () => {
     expect(triedDraws({ fields: {}, defaults: {} })).toHaveLength(1);
   });
