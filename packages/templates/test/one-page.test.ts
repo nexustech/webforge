@@ -53,8 +53,12 @@ describe("a one-page site from every template", () => {
       });
 
       expect(siteDocSchema.parse(site)).toEqual(site);
-      const notFound = template.site.pageOrder.at(-1);
-      expect(site.pageOrder).toEqual([site.homePageId, notFound]);
+      // Page not found is left, and a privacy page, which stays a page of its own (#1634).
+      const stay = template.site.pageOrder.filter((id) => {
+        const page = template.site.pages[id];
+        return page?.kind !== "page" || page.settings.privacy === true;
+      });
+      expect(site.pageOrder).toEqual([site.homePageId, ...stay]);
       const home = site.pages[site.homePageId]?.doc.content ?? [];
       // One Hero at most, and every element with an id of its own.
       expect(home.filter((node) => node.type === "Hero").length).toBeLessThanOrEqual(1);
@@ -66,7 +70,7 @@ describe("a one-page site from every template", () => {
       const ids = idsIn(home);
       expect(new Set(ids).size).toBe(ids.length);
       // A section link for each page that was merged, in page order, to an anchor on the page.
-      const merged = template.site.pageOrder.length - 2 + recipes.length;
+      const merged = template.site.pageOrder.length - 1 - stay.length + recipes.length;
       expect(site.menu.follows).toBe("custom");
       const [first, ...rest] = site.menu.items;
       expect(first).toMatchObject({ kind: "page", pageId: site.homePageId });
@@ -164,6 +168,46 @@ describe("mergeIntoHome on the Café template (#1558)", () => {
     mergeIntoHome(site);
     const home = site.pages[site.homePageId]?.doc.content ?? [];
     expect(home.filter((node) => node.type === "ContactDetails")).toHaveLength(2);
+  });
+});
+
+describe("mergeIntoHome on the Launch template (#1634)", () => {
+  const { template, images } = readTemplate("launch");
+  const make = (leaveOut: string[] = []) =>
+    siteFromTemplate(template, images, {
+      name: "Rosa's",
+      theme: DEFAULT_THEME,
+      business: {},
+      pages: { leaveOut, recipes: [], onePage: true },
+    });
+  const PRIVACY = "launch-privacy" as PageId;
+
+  it("keeps the privacy page as it was, linked from the Footer and not the menu", () => {
+    const site = make();
+    const separate = siteFromTemplate(template, images, {
+      name: "Rosa's",
+      theme: DEFAULT_THEME,
+      business: {},
+    });
+    expect(site.pages[PRIVACY]).toEqual(separate.pages[PRIVACY]);
+    const footer = site.layout.footer.find((node) => node.type === "Footer");
+    expect(footer?.props.links).toEqual([PRIVACY]);
+    expect(site.menu.items.map((item) => ("label" in item ? item.label : item.kind))).toEqual([
+      "page",
+      "Pricing",
+      "About us",
+      "Contact",
+    ]);
+    // Site Check finds the page, as it asks of a site that takes sign-ups.
+    const { results } = checkSite({ site, catalogue: CATALOGUE }, "export");
+    expect(results.find((each) => each.rule === "privacyPage")?.findings).toEqual([]);
+  });
+
+  it("loses it, and the link to it, when it's left out", () => {
+    const site = make([PRIVACY]);
+    expect(site.pages[PRIVACY]).toBeUndefined();
+    const footer = site.layout.footer.find((node) => node.type === "Footer");
+    expect(footer?.props.links).toEqual([]);
   });
 });
 

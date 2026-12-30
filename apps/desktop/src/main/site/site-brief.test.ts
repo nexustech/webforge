@@ -88,6 +88,12 @@ describe("what a brief chooses from (4.12a, AIB-5)", () => {
     expect(briefProblem({ ...brief, businessKind: "Bakery" }, [TRADES])).toMatch(
       /isn't a kind of trades business: .*AutoRepair/,
     );
+    // A new app or product is a kind of services, and of nothing else (#1634).
+    const launching = { businessKind: "Organization", name: "Rosa's" } as const;
+    expect(briefProblem({ ...launching, businessType: "services" }, [TRADES])).toBeUndefined();
+    expect(briefProblem({ ...launching, businessType: "trades" }, [TRADES])).toMatch(
+      /isn't a kind of trades business/,
+    );
     expect(briefProblem({ ...brief, template: "cafe" }, [TRADES])).toMatch(
       /"cafe" isn't a trades template: trades/,
     );

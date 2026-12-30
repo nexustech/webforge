@@ -151,6 +151,16 @@ describe("settings form", () => {
       const saved = checkSettings(edit(full, { businessType: "food", businessKind }), full);
       expect(saved.ok && saved.settings.general, businessKind).not.toHaveProperty("businessKind");
     }
+    // A new app or product is one of Services' only (#1634), and hours typed first stay stored.
+    const hours = full.contact.openingHours;
+    for (const [businessType, kept] of [
+      ["services", "Organization"],
+      ["trades", undefined],
+    ] as const) {
+      const app = checkSettings(edit(full, { businessType, businessKind: "Organization" }), full);
+      expect(app.ok && app.settings.general.businessKind).toBe(kept);
+      expect(app.ok && app.settings.contact.openingHours).toEqual(hours);
+    }
     const none = checkSettings(edit(full, { businessType: "", businessKind: "Bakery" }), full);
     expect(none.ok && none.settings.general).not.toHaveProperty("businessType");
   });

@@ -162,6 +162,9 @@ export const templates = {
     "Untick a page to leave it out. You can add pages later in the Pages panel.",
   "quickStart.onePageText":
     "Untick a page to leave it out. Each page you keep becomes a section of your home page, in this order, with a link to it in the menu.",
+  // The same, for a template with a privacy page still ticked (#1634).
+  "quickStart.onePageTextPrivacy":
+    "Untick a page to leave it out. Each page you keep becomes a section of your home page, in this order, with a link to it in the menu. Your privacy page stays a page of its own.",
   "quickStart.templatePages": "Pages in “{name}”",
   "quickStart.blankTemplatePages": "Pages in a Blank site",
   "quickStart.blankPages": "A Blank site has Home, About and Contact pages.",
@@ -248,6 +251,9 @@ export const templates = {
   "template.restaurant.name": "Restaurant",
   "template.restaurant.description":
     "An evening restaurant's site: a full-width image, a taste of the menu, what guests say, the menu, its story and a form to ask for a table.",
+  "template.launch.name": "Launch",
+  "template.launch.description":
+    "For a new app, service or product: screenshots, how it works, plans and a waiting list to join.",
   "template.blank.name": "Blank site",
   "template.blank.description":
     "Home, About and Contact pages, each a heading and a line of text to replace.",

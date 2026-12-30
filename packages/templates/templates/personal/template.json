@@ -3,7 +3,7 @@
   "category": "personal",
   "example": false,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "Alex Morgan",
@@ -402,33 +402,33 @@
                     "type": "Stat",
                     "props": {
                       "id": "stat-0",
-                      "number": "12",
-                      "label": "years designing",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "12",
+                      "label": "years designing"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-1",
-                      "number": "150+",
-                      "label": "projects finished",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "150+",
+                      "label": "projects finished"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-2",
-                      "number": "40",
-                      "label": "regular clients",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "40",
+                      "label": "regular clients"
                     }
                   }
                 ]
@@ -486,42 +486,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "They understood what we wanted straight away. Our new sign has customers stopping to take photos.",
-                      "name": "Priya Shah",
-                      "role": "Owner, Rise Bakery",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "They understood what we wanted straight away. Our new sign has customers stopping to take photos.",
+                      "name": "Priya Shah",
+                      "role": "Owner, Rise Bakery"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "Clear, quick and lovely to work with. The website was ready a week early.",
-                      "name": "Tom Becker",
-                      "role": "Architect",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Clear, quick and lovely to work with. The website was ready a week early.",
+                      "name": "Tom Becker",
+                      "role": "Architect"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "The illustrations brought our book to life. We've already asked for another.",
-                      "name": "Hannah Lowe",
-                      "role": "Editor, Little Acorn Books",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "The illustrations brought our book to life. We've already asked for another.",
+                      "name": "Hannah Lowe",
+                      "role": "Editor, Little Acorn Books"
                     }
                   }
                 ]
@@ -633,39 +633,39 @@
                     "type": "Feature",
                     "props": {
                       "id": "experience-0",
-                      "icon": "briefcase",
-                      "title": "Freelance designer · 2019 to now",
-                      "text": "<p>Branding, websites and illustration for more than 40 small businesses and charities.</p>",
                       "examples": {
                         "title": true,
                         "text": true
-                      }
+                      },
+                      "icon": "briefcase",
+                      "title": "Freelance designer · 2019 to now",
+                      "text": "<p>Branding, websites and illustration for more than 40 small businesses and charities.</p>"
                     }
                   },
                   {
                     "type": "Feature",
                     "props": {
                       "id": "experience-1",
-                      "icon": "building",
-                      "title": "Senior designer, Northgate Studio · 2015 to 2019",
-                      "text": "<p>Led the design of shop interiors, signs and packaging for local and national brands.</p>",
                       "examples": {
                         "title": true,
                         "text": true
-                      }
+                      },
+                      "icon": "building",
+                      "title": "Senior designer, Northgate Studio · 2015 to 2019",
+                      "text": "<p>Led the design of shop interiors, signs and packaging for local and national brands.</p>"
                     }
                   },
                   {
                     "type": "Feature",
                     "props": {
                       "id": "experience-2",
-                      "icon": "graduation-cap",
-                      "title": "BA in Graphic Design · 2011 to 2014",
-                      "text": "<p>Studied type, print and illustration, with a final project on hand-painted shop signs.</p>",
                       "examples": {
                         "title": true,
                         "text": true
-                      }
+                      },
+                      "icon": "graduation-cap",
+                      "title": "BA in Graphic Design · 2011 to 2014",
+                      "text": "<p>Studied type, print and illustration, with a final project on hand-painted shop signs.</p>"
                     }
                   }
                 ]
@@ -675,12 +675,12 @@
               "type": "TextSection",
               "props": {
                 "id": "textsection-17",
-                "colors": "inverse",
-                "title": "Skills and tools",
-                "text": "<p>Logo and brand design · Web design · Illustration, by hand and on screen · Print and packaging · Sign painting</p><p>Figma · Adobe Illustrator and Photoshop · Procreate</p>",
                 "examples": {
                   "text": true
-                }
+                },
+                "colors": "inverse",
+                "title": "Skills and tools",
+                "text": "<p>Logo and brand design · Web design · Illustration, by hand and on screen · Print and packaging · Sign painting</p><p>Figma · Adobe Illustrator and Photoshop · Procreate</p>"
               }
             }
           ]

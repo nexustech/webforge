@@ -248,6 +248,15 @@ describe("Site Settings' lists, each value labelled by its key (#2586)", () => {
     ]);
   });
 
+  it("offers Services a new app or product, last, its default unchanged (#1634)", () => {
+    const kind = fields({ businessType: "services" }).find((each) => each.name === "businessKind");
+    const options = kind?.kind === "select" ? kind.options : [];
+    expect([options.at(0), options.at(-1)]).toEqual([
+      { value: "", label: "Professional services" },
+      { value: "Organization", label: "A new app or product" },
+    ]);
+  });
+
   it("lists the social networks, Other last", () => {
     const profiles = fields().find((each) => each.name === "profiles");
     const network =

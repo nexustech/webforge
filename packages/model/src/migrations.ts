@@ -54,6 +54,7 @@ export const MIGRATIONS: Readonly<Record<number, SiteMigration>> = {
   26: featureRows,
   27: testimonialLayouts,
   28: richListItems,
+  29: appOrProduct,
 };
 
 /**
@@ -100,6 +101,15 @@ function testimonialLayouts(site: RawSite): RawSite {
  */
 function richListItems(site: RawSite): RawSite {
   return { ...site, formatVersion: 29 };
+}
+
+/**
+ * Format 29 → 30 (#1634): a business may be a new app or product (`Organization`). No older site
+ * has that kind, so nothing changes but the version: a build that reads only format 29 refuses a
+ * site with it as from a newer version, rather than as damaged.
+ */
+function appOrProduct(site: RawSite): RawSite {
+  return { ...site, formatVersion: 30 };
 }
 
 /** Options of {@link migrateSiteWith}; {@link SITE_CHAIN} is this build's. */

@@ -438,6 +438,7 @@ export const site = {
   "site.settings.businessKind.AccountingService": "Accountant",
   "site.settings.businessKind.LegalService": "Solicitor or legal services",
   "site.settings.businessKind.FinancialService": "Financial services",
+  "site.settings.businessKind.Organization": "A new app or product",
   "site.settings.businessKind.LocalBusiness": "Local business",
   "site.settings.businessKind.Store": "Shop",
   "site.settings.businessKind.ClothingStore": "Clothes shop",
@@ -447,11 +448,11 @@ export const site = {
   "site.settings.businessKind.HomeGoodsStore": "Homeware shop",
   "site.settings.priceRange": "Price range",
   "site.settings.priceRangeHint":
-    "How much things cost, as people say it: £, ££ or £10–£30. Search engines may show it.",
+    "How much things cost, as people say it: £, ££ or £10–£30. Search engines may show it, except for a new app or a personal site.",
   "site.settings.latitude": "Latitude",
   "site.settings.longitude": "Longitude",
   "site.settings.geoHint":
-    "Where your business is on a map, for search engines. In most map apps, press and hold your place to see these two numbers.",
+    "Where your business is on a map, for search engines. A new app or a personal site doesn't need it. In most map apps, press and hold your place to see these two numbers.",
   "site.settings.error.latitude":
     "Type the latitude as a number between -90 and 90, such as 54.3260.",
   "site.settings.error.longitude":
