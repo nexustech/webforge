@@ -318,12 +318,23 @@ describe("netlifyPublisher.restore (#70)", () => {
     expect(netlify.requests.some(({ path }) => path.endsWith("/restore"))).toBe(false);
   });
 
+  it.each([401, 403])("gives nothing for a deploy this account may not see: %i", async (status) => {
+    const { netlify, publisher, siteId } = await setUp();
+    const first = await deployOf(publisher, siteId, site);
+
+    netlify.failNext("GET", /^\/deploys\//, status);
+    expect(await publisher.restore?.(first, { siteId }, signal())).toBeUndefined();
+    expect(netlify.requests.some(({ path }) => path.endsWith("/restore"))).toBe(false);
+  });
+
   it("fails, never building again, when Netlify can't say whether it has it (#3145)", async () => {
     const { netlify, publisher, siteId } = await setUp();
     const first = await deployOf(publisher, siteId, site);
     const restoring = () => publisher.restore?.(first, { siteId }, signal());
 
+    // The sign-in itself is refused, for the site too.
     netlify.failNext("GET", /^\/deploys\//, 401);
+    netlify.failNext("GET", /^\/sites\//, 401);
     await expect(restoring()).rejects.toMatchObject({ code: "unauthorized" });
     netlify.failNext("GET", /^\/deploys\//, "network", { times: 4 });
     await expect(restoring()).rejects.toMatchObject({ code: "network" });

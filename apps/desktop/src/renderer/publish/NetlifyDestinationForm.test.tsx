@@ -227,6 +227,11 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     expect(netlify.sites).toHaveBeenCalledTimes(1);
     rerender(form({ message: "It may be there.", readSites: true }));
     await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(2));
+    await screen.findByLabelText("Netlify site");
+    // Refused for something else next: the picker stays, with nothing read.
+    rerender(form({ message: "Another has that name." }));
+    expect(screen.getByLabelText("Netlify site")).toBeTruthy();
+    expect(netlify.sites).toHaveBeenCalledTimes(2);
   });
 
   it("makes a new site, named or left for Netlify to name", async () => {

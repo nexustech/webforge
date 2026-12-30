@@ -502,11 +502,15 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
      * Restores `version`, an earlier deploy of the site, if Netlify still has it as ready (it
      * keeps deploys for a time that depends on the account): the site serves it again at once,
      * with nothing sent. One it no longer has gives `undefined`, to rebuild instead. Asked for by
-     * its id, so however many have been made since, it's found (#3145).
+     * its id, so however many have been made since, it's found (#3145). One this account may not
+     * see is one of these too: the destination was given another account's site since.
      */
     async restore(version, dest, signal): Promise<PublishedEvent | undefined> {
-      const deploy = await client.getDeploy(version, signal).catch((error: unknown) => {
-        if (error instanceof PublishError && error.code === "not-found") return undefined;
+      const deploy = await client.getDeploy(version, signal).catch(async (error: unknown) => {
+        const code = error instanceof PublishError ? error.code : undefined;
+        // Refused: the deploy only, or the sign-in, which the site's own answer tells by failing.
+        if (code === "unauthorized") await client.getSite(dest.siteId, signal);
+        if (code === "unauthorized" || code === "not-found") return undefined;
         throw error;
       });
       if (deploy?.state !== "ready" || deploy.site_id !== dest.siteId) return undefined;

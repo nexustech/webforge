@@ -207,8 +207,11 @@ export function NetlifyDestinationForm({
   // logged (#2009). The key and the load come from the one sign-in: without it there's no key, so
   // nothing is asked.
   const { sites: listSites } = netlify;
-  // Read again when a new site may have been made though Netlify didn't answer (#3138).
-  const again = refused?.readSites === true ? refused : undefined;
+  // Read again when a new site may have been made though Netlify didn't answer (#3138). The last
+  // such refusal is kept: a later one of another kind mustn't read them once more, as the picker goes
+  // while they're read.
+  const [again, setAgain] = useState(refused?.readSites === true ? refused : undefined);
+  if (refused?.readSites === true && refused !== again) setAgain(refused);
   const listing =
     account === undefined
       ? undefined
