@@ -67,7 +67,7 @@ export const publish = {
   "publish.leftOut.other": "{count} items will be left out of your website.",
   "publish.leftOut.checking": "Checking what can be shown…",
   "publish.leftOut.unchecked":
-    "{appName} couldn't check what will be left out of your website. Close Publish and open it again to check.",
+    "{appName} couldn't finish checking what will be left out of your website. Close Publish and open it again to check.",
   "publish.destinations.unreadable":
     "The destinations couldn't be read. Close Publish and open it again.",
   // A site with no destinations yet: where it's hosted, as cards (#1014, product owner).
@@ -275,6 +275,8 @@ export const publish = {
   // Your site is live: where, what the live check found, and Open and Copy Link.
   "publish.live.title": "Your Site Is Live",
   "publish.live.at": "Visitors can see it at {url}.",
+  // Instead, when they have to sign in, or it couldn't be checked.
+  "publish.live.address": "It's at {url}.",
   "publish.live.noAddress":
     "It's on your host now. Edit the destination to add its web address, so {appName} can check it and link to it.",
   // Whether visitors can see a site on Netlify couldn't be checked.

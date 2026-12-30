@@ -165,7 +165,11 @@ export const LiveVisitorsUnchecked: Story = {
 
 /** That with every other note, in the smallest window: the list scrolls, not the dialog. */
 export const LiveVisitorsUncheckedAndNotes: Story = {
-  ...LiveWithManyLeftOutAndNotes,
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+  },
   args: { state: withEveryNote(MANY_LEFT_OUT, "unchecked") },
 };
 

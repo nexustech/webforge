@@ -40,7 +40,11 @@ describe("Your site is live, for a Netlify site visitors can't see (4.4b, #826 r
     const outcomes = createPublishOutcomes();
     outcomes.showLive(LIVE);
     render(<PublishOutcomeDialogs state={outcomes.state} openLive={vi.fn()} copyLink={vi.fn()} />);
+    expect(screen.getByText(/^Visitors can see it at /)).toBeTruthy();
     act(() => outcomes.markVisitors(LIVE.operationId, "unchecked"));
+    // The address without the claim.
+    expect(screen.queryByText(/^Visitors can see it at /)).toBeNull();
+    expect(screen.getByText(`It's at ${LIVE.url}.`)).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe(
       "Webforge couldn't check whether visitors can see it. Open it in a private browser window to make sure.",
     );

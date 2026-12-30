@@ -114,6 +114,7 @@ export function PublishOutcomeDialogs({
   const { shown } = useStore(state);
   const close = () => state.setState({ shown: null });
   const live = shown?.kind === "live" ? shown.live : undefined;
+  const visitors = shown?.kind === "live" ? shown.visitors : undefined;
   const replace = shown?.kind === "replace" ? shown : undefined;
   return (
     <>
@@ -124,10 +125,13 @@ export function PublishOutcomeDialogs({
             <DialogDescription className="break-all">
               {live === undefined || live.url === ""
                 ? t("publish.live.noAddress")
-                : t("publish.live.at", { url: live.url })}
+                : // Never "Visitors can see it" over a line that says they can't, or may not.
+                  t(visitors === undefined ? "publish.live.at" : "publish.live.address", {
+                    url: live.url,
+                  })}
             </DialogDescription>
           </DialogHeader>
-          {shown?.kind === "live" && shown.visitors === "protected" && (
+          {visitors === "protected" && (
             <div
               role="alert"
               className="space-y-1 rounded-md border border-warning bg-warning/10 p-3 text-sm"
@@ -140,7 +144,7 @@ export function PublishOutcomeDialogs({
             // Past the list's least height this scrolls, never lying over the buttons. The room at its
             // edges keeps the focus ring whole.
             <div className="-mx-4 -my-1.5 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1.5 text-sm">
-              {shown?.kind === "live" && shown.visitors === "unchecked" && (
+              {visitors === "unchecked" && (
                 <p role="alert">{t("publish.live.visitorsUnchecked")}</p>
               )}
               {(live.check === "different" || live.check === "unreachable") && (

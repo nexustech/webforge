@@ -1,7 +1,9 @@
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClipboardApi, ClipboardReadResult } from "../../shared/ipc/clipboard.js";
 import type { MediaProgress } from "../../shared/ipc/media.js";
+import { setFailureLog } from "../log.js";
 import { PHOTO } from "../testing/fixtures.js";
 import { readWithNotice } from "./choose-media.js";
 
@@ -82,6 +84,26 @@ describe("readWithNotice (#2861)", () => {
       rejected: [],
       stoppedOf: 2,
     });
+  });
+
+  it("counts a Cancel that failed as none: what came in is all of it (#3138)", async () => {
+    const loading = vi.spyOn(toast, "loading");
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    setFailureLog(async () => undefined);
+    const paste = pasting();
+    paste.media.cancelImport.mockRejectedValue(new Error("IPC failed"));
+    paste.tell({ done: 0, total: 1 });
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    const [, shown] = loading.mock.calls[0] ?? [];
+    const { action } = shown as unknown as {
+      action: { onClick(event: { preventDefault(): void }): void };
+    };
+    action.onClick({ preventDefault: () => undefined });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(said).toHaveBeenCalledExactlyOnceWith(t("build.cancelFailed"));
+    paste.finish({ status: "media", items: [PHOTO], rejected: [] });
+    expect(await paste.read).toEqual({ status: "media", items: [PHOTO], rejected: [] });
+    setFailureLog(undefined);
   });
 
   it("gives what came in when it isn't stopped", async () => {

@@ -168,7 +168,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("2 items will be left out of your website.")).toBeTruthy();
     expect(within(dialog).getByRole("alert").textContent).toBe(
-      "Webforge couldn't check what will be left out of your website. Close Publish and open it again to check.",
+      "Webforge couldn't finish checking what will be left out of your website. Close Publish and open it again to check.",
     );
   });
 
