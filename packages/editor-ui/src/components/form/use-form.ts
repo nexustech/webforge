@@ -1,5 +1,5 @@
 import { type DisabledReasonText, pluralReason, t } from "@webforge/i18n";
-import { sameJson } from "@webforge/model";
+import { isEmptyValue, sameJson } from "@webforge/model";
 import { useState } from "react";
 import type { FieldKind, FieldSpec, ListChange, ListItem } from "../edit/field-spec.js";
 import type { FormActions, FormField, FormIssue, FormSpec, FormValues } from "./form-spec.js";
@@ -402,13 +402,6 @@ export function applyListChange(
 export const itemsOf = (value: unknown): readonly ListItem[] =>
   Array.isArray(value) ? (value as readonly ListItem[]) : [];
 
-/** Nothing in a field: empty text, an empty list, or no value at all, which a field shows alike. */
-const isEmpty = (value: unknown) =>
-  value === undefined ||
-  value === null ||
-  value === "" ||
-  (Array.isArray(value) && value.length === 0);
-
 /**
  * Whether any value differs between `before` and `after` (#1439): a field typed in and emptied
  * again, or a list added to and emptied again, is the same as one never touched.
@@ -418,7 +411,7 @@ export function valuesChanged(before: FormValues, after: FormValues): boolean {
   return [...keys].some((key) => {
     const was = before[key];
     const now = after[key];
-    return !(isEmpty(was) && isEmpty(now)) && !sameJson(was, now);
+    return !(isEmptyValue(was) && isEmptyValue(now)) && !sameJson(was, now);
   });
 }
 
@@ -490,7 +483,7 @@ export function useForm<V extends FormValues, Out>(
       const was = itemsOf(first[list]).find((item) => item.id === id);
       const changed =
         was === undefined ||
-        (!(isEmpty(was[name]) && isEmpty(now[name])) && !sameJson(was[name], now[name]));
+        (!(isEmptyValue(was[name]) && isEmptyValue(now[name])) && !sameJson(was[name], now[name]));
       return changed ? { ...current, leftItems: new Set([...current.leftItems, key]) } : current;
     });
 

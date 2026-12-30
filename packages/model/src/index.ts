@@ -148,6 +148,7 @@ export {
   UNSAFE_KEYS,
 } from "./documents.js";
 export { type EditorMode, editorModeSchema } from "./editor-mode.js";
+export { isEmptyValue } from "./empty-value.js";
 export { escapeHtml, escapeHtmlText, escapeRegExp, unescapeHtml } from "./escape.js";
 export {
   clearEditedExamples,

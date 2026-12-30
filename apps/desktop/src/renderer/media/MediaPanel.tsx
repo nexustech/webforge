@@ -13,7 +13,7 @@ import {
 import {
   type DisabledReasonText,
   formatFileSize,
-  formatList,
+  formatNames,
   plural,
   reason,
   t,
@@ -103,7 +103,7 @@ function usageLines(
   if (pages > 0) {
     return { asked: plural(keys.asked, pages), done: plural(keys.done, pages) };
   }
-  const names = formatList(shared.map((each) => t("history.namedItem", { name: each })));
+  const names = formatNames(shared);
   return {
     asked: plural(keys.sharedAsked, shared.length, { names }),
     done: plural(keys.sharedDone, shared.length, { names }),

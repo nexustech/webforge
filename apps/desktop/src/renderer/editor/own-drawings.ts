@@ -340,8 +340,6 @@ export function createOwnDrawings({
       const lacking = [...shown].flatMap(([nodeId, placed]) =>
         classesOf(placed.drawing).every((name) => have.has(name)) ? [] : [nodeId],
       );
-      const was = unstyled.getState();
-      if (lacking.length === was.size && lacking.every((nodeId) => was.has(nodeId))) return;
       unstyled.setState(new Set(lacking), true);
     };
 

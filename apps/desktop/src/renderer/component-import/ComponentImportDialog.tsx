@@ -9,7 +9,7 @@ import {
   DialogTitle,
   Loading,
 } from "@webforge/editor-ui";
-import { formatList, plural, reason, t } from "@webforge/i18n";
+import { formatNames, plural, reason, t } from "@webforge/i18n";
 import type { ComponentId, ComponentProblem } from "@webforge/model";
 import { problemWords } from "@webforge/site-components/catalogue-data";
 import { TriangleAlertIcon } from "lucide-react";
@@ -88,15 +88,8 @@ function Problems({
   );
 }
 
-/** The most field names the dialog says: the rest are counted. */
-const NAMES_MAX = 5;
-
-/** `names` as a list a person reads, each in quotes. */
-const namesOf = (names: readonly string[]) =>
-  formatList(
-    names.slice(0, NAMES_MAX).map((name) => t("history.namedItem", { name })),
-    { more: Math.max(0, names.length - NAMES_MAX) },
-  );
+/** The most field names the dialog says, so the longest fit the smallest window: the rest are counted. */
+const NAMES_MAX = 3;
 
 /** What went wrong, read out as it comes. */
 function Failure({ children }: { readonly children: ReactNode }) {
@@ -167,7 +160,9 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
           </p>
           {replaces === undefined || replaces.losing.length === 0 ? null : (
             <p className="m-0 text-sm [overflow-wrap:anywhere]">
-              {t("componentImport.replaces.losing", { fields: namesOf(replaces.losing) })}
+              {t("componentImport.replaces.losing", {
+                fields: formatNames(replaces.losing, { max: NAMES_MAX }),
+              })}
             </p>
           )}
           {warnings.length === 0 ? null : (
@@ -245,21 +240,14 @@ export function ComponentImportDialog({
       case "checking":
         return null;
       case "passed": {
-        const isNew = state.replaces === undefined;
+        const kind = state.replaces === undefined ? "add" : "replace";
         return (
           <Button
             type="button"
-            unavailable={
-              busy &&
-              reason(
-                isNew
-                  ? "componentImport.adding.add.reason"
-                  : "componentImport.adding.replace.reason",
-              )
-            }
+            unavailable={busy && reason(`componentImport.adding.${kind}.reason`)}
             onClick={() => void controller.keepAndAdd()}
           >
-            {t(isNew ? "componentImport.keepAndAdd" : "componentImport.keepAndReplace")}
+            {t(kind === "add" ? "componentImport.keepAndAdd" : "componentImport.keepAndReplace")}
           </Button>
         );
       }

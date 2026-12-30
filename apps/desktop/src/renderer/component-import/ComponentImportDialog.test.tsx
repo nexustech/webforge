@@ -91,9 +91,7 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     const losing = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
     const { controller } = show({ ...passed, warnings, replaces: { ...replaces, losing } });
     expect(screen.getByText("This replaces “Price card”, which is on 3 pages.")).toBeDefined();
-    expect(
-      screen.getByText(/some of what's in “One”, “Two”, “Three”, “Four”, “Five” and 2 more/),
-    ).toBeDefined();
+    expect(screen.getByText(/some of what's in “One”, “Two”, “Three” and 4 more/)).toBeDefined();
     expect(screen.getByText("Check these before you replace it")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Keep the Code and Add" })).toBeNull();
     await press("Keep the Code and Replace");

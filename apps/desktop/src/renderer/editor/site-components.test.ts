@@ -188,7 +188,7 @@ describe("a site's own components in the editor (C1)", () => {
     const before = site(session);
 
     const changed = await changeComponent(session, CARD_ID, {
-      contract: CARD.contract,
+      ...CARD,
       source: "export default function PriceList() { return null; }",
       descriptor: {
         ...CARD.descriptor,
@@ -218,8 +218,7 @@ describe("a site's own components in the editor (C1)", () => {
 
     // Renamed, with one more size: Large is still one of them.
     await changeComponent(session, CARD_ID, {
-      contract: CARD.contract,
-      source: CARD.source,
+      ...CARD,
       descriptor: {
         ...CARD.descriptor,
         label: "Price list",
@@ -240,8 +239,7 @@ describe("a site's own components in the editor (C1)", () => {
 
     // Text that becomes rich text was never cleaned as rich text: it goes, and the default shows.
     await changeComponent(session, CARD_ID, {
-      contract: CARD.contract,
-      source: CARD.source,
+      ...CARD,
       descriptor: {
         ...CARD.descriptor,
         fields: { ...CARD.descriptor.fields, title: { kind: "richtext", label: "Title" } },
@@ -264,8 +262,7 @@ describe("a site's own components in the editor (C1)", () => {
     });
 
     await changeComponent(session, CARD_ID, {
-      contract: CARD.contract,
-      source: CARD.source,
+      ...CARD,
       descriptor: {
         ...CARD.descriptor,
         fields: { ...CARD.descriptor.fields, body: { kind: "richtext", label: "Body" } },
@@ -283,8 +280,7 @@ describe("a site's own components in the editor (C1)", () => {
     const session = listSession();
     const prices = (fields: Parameters<typeof pricesField>[0]) =>
       changeComponent(session, CARD_ID, {
-        contract: CARD.contract,
-        source: CARD.source,
+        ...CARD,
         descriptor: { ...CARD.descriptor, fields: { prices: pricesField(fields) }, defaults: {} },
       });
     const shown = () => uses(site(session))["list-card"]?.prices;
@@ -330,8 +326,7 @@ describe("a site's own components in the editor (C1)", () => {
       ).toBeUndefined();
       expect(
         await changeComponent(session, CARD_ID, {
-          contract: CARD.contract,
-          source: CARD.source,
+          ...CARD,
           descriptor,
         }),
       ).toBe(false);
@@ -363,7 +358,7 @@ describe("a site's own components in the editor (C1)", () => {
 
     await addComponent(session, { source: CARD.source, descriptor: CARD.descriptor, contract: 1 });
     await changeComponent(session, CARD_ID, {
-      contract: CARD.contract,
+      ...CARD,
       source,
       descriptor: CARD.descriptor,
     });
@@ -379,7 +374,7 @@ describe("a site's own components in the editor (C1)", () => {
     const id = await addComponent(session, { source: CARD.source, descriptor, contract: 1 });
     if (id === undefined) throw new Error("not added");
     await changeComponent(session, id, {
-      contract: CARD.contract,
+      ...CARD,
       source: "changed()",
       descriptor,
     });
@@ -458,6 +453,29 @@ describe("a site's own components in the editor (C1)", () => {
     expect(fieldsLosing(doc, old, old.descriptor)).toEqual([]);
   });
 
+  it("counts nothing empty in a list's items as lost", () => {
+    const text = (label: string) => ({ kind: "text" as const, label });
+    const prices = (fields: Parameters<typeof pricesField>[0]) => ({
+      label: "Fields",
+      fields: { prices: pricesField(fields) },
+      defaults: {},
+    });
+    const old = testComponent(
+      "fields0000000000",
+      prices({ name: text("Name"), note: text("Note") }),
+    );
+    const losing = (note: string) => {
+      const items = [{ id: "p", name: "Bread", note }];
+      const doc = testSite([testNode(old.type, "one", { prices: items })], {
+        components: { [old.id]: old },
+      });
+      const next = { ...old.descriptor, ...prices({ name: text("Name") }) };
+      return fieldsLosing(doc, old, next);
+    };
+    expect(losing("")).toEqual([]);
+    expect(losing("Baked today")).toEqual(["Prices"]);
+  });
+
   it("holds in a step only the component it changes, never another's source", async () => {
     const session = placedSession();
     session.edit("insert", "Another", (doc) => {
@@ -469,7 +487,7 @@ describe("a site's own components in the editor (C1)", () => {
     });
 
     await changeComponent(session, CARD_ID, {
-      contract: CARD.contract,
+      ...CARD,
       source: "export default () => null",
       descriptor: CARD.descriptor,
     });
@@ -487,8 +505,7 @@ describe("a site's own components in the editor (C1)", () => {
     if (size?.kind !== "select") throw new Error("No Size");
     const withSize = (next: typeof size) =>
       changeComponent(session, CARD_ID, {
-        contract: CARD.contract,
-        source: CARD.source,
+        ...CARD,
         descriptor: { ...CARD.descriptor, fields: { ...CARD.descriptor.fields, size: next } },
       });
     const small = { label: "Small", value: "s" };
@@ -521,8 +538,7 @@ describe("a site's own components in the editor (C1)", () => {
     const large = { label: "Large", value: "l" };
     const withSize = (options: typeof size.options) =>
       changeComponent(session, CARD_ID, {
-        contract: CARD.contract,
-        source: CARD.source,
+        ...CARD,
         descriptor: {
           ...CARD.descriptor,
           fields: { ...CARD.descriptor.fields, size: { ...size, responsive: true, options } },
@@ -551,8 +567,7 @@ describe("a site's own components in the editor (C1)", () => {
     });
 
     await changeComponent(session, CARD_ID, {
-      contract: CARD.contract,
-      source: CARD.source,
+      ...CARD,
       descriptor: { ...CARD.descriptor, label: "Price list" },
     });
     expect(uses(site(session))["page-card"]).toEqual({ id: "page-card", title: "Cakes" });
@@ -568,8 +583,7 @@ describe("a site's own components in the editor (C1)", () => {
     if (descriptor === undefined) throw new Error("No Price card");
     expect(
       await changeComponent(list, CARD_ID, {
-        contract: CARD.contract,
-        source: CARD.source,
+        ...CARD,
         descriptor: { ...descriptor, label: "Price list" },
       }),
     ).toBe(true);
@@ -581,8 +595,7 @@ describe("a site's own components in the editor (C1)", () => {
 
     expect(
       await changeComponent(session, CARD_ID, {
-        contract: CARD.contract,
-        source: CARD.source,
+        ...CARD,
         descriptor: { ...CARD.descriptor, place: "element" },
       }),
     ).toBe(false);
@@ -594,8 +607,7 @@ describe("a site's own components in the editor (C1)", () => {
 
     expect(
       await changeComponent(session, CARD_ID, {
-        contract: CARD.contract,
-        source: CARD.source,
+        ...CARD,
         descriptor: { ...CARD.descriptor, label: "" },
       }),
     ).toBe(false);

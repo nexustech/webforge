@@ -225,19 +225,18 @@ export function createComponentImport({
       const { draft, name, warnings, replaces } = now;
       // The site may have changed since the dialog said what this does: an AI app's change, or an
       // Undo's. Only what it said is done.
-      const asSaid = (latest: SiteDoc) => {
-        const next = passedIn(latest, draft, warnings);
-        return next.step === "passed" && sameJson(next.replaces ?? null, replaces ?? null);
-      };
-      const idle = passedIn(site(), draft, warnings);
-      if (idle.step !== "passed" || !asSaid(site())) return show(idle);
+      const nowIn = (latest: SiteDoc) => passedIn(latest, draft, warnings);
+      const asSaid = (next: ReturnType<typeof nowIn>) =>
+        next.step === "passed" && sameJson(next.replaces ?? null, replaces ?? null);
+      const idle = nowIn(site());
+      if (idle.step !== "passed" || !asSaid(idle)) return show(idle);
       show({ ...idle, busy: true });
       const set = generations.setter();
       /** Says it wasn't done, or what's so now if the site has changed, its own step included. */
-      const notDone = () =>
-        set.replace(
-          asSaid(site()) ? { ...idle, failed: "add" } : passedIn(site(), draft, warnings),
-        );
+      const notDone = () => {
+        const next = nowIn(site());
+        set.replace(asSaid(next) ? { ...idle, failed: "add" } : next);
+      };
       try {
         if (!(await trust.trustSource(draft.source))) {
           set.replace({ ...idle, failed: "trust" });
@@ -248,13 +247,15 @@ export function createComponentImport({
           { name },
         );
         // Asked once more as the step is made: trusting it took a moment, and it may be cancelled.
-        const fits = (latest: SiteDoc) => asSaid(latest) && set.live();
+        const fits = (latest: SiteDoc) => asSaid(nowIn(latest)) && set.live();
         const options = { kept: true, fits, label, announce: true };
         const id =
           replaces === undefined
             ? await addComponent(session, draft, options)
-            : (await changeComponent(session, replaces.id, draft, options)) && replaces.id;
-        if (id === undefined || id === false) return notDone();
+            : (await changeComponent(session, replaces.id, draft, options))
+              ? replaces.id
+              : undefined;
+        if (id === undefined) return notDone();
         set.replace({ step: "closed" });
         // One that's replaced shows on its pages: the Add panel stays as it is.
         if (replaces === undefined) onAdded(storedComponentType(id), draft.descriptor.place);

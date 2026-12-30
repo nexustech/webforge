@@ -154,6 +154,27 @@ export const Replaces: Story = {
   },
 };
 
+/** The same with everything at its longest: the names, what goes and what to look at, which scrolls. */
+export const ReplacesTheMost: Story = {
+  args: {
+    state: {
+      ...passed,
+      name: LONGEST_COMPONENT_NAME,
+      warnings: [
+        componentProblem("form", { line: 48 }),
+        componentProblem("handler", { line: 12, name: "onClick" }),
+        componentProblem("dead-button"),
+      ],
+      replaces: {
+        id: card.id,
+        name: LONGEST_COMPONENT_NAME,
+        pages: 120,
+        losing: ["1", "2", "3", "4"].map((at) => `${LONGEST_COMPONENT_NAME.slice(0, -2)} ${at}`),
+      },
+    },
+  },
+};
+
 /** The site has two by its name. */
 export const SeveralNamed: Story = {
   args: { state: { step: "severalNamed", name: "Price card", place: "section" } },

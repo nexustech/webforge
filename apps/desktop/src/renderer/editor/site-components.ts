@@ -5,7 +5,9 @@ import {
   type ComponentDraft,
   type ComponentId,
   eachElement,
+  isEmptyValue,
   isKeyOf,
+  isRecord,
   isResponsiveValue,
   mapSiteElements,
   type NodeDoc,
@@ -180,8 +182,8 @@ function fitting(field: Fields[string], value: unknown): unknown {
 function itemsFor(items: readonly unknown[], before: Fields, after: Fields): readonly unknown[] {
   let changed = false;
   const next = items.map((item) => {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
-    const values = valuesFor(item as Record<string, unknown>, before, after, { strict: true });
+    if (!isRecord(item)) return item;
+    const values = valuesFor(item, before, after, { strict: true });
     if (values !== item) changed = true;
     return values;
   });
@@ -221,9 +223,20 @@ function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
   return props === node.props ? node : { ...node, props: props as NodeDoc["props"] };
 }
 
+/** `value`, a list's without what's empty in its items: each has a value for a field left empty. */
+const filledIn = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map((item: unknown) =>
+        isRecord(item)
+          ? Object.fromEntries(Object.entries(item).filter(([, part]) => !isEmptyValue(part)))
+          : item,
+      )
+    : value;
+
 /**
  * The labels of the fields of `site`'s own component `component` that hold something, in any use of
- * it, that `descriptor` in its place would keep only some of, or none: each once, in the fields' order.
+ * it, that `descriptor` in its place would keep only some of, or none: each once, in the fields'
+ * order.
  */
 export function fieldsLosing(
   site: SiteDoc,
@@ -236,10 +249,8 @@ export function fieldsLosing(
   eachElement(site, (node) => {
     if (node.type !== component.type) return;
     for (const name of Object.keys(before)) {
-      const value = Object.hasOwn(node.props, name) ? node.props[name] : undefined;
-      if (value === undefined || value === "" || (Array.isArray(value) && value.length === 0)) {
-        continue;
-      }
+      const value = Object.hasOwn(node.props, name) ? filledIn(node.props[name]) : undefined;
+      if (isEmptyValue(value)) continue;
       if (valueFor(value, fieldIn(before, name), fieldIn(after, name)) !== value) losing.add(name);
     }
   });
@@ -252,10 +263,10 @@ export function fieldsLosing(
 /**
  * Gives component `id` a new source, descriptor and contract number together (ADR 0028 point 4), in
  * one step ("Changed “Price card”"). Each use of it, anywhere in the site, loses the values the new
- * descriptor can't hold ({@link fieldsLosing}), in the same step. Its place stays: a section's uses are where sections
- * go, an element's where elements go, so a change of place is a new component. Returns whether it
- * changed: not for a component the site lacks, a change of place, a change no file could hold, or one
- * that doesn't fit ({@link StepOptions}).
+ * descriptor can't hold ({@link fieldsLosing}), in the same step. Its place stays: a section's uses
+ * are where sections go, an element's where elements go, so a change of place is a new component.
+ * Returns whether it changed: not for a component the site lacks, a change of place, a change no
+ * file could hold, or one that doesn't fit ({@link StepOptions}).
  */
 export async function changeComponent(
   session: ComponentSession,
