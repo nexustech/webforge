@@ -66,6 +66,7 @@ export function EditPanel({
   heading,
   kind,
   headingAside,
+  notice,
   fields,
   onChange,
   onChangeOn,
@@ -221,6 +222,7 @@ export function EditPanel({
             {headingAside}
           </div>
         )}
+        {notice}
         <div className="px-3 pt-2">
           <Input
             type="search"

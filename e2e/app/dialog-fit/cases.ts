@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -25,6 +25,7 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import { askModelServer, assistantAsNew } from "../model-server.js";
+import { ownComponent } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
@@ -119,6 +120,25 @@ const BOTH: readonly FitWindow[] = ["editor", "start"];
 
 /** Whether macOS's menu bar holds the menus, so the title bar has none (LF-13). */
 const nativeMenus = process.platform === "darwin";
+
+/** How long the check of a file may take: a compiler and a hidden view start for it (#2166). */
+const CHECK_MS = timeForRun(30_000);
+
+/** A section's code (#2165) with a form, and more that won't be on the website. */
+const LOSES = ownComponent(
+  `return <div className="modal p-4">{title}<progress /><form><input /></form></div>;`,
+  "",
+  "Price card",
+);
+
+/** `source` as a file called `name`, removed once the round is done. */
+function codeFile(name: string, source: string): string {
+  const folder = mkdtempSync(join(tmpdir(), "webforge-fit-code-"));
+  folders.push(folder);
+  const path = join(folder, name);
+  writeFileSync(path, source);
+  return path;
+}
 
 /** Page Settings' tabs, each chosen in turn (#1443): through which its top stays put. */
 const pageSettingsTabs: readonly Change[] = ["Search engines", "Social & sharing", "General"].map(
@@ -1265,6 +1285,51 @@ export const CASES: readonly FitCase[] = [
       await pageActions(page, "Blog");
       await page.getByRole("menuitem", { name: "Delete…" }).click();
       return shown(page.getByRole("alertdialog", { name: "Delete Blog “Blog”?" }));
+    },
+  },
+  // Add from a File… (#2165): a file whose form, and more, won't be on the website, then one with
+  // mistakes, then the first again. Esc, as the cases close, adds nothing.
+  {
+    name: "Add from a File",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await stubFileDialogs(app, codeFile("price-card.tsx", LOSES));
+      const panel = await sideTab(page, "Left", "Add");
+      await panel.getByRole("button", { name: "Add from a File…" }).click();
+      const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
+      await expect(dialog.getByText("This has a form")).toBeVisible({ timeout: CHECK_MS });
+      return dialog;
+    },
+  },
+  {
+    name: "Add from a File: one with mistakes",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      const mistakes = Array.from({ length: 12 }, (_, at) => `import "missing-${at}";`).join("\n");
+      await stubFileDialogs(app, codeFile("mistakes.tsx", `${mistakes}\n${LOSES}`));
+      const panel = await sideTab(page, "Left", "Add");
+      await panel.getByRole("button", { name: "Add from a File…" }).click();
+      const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
+      await expect(dialog.getByText("Line 12", { exact: true })).toBeAttached({
+        timeout: CHECK_MS,
+      });
+      return dialog;
+    },
+  },
+  // Its Delete's question, which only one that's on a page has. The Home page keeps it after.
+  {
+    name: "Confirm: delete a section made for the site",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await stubFileDialogs(app, codeFile("price-card.tsx", LOSES));
+      const panel = await sideTab(page, "Left", "Add");
+      await panel.getByRole("button", { name: "Add from a File…" }).click();
+      const add = page.getByRole("button", { name: "Keep the Code and Add" });
+      await add.click({ timeout: CHECK_MS });
+      await panel.getByRole("button", { name: "Price card", exact: true }).click();
+      await panel.getByRole("button", { name: "Actions for “Price card”" }).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      return shown(page.getByRole("alertdialog", { name: /^Delete “Price card”/ }));
     },
   },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never

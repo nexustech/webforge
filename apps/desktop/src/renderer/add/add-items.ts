@@ -33,7 +33,8 @@ import { recordUsage } from "../usage.js";
  * The Add panel's catalogue (F-ED-1) and where a click adds to the page: sections between
  * sections, elements inside sections. The Header, Footer and child-only components such as an
  * FAQ's questions are never offered (ADR 0005). The site's shared sections are offered too, each
- * placed as a linked copy (F-ED-23).
+ * placed as a linked copy (F-ED-23), and the site's own components, under *Made for your site*
+ * (C7, #2165).
  */
 
 /** The Add panel's tabs. */
@@ -72,14 +73,13 @@ function placed(
 export function addItems(library: ComponentLibrary, tab: AddTab): AddItem[] {
   const sections = tab === "sections";
   const place = sections ? "section" : "element";
-  // A site's own components aren't offered yet: C7 (#2165) decides how the panel lists them, and
-  // until C4 one shows only a notice where it's placed.
   const components = Object.entries(library.components).filter(
     ([, def]) => (def.place ?? "element") === place && def.stored === undefined,
   );
+  const own = ownItems(library, place);
   // Sections by name; each component's presets right after it, wherever it sorts.
   if (sections) components.sort(([, a], [, b]) => a.label.localeCompare(b.label));
-  return components.flatMap(([type, def]) => {
+  const webforges = components.flatMap(([type, def]): AddItem[] => {
     const category = sections ? t("add.allSections") : (def.category ?? "");
     const keywords = sections && def.category !== undefined ? { keywords: def.category } : {};
     const level = def.advancedOnly === true ? { advancedOnly: true as const } : {};
@@ -103,6 +103,31 @@ export function addItems(library: ComponentLibrary, tab: AddTab): AddItem[] {
       })),
     ];
   });
+  return [...own, ...webforges];
+}
+
+/**
+ * The site's own components for `place`, by name, in a group of their own in both tabs (C7, #2165).
+ * The category one's file gives is never a group, only words a search finds it by: whoever made it
+ * can't put it among Webforge's.
+ */
+function ownItems(library: ComponentLibrary, place: "section" | "element"): AddItem[] {
+  return Object.entries(library.components)
+    .flatMap(([type, { stored, label, category, place: at }]): AddItem[] =>
+      stored === undefined || at !== place
+        ? []
+        : [
+            {
+              type,
+              label,
+              icon: componentIcon(library.components, type),
+              category: t("add.madeForSite"),
+              ownComponent: stored.id,
+              ...(category === undefined ? {} : { keywords: category }),
+            },
+          ],
+    )
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /**
@@ -577,8 +602,9 @@ export function addComponent(session: AddSession, key: string, point?: InsertPoi
     },
     { selectionAfter: { pageId, viewport, nodeId: id }, apply: true },
   );
-  // Counted in the usage summary by its type (5.40): "Hero", never what's in it.
-  recordUsage({ kind: "added", type });
+  // Counted in the usage summary by its type (5.40): "Hero", never what's in it, nor which of the
+  // site's own it is.
+  recordUsage({ kind: "added", type: definition.stored === undefined ? type : "custom" });
   return true;
 }
 

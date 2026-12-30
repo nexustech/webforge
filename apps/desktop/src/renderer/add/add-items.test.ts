@@ -78,14 +78,30 @@ describe("addItems (F-ED-1, ADR 0005)", () => {
     }
   });
 
-  it("offers none of a site's own components until C7 decides how they're listed (C1)", () => {
-    const list = withStoredComponents(siteLibrary, [
-      testComponent("section000000000", { place: "section" }),
+  it("offers a site's own components first, by name, in a group of their own (C7, #2165)", () => {
+    const own = [
+      testComponent("section000000000", { place: "section", label: "Prices", category: "Heroes" }),
+      testComponent("another000000000", { place: "section", label: "Awards" }),
       testComponent("element000000000"),
-    ]);
+    ];
+    const list = withStoredComponents(siteLibrary, own);
+    const item = { icon: "puzzle", category: "Made for your site" };
 
-    expect(addItems(list, "sections")).toEqual(addItems(siteLibrary, "sections"));
-    expect(addItems(list, "elements")).toEqual(addItems(siteLibrary, "elements"));
+    expect(addItems(list, "sections")).toEqual([
+      { ...item, type: own[1]?.type, label: "Awards", ownComponent: own[1]?.id },
+      {
+        ...item,
+        type: own[0]?.type,
+        label: "Prices",
+        ownComponent: own[0]?.id,
+        keywords: "Heroes",
+      },
+      ...addItems(siteLibrary, "sections"),
+    ]);
+    expect(addItems(list, "elements")).toEqual([
+      { ...item, type: own[2]?.type, label: "Own", ownComponent: own[2]?.id },
+      ...addItems(siteLibrary, "elements"),
+    ]);
   });
 
   it("offers Custom Code in Advanced mode only (2.11, F-ED-11)", () => {
@@ -734,5 +750,14 @@ describe("adds in the usage summary (5.40)", () => {
     expect(addComponent(session, "Hero")).toBe(true);
 
     expect(counted.mock.calls.map(([usage]) => usage)).toEqual([{ kind: "added", type: "Hero" }]);
+  });
+
+  it("counts one of the site's own as that, never which it is (#2165)", () => {
+    const counted = vi.fn(async (_usage: EditorUsage) => null);
+    setUsageLog(counted);
+    const card = testComponent("card000000000000", { place: "section" });
+    const session = sessionWith({ ...starterSite(), components: { [card.id]: card } });
+    expect(addComponent(session, card.type)).toBe(true);
+    expect(counted.mock.calls).toEqual([[{ kind: "added", type: "custom" }]]);
   });
 });

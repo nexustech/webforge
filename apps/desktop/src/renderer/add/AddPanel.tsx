@@ -21,9 +21,9 @@ import {
   useRowMenus,
 } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
-import type { SharedSectionId } from "@webforge/model";
+import type { ComponentId, SharedSectionId } from "@webforge/model";
 import { LucideIcon } from "@webforge/site-components";
-import { ChevronRightIcon, Link2Icon, SearchIcon } from "lucide-react";
+import { ChevronRightIcon, FileInputIcon, Link2Icon, SearchIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { AddItem } from "../editor/add-item.js";
 import { type AddTab, addRefusal, groupItems } from "./add-items.js";
@@ -34,6 +34,14 @@ export type SharedSectionActions = {
   readonly rename: (id: SharedSectionId) => void;
   /** Deletes shared section `id`, asking first when pages have copies of it (D7). */
   readonly remove: (id: SharedSectionId) => void;
+};
+
+/** What the panel offers for the site's own components (C7, #2165). */
+export type OwnComponentActions = {
+  /** *Add from a File…*: asks for a file to add one from. */
+  readonly addFromFile: () => void;
+  /** Deletes the component `id` and its uses, asking first when pages have any (D7). */
+  readonly remove: (id: ComponentId) => void;
 };
 
 /** The person's favourites (1.34): which items are, and switching one on or off. */
@@ -72,6 +80,12 @@ export type AddPanelProps = {
   readonly dragSource?: ((element: HTMLElement, type: string) => () => void) | undefined;
   /** Rename and Delete for the shared sections listed (1.29); no menu when left out. */
   readonly sharedActions?: SharedSectionActions | undefined;
+  /** *Add from a File…*, and Delete for the site's own components listed (#2165); none left out. */
+  readonly ownActions?: OwnComponentActions | undefined;
+  /** The site's own components whose code isn't trusted on this computer: their rows say so. */
+  readonly notKept?: ReadonlySet<ComponentId> | undefined;
+  /** The item to bring into view, whatever search or closed group hides it: a new object each time. */
+  readonly reveal?: { readonly type: string } | null;
   /** Add to Favourites and Remove from Favourites on each item (1.34); no menu when left out. */
   readonly favourites?: AddFavourites | undefined;
   /** A larger preview of an item, shown on hover or focus (UX-10); none when it gives none. */
@@ -91,8 +105,11 @@ function AddButton({
   favourites,
   favouriteMenu,
   preview,
+  note,
 }: {
   readonly item: AddItem;
+  /** What's said under its name: that its code hasn't been kept (#2165). */
+  readonly note: string | undefined;
   /**
    * Why it can't be added, while it can't (#1677, #2187): it's then unavailable, keeping the
    * focus, and its tooltip says why.
@@ -122,7 +139,9 @@ function AddButton({
     }
     return dragSource(element, item.type);
   }, [dragSource, item.type, item.sharedSectionId, item.preset, why]);
-  const card = preview?.(item);
+  const own = item.ownComponent !== undefined;
+  // One of the site's own has none: drawing it for a card would run its code as the pointer passes.
+  const card = own ? undefined : preview?.(item);
   const hasCard = card !== undefined && card !== null;
   // The preview card opens on hover from the pointer's own events: the canvas's drag handle
   // covers the button, and React doesn't report entering a button through it (the handle is
@@ -162,7 +181,12 @@ function AddButton({
       variant="ghost"
       // The row's width: its hover, its click and the canvas's drag handle reach across the row.
       // Relative: the drag handle covers the button.
-      className={cn("relative h-7 w-full justify-start px-1.5 font-normal", withMenu && "pr-8")}
+      className={cn(
+        "relative h-7 w-full justify-start px-1.5 font-normal",
+        withMenu && "pr-8",
+        // Its name is whatever its file gives, up to 100 characters: it wraps.
+        own && "h-auto min-h-7 py-1 text-left whitespace-normal",
+      )}
       unavailable={why ?? false}
       onClick={() => onAdd(item.type)}
       onContextMenu={canFavour ? favouriteMenu.onContextMenu : undefined}
@@ -172,7 +196,16 @@ function AddButton({
         // Shared, as Layers marks its copies (#1753); the group's heading says it in words.
         <Link2Icon aria-hidden className="text-muted-foreground" />
       )}
-      {item.label}
+      {own ? (
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          {item.label}
+          {note === undefined ? null : (
+            <span className="block text-xs text-muted-foreground">{note}</span>
+          )}
+        </span>
+      ) : (
+        item.label
+      )}
     </Button>
   );
   if (hasCard) {
@@ -188,7 +221,8 @@ function AddButton({
       </HoverCard>
     );
   }
-  if (favourites === undefined || !canFavour) return trigger;
+  // One of the site's own has its right-click menu from its "…" button's.
+  if (favourites === undefined || !canFavour || own) return trigger;
   const favourite = favourites.has(item.type);
   return (
     <>
@@ -244,13 +278,51 @@ function SharedSectionMenu({
   );
 }
 
+/** The "…" menu of one of the site's own components, and its right-click's (C7, #2165). */
+function OwnComponentMenu({
+  item,
+  menu,
+  favourites,
+  onDelete,
+  menuDialog,
+}: {
+  readonly item: AddItem;
+  readonly menu: RowMenu;
+  readonly favourites: AddPanelProps["favourites"];
+  readonly onDelete: () => void;
+  readonly menuDialog: MenuDialogHandlers;
+}) {
+  return (
+    <RowActions
+      label={t("add.sharedActions", { name: item.label })}
+      menu={menu}
+      menuDialog={menuDialog}
+      className="absolute top-0.5 right-0.5"
+      items={() => (
+        <>
+          {favourites === undefined ? null : (
+            <>
+              <DropdownMenuItem onSelect={() => favourites.toggle(item.type)}>
+                {t(favourites.has(item.type) ? "add.favourite.remove" : "add.favourite.add")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
+          <DropdownMenuItem onSelect={onDelete}>{t("add.sharedDelete")}</DropdownMenuItem>
+        </>
+      )}
+    />
+  );
+}
+
 /**
  * The Add panel (F-ED-1, UI1): Sections | Elements, a search box, and each tab's components in
  * categories. A click (or Enter) adds one where it fits: a section after the selected one, or where
  * the canvas's + was clicked; an element into the selected section. Or drag one onto the canvas,
  * where its drop indicators show where it may go. The site's shared sections come first under
  * Sections, each placed as a linked copy (F-ED-23), with a "…" menu to rename or delete it.
- * Header, Footer and child-only components are never offered (ADR 0005). Hidden in Content mode.
+ * The site's own components are in a group of their own in both tabs, and each tab ends with *Add
+ * from a File…* (C7, #2165). Header, Footer and child-only components are never offered (ADR 0005). Hidden in Content mode.
  */
 export function AddPanel({
   sections,
@@ -265,6 +337,9 @@ export function AddPanel({
   onCancelPoint,
   dragSource,
   sharedActions,
+  ownActions,
+  notKept,
+  reveal = null,
   favourites,
   preview,
 }: AddPanelProps) {
@@ -279,6 +354,20 @@ export function AddPanel({
     (next: { readonly kind: keyof SharedSectionActions; readonly id: SharedSectionId }) =>
       sharedActions?.[next.kind](next.id),
   );
+
+  const ownMenuDialog = useMenuDialog((id: ComponentId) => ownActions?.remove(id));
+  // The row asked for, brought into view once nothing hides it: its own group's, not Favourites'.
+  const revealed = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (reveal === null) return undefined;
+    setQuery("");
+    setClosed(new Set());
+    // Drawn by then, on its tab, with its group open.
+    const frame = requestAnimationFrame(() =>
+      revealed.current?.scrollIntoView({ block: "nearest" }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [reveal]);
 
   const list = (items: readonly AddItem[], kind: "section" | "element", hint: string) => {
     const groups = groupItems(items, query);
@@ -327,19 +416,39 @@ export function AddPanel({
               <ul aria-label={name} className="m-0 grid list-none gap-px p-0 pb-1">
                 {group.items.map((item) => {
                   const shared = sharedActions === undefined ? undefined : item.sharedSectionId;
+                  const own = ownActions === undefined ? undefined : item.ownComponent;
+                  // By its group too: Favourites lists an item its category lists as well.
+                  const menu = itemMenus.of(`${key}:${item.type}`);
                   return (
-                    <li key={item.type} className="group relative">
+                    <li
+                      key={item.type}
+                      ref={item.type === reveal?.type && !item.repeat ? revealed : undefined}
+                      className="group relative"
+                    >
                       <AddButton
                         item={item}
                         why={canAdd(item.type) ? undefined : notHere}
                         onAdd={onAdd}
                         dragSource={dragSource}
-                        withMenu={shared !== undefined}
+                        withMenu={shared !== undefined || own !== undefined}
                         favourites={favourites}
-                        // By its group too: Favourites lists an item its category lists as well.
-                        favouriteMenu={itemMenus.of(`${key}:${item.type}`)}
+                        favouriteMenu={menu}
                         preview={preview}
+                        note={
+                          item.ownComponent !== undefined && notKept?.has(item.ownComponent)
+                            ? t("add.codeNotKept")
+                            : undefined
+                        }
                       />
+                      {own !== undefined && (
+                        <OwnComponentMenu
+                          item={item}
+                          menu={menu}
+                          favourites={favourites}
+                          onDelete={() => ownMenuDialog.choose(own)}
+                          menuDialog={ownMenuDialog}
+                        />
+                      )}
                       {shared !== undefined && (
                         <SharedSectionMenu
                           item={item}
@@ -355,6 +464,21 @@ export function AddPanel({
             </details>
           );
         })}
+        {ownActions === undefined ? null : (
+          <div className="px-2 pb-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-7 w-full justify-start px-1.5 font-normal"
+              tooltip={t("componentImport.tooltip")}
+              onClick={ownActions.addFromFile}
+            >
+              <FileInputIcon aria-hidden className="size-4 text-muted-foreground" />
+              {t("componentImport.command")}
+            </Button>
+          </div>
+        )}
       </ScrollArea>
     );
   };

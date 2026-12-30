@@ -1,4 +1,10 @@
-import { type SiteCodePiece, type SiteDoc, siteCodePieces } from "@webforge/model";
+import {
+  type ComponentId,
+  isKeyOf,
+  type SiteCodePiece,
+  type SiteDoc,
+  siteCodePieces,
+} from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { TrustApi } from "../../shared/ipc/trust.js";
@@ -39,6 +45,12 @@ export type CodeQuestion = {
   readonly answer: (answer: CodeAnswer) => void;
 } | null;
 
+/** Whether to keep the code of one of the site's own components, while it's asked (C7, #2165). */
+export type ComponentQuestion = {
+  readonly name: string;
+  readonly answer: (keep: boolean) => void;
+} | null;
+
 /** What the window's code trust step works with. */
 type CodeTrustOptions = {
   readonly api: TrustApi;
@@ -47,8 +59,8 @@ type CodeTrustOptions = {
   readonly sessionId: () => string;
   /** Shows the first piece the owner wants to look at (Review): Settings, or the element. */
   readonly review: (piece: SiteCodePiece) => void;
-  /** Says that trusting the code failed. */
-  readonly notify: (message: "trust-failed") => void;
+  /** Says that trusting the code failed, or that it changed while the person was asked. */
+  readonly notify: (message: "trust-failed" | "code-changed") => void;
 };
 
 /** The window's code trust step. */
@@ -59,6 +71,21 @@ export type CodeTrust = {
    * *Review* shows it and stops.
    */
   confirm(site: SiteDoc): Promise<CodeDecision>;
+  /**
+   * Trusts `source`, the code of a component the person has just chosen to keep as they add it from
+   * a file (C7, #2165): exactly the text that was checked. Returns whether main remembered it.
+   */
+  trustSource(source: string): Promise<boolean>;
+  /**
+   * Asks whether to keep the code of the site's own component `id`, and trusts it on *Keep the
+   * code* (C7, #2165): only the text it had as it was asked, if the site still has that. Returns
+   * whether it's trusted now.
+   */
+  confirmComponent(id: ComponentId): Promise<boolean>;
+  /** {@link confirmComponent}'s question, for its dialog. */
+  readonly componentQuestion: StoreApi<{ readonly question: ComponentQuestion }>;
+  /** The site's own components whose code isn't trusted here, as far as main has said. */
+  readonly untrustedComponents: StoreApi<ReadonlySet<ComponentId>>;
   /** The prompt's question, for its dialog. */
   readonly question: StoreApi<{ readonly question: CodeQuestion }>;
   /** Whether the site's allowed addresses are confirmed, for Site Check (false while unknown). */
@@ -92,6 +119,10 @@ export function createCodeTrust({
 }: CodeTrustOptions): CodeTrust {
   const question = createStore<{ readonly question: CodeQuestion }>(() => ({ question: null }));
   const allowListConfirmed = createStore<boolean>(() => false);
+  const componentQuestion = createStore<{ readonly question: ComponentQuestion }>(() => ({
+    question: null,
+  }));
+  const untrustedComponents = createStore<ReadonlySet<ComponentId>>(() => new Set());
   const trustedListeners = emitter();
 
   /** Which of `texts` main doesn't trust, by position; all of them when it can't say. */
@@ -137,6 +168,27 @@ export function createCodeTrust({
     const confirmed = piece === undefined || (await untrustedOf([piece])).length === 0;
     // The store holds the flag alone, so it's replaced.
     set.replace(confirmed);
+  };
+
+  /** Asks which of the site's own components aren't trusted: the latest check wins, as above. */
+  const componentChecks = createGenerations(untrustedComponents);
+  const checkComponents = async () => {
+    componentChecks.end();
+    const set = componentChecks.setter();
+    const components = Object.values(session.history.document.getState().components);
+    const untrusted = await untrustedAt(components.map(({ source }) => source));
+    set.replace(new Set(components.filter((_, at) => untrusted.has(at)).map(({ id }) => id)));
+  };
+
+  const askOfComponent = (name: string) => {
+    componentQuestion.getState().question?.answer(false);
+    return new Promise<boolean>((resolve) => {
+      const answer = (keep: boolean) => {
+        componentQuestion.setState({ question: null });
+        resolve(keep);
+      };
+      componentQuestion.setState({ question: { name, answer } });
+    });
   };
 
   const ask = (pieces: readonly SiteCodePiece[]) => {
@@ -203,8 +255,30 @@ export function createCodeTrust({
     timer = setTimeout(() => void checkAllowList(), ALLOW_LIST_DELAY_MS);
   };
 
+  /** The site's own component `id`, as the site has it now. */
+  const componentNow = (id: ComponentId) => {
+    const { components } = session.history.document.getState();
+    return isKeyOf(components, id) ? components[id] : undefined;
+  };
+
   return {
     question,
+    componentQuestion,
+    untrustedComponents,
+    trustSource: (source) => trust([source]),
+    async confirmComponent(id) {
+      const asked = componentNow(id);
+      if (asked === undefined || !(await askOfComponent(asked.descriptor.label))) return false;
+      // An AI app or an Undo can change it while the question is open: what's kept is what was
+      // asked about, never what came since.
+      if (componentNow(id)?.source !== asked.source) {
+        notify("code-changed");
+        return false;
+      }
+      if (await trust([asked.source])) return true;
+      notify("trust-failed");
+      return false;
+    },
     allowListConfirmed,
     onTrusted(listener) {
       return trustedListeners.add(listener);
@@ -243,6 +317,14 @@ export function createCodeTrust({
       const stopFollowing = session.history.document.subscribe(followAllowList);
       lastAllowList = allowListOf(session.history.document.getState())?.text;
       void checkAllowList();
+      let { components } = session.history.document.getState();
+      const stopComponents = session.history.document.subscribe((site) => {
+        if (site.components === components) return;
+        components = site.components;
+        void checkComponents();
+      });
+      const stopTrusted = trustedListeners.add(() => void checkComponents());
+      void checkComponents();
       return () => {
         // What was written just before the site closes, or the window, is still the owner's.
         if (writing !== undefined) void trustWritten();
@@ -250,6 +332,10 @@ export function createCodeTrust({
         allowListChecks.end();
         stopWatching();
         stopFollowing();
+        componentChecks.end();
+        stopComponents();
+        stopTrusted();
+        componentQuestion.getState().question?.answer(false);
         question.getState().question?.answer("cancel");
       };
     },

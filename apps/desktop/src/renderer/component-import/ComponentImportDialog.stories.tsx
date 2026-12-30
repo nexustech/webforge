@@ -1,0 +1,119 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { componentProblem } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
+import { useState } from "react";
+import { createStore } from "zustand/vanilla";
+import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
+import { ComponentImportDialog } from "./ComponentImportDialog.js";
+import type { ImportState } from "./component-import.js";
+
+/** The dialog at `state`, whose buttons do nothing. */
+function Shown({ state, untrusted = false }: { state: ImportState; untrusted?: boolean }) {
+  const [controller] = useState(() => ({
+    state: createStore<ImportState>(() => state),
+    pick: async () => undefined,
+    checkAgain: async () => undefined,
+    keepAndAdd: async () => undefined,
+    close: () => undefined,
+  }));
+  return (
+    <ComponentImportDialog
+      controller={controller}
+      useUntrusted={() => untrusted}
+      keepCode={() => undefined}
+      copyText={async () => undefined}
+      copyFailed={() => undefined}
+    />
+  );
+}
+
+const meta = {
+  title: "Dialogs/Add from a File",
+  component: Shown,
+  // In the app's smallest window, 960 × 600.
+  tags: ["short-window"],
+} satisfies Meta<typeof Shown>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const card = testComponent("card000000000000", { label: "Price card", place: "section" });
+const { source, descriptor, contract } = card;
+const passed = {
+  step: "passed",
+  draft: { source, descriptor, contract },
+  name: "Price card",
+  warnings: [],
+  busy: false,
+} as const;
+
+/** The file being checked. */
+export const Checking: Story = { args: { state: { step: "checking", file: "price-card.tsx" } } };
+
+/** One with nothing wrong: what keeping its code means. */
+export const Passed: Story = { args: { state: passed } };
+
+/**
+ * One that loses a lot on the way to the website, under the longest name: its form is said first,
+ * above the rest, which scroll.
+ */
+export const LeftOut: Story = {
+  args: {
+    state: {
+      ...passed,
+      name: LONGEST_COMPONENT_NAME,
+      warnings: [
+        componentProblem("form", { line: 48 }),
+        componentProblem("handler", { line: 12, name: "onClick" }),
+        componentProblem("taken-out", { name: "<progress>" }),
+        componentProblem("class-page", { name: "modal" }),
+        componentProblem("no-such-field", { name: "subtitle" }),
+        componentProblem("dead-button"),
+      ],
+    },
+  },
+};
+
+/** Its code couldn't be trusted, so it isn't added. */
+export const NotTrusted: Story = { args: { state: { ...passed, failed: "trust" } } };
+
+/** One with mistakes, a list to send to whoever made it. */
+export const Refused: Story = {
+  args: {
+    state: {
+      step: "refused",
+      file: "price-card.tsx",
+      problems: [
+        componentProblem("import", { line: 2, name: "axios" }),
+        componentProblem("network", { line: 14, name: "fetch" }),
+        componentProblem("threw", { line: 22, details: "Cannot read properties of undefined" }),
+        componentProblem("loose-list-item"),
+        componentProblem("network", { line: 31, name: "WebSocket" }),
+        componentProblem("import", { line: 3, name: "lodash" }),
+      ],
+    },
+  },
+};
+
+/** A file that isn't one. */
+export const NotAFile: Story = {
+  args: { state: { step: "unread", file: "shop-front.png", reason: "kind" } },
+};
+
+/** Webforge couldn't check it, which is no fault of the file's. */
+export const NotChecked: Story = {
+  args: { state: { step: "unchecked", picked: { name: "price-card.tsx", source: "" } } },
+};
+
+/** The site has another by its name. */
+export const SameName: Story = {
+  args: { state: { step: "sameName", id: card.id, name: "Price card", place: "section" } },
+};
+
+/** The site has it already, from another computer: its code can be kept here. */
+export const AlreadyThere: Story = {
+  args: {
+    state: { step: "already", id: card.id, name: "Price card", place: "section" },
+    untrusted: true,
+  },
+};

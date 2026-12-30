@@ -115,12 +115,12 @@ describe("the contract's types and the module's code (#2803)", () => {
   });
 
   it("change only with the contract's number", () => {
-    /** Each number's contract, by a hash of its types. Version 1 is open until C7 (#2165) merges. */
+    /** Each number's contract, by a hash of its types. One that's here is closed, so never changes. */
     const CONTRACTS: Readonly<Record<number, string>> = { 1: "2f952cfa940be049" };
 
     expect(
       createHash("sha256").update(code).digest("hex").slice(0, 16),
-      "The components' contract changed. While version 1 is open (until C7, #2165, merges), put the new hash here; after that, any change needs a new COMPONENT_CONTRACT, with a hash of its own (ADR 0028).",
+      "The components' contract changed, and components are written for the number it has. Give it a new COMPONENT_CONTRACT, with a hash of its own here, and leave the hashes of the numbers before it as they are (ADR 0028).",
     ).toBe(CONTRACTS[COMPONENT_CONTRACT]);
   });
 

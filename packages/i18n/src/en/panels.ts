@@ -132,6 +132,14 @@ export const panels = {
   "add.allSections": "All sections",
   // The site's shared sections, listed first under Sections (1.29, F-ED-23).
   "add.sharedSections": "Shared sections",
+  // The site's own sections and elements, in both tabs (C7, #2165): one whose code this computer
+  // doesn't run yet says so under its name.
+  "add.madeForSite": "Made for your site",
+  "add.codeNotKept": "Code not kept yet",
+  "add.ownDelete.title.one": "Delete “{name}” and Its {count} Use?",
+  "add.ownDelete.title.other": "Delete “{name}” and Its {count} Uses?",
+  "add.ownDelete.description":
+    "It goes from everywhere it's used on your site, and from the Add panel.",
   // The person's favourites and recently added items, first in each tab (1.34, F-ED-26).
   // What fits inside the selection (SP-12): a List's items, a Columns' columns.
   "add.suggested": "Suggested",

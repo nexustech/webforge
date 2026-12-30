@@ -50,6 +50,8 @@ export type EditPanelHostProps = {
   readonly styleAction?: { readonly label: string; readonly onSelect: () => void } | undefined;
   /** Beside the selected element's name: the Edit panel's **?** (5.4b). */
   readonly headingAside?: ReactNode;
+  /** Under it: *Keep the Code…*, for one of the site's own whose code isn't trusted (#2165). */
+  readonly notice?: ReactNode;
   /** The Advanced tab's read-only *CSS* of the item (3.14); none without it. */
   readonly itemCss?: ItemCssServices | undefined;
   /** Each group's heading kept in view while its fields are: a panel in a dialog (H3). */
@@ -80,6 +82,7 @@ export function EditPanelHost({
   dialogGroups,
   styleAction,
   headingAside,
+  notice,
   itemCss,
   stickyHeadings = false,
   itemToShow = NO_ITEM,
@@ -167,6 +170,7 @@ export function EditPanelHost({
       heading={component.label}
       kind={node.type}
       headingAside={headingAside}
+      notice={notice}
       headingHidden={appearanceOnly}
       fields={fields}
       device={t(`device.${breakpoint}`)}

@@ -423,3 +423,67 @@ describe("the code trust step and the site's CSS (#975)", () => {
     expect(codeTrust.question.getState().question).toBeNull();
   });
 });
+
+describe("the code of the site's own components (C7, #2165)", () => {
+  const card = testComponent("card000000000000", { label: "Price card" });
+  const other = { ...testComponent("other00000000000"), source: "other()" };
+  const withOwn = (): SiteDoc => ({
+    ...starterSite(),
+    components: { [card.id]: card, [other.id]: other },
+  });
+  const untrusted = ({ codeTrust }: ReturnType<typeof setUp>) => [
+    ...codeTrust.untrustedComponents.getState(),
+  ];
+
+  it("follows which aren't trusted, as the site changes and code is kept", async () => {
+    const window = setUp(withOwn(), [other.source]);
+    await vi.waitFor(() => expect(untrusted(window)).toEqual([card.id]));
+    expect(await window.codeTrust.trustSource(card.source)).toBe(true);
+    await vi.waitFor(() => expect(untrusted(window)).toEqual([]));
+    window.session.edit("props", "Changed", (draft) => {
+      const own = draft.components[card.id];
+      if (own !== undefined) own.source = "changed()";
+    });
+    await vi.waitFor(() => expect(untrusted(window)).toEqual([card.id]));
+  });
+
+  it("asks about one alone, and trusts its code only on Keep the Code", async () => {
+    const { codeTrust, api } = setUp(withOwn());
+    const question = () => codeTrust.componentQuestion.getState().question;
+    const refused = codeTrust.confirmComponent(card.id);
+    expect(question()?.name).toBe("Price card");
+    question()?.answer(false);
+    expect(await refused).toBe(false);
+    expect(api.trust).not.toHaveBeenCalled();
+    const kept = codeTrust.confirmComponent(card.id);
+    question()?.answer(true);
+    expect(await kept).toBe(true);
+    expect(api.trust).toHaveBeenCalledExactlyOnceWith(SESSION, [card.source]);
+    expect(question()).toBeNull();
+  });
+
+  it("trusts nothing of one that changed, or went, while the question was open", async () => {
+    const { codeTrust, api, session, notify } = setUp(withOwn());
+    for (const change of ["changed", "gone"] as const) {
+      const asking = codeTrust.confirmComponent(card.id);
+      session.edit("props", "Changed", (draft) => {
+        const own = draft.components[card.id];
+        if (change === "gone") delete draft.components[card.id];
+        else if (own !== undefined) own.source = "changed()";
+      });
+      codeTrust.componentQuestion.getState().question?.answer(true);
+      expect(await asking).toBe(false);
+      expect(notify).toHaveBeenLastCalledWith("code-changed");
+    }
+    expect(api.trust).not.toHaveBeenCalled();
+  });
+
+  it("says when its code couldn't be trusted", async () => {
+    const { codeTrust, api, notify } = setUp(withOwn());
+    api.trust.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+    const asking = codeTrust.confirmComponent(card.id);
+    codeTrust.componentQuestion.getState().question?.answer(true);
+    expect(await asking).toBe(false);
+    expect(notify).toHaveBeenCalledExactlyOnceWith("trust-failed");
+  });
+});

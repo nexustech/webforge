@@ -36,7 +36,7 @@ const NAMES: readonly (readonly [DiagnosticCount, readonly string[]])[] = [
   ["tour.closedAt", Array.from({ length: TOUR_STEPS_MAX }, (_, step) => String(step))],
   // With no command registered: each falls back to its family's or its area's words.
   ["used.commands", USAGE_COMMANDS],
-  ["used.added", [...Object.keys(CATALOGUE), "shared"]],
+  ["used.added", [...Object.keys(CATALOGUE), "shared", "custom"]],
   ["failures.export", EXPORT_FAILURES],
   ["failures.publish", PUBLISH_FAILURE_REASONS],
   ["failures.save", COMMIT_FAILURES],

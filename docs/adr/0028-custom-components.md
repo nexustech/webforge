@@ -58,7 +58,7 @@ A trial (plan items 5.50 and 5.51) built the riskiest part on a branch that was 
   - **any other untrusted component isn't drawn until its owner confirms it,** (but the check runs one once, shown to nobody: the amendment of 29 Dec 2026 on the check) and shows a placeholder, as research note 33 §8.2 decides: an imported component, one in someone else's site file, and an AI's unkept one once the site has been closed and opened again.
 - **What the file's `kept` flag is for:** it records that a component is an AI's draft that wasn't kept, so a draft left on its review card isn't taken for a finished component. A file from someone else can set it, so it is never trust, never chooses a view, and never shows who wrote a component:
   - **_Keep_ and _Discard_ are offered only for a draft this session's AI wrote.**
-  - **A component the file flags as a draft,** once the site is reopened or in a file from anywhere, is shown as a component to confirm, never as one the owner's AI wrote. It is trusted only through `codeTrust.confirm`, ADR 0019's prompt, so a file can't pass its code off as the owner's draft and skip the prompt.
+  - **A component the file flags as a draft,** once the site is reopened or in a file from anywhere, is shown as a component to confirm, never as one the owner's AI wrote. It is trusted only through the window's `TrustedCode` service (ADR 0019's prompt, _Keep the Code…_ for it alone, or an accepted import: the amendment of 30 Dec 2026), so a file can't pass its code off as the owner's draft and skip the prompt.
   - **A draft's `kept: false` and a hostile file's `kept: false` or `kept: true`** are all untrusted code, not drawn until confirmed.
 - **Draws from different components are queued fairly,** so one slow component doesn't hold up the others behind it.
 
@@ -298,7 +298,7 @@ Point 6 stores the version of the contract a component was written for, and this
   - `render` is called as a React component and drawn once to HTML. Hooks work; effects and event handlers never run.
 - **What it doesn't promise:** how often `render` is called, and in what order; what's inside a rich text value, or inside what `defineCustomComponent` returns; the element `RichText` wraps its text in; and Tailwind's and daisyUI's class names, which Webforge's own sections depend on just as much.
 - **Any change to what's offered makes a new number, additions included.** The number is all a file says. Without a new one, an older Webforge would open a component that uses a later helper and fail as it draws it, where it could have said that a newer version made it. Only a removal, or a changed meaning, needs a migration (C15).
-- **Version 1 stays open until C7 merges,** as nobody can put a component in a site before that. C5 and C6 can add to it freely. A release made before C7 doesn't close it.
+- **Version 1 stayed open until C7 merged,** as nobody could put a component in a site before that, so C5, C6 and C8 added to it freely. C7 closed it (#2165): any change now makes version 2.
 - **An edited component takes the current number,** as its source is checked against the current contract then. One that's only opened or drawn keeps its own.
 - **Webforge ships one React.** A component written for an older number is drawn with the current one. When a new major removes something, the new number brings a look at what was removed, and a migration or a clear message. A test fails when React's major changes.
 - **What a component says of itself is checked in main,** by `definedDescriptorSchema` (`packages/site-components`), as the view has just run someone else's code. It's stricter than the site file's own schema, which can't be tightened without a format step:
@@ -488,3 +488,17 @@ Then it draws the component, and reads what it drew:
 - **The canvas styles worker reads it,** as it has the site's styles loaded. A read has 10 seconds, half of what a compile has, as nothing else runs there meanwhile. One that takes longer ends that worker, and the canvas's next compile starts another.
 - **A name that isn't there is a warning:** a field the component doesn't have, on its values or a list's item, an option a helper doesn't take, or one it needs and isn't given (`no-such-field`, `no-such-option`, `option-needed`). Such a name reads as nothing, so the code runs and only looks wrong. The check draws a second time with values that note each name asked for. That draw's HTML and errors aren't used, and the canvas and a build never draw so. What React and JavaScript ask for by themselves is said nothing of.
 - **A class is asked about in the default theme.** The site's own may differ, and its build asks again.
+
+## Amendment, 30 Dec 2026 (6.27, #2165): adding one from a file, as built
+
+- **Main picks and reads the file; the window decides.** `components:choose-file` opens the system's dialog and answers with the file's name and text, or why it can't be one: not a `.tsx` or a `.txt`, too long, empty, or not UTF-8 text. The window never gets a path. That call and `components:check` are apart, as the code view and an AI's tools check text that comes from no file.
+- **Only the pick starts a check,** which limit 2 of the check's amendment asks of its callers. Opening a site, selecting a component, going to its page and opening the Add panel start none.
+- **Trust has three ways in, all in the window's `TrustedCode` service,** which alone calls main's `trust`:
+  - `confirm`, the prompt before a preview, an export or a publish, for all of a site's code (ADR 0019);
+  - `confirmComponent`, _Keep the Code…_ in the Edit panel, for one component that came with a site. It keeps the text that was shown as the question opened, and only while the site still holds that text;
+  - `trustSource`, an accepted import, for exactly the text the check passed.
+- **An accepted import is trusted, then added,** in that order. If main can't record the trust, nothing is added. The other way round, a failure would leave a component in the site that its owner had said yes to and still can't see.
+- **Trust is no undo step.** Undo takes the component out and leaves its text trusted, as it's the same code its owner said yes to. Redo, or the same file added again, brings back one that draws.
+- **A component's `category` never makes a group in the Add panel.** A file could name one of Webforge's own, such as Favourites, and pass for part of the app. What's made for a site is in one group, by name, and `category` holds words the search finds it by.
+- **A name is one component's for its place.** A file whose name the site already has for a section, or for an element, is refused with what to do, so two rows in the Add panel are never alike.
+- **Version 1 of the contract is closed.**

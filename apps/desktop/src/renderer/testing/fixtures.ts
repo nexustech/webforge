@@ -13,6 +13,7 @@ import type { Preferences, PreferencesChange } from "../../shared/ipc-contract.j
 import { starterSite } from "../../shared/starter-site.js";
 import { type AskFirst, announceSkipped, askFirstFor } from "../editor/ask-first.js";
 import type { CanvasPointer } from "../editor/canvas-pointer.js";
+import { type CodeTrust, createCodeTrust } from "../editor/code-trust.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
 import { createOwnDrawings, type OwnDrawings } from "../editor/own-drawings.js";
 import type { AppSettingsDeps } from "../settings/app-settings.js";
@@ -300,3 +301,24 @@ export const ownDrawingsForTest = (session: EditorSession): OwnDrawings =>
     onTrusted: () => () => undefined,
     onSpoiled: () => () => undefined,
   });
+
+/** The code trust step of `session`'s window, of which main trusts nothing yet, and then all it's told to. */
+export function codeTrustForTest(session: EditorSession): CodeTrust {
+  const trusted = new Set<string>();
+  return createCodeTrust({
+    api: {
+      untrusted: async (_session, texts) => ({
+        status: "checked",
+        untrusted: texts.flatMap((text, at) => (trusted.has(text) ? [] : [at])),
+      }),
+      trust: async (_session, texts) => {
+        for (const text of texts) trusted.add(text);
+        return { status: "trusted" };
+      },
+    },
+    session,
+    sessionId: () => "",
+    review: () => undefined,
+    notify: () => undefined,
+  });
+}

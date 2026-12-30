@@ -1,11 +1,12 @@
 import type { EditorLevel } from "@webforge/editor-ui";
 import type { InsertPoint } from "@webforge/engine";
 import { type DisabledReasonText, t } from "@webforge/i18n";
-import type { SharedSectionsDoc, SiteDoc } from "@webforge/model";
+import type { ComponentId, SharedSectionsDoc, SiteDoc } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import type { ComponentLibrary } from "@webforge/site-components";
 import { SquarePlusIcon } from "lucide-react";
 import { type ReactNode, useSyncExternalStore } from "react";
+import type { StoreApi } from "zustand/vanilla";
 import { type AddPreferences, MAX_FAVOURITES, MAX_RECENT } from "../../shared/ipc/prefs.js";
 import type { AddItem } from "../editor/add-item.js";
 import { disposers } from "../editor/disposers.js";
@@ -16,7 +17,12 @@ import type { CommandId } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
-import { AddPanel, type AddPanelProps, type SharedSectionActions } from "./AddPanel.js";
+import {
+  AddPanel,
+  type AddPanelProps,
+  type OwnComponentActions,
+  type SharedSectionActions,
+} from "./AddPanel.js";
 import {
   type AddSession,
   type AddTab,
@@ -44,7 +50,12 @@ const ADD_PANEL_ID = "add";
 type PointAfter = { readonly after: string | null };
 
 /** What the panel shows besides the page: its tab, and the + button's place while it waits. */
-type AddPanelState = { readonly tab: AddTab; readonly point: PointAfter | null };
+type AddPanelState = {
+  readonly tab: AddTab;
+  readonly point: PointAfter | null;
+  /** The item whose row to bring into view, a new one each time one is asked for (#2165). */
+  readonly reveal: { readonly type: string } | null;
+};
 
 /**
  * What the panel shows, which changes with its state, the page and the selection; kept (same
@@ -67,12 +78,17 @@ type AddView = {
   /** The same in a reason's form, for each element's button then (#2187). */
   readonly noElementReason: DisabledReasonText;
   readonly favourites: readonly string[];
+  readonly reveal: AddPanelState["reveal"];
+  /** The site's own components whose code isn't trusted on this computer (#2165). */
+  readonly notKept: ReadonlySet<ComponentId>;
 };
 
 /** The registered Add panel. */
 export type AddPanelRegistration = {
   /** Shows the panel's Sections, ready to add one at `point` (the canvas's +, UI1). */
   openAt(point: InsertPoint): void;
+  /** Shows the panel with the row of `type` in view, on the tab it's on (C7, #2165). */
+  show(type: string, tab: AddTab): void;
   /** Removes the panel. */
   remove(): void;
 };
@@ -85,6 +101,10 @@ export type AddPanelOptions = {
   readonly dragSource?: AddPanelProps["dragSource"];
   /** Rename and Delete for the shared sections listed (1.29). */
   readonly sharedActions: SharedSectionActions;
+  /** Delete for the site's own components listed, and what opens *Add from a File…* (#2165). */
+  readonly ownActions: OwnComponentActions;
+  /** The site's own components whose code isn't trusted here: their rows say so. */
+  readonly notKept: Pick<StoreApi<ReadonlySet<ComponentId>>, "getState" | "subscribe">;
   /** The person's favourites and recently added items (1.34, F-ED-26), saved in preferences. */
   readonly preferences: Pick<PreferencesStore, "getState" | "subscribe" | "change">;
   /** The command palette, which gets an *Add ‹item›* command for each item (UX-11). */
@@ -102,7 +122,17 @@ export type AddPanelOptions = {
 export function registerAddPanel(
   panels: PanelRegistry,
   session: AddSession,
-  { flush, dragSource, sharedActions, preferences, commands, preview, postsNow }: AddPanelOptions,
+  {
+    flush,
+    dragSource,
+    sharedActions,
+    ownActions,
+    notKept,
+    preferences,
+    commands,
+    preview,
+    postsNow,
+  }: AddPanelOptions,
 ): AddPanelRegistration {
   const { history, ui } = session;
   /** The site's components as the panel lists them, made again when the list is another (#2158). */
@@ -124,7 +154,7 @@ export function registerAddPanel(
     }
     return fromList;
   };
-  let state: AddPanelState = { tab: "sections", point: null };
+  let state: AddPanelState = { tab: "sections", point: null, reveal: null };
   const listeners = emitter();
   const setState = (next: Partial<AddPanelState>) => {
     state = { ...state, ...next };
@@ -251,6 +281,8 @@ export function registerAddPanel(
       noElements: noElement.hint,
       noElementReason: noElement.reason,
       favourites: prefs().favourites,
+      reveal: state.reveal,
+      notKept: notKept.getState(),
     };
     if (
       view === undefined ||
@@ -261,7 +293,9 @@ export function registerAddPanel(
       view.after !== next.after ||
       view.addable !== next.addable ||
       view.noElements !== next.noElements ||
-      view.favourites !== next.favourites
+      view.favourites !== next.favourites ||
+      view.reveal !== next.reveal ||
+      view.notKept !== next.notKept
     ) {
       view = next;
     }
@@ -272,7 +306,9 @@ export function registerAddPanel(
     const stopDocument = history.document.subscribe(listener);
     const stopUi = ui.subscribe(listener);
     const stopPreferences = preferences.subscribe(listener);
+    const stopNotKept = notKept.subscribe(listener);
     return () => {
+      stopNotKept();
       stopListening();
       stopDocument();
       stopUi();
@@ -323,6 +359,9 @@ export function registerAddPanel(
         onCancelPoint={() => setState({ point: null })}
         dragSource={dragSource}
         sharedActions={sharedActions}
+        ownActions={ownActions}
+        notKept={shown.notKept}
+        reveal={shown.reveal}
         favourites={{ has: (type) => favourites.has(type), toggle: toggleFavourite }}
         preview={preview}
       />
@@ -349,6 +388,10 @@ export function registerAddPanel(
     openAt(point) {
       const before = content()[point.index - 1];
       setState({ tab: "sections", point: { after: before?.props.id ?? null } });
+      panels.show(ADD_PANEL_ID);
+    },
+    show(type, tab) {
+      setState({ tab, point: null, reveal: { type } });
       panels.show(ADD_PANEL_ID);
     },
     remove() {
@@ -420,7 +463,7 @@ export function registerAddPanel(
         const why = isAddable(item) ? undefined : addRefusal(element, someElement, noElementOnce);
         const entry = registered.get(type);
         const id: CommandId = `add.item.${type}`;
-        // A shared section's name can change; a component's never does.
+        // A shared section's name can change, and one of the site's own components'.
         const label =
           item.sharedSectionId === undefined
             ? t("add.palette.add", { item: item.label })

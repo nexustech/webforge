@@ -2,16 +2,20 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  type ComponentId,
   copiedNodeId,
   type NodeDoc,
   SHARED_COPY_TYPE,
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { LucideIcon, siteLibrary } from "@webforge/site-components";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
+import type { AddItem } from "../editor/add-item.js";
 import { currentPage } from "../editor/editor-session.js";
 import { saveAsSharedSection } from "../editor/shared-sections.js";
 import { sitePostsOf } from "../editor/site-posts.js";
@@ -689,5 +693,99 @@ describe("registerAddPanel", () => {
         why: "Doesn't fit what's selected: select where it can go first.",
       });
     });
+  });
+});
+
+describe("the site's own in the Add panel (C7, #2165)", () => {
+  const card = testComponent("card000000000000", {
+    label: "Price card",
+    place: "section",
+    category: "Heroes",
+  });
+  const badge = testComponent("badge00000000000", { label: "Badge" });
+
+  /** The panel as registered, on the starter site with a card and a badge of its own. */
+  function setUp() {
+    const session = sessionWith({
+      ...starterSite(),
+      components: { [card.id]: card, [badge.id]: badge },
+    });
+    const panels = createPanelRegistry();
+    const notKept = createStore<ReadonlySet<ComponentId>>(() => new Set([card.id]));
+    const ownActions = { addFromFile: vi.fn(), remove: vi.fn() };
+    const preview = vi.fn((_item: AddItem) => null);
+    const preferences = preferencesForTest();
+    const options = { notKept, ownActions, preview, preferences };
+    const addPanel = registerAddPanel(panels, session, addPanelOptionsForTest(options));
+    function Shown() {
+      const Add = usePanels()[0]?.component;
+      return Add === undefined ? null : <Add />;
+    }
+    render(
+      <PanelRegistryProvider registry={panels}>
+        <Shown />
+      </PanelRegistryProvider>,
+    );
+    return { session, addPanel, ...options };
+  }
+  const madeForSite = () => within(screen.getByRole("list", { name: "Made for your site" }));
+
+  it("lists them in a group of their own on their tab, never by their file's category", async () => {
+    const { session, preview } = setUp();
+    const row = madeForSite().getByRole("button", { name: /^Price card/ });
+    expect(madeForSite().queryByText("Badge")).toBeNull();
+    expect(screen.queryByText("Heroes")).toBeNull();
+    // A search finds it by that all the same.
+    await userEvent.type(screen.getByRole("searchbox"), "price heroes");
+    expect(madeForSite().getByRole("button", { name: /^Price card/ })).toBeDefined();
+    await userEvent.clear(screen.getByRole("searchbox"));
+    // No card draws it as the pointer passes.
+    const drawn = preview.mock.calls.flat();
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.filter((item) => item.ownComponent !== undefined)).toEqual([]);
+    await userEvent.click(row);
+    expect(currentPage(session)?.doc.content.map(({ type }) => type)).toContain(card.type);
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
+    expect(madeForSite().getByRole("button", { name: "Badge" })).toBeDefined();
+  });
+
+  it("says whose code isn't kept, until it is", () => {
+    const { notKept } = setUp();
+    expect(screen.getByText("Code not kept yet")).toBeDefined();
+    act(() => notKept.setState(new Set(), true));
+    expect(screen.queryByText("Code not kept yet")).toBeNull();
+  });
+
+  it("deletes and favours one from its menu, its button's and its right-click's", async () => {
+    const { ownActions, preferences } = setUp();
+    await userEvent.click(button("Actions for “Price card”"));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await vi.waitFor(() => expect(ownActions.remove).toHaveBeenCalledExactlyOnceWith(card.id));
+    fireEvent.contextMenu(madeForSite().getByRole("button", { name: /^Price card/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Add to Favourites" }));
+    expect(preferences.getState().preferences.add.favourites).toEqual([card.type]);
+  });
+
+  it("offers Add from a File… at the end of each tab", async () => {
+    const { ownActions } = setUp();
+    await userEvent.click(button("Add from a File…"));
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
+    await userEvent.click(button("Add from a File…"));
+    expect(ownActions.addFromFile).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a new one's row, on its tab, out of a search and a closed group", async () => {
+    const { addPanel } = setUp();
+    await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
+    await userEvent.click(screen.getByText("Made for your site"));
+    await userEvent.click(screen.getByRole("tab", { name: "Sections" }));
+    await userEvent.type(screen.getByRole("searchbox"), "nothing at all");
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    act(() => addPanel.show(badge.type, "elements"));
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalled());
+    const row = scrolled.mock.contexts[0] as Element;
+    expect(row.textContent).toContain("Badge");
+    expect(row.closest("details")?.open).toBe(true);
+    scrolled.mockRestore();
   });
 });

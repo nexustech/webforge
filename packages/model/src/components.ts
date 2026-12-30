@@ -44,7 +44,7 @@ export const COMPILED_COMPONENT_MAX = 10 * COMPONENT_SOURCE_MAX;
  * The version of the components' contract (`@webforge/component`) a component made now is written
  * for. Any change to what the contract offers makes a new one, additions included: the number is
  * all a file says, so it's how an older Webforge knows it can't draw a component (ADR 0028's
- * amendment of 24 Dec 2026). Version 1 stays open until C7 (#2165) merges.
+ * amendment of 24 Dec 2026). Version 1 is closed: C7 (#2165) let people add components.
  */
 export const COMPONENT_CONTRACT = 1;
 

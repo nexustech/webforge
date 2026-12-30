@@ -396,7 +396,10 @@ export declare function defineCustomComponent<
   readonly label: string;
   /** Where it goes: straight on a page, as a `section`, or inside one, as an `element`. */
   readonly place: "section" | "element";
-  /** The Add panel's group it's in. */
+  /**
+   * Words the Add panel's search finds it by, besides its name: "prices menu". It isn't a group
+   * there: what's made for a site is all in one, whatever this says.
+   */
   readonly category?: string;
   /**
    * What the person can change, by name. A name is a letter, then letters and digits, starting in

@@ -76,6 +76,8 @@ const SITE_CHANNELS = [
   "netlify:check-access",
   // One of its own components (6.23), trusted for this opening's site.
   "components:check",
+  // A picker left open as another site opens reads nothing for that one (C7, #2165).
+  "components:choose-file",
   "components:draw",
 ] as const;
 

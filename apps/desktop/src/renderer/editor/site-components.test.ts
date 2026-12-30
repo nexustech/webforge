@@ -19,6 +19,7 @@ import type { EditorSession } from "./editor-session.js";
 import {
   addComponent,
   changeComponent,
+  componentReach,
   keepComponent,
   removeComponent,
 } from "./site-components.js";
@@ -520,7 +521,7 @@ describe("a site's own components in the editor (C1)", () => {
     expect(after.sharedSections).toEqual({});
     expect(JSON.stringify(after.pages)).not.toContain(SHARED_COPY_TYPE);
     expect(session.ui.getState().nodeId).toBeNull();
-    expect(labels(session)).toEqual(["Deleted “Price card”"]);
+    expect(labels(session)).toEqual(["Deleted “Price card” and its 4 uses"]);
 
     session.history.undo();
     expect(site(session)).toEqual(before);
@@ -574,5 +575,21 @@ describe("a site's own components in the editor (C1)", () => {
     expect(session.ui.getState().nodeId).toBe("page-card");
     session.history.undo();
     expect(session.library.components[CARD.type]?.label).toBe("Price card");
+  });
+});
+
+describe("componentReach (C7, #2165)", () => {
+  it("counts uses wherever they're kept, and the pages that show one", () => {
+    const doc = site(placedSession());
+    // The Footer's is on every page.
+    expect(componentReach(doc, CARD)).toEqual({ uses: 4, pages: Object.keys(doc.pages).length });
+    const alone: SiteDoc = {
+      ...starterSite(),
+      components: { [CARD_ID]: CARD },
+      sharedSections: { [HOURS]: { id: HOURS, name: "Hours", section: use("shared-card") } },
+    };
+    // In a shared section no page has a copy of.
+    expect(componentReach(alone, CARD)).toEqual({ uses: 1, pages: 0 });
+    expect(componentReach(starterSite(), CARD)).toEqual({ uses: 0, pages: 0 });
   });
 });
