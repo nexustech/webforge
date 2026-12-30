@@ -60,7 +60,7 @@ function open(): EditorSession {
       info={{ name: "Webforge", version: "1.2.0" }}
       preferences={DEFAULT_PREFERENCES}
       createEngine={createFakeEngine}
-      loaded={{ site } as never}
+      loaded={{ kind: "memory", site }}
     />,
   );
   if (session === undefined) throw new Error("No session");
