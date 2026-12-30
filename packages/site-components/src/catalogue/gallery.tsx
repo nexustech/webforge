@@ -1,10 +1,23 @@
 import { optionsOf, t } from "@webforge/i18n/components";
-import { isRecord } from "@webforge/model";
-import { createContext, type ReactNode, useContext } from "react";
+import { isRecord, PICTURE_STRIP_CLASS } from "@webforge/model";
+import {
+  type ComponentProps,
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  useContext,
+} from "react";
 import { cardPictureSizes } from "../card-rows.js";
+import { carouselFrame } from "../carousel-frame.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
-import { contentWidthClass, defineSection, SectionWidthContext, TITLE_FIELD } from "../frame.js";
+import {
+  contentWidthClass,
+  defineSection,
+  OPTIONAL_TEXT_FIELDS,
+  SectionWidthContext,
+  TITLE_FIELD,
+} from "../frame.js";
 import { Lightbox } from "../lightbox.js";
 import { Picture, pictureField, pictureRatio, placedImage, placedPicture } from "../picture.js";
 import {
@@ -13,13 +26,14 @@ import {
   pictureLinkAttributes,
   pictureLinkClasses,
 } from "../picture-link.js";
+import { plainText } from "../plain-text.js";
 import type { RenderContext } from "../schema.js";
 import { starterItems } from "../section-items.js";
-import { SectionTitle } from "../typography.js";
+import { SectionHeader } from "../typography.js";
 import type { GAPS } from "./basic.js";
 import { CUT_SHAPES, type CutShape, IMAGE_SHAPE } from "./image-shapes.js";
 
-const GALLERY_LAYOUTS = ["grid", "masonry", "featured"] as const;
+const GALLERY_LAYOUTS = ["grid", "masonry", "featured", "row"] as const;
 type GalleryLayout = (typeof GALLERY_LAYOUTS)[number];
 
 /** How many images go across on a wide page (#1531, CP-1). */
@@ -40,8 +54,8 @@ type Counts = readonly [phone: number, tablet: number, wide: number];
 /**
  * How many images go across, on a phone, a tablet and a wide page, for each count on a wide page
  * (#1531): at most two on a phone, so none is narrower than a thumb can tap, and at most three on
- * a tablet (product owner, 27 Nov 2026). Grid and Natural shapes; the first image large has its
- * own, {@link FEATURED_COUNTS}.
+ * a tablet (product owner, 27 Nov 2026). Grid, Natural shapes and Row, which shows a part of the next
+ * besides; the first image large has its own, {@link FEATURED_COUNTS}.
  */
 const COUNTS: Readonly<Record<Across, Counts>> = {
   "2": [2, 2, 2],
@@ -93,13 +107,29 @@ const FEATURED_COUNTS: Readonly<Record<Across, Counts>> = {
   "6": [2, 3, 6],
 };
 
-/** Each space's classes: between grid cells, and below each image in columns. */
-const GAP_CLASSES: Readonly<Record<GalleryGap, { readonly grid: string; readonly below: string }>> =
-  {
-    none: { grid: "gap-0", below: "[&>*]:mb-0" },
-    small: { grid: "gap-4", below: "[&>*]:mb-4" },
-    medium: { grid: "gap-8", below: "[&>*]:mb-8" },
-  };
+/** What tells a row's strip how many images go across ({@link PICTURE_STRIP_CLASS}), as {@link COUNTS}. */
+const ROW_ACROSS: Readonly<Record<Across, string>> = {
+  "2": "[--wf-across:2]",
+  "3": "[--wf-across:2] md:[--wf-across:3]",
+  "4": "[--wf-across:2] md:[--wf-across:3] lg:[--wf-across:4]",
+  "5": "[--wf-across:2] md:[--wf-across:3] lg:[--wf-across:5]",
+  "6": "[--wf-across:2] md:[--wf-across:3] lg:[--wf-across:6]",
+};
+
+/** How much of the next image shows at a row's edge, for its images' `sizes`: the strip's, a quarter. */
+const PEEK = 0.25;
+
+/**
+ * Each space's classes: between grid cells, below each image in columns, and what a row's strip works
+ * its images' widths out from.
+ */
+const GAP_CLASSES: Readonly<
+  Record<GalleryGap, { readonly grid: string; readonly below: string; readonly row: string }>
+> = {
+  none: { grid: "gap-0", below: "[&>*]:mb-0", row: "[--wf-gap:0]" },
+  small: { grid: "gap-4", below: "[&>*]:mb-4", row: "[--wf-gap:4]" },
+  medium: { grid: "gap-8", below: "[&>*]:mb-8", row: "[--wf-gap:8]" },
+};
 
 /** Each cut shape's classes for a Gallery's images (`IMAGE_SHAPE`'s, on the images inside). */
 const SHAPE_CLASSES: Readonly<Record<CutShape, string>> = {
@@ -109,6 +139,20 @@ const SHAPE_CLASSES: Readonly<Record<CutShape, string>> = {
   portrait: "[&_img]:aspect-3/4",
 };
 
+/** What fills each image's shape with it. */
+const CUT_CLASSES = "[&_img]:h-full [&_img]:object-cover";
+
+/** The classes a row's strip has besides the carousel's (#1667): its images' widths, space and shape. */
+const rowClasses = (across: Across, shape: CutShape, gap: GalleryGap): string =>
+  [
+    PICTURE_STRIP_CLASS,
+    ROW_ACROSS[across],
+    GAP_CLASSES[gap].row,
+    GAP_CLASSES[gap].grid,
+    SHAPE_CLASSES[shape],
+    CUT_CLASSES,
+  ].join(" ");
+
 /**
  * The classes of the element that holds the images (the slot's, see `SlotComponent`), by layout,
  * images across, shape and space (#1531): cut to one shape in a grid; their own shapes in columns,
@@ -117,7 +161,7 @@ const SHAPE_CLASSES: Readonly<Record<CutShape, string>> = {
  * before these settings, so one made then draws as it did.
  */
 function galleryClasses(
-  layout: GalleryLayout,
+  layout: Exclude<GalleryLayout, "row">,
   across: Across,
   shape: CutShape,
   gap: GalleryGap,
@@ -130,14 +174,7 @@ function galleryClasses(
       .join(" ");
   }
   const [phone, wider] = (layout === "featured" ? FEATURED_COLUMNS : GRID_COLUMNS)[across];
-  const parts = [
-    "grid",
-    phone,
-    space.grid,
-    wider,
-    SHAPE_CLASSES[shape],
-    "[&_img]:h-full [&_img]:object-cover",
-  ];
+  const parts = ["grid", phone, space.grid, wider, SHAPE_CLASSES[shape], CUT_CLASSES];
   if (layout === "featured") {
     parts.push("[&>*:first-child]:col-span-2 [&>*:first-child]:row-span-2");
   }
@@ -148,12 +185,13 @@ function galleryClasses(
  * What a Gallery tells its images (#1531): how many go across, and the shape its classes cut them to
  * (none in Natural shapes), so each asks for the width it shows (#2811) and a crop's own shape on the
  * canvas doesn't win over it (`Picture`'s `shaped`). With the first image large, which image that is
- * (#2025).
+ * (#2025). In a row (#1667), that it's one, and how many images there are, where that's known.
  */
 type GalleryShows = {
   readonly counts: Counts;
   readonly shape: CutShape | undefined;
   readonly first?: string | undefined;
+  readonly row?: { readonly images: number | undefined } | undefined;
 };
 
 /**
@@ -172,34 +210,39 @@ function imagePropsOf(
 }
 
 /**
- * The id of the Gallery's image the export writes first, so the one `[&>*:first-child]` makes
- * large (#2025): the first not hidden in Layers whose image is chosen and found, since one without
- * writes nothing. On the canvas every image draws. A preview that draws hidden images too (Site
- * Check's) may draw a hidden one first with one column's file: it isn't published.
+ * The ids of the Gallery's images the export writes, in order: those not hidden in Layers whose image
+ * is chosen and found, since one without writes nothing. The first is the one `[&>*:first-child]`
+ * makes large (#2025); how many there are says whether a row shows them all (#1667). Unknown on the
+ * canvas, where every image draws. A preview that draws hidden images too (Site Check's) may draw a
+ * hidden one first with one column's file: it isn't published.
  */
-function firstShown(values: Readonly<Record<string, unknown>>, context: RenderContext) {
+function shownImages(
+  values: Readonly<Record<string, unknown>>,
+  context: RenderContext,
+): readonly unknown[] | undefined {
   const images = imagePropsOf(values);
   if (images === undefined || context.emptyImage !== undefined) return undefined;
-  for (const props of images) {
-    if (props.hidden === true) continue;
-    const picture = placedPicture(placedImage(props.image), context);
-    if (picture !== null && typeof props.id === "string") return props.id;
-  }
-  return undefined;
+  return images
+    .filter(
+      (props) => props.hidden !== true && placedPicture(placedImage(props.image), context) !== null,
+    )
+    .map((props) => props.id);
 }
 
-/** How a Gallery shows its images, by layout, images across and shape (#1531, #2025). */
+/** How a Gallery shows its images, by layout, images across and shape (#1531, #2025, #1667). */
 function galleryShows(
   layout: GalleryLayout,
   across: Across,
   shape: CutShape,
-  first: string | undefined,
+  shown: readonly unknown[] | undefined,
 ): GalleryShows {
   const featured = layout === "featured";
+  const first = shown?.find((id) => typeof id === "string");
   return {
     counts: (featured ? FEATURED_COUNTS : COUNTS)[across],
     shape: layout === "masonry" ? undefined : shape,
-    first: featured ? first : undefined,
+    first: featured && typeof first === "string" ? first : undefined,
+    row: layout === "row" ? { images: shown?.length } : undefined,
   };
 }
 
@@ -230,7 +273,9 @@ function opensAnyLarger(values: Readonly<Record<string, unknown>>): boolean {
 
 /**
  * A gallery of images (2.7a, G10): a title and its images, in a grid cut to one shape, in columns
- * of their own shapes, or with the first one large, two to six across (#1531). Every image without
+ * of their own shapes, with the first one large, or in a row that scrolls sideways (#1667), two to
+ * six across (#1531). A row is the Carousel's strip, moving one image at a time, with a quarter of the
+ * next in view; on the canvas, which runs no script, it scrolls by itself. Every image without
  * a link of its own opens larger: `webforge.js`'s "lightbox" behaviour shows it in the page, to go
  * through with the buttons, the arrow keys or a swipe; without JavaScript, its link opens its
  * largest file.
@@ -245,9 +290,12 @@ const gallery = defineSection({
     // Natural shapes keeps each image's own shape (#1531).
     { label: t("field.galleryLayout.masonry"), value: "masonry", hides: ["shape"] },
     { label: t("field.galleryLayout.featured"), value: "featured" },
+    { label: t("field.galleryLayout.row"), value: "row" },
   ],
   fields: {
     title: TITLE_FIELD,
+    // Off on a site saved before it had one, and on a new section (#1667).
+    ...OPTIONAL_TEXT_FIELDS,
     across: {
       kind: "select",
       label: t("field.galleryAcross"),
@@ -268,6 +316,8 @@ const gallery = defineSection({
   },
   defaults: {
     title: t("starter.galleryTitle"),
+    showText: false,
+    text: `<p>${t("starter.galleryText")}</p>`,
     contentWidth: "wide",
     across: "4",
     shape: "square",
@@ -284,27 +334,39 @@ const gallery = defineSection({
     ),
   },
   // A Gallery whose every image has a link loads no lightbox, as the Image (#1541).
-  behaviours: (values) => (opensAnyLarger(values) ? ["lightbox"] : []),
+  behaviours: (values) => [
+    ...(opensAnyLarger(values) ? (["lightbox"] as const) : []),
+    ...(values.variant === "row" ? (["carousel"] as const) : []),
+  ],
   frameAttributes: () => ({ "data-wf-gallery": "" }),
   render: ({ values, slots, context }) => {
     const Images = slots.images;
     // The stored values, with its images as the export has them (generic types can't see slots).
     const stored: Readonly<Record<string, unknown>> = values;
+    const { variant: layout, across, shape, gap, showText } = values;
     return (
       <>
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8`}>
-          <SectionTitle>{values.title}</SectionTitle>
+          <SectionHeader
+            title={values.title}
+            text={values.text}
+            showText={showText}
+            bare={!showText}
+          />
           <GalleryShowsImages
-            shows={galleryShows(
-              values.variant,
-              values.across,
-              values.shape,
-              firstShown(stored, context),
-            )}
+            shows={galleryShows(layout, across, shape, shownImages(stored, context))}
           >
-            <Images
-              className={galleryClasses(values.variant, values.across, values.shape, values.gap)}
-            />
+            {layout === "row" ? (
+              galleryRow({
+                // The canvas has an editor for a title, not its text.
+                label: plainText(values.title) ?? context.siteText("siteText.gallery"),
+                classes: rowClasses(across, shape, gap),
+                Images,
+                context,
+              })
+            ) : (
+              <Images className={galleryClasses(layout, across, shape, gap)} />
+            )}
           </GalleryShowsImages>
         </div>
         {opensAnyLarger(stored) ? <Lightbox siteText={context.siteText} /> : null}
@@ -312,6 +374,36 @@ const gallery = defineSection({
     );
   },
 });
+
+/**
+ * A Gallery's images in a row (#1667). On the site they're the strip's own children, as a carousel's
+ * slides are. On the canvas they're in the slot's drop zone, so that is the strip there: it scrolls,
+ * but settles on no image, which would pull it back while one is dragged.
+ */
+function galleryRow({
+  label,
+  classes,
+  Images,
+  context,
+}: {
+  readonly label: string;
+  readonly classes: string;
+  readonly Images: ComponentType<{ readonly className?: string }>;
+  readonly context: RenderContext;
+}) {
+  const onCanvas = context.emptyImage !== undefined;
+  return carouselFrame({
+    label,
+    siteText: context.siteText,
+    step: "item",
+    strip: onCanvas ? "" : classes,
+    children: onCanvas ? (
+      <Images className={`flex w-full min-w-0 overflow-x-auto ${classes}`} />
+    ) : (
+      <Images />
+    ),
+  });
+}
 
 /** How a Gallery's image shows without its Gallery: four across in a grid, as a new one's. */
 const ALONE: GalleryShows = { counts: COUNTS["4"], shape: "square" };
@@ -328,15 +420,18 @@ function GalleryPicture({
   /** The Gallery's image's node id, not the `<img>`'s. */
   readonly imageId: string;
 }) {
-  const { counts, shape, first } = useContext(GalleryContext) ?? ALONE;
+  const { counts, shape, first, row } = useContext(GalleryContext) ?? ALONE;
   const sectionPx = useContext(SectionWidthContext);
   const [phone, tablet, wide] = counts;
+  // A row with more images than go across shows part of the next one too.
+  const inView = (count: number) =>
+    row?.images !== undefined && row.images > count ? count + PEEK : count;
   const span = first === imageId ? 2 : 1;
   const sizes = cardPictureSizes({
     across: [
-      [1024, wide],
-      [768, tablet],
-      [0, phone],
+      [1024, inView(wide)],
+      [768, inView(tablet)],
+      [0, inView(phone)],
     ],
     span,
     sectionPx,
@@ -349,6 +444,17 @@ function GalleryPicture({
       sizes={sizes}
       spansWindow={sectionPx === undefined && span >= wide}
       shaped={shape !== undefined}
+    />
+  );
+}
+
+/** The link round a Gallery's image: in a row, whose strip would cut a ring round it, with it inside. */
+function GalleryImageLink(attributes: ComponentProps<"a">) {
+  const { row } = useContext(GalleryContext) ?? ALONE;
+  return (
+    <a
+      {...attributes}
+      {...(row === undefined ? {} : { className: pictureLinkClasses("rounded-box", true) })}
     />
   );
 }
@@ -397,21 +503,21 @@ const galleryImage = defineComponent({
         ) : linked !== undefined ? (
           // Named by its alt text, as the Image's link, else its caption; with neither it's a link
           // with no name, which Site Check finds.
-          <a
+          <GalleryImageLink
             {...linked}
             {...(alt.trim() === "" && caption !== "" ? { "aria-label": caption } : {})}
           >
             {picture}
-          </a>
+          </GalleryImageLink>
         ) : (
-          <a
+          <GalleryImageLink
             href={image.src}
             className={pictureLinkClasses("rounded-box")}
             aria-label={context.siteText("siteText.openLarger", { name })}
             data-wf-lightbox-item=""
           >
             {picture}
-          </a>
+          </GalleryImageLink>
         )}
         {/* Hidden when empty, without the gap under the image; on the canvas it holds its editor. */}
         <figcaption className="text-sm empty:hidden">{values.caption}</figcaption>

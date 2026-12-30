@@ -9,7 +9,7 @@
  * `@webforge/engine/puck-dom` (A20).
  */
 
-import { HIDDEN_ATTRIBUTE } from "@webforge/model";
+import { HIDDEN_ATTRIBUTE, PICTURE_STRIP_CLASS } from "@webforge/model";
 
 // Where a canvas hint's text is drawn, for the floating + and its E2E test alike (#1826).
 export { drawnHintBox } from "./canvas-hint.js";
@@ -169,9 +169,10 @@ export const WRAPPING_ROW_ELEMENT = `${COMPONENT_DROP_ZONE}.flex-wrap > ${COMPON
 /**
  * A slide after another on the canvas (#1597): the wrapper of an element in a strip of slides
  * (`carouselFrame`), whose slot's drop zone is the strip's one item and so stacks them. The canvas
- * styles (`chrome.tsx`) keep the strip's space between them, which the site has.
+ * styles (`chrome.tsx`) keep the strip's space between them, which the site has. Not a Gallery's
+ * row of pictures (#1667), whose drop zone is the strip itself on the canvas.
  */
-export const STACKED_SLIDE = `[data-wf-carousel-track] > ${COMPONENT_DROP_ZONE} > ${COMPONENT} ~ ${COMPONENT}`;
+export const STACKED_SLIDE = `[data-wf-carousel-track] > ${COMPONENT_DROP_ZONE}:not(.${PICTURE_STRIP_CLASS}) > ${COMPONENT} ~ ${COMPONENT}`;
 
 /**
  * A table's body with no rows on the canvas (6.16c): a slot's drop zone, which Puck keeps open

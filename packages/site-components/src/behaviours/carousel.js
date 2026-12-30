@@ -4,7 +4,8 @@
 // carousel, names each slide "2 of 5" for screen readers and says which one shows after a move.
 // Where several slides show at once (logos), the buttons move by what's in view, the last page
 // full rather than one logo alone, and say which slides show ("5 to 8 of 10"); one marked
-// `data-wf-carousel-step="item"` moves by one slide instead.
+// `data-wf-carousel-step="item"` moves by one slide instead. While all of them are in view there's
+// nowhere to go: the buttons and dots are hidden, and it doesn't play.
 // One with dots has one for each place the buttons stop, to see where it is and go there; its buttons
 // then go from dot to dot. One that fades has every slide in one place, only the current one
 // showing and in reach, and moves on a swipe of its own, as there's no strip to scroll. A link to a
@@ -80,26 +81,26 @@
         .replace("{total}", String(total));
     };
     slides.forEach((slide, index) => {
-      slide.setAttribute("role", "group");
+      // A figure, as a Gallery's image is, keeps its own role: with a caption it may take no other.
+      if (slide.localName !== "figure") slide.setAttribute("role", "group");
       slide.setAttribute("aria-roledescription", root.dataset.slideLabel ?? "slide");
       slide.setAttribute("aria-label", position(index));
     });
     if (total < 2) {
       continue;
     }
-    // Its row, and a component's own arrows, which can be over the slides.
-    for (const each of controls) {
-      if (each instanceof HTMLElement) each.hidden = false;
-    }
-
     /** How far the strip can scroll. */
     const furthest = () => track.scrollWidth - track.clientWidth;
     /**
      * The last slide a move can go to: where the last page is full (several logos at once), and
-     * never the first of a strip that scrolls at all, or its end couldn't be reached. A pixel is a
-     * width rounded up, not somewhere to go.
+     * never the first of a strip that scrolls at all, or its end couldn't be reached. The first of
+     * one that has a width and doesn't scroll. A pixel is a width rounded up, not somewhere to go.
      */
-    const lastStart = () => Math.max(total - inView(), furthest() > 1 ? 1 : 0);
+    const lastStart = () => {
+      const scrolls = furthest() > 1;
+      if (!fades && !scrolls && track.clientWidth > 0) return 0;
+      return Math.max(total - inView(), scrolls ? 1 : 0);
+    };
     /**
      * Where the strip scrolls to show slide `index`: its own place, and for the last a move can go
      * to, the strip's end. Where the slides in view don't fit it exactly, the last one would
@@ -175,9 +176,27 @@
         const name = showing(stop, dots.dataset.labelOne, dots.dataset.labelSeveral);
         dots.children[index]?.setAttribute("aria-label", name);
       });
-      // One stop (logos that all fit): nowhere to go.
-      dots.hidden = list.length < 2;
       markDot();
+    };
+    /** Whether there's anywhere to go: not where every slide is in view (logos that all fit). */
+    const canMove = () => stops().length > 1;
+    /** Starts or stops the slides' playing, where they play by themselves (below). */
+    let updatePlaying = () => {};
+    /**
+     * Shows the buttons and dots, its own and a component's, only while there's somewhere to go,
+     * and draws the dots. The strip is a stop for Tab only then, as there's nothing to scroll.
+     */
+    const updateControls = () => {
+      const moves = canMove();
+      drawDots();
+      if (!fades) track.tabIndex = moves ? 0 : -1;
+      for (const each of [...controls, dots]) {
+        if (!(each instanceof HTMLElement)) continue;
+        // The focus would be lost with the button it's on.
+        if (!moves && each.contains(document.activeElement)) track.focus({ preventScroll: true });
+        each.hidden = !moves;
+      }
+      updatePlaying();
     };
     /** Slide `index` is now the current one, for the carousel's styles and its dots too. */
     const setCurrent = (/** @type {number} */ index) => {
@@ -298,16 +317,20 @@
       const stop = stops()[at];
       if (stop !== undefined) goTo(stop, true);
     });
-    if (dots !== null && !fades && typeof ResizeObserver === "function") {
+    if (!fades && typeof ResizeObserver === "function") {
       // A phone turned on its side can show four logos where it showed two: other stops, so other
-      // dots. Where the strip has scrolled to says which it's at, unless a move is on its way.
-      let width = track.clientWidth;
-      new ResizeObserver(() => {
-        if (track.clientWidth === width) return;
-        width = track.clientWidth;
+      // dots, or nowhere to go. So can a tab that's opened, whose strip had no width until then, and
+      // a picture that arrives in a slide as wide as what's in it. Where the strip has scrolled to
+      // says which it's at, unless a move is on its way.
+      const widths = () => `${track.clientWidth} ${track.scrollWidth}`;
+      let known = widths();
+      const observer = new ResizeObserver(() => {
+        if (widths() === known) return;
+        known = widths();
         setCurrent(heading === null ? nearestTo(track.scrollLeft) : Math.min(current, lastStart()));
-        drawDots();
-      }).observe(track);
+        updateControls();
+      });
+      for (const each of [track, ...slides]) observer.observe(each);
     }
     if (fades) {
       // Every slide in one place (the strip's classes for `data-fading`), those further off than
@@ -360,7 +383,7 @@
         true,
       );
     }
-    drawDots();
+    updateControls();
     if (fades) {
       // A link to a slide, or to something in one, shows it, as the page opens and after: the
       // browser alone would go to a slide that's out of view. A strip that slides scrolls to it.
@@ -379,7 +402,7 @@
     root.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
       // With a modifier the keys are the browser's or the system's (Alt+Left goes back).
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !canMove()) return;
       event.preventDefault();
       move((event.key === "ArrowRight") !== rightToLeft() ? 1 : -1, true);
     });
@@ -396,7 +419,7 @@
     /** @type {ReturnType<typeof setInterval> | undefined} */
     let timer;
     const update = () => {
-      const playing = !stopped && !hovered && !focused;
+      const playing = !stopped && !hovered && !focused && canMove();
       root.toggleAttribute("data-playing", !stopped);
       // Moves while playing aren't announced: they'd interrupt whatever is being read.
       status?.setAttribute("aria-live", playing ? "off" : "polite");
@@ -436,6 +459,7 @@
       focused = event.relatedTarget instanceof Node && root.contains(event.relatedTarget);
       update();
     });
+    updatePlaying = update;
     update();
   }
 })();

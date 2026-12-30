@@ -19,6 +19,7 @@ import {
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
+  PICTURE_STRIP_CLASS,
   parseEdge,
   parseTextOn,
   ROUND_HOVERED_VARIANT,
@@ -936,6 +937,54 @@ function wallRules(shownCards: readonly string[]): string[] {
   ];
 }
 
+/** How much of the next picture shows at a strip's edge, of its width. */
+const PEEK = 0.25;
+
+/** The fewest and the most pictures that can be too many to show at once: one over two, and over six. */
+const FEWEST_TOO_MANY = 3;
+const MOST_TOO_MANY = 7;
+
+/**
+ * A Gallery's row of pictures (#1667), as a utility on its strip, so only a site that uses it has
+ * it. Its classes say how many go across (`--wf-across`) and their space (`--wf-gap`, in the theme's
+ * spacing unit). Where there are more, each is a little narrower, so a quarter of the next shows; where
+ * they all fit, they share the strip as a grid's columns do. CSS counts them: `--wf-count`, up to one
+ * more than can go across.
+ *
+ * On the canvas (`shownCards`, its selectors of a picture a visitor would see) one that isn't
+ * published has a width too, but isn't counted. That counts inside `:has()`, which the site's own
+ * rules do without, for Firefox ESR 115.
+ */
+function pictureStripRules(shownCards: readonly string[]): string[] {
+  const picture = "> .site-gallery-image";
+  const counts = Array.from(
+    { length: MOST_TOO_MANY - FEWEST_TOO_MANY + 1 },
+    (_, index) => FEWEST_TOO_MANY + index,
+  );
+  const more = "clamp(0, var(--wf-count, 0) - var(--wf-across), 1)";
+  const gaps = `var(--spacing) * var(--wf-gap) * (var(--wf-across) - 1 + ${more})`;
+  const across = `(var(--wf-across) + ${PEEK} * ${more})`;
+  const onCanvas = shownCards.length > 0;
+  return [
+    `@utility ${PICTURE_STRIP_CLASS} {`,
+    `  & ${picture}${onCanvas ? `, & > :has(${picture})` : ""} {`,
+    `    flex: 0 0 calc((100% - ${gaps}) / ${across});`,
+    "    min-width: 0;",
+    "    scroll-snap-align: start;",
+    "  }",
+    ...counts.flatMap((count) => {
+      const first = `& ${picture}:first-child:nth-last-child(n + ${count})`;
+      return [
+        `  ${first}, ${first} ~ * { --wf-count: ${count}; }`,
+        ...shownCards.map(
+          (card) => `  &:has(> :nth-child(${count} of ${card})) { --wf-count: ${count}; }`,
+        ),
+      ];
+    }),
+    "}",
+  ];
+}
+
 /**
  * What comes in one after another on a Lively theme (5.45, MO-1): the cards of Features, Stats,
  * Team and Testimonials (`wf-card`, in their card layouts) and Pricing's plans, by its own class so
@@ -1197,6 +1246,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...OPEN_ARROW_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     ...wallRules(options.shownCards ?? []),
+    ...pictureStripRules(options.shownCards ?? []),
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),
