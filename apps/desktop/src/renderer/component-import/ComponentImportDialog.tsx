@@ -141,7 +141,7 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
         </>
       );
     case "passed": {
-      const { draft, name, warnings, failed } = state;
+      const { draft, name, warnings, busy, failed } = state;
       // A form is in view whatever else there is: the rest scroll under it.
       const forms = warnings.filter(({ code }) => code === "form");
       const others = warnings.filter(({ code }) => code !== "form");
@@ -172,6 +172,9 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
             </>
           )}
           <p className="m-0 text-sm">{t("componentImport.trust")}</p>
+          <Loading busy={busy} className="[overflow-wrap:anywhere]">
+            {t("componentImport.adding", { name })}
+          </Loading>
           {failed === undefined ? null : (
             <Failure>
               {t(failed === "trust" ? "componentImport.trustFailed" : "componentImport.failed.add")}

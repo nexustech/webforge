@@ -28,7 +28,11 @@ export function saveStatus(page: Page): Locator {
  */
 export async function pressSave(app: WebforgeApp): Promise<void> {
   await app.evaluate(({ BrowserWindow }) => {
-    const contents = BrowserWindow.getAllWindows()[0]?.webContents;
+    // The editor's: once a site's own component has been checked or drawn, a hidden window is listed
+    // too, at times first, and a key sent there saves nothing.
+    const contents = BrowserWindow.getAllWindows().find(({ webContents }) =>
+      webContents.getURL().startsWith("webforge-app:"),
+    )?.webContents;
     const modifiers = [process.platform === "darwin" ? "meta" : "control"] as (
       | "meta"
       | "control"

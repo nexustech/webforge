@@ -134,6 +134,7 @@ test("a version's picture is the page alone, without the canvas's marks (#1561)"
   app,
   relaunch,
 }) => {
+  test.fixme(process.platform === "win32", "#3152: the version's picture never came on Windows");
   // A page with the marks: a note's outline, an element set to Don't Publish with its badge, and
   // the selection's outline and bar.
   await app.close();

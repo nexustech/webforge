@@ -139,15 +139,48 @@ describe("adding one from a file (C7, #2165)", () => {
     expect(own()).toHaveLength(1);
   });
 
-  it("isn't closed while its code is being trusted", async () => {
-    const { controller, trustSource, own } = setUp();
-    trustSource.mockImplementationOnce(async () => {
-      controller.close();
-      return true;
-    });
+  it("adds nothing when it's cancelled while it's being added, and leaves the next one alone", async () => {
+    const { controller, trustSource, own, steps, onAdded } = setUp();
+    const trusting = Promise.withResolvers<boolean>();
+    trustSource.mockReturnValueOnce(trusting.promise);
     await controller.pick();
+    const adding = controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ step: "passed", busy: true });
+    controller.close();
+    expect(controller.state.getState()).toEqual({ step: "closed" });
+    await controller.pick();
+    trusting.resolve(true);
+    await adding;
+    expect([steps(), own(), onAdded.mock.calls]).toEqual([[], [], []]);
+    expect(controller.state.getState()).toMatchObject({ step: "passed", busy: false });
+  });
+
+  it("says it couldn't be added when something fails, and can be asked again or cancelled", async () => {
+    const { controller, session, trustSource, own } = setUp();
+    await controller.pick();
+    trustSource.mockRejectedValueOnce(new Error("gone"));
+    await controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ failed: "add", busy: false });
+    vi.spyOn(session, "sendHeldText").mockRejectedValueOnce(new Error("gone"));
+    await controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ failed: "add", busy: false });
+    expect(own()).toEqual([]);
     await controller.keepAndAdd();
     expect(own()).toHaveLength(1);
+  });
+
+  it("takes a name whose accents are stored another way as the same", async () => {
+    const { controller, session, check } = setUp();
+    const named = (label: string, source: string) => ({
+      ...DRAFT,
+      source,
+      descriptor: { ...DRAFT.descriptor, label },
+    });
+    await addComponent(session, named("Caf\u00E9", "one"));
+    const draft = named("Cafe\u0301", "two");
+    check.mockResolvedValueOnce({ status: "passed", draft, warnings: [] });
+    await controller.pick();
+    expect(controller.state.getState()).toMatchObject({ step: "sameName" });
   });
 
   it("says when the site has it already, or another by its name for the same place", async () => {

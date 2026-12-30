@@ -12,6 +12,7 @@ import {
   type ComponentPlace,
   type ComponentProblem,
   type ComponentProblemCode,
+  componentName,
   componentProblem,
   FIELD_NAME_MAX,
   fieldNameSchema,
@@ -242,8 +243,13 @@ export function readDefinition(
     }
   }
   const parsed = definedDescriptorSchema.safeParse(defined);
-  if (parsed.success) return { descriptor: parsed.data };
   const lines = new Map(places.map(({ path, line }) => [path, line]));
+  if (parsed.success) {
+    // Only here, not in the schema a site's file is read by: one that has it already still draws.
+    return componentName(parsed.data) === ""
+      ? { problems: [componentProblem("label", { line: lineOf(["label"], lines) })] }
+      : { descriptor: parsed.data };
+  }
   return {
     problems: parsed.error.issues.flatMap((issue) => {
       const path = issue.path.map(String);

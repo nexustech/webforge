@@ -468,7 +468,10 @@ export { SITE_CHECK_IGNORED_MAX, siteCheckIgnoredSchema } from "./site-check-ign
 export {
   allowListText,
   CODE_PARTS,
+  type CodeKind,
+  codeKindOf,
   cssNeedsTrust,
+  type KeepsCode,
   OWN_CODE_FIELDS,
   ownCodeIn,
   type SiteCodePiece,

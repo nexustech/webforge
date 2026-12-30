@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { type ComponentId, componentProblem } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -92,6 +93,15 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     await press("Close");
     expect(controller.close).toHaveBeenCalledTimes(3);
     expect(controller.keepAndAdd).not.toHaveBeenCalled();
+  });
+
+  it("says it's being added once that takes a while, with Cancel still there", async () => {
+    const { controller } = show({ ...passed, busy: true });
+    expect(screen.queryByText("Adding “Price card”…")).toBeNull();
+    const timeout = LOADING_DELAY_MS + 2_000;
+    expect(await screen.findByText("Adding “Price card”…", {}, { timeout })).toBeDefined();
+    await press("Cancel");
+    expect(controller.close).toHaveBeenCalledOnce();
   });
 
   it("tries again, and offers to keep the code of one that's there already", async () => {

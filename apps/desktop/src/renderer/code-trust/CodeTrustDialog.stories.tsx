@@ -24,6 +24,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const on = "header";
+const place = "section";
 
 /** Code of two items made for the site, one under the longest name it can have (C5, #2163). */
 export const MadeForTheSite: Story = {
@@ -32,8 +33,15 @@ export const MadeForTheSite: Story = {
   args: {
     pieces: [
       { kind: "code", part: "js", text: "count()" },
-      { kind: "component", name: LONGEST_COMPONENT_NAME, on, nodeId: "hours", text: "hours()" },
-      { kind: "component", name: "Price card", on, nodeId: "card", text: "card()" },
+      {
+        kind: "component",
+        name: LONGEST_COMPONENT_NAME,
+        place,
+        on,
+        nodeId: "hours",
+        text: "hours()",
+      },
+      { kind: "component", name: "Price card", place, on, nodeId: "card", text: "card()" },
     ],
   },
 };

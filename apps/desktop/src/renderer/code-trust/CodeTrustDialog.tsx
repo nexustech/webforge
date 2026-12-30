@@ -9,6 +9,7 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { SiteCodePiece } from "@webforge/model";
+import { shownComponentName } from "@webforge/site-components";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { CodeQuestion } from "../editor/code-trust.js";
@@ -43,7 +44,9 @@ export function CodeTrustDialog({
       case "element":
         return elementPlace(piece);
       case "component":
-        return t("site.code.trust.component", { name: piece.name });
+        return t("site.code.trust.component", {
+          name: shownComponentName({ label: piece.name, place: piece.place }),
+        });
       case "allowList":
         return t("site.code.trust.allowList");
     }

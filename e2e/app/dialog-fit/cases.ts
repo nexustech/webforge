@@ -25,7 +25,7 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import { askModelServer, assistantAsNew } from "../model-server.js";
-import { ownComponent } from "../own-components.js";
+import { ownComponent, storedOwn } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
@@ -129,6 +129,16 @@ const LOSES = ownComponent(
   `return <div className="modal p-4">{title}<progress /><form><input /></form></div>;`,
   "",
   "Price card",
+);
+
+/**
+ * A section made for the site whose code hasn't been kept on this computer, in every round's site:
+ * on no page, so no other case's canvas changes. Its name is as long as one can be.
+ */
+export const KEPT_ELSEWHERE = storedOwn(
+  "openingtimes0000",
+  "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops",
+  "return <div>{title}</div>;",
 );
 
 /** `source` as a file called `name`, removed once the round is done. */
@@ -1323,6 +1333,18 @@ export const CASES: readonly FitCase[] = [
         timeout: CHECK_MS,
       });
       return dialog;
+    },
+  },
+  // The question whether to keep the code of one that came with the site (#2165): the seeded one,
+  // whose name is as long as one can be, found by picking the very file it was made from.
+  {
+    name: "Confirm: keep the code of a section made for the site",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await addFromFile(app, page, "opening-times.tsx", KEPT_ELSEWHERE.source);
+      const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
+      await dialog.getByRole("button", { name: "Keep the Code…" }).click({ timeout: CHECK_MS });
+      return shown(page.getByRole("alertdialog", { name: /^Keep the Code in “Opening times/ }));
     },
   },
   // Its Delete's question, which only one that's on a page has. The Home page keeps it after.

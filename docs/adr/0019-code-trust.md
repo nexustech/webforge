@@ -18,7 +18,7 @@ An export wrote it as it stood, and Preview ran it in the owner's everyday brows
 
 - **Code is trusted per site and per piece, on this computer only.**
   - Main keeps `code-trust.json` in the app's user data (`main/code-trust.ts`).
-  - Each site's entry is keyed by its project id and holds the SHA-256 of each trusted piece's text, never the text, at most 1,000 per site (the oldest go first).
+  - Each site's entry is keyed by its project id and holds the SHA-256 of each trusted piece's text, never the text, with what kind of piece it was (_Amendment, 30 Dec 2026_, below), at most 1,000 per site (the oldest go first).
   - A copy of a site that keeps its project id matches only pieces its owner already trusted, which are the same code.
   - A damaged file is read as empty: the owner is asked again.
 - **A piece becomes trusted in two ways:**
@@ -50,10 +50,18 @@ An export wrote it as it stood, and Preview ran it in the owner's everyday brows
 
 ## Amendment, 7 Dec 2026 (ADR 0028): a custom component's source
 
-- **A custom component's source is a piece of code, trusted or not,** like a Custom Code element. Its trust is recorded in `code-trust.json` by the SHA-256 of its text, never in the site file.
+- **A custom component's source is a piece of code, trusted or not,** like a Custom Code element. Its trust is recorded in `code-trust.json` by the SHA-256 of its text, marked as a component's (_Amendment, 30 Dec 2026_, below), never in the site file.
 - **Code an AI wrote is untrusted until its owner keeps it** (MO-10). The review card shows it drawn, in a hidden view of its own (ADR 0028, points 2 and 3), which has no preload, no network and no route to the editor; _Keep_ trusts it. That a component is an AI's draft is known only from this session's tool call and review card, in main's memory, never from the site file.
 - **An imported component, one in someone else's site file, or an AI's draft once the site has been reopened, is untrusted until its owner confirms it,** as other code is. It isn't drawn until then, and shows a placeholder (research note 33 §8.2). The site file's `kept` flag only marks a draft for the editor; it never stands in for trust, whatever it says.
 - **A component the file flags as an AI's draft** (`kept: false`), once the site is reopened or in someone else's file, is trusted only by its owner's answer, like any other piece: in the prompt (`confirm`), or in _Keep the Code…_ for it alone (`confirmComponent`, #2165). _Keep_ is offered only for a draft this session's AI wrote, and the editor never shows a flagged component as written by the owner's AI, so a file can't pass its code off as their draft and skip the prompt.
 - **Untrusted code goes into no export, preview or publish,** through the filter each path already uses: `withTrustedCode` for the export and the preview, and `withKeptCode` for a publish (4.5, above). In `withKeptCode`, "kept" means kept by the trust predicate it is given, not the file's `kept` flag.
 - **C1 and C5 add a component's source to `site-code-pieces.ts`** (`packages/model`) as a piece of code beside Custom Code's, so both filters, the prompt's list and Version History's restore see it.
 - **A fix by the owner to someone else's component** leaves the whole component to the prompt, as for any other piece.
+
+## Amendment, 30 Dec 2026 (#2165): trust is for a kind of piece
+
+- **A yes to a component's code is no yes to the same text elsewhere.** Keeping a component runs its source in a sealed view on this computer, and its question says visitors get none of it. The same text in Custom Code or Settings goes into the pages and runs for every visitor. With the text's hash alone, one yes gave the other.
+- **There are two kinds** (`CodeKind`): `component`, the source of one of the site's own components, and `site`, all the rest: Custom Code elements, Settings' parts and its allowed addresses. Every check and every record names one: the prompt, main's builds, a publish, and main's drawing of a component.
+- **A component's entry is `component:` and the hash.** The mark is beside the hash, never hashed with the text, or Custom Code that starts with the mark could have a component's hash.
+- **An entry with no mark is `site`'s,** as every one was before. No released version could keep a component's code, so none is a component's; on a computer that ran a build from between the two, the component is asked about once more.
+- A publish's job names only the `site` pieces its owner trusts, as its worker gets no component's source.

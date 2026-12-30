@@ -3,6 +3,7 @@ import { sampleSite } from "@webforge/test-utils";
 import { describe, expect, it } from "vitest";
 import { scriptMistake } from "./script-mistake.js";
 import {
+  CODE_HASH,
   codeCandidates,
   codeHash,
   customHtml,
@@ -208,22 +209,43 @@ describe("withRunnableCode (#649)", () => {
     expect(withRunnableCode(withCss, () => false).code?.css).toBe("");
     expect(withRunnableCode(withCss, (text) => text === css).code?.css).toBe(css);
   });
+
+  it("asks for the pages' code as the site's, never as a component's (#2165)", () => {
+    const kinds = new Set<string>();
+    withRunnableCode(site(), (_code, kind) => {
+      kinds.add(kind);
+      return true;
+    });
+    expect([...kinds]).toEqual(["site"]);
+  });
 });
 
 describe("codeHash and runsTrustedCode (#649, #1969)", () => {
   const TRUSTED = "<script>trusted()</script>";
 
   it("hashes code as the code trust record keeps it: its SHA-256, in hex", () => {
-    expect(codeHash(TRUSTED)).toBe(
+    expect(codeHash(TRUSTED, "site")).toBe(
       "fd1c9c6cb59f0bfd9cd5e387d3e0b03bf5aecbc96afc9d1092fd81b0b19a2096",
     );
   });
 
-  it("lets in only the code whose hash it was given", () => {
-    const runs = runsTrustedCode([codeHash(TRUSTED)]);
+  it("lets in code as the kind it was trusted as alone, whatever the text says (#2165)", () => {
+    const component = runsTrustedCode([codeHash(TRUSTED, "component")]);
+    expect(component(TRUSTED, "component")).toBe(true);
+    expect(component(TRUSTED, "site")).toBe(false);
+    // Nor code that starts with what marks a component's hash.
+    expect(component(`component:${TRUSTED}`, "site")).toBe(false);
+    expect(runsTrustedCode([codeHash(TRUSTED, "site")])(TRUSTED, "component")).toBe(false);
+    for (const kind of ["site", "component"] as const) {
+      expect(codeHash(TRUSTED, kind)).toMatch(CODE_HASH);
+    }
+  });
 
-    expect(runs(TRUSTED)).toBe(true);
-    expect(runs("<script>untrusted()</script>")).toBe(false);
-    expect(runsTrustedCode([])(TRUSTED)).toBe(false);
+  it("lets in only the code whose hash it was given", () => {
+    const runs = runsTrustedCode([codeHash(TRUSTED, "site")]);
+
+    expect(runs(TRUSTED, "site")).toBe(true);
+    expect(runs("<script>untrusted()</script>", "site")).toBe(false);
+    expect(runsTrustedCode([])(TRUSTED, "site")).toBe(false);
   });
 });

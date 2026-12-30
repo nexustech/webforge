@@ -784,6 +784,13 @@ describe("the site's own in the Add panel (C7, #2165)", () => {
     const { addPanel, remount } = setUp();
     await userEvent.click(screen.getByRole("tab", { name: "Elements" }));
     await userEvent.click(screen.getByText("Made for your site"));
+    // Another the person closed, which stays so.
+    const groups = () => [...document.querySelectorAll("details")];
+    const other = groups().find(({ textContent }) => !textContent.includes("Made for your site"));
+    const heading = other?.querySelector("summary");
+    if (!heading) throw new Error("no other group");
+    const otherName = heading.textContent;
+    await userEvent.click(heading);
     await userEvent.click(screen.getByRole("tab", { name: "Sections" }));
     await userEvent.type(screen.getByRole("searchbox"), "nothing at all");
     const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
@@ -792,6 +799,10 @@ describe("the site's own in the Add panel (C7, #2165)", () => {
     const row = scrolled.mock.contexts[0] as Element;
     expect(row.textContent).toContain("Badge");
     expect(row.closest("details")?.open).toBe(true);
+    const others = groups().filter(
+      (group) => group.querySelector("summary")?.textContent === otherName,
+    );
+    expect(others.map(({ open }) => open)).toEqual([false]);
     // Once: opened again later, the panel stays where it is.
     scrolled.mockClear();
     remount();

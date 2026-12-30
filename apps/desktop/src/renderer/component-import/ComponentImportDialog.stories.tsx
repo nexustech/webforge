@@ -85,6 +85,18 @@ export const LeftOut: Story = {
   },
 };
 
+/** One being added, once that has taken long enough to say so. */
+export const Adding: Story = {
+  args: { state: { ...passed, busy: true } },
+  play: async () => {
+    const timeout = LOADING_DELAY_MS + 2_000;
+    await screen.findByText("Adding “Price card”…", {}, { timeout });
+  },
+};
+
+/** It couldn't be added, which changed nothing. */
+export const NotAdded: Story = { args: { state: { ...passed, failed: "add" } } };
+
 /** Its code couldn't be trusted, so it isn't added. */
 export const NotTrusted: Story = { args: { state: { ...passed, failed: "trust" } } };
 
@@ -119,6 +131,11 @@ export const NotChecked: Story = {
 /** The site has another by its name. */
 export const SameName: Story = {
   args: { state: { step: "sameName", id: card.id, name: "Price card", place: "section" } },
+};
+
+/** The site has it already, its code kept on this computer. */
+export const Already: Story = {
+  args: { state: { step: "already", id: card.id, name: "Price card", place: "section" } },
 };
 
 /** The site has it already, from another computer: its code can be kept here. */

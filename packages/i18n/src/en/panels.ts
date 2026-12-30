@@ -135,6 +135,9 @@ export const panels = {
   // The site's own sections and elements, in both tabs (C7, #2165): one whose code this computer
   // doesn't run yet says so under its name.
   "add.madeForSite": "Made for your site",
+  // One whose own name, in someone else's site file, has nothing in it that can be seen.
+  "add.ownUntitled.section": "Untitled section",
+  "add.ownUntitled.element": "Untitled element",
   "add.codeNotKept": "Code not kept yet",
   "add.ownDelete.title.one": "Delete “{name}” and Its {count} Use?",
   "add.ownDelete.title.other": "Delete “{name}” and Its {count} Uses?",

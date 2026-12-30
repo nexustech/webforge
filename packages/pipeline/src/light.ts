@@ -8,6 +8,7 @@ export { onceUntilFailure } from "./once.js";
 export { PREVIEW_STYLESHEET } from "./preview-stylesheet.js";
 export { isLeftOutWarning } from "./site-build/left-out-codes.js";
 export {
+  CODE_HASH,
   codeHash,
   runsTrustedCode,
   withRunnableCode,

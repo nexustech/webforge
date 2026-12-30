@@ -3,12 +3,12 @@ import {
   type ComponentDraft,
   type ComponentId,
   type ComponentProblem,
-  componentName,
   oneLine,
   type SiteDoc,
   type StoredComponent,
   storedComponentType,
 } from "@webforge/model";
+import { shownComponentName } from "@webforge/site-components";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import {
   type ChosenComponentFile,
@@ -89,13 +89,19 @@ export type ComponentImport = {
   checkAgain(): Promise<void>;
   /** *Keep the Code and Add*: trusts the text that was checked, then adds it, in one step. */
   keepAndAdd(): Promise<void>;
-  /** Closes the dialog, with nothing added. Not while the code is being trusted, which is quick. */
+  /**
+   * Closes the dialog, with nothing added. While it's being added, that stops: its code may be
+   * trusted by then, as the person asked, and it isn't in the site.
+   */
   close(): void;
 };
 
-/** A name as it's compared: as the Add panel shows it, whatever its case. */
+/**
+ * A name as it's compared: as the Add panel shows it, whatever its case, and however its accents
+ * and wide letters are stored, which looks the same.
+ */
 const compared = (descriptor: StoredComponent["descriptor"]) =>
-  componentName(descriptor).toLocaleLowerCase();
+  shownComponentName(descriptor).normalize("NFKC").toLocaleLowerCase();
 
 /** What `site` has that `draft` matches: the same code, or another by its name for its place. */
 function matchIn(
@@ -115,7 +121,7 @@ function matchIn(
   return {
     step: same === undefined ? "sameName" : "already",
     id: found.id,
-    name: componentName(found.descriptor),
+    name: shownComponentName(found.descriptor),
     place: found.descriptor.place,
   };
 }
@@ -152,7 +158,7 @@ export function createComponentImport({
           matchIn(site(), draft) ?? {
             step: "passed",
             draft,
-            name: componentName(draft.descriptor),
+            name: shownComponentName(draft.descriptor),
             warnings,
             busy: false,
           },
@@ -203,27 +209,30 @@ export function createComponentImport({
       if (match !== undefined) return show(match);
       show({ ...idle, busy: true });
       const set = generations.setter();
-      if (!(await trust.trustSource(draft.source))) {
-        set.replace({ ...idle, failed: "trust" });
-        return;
+      try {
+        if (!(await trust.trustSource(draft.source))) {
+          set.replace({ ...idle, failed: "trust" });
+          return;
+        }
+        const id = await addComponent(session, draft, {
+          kept: true,
+          // Asked once more as it's added: trusting it took a moment, and it may be cancelled.
+          fits: (latest) => matchIn(latest, draft) === undefined && set.live(),
+          label: t("history.addedComponentToPanel", { name }),
+          announce: true,
+        });
+        if (id === undefined) {
+          set.replace(matchIn(site(), draft) ?? { ...idle, failed: "add" });
+          return;
+        }
+        set.replace({ step: "closed" });
+        onAdded(storedComponentType(id), draft.descriptor.place);
+      } catch (error) {
+        reportFailure("componentImport.add", error);
+        set.replace({ ...idle, failed: "add" });
       }
-      const id = await addComponent(session, draft, {
-        kept: true,
-        // Asked once more as it's added: trusting it took a moment.
-        fits: (latest) => matchIn(latest, draft) === undefined && set.live(),
-        label: t("history.addedComponentToPanel", { name }),
-        announce: true,
-      });
-      if (id === undefined) {
-        set.replace(matchIn(site(), draft) ?? { ...idle, failed: "add" });
-        return;
-      }
-      show({ step: "closed" });
-      onAdded(storedComponentType(id), draft.descriptor.place);
     },
     close() {
-      const now = state.getState();
-      if (now.step === "passed" && now.busy) return;
       show({ step: "closed" });
     },
   };
