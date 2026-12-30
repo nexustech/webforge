@@ -1,9 +1,9 @@
 import { ConfirmDialog } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ComponentQuestion } from "../editor/code-trust.js";
+import { useLastShown } from "../shell/last-shown.js";
 
 /**
  * *Keep the Code…* for one of the site's own components that came with the site (C7, #2165): what
@@ -15,9 +15,7 @@ export function KeepCodeDialog({
   readonly state: StoreApi<{ readonly question: ComponentQuestion }>;
 }) {
   const question = useStore(state, (current) => current.question);
-  // Its words stay as it fades out.
-  const [name, setName] = useState("");
-  if (question !== null && question.name !== name) setName(question.name);
+  const name = useLastShown(question)?.name ?? "";
   return (
     <ConfirmDialog
       open={question !== null}

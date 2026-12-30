@@ -8,6 +8,7 @@ import {
   COMPONENT_FILE_EXTENSIONS,
   COMPONENT_FILE_NAME_MAX,
 } from "../../shared/ipc/components.js";
+import { readAtMost } from "../../shared/read-at-most.js";
 
 /** How the system's file dialog is opened for a component's file. Loaded as it's first opened. */
 export const componentFileDialogOptions = (): OpenDialogOptions => ({
@@ -19,18 +20,11 @@ export const componentFileDialogOptions = (): OpenDialogOptions => ({
 /** The most bytes `COMPONENT_SOURCE_MAX` characters take as UTF-8, with a byte-order mark. */
 const BYTES_MAX = 3 * COMPONENT_SOURCE_MAX + 3;
 
-/** The first bytes of the file at `path`, one more than there may be at most. */
-async function firstBytes(path: string): Promise<Buffer> {
+/** The bytes of the file at `path`, or `undefined` when there are more than there may be. */
+async function bytesOf(path: string): Promise<Uint8Array | undefined> {
   const file = await open(path, "r");
   try {
-    const bytes = Buffer.alloc(BYTES_MAX + 1);
-    let read = 0;
-    while (read < bytes.length) {
-      const { bytesRead } = await file.read(bytes, read, bytes.length - read, read);
-      if (bytesRead === 0) break;
-      read += bytesRead;
-    }
-    return bytes.subarray(0, read);
+    return await readAtMost(file, BYTES_MAX);
   } finally {
     await file.close();
   }
@@ -52,8 +46,8 @@ export async function readComponentFile(path: string): Promise<ChosenComponentFi
     const found = await stat(path);
     if (!found.isFile()) return refused("kind");
     if (found.size > BYTES_MAX) return refused("too-large");
-    const bytes = await firstBytes(path);
-    if (bytes.length > BYTES_MAX) return refused("too-large");
+    const bytes = await bytesOf(path);
+    if (bytes === undefined) return refused("too-large");
     let text: string;
     try {
       // It takes a byte-order mark off, which is no part of the text.

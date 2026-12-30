@@ -32,12 +32,12 @@ export const componentImport = {
   "componentImport.copied": "Copied",
   "componentImport.copyFailed": "The list couldn't be copied. Try again.",
   "componentImport.chooseAnother": "Choose Another File…",
-  // Passed: what is added, what's left out of it, and what keeping its code means.
+  // Passed: what is added, what to look at first, and what keeping its code means.
   "componentImport.passed.section": "“{name}” is a section. It will be in the Add panel.",
   "componentImport.passed.element": "“{name}” is an element. It will be in the Add panel.",
-  "componentImport.warnings": "Some of this won't be on your website",
+  "componentImport.warnings": "Check these before you add it",
   "componentImport.warningsBody":
-    "You can still add it, but it may not look right. Whoever made it can fix it.",
+    "You can still add it, but it may not look or work as you expect. Whoever made it can fix it.",
   "componentImport.trust":
     "Keep the code only if you trust whoever made it. {appName} runs it on this computer to draw it, sealed off from your files and the internet. Your visitors get the finished page, with none of this code.",
   "componentImport.keepAndAdd": "Keep the Code and Add",

@@ -11,7 +11,8 @@ import {
   mediaChannels,
   mediaInternalChannels,
 } from "../../shared/ipc/media.js";
-import { createWriterJobs, readAtMost } from "../../worker/writer-jobs.js";
+import { readAtMost } from "../../shared/read-at-most.js";
+import { createWriterJobs } from "../../worker/writer-jobs.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { createImports } from "../imports-under-way.js";
 import { IPC_FAILED } from "../ipc.js";

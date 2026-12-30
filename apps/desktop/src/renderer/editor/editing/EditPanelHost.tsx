@@ -1,5 +1,6 @@
 import { EditPanel, EmptyState, type GroupAction, useEditorLevel } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
+import type { ComponentId } from "@webforge/model";
 import { menuLinksToSections as linksToSections } from "@webforge/site-components";
 import { SquareDashedIcon } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
@@ -50,8 +51,8 @@ export type EditPanelHostProps = {
   readonly styleAction?: { readonly label: string; readonly onSelect: () => void } | undefined;
   /** Beside the selected element's name: the Edit panel's **?** (5.4b). */
   readonly headingAside?: ReactNode;
-  /** Under it: *Keep the Code…*, for one of the site's own whose code isn't trusted (#2165). */
-  readonly notice?: ReactNode;
+  /** Under it, for one of the site's own components, by its id: *Keep the Code…* (#2165). */
+  readonly notice?: (id: ComponentId) => ReactNode;
   /** The Advanced tab's read-only *CSS* of the item (3.14); none without it. */
   readonly itemCss?: ItemCssServices | undefined;
   /** Each group's heading kept in view while its fields are: a panel in a dialog (H3). */
@@ -170,7 +171,7 @@ export function EditPanelHost({
       heading={component.label}
       kind={node.type}
       headingAside={headingAside}
-      notice={notice}
+      notice={component.stored === undefined ? undefined : notice?.(component.stored.id)}
       headingHidden={appearanceOnly}
       fields={fields}
       device={t(`device.${breakpoint}`)}

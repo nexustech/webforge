@@ -3,6 +3,7 @@ import {
   type Breakpoint,
   type ComponentDraft,
   type ComponentId,
+  componentName,
   eachElement,
   isKeyOf,
   isResponsiveValue,
@@ -46,7 +47,7 @@ function elementIds(site: SiteDoc): Set<string> {
 type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
 
 /** The site's own component `id`, if it has it (never `constructor` and the like). */
-const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
+export const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
   isKeyOf(site.components, id) ? site.components[id] : undefined;
 
 /** How {@link addComponent} adds one. */
@@ -55,8 +56,8 @@ type AddOptions = {
   readonly kept?: boolean;
   /** Read just before the step: `false` for a site it no longer belongs in, which stays as it is. */
   readonly fits?: (site: SiteDoc) => boolean;
-  /** Its step's label, from its name, when it isn't "Added “Price card”". */
-  readonly label?: (name: string) => string;
+  /** Its step's label, when it isn't "Added “Price card”". */
+  readonly label?: string;
   /** Says the step in a notice, with Undo. */
   readonly announce?: boolean;
 };
@@ -81,10 +82,9 @@ export async function addComponent(
     kept,
   });
   if (component === undefined) return undefined;
-  const { label: name } = component.descriptor;
   session.edit(
     "insert",
-    label?.(name) ?? t("history.addedComponent", { name }),
+    label ?? t("history.addedComponent", { name: componentName(component.descriptor) }),
     (doc) => {
       doc.components[id] = component;
     },
@@ -96,6 +96,15 @@ export async function addComponent(
 /** How many uses a component has, and how many pages show one. */
 type ComponentReach = { readonly uses: number; readonly pages: number };
 
+/** How many uses `site` has of the component `type`, wherever they're kept. */
+function usesOf(site: SiteDoc, type: string): number {
+  let uses = 0;
+  eachElement(site, (node) => {
+    if (node.type === type) uses += 1;
+  });
+  return uses;
+}
+
 /**
  * How much of `site` uses its own component `component`: its uses, wherever they're kept, and the
  * pages that show one, in their own content, the Header or Footer, a copy of a shared section or a
@@ -105,10 +114,7 @@ export function componentReach(
   site: SiteDoc,
   { type }: Pick<StoredComponent, "type">,
 ): ComponentReach {
-  let uses = 0;
-  eachElement(site, (node) => {
-    if (node.type === type) uses += 1;
-  });
+  const uses = usesOf(site, type);
   if (uses === 0) return { uses, pages: 0 };
   const pages = Object.values(site.pages).filter(({ id }) =>
     nodesShownOn(site, id).some((node) => node.type === type),
@@ -245,11 +251,15 @@ export async function changeComponent(
   const cleaned = mapSiteElements(site, (node) =>
     node.type === old.type ? withValuesFor(node, before, after) : node,
   );
-  session.edit("props", t("history.changedComponent", { name: next.descriptor.label }), (doc) => {
-    // The elements as a whole, the one component by itself: a step holds only what changed.
-    restoreSite(doc, cleaned);
-    doc.components[id] = next;
-  });
+  session.edit(
+    "props",
+    t("history.changedComponent", { name: componentName(next.descriptor) }),
+    (doc) => {
+      // The elements as a whole, the one component by itself: a step holds only what changed.
+      restoreSite(doc, cleaned);
+      doc.components[id] = next;
+    },
+  );
   return true;
 }
 
@@ -263,10 +273,14 @@ export async function keepComponent(session: ComponentSession, id: ComponentId):
   const component = componentOf(session.history.document.getState(), id);
   if (component === undefined) return false;
   if (component.kept) return true;
-  session.edit("props", t("history.keptComponent", { name: component.descriptor.label }), (doc) => {
-    const entry = doc.components[id];
-    if (entry !== undefined) entry.kept = true;
-  });
+  session.edit(
+    "props",
+    t("history.keptComponent", { name: componentName(component.descriptor) }),
+    (doc) => {
+      const entry = doc.components[id];
+      if (entry !== undefined) entry.kept = true;
+    },
+  );
   return true;
 }
 
@@ -310,8 +324,8 @@ export async function removeComponent(
     ui,
     selectedIds(ui).filter((id) => !went(id)),
   );
-  const { label: name } = component.descriptor;
-  const { uses } = componentReach(site, component);
+  const name = componentName(component.descriptor);
+  const uses = usesOf(site, component.type);
   session.edit(
     "remove",
     uses === 0

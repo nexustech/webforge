@@ -3,6 +3,7 @@
 // (`catalogueWith`, in catalogue-data) read it here, so the two agree on its fields and defaults.
 
 import {
+  componentName,
   type FieldData,
   type OwnDrawing,
   type OwnDrawingsByKey,
@@ -96,7 +97,7 @@ export type StoredData = {
 
 /** `component`'s {@link StoredData}, from its descriptor. */
 export function storedDataOf(component: SnapshotComponent): StoredData {
-  const { label, place, category, fields: data, defaults } = component.descriptor;
+  const { place, category, fields: data, defaults } = component.descriptor;
   const fields = Object.fromEntries(
     Object.entries(data).map(([name, field]) => [name, storedField(field)]),
   );
@@ -108,7 +109,7 @@ export function storedDataOf(component: SnapshotComponent): StoredData {
     held[name] = withCleanText(field, value);
   }
   return {
-    label,
+    label: componentName(component.descriptor),
     icon: OWN_COMPONENT_ICON,
     place,
     ...(category === undefined ? {} : { category }),

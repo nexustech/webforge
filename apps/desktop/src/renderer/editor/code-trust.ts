@@ -1,7 +1,6 @@
 import {
   type ComponentId,
-  isKeyOf,
-  oneLine,
+  componentName,
   type SiteCodePiece,
   type SiteDoc,
   siteCodePieces,
@@ -12,6 +11,7 @@ import type { TrustApi } from "../../shared/ipc/trust.js";
 import { reportFailure } from "../log.js";
 import type { EditorSession } from "./editor-session.js";
 import { createGenerations } from "./generations.js";
+import { componentOf } from "./site-components.js";
 
 /**
  * The code trust step (#649, S1 and S6): a site's own code runs for its visitors, and in Preview in
@@ -41,16 +41,35 @@ export type CodeDecision =
     };
 
 /** The question the prompt asks, while it's open. */
-export type CodeQuestion = {
-  readonly pieces: readonly SiteCodePiece[];
-  readonly answer: (answer: CodeAnswer) => void;
-} | null;
+export type CodeQuestion = Asked<{ readonly pieces: readonly SiteCodePiece[] }, CodeAnswer> | null;
 
 /** Whether to keep the code of one of the site's own components, while it's asked (C7, #2165). */
-export type ComponentQuestion = {
-  readonly name: string;
-  readonly answer: (keep: boolean) => void;
-} | null;
+export type ComponentQuestion = Asked<{ readonly name: string }, boolean> | null;
+
+/** What a dialog asks while it's open: `about`, and how it's answered. */
+type Asked<About, Answer> = About & { readonly answer: (answer: Answer) => void };
+
+/**
+ * A question a dialog asks, one at a time: its store, how to ask it, and how to put it away with
+ * `unanswered`, as one asked after it, and the window closing, does.
+ */
+function createQuestion<About extends object, Answer>(unanswered: Answer) {
+  const store = createStore<{ readonly question: Asked<About, Answer> | null }>(() => ({
+    question: null,
+  }));
+  const putAway = () => store.getState().question?.answer(unanswered);
+  const ask = (about: About) => {
+    putAway();
+    return new Promise<Answer>((resolve) => {
+      const answer = (given: Answer) => {
+        store.setState({ question: null });
+        resolve(given);
+      };
+      store.setState({ question: { ...about, answer } });
+    });
+  };
+  return { store, ask, putAway };
+}
 
 /** What the window's code trust step works with. */
 type CodeTrustOptions = {
@@ -118,11 +137,9 @@ export function createCodeTrust({
   review,
   notify,
 }: CodeTrustOptions): CodeTrust {
-  const question = createStore<{ readonly question: CodeQuestion }>(() => ({ question: null }));
+  const code = createQuestion<{ readonly pieces: readonly SiteCodePiece[] }, CodeAnswer>("cancel");
+  const component = createQuestion<{ readonly name: string }, boolean>(false);
   const allowListConfirmed = createStore<boolean>(() => false);
-  const componentQuestion = createStore<{ readonly question: ComponentQuestion }>(() => ({
-    question: null,
-  }));
   const untrustedComponents = createStore<ReadonlySet<ComponentId>>(() => new Set());
   const trustedListeners = emitter();
 
@@ -178,33 +195,10 @@ export function createCodeTrust({
     const set = componentChecks.setter();
     const components = Object.values(session.history.document.getState().components);
     const untrusted = await untrustedAt(components.map(({ source }) => source));
-    set.replace(new Set(components.filter((_, at) => untrusted.has(at)).map(({ id }) => id)));
-  };
-
-  const askOfComponent = (name: string) => {
-    componentQuestion.getState().question?.answer(false);
-    return new Promise<boolean>((resolve) => {
-      const answer = (keep: boolean) => {
-        componentQuestion.setState({ question: null });
-        resolve(keep);
-      };
-      componentQuestion.setState({ question: { name, answer } });
-    });
-  };
-
-  const ask = (pieces: readonly SiteCodePiece[]) => {
-    question.getState().question?.answer("cancel");
-    return new Promise<CodeAnswer>((resolve) => {
-      question.setState({
-        question: {
-          pieces,
-          answer: (answer) => {
-            question.setState({ question: null });
-            resolve(answer);
-          },
-        },
-      });
-    });
+    const ids = components.filter((_, at) => untrusted.has(at)).map(({ id }) => id);
+    // The same answer is no change: the Add panel would be drawn again for it.
+    const known = untrustedComponents.getState();
+    if (ids.length !== known.size || !ids.every((id) => known.has(id))) set.replace(new Set(ids));
   };
 
   // What the owner writes here is theirs (#649), as the fields they write code in say
@@ -257,21 +251,17 @@ export function createCodeTrust({
   };
 
   /** The site's own component `id`, as the site has it now. */
-  const componentNow = (id: ComponentId) => {
-    const { components } = session.history.document.getState();
-    return isKeyOf(components, id) ? components[id] : undefined;
-  };
+  const componentNow = (id: ComponentId) => componentOf(session.history.document.getState(), id);
 
   return {
-    question,
-    componentQuestion,
+    question: code.store,
+    componentQuestion: component.store,
     untrustedComponents,
     trustSource: (source) => trust([source]),
     async confirmComponent(id) {
       const asked = componentNow(id);
       if (asked === undefined) return false;
-      // Whoever made the site wrote its name: nothing in it may turn or hide the question's words.
-      if (!(await askOfComponent(oneLine(asked.descriptor.label, 200)))) return false;
+      if (!(await component.ask({ name: componentName(asked.descriptor) }))) return false;
       // An AI app or an Undo can change it while the question is open: what's kept is what was
       // asked about, never what came since.
       if (componentNow(id)?.source !== asked.source) {
@@ -294,7 +284,7 @@ export function createCodeTrust({
       if (untrusted.length === 0) {
         return { go: true, keeps: () => true, allowListConfirmed: true };
       }
-      const answer = await ask(untrusted);
+      const answer = await code.ask({ pieces: untrusted });
       if (answer === "keep") {
         if (!(await trust(untrusted.map((piece) => piece.text)))) {
           notify("trust-failed");
@@ -338,8 +328,8 @@ export function createCodeTrust({
         componentChecks.end();
         stopComponents();
         stopTrusted();
-        componentQuestion.getState().question?.answer(false);
-        question.getState().question?.answer("cancel");
+        component.putAway();
+        code.putAway();
       };
     },
   };

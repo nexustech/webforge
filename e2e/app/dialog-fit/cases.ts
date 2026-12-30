@@ -158,6 +158,19 @@ async function selectHero(page: Page): Promise<Locator> {
   return panel;
 }
 
+/** Picks `source`, in a file called `name`, with the Add panel's Add from a File…, and gives the panel. */
+async function addFromFile(
+  app: WebforgeApp,
+  page: Page,
+  name: string,
+  source: string,
+): Promise<Locator> {
+  await stubFileDialogs(app, codeFile(name, source));
+  const panel = await sideTab(page, "Left", "Add");
+  await panel.getByRole("button", { name: "Add from a File…" }).click();
+  return panel;
+}
+
 /** Opens the Site panel's actions for the page `title`, and gives its menu. */
 async function pageActions(page: Page, title: string): Promise<Locator> {
   const panel = await sideTab(page, "Right", "Site");
@@ -1293,9 +1306,7 @@ export const CASES: readonly FitCase[] = [
     name: "Add from a File",
     kind: "dialog",
     open: async ({ app, page }) => {
-      await stubFileDialogs(app, codeFile("price-card.tsx", LOSES));
-      const panel = await sideTab(page, "Left", "Add");
-      await panel.getByRole("button", { name: "Add from a File…" }).click();
+      await addFromFile(app, page, "price-card.tsx", LOSES);
       const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
       await expect(dialog.getByText("This has a form")).toBeVisible({ timeout: CHECK_MS });
       return dialog;
@@ -1306,9 +1317,7 @@ export const CASES: readonly FitCase[] = [
     kind: "dialog",
     open: async ({ app, page }) => {
       const mistakes = Array.from({ length: 12 }, (_, at) => `import "missing-${at}";`).join("\n");
-      await stubFileDialogs(app, codeFile("mistakes.tsx", `${mistakes}\n${LOSES}`));
-      const panel = await sideTab(page, "Left", "Add");
-      await panel.getByRole("button", { name: "Add from a File…" }).click();
+      await addFromFile(app, page, "mistakes.tsx", `${mistakes}\n${LOSES}`);
       const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
       await expect(dialog.getByText("Line 12", { exact: true })).toBeAttached({
         timeout: CHECK_MS,
@@ -1321,9 +1330,7 @@ export const CASES: readonly FitCase[] = [
     name: "Confirm: delete a section made for the site",
     kind: "dialog",
     open: async ({ app, page }) => {
-      await stubFileDialogs(app, codeFile("price-card.tsx", LOSES));
-      const panel = await sideTab(page, "Left", "Add");
-      await panel.getByRole("button", { name: "Add from a File…" }).click();
+      const panel = await addFromFile(app, page, "price-card.tsx", LOSES);
       const add = page.getByRole("button", { name: "Keep the Code and Add" });
       await add.click({ timeout: CHECK_MS });
       // Its own group's: once it's been placed, Recently used lists it too.

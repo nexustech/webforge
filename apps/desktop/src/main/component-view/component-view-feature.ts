@@ -82,7 +82,7 @@ export function componentViewFeature(
       registerDomain(ipc, isTrustedSender, componentsChannels, {
         draw: withProject(session, draw),
         check: withProject(session, check),
-        chooseFile: withSite(session, chooseAndRead, async (reason) => staleFailure(reason)),
+        chooseFile: withSite(session, chooseAndRead, staleFailure),
       });
     },
     site: {

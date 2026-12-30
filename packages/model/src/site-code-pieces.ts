@@ -1,3 +1,4 @@
+import { componentName } from "./components.js";
 import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { SiteDoc } from "./site-doc.js";
 import { type ElementPlace, eachElement } from "./site-elements.js";
@@ -114,7 +115,7 @@ export function siteCodePieces(site: SiteDoc): SiteCodePiece[] {
       const own = components.get(node.type);
       if (own !== undefined && !drawn.has(node.type) && own.source.trim() !== "") {
         drawn.add(node.type);
-        const name = own.descriptor.label;
+        const name = componentName(own.descriptor);
         pieces.push({ kind: "component", name, on, nodeId: node.props.id, text: own.source });
       }
       const text = ownCodeIn(node)?.code;

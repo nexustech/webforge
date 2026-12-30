@@ -162,7 +162,7 @@ export const editPanelArea: Area<EditorContext> = {
             preferences={preferences}
             itemCss={itemCss}
             itemToShow={itemToShow}
-            notice={<KeepCodeNotice session={session} trust={trust} />}
+            notice={(id) => <KeepCodeNotice id={id} trust={trust} />}
             flush={() => engine.flush()}
             // An Appearance field's source shows in the Theme tab, or a kind's look in Theme
             // Studio, which the Theme tab's registration opens (3.12, CT-3).

@@ -10,7 +10,6 @@ import {
   newId,
   newSharedCopy,
   nodesIn,
-  oneLine,
   pastedCopies,
   type SharedSectionId,
   type SiteDoc,
@@ -120,8 +119,7 @@ function ownItems(library: ComponentLibrary, place: "section" | "element"): AddI
         : [
             {
               type,
-              // As the check for another by its name compares it, so no two rows read alike.
-              label: oneLine(label, 200),
+              label,
               icon: componentIcon(library.components, type),
               category: t("add.madeForSite"),
               ownComponent: stored.id,

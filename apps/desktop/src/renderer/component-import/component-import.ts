@@ -3,12 +3,18 @@ import {
   type ComponentDraft,
   type ComponentId,
   type ComponentProblem,
+  componentName,
   oneLine,
   type SiteDoc,
   type StoredComponent,
+  storedComponentType,
 } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { ChosenComponentFile, ComponentsApi } from "../../shared/ipc/components.js";
+import {
+  type ChosenComponentFile,
+  COMPONENT_FILE_NAME_MAX,
+  type ComponentsApi,
+} from "../../shared/ipc/components.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
@@ -88,7 +94,8 @@ export type ComponentImport = {
 };
 
 /** A name as it's compared: as the Add panel shows it, whatever its case. */
-const compared = (name: string) => shownName(name).toLocaleLowerCase();
+const compared = (descriptor: StoredComponent["descriptor"]) =>
+  componentName(descriptor).toLocaleLowerCase();
 
 /** What `site` has that `draft` matches: the same code, or another by its name for its place. */
 function matchIn(
@@ -96,25 +103,22 @@ function matchIn(
   draft: ComponentDraft,
 ): (Match & { readonly step: "already" | "sameName" }) | undefined {
   const all = Object.values(site.components);
-  const { label, place } = draft.descriptor;
+  const { place } = draft.descriptor;
   const same = all.find(({ source }) => source === draft.source);
   const found =
     same ??
     all.find(
       ({ descriptor }) =>
-        descriptor.place === place && compared(descriptor.label) === compared(label),
+        descriptor.place === place && compared(descriptor) === compared(draft.descriptor),
     );
   if (found === undefined) return undefined;
   return {
     step: same === undefined ? "sameName" : "already",
     id: found.id,
-    name: shownName(found.descriptor.label),
+    name: componentName(found.descriptor),
     place: found.descriptor.place,
   };
 }
-
-/** A name from a file, in one line with nothing in it that hides or turns the words round it. */
-const shownName = (name: string) => oneLine(name, 260);
 
 /** The dialog's controller, for the open site. */
 export function createComponentImport({
@@ -148,11 +152,8 @@ export function createComponentImport({
           matchIn(site(), draft) ?? {
             step: "passed",
             draft,
-            name: shownName(draft.descriptor.label),
-            // A form comes first: visitors would lose the most by it.
-            warnings: warnings.toSorted(
-              (a, b) => Number(b.code === "form") - Number(a.code === "form"),
-            ),
+            name: componentName(draft.descriptor),
+            warnings,
             busy: false,
           },
         );
@@ -182,7 +183,7 @@ export function createComponentImport({
       // Cancelled there, whatever the dialog showed stays.
       if (chosen.status === "cancelled") return;
       if (chosen.status === "failed") return show({ step: "notPicked" });
-      const name = shownName(chosen.name);
+      const name = oneLine(chosen.name, COMPONENT_FILE_NAME_MAX);
       if (chosen.status === "refused") {
         return show({ step: "unread", file: name, reason: chosen.reason });
       }
@@ -206,24 +207,19 @@ export function createComponentImport({
         set.replace({ ...idle, failed: "trust" });
         return;
       }
-      let came: ReturnType<typeof matchIn>;
       const id = await addComponent(session, draft, {
         kept: true,
         // Asked once more as it's added: trusting it took a moment.
-        fits: (latest) => {
-          came = matchIn(latest, draft);
-          return came === undefined && set.live();
-        },
-        label: (label) => t("history.addedComponentToPanel", { name: label }),
+        fits: (latest) => matchIn(latest, draft) === undefined && set.live(),
+        label: t("history.addedComponentToPanel", { name }),
         announce: true,
       });
       if (id === undefined) {
-        set.replace(came ?? { ...idle, failed: "add" });
+        set.replace(matchIn(site(), draft) ?? { ...idle, failed: "add" });
         return;
       }
       show({ step: "closed" });
-      const added = site().components[id];
-      if (added !== undefined) onAdded(added.type, added.descriptor.place);
+      onAdded(storedComponentType(id), draft.descriptor.place);
     },
     close() {
       const now = state.getState();

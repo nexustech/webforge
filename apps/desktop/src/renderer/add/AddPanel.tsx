@@ -225,20 +225,30 @@ function AddButton({
   }
   // One of the site's own has its right-click menu from its "…" button's.
   if (favourites === undefined || !canFavour || own) return trigger;
-  const favourite = favourites.has(item.type);
   return (
     <>
       {trigger}
       <PointMenu
         menu={favouriteMenu}
         label={item.label}
-        items={() => (
-          <DropdownMenuItem onSelect={() => favourites.toggle(item.type)}>
-            {t(favourite ? "add.favourite.remove" : "add.favourite.add")}
-          </DropdownMenuItem>
-        )}
+        items={() => <FavouriteItem type={item.type} favourites={favourites} />}
       />
     </>
+  );
+}
+
+/** Add to Favourites, or Remove from Favourites, in an item's menu. */
+function FavouriteItem({
+  type,
+  favourites,
+}: {
+  readonly type: string;
+  readonly favourites: NonNullable<AddPanelProps["favourites"]>;
+}) {
+  return (
+    <DropdownMenuItem onSelect={() => favourites.toggle(type)}>
+      {t(favourites.has(type) ? "add.favourite.remove" : "add.favourite.add")}
+    </DropdownMenuItem>
   );
 }
 
@@ -304,9 +314,7 @@ function OwnComponentMenu({
         <>
           {favourites === undefined ? null : (
             <>
-              <DropdownMenuItem onSelect={() => favourites.toggle(item.type)}>
-                {t(favourites.has(item.type) ? "add.favourite.remove" : "add.favourite.add")}
-              </DropdownMenuItem>
+              <FavouriteItem type={item.type} favourites={favourites} />
               <DropdownMenuSeparator />
             </>
           )}

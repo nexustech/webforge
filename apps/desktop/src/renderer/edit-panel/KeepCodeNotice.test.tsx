@@ -6,6 +6,7 @@ import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
+import { EditPanelHost } from "../editor/editing/EditPanelHost.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { KeepCodeNotice } from "./KeepCodeNotice.js";
 
@@ -27,7 +28,15 @@ describe("KeepCodeNotice (C7, #2165)", () => {
     const session = sessionWith(site);
     const untrustedComponents = createStore<ReadonlySet<ComponentId>>(() => new Set([card.id]));
     const confirmComponent = vi.fn(async () => true);
-    render(<KeepCodeNotice session={session} trust={{ untrustedComponents, confirmComponent }} />);
+    render(
+      <EditPanelHost
+        session={session}
+        flush={() => undefined}
+        notice={(id) => (
+          <KeepCodeNotice id={id} trust={{ untrustedComponents, confirmComponent }} />
+        )}
+      />,
+    );
     const keep = () => screen.queryByRole("button", { name: "Keep the Code…" });
 
     expect(keep()).toBeNull();

@@ -99,6 +99,7 @@ export {
   COMPONENT_SOURCE_MAX,
   type ComponentDraft,
   componentDescriptorSchema,
+  componentName,
   gonePictures,
   isOwnFieldName,
   isStoredComponentType,

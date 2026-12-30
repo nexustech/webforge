@@ -17,6 +17,7 @@ import { type ReactNode, useId, useState } from "react";
 import { useStore } from "zustand";
 import type { CodeTrust } from "../editor/code-trust.js";
 import { HelpButton } from "../help/index.js";
+import { useLastShown } from "../shell/last-shown.js";
 import type { ComponentImport, ImportState } from "./component-import.js";
 
 /** Props of {@link ComponentImportDialog}. */
@@ -194,10 +195,7 @@ export function ComponentImportDialog({
   copyFailed,
 }: ComponentImportDialogProps) {
   const now = useStore(controller.state);
-  // What it showed stays as it fades out.
-  const [last, setLast] = useState(now);
-  if (now.step !== "closed" && now !== last) setLast(now);
-  const state = now.step === "closed" ? last : now;
+  const state = useLastShown(now.step === "closed" ? null : now) ?? now;
   const [copied, setCopied] = useState<readonly ComponentProblem[]>();
   const notKept = useStore(untrustedComponents);
   const untrusted = state.step === "already" && notKept.has(state.id);
@@ -265,9 +263,7 @@ export function ComponentImportDialog({
         className="flex flex-col sm:max-w-lg"
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-1">
-            {t("componentImport.title")}
-          </DialogTitle>
+          <DialogTitle>{t("componentImport.title")}</DialogTitle>
         </DialogHeader>
         <Body state={state} untrusted={untrusted} />
         <DialogFooter className="shrink-0">

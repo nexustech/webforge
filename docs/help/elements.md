@@ -184,7 +184,7 @@ A site can hold sections and elements made for it alone, kept in its file with a
 Someone who writes code, or an AI, can make a section or an element for you and send it as a file ending in `.tsx` or `.txt`.
 
 1. Choose **Add from a File…** at the end of either tab of the [Add panel](add-panel.md), or in **Search Commands…**, and pick the file.
-2. {appName} checks it. If something in it won't be on your website, such as a form, you're told what before you decide.
+2. {appName} checks it. If something in it may not look or work as you expect, such as a form, which your website leaves out, you're told before you decide.
 3. If you trust whoever made it, choose **Keep the Code and Add**. It's now in the Add panel, under **Made for your site**, ready to place on any page. **Cancel** leaves your site as it was.
 
 **Keep the code only if you trust whoever made it.** {appName} runs it on this computer to draw it, sealed off from your files and the internet. Your visitors get the finished page, with none of this code.

@@ -128,15 +128,6 @@ describe("adding one from a file (C7, #2165)", () => {
     expect(controller.state.getState()).toEqual({ step: "notPicked" });
   });
 
-  it("puts a form that's left out first, wherever the check has it", async () => {
-    const { controller, check } = setUp();
-    const others = [componentProblem("handler", { line: 1 }), componentProblem("dead-button")];
-    const form = componentProblem("form", { line: 40 });
-    check.mockResolvedValueOnce({ status: "passed", draft: DRAFT, warnings: [...others, form] });
-    await controller.pick();
-    expect(controller.state.getState()).toMatchObject({ warnings: [form, ...others] });
-  });
-
   it("adds nothing when its code can't be trusted, and can be asked again", async () => {
     const { controller, trustSource, steps, own } = setUp();
     trustSource.mockResolvedValueOnce(false);
