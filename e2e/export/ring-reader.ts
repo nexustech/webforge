@@ -79,14 +79,19 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
       };
       // Read once: a focus moves nothing, which is checked too.
       // A question, a tab's text and a link of words are only words, which are read as such; a
-      // Carousel's dot is drawn smaller than it's pressed.
+      // Carousel's dot is drawn smaller than it's pressed, and a question with an icon is its icon:
+      // the next one's room above its words is there to be drawn on.
       const boxes = all
         .filter((element) =>
           element.matches(".btn, .input, .textarea, .select, .checkbox, :has(img, svg)"),
         )
         .map((element) => ({
           element,
-          box: boxOf(element.querySelector(":scope > .border-current") ?? element),
+          box: boxOf(
+            element.querySelector(
+              element.matches("summary") ? "img, svg" : ":scope > .border-current",
+            ) ?? element,
+          ),
         }));
       const words = new Map<Element, ReturnType<typeof wordsIn>>();
       const wordsBy = (root: Element) => {
