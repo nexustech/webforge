@@ -24,7 +24,7 @@ The pages you keep ticked, the template's and any you added from **More pages fo
 - points the template's buttons and links to the pages you keep at their sections, so _Get a quote_ scrolls to your contact details;
 - keeps the Header at the top as visitors scroll, so the menu is always in reach.
 
-Your site still has a **Page not found** page, for visitors who mistype an address.
+Your site still has a **Page not found** page, for visitors who mistype an address. If the template has a **Privacy** page, as Launch does, it stays a page of its own too, linked at the foot of the page and not in the menu.
 
 Look through the page once it opens: delete any section you don't need, and move the others into the order you want. Every template works as one page.
 
@@ -44,4 +44,4 @@ A button or text can link to a section the same way: see [Links](links.md).
 
 ## More pages later
 
-A one-page site can grow. Add a page in the Pages panel whenever you need one, such as a privacy page, and add it to the menu.
+A one-page site can grow. Add a page in the Pages panel whenever you need one, such as a privacy page, and link to it from the menu or the Footer.

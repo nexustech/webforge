@@ -1,5 +1,6 @@
 export { type BusinessDetails, businessDetailsSchema } from "./business.js";
 export { TEMPLATE_CATEGORIES, type TemplateCategory } from "./categories.js";
+export { staysPage } from "./one-page.js";
 export { pageChoicesSchema } from "./page-choices.js";
 export {
   insertRecipePage,

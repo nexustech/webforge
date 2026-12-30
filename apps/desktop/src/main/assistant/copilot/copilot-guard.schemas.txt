@@ -877,6 +877,7 @@
                   "AccountingService",
                   "LegalService",
                   "FinancialService",
+                  "Organization",
                   "Store",
                   "ClothingStore",
                   "BookStore",

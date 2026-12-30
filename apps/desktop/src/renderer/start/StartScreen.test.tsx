@@ -900,9 +900,9 @@ describe("an AI app's brief (4.12a, AIB-5)", () => {
     example: false,
     pages: 3,
     pageList: [
-      { id: "home", title: "Home", home: true },
-      { id: "services", title: "Services", home: false },
-      { id: "about", title: "About", home: false },
+      { id: "home", title: "Home", home: true, staysPage: false },
+      { id: "services", title: "Services", home: false, staysPage: false },
+      { id: "about", title: "About", home: false, staysPage: false },
     ],
     theme: "workshop",
     thumbnail: null,

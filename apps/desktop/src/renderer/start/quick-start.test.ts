@@ -215,7 +215,7 @@ describe("answers from an AI app's brief (4.12a, AIB-5)", () => {
     category,
     example: false,
     pages: 1,
-    pageList: [{ id: "home", title: "Home", home: true }],
+    pageList: [{ id: "home", title: "Home", home: true, staysPage: false }],
     theme,
     thumbnail: null,
   });

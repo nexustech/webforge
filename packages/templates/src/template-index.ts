@@ -4,6 +4,7 @@
 import blankImages from "../templates/blank/images.json" with { type: "json" };
 import cafeImages from "../templates/cafe/images.json" with { type: "json" };
 import consultantImages from "../templates/consultant/images.json" with { type: "json" };
+import launchImages from "../templates/launch/images.json" with { type: "json" };
 import personalImages from "../templates/personal/images.json" with { type: "json" };
 import photographerImages from "../templates/photographer/images.json" with { type: "json" };
 import repairImages from "../templates/repair/images.json" with { type: "json" };
@@ -25,6 +26,7 @@ export const TEMPLATE_IDS = [
   "trades",
   "repair",
   "consultant",
+  "launch",
   "photographer",
   "shop",
   "personal",
@@ -36,6 +38,7 @@ export const TEMPLATE_MANIFESTS = {
   blank: blankImages,
   cafe: cafeImages,
   consultant: consultantImages,
+  launch: launchImages,
   personal: personalImages,
   photographer: photographerImages,
   repair: repairImages,

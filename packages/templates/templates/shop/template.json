@@ -3,7 +3,7 @@
   "category": "shop",
   "example": false,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "Fern & Clay",
@@ -487,16 +487,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "home-0-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£24",
                                   "image": {
                                     "mediaId": "mZ2QC3LEY9HhC3vY"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -526,16 +526,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "home-1-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£18",
                                   "image": {
                                     "mediaId": "wXAt6GTcEc9PU3pi"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -565,16 +565,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "home-2-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£32",
                                   "image": {
                                     "mediaId": "YRv32JT9K5YvcAKC"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -646,42 +646,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "The planter is even lovelier in person. My fern has never looked better.",
-                      "name": "Priya",
-                      "role": "Bought a speckled planter",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "The planter is even lovelier in person. My fern has never looked better.",
+                      "name": "Priya",
+                      "role": "Bought a speckled planter"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "Beautifully packed, and the mug is my new favourite.",
-                      "name": "Daniel",
-                      "role": "Bought a tea mug",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Beautifully packed, and the mug is my new favourite.",
+                      "name": "Daniel",
+                      "role": "Bought a tea mug"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "Bought the gift box for my mum. She keeps telling everyone where it's from.",
-                      "name": "Grace",
-                      "role": "Bought a gift box",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Bought the gift box for my mum. She keeps telling everyone where it's from.",
+                      "name": "Grace",
+                      "role": "Bought a gift box"
                     }
                   }
                 ]
@@ -814,16 +814,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "shop-0-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£24",
                                   "image": {
                                     "mediaId": "mZ2QC3LEY9HhC3vY"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -853,16 +853,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "shop-1-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£18",
                                   "image": {
                                     "mediaId": "wXAt6GTcEc9PU3pi"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -892,16 +892,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "shop-2-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£32",
                                   "image": {
                                     "mediaId": "YRv32JT9K5YvcAKC"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -946,16 +946,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "shop-3-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£28",
                                   "image": {
                                     "mediaId": "WixueiIAo10WDreK"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -985,16 +985,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "shop-4-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£16",
                                   "image": {
                                     "mediaId": "oHhQG0s5KIPd4AiG"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -1024,16 +1024,16 @@
                                 "type": "BuyButton",
                                 "props": {
                                   "id": "shop-5-buy",
+                                  "examples": {
+                                    "price": true
+                                  },
                                   "label": "Buy now",
                                   "price": "£45",
                                   "image": {
                                     "mediaId": "AnDIxSsAEB1TkAIT"
                                   },
                                   "link": "",
-                                  "alignment": "left",
-                                  "examples": {
-                                    "price": true
-                                  }
+                                  "alignment": "left"
                                 }
                               }
                             ]
@@ -1138,16 +1138,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "maker-0",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Mia",
                       "role": "Potter",
                       "text": "<p>Throws every pot on the wheel, and names most of them.</p>",
                       "photo": {
                         "mediaId": "26AOvXVXEOrqwAYq"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   },
@@ -1155,16 +1155,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "maker-1",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Tom",
                       "role": "Glazes and packing",
                       "text": "<p>Mixes the glazes, packs your orders and answers your emails.</p>",
                       "photo": {
                         "mediaId": "ZmP8JDLfMeg9ZANS"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   }

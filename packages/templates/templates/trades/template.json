@@ -3,7 +3,7 @@
   "category": "trades",
   "example": true,
   "site": {
-    "formatVersion": 29,
+    "formatVersion": 30,
     "settings": {
       "general": {
         "name": "Brightside Electrical",
@@ -471,33 +471,33 @@
                     "type": "Stat",
                     "props": {
                       "id": "stat-0",
-                      "number": "1,200+",
-                      "label": "jobs done",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "1,200+",
+                      "label": "jobs done"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-1",
-                      "number": "15",
-                      "label": "years in business",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "15",
+                      "label": "years in business"
                     }
                   },
                   {
                     "type": "Stat",
                     "props": {
                       "id": "stat-2",
-                      "number": "2",
-                      "label": "electricians on the team",
                       "examples": {
                         "number": true
-                      }
+                      },
+                      "number": "2",
+                      "label": "electricians on the team"
                     }
                   }
                 ],
@@ -555,42 +555,42 @@
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-0",
-                      "quote": "Rewired our whole house in four days and left it spotless. Clear prices from the start.",
-                      "name": "Gareth",
-                      "role": "Full rewire",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Rewired our whole house in four days and left it spotless. Clear prices from the start.",
+                      "name": "Gareth",
+                      "role": "Full rewire"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-1",
-                      "quote": "Fitted our car charger the week after we asked. Neat job, and they showed us how the app works.",
-                      "name": "Nadia",
-                      "role": "EV charger",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Fitted our car charger the week after we asked. Neat job, and they showed us how the app works.",
+                      "name": "Nadia",
+                      "role": "EV charger"
                     }
                   },
                   {
                     "type": "Testimonial",
                     "props": {
                       "id": "testimonial-2",
-                      "quote": "Came out the same day when our power kept tripping, and found the fault in an hour.",
-                      "name": "Chris",
-                      "role": "Fault finding",
                       "examples": {
                         "quote": true,
                         "name": true,
                         "role": true
-                      }
+                      },
+                      "quote": "Came out the same day when our power kept tripping, and found the fault in an hour.",
+                      "name": "Chris",
+                      "role": "Fault finding"
                     }
                   }
                 ]
@@ -758,6 +758,9 @@
                     "type": "PricingPlan",
                     "props": {
                       "id": "price-0",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Safety check",
                       "price": "£160",
                       "period": "up to 10 circuits",
@@ -769,16 +772,16 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "price-1",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "New fuse box",
                       "price": "£550",
                       "period": "fitted",
@@ -790,16 +793,16 @@
                         "newTab": false
                       },
                       "featured": true,
-                      "badge": "For older homes",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": "For older homes"
                     }
                   },
                   {
                     "type": "PricingPlan",
                     "props": {
                       "id": "price-2",
+                      "examples": {
+                        "price": true
+                      },
                       "name": "Car charger",
                       "price": "from £850",
                       "period": "fitted",
@@ -811,10 +814,7 @@
                         "newTab": false
                       },
                       "featured": false,
-                      "badge": "",
-                      "examples": {
-                        "price": true
-                      }
+                      "badge": ""
                     }
                   }
                 ]
@@ -988,16 +988,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-0",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Dan",
                       "role": "Owner and electrician",
                       "text": "<p>Rewires, fuse boxes and anything tricky.</p>",
                       "photo": {
                         "mediaId": "trades-dan"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   },
@@ -1005,16 +1005,16 @@
                     "type": "TeamMember",
                     "props": {
                       "id": "member-1",
+                      "examples": {
+                        "name": true,
+                        "role": true,
+                        "text": true
+                      },
                       "name": "Priya",
                       "role": "Electrician",
                       "text": "<p>Lighting, car chargers and safety checks.</p>",
                       "photo": {
                         "mediaId": "trades-priya"
-                      },
-                      "examples": {
-                        "name": true,
-                        "role": true,
-                        "text": true
                       }
                     }
                   }
