@@ -1,5 +1,5 @@
 import type { SiteText } from "@webforge/i18n/site-text";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { useBox } from "./box-text.js";
 import { StrokeIcon } from "./stroke-icon.js";
@@ -103,6 +103,7 @@ export function EnlargeLink({
   name,
   siteText,
   className,
+  ratio,
   alone = false,
   children,
 }: {
@@ -110,6 +111,8 @@ export function EnlargeLink({
   readonly name: string;
   readonly siteText: SiteText;
   readonly className?: string;
+  /** The picture's shape, for a ring inside its edge to keep (`RING_INSIDE_CLASS`). */
+  readonly ratio?: { readonly width: number; readonly height: number };
   /** Whether nothing round it says that it opens alone, in the page's one lightbox. */
   readonly alone?: boolean;
   readonly children: ReactNode;
@@ -118,6 +121,9 @@ export function EnlargeLink({
     <a
       href={href}
       className={className}
+      {...(ratio === undefined
+        ? {}
+        : { style: { "--wf-ratio": `${ratio.width}/${ratio.height}` } as CSSProperties })}
       aria-label={
         name === ""
           ? siteText("siteText.openLargerPicture")

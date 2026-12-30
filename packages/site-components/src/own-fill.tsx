@@ -326,6 +326,7 @@ export function fillHoles(
         name={picture.alt.trim()}
         siteText={context.siteText}
         className={[RING_INSIDE_CLASS, ...hiddenAsIn(classesOf(className))].join(" ")}
+        ratio={picture.image}
         alone
       >
         {drawn}

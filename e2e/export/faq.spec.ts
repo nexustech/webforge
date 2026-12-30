@@ -92,7 +92,11 @@ test("numbers the questions a visitor sees, unheard, as nothing in their names i
 test("rings the question with the focus, on any Background (#1606, #3087)", async ({ page }) => {
   await openSite(page, FAQ_SITE, "index.html");
   for (const title of ["Lines", "Reversed", "Coloured"]) {
-    const { failures, read } = await readRings(page, `section:has(h2:text-is("${title}"))`);
+    await section(page, title).evaluate(
+      (each, name) => each.setAttribute("data-read", name),
+      title,
+    );
+    const { failures, read } = await readRings(page, `[data-read="${title}"]`);
     expect(read["a question"], title).toBeGreaterThan(1);
     expect(failures, title).toEqual([]);
   }

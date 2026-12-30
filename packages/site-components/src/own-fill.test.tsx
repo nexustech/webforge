@@ -147,7 +147,7 @@ describe("a picture that opens larger in a component's drawing (#2164)", () => {
   it("is in a link to its file, named by its alt text, and laid out as without it", () => {
     const plain = filled('<img data-wf-field="photo" class="h-48">', { photo });
     expect(filled(LARGER, { photo })).toBe(
-      `<a href="../images/cake.jpg" class="wf-ring-inside" aria-label="Open a larger image: A cake" data-wf-lightbox-item="" data-wf-enlarge="">${plain}</a>`,
+      `<a href="../images/cake.jpg" class="wf-ring-inside" style="--wf-ratio:1200/800" aria-label="Open a larger image: A cake" data-wf-lightbox-item="" data-wf-enlarge="">${plain}</a>`,
     );
     expect(filled(LARGER, { photo: { ...photo, alt: '"><b>' } })).toContain(
       'aria-label="Open a larger image: &quot;&gt;&lt;b&gt;"',

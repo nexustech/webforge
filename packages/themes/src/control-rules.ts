@@ -1,4 +1,9 @@
-import { RING_CLASS, RING_INSIDE_CLASS, type ThemeTokens } from "@webforge/model";
+import {
+  OWN_DRAWING_CLASS,
+  RING_CLASS,
+  RING_INSIDE_CLASS,
+  type ThemeTokens,
+} from "@webforge/model";
 import { AA_LARGE, contrastRatio, type Lab, SURFACES, toLab, toOklch } from "./colors.js";
 
 // How a visitor sees what can be pressed and typed in, whatever is behind it (WCAG 1.4.11, 2.4.7):
@@ -30,12 +35,15 @@ const RINGED = [
   ".checkbox:focus-visible",
   ".collapse:has(> summary:focus-visible)",
   ":is(.input, .textarea, .select):focus",
+  // A card or a logo that a component of the site's own makes a link of.
+  `.${OWN_DRAWING_CLASS} a:not(.${RING_INSIDE_CLASS}):has(img, svg):focus-visible`,
 ] as const;
 
 /**
  * The rings of a site.
  * - A picture that opens larger has it inside its edge ({@link RING_INSIDE_CLASS}), as what it's in may
- *   cut off what's outside. A shadow isn't drawn over a picture, so its light lines are a border.
+ *   cut off what's outside. A shadow isn't drawn over a picture, so its light lines are a border,
+ *   which would make one whose height follows its width a few pixels taller, but for its ratio.
  * - What has only its words, a link in a text above all, has a line in their colour: where they can be
  *   read, so can it, and a whole ring would cover the words beside it. As a base rule, so it's in place
  *   of the browser's own ring, which WebKit draws in one blue whatever is behind it. daisyUI takes it
@@ -47,6 +55,7 @@ export const RING_RULES: readonly string[] = [
   "    outline: 2px solid currentColor;",
   "    outline-offset: 2px;",
   "  }",
+  `  .${RING_INSIDE_CLASS}:focus-visible img { aspect-ratio: var(--wf-ratio); }`,
   "}",
   "@layer utilities {",
   `  :is(${RINGED.join(", ")}) {`,

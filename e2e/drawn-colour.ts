@@ -4,7 +4,7 @@ import type { Frame, JSHandle, Page } from "@playwright/test";
 // spaces (oklab, oklch, srgb), so what a computed style says is compared as one pixel of it.
 
 /** A colour as it's drawn: red, green, blue and alpha, 0 to 255 each. */
-export type DrawnColour = readonly [red: number, green: number, blue: number, alpha: number];
+type DrawnColour = readonly [red: number, green: number, blue: number, alpha: number];
 
 /** Reads a colour as the page draws it. Throws on what isn't one, naming it. */
 export type ColourReader = (colour: string) => DrawnColour;

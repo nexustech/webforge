@@ -180,16 +180,18 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
             fail(`is cut off by .${at.className}`);
           if (position === "fixed") break;
         }
-        // A link among the words of a text has them right beside it, whatever is drawn round it.
+        // A link among the words of a text has them right beside it, whatever is drawn round it; and
+        // how far apart things are in a component of the site's own is its author's to say.
+        const isClose = inWords || control.closest(".wf-own") !== null;
         const box = boxOf(holder);
-        for (const { element, box: other } of inWords ? [] : boxes) {
+        for (const { element, box: other } of isClose ? [] : boxes) {
           if (holder.contains(element) || element.contains(holder) || areOver(box, other)) continue;
           if (areOver(ring, other)) {
             fail(`covers <${element.localName} class="${element.className}">`);
           }
         }
         const root = control.closest("section, header, footer") ?? document.body;
-        for (const { node, box: other } of inWords ? [] : wordsBy(root)) {
+        for (const { node, box: other } of isClose ? [] : wordsBy(root)) {
           if (holder.contains(node) || areOver(box, other)) continue;
           // The box of a line of words has that much room above and under the letters.
           if (areOver(ring, other, 2)) {

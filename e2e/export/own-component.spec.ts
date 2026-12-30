@@ -155,7 +155,7 @@ test.describe("a picture that opens larger (#2164)", () => {
         await link.focus();
         // On the picture, inside its edge: this one is placed apart from its link, in a box that clips.
         const ring = link.getByRole("img");
-        await expect(ring).toHaveCSS("outline-style", "auto");
+        await expect(ring).toHaveCSS("outline-style", "solid");
         await expect(ring).toHaveCSS("outline-offset", /^-/);
         await page.keyboard.press("Enter");
       }
@@ -168,6 +168,27 @@ test.describe("a picture that opens larger (#2164)", () => {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await expect(link).toBeFocused();
+    }
+  });
+
+  test("stays the size it is with the keyboard on it, its height its own or its width's (#3087)", async ({
+    page,
+  }) => {
+    const link = linkOf(page, "Our shop");
+    const picture = link.getByRole("img");
+    for (const height of ["160px", "auto"]) {
+      await picture.evaluate((image, height) => {
+        image.setAttribute("class", "");
+        image.style.cssText = `width: 400px; height: ${height}`;
+      }, height);
+      await page.keyboard.press("Tab");
+      await link.blur();
+      const before = await boxOf(picture);
+      await link.focus();
+      await expect(picture).toHaveCSS("border-top-width", "6px");
+      const after = await boxOf(picture);
+      expect(after.width).toBeCloseTo(before.width, 0);
+      expect(after.height).toBeCloseTo(before.height, 0);
     }
   });
 

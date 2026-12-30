@@ -486,9 +486,10 @@
     outline: 2px solid currentColor;
     outline-offset: 2px;
   }
+  .wf-ring-inside:focus-visible img { aspect-ratio: var(--wf-ratio); }
 }
 @layer utilities {
-  :is(.wf-ring:focus-visible, .btn:focus-visible, .checkbox:focus-visible, .collapse:has(> summary:focus-visible), :is(.input, .textarea, .select):focus) {
+  :is(.wf-ring:focus-visible, .btn:focus-visible, .checkbox:focus-visible, .collapse:has(> summary:focus-visible), :is(.input, .textarea, .select):focus, .wf-own a:not(.wf-ring-inside):has(img, svg):focus-visible) {
     outline: 2px solid CanvasText;
     outline-offset: 2px;
     --tw-ring-shadow: 0 0 0 var(--wf-ring-reach, 6px) Canvas;
