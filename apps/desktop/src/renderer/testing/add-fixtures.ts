@@ -1,3 +1,5 @@
+import type { ComponentId } from "@webforge/model";
+import { createStore } from "zustand/vanilla";
 import type { AddPanelOptions } from "../add/register-add-panel.js";
 import { registriesForTest } from "./fixtures.js";
 
@@ -12,6 +14,8 @@ export function addPanelOptionsForTest(options: Partial<AddPanelOptions> = {}): 
   return {
     flush: () => undefined,
     sharedActions: { rename: () => undefined, remove: () => undefined },
+    ownActions: { addFromFile: () => undefined, remove: () => undefined },
+    notKept: createStore<ReadonlySet<ComponentId>>(() => new Set()),
     preferences,
     commands,
     preview: () => null,

@@ -82,6 +82,8 @@ export const main = {
   "assistant.version.before": "Before the assistant's changes",
   "blog.import.chooseTitle": "Import Posts",
   "blog.import.fileType": "Markdown or CSV",
+  "componentImport.chooseTitle": "Add from a File",
+  "componentImport.fileType": "Code files",
   "diagnostics.save.fileName": "{appName} diagnostics",
   "diagnostics.save.fileType": "JSON file",
   "diagnostics.save.title": "Save the Diagnostics Report",

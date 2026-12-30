@@ -69,7 +69,8 @@ function wordsOf(
     case "used.added":
       // Webforge's own components only: the summary never names a site's own (#2158), which is
       // the person's content.
-      return name === "shared" ? t("diagnostics.name.sharedSection") : CATALOGUE[name]?.label;
+      if (name === "shared") return t("diagnostics.name.sharedSection");
+      return name === "custom" ? t("diagnostics.name.madeForSite") : CATALOGUE[name]?.label;
     case "failures.export":
     case "failures.publish":
     case "failures.save":

@@ -24,6 +24,6 @@ A component can't bring a script, nor write the attributes one of Webforge's rea
 
 ## Changing the contract
 
-A component stores the number of the contract it was written for (`COMPONENT_CONTRACT`, in `@webforge/model`). Any change to what is offered makes a new number, additions included. Version 1 stays open until C7 ([#2165](https://github.com/nexustech/webforge/issues/2165)) merges. ADR 0028's amendment on the contract says what a number promises.
+A component stores the number of the contract it was written for (`COMPONENT_CONTRACT`, in `@webforge/model`). Any change to what is offered makes a new number, additions included. Version 1 is closed since C7 ([#2165](https://github.com/nexustech/webforge/issues/2165)), which lets people add components, so any change now makes version 2. ADR 0028's amendment on the contract says what a number promises.
 
 `contract.test.tsx` holds the types, the code, the check and the number to each other.

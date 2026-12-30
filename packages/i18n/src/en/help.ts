@@ -76,6 +76,7 @@ export const help = {
   "diagnostics.name.host.ftp": "FTP",
   "diagnostics.name.host.sftp": "SFTP",
   "diagnostics.name.sharedSection": "Shared section",
+  "diagnostics.name.madeForSite": "Made for a site",
   "diagnostics.name.command.openRecent": "Open Recent",
   "diagnostics.name.command.goToPage": "Go to Page",
   "diagnostics.name.command.helpPage": "A help page",

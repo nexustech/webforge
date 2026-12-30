@@ -180,7 +180,7 @@ function summaryShape<C extends z.ZodType, P extends z.ZodType>(
     /** What is used: each command, and each kind of section and element added. */
     used: z.strictObject({
       commands: counts(USAGE_COMMANDS),
-      added: counts([...lists.components, "shared"]),
+      added: counts([...lists.components, "shared", "custom"]),
     }),
     /** What fails, by code; and how many crash reports the folder holds. */
     failures: z.strictObject({
@@ -403,7 +403,11 @@ export function createUsageSummary(options: {
         bump(summary.used.commands, event.id, COMMANDS);
         return;
       case "added":
-        if (event.type === "shared" || names.components.has(event.type)) {
+        if (
+          event.type === "shared" ||
+          event.type === "custom" ||
+          names.components.has(event.type)
+        ) {
           summary.used.added[event.type] = (summary.used.added[event.type] ?? 0) + 1;
         }
         return;

@@ -4,6 +4,7 @@ import { aiAppsArea } from "./ai-apps/area.js";
 import { assistantOverlaysArea, assistantPanelArea } from "./assistant/area.js";
 import { clipboardCommandsArea, styleCommandsArea } from "./clipboard/area.js";
 import { codeTrustArea } from "./code-trust/area.js";
+import { componentImportArea } from "./component-import/area.js";
 import { editPanelArea } from "./edit-panel/area.js";
 import {
   canvasCommandsArea,
@@ -120,6 +121,7 @@ export const WINDOW_AREAS: readonly Area<WindowContext>[] = [
   crashReportsArea,
   viewCommandsArea,
   codeTrustArea,
+  componentImportArea,
   exportCommandArea,
   saveSiteZipArea,
   keptCopyArea,

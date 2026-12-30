@@ -10,7 +10,13 @@ import { EditPanelHost, type EditPanelHostProps } from "../editor/editing/EditPa
 import { type ItemCssServices, itemCssThrough } from "../editor/editing/ItemCssView.js";
 import { itemCssApi } from "../editor/item-css.js";
 import { provide } from "../editor/services.js";
-import { ItemToShow, OwnDrawings, OwnThemes, SiteWide } from "../editor/window-services.js";
+import {
+  ItemToShow,
+  OwnDrawings,
+  OwnThemes,
+  SiteWide,
+  TrustedCode,
+} from "../editor/window-services.js";
 import { fieldRenderers } from "../fields/index.js";
 import { HelpButton } from "../help/index.js";
 import { reasonOf } from "../shell/CommandLabel.js";
@@ -18,6 +24,7 @@ import { useCommand, useCommandRegistry } from "../shell/command-context.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { type PreferencesStore, usePreferences } from "../shell/preferences-store.js";
 import { oneOffToOwn, THEME_PANEL_ID } from "../theme/index.js";
+import { KeepCodeNotice } from "./KeepCodeNotice.js";
 
 /** `preferences` with `closed` as the option groups closed for component `type` (UX-13). */
 function withClosedGroups(
@@ -120,7 +127,7 @@ function PreferredEditPanel({
 export const editPanelArea: Area<EditorContext> = {
   id: "editPanel",
   provides: [provide(ItemToShow, () => createStore(() => ({})))],
-  uses: [SiteWide, OwnThemes, OwnDrawings],
+  uses: [SiteWide, OwnThemes, OwnDrawings, TrustedCode],
   register: ({ api, session, panels, preferences, engine, imagePicks, use }) => {
     // Images, links, icons, and colours with the theme's own colours and a contrast warning (1.37,
     // UX-25); a one-off colour offered as one of the person's colours, through the theme's edits,
@@ -140,6 +147,7 @@ export const editPanelArea: Area<EditorContext> = {
       }),
     });
     const css = itemCssThrough(api);
+    const trust = use(TrustedCode);
     const drawings = use(OwnDrawings);
     const itemCss = {
       ...css,
@@ -154,6 +162,7 @@ export const editPanelArea: Area<EditorContext> = {
             preferences={preferences}
             itemCss={itemCss}
             itemToShow={itemToShow}
+            notice={(id) => <KeepCodeNotice id={id} trust={trust} />}
             flush={() => engine.flush()}
             // An Appearance field's source shows in the Theme tab, or a kind's look in Theme
             // Studio, which the Theme tab's registration opens (3.12, CT-3).

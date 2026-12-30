@@ -95,9 +95,22 @@ describe("the site's own components among the code to confirm (C5, #2163)", () =
     );
 
     expect(siteCodePieces(doc)).toEqual([
-      { kind: "component", name: "card", on: doc.homePageId, nodeId: "first", text: "card()" },
+      {
+        kind: "component",
+        name: "card",
+        place: "element",
+        on: doc.homePageId,
+        nodeId: "first",
+        text: "card()",
+      },
     ]);
     expect(siteCodePieces(withKeptCode(doc, () => false))).toEqual([]);
+  });
+
+  it("names one with nothing in it that turns or hides the words round it", () => {
+    const card = testComponent("card000000000000", { label: "Price\n\u202Ecard" });
+    const doc = testSite([testNode(card.type, "one")], { components: { [card.id]: card } });
+    expect(siteCodePieces(doc)).toMatchObject([{ name: "Price card" }]);
   });
 });
 
@@ -156,6 +169,19 @@ describe("withKeptCode (#649)", () => {
     expect(one.components[said.id]?.source).toBe("");
     expect(one.components[unsaid.id]?.source).toBe("export default () => 'unsaid'");
     expect(doc.components[said.id]?.source).toBe("export default () => 'said'");
+  });
+
+  it("asks for a component's source as a component's, and all else as the site's (#2165)", () => {
+    const card = { ...testComponent("card000000000000"), source: "card()" };
+    const asked = new Map<string, string>();
+    const doc = { ...site(), components: { [card.id]: card } };
+    withKeptCode(doc, (text, kind) => {
+      asked.set(text, kind);
+      return true;
+    });
+    expect(asked.get("card()")).toBe("component");
+    asked.delete("card()");
+    expect(new Set(asked.values())).toEqual(new Set(["site"]));
   });
 
   it("never asks about blank code", () => {

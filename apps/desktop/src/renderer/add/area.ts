@@ -1,19 +1,24 @@
 import type { CanvasEngine } from "@webforge/engine";
+import { createStore } from "zustand/vanilla";
 import type { Area, EditorContext } from "../editor/areas.js";
 import { provide } from "../editor/services.js";
 import { sharedSection } from "../editor/shared-sections.js";
 import { sitePostsOf } from "../editor/site-posts.js";
 import {
+  NewAddItem,
   SectionPreviews,
   SharedSectionNamingRequest,
   SiteWide,
+  TrustedCode,
 } from "../editor/window-services.js";
 import { canvasImageResolver } from "../media/index.js";
 import { removeSharedSection } from "../shared-sections/index.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
 import { followLayoutLock } from "../shell/preferences-store.js";
 import { canvasSettingsContext } from "../site-settings/index.js";
 import { ownItemContexts } from "./preview-samples.js";
 import { type AddPanelRegistration, registerAddPanel } from "./register-add-panel.js";
+import { removeOwnComponent } from "./remove-own-component.js";
 import { createSectionPreviews } from "./section-preview.js";
 
 /**
@@ -23,10 +28,11 @@ import { createSectionPreviews } from "./section-preview.js";
  */
 export const addPanelArea: Area<EditorContext> = {
   id: "addPanel",
-  uses: [SiteWide, SharedSectionNamingRequest],
+  uses: [SiteWide, SharedSectionNamingRequest, TrustedCode],
   // The sections' larger previews (UX-10), drawn with the site's theme: made once for the window's
   // session, so the drawings they keep outlive the panel registering again with each engine.
   provides: [
+    provide(NewAddItem, () => createStore(() => null)),
     provide(SectionPreviews, ({ api, session }) => {
       const own = ownItemContexts({
         siteNow: () => session.history.document.getState(),
@@ -76,6 +82,11 @@ export const addPanelArea: Area<EditorContext> = {
           },
           remove: (id) => removeSharedSection(session, id, siteWide),
         },
+        ownActions: {
+          addFromFile: () => void commands.run(COMMAND_IDS.addFromFile),
+          remove: (id) => void removeOwnComponent(session, id, siteWide),
+        },
+        notKept: use(TrustedCode).untrustedComponents,
         // Its favourites and recents (1.34), which it follows without being registered again (its
         // tab and + place stay).
         preferences,
@@ -100,7 +111,13 @@ export const addPanelArea: Area<EditorContext> = {
         shownWith = undefined;
       };
     });
+    const stopNew = use(NewAddItem).subscribe((added) => {
+      if (added !== null) {
+        registration?.show(added.type, added.place === "section" ? "sections" : "elements");
+      }
+    });
     return () => {
+      stopNew();
       stopEngine();
       stopLock();
       registration?.remove();

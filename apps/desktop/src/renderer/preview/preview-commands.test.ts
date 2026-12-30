@@ -267,7 +267,7 @@ describe("registerPreviewCommands: the site's code (#649)", () => {
     expect(api.update).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(trust.trust).toHaveBeenCalledWith(SESSION, ["mine()"]);
+    expect(trust.trust).toHaveBeenCalledWith(SESSION, [{ kind: "site", text: "mine()" }]);
     expect(api.update).toHaveBeenCalledTimes(2);
     const [trusted] = trust.trust.mock.invocationCallOrder;
     expect(api.update.mock.invocationCallOrder[1]).toBeGreaterThan(trusted ?? Infinity);

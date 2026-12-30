@@ -4,7 +4,7 @@ id: add-panel
 title: The Add panel
 summary: Find sections and elements and add them to your page.
 related: [sections, elements, header-and-footer, editing-on-the-page]
-updated: 2026-12-26
+updated: 2026-12-30
 ---
 
 # The Add panel
@@ -32,7 +32,10 @@ Hover over a section to see a larger preview of it, as it looks once filled in. 
 - **Favourites:** right-click any item and choose **Add to Favourites** to keep it at the top.
 - **Recently used** lists the last few things you added.
 - **Suggested** (Elements tab) lists what fits inside the selected item, such as another question for an FAQ or a column for Columns.
+- **Made for your site** lists the sections and elements [made for your site alone](elements.md#a-section-or-element-made-for-your-site), if it has any.
 - **Shared sections** (Sections tab) lists the [sections you've shared](header-and-footer.md#shared-sections). Clicking one places another linked copy of it.
+
+**Add from a File…**, at the end of each tab, adds a section or an element someone made for you. See [Adding one from a file](elements.md#adding-one-from-a-file).
 
 The Header and Footer aren't in the Add panel: every page already has them.
 

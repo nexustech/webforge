@@ -1,8 +1,6 @@
 import type { CanvasEngine } from "@webforge/engine";
 import {
   createRecentlyUsed,
-  eachNode,
-  expandSharedCopies,
   hasPicture,
   type NodeDoc,
   type OwnDrawing,
@@ -31,7 +29,7 @@ import { drawingOf, hasDied, UNTRUSTED } from "../../shared/own-drawing-answers.
 import { reportFailure } from "../log.js";
 
 import type { EditorSession } from "./editor-session.js";
-import { canvasLayout } from "./shared-layout.js";
+import { canvasLayout, nodesShownOn } from "./shared-layout.js";
 import { classesOfHtml, cssCandidates, type DrawnClasses } from "./site-css.js";
 
 /** The most kept of what was drawn, in characters with the values it's kept by, for a page shown again. */
@@ -136,8 +134,7 @@ type Held = Placed & {
 };
 
 /**
- * The elements on page `pageId` that the site's own components draw, as the canvas shows it: the
- * Header, the page with its copies of shared sections, a post's design and the Footer.
+ * The elements on page `pageId` that the site's own components draw, as the canvas shows it.
  */
 function wantedOn(
   site: SiteDoc,
@@ -146,10 +143,8 @@ function wantedOn(
 ) {
   const components = new Map(Object.values(site.components).map((each) => [each.type, each]));
   if (components.size === 0) return [];
-  const { header, footer } = canvasLayout(site, pageId);
-  const content = expandSharedCopies(site.pages[pageId]?.doc.content ?? [], site.sharedSections);
   const wanted: Wanted[] = [];
-  for (const { node } of eachNode([...header, ...content, ...footer])) {
+  for (const node of nodesShownOn(site, pageId)) {
     const component = components.get(node.type);
     if (component !== undefined) wanted.push(wantedFor(site, node, component, nameOf(component)));
   }

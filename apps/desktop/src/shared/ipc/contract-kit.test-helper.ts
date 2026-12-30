@@ -134,6 +134,10 @@ let missing = "";
 function make(schema: z.ZodType, path = ""): unknown {
   const made = makeAt(schema, path);
   if (made === undefined && missing === "") missing = `${path || "(top)"} (${defOf(schema).type})`;
+  // An item the whole list refuses (a component's warnings hold no error): none, where it may.
+  if (Array.isArray(made) && !schema.safeParse(made).success && schema.safeParse([]).success) {
+    return [];
+  }
   return made;
 }
 

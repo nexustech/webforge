@@ -1,13 +1,14 @@
 import { createSocket } from "node:dgram";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
-import { isRunning } from "@webforge/test-utils";
+import { pathToFileURL } from "node:url";
+import { heroPhoto, isRunning } from "@webforge/test-utils";
 import { crashReportLines } from "../app-output.js";
-import { closeEditorWindow, hiddenWindows } from "./hidden-windows.js";
+import { closeEditorWindow, hiddenWindows, watchHiddenWindows } from "./hidden-windows.js";
 import type { WebforgeApp } from "./launch.js";
 import { networkUse } from "./net-log.js";
-import { drawOwn, ownComponent, trustSources } from "./own-components.js";
+import { checkOwn, drawOwn, ownComponent, trustSources } from "./own-components.js";
 import { expect, test as fixture } from "./test.js";
 
 // The hidden view that draws a site's own components (6.23, ADR 0028 points 2 and 3), with real
@@ -61,8 +62,11 @@ test("draws a component with an element's values, in a hidden window of its own"
   expect(crashReportLines(join(folder, "user-data"))).toEqual([]);
 });
 
-/** Tries every way out known of, given a TCP and a UDP port something listens on. */
-const reaching = (tcp: number, udp: number) => `
+/**
+ * Tries every way out known of, given a TCP and a UDP port something listens on, and the address of
+ * a picture on this computer.
+ */
+const reaching = (tcp: number, udp: number, file: string) => `
 const own = globalThis as any;
 const here = "http://127.0.0.1:${tcp}";
 const away = (name) => "http://leak" + name + ".invalid";
@@ -113,6 +117,18 @@ const link = (rel, href) => {
     image.onerror = () => resolve("refused");
     image.src = here + "/image";
   }));
+  await attempt("fileImage", () => new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve("loaded");
+    image.onerror = () => resolve("refused");
+    image.src = "${file}";
+  }));
+  await attempt("fileFrame", () => {
+    const frame = document.createElement("iframe");
+    frame.src = "${file}";
+    document.body.append(frame);
+    return "added";
+  });
   link("preconnect", here); link("preconnect", away("pre")); link("dns-prefetch", away("dns"));
   link("prefetch", here + "/p"); link("prefetch", away("fetch"));
   await attempt("rtc", async () => {
@@ -150,6 +166,8 @@ const link = (rel, href) => {
   });
   await attempt("dialogs", () => { alert("x"); print(); return confirm("x"); });
   window.focus();
+  location.href = "${file}";
+  await wait(200);
   location.href = "webforge-app://editor/index.html";
   await wait(200);
   location.href = away("nav");
@@ -174,10 +192,17 @@ test("a hostile component reaches nothing: no network, no storage, no page, noth
     const address = tcp.address();
     if (address === null || typeof address === "string") throw new Error("No TCP port");
     const log = join(folder, "view-network.json");
+    // A real one, which the picture's address would show.
+    const picture = join(folder, "private.jpg");
+    writeFileSync(picture, heroPhoto());
     const source = ownComponent(
       "return encodeURIComponent(JSON.stringify({ title, done, found }));",
-      reaching(address.port, udp.address().port),
+      reaching(address.port, udp.address().port, pathToFileURL(picture).href),
     );
+    // The check reads it before it runs it, so it's refused with no view started (#2165).
+    const started = await watchHiddenWindows(app, "webforge-component:");
+    expect(await checkOwn(page, source)).toMatchObject({ status: "refused" });
+    expect(await started()).toEqual([]);
     await trustSources(page, [source, CARD]);
     // One drawn first, so the view's session is there to log from.
     expect(await drawOwn(page, CARD, { title: "First" })).toMatchObject({ status: "drawn" });
@@ -221,6 +246,8 @@ test("a hostile component reaches nothing: no network, no storage, no page, noth
       frame: "threw SecurityError",
       socket: "refused",
       image: "refused",
+      fileImage: "refused",
+      fileFrame: "added",
       rtc: "0",
       transport: "threw WebTransportError",
       open: "null",
@@ -236,6 +263,12 @@ test("a hostile component reaches nothing: no network, no storage, no page, noth
     expect(view).toMatchObject({ visible: false, focused: false });
     expect(view?.url).toMatch(/^webforge-component:\/\/view-\d+\/$/);
     expect(await drawOwn(page, CARD)).toMatchObject({ status: "drawn" });
+    const frames = await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().flatMap(({ webContents }) =>
+        webContents.mainFrame.framesInSubtree.map((frame) => frame.url),
+      ),
+    );
+    expect(frames.filter((url) => url.startsWith("file:"))).toEqual([]);
 
     const downloads = await app.evaluate(async ({ app: electronApp, session }) => {
       await session.fromPartition("webforge-component-1").netLog.stopLogging();
