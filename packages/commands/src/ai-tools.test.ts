@@ -105,7 +105,6 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
   });
 
   it("comes after the rule for facts and before the design, for an AI app", () => {
-    expect(AI_APP_INSTRUCTIONS.split("\n- ")[0]).toContain(EXAMPLES_RULE);
     const order = [EXAMPLES_RULE, SITE_VOICE_GUIDANCE, DESIGN_GUIDANCE];
     expect(AI_APP_INSTRUCTIONS).toBe(order.join("\n"));
   });
