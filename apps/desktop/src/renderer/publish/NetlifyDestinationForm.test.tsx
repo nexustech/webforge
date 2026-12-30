@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
@@ -232,6 +232,115 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     rerender(form({ message: "Another has that name." }));
     expect(screen.getByLabelText("Netlify site")).toBeTruthy();
     expect(netlify.sites).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the picker while the sites are read again, and makes no new site until they are (#3138)", async () => {
+    let answer: (sites: Awaited<ReturnType<NetlifyDestinationApi["sites"]>>) => void = () =>
+      undefined;
+    const waits = () =>
+      new Promise<Awaited<ReturnType<NetlifyDestinationApi["sites"]>>>((resolve) => {
+        answer = resolve;
+      });
+    const netlify = fakeNetlify({
+      sites: vi
+        .fn<NetlifyDestinationApi["sites"]>(waits)
+        .mockResolvedValueOnce({ status: "listed", sites: [SHOP] }),
+    });
+    const onSave = vi.fn();
+    const form = (refused?: NetlifyDestinationFormProps["refused"]) => (
+      <InPublish
+        form={(back) => (
+          <NetlifyDestinationForm
+            netlify={netlify}
+            refused={refused}
+            onSave={onSave}
+            onBack={back}
+          />
+        )}
+      />
+    );
+    const { rerender } = render(form());
+    const user = userEvent.setup({ delay: null });
+    const save = () => user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+    await user.type(screen.getByLabelText("New site's name (optional)"), "rosas-shop");
+    await save();
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    /** What the person chose and typed is still on screen, and Save makes nothing. */
+    const kept = async (why: string) => {
+      expect(screen.getByLabelText<HTMLSelectElement>("Netlify site").value).toBe("new");
+      expect(screen.getByLabelText<HTMLInputElement>("New site's name (optional)").value).toBe(
+        "rosas-shop",
+      );
+      await save();
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(describedText(screen.getByRole("button", { name: "Save" }))).toContain(why);
+      expect(screen.getByText("Look for it under Netlify site.")).toBeTruthy();
+    };
+    // Under way.
+    rerender(form({ message: "Look for it under Netlify site.", readSites: true }));
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(2));
+    await kept("Getting your Netlify sites: wait until they're listed.");
+    // Failed: said, and brought into view, and Try Again reads them again.
+    const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+    await act(async () => answer({ status: "failed", reason: "timeout" }));
+    expect(screen.getByText("Netlify didn't answer in time. Try again.")).toBeTruthy();
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest" });
+    expect(
+      (scrolled.mock.instances[0] as unknown as HTMLElement).contains(
+        screen.getByRole("button", { name: "Try Again" }),
+      ),
+    ).toBe(true);
+    scrolled.mockRestore();
+    await kept("Your Netlify sites couldn't be read: choose Try Again first.");
+    await user.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(netlify.sites).toHaveBeenCalledTimes(3);
+    // The button stays while they're read, so the focus does too.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try Again" }));
+    await kept("Getting your Netlify sites: wait until they're listed.");
+    // Read: the new site is in the list, and Save works again.
+    await act(async () => answer({ status: "listed", sites: [SHOP, STAGING] }));
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(screen.getByRole("option", { name: /rosas-staging/ })).toBeTruthy();
+    await save();
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it("saves to a site there already while the sites can't be read again (#3138)", async () => {
+    const sites = vi
+      .fn<NetlifyDestinationApi["sites"]>(async () => ({ status: "failed", reason: "timeout" }))
+      .mockResolvedValueOnce({ status: "listed", sites: [SHOP] });
+    const netlify = fakeNetlify({ sites });
+    const onSave = vi.fn();
+    const form = (refused?: NetlifyDestinationFormProps["refused"]) => (
+      <InPublish
+        form={(back) => (
+          <NetlifyDestinationForm
+            netlify={netlify}
+            refused={refused}
+            onSave={onSave}
+            onBack={back}
+          />
+        )}
+      />
+    );
+    const { rerender } = render(form());
+    const user = userEvent.setup({ delay: null });
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await screen.findByLabelText("Netlify site");
+    rerender(form({ message: "It may be there.", readSites: true }));
+    await screen.findByRole("button", { name: "Try Again" });
+    await user.selectOptions(screen.getByLabelText("Netlify site"), SHOP.id);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      name: SHOP.name,
+      site: SHOP,
+      signIn: { handle: HANDLE },
+    });
   });
 
   it("makes a new site, named or left for Netlify to name", async () => {

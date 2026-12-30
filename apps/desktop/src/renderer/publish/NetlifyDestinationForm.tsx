@@ -208,18 +208,30 @@ export function NetlifyDestinationForm({
   // nothing is asked.
   const { sites: listSites } = netlify;
   // Read again when a new site may have been made though Netlify didn't answer (#3138). The last
-  // such refusal is kept: a later one of another kind mustn't read them once more, as the picker goes
-  // while they're read.
+  // such refusal is kept: a later one of another kind mustn't read them once more.
   const [again, setAgain] = useState(refused?.readSites === true ? refused : undefined);
   if (refused?.readSites === true && refused !== again) setAgain(refused);
+  // How many times Try Again was pressed.
+  const [tries, setTries] = useState(0);
   const listing =
     account === undefined
       ? undefined
-      : { key: [account, listSites, again], load: () => listSites(account) };
+      : { key: [account, listSites, again, tries], load: () => listSites(account) };
   const read = useLoaded(listing?.key, listing?.load ?? unasked, {
     context: "publish.netlify.sites",
   });
   const sites: Sites = account === undefined ? undefined : read;
+  // The sites as last read with this sign-in, kept while they're read again and if that fails: the
+  // picker and what's chosen in it stay on screen (#3138).
+  const current = listedIn(sites);
+  const [lastRead, setLastRead] = useState<{
+    readonly account: NetlifyAccount | undefined;
+    readonly sites: readonly NetlifySite[];
+  }>();
+  if (current !== undefined && lastRead?.sites !== current) {
+    setLastRead({ account, sites: current });
+  }
+  const listed = current ?? (lastRead?.account === account ? lastRead?.sites : undefined);
 
   const signIn = async (via: "browser" | "token", token = "") => {
     setSigning({ status: "waiting", via });
@@ -262,13 +274,24 @@ export function NetlifyDestinationForm({
     }
   };
 
-  const listed = listedIn(sites) ?? [];
-  const siteOf = (id: string) => listed.find((site) => site.id === id);
+  const siteOf = (id: string) => listed?.find((site) => site.id === id);
+  const status = (
+    <SiteStatus sites={sites} tried={tries > 0} onTryAgain={() => setTries((count) => count + 1)} />
+  );
 
   const spec: FormSpec<NetlifyValues, NetlifySaved> = {
-    fields: (values) => fieldsFor(values, sites, editing?.signedIn === true),
+    fields: (values) => fieldsFor(values, listed, editing?.signedIn === true),
     schema: outputSchema,
     toModel: (values) => toOutput(values, account, siteOf(values.site)),
+    // No new site from a list that isn't up to date: the last one asked for may be there, unseen, and
+    // this would make a second (#3138).
+    holdSave: (values) =>
+      account !== undefined &&
+      values.site === NEW_SITE &&
+      current === undefined &&
+      (sites?.status === "loading"
+        ? reason("publish.netlify.newSite.reading")
+        : reason("publish.netlify.newSite.unread")),
     after: (values) => ({
       token: (
         <>
@@ -282,15 +305,24 @@ export function NetlifyDestinationForm({
             onConnect={() => void signIn("token", values.token.trim())}
           />
           {/* The picker shows once they're listed: until then, loading, or why it couldn't. */}
-          <SiteStatus sites={sites} />
+          {listed === undefined && status}
         </>
       ),
       // Netlify may keep a new project private: said before it's made, not as a warning.
       newSite: (
-        <p className="text-sm text-muted-foreground">{t("publish.netlify.newSite.private")}</p>
+        <>
+          <p className="text-sm text-muted-foreground">{t("publish.netlify.newSite.private")}</p>
+          {status}
+        </>
       ),
-      site: account !== undefined && siteOf(values.site) && (
-        <VisitorAccess check={netlify.checkAccess} account={account} siteId={values.site} />
+      // Read again, it's said under the last field, so no field moves as it comes and goes.
+      site: (
+        <>
+          {account !== undefined && siteOf(values.site) && (
+            <VisitorAccess check={netlify.checkAccess} account={account} siteId={values.site} />
+          )}
+          {values.site !== NEW_SITE && status}
+        </>
       ),
     }),
   };
@@ -315,8 +347,11 @@ export function NetlifyDestinationForm({
 }
 
 /** The fields: the name, the token, and once there's a sign-in, the site picker. */
-function fieldsFor(values: NetlifyValues, sites: Sites, savedSignIn: boolean): FormField[] {
-  const listed = listedIn(sites);
+function fieldsFor(
+  values: NetlifyValues,
+  listed: readonly NetlifySite[] | undefined,
+  savedSignIn: boolean,
+): FormField[] {
   const picker: FormField[] =
     listed !== undefined
       ? [
@@ -498,23 +533,55 @@ function listedIn(sites: Sites): readonly NetlifySite[] | undefined {
     : undefined;
 }
 
-/** The site picker's state: loading, or why it failed (main's reason, or a call that failed). */
-function SiteStatus({ sites }: { readonly sites: Sites }) {
+/**
+ * How reading the sites goes: under way, or why it failed (main's reason, or a call that failed),
+ * with *Try Again*. Once pressed, the button stays while they're read, busy with that, so the focus
+ * isn't lost and nothing moves.
+ */
+function SiteStatus({
+  sites,
+  tried,
+  onTryAgain,
+}: {
+  readonly sites: Sites;
+  /** Whether Try Again was pressed. */
+  readonly tried: boolean;
+  readonly onTryAgain: () => void;
+}) {
+  const reading = sites?.status === "loading";
   const failed =
     sites?.status === "failed"
       ? "failed"
       : sites?.status === "ready" && sites.value.status === "failed"
         ? sites.value.reason
         : undefined;
+  // In the smallest window it's under the last field shown: brought into view, buttons and all.
+  const said = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failed !== undefined) said.current?.scrollIntoView({ block: "nearest" });
+  }, [failed]);
   return (
     <>
-      <Loading busy={sites?.status === "loading"} className="items-start">
+      <Loading busy={reading} className="items-start">
         {t("publish.netlify.loadingSites")}
       </Loading>
-      {failed !== undefined && (
-        <p role="alert" className="text-sm text-destructive-text">
-          {netlifyFailureMessage(failed)}
-        </p>
+      {(failed !== undefined || (reading && tried)) && (
+        <div ref={said} className="flex flex-col items-start gap-2">
+          {failed !== undefined && (
+            <p role="alert" className="text-sm text-destructive-text">
+              {netlifyFailureMessage(failed)}
+            </p>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            unavailable={reading && reason("publish.netlify.newSite.reading")}
+            onClick={onTryAgain}
+          >
+            {t("publish.netlify.sites.tryAgain")}
+          </Button>
+        </div>
       )}
     </>
   );

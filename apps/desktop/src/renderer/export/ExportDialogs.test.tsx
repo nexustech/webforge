@@ -83,6 +83,28 @@ describe("ExportDialogs (3.3)", () => {
     await expect(chosen).resolves.toBeUndefined();
   });
 
+  it.each([false, true])(
+    "says when the last export's choices couldn't be read (#3138), Advanced mode %s",
+    async (advanced) => {
+      const { dialogs, user } = setUp();
+      const said = () => screen.queryByRole("alert")?.textContent;
+
+      act(() => void dialogs.chooseOptions(LAST, advanced));
+      await screen.findByRole("dialog", { name: "Export Site" });
+      expect(said()).toBeUndefined();
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      act(() => void dialogs.chooseOptions(LAST, advanced, true));
+      await screen.findByRole("dialog", { name: "Export Site" });
+      expect(said()).toBe(
+        "Webforge couldn't read the choices from your last export, so these are the usual ones. They're for this export only.",
+      );
+      // It stays as a choice is made: it's still so.
+      await user.click(screen.getByRole("radio", { name: "A ZIP file" }));
+      expect(said()).toBeDefined();
+    },
+  );
+
   it("reports where the site went and what's worth a look, and opens it from disk", async () => {
     const { dialogs, onOpen, user } = setUp();
     const report: ExportReport = {

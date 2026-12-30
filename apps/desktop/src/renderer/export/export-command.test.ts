@@ -520,9 +520,8 @@ describe("registerExportCommand", () => {
     setFailureLog(undefined);
     expect(failures).toHaveBeenCalledExactlyOnceWith("export.choices", "Error");
     // Said, and nothing of this export takes the place of the choices kept (#3138).
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
-      "Webforge couldn't read the choices from your last export, so these are the usual ones. They're for this export only.",
-    );
+    expect(options.unread).toBe(true);
+    expect(toast.error).not.toHaveBeenCalled();
     expect(flow.saveChoices).not.toHaveBeenCalled();
     expect(flow.exportSite).toHaveBeenCalledWith(
       expect.objectContaining({ forget: true }),

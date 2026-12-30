@@ -202,8 +202,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
             }
             if (answer === "add" && !(await flow.showSettings("site", "address"))) return;
           }
-          if (!keep) toast.error(t("export.choicesUnread"));
-          const chosen = await flow.dialogs.chooseOptions(last, flow.advanced());
+          const chosen = await flow.dialogs.chooseOptions(last, flow.advanced(), !keep);
           if (chosen === undefined) return;
           // As it is now: Site Settings may have just been saved.
           const site = flow.site();

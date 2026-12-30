@@ -66,7 +66,7 @@ Netlify can show visitors its sign-in page instead of your site. {appName} warns
 
 ### If Netlify doesn't answer
 
-{appName} waits up to 30 seconds for Netlify, then says so. If you were making a new site, Netlify may have made it already: look for it in the list of sites before you try again. If Netlify asks {appName} to wait, try again in a few minutes.
+{appName} waits up to 30 seconds for Netlify, then says so. If you were making a new site, Netlify may have made it already: look for it in the list of sites before you try again. {appName} reads the list again first, and **Save** won't make another new site until it has. If the list can't be read, click **Try Again** under it. If Netlify asks {appName} to wait, try again in a few minutes.
 
 ## Publishing
 

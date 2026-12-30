@@ -123,6 +123,8 @@ export const DISABLED_REASON_KEYS = [
   "publish.run.passwordChanged",
   "publish.run.noNetlifySite",
   "publish.netlify.signingIn",
+  "publish.netlify.newSite.reading",
+  "publish.netlify.newSite.unread",
   "command.zoomIn.most",
   "command.zoomOut.most",
   "canvasToolbar.rotate.noDevice",

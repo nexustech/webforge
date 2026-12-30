@@ -182,6 +182,7 @@ export const publish = {
     "Approve {appName} in the browser page that opened, then come back here.",
   "publish.netlify.connected": "Signed in to Netlify.",
   "publish.netlify.loadingSites": "Getting your Netlify sites…",
+  "publish.netlify.sites.tryAgain": "Try Again",
   "publish.netlify.site": "Netlify site",
   "publish.netlify.site.help": "One of your Netlify account's sites, or a new one.",
   "publish.netlify.site.choose": "Choose a site…",
@@ -190,6 +191,8 @@ export const publish = {
   "publish.netlify.newSite": "New site's name",
   "publish.netlify.newSite.help":
     "Part of its address: name.netlify.app. Left empty, Netlify makes one up.",
+  "publish.netlify.newSite.reading": "Getting your Netlify sites: wait until they're listed.",
+  "publish.netlify.newSite.unread": "Your Netlify sites couldn't be read: choose Try Again first.",
   "publish.netlify.newSite.private":
     "Netlify may keep a new site private, so visitors get its sign-in page, until you make it public. After your first publish, open the site on Netlify and choose Make public.",
   "publish.netlify.protected.title": "Visitors have to sign in to see this site",
