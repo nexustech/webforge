@@ -61,7 +61,7 @@ export const componentImport = {
   "componentImport.keep.notice": "This isn't drawn, as its code hasn't been kept on this computer.",
   "componentImport.keep.command": "Keep the Code…",
   "componentImport.keep.title": "Keep the Code in “{name}”?",
-  "componentImport.keep.after": "Preview your site afterwards to see what it draws.",
+  "componentImport.keep.after": "The page shows it once you do.",
   "componentImport.keep.confirm": "Keep the Code",
   "componentImport.keep.cancel": "Not Now",
   "componentImport.keep.changed":

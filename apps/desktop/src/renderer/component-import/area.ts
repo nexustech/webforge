@@ -1,7 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { createElement } from "react";
-import { useStore } from "zustand";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { NewAddItem, TrustedCode } from "../editor/window-services.js";
@@ -33,8 +32,7 @@ export const componentImportArea: Area<WindowContext> = {
       component: () =>
         createElement(ComponentImportDialog, {
           controller,
-          useUntrusted: (id) =>
-            useStore(trust.untrustedComponents, (all) => id !== undefined && all.has(id)),
+          untrustedComponents: trust.untrustedComponents,
           keepCode: (id) => void trust.confirmComponent(id),
           copyText: (text) => api.clipboard.copyText(text),
           copyFailed: () => toast.error(t("componentImport.copyFailed")),

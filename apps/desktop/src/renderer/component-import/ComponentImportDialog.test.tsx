@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { componentProblem } from "@webforge/model";
+import { type ComponentId, componentProblem } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -22,13 +22,16 @@ function show(state: ImportState, untrusted = false) {
     keepAndAdd: vi.fn(async () => undefined),
     close: vi.fn(),
   } satisfies ComponentImport;
+  const untrustedComponents = createStore<ReadonlySet<ComponentId>>(
+    () => new Set(untrusted ? [card.id] : []),
+  );
   const copyText = vi.fn(async (_text: string) => undefined);
   const copyFailed = vi.fn();
   const keepCode = vi.fn();
   render(
     <ComponentImportDialog
       controller={controller}
-      useUntrusted={() => untrusted}
+      untrustedComponents={untrustedComponents}
       keepCode={keepCode}
       copyText={copyText}
       copyFailed={copyFailed}

@@ -41,7 +41,9 @@ test("adds a section from its file once its code is kept, draws it, and exports 
   folder,
 }) => {
   const { left, right, canvas } = editor(page);
-  const row = left.getByRole("button", { name: "Price card", exact: true });
+  // Its own group's: Recently used lists it too, once it's been placed.
+  const group = left.getByRole("list", { name: "Made for your site" });
+  const row = group.getByRole("button", { name: "Price card", exact: true });
   const views = await watchHiddenWindows(app, "webforge-component:");
   const components = async () => Object.values((await readSite(page))?.components ?? {});
   // Its own site's Add panel starts nothing.
@@ -66,7 +68,7 @@ test("adds a section from its file once its code is kept, draws it, and exports 
 
   // Its row is shown, on the tab it's on, and it's drawn where it's placed.
   await expect(row).toBeInViewport();
-  expect(await components()).toMatchObject([{ source: CARD, kept: true }]);
+  await expect.poll(components).toMatchObject([{ source: CARD, kept: true }]);
   await expect(canvas.getByText("Our bread")).toHaveCount(0);
   await row.click();
   const drawn = canvas.getByRole("heading", { name: "Our bread" });
@@ -86,7 +88,7 @@ test("adds a section from its file once its code is kept, draws it, and exports 
   expect(home).not.toContain("defineCustomComponent");
 
   // Deleted, it goes from the page too, and Undo brings both back.
-  await left.getByRole("button", { name: "Actions for “Price card”" }).click();
+  await group.getByRole("button", { name: "Actions for “Price card”" }).click();
   await page.getByRole("menuitem", { name: "Delete" }).click();
   await answerQuestion(page.getByRole("alertdialog"), "Delete", "The question to delete it");
   await expect(row).toHaveCount(0);

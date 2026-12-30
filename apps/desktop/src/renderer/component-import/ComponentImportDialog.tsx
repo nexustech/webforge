@@ -13,16 +13,17 @@ import { t } from "@webforge/i18n";
 import type { ComponentId, ComponentProblem } from "@webforge/model";
 import { problemWords } from "@webforge/site-components/catalogue-data";
 import { TriangleAlertIcon } from "lucide-react";
-import { type ReactNode, useId, useRef, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useStore } from "zustand";
+import type { CodeTrust } from "../editor/code-trust.js";
 import { HelpButton } from "../help/index.js";
 import type { ComponentImport, ImportState } from "./component-import.js";
 
 /** Props of {@link ComponentImportDialog}. */
 export type ComponentImportDialogProps = {
   readonly controller: ComponentImport;
-  /** Whether the code of the site's own component `id` isn't trusted on this computer: a hook. */
-  readonly useUntrusted: (id: ComponentId | undefined) => boolean;
+  /** The site's own components whose code isn't trusted on this computer. */
+  readonly untrustedComponents: CodeTrust["untrustedComponents"];
   /** Asks whether to keep the code of one that's in the site already. */
   readonly keepCode: (id: ComponentId) => void;
   /** Puts `text` on the clipboard; rejects when it can't. */
@@ -103,9 +104,12 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
       return null;
     case "checking":
       return (
-        <Loading className="min-h-16 justify-center [overflow-wrap:anywhere]">
-          {t("componentImport.checking", { file: state.file })}
-        </Loading>
+        // Its height is there before its words, which only a check that takes a while shows.
+        <div className="flex min-h-16 items-center justify-center">
+          <Loading className="[overflow-wrap:anywhere]">
+            {t("componentImport.checking", { file: state.file })}
+          </Loading>
+        </div>
       );
     case "notPicked":
       return <Failure>{t("componentImport.failed.pick")}</Failure>;
@@ -184,18 +188,19 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
  */
 export function ComponentImportDialog({
   controller,
-  useUntrusted,
+  untrustedComponents,
   keepCode,
   copyText,
   copyFailed,
 }: ComponentImportDialogProps) {
   const now = useStore(controller.state);
   // What it showed stays as it fades out.
-  const last = useRef(now);
-  if (now.step !== "closed") last.current = now;
-  const state = last.current;
+  const [last, setLast] = useState(now);
+  if (now.step !== "closed" && now !== last) setLast(now);
+  const state = now.step === "closed" ? last : now;
   const [copied, setCopied] = useState<readonly ComponentProblem[]>();
-  const untrusted = useUntrusted(state.step === "already" ? state.id : undefined);
+  const notKept = useStore(untrustedComponents);
+  const untrusted = state.step === "already" && notKept.has(state.id);
   const problems =
     state.step === "refused" ? state.problems : state.step === "passed" ? state.warnings : [];
   const busy = state.step === "passed" && state.busy;

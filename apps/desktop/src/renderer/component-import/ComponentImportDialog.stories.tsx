@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { componentProblem } from "@webforge/model";
+import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { type ComponentId, componentProblem } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { useState } from "react";
+import { screen } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { ComponentImportDialog } from "./ComponentImportDialog.js";
@@ -16,10 +18,13 @@ function Shown({ state, untrusted = false }: { state: ImportState; untrusted?: b
     keepAndAdd: async () => undefined,
     close: () => undefined,
   }));
+  const [untrustedComponents] = useState(() =>
+    createStore<ReadonlySet<ComponentId>>(() => new Set(untrusted ? [card.id] : [])),
+  );
   return (
     <ComponentImportDialog
       controller={controller}
-      useUntrusted={() => untrusted}
+      untrustedComponents={untrustedComponents}
       keepCode={() => undefined}
       copyText={async () => undefined}
       copyFailed={() => undefined}
@@ -47,8 +52,14 @@ const passed = {
   busy: false,
 } as const;
 
-/** The file being checked. */
-export const Checking: Story = { args: { state: { step: "checking", file: "price-card.tsx" } } };
+/** The file being checked, once that has taken long enough to say so. */
+export const Checking: Story = {
+  args: { state: { step: "checking", file: "price-card.tsx" } },
+  play: async () => {
+    const timeout = LOADING_DELAY_MS + 2_000;
+    await screen.findByText("Checking “price-card.tsx”…", {}, { timeout });
+  },
+};
 
 /** One with nothing wrong: what keeping its code means. */
 export const Passed: Story = { args: { state: passed } };

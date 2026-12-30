@@ -1326,8 +1326,10 @@ export const CASES: readonly FitCase[] = [
       await panel.getByRole("button", { name: "Add from a File…" }).click();
       const add = page.getByRole("button", { name: "Keep the Code and Add" });
       await add.click({ timeout: CHECK_MS });
-      await panel.getByRole("button", { name: "Price card", exact: true }).click();
-      await panel.getByRole("button", { name: "Actions for “Price card”" }).click();
+      // Its own group's: once it's been placed, Recently used lists it too.
+      const group = panel.getByRole("list", { name: "Made for your site" });
+      await group.getByRole("button", { name: "Price card", exact: true }).click();
+      await group.getByRole("button", { name: "Actions for “Price card”" }).click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
       return shown(page.getByRole("alertdialog", { name: /^Delete “Price card”/ }));
     },
