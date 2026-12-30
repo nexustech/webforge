@@ -10,7 +10,7 @@ import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { pagePathSchema } from "./preview.js";
-import { projectResultSchema, sessionIdSchema, siteFailure } from "./project.js";
+import { projectResultSchema, sessionIdSchema, siteFailure, UNSAVED_REASONS } from "./project.js";
 import { siteContentSchema } from "./site.js";
 
 /**
@@ -75,6 +75,9 @@ export type VersionSummary = z.infer<typeof versionSummarySchema>;
  */
 const failureSchema = siteFailure("read-only", "unknown");
 
+/** Why a call that saves the last changes first did nothing: as above, or they aren't saved. */
+const savesFirstFailureSchema = siteFailure("read-only", "unknown", ...UNSAVED_REASONS);
+
 const listResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
     status: z.literal("ok"),
@@ -101,7 +104,7 @@ const saveResultSchema = z.discriminatedUnion("status", [
    * minutes ago, and holds the site from before the burst of changes (4.6, coordinator 6 Nov).
    */
   z.strictObject({ status: z.literal("skipped") }),
-  failureSchema,
+  savesFirstFailureSchema,
 ]);
 
 /** Outcome of saving a version. */
@@ -167,7 +170,7 @@ export type ReadVersionSiteResult = z.infer<typeof readSiteResultSchema>;
 const cleanUpResultSchema = z.discriminatedUnion("status", [
   /** Cleaned up: `freedBytes` is what the file gave back to the disk. */
   z.strictObject({ status: z.literal("cleaned"), freedBytes: z.int().nonnegative() }),
-  failureSchema,
+  savesFirstFailureSchema,
 ]);
 
 /** Outcome of Clean up. */

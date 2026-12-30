@@ -8,7 +8,7 @@ import { shortLimit } from "@webforge/test-run/limits";
 // autosave's 2 s after an edit, so a test that sends the app a window message straight after an
 // edit makes the script ready first. The script prints `ready` once it has done the slow part,
 // then reads one line and acts only if it starts with `word`, never when its input closes (a
-// worker that ends early). Used by `cdp-app.ts`' close and `autosave.spec.ts`' session end.
+// worker that ends early). Used by `cdp-app.ts`' close and `app/session-end.ts`.
 
 /** What a made-ready script did once told, as {@link PreparedShell.act} gives it. */
 type ShellResult = {

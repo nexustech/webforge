@@ -33,6 +33,7 @@ import {
   type Context,
   type FitCase,
   type FitWindow,
+  KEPT_ELSEWHERE,
   KNOWN_FAULTS,
   type KnownFault,
   nameIn,
@@ -52,7 +53,7 @@ const FIT_DESTINATION_ID = "6f1c2a7e-3b4d-4e5f-8a9b-0c1d2e3f4a5b";
  * A site with what the cases need: a Hero with a picture from Media placed on it, a heading set to
  * Don't Publish (Publish's line, #1512), an item from a newer version, which its other line counts
  * (#2937), a second page to delete, a web address (so Export doesn't
- * ask for one first), a version, and a destination to publish to, whose Remove asks (#2009).
+ * ask for one first), a section made for the site whose code isn't kept (#2165), a version, and a destination to publish to, whose Remove asks (#2009).
  */
 export function seedSite(folder: string): string {
   const path = join(folder, "Rosa's Bakery.wforge");
@@ -81,6 +82,7 @@ export function seedSite(folder: string): string {
           alt: "Our shop front",
         },
       };
+      site.components[KEPT_ELSEWHERE.id] = KEPT_ELSEWHERE;
       site.settings.address.url = "https://rosas.example";
       const home = site.pages[site.homePageId];
       if (home === undefined) throw new Error("no home page");

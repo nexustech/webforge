@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
-import { type ComponentId, componentName } from "@webforge/model";
+import type { ComponentId } from "@webforge/model";
+import { shownComponentName } from "@webforge/site-components";
 import { useStore } from "zustand";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnDrawings } from "../editor/own-drawings.js";
@@ -26,7 +27,7 @@ export function UnstyledNotice({
   return (
     <EditNotice>
       <p className="m-0 [overflow-wrap:anywhere]">
-        {t("componentImport.unstyled", { name: componentName(component.descriptor) })}
+        {t("componentImport.unstyled", { name: shownComponentName(component.descriptor) })}
       </p>
     </EditNotice>
   );

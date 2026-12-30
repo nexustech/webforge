@@ -305,14 +305,15 @@ export const ownDrawingsForTest = (session: EditorSession): OwnDrawings =>
 /** The code trust step of `session`'s window, of which main trusts nothing yet, and then all it's told to. */
 export function codeTrustForTest(session: EditorSession): CodeTrust {
   const trusted = new Set<string>();
+  const keyOf = ({ kind, text }: { kind: string; text: string }) => `${kind}:${text}`;
   return createCodeTrust({
     api: {
-      untrusted: async (_session, texts) => ({
+      untrusted: async (_session, pieces) => ({
         status: "checked",
-        untrusted: texts.flatMap((text, at) => (trusted.has(text) ? [] : [at])),
+        untrusted: pieces.flatMap((piece, at) => (trusted.has(keyOf(piece)) ? [] : [at])),
       }),
-      trust: async (_session, texts) => {
-        for (const text of texts) trusted.add(text);
+      trust: async (_session, pieces) => {
+        for (const piece of pieces) trusted.add(keyOf(piece));
         return { status: "trusted" };
       },
     },

@@ -78,7 +78,11 @@ test("adds a section from its file once its code is kept, draws it, and exports 
   await expect(drawn).toBeVisible(CHECK);
 
   // A double-click on its text goes to the text's field, as it can't be typed over on the page.
-  await clickOnCanvas(canvas.getByText("Baked here."), { clickCount: 2 });
+  // At its start: its line is as wide as the page, and the button to add a section is over its middle.
+  await clickOnCanvas(canvas.getByText("Baked here."), {
+    clickCount: 2,
+    position: { x: 20, y: 10 },
+  });
   await expect(right.getByText("Blurb", { exact: true })).toBeInViewport();
 
   // The website has it, with no form, no code of its own, and no question about its code.

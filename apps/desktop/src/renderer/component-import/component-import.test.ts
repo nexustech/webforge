@@ -144,13 +144,32 @@ describe("adding one from a file (C7, #2165)", () => {
     expect(own()).toHaveLength(1);
   });
 
-  it("isn't closed while its code is being trusted", async () => {
-    const { controller, trustSource, own } = setUp();
-    trustSource.mockImplementationOnce(async () => {
-      controller.close();
-      return true;
-    });
+  it("adds nothing when it's cancelled while it's being added, and leaves the next one alone", async () => {
+    const { controller, trustSource, own, steps, onAdded } = setUp();
+    const trusting = Promise.withResolvers<boolean>();
+    trustSource.mockReturnValueOnce(trusting.promise);
     await controller.pick();
+    const adding = controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ step: "passed", busy: true });
+    controller.close();
+    expect(controller.state.getState()).toEqual({ step: "closed" });
+    await controller.pick();
+    trusting.resolve(true);
+    await adding;
+    expect([steps(), own(), onAdded.mock.calls]).toEqual([[], [], []]);
+    expect(controller.state.getState()).toMatchObject({ step: "passed", busy: false });
+  });
+
+  it("says it couldn't be added when something fails, and can be asked again or cancelled", async () => {
+    const { controller, session, trustSource, own } = setUp();
+    await controller.pick();
+    trustSource.mockRejectedValueOnce(new Error("gone"));
+    await controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ failed: "add", busy: false });
+    vi.spyOn(session, "sendHeldText").mockRejectedValueOnce(new Error("gone"));
+    await controller.keepAndAdd();
+    expect(controller.state.getState()).toMatchObject({ failed: "add", busy: false });
+    expect(own()).toEqual([]);
     await controller.keepAndAdd();
     expect(own()).toHaveLength(1);
   });
@@ -229,6 +248,48 @@ describe("adding one from a file (C7, #2165)", () => {
       await controller.pick();
       expect(controller.state.getState()).toMatchObject({ replaces: { id, pages: 0 } });
     }
+  });
+
+  it("knows a name however its accents are stored, and one that looks different as another", async () => {
+    const { controller, session, check } = setUp();
+    const named = (label: string, source: string) => ({
+      ...DRAFT,
+      source,
+      descriptor: { ...DRAFT.descriptor, label },
+    });
+    const id = await addComponent(session, named("Caf\u00E9", "one"));
+    await addComponent(session, named("Team2", "two"));
+    passing(check, named("Cafe\u0301", "three"));
+    await controller.pick();
+    expect(controller.state.getState()).toMatchObject({ step: "passed", replaces: { id } });
+    passing(check, named("Team\u00B2", "four"));
+    await controller.pick();
+    expect(controller.state.getState()).toMatchObject({ step: "passed", name: "Team\u00B2" });
+    expect(controller.state.getState()).not.toHaveProperty("replaces");
+  });
+
+  it("says it's in the site when something fails once it is, not that nothing changed", async () => {
+    const { controller, session, own } = setUp();
+    session.onEntryAdded(() => {
+      throw new Error("gone");
+    });
+    await controller.pick();
+    await controller.keepAndAdd();
+    expect(own()).toHaveLength(1);
+    expect(controller.state.getState()).toMatchObject({ step: "already", id: own()[0]?.id });
+  });
+
+  it("replaces nothing when it's cancelled while it's doing so", async () => {
+    const { controller, trustSource, own, steps } = await withOlder();
+    await controller.pick();
+    const before = steps();
+    trustSource.mockImplementationOnce(async () => {
+      controller.close();
+      return true;
+    });
+    await controller.keepAndAdd();
+    expect(own()).toMatchObject([{ source: OLDER.source }]);
+    expect([steps(), controller.state.getState()]).toEqual([before, { step: "closed" }]);
   });
 
   it("can't tell which of two by its name to replace", async () => {

@@ -337,7 +337,7 @@ async function everyFlow(faults: ReadonlySet<string> = new Set()) {
     runner: faulted(runner, "runner", fault, hit),
     sendProgress: (...sent: unknown[]) => events.push(sent),
     versionsKept: () => 30,
-    flush: async () => undefined,
+    flush: async () => "saved",
     holdManifest: () => () => undefined,
     openExternal: faulted(live, "live", fault, hit).openExternal,
   }).register?.(fake.ipc, fake.trustedSender);

@@ -7,6 +7,11 @@ export type OpenQueue = {
    * takes its place: it's dropped, and gives `superseded()` instead, never an error.
    */
   run<T>(task: () => Promise<T>, superseded: () => T): Promise<T>;
+  /**
+   * Drops the switch that waits, if one does, as superseded: the person chose to stay with the open
+   * site (#3018), so it mustn't ask them the same again at once.
+   */
+  dropWaiting(): void;
 };
 
 /**
@@ -51,6 +56,10 @@ export function createOpenQueue(): OpenQueue {
         waiting?.drop();
         waiting = { start, drop: () => resolve(superseded()) };
       });
+    },
+    dropWaiting() {
+      waiting?.drop();
+      waiting = undefined;
     },
   };
 }

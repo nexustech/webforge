@@ -9,6 +9,7 @@ import {
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { editorUsageSchema } from "../usage.js";
+import type { SaveAnswer } from "./project.js";
 
 /** Information about the running app. */
 const appInfoSchema = z.object({
@@ -356,9 +357,10 @@ export type AppApi = DomainApi<
     /** Calls `kept` each time the open site's file is kept from before an update (#1525). */
     readonly onCopyKept: (kept: () => void) => () => void;
     /**
-     * Runs `save` whenever the window is about to close, and tells the main process once it has
-     * finished (or failed), so the window can close. Returns a function that stops listening.
+     * Runs `save` whenever main asks for the last changes to be saved, as before the window closes,
+     * and tells it whether they were (#3018): not when `save` fails. Returns a function that stops
+     * listening.
      */
-    readonly onFlushRequest: (save: () => Promise<void>) => () => void;
+    readonly onFlushRequest: (save: () => Promise<SaveAnswer>) => () => void;
   }
 >;

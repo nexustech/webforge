@@ -58,12 +58,18 @@ export const REFUSED_MODULE_NAME_MAX = 200;
 /** The longest name a component can have, as the Add panel and Layers show it ("Price card"). */
 export const COMPONENT_LABEL_MAX = 100;
 
+/** A character that can be seen: no space or filler, nor one drawn as nothing. */
+const SEEN = /[^\p{Default_Ignorable_Code_Point}\p{Z}\s\u2800]/u;
+
 /**
- * The name a component's descriptor gives, as Webforge shows it anywhere: whoever made it wrote it,
- * so nothing in it may break a line, or hide or turn the words round it.
+ * The name a component's descriptor gives, cleaned: whoever made it wrote it, so nothing in it may
+ * break a line, or hide or turn the words round it. Empty when nothing in it can be seen: what's
+ * shown then is `shownComponentName`'s, in site-components.
  */
-export const componentName = ({ label }: { readonly label: string }): string =>
-  oneLine(label, COMPONENT_LABEL_MAX);
+export const componentName = ({ label }: { readonly label: string }): string => {
+  const name = oneLine(label, COMPONENT_LABEL_MAX);
+  return SEEN.test(name) ? name : "";
+};
 
 /** The longest Add panel group a component can name. */
 export const COMPONENT_CATEGORY_MAX = 100;

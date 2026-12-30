@@ -85,6 +85,33 @@ export const LeftOut: Story = {
   },
 };
 
+/** One being added, once that has taken long enough to say so. */
+export const Adding: Story = {
+  args: { state: { ...passed, busy: true } },
+  play: async () => {
+    const timeout = LOADING_DELAY_MS + 2_000;
+    await screen.findByText("Adding “Price card”…", {}, { timeout });
+  },
+};
+
+/** One taking another's place, once that has taken long enough to say so. */
+export const Replacing: Story = {
+  args: {
+    state: {
+      ...passed,
+      busy: true,
+      replaces: { id: card.id, name: "Price card", pages: 3, losing: [] },
+    },
+  },
+  play: async () => {
+    const timeout = LOADING_DELAY_MS + 2_000;
+    await screen.findByText("Replacing “Price card”…", {}, { timeout });
+  },
+};
+
+/** It couldn't be added, which changed nothing. */
+export const NotAdded: Story = { args: { state: { ...passed, failed: "add" } } };
+
 /** Its code couldn't be trusted, so it isn't added. */
 export const NotTrusted: Story = { args: { state: { ...passed, failed: "trust" } } };
 
@@ -130,6 +157,11 @@ export const Replaces: Story = {
 /** The site has two by its name. */
 export const SeveralNamed: Story = {
   args: { state: { step: "severalNamed", name: "Price card", place: "section" } },
+};
+
+/** The site has it already, its code kept on this computer. */
+export const Already: Story = {
+  args: { state: { step: "already", id: card.id, name: "Price card", place: "section" } },
 };
 
 /** The site has it already, from another computer: its code can be kept here. */

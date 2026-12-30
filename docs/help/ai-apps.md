@@ -144,6 +144,8 @@ Before an app's first change after you open your site, {appName} saves a version
 - to make your home page's main heading say what your business does and where, and each button say what happens when it's clicked;
 - to set the site's **Animations** once for the whole site rather than section by section, to keep it gentle, and never to animate a page's main heading or first image, which visitors should see at once.
 
+It's told about the words it writes too: to use the tone you ask for, or the one your site already has, and plain words otherwise; to say what your business does before any praise; and to leave a customer's quote as it is. It writes in your site's language. If you write to it in another while your pages still hold a template's English words, it's told to ask which you want, then change **Language** in [Site Settings](site-settings.md).
+
 An app is told all this as soon as it connects, whether or not it uses **Build a site from a description**, and so is the rule on [examples](#examples-never-made-up-facts) above.
 
 ### Working without asking

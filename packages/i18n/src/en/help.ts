@@ -112,6 +112,8 @@ export const help = {
   "diagnostics.name.failure.stale-session": "The site had changed",
   "diagnostics.name.failure.no-destination": "No place to publish to",
   "diagnostics.name.failure.no-version": "No version to publish",
+  "diagnostics.name.failure.not-saved": "The latest changes weren't saved",
+  "diagnostics.name.failure.no-answer": "The editor didn't say whether everything was saved",
   "diagnostics.name.failure.unreadable-version": "A version couldn't be read",
   "diagnostics.name.failure.unknown": "Something else",
   "diagnostics.name.failure.read-only": "The site was read-only",

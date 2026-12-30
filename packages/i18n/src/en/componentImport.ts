@@ -51,6 +51,11 @@ export const componentImport = {
     "Keep the code only if you trust whoever made it. {appName} runs it on this computer to draw it, sealed off from your files and the internet. Your visitors get the finished page, with none of this code.",
   "componentImport.keepAndAdd": "Keep the Code and Add",
   "componentImport.keepAndReplace": "Keep the Code and Replace",
+  "componentImport.adding.add": "Adding “{name}”…",
+  "componentImport.adding.replace": "Replacing “{name}”…",
+  // Why its button is off meanwhile.
+  "componentImport.adding.add.reason": "Adding it: wait for it to finish.",
+  "componentImport.adding.replace.reason": "Replacing it: wait for it to finish.",
   "componentImport.trustFailed.add":
     "{appName} couldn't remember that you trust this code, so nothing was added. Try again.",
   "componentImport.trustFailed.replace":

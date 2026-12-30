@@ -318,6 +318,24 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(drawings.classes.getState()).toContain(`md:p-${first}`);
   });
 
+  it("stops saying so of one that has none of them now, and of all once the canvas has gone", async () => {
+    const ids = ["a", "b", "c"];
+    const { asks, drawings, setTitle, stop } = setUp(ids.map((id) => of(card, id, { title: id })));
+    const lacking = () => [...drawings.unstyled.getState()];
+    // No two of them fit together.
+    const count = Math.ceil(VARIANT_CLASSES_MAX / 2);
+    for (const [at, id] of ids.entries()) {
+      const classes = Array.from({ length: count }, (_, n) => `md:${id}-${n}`);
+      await asks[at]?.answer(drawn(`<p class="${classes.join(" ")}">`));
+    }
+    expect(lacking()).toEqual(["a", "b"]);
+    setTitle("b", "Plain");
+    await asks[3]?.answer(drawn("<p>Plain</p>"));
+    expect(lacking()).toEqual(["a"]);
+    stop();
+    expect(lacking()).toEqual([]);
+  });
+
   it("keeps nothing of a drawing too long to show", async () => {
     const { asks, shown } = setUp([of(card, "a")]);
     await asks[0]?.answer(drawn(`<p>${"x".repeat(OWN_DRAWING_MAX)}</p>`));

@@ -39,6 +39,17 @@ const component = (id: string, descriptor: Partial<SnapshotComponent["descriptor
 const priceCard = component("pricecard0000000");
 
 describe("a site's own components in its list (C1, ADR 0028 point 4)", () => {
+  it("calls one whose name can't be seen Untitled, by its place (#2165)", () => {
+    const labelOf = (place: "section" | "element") => {
+      const own = component("unseen0000000000", { label: "\u200B\u3164", place });
+      return withStoredComponents(siteLibrary, [own]).components[own.type]?.label;
+    };
+    expect([labelOf("section"), labelOf("element")]).toEqual([
+      "Untitled section",
+      "Untitled element",
+    ]);
+  });
+
   it("adds each as its descriptor says, by its type", () => {
     const list = withStoredComponents(siteLibrary, [priceCard]);
     const def = list.components["custom:pricecard0000000"];

@@ -9,7 +9,7 @@ import {
   DialogTitle,
   Loading,
 } from "@webforge/editor-ui";
-import { formatList, plural, t } from "@webforge/i18n";
+import { formatList, plural, reason, t } from "@webforge/i18n";
 import type { ComponentId, ComponentProblem } from "@webforge/model";
 import { problemWords } from "@webforge/site-components/catalogue-data";
 import { TriangleAlertIcon } from "lucide-react";
@@ -151,7 +151,7 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
         </>
       );
     case "passed": {
-      const { draft, name, warnings, replaces, failed } = state;
+      const { draft, name, warnings, replaces, busy, failed } = state;
       const kind = replaces === undefined ? "add" : "replace";
       // A form is in view whatever else there is: the rest scroll under it.
       const forms = warnings.filter(({ code }) => code === "form");
@@ -194,6 +194,9 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
             </>
           )}
           <p className="m-0 text-sm">{t("componentImport.trust")}</p>
+          <Loading busy={busy} className="[overflow-wrap:anywhere]">
+            {t(`componentImport.adding.${kind}`, { name })}
+          </Loading>
           {failed === undefined ? null : (
             <Failure>
               {t(
@@ -212,7 +215,7 @@ function Body({ state, untrusted }: { readonly state: ImportState; readonly untr
 /**
  * *Add from a File…* (C7, #2165): the check of the file the person picked, what it found, and what
  * keeping its code means, or which one it replaces and what goes with that. Closing it any way
- * changes nothing and trusts nothing.
+ * leaves the site as it was, and trusts nothing unless its code was being kept just then.
  */
 export function ComponentImportDialog({
   controller,
@@ -241,16 +244,25 @@ export function ComponentImportDialog({
       case "closed":
       case "checking":
         return null;
-      case "passed":
+      case "passed": {
+        const isNew = state.replaces === undefined;
         return (
-          <Button type="button" onClick={() => void controller.keepAndAdd()}>
-            {t(
-              state.replaces === undefined
-                ? "componentImport.keepAndAdd"
-                : "componentImport.keepAndReplace",
-            )}
+          <Button
+            type="button"
+            unavailable={
+              busy &&
+              reason(
+                isNew
+                  ? "componentImport.adding.add.reason"
+                  : "componentImport.adding.replace.reason",
+              )
+            }
+            onClick={() => void controller.keepAndAdd()}
+          >
+            {t(isNew ? "componentImport.keepAndAdd" : "componentImport.keepAndReplace")}
           </Button>
         );
+      }
       case "unchecked":
         return (
           <Button type="button" onClick={() => void controller.checkAgain()}>

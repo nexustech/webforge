@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ComponentId, componentProblem } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
@@ -90,9 +90,7 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     const warnings = [componentProblem("form")];
     const losing = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
     const { controller } = show({ ...passed, warnings, replaces: { ...replaces, losing } });
-    expect(screen.getByRole("status").textContent).toBe(
-      "This replaces “Price card”, which is on 3 pages.",
-    );
+    expect(screen.getByText("This replaces “Price card”, which is on 3 pages.")).toBeDefined();
     expect(
       screen.getByText(/some of what's in “One”, “Two”, “Three”, “Four”, “Five” and 2 more/),
     ).toBeDefined();
@@ -102,7 +100,7 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     expect(controller.keepAndAdd).toHaveBeenCalledOnce();
     cleanup();
     show({ ...passed, replaces: { ...replaces, pages: 0 } });
-    expect(screen.getByRole("status").textContent).toContain("isn't on any page yet");
+    expect(screen.getByText("isn't on any page yet", { exact: false })).toBeDefined();
     expect(screen.queryByText(/has no place for/)).toBeNull();
   });
 
@@ -114,6 +112,33 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     expect(controller.close).toHaveBeenCalledTimes(3);
     expect(controller.keepAndAdd).not.toHaveBeenCalled();
   });
+
+  it("says it's being added once that takes a while, with Cancel still there", async () => {
+    const { controller } = show({ ...passed, busy: true });
+    expect(screen.queryByText("Adding “Price card”…")).toBeNull();
+    expect(await screen.findByText("Adding “Price card”…")).toBeDefined();
+    await press("Cancel");
+    expect(controller.close).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [{}, "Keep the Code and Add", "Adding it: wait for it to finish."],
+    [{ replaces }, "Keep the Code and Replace", "Replacing it: wait for it to finish."],
+  ])(
+    "has its button off meanwhile, saying why, with the focus on it still: %j",
+    async (more, name, why) => {
+      const { controller } = show({ ...passed, ...more });
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled")).toBe("false");
+      await press(name);
+      act(() => controller.state.setState({ ...passed, ...more, busy: true }, true));
+      expect(document.activeElement).toBe(button);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      expect((await screen.findAllByText(why)).length).toBeGreaterThan(0);
+      await press(name);
+      expect(controller.keepAndAdd).toHaveBeenCalledOnce();
+    },
+  );
 
   it("tries again, and offers to keep the code of one that's there already", async () => {
     const first = show({ step: "unchecked", picked: { name: "card.tsx", source: "x" } });

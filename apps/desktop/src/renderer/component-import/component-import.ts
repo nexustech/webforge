@@ -3,13 +3,13 @@ import {
   type ComponentDraft,
   type ComponentId,
   type ComponentProblem,
-  componentName,
   oneLine,
   type SiteDoc,
   type StoredComponent,
   sameJson,
   storedComponentType,
 } from "@webforge/model";
+import { shownComponentName } from "@webforge/site-components";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import {
   type ChosenComponentFile,
@@ -110,13 +110,20 @@ export type ComponentImport = {
    * puts it in place of the one the dialog named, in one step.
    */
   keepAndAdd(): Promise<void>;
-  /** Closes the dialog, with nothing added. Not while the code is being trusted, which is quick. */
+  /**
+   * Closes the dialog, with nothing added. While it's being added, that stops: its code may be
+   * trusted by then, as the person asked, and it isn't in the site.
+   */
   close(): void;
 };
 
-/** A name as it's compared: as the Add panel shows it, whatever its case. */
+/**
+ * A name as it's compared: as the Add panel shows it, whatever its case, and however its accents
+ * are stored. Only what looks the same: “Team²” isn't “Team2”, and an import by a name replaces the
+ * one that has it.
+ */
 const compared = (descriptor: StoredComponent["descriptor"]) =>
-  componentName(descriptor).toLocaleLowerCase();
+  shownComponentName(descriptor).normalize("NFC").toLocaleLowerCase();
 
 /** What the dialog shows of `draft`, which passed its check, as `site` is now. */
 function passedIn(
@@ -129,9 +136,9 @@ function passedIn(
   const same = all.find(({ source }) => source === draft.source);
   if (same !== undefined) {
     const { id, descriptor } = same;
-    return { step: "already", id, name: componentName(descriptor), place: descriptor.place };
+    return { step: "already", id, name: shownComponentName(descriptor), place: descriptor.place };
   }
-  const name = componentName(draft.descriptor);
+  const name = shownComponentName(draft.descriptor);
   const [old, another] = all.filter(
     ({ descriptor }) =>
       descriptor.place === place && compared(descriptor) === compared(draft.descriptor),
@@ -141,7 +148,7 @@ function passedIn(
   if (old === undefined) return passed;
   const replaces = {
     id: old.id,
-    name: componentName(old.descriptor),
+    name: shownComponentName(old.descriptor),
     pages: componentReach(site, old).pages,
     losing: fieldsLosing(site, old, draft.descriptor),
   };
@@ -226,34 +233,37 @@ export function createComponentImport({
       if (idle.step !== "passed" || !asSaid(site())) return show(idle);
       show({ ...idle, busy: true });
       const set = generations.setter();
-      if (!(await trust.trustSource(draft.source))) {
-        set.replace({ ...idle, failed: "trust" });
-        return;
-      }
-      const label = t(
-        replaces === undefined ? "history.addedComponentToPanel" : "history.replacedComponent",
-        { name },
-      );
-      // Asked once more as the step is made: trusting it took a moment.
-      const fits = (latest: SiteDoc) => asSaid(latest) && set.live();
-      const options = { kept: true, fits, label, announce: true };
-      const id =
-        replaces === undefined
-          ? await addComponent(session, draft, options)
-          : (await changeComponent(session, replaces.id, draft, options)) && replaces.id;
-      if (id === undefined || id === false) {
+      /** Says it wasn't done, or what's so now if the site has changed, its own step included. */
+      const notDone = () =>
         set.replace(
           asSaid(site()) ? { ...idle, failed: "add" } : passedIn(site(), draft, warnings),
         );
-        return;
+      try {
+        if (!(await trust.trustSource(draft.source))) {
+          set.replace({ ...idle, failed: "trust" });
+          return;
+        }
+        const label = t(
+          replaces === undefined ? "history.addedComponentToPanel" : "history.replacedComponent",
+          { name },
+        );
+        // Asked once more as the step is made: trusting it took a moment, and it may be cancelled.
+        const fits = (latest: SiteDoc) => asSaid(latest) && set.live();
+        const options = { kept: true, fits, label, announce: true };
+        const id =
+          replaces === undefined
+            ? await addComponent(session, draft, options)
+            : (await changeComponent(session, replaces.id, draft, options)) && replaces.id;
+        if (id === undefined || id === false) return notDone();
+        set.replace({ step: "closed" });
+        // One that's replaced shows on its pages: the Add panel stays as it is.
+        if (replaces === undefined) onAdded(storedComponentType(id), draft.descriptor.place);
+      } catch (error) {
+        reportFailure("componentImport.add", error);
+        notDone();
       }
-      show({ step: "closed" });
-      // One that's replaced shows on its pages: the Add panel stays as it is.
-      if (replaces === undefined) onAdded(storedComponentType(id), draft.descriptor.place);
     },
     close() {
-      const now = state.getState();
-      if (now.step === "passed" && now.busy) return;
       show({ step: "closed" });
     },
   };

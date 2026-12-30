@@ -393,6 +393,16 @@ describe("a site's own components in the editor (C1)", () => {
     ]);
   });
 
+  it("makes a step for a new contract number alone", async () => {
+    const session = placedSession();
+    const { source, descriptor, contract } = CARD;
+    expect(
+      await changeComponent(session, CARD_ID, { source, descriptor, contract: contract + 1 }),
+    ).toBe(true);
+    expect(site(session).components[CARD_ID]?.contract).toBe(contract + 1);
+    expect(labels(session)).toHaveLength(1);
+  });
+
   it("takes the new contract number, is kept when told, and is said as told", async () => {
     const session = placedSession();
     const announced = vi.fn();

@@ -5,6 +5,22 @@ import { callMain } from "../call-main.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 
+/** Why a copy wasn't saved, and what to do. */
+function whyNot(why: Extract<SaveSiteZipResult, { status: "failed" }>["reason"]): string {
+  switch (why) {
+    case "too-large":
+      return t("site.zip.tooLarge");
+    case "own-file":
+      return refusal("site.zip.ownFile");
+    case "not-saved":
+      return t("site.zip.notSaved");
+    case "no-answer":
+      return t("site.zip.noAnswer");
+    default:
+      return t("site.zip.saveFailed");
+  }
+}
+
 /** What the person is told once a copy is saved, or why it wasn't. */
 function tell(result: SaveSiteZipResult): void {
   if (result.status === "saved") {
@@ -12,13 +28,7 @@ function tell(result: SaveSiteZipResult): void {
       description: t("site.zip.savedDescription"),
     });
   } else if (result.status === "failed") {
-    toast.error(
-      result.reason === "too-large"
-        ? t("site.zip.tooLarge")
-        : result.reason === "own-file"
-          ? refusal("site.zip.ownFile")
-          : t("site.zip.saveFailed"),
-    );
+    toast.error(whyNot(result.reason));
   }
 }
 

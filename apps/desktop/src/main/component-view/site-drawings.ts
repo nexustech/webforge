@@ -81,6 +81,14 @@ type Wanted = {
   readonly at: Pick<NotDrawn, "page" | "place">;
 };
 
+/** What says that one like `wanted` couldn't be drawn, by its name as it's shown anywhere. */
+async function notDrawn({ component, at }: Wanted): Promise<DrawnForBuild> {
+  // Loaded only then: a site whose components all draw has no use for the catalogue here (#892).
+  const { shownComponentName } = await import("@webforge/site-components/catalogue-data");
+  const item = shownComponentName(component.descriptor);
+  return { status: "not-drawn", problem: { code: "not-drawn", item, ...at } };
+}
+
 /** The elements `site` shows that its own components draw, by {@link ownDrawingKey}. */
 function wantedIn(site: DrawnSite): Map<string, Wanted> {
   const components = new Map(Object.values(site.components ?? {}).map((each) => [each.type, each]));
@@ -152,14 +160,14 @@ export async function drawOwnComponents(
   };
 
   if (isGivenUp(signal)) return { status: "cancelled" };
-  let unsettled: NotDrawn = { code: "not-drawn" };
+  let unsettled: Wanted | undefined;
   for (let pass = 0; pass < PASSES_MAX; pass += 1) {
     let changed = false;
     let done = 0;
     // Grows as it's gone through: one that hung or crashed comes once more, after all the rest.
     const turns = [...wanted];
     for (const [turn, [key, one]] of turns.entries()) {
-      const { id, descriptor } = one.component;
+      const { id } = one.component;
       if (given.has(id)) continue;
       if (pass === 0) onProgress?.({ stage: "components", done, total: wanted.size });
       const isLate = turn >= wanted.size;
@@ -175,19 +183,18 @@ export async function drawOwnComponents(
       done += 1;
       const drawing = drawingOf(result);
       if (drawing === undefined) {
-        const problem: NotDrawn = { code: "not-drawn", item: descriptor.label, ...one.at };
-        if (!goesOn) return { status: "not-drawn", problem };
+        if (!goesOn) return notDrawn(one);
         given.add(id);
       }
       if (sameJson(drawings[key], drawing)) continue;
       changed = true;
-      unsettled = { code: "not-drawn", item: descriptor.label, ...one.at };
+      unsettled = one;
       if (drawing === undefined) delete drawings[key];
       else drawings[key] = drawing;
     }
     if (!changed) return { status: "drawn", drawings };
   }
-  return goesOn ? { status: "drawn", drawings } : { status: "not-drawn", problem: unsettled };
+  return goesOn || unsettled === undefined ? { status: "drawn", drawings } : notDrawn(unsettled);
 }
 
 /** Asked again after each wait, as it can come at any time. */

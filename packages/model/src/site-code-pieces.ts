@@ -1,4 +1,4 @@
-import { componentName } from "./components.js";
+import { componentName, type StoredComponent } from "./components.js";
 import { isNodeDoc, type NodeDoc } from "./documents.js";
 import type { SiteDoc } from "./site-doc.js";
 import { type ElementPlace, eachElement } from "./site-elements.js";
@@ -84,12 +84,29 @@ export type SiteCodePiece =
   | {
       /** One of the site's own components the export draws (C5), by its first element. */
       readonly kind: "component";
+      /** Its name, cleaned: empty when nothing in it can be seen. */
       readonly name: string;
+      readonly place: StoredComponent["descriptor"]["place"];
       readonly on: ElementPlace;
       readonly nodeId: string;
       readonly text: string;
     }
   | { readonly kind: "allowList"; readonly text: string };
+
+/**
+ * What trusted code is trusted as (#2165): `site`, code that goes into the website as it is
+ * (Settings' parts and addresses, a Custom Code element), or `component`, the source of one of the
+ * site's own components, which runs only in a sealed view on this computer. The same text can be
+ * both, and a yes to one is never a yes to the other.
+ */
+export type CodeKind = "site" | "component";
+
+/** Whether `text`, as `kind`, is code the owner trusts, or a build keeps. */
+export type KeepsCode = (text: string, kind: CodeKind) => boolean;
+
+/** What `piece` is trusted as. */
+export const codeKindOf = (piece: Pick<SiteCodePiece, "kind">): CodeKind =>
+  piece.kind === "component" ? "component" : "site";
 
 /** The addresses Settings' Custom Code allows, as one piece's text: one per line. */
 export const allowListText = (urls: readonly string[]): string => urls.join("\n");
@@ -116,7 +133,15 @@ export function siteCodePieces(site: SiteDoc): SiteCodePiece[] {
       if (own !== undefined && !drawn.has(node.type) && own.source.trim() !== "") {
         drawn.add(node.type);
         const name = componentName(own.descriptor);
-        pieces.push({ kind: "component", name, on, nodeId: node.props.id, text: own.source });
+        const { place } = own.descriptor;
+        pieces.push({
+          kind: "component",
+          name,
+          place,
+          on,
+          nodeId: node.props.id,
+          text: own.source,
+        });
       }
       const text = ownCodeIn(node)?.code;
       if (text !== undefined && text.trim() !== "") {
@@ -138,10 +163,10 @@ export function siteCodePieces(site: SiteDoc): SiteCodePiece[] {
  * stays, so the list of components is the same. The allowed addresses stay; Site Check applies
  * them only once confirmed.
  */
-export function withKeptCode(site: SiteDoc, keeps: (text: string) => boolean): SiteDoc {
+export function withKeptCode(site: SiteDoc, keeps: KeepsCode): SiteDoc {
   /** Blank code is kept whatever `keeps` says: there's nothing in it to leave out. */
-  const leaves = (text: string) => text.trim() !== "" && !keeps(text);
-  const part = (text: string) => (leaves(text) ? "" : text);
+  const part = (text: string, kind: CodeKind = "site") =>
+    text.trim() !== "" && !keeps(text, kind) ? "" : text;
   /** CSS that changes only how the site looks isn't asked about, and stays (#975). */
   const css = (text: string) => (cssNeedsTrust(text) ? part(text) : text);
   // Every array's items, one by one, not only child lists (`node-tree.ts`): this blanks code, so
@@ -199,7 +224,7 @@ export function withKeptCode(site: SiteDoc, keeps: (text: string) => boolean): S
     components: Object.fromEntries(
       Object.entries(site.components).map(([id, component]) => [
         id,
-        { ...component, source: part(component.source) },
+        { ...component, source: part(component.source, "component") },
       ]),
     ) as SiteDoc["components"],
   };

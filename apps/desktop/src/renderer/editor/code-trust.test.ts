@@ -49,16 +49,23 @@ function siteHiding(node: NodeDoc, where: "page" | "header" = "page"): SiteDoc {
   };
 }
 
-/** Main's trust calls, over a record that trusts `trusted`. */
+/** A piece as main is asked about it. */
+type Asked = Parameters<TrustApi["trust"]>[1][number];
+const siteCode = (text: string): Asked => ({ text, kind: "site" });
+const component = (text: string): Asked => ({ text, kind: "component" });
+/** A piece in the fake's record: a component's source apart from other code of the same text. */
+const keyOf = ({ text, kind }: Asked) => (kind === "site" ? text : `${kind}:${text}`);
+
+/** Main's trust calls, over a record that trusts `trusted`, by {@link keyOf}. */
 function fakeTrust(trusted: Iterable<string> = []) {
   const kept = new Set(trusted);
   const api = {
-    untrusted: vi.fn<TrustApi["untrusted"]>(async (_session, texts) => ({
+    untrusted: vi.fn<TrustApi["untrusted"]>(async (_session, pieces) => ({
       status: "checked",
-      untrusted: texts.flatMap((text, index) => (kept.has(text) ? [] : [index])),
+      untrusted: pieces.flatMap((piece, index) => (kept.has(keyOf(piece)) ? [] : [index])),
     })),
-    trust: vi.fn<TrustApi["trust"]>(async (_session, texts) => {
-      for (const text of texts) kept.add(text);
+    trust: vi.fn<TrustApi["trust"]>(async (_session, pieces) => {
+      for (const piece of pieces) kept.add(keyOf(piece));
       return { status: "trusted" };
     }),
   };
@@ -128,8 +135,8 @@ describe("the code trust step (#649)", () => {
     expect(pieces.map((piece) => piece.kind)).toEqual(["element", "allowList"]);
     expect(await deciding).toMatchObject({ go: true, allowListConfirmed: true });
     expect(api.trust).toHaveBeenCalledWith(SESSION, [
-      "<script>skim()</script>",
-      "https://cdn.example.com/",
+      siteCode("<script>skim()</script>"),
+      siteCode("https://cdn.example.com/"),
     ]);
     expect(kept.has("<script>skim()</script>")).toBe(true);
   });
@@ -143,8 +150,10 @@ describe("the code trust step (#649)", () => {
 
     expect(decision.go).toBe(true);
     if (!decision.go) return;
-    expect(decision.keeps("go()")).toBe(true);
-    expect(decision.keeps("<script>skim()</script>")).toBe(false);
+    expect(decision.keeps("go()", "site")).toBe(true);
+    expect(decision.keeps("<script>skim()</script>", "site")).toBe(false);
+    // Another kind of the same text wasn't asked about, so it isn't left out for it.
+    expect(decision.keeps("<script>skim()</script>", "component")).toBe(true);
     expect(decision.allowListConfirmed).toBe(false);
     expect(api.trust).not.toHaveBeenCalled();
   });
@@ -163,13 +172,14 @@ describe("the code trust step (#649)", () => {
       {
         kind: "component",
         name: "Price card",
+        place: "element",
         on: site.homePageId,
         nodeId: "card",
         text: "card()",
       },
     ]);
     expect(await deciding).toMatchObject({ go: true });
-    expect(api.trust).toHaveBeenCalledWith(SESSION, ["card()"]);
+    expect(api.trust).toHaveBeenCalledWith(SESSION, [component("card()")]);
   });
 
   it("Review shows the first piece and stops; closing the prompt stops too", async () => {
@@ -267,7 +277,7 @@ describe("what the owner writes (#649)", () => {
     await vi.advanceTimersByTimeAsync(1000);
 
     expect(api.trust).toHaveBeenCalledOnce();
-    expect(api.trust).toHaveBeenCalledWith(SESSION, ["mine()"]);
+    expect(api.trust).toHaveBeenCalledWith(SESSION, [siteCode("mine()")]);
   });
 
   it("is trusted before an export asks, so it's never asked about", async () => {
@@ -277,7 +287,7 @@ describe("what the owner writes (#649)", () => {
     expect(await codeTrust.confirm(session.history.document.getState())).toMatchObject({
       go: true,
     });
-    expect(api.trust).toHaveBeenCalledWith(SESSION, ["mine()"]);
+    expect(api.trust).toHaveBeenCalledWith(SESSION, [siteCode("mine()")]);
     expect(codeTrust.question.getState().question).toBeNull();
   });
 
@@ -288,7 +298,7 @@ describe("what the owner writes (#649)", () => {
     for (const js of ["go(1)", "go(12)"]) write(session, "js", js);
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(api.trust).toHaveBeenCalledWith(SESSION, ["go(12)"]);
+    expect(api.trust).toHaveBeenCalledWith(SESSION, [siteCode("go(12)")]);
   });
 
   it("leaves code they changed but haven't confirmed to the prompt, whole", async () => {
@@ -321,7 +331,7 @@ describe("what the owner writes (#649)", () => {
     for (const disconnect of connected.splice(0)) disconnect();
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(api.trust).toHaveBeenCalledWith(SESSION, ["mine()"]);
+    expect(api.trust).toHaveBeenCalledWith(SESSION, [siteCode("mine()")]);
   });
 
   it("isn't followed once the window's areas disconnect", async () => {
@@ -411,7 +421,7 @@ describe("the code trust step and the site's CSS (#975)", () => {
 
     expect(pieces).toEqual([{ kind: "code", part: "css", text: TRACKER }]);
     if (!decision.go) throw new Error("stopped");
-    expect(decision.keeps(TRACKER)).toBe(false);
+    expect(decision.keeps(TRACKER, "site")).toBe(false);
   });
 
   it("never asks about CSS that only changes how the site looks", async () => {
@@ -436,7 +446,7 @@ describe("the code of the site's own components (C7, #2165)", () => {
   ];
 
   it("follows which aren't trusted, as the site changes and code is kept", async () => {
-    const window = setUp(withOwn(), [other.source]);
+    const window = setUp(withOwn(), [keyOf(component(other.source))]);
     await vi.waitFor(() => expect(untrusted(window)).toEqual([card.id]));
     // The same answer again is no change, which would draw the Add panel for nothing.
     const said = window.codeTrust.untrustedComponents.getState();
@@ -458,6 +468,23 @@ describe("the code of the site's own components (C7, #2165)", () => {
     await vi.waitFor(() => expect(untrusted(window)).toEqual([card.id]));
   });
 
+  it("keeps a component's code and the same text as Custom Code apart (#2165)", async () => {
+    const shared = "<script>both()</script>";
+    const doc = {
+      ...withOwn(),
+      components: { [card.id]: { ...card, source: shared } },
+      code: { ...starterSite().code, js: shared },
+    };
+    const window = setUp(doc, [shared]);
+    // The site's own script of that text is trusted, and the component isn't.
+    await vi.waitFor(() => expect(untrusted(window)).toEqual([card.id]));
+    const { codeTrust, session, asked } = setUp(doc);
+    expect(await codeTrust.trustSource(shared)).toBe(true);
+    // The component is, and the script is still asked about.
+    expect(await asked()).toEqual([shared]);
+    expect(session.history.document.getState().code.js).toBe(shared);
+  });
+
   it("asks about one alone, and trusts its code only on Keep the Code", async () => {
     const { codeTrust, api } = setUp(withOwn());
     const question = () => codeTrust.componentQuestion.getState().question;
@@ -469,7 +496,7 @@ describe("the code of the site's own components (C7, #2165)", () => {
     const kept = codeTrust.confirmComponent(card.id);
     question()?.answer(true);
     expect(await kept).toBe(true);
-    expect(api.trust).toHaveBeenCalledExactlyOnceWith(SESSION, [card.source]);
+    expect(api.trust).toHaveBeenCalledExactlyOnceWith(SESSION, [component(card.source)]);
     expect(question()).toBeNull();
   });
 

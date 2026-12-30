@@ -325,6 +325,9 @@ function OwnComponentMenu({
   );
 }
 
+/** What a tab's group is closed by. */
+const groupKey = (kind: "section" | "element", category: string) => `${kind}:${category}`;
+
 /**
  * The Add panel (F-ED-1, UI1): Sections | Elements, a search box, and each tab's components in
  * categories. A click (or Enter) adds one where it fits: a section after the selected one, or where
@@ -372,14 +375,20 @@ export function AddPanel({
   useEffect(() => {
     if (reveal === null) return undefined;
     setQuery("");
-    setClosed(new Set());
+    // Its own group alone: the others stay as the person left them.
+    const shown = (["section", "element"] as const).flatMap((kind) =>
+      (kind === "section" ? sections : elements)
+        .filter((item) => item.type === reveal.type && !item.repeat)
+        .map((item) => groupKey(kind, item.category)),
+    );
+    setClosed((current) => new Set([...current].filter((key) => !shown.includes(key))));
     // Drawn by then, on its tab, with its group open.
     const frame = requestAnimationFrame(() => {
       revealed.current?.scrollIntoView({ block: "nearest" });
       onRevealed?.();
     });
     return () => cancelAnimationFrame(frame);
-  }, [reveal, onRevealed]);
+  }, [reveal, onRevealed, sections, elements]);
 
   const list = (items: readonly AddItem[], kind: "section" | "element", hint: string) => {
     const groups = groupItems(items, query);
@@ -395,7 +404,7 @@ export function AddPanel({
         </LiveEmptyState>
         {groups.map((group) => {
           const name = group.category || t("add.other");
-          const key = `${kind}:${name}`;
+          const key = groupKey(kind, group.category);
           return (
             // A category the person can close (LF-6), with its triangle; a search opens all.
             <details

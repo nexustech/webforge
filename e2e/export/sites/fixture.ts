@@ -35,7 +35,7 @@ type ExportingWindow = {
     site: {
       export(sessionId: string, request: ExportRequest, operationId: string): Promise<unknown>;
     };
-    trust: { trust(sessionId: string, texts: readonly string[]): Promise<unknown> };
+    trust: { trust(sessionId: string, pieces: readonly object[]): Promise<unknown> };
   };
 };
 
@@ -298,7 +298,8 @@ async function exportFromApp(site: SiteSnapshot, dir: string): Promise<void> {
     await page.evaluate(
       async (texts) => {
         const { project, trust } = (window as unknown as ExportingWindow).webforge;
-        await trust.trust((await project.getCurrent())?.sessionId ?? "", texts);
+        const pieces = texts.map((text) => ({ kind: "site", text }));
+        await trust.trust((await project.getCurrent())?.sessionId ?? "", pieces);
       },
       [...codeOf(site), ...codeOf(themed(site))],
     );

@@ -4,7 +4,6 @@ import {
   COMPONENT_LABEL_MAX,
   type ComponentDraft,
   type ComponentId,
-  componentName,
   eachElement,
   isKeyOf,
   isResponsiveValue,
@@ -19,7 +18,7 @@ import {
   storableComponent,
   storedComponentType,
 } from "@webforge/model";
-import { acceptsFieldValue, storedDataOf } from "@webforge/site-components";
+import { acceptsFieldValue, shownComponentName, storedDataOf } from "@webforge/site-components";
 import type { EditorSession } from "./editor-session.js";
 import { normalised } from "./responsive-value.js";
 import { selectedIds, withSelected } from "./selection.js";
@@ -86,7 +85,7 @@ export async function addComponent(
   if (component === undefined) return undefined;
   session.edit(
     "insert",
-    label ?? t("history.addedComponent", { name: componentName(component.descriptor) }),
+    label ?? t("history.addedComponent", { name: shownComponentName(component.descriptor) }),
     (doc) => {
       doc.components[id] = component;
     },
@@ -295,7 +294,7 @@ export async function changeComponent(
   );
   session.edit(
     "props",
-    label ?? t("history.changedComponent", { name: componentName(next.descriptor) }),
+    label ?? t("history.changedComponent", { name: shownComponentName(next.descriptor) }),
     (doc) => {
       // The elements as a whole, the one component by itself: a step holds only what changed.
       restoreSite(doc, cleaned);
@@ -318,7 +317,7 @@ export async function keepComponent(session: ComponentSession, id: ComponentId):
   if (component.kept) return true;
   session.edit(
     "props",
-    t("history.keptComponent", { name: componentName(component.descriptor) }),
+    t("history.keptComponent", { name: shownComponentName(component.descriptor) }),
     (doc) => {
       const entry = doc.components[id];
       if (entry !== undefined) entry.kept = true;
@@ -367,7 +366,7 @@ export async function removeComponent(
     ui,
     selectedIds(ui).filter((id) => !went(id)),
   );
-  const name = componentName(component.descriptor);
+  const name = shownComponentName(component.descriptor);
   const uses = usesOf(site, component.type);
   session.edit(
     "remove",

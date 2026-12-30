@@ -29,8 +29,9 @@ export const ASK_TOOL_DEFINITION: ChatTool = {
       "Asks the person one short question and waits for their answer, when their request is too",
       "vague to act on well. Offer up to four short answers, the one you recommend first; the",
       "person can choose one or write their own, and may add a note. Ask once per topic, never for",
-      "something you can read from the site, and never to ask permission for a change: the person",
-      "reviews every change already.",
+      "something you can read from the site (except the language, while the site still has its",
+      "template's words), and never to ask permission for a change: the person reviews every change",
+      "already.",
     ].join(" "),
     parameters: {
       type: "object",
