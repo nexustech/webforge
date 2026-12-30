@@ -537,6 +537,26 @@ describe("the carousel behaviour (2.10)", () => {
     });
   });
 
+  it("brings in the slide the keyboard goes to, whole, not the one that's pressed (#1667)", () => {
+    const { track, window } = page({}, 4);
+    const second = track.children[1];
+    if (second === undefined) throw new Error("Too few slides");
+    second.innerHTML = '<a href="#shop">Shop</a>';
+    const link = second.querySelector("a");
+    const into = vi.fn();
+    second.scrollIntoView = into;
+    const focus = (byKeyboard: boolean) => {
+      if (link === null) throw new Error("No link");
+      vi.spyOn(link, "matches").mockReturnValue(byKeyboard);
+      link.dispatchEvent(new window.FocusEvent("focusin", { bubbles: true }));
+    };
+
+    focus(false);
+    expect(into).not.toHaveBeenCalled();
+    focus(true);
+    expect(into).toHaveBeenCalledExactlyOnceWith({ block: "nearest", inline: "nearest" });
+  });
+
   describe("slides that all fit (#1667)", () => {
     /** Four logos 200 px apart, in a strip 784 px wide, which they just fill, or `width`. */
     const logos = (width = 784, props: Record<string, unknown> = {}, reducedMotion = false) =>

@@ -126,27 +126,46 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         lines.set(colorScheme, found);
         return found;
       };
-      // Read once: a focus moves nothing, which is checked too.
       // A question, a tab's text and a link of words are only words, which are read as such; a
       // Carousel's dot is drawn smaller than it's pressed, and a question with an icon is its icon:
       // the next one's room above its words is there to be drawn on.
+      const drawnBox = (element: Element) =>
+        boxOf(
+          element.querySelector(
+            element.matches("summary") ? "img, svg" : ":scope > .border-current",
+          ) ?? element,
+        );
+      // Read once, but for a strip that's scrolled: a focus moves nothing, which is checked too.
       const boxes = all
         .filter((element) =>
           element.matches(".btn, .input, .textarea, .select, .checkbox, :has(img, svg)"),
         )
-        .map((element) => ({
-          element,
-          box: boxOf(
-            element.querySelector(
-              element.matches("summary") ? "img, svg" : ":scope > .border-current",
-            ) ?? element,
-          ),
-        }));
+        .map((element) => ({ element, box: drawnBox(element) }));
       const words = new Map<Element, ReturnType<typeof wordsIn>>();
       const wordsBy = (root: Element) => {
         const found = words.get(root) ?? wordsIn(root);
         words.set(root, found);
         return found;
+      };
+
+      /**
+       * Scrolls a strip that shows part of `control`'s slide to all of it, as the keyboard does
+       * (gallery-row.spec.ts): first, so that isn't read as the ring's move. Only the strip, as
+       * what's outside it was measured where it is.
+       */
+      const bringIn = (control: Element) => {
+        const track = control.closest("[data-wf-carousel-track]");
+        const slide = [...(track?.children ?? [])].find((each) => each.contains(control));
+        if (track === null || slide === undefined) return;
+        const [strip, wanted] = [boxOf(track), boxOf(slide)];
+        const left = Math.min(0, wanted.left - strip.left);
+        const right = Math.max(0, wanted.right - strip.right);
+        if (left === 0 && right === 0) return;
+        track.scrollBy({ left: left + right, behavior: "instant" });
+        words.clear();
+        for (const each of boxes) {
+          if (track.contains(each.element)) each.box = drawnBox(each.element);
+        }
       };
 
       for (const control of all) {
@@ -162,11 +181,7 @@ export async function readRings(page: Page, within = "body"): Promise<Rings> {
         const fail = (what: string) => failures.add(`${name}: ${what}`);
         const isOwn = control.matches(`:is(${own}) *`);
         const isWords = control.textContent.trim() !== "" && !control.querySelector("img, svg");
-        // In a strip that shows part of the next slide, the keyboard brings that slide in
-        // (gallery-row.spec.ts has it do so): done first, so that isn't read as the ring's move.
-        if (control.closest("[data-wf-carousel-track]") !== null) {
-          control.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
-        }
+        bringIn(control);
         const before = boxOf(holder);
         const long = document.documentElement.scrollHeight;
         control.focus({ preventScroll: true });

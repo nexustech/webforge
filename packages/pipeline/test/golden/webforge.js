@@ -462,6 +462,14 @@
         { passive: true },
       );
     }
+    // The keyboard brings in the slide it goes to, whole: a browser leaves one that shows in part
+    // where it is (#1667). Not a press, which would lose the link it's on as the strip moves.
+    track.addEventListener("focusin", (event) => {
+      const { target } = event;
+      if (fades || !(target instanceof Element) || !target.matches(":focus-visible")) return;
+      const slide = slides.find((each) => each.contains(target));
+      slide?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
     root.querySelector("[data-wf-carousel-previous]")?.addEventListener("click", () => {
       move(-1, true);
     });

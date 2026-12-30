@@ -212,7 +212,7 @@ for (const view of VIEWS) {
       await expect(bar).toBeVisible();
 
       // Hovered, not selected: its outline follows too.
-      await picture(canvas, "p3").locator("figcaption").hover();
+      await canvas.locator(componentSelector("p3")).hover();
       await expect.poll(() => outlined(canvas, "p3", HOVERED_COMPONENT)).toBe("on what shows");
       await scrollTo(canvas, 90);
       await expect.poll(() => outlined(canvas, "p3", HOVERED_COMPONENT)).toBe("on what shows");
@@ -451,9 +451,11 @@ test.describe("other boxes that scroll", () => {
     const box = canvas.locator(".h-64.overflow-y-auto");
     const line = canvas.locator(componentSelector("h3"));
     await (await layersRow("Section")).click();
-    await again.keyboard.press("ControlOrMeta+ArrowDown");
-    await again.keyboard.press("ControlOrMeta+ArrowRight");
-    await again.keyboard.press("ControlOrMeta+ArrowRight");
+    const headings = editor(again).left.getByRole("treeitem", { name: /^Heading/ });
+    for (const [at, key] of ["ArrowDown", "ArrowRight", "ArrowRight"].entries()) {
+      await again.keyboard.press(`ControlOrMeta+${key}`);
+      await expect(headings.nth(at)).toHaveAttribute("aria-selected", "true");
+    }
     await expect.poll(() => off(line, box)).toBeLessThanOrEqual(1.5);
     await box.evaluate((each) => each.scrollBy({ top: 60 }));
     await expect.poll(() => box.evaluate((each) => each.scrollTop)).toBeGreaterThan(50);
