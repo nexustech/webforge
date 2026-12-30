@@ -135,6 +135,23 @@ describe("installSaveTriggers", () => {
     expect(beforeSave).toHaveBeenCalledTimes(3);
   });
 
+  it("ends a save main asked for when the triggers go while the changes are unsaved (#3018)", async () => {
+    let sent: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      sent = resolve;
+    });
+    // Its flushes leave it unsaved, as a stopped autosave's do; the last would end a loop.
+    const { flushRequest, uninstall, flush } = setUp(
+      () => held,
+      ["unsaved", "unsaved", "unsaved", "saved"],
+    );
+    const answer = flushRequest()?.();
+    uninstall();
+    sent();
+    await expect(answer).resolves.toBe("not-saved");
+    expect(flush).toHaveBeenCalledOnce();
+  });
+
   it("doesn't wait for held rich text on a blur or a page change, which send it already", async () => {
     const beforeSave = vi.fn(async () => undefined);
     const { blur, ui, flush } = setUp(beforeSave);

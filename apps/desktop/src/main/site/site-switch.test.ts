@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { appEvents } from "../../shared/ipc/app.js";
+import type { ProjectEvent } from "../../shared/ipc/project.js";
 import type { EventArgs } from "../../shared/ipc-event.js";
 import type { FlushAnswer } from "../flush-on-close.js";
 import type { UnsavedChoice } from "../unsaved-question.js";
@@ -29,6 +30,10 @@ function setUp(
     askUnsaved,
     capture,
     recent: { saveThumbnail },
+    // Told only where a question can come: a window is optional.
+    ...(unsaved.choice === undefined
+      ? {}
+      : { tellWindow: (event: ProjectEvent) => order.push(event.channel) }),
     ...(captureTimeoutMs === undefined ? {} : { captureTimeoutMs }),
   });
   return { siteSwitch, requestFlush, askUnsaved, saveThumbnail, order };
@@ -60,11 +65,12 @@ describe("createSiteSwitch", () => {
     const path = "/sites/a.wforge";
     const kept = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "stay" });
     expect(await kept.siteSwitch.switches.beforeSwitch()).toBe("stay");
-    expect(kept.order).toEqual(["flush", "ask"]);
+    // The window's "Opening…" notice hides under the question (#1788).
+    expect(kept.order).toEqual(["flush", "project:asking", "ask"]);
 
     const left = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "leave" });
     expect(await left.siteSwitch.switches.beforeSwitch()).toBe("left-unsaved");
-    expect(left.order).toEqual(["flush", "ask"]);
+    expect(left.order).toEqual(["flush", "project:asking", "ask", "project:chosen"]);
   });
 
   it("goes on without asking when the window doesn't answer, as nobody knows (#3018)", async () => {

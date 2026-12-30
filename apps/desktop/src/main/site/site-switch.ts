@@ -87,7 +87,12 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
   const leaveSite = async (): Promise<LeaveAnswer> => {
     if (options.currentPath() === undefined) return "go";
     if ((await options.requestFlush()) === "not-saved") {
-      return (await options.askUnsaved()) === "stay" ? "stay" : "left-unsaved";
+      // The window's notice that a site is opening hides under the question (#1788), and shows
+      // again only if one still is.
+      options.tellWindow?.(projectEvents.asking);
+      if ((await options.askUnsaved()) === "stay") return "stay";
+      options.tellWindow?.(projectEvents.chosen);
+      return "left-unsaved";
     }
     await takePicture();
     return "go";

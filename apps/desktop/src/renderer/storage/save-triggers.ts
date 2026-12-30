@@ -53,6 +53,8 @@ export function installSaveTriggers({
   const unsubscribePage = ui.subscribe((next, previous) => {
     if (next.pageId !== previous.pageId) flush();
   });
+  // Once removed, with the autosave stopped too: a save asked for before then would never end.
+  let removed = false;
   const stopFlushRequests = onFlushRequest(async () => {
     let textSent = true;
     do {
@@ -61,10 +63,11 @@ export function installSaveTriggers({
         reportFailure("autosave.sendHeldText", error);
       });
       await autosave.flush();
-    } while (textSent && autosave.status.getState().status === "unsaved");
+    } while (!removed && textSent && autosave.status.getState().status === "unsaved");
     return textSent && autosave.status.getState().status === "saved" ? "saved" : "not-saved";
   });
   return () => {
+    removed = true;
     clearTimeout(blurCheck);
     target.removeEventListener("blur", onBlur);
     unsubscribePage();
