@@ -2,7 +2,7 @@ import type { MessageBoxOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { createUnsavedQuestion, type UnsavedQuestionDeps } from "./unsaved-question.js";
 
-function setUp(siteName: string | undefined = "Rosa's Bakery") {
+function setUp() {
   const window = { id: 1 };
   const order: string[] = [];
   const answers: ((response: number) => void)[] = [];
@@ -20,13 +20,13 @@ function setUp(siteName: string | undefined = "Rosa's Bakery") {
       },
     } as unknown as UnsavedQuestionDeps["lifecycle"],
     dialog: { showMessageBox } as unknown as UnsavedQuestionDeps["dialog"],
-    siteName: () => siteName,
+    siteFile: () => "Rosa's Bakery.wforge",
   });
   return { ask, answers, order, showMessageBox, window };
 }
 
 describe("createUnsavedQuestion (#3018)", () => {
-  it("asks in the system's box over the window, brought to the front, naming the site and its buttons", async () => {
+  it("asks in the system's box over the window, brought to the front, naming the site's file and its buttons", async () => {
     const { ask, answers, order, showMessageBox, window } = setUp();
 
     const asked = ask();
@@ -35,7 +35,7 @@ describe("createUnsavedQuestion (#3018)", () => {
       type: "warning",
       message: "Your latest changes aren't saved. Close anyway?",
       detail:
-        "“Rosa's Bakery” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
+        "“Rosa's Bakery.wforge” is about to close, and what isn't saved will be lost. To see why it isn't saved, keep working and look at Not saved in the title bar.",
       buttons: ["Keep Working", "Close Without Saving"],
       // Enter, Esc and the box's X all keep the changes.
       defaultId: 0,
@@ -62,11 +62,5 @@ describe("createUnsavedQuestion (#3018)", () => {
 
     void ask();
     expect(showMessageBox).toHaveBeenCalledTimes(2);
-  });
-
-  it("calls a site with no name what the app calls one", () => {
-    const { ask, showMessageBox } = setUp("");
-    void ask();
-    expect(showMessageBox.mock.calls[0]?.[1].detail).toMatch(/^“My site” is about to close/);
   });
 });

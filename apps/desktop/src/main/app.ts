@@ -132,7 +132,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const askUnsaved = createUnsavedQuestion({
     lifecycle,
     dialog,
-    siteName: () => projectSession.current()?.name,
+    siteFile: () => projectSession.current()?.fileName,
   });
   // Saves the renderer's last changes before its window closes (P2).
   const flushOnClose = createFlushOnClose({
