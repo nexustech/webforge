@@ -13,6 +13,7 @@ type Checked = {
   readonly status: string;
   readonly draft?: { readonly descriptor: object };
   readonly problems?: readonly object[];
+  readonly warnings?: readonly object[];
 };
 
 /** The renderer's `window.webforge`, as far as these calls go. */

@@ -1,5 +1,6 @@
 import { DEFAULT_THEME } from "@webforge/model";
 import { sampleSite } from "@webforge/test-utils";
+import { shortLimit } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canvasChannels } from "../shared/ipc/canvas.js";
 import { canvasStylesFeature, createCanvasStyles } from "./canvas-css.js";
@@ -443,6 +444,78 @@ describe("createCanvasStyles' item HTML (3.14)", () => {
 
     expect(await html).toEqual({ status: "failed" });
   });
+
+  it("has what a component drew read for its check, and says when it couldn't be (#2166)", async () => {
+    const fake = fakeWorker();
+    const styles = createCanvasStyles(() => fake.worker);
+    const job = { source: "a", fields: {}, defaults: {}, draws: [{ html: "<p>a</p>", props: {} }] };
+
+    const read = styles.checkTried(job);
+    const unread = styles.checkTried(job);
+    const problems = [{ code: "form" }];
+    fake.answer({ type: "tried-checked", id: fake.jobs[0]?.id, problems });
+    fake.answer({ type: "job-failed", id: fake.jobs[1]?.id });
+
+    expect(fake.jobs[0]).toMatchObject({ type: "check-tried", ...job });
+    expect(await read).toEqual(problems);
+    expect(await unread).toBeUndefined();
+  });
+
+  it("compiles the canvas's styles after a check's read ran out of time (#2166)", async () => {
+    const [stuck, next] = [fakeWorker(), fakeWorker()];
+    const workers = [stuck.worker, next.worker];
+    const styles = createCanvasStyles(
+      () => workers.shift() ?? next.worker,
+      shortLimit(20, "never answers"),
+    );
+    const job = { source: "a", fields: {}, defaults: {}, draws: [{ html: "<p>a</p>", props: {} }] };
+
+    expect(await styles.checkTried(job)).toBeUndefined();
+    const compiled = styles.compileCss(request(["btn"]));
+    await vi.waitFor(() => expect(next.jobs).toHaveLength(1));
+    next.answer({ type: "css", id: next.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
+    expect(await compiled).toMatchObject({ status: "compiled", css: ".btn{}" });
+  });
+
+  it("ends a stuck read well before the compile waiting beside it would, which is tried again (#2166)", async () => {
+    vi.useFakeTimers();
+    const [stuck, next] = [fakeWorker(), fakeWorker()];
+    const start = vi.fn().mockReturnValueOnce(stuck.worker).mockReturnValueOnce(next.worker);
+    const styles = createCanvasStyles(start);
+    const job = { source: "a", fields: {}, defaults: {}, draws: [{ html: "<p>a</p>", props: {} }] };
+
+    const read = styles.checkTried(job);
+    const beside = styles.compileCss(request(["btn"]));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(await read).toBeUndefined();
+    expect(await beside).toEqual({ status: "failed", retry: true });
+    const again = styles.compileCss(request(["btn"]));
+    await vi.advanceTimersByTimeAsync(0);
+    next.answer({ type: "css", id: next.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
+    expect(await again).toMatchObject({ status: "compiled" });
+    vi.useRealTimers();
+  });
+
+  it("times a read from when the compile under way ends, which it can't end (#2166)", async () => {
+    vi.useFakeTimers();
+    const fake = fakeWorker();
+    const styles = createCanvasStyles(() => fake.worker);
+    const job = { source: "a", fields: {}, defaults: {}, draws: [{ html: "<p>a</p>", props: {} }] };
+
+    const slow = styles.compileCss(request(["btn"]));
+    const read = styles.checkTried(job);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(fake.jobs).toHaveLength(1);
+    fake.answer({ type: "css", id: fake.jobs[0]?.id, css: ".btn{}", bodyClass: "" });
+    expect(await slow).toMatchObject({ status: "compiled" });
+
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(fake.jobs[1]).toMatchObject({ type: "check-tried" });
+    fake.answer({ type: "tried-checked", id: fake.jobs[1]?.id, problems: [] });
+    expect(await read).toEqual([]);
+    vi.useRealTimers();
+  });
 });
 
 describe("canvasStylesFeature", () => {
@@ -455,6 +528,7 @@ describe("canvasStylesFeature", () => {
         classCatalogue: vi.fn(),
         classCss: vi.fn(),
         itemHtml: vi.fn(),
+        checkTried: vi.fn(),
         start: vi.fn(),
       },
       hasSite: () => false,
@@ -484,6 +558,7 @@ describe("canvasStylesFeature's started (#894, #2003)", () => {
       classCatalogue: vi.fn(),
       classCss: vi.fn(),
       itemHtml: vi.fn(),
+      checkTried: vi.fn(),
     } as Parameters<typeof canvasStylesFeature>[0]["styles"];
     return { start, styles };
   };

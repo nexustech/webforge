@@ -71,6 +71,8 @@ export {
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
+// Where in its source a component's check says a thing is (#2166).
+export { problemsFoundIn } from "./own-findings.js";
 // Whether an element's examples are its prices, and which of them (#3068).
 export { isPriceMark, onlyPricesMarked } from "./price-marks.js";
 export { ratingOf } from "./ratings.js";
@@ -87,6 +89,8 @@ export {
 } from "./text-by-colour.js";
 // What each colour field colours, and so the contrast it needs (#2945).
 export { COLOUR_FIELDS, colourUseOf } from "./text-colour-fields.js";
+// The values a site's own component is tried with, for its check (#2166).
+export { triedDraws } from "./tried-values.js";
 
 /** A component's field as data: its kind and what the kind needs (a select's options…). */
 export type CatalogueField = FieldData;

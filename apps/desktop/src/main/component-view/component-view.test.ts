@@ -52,7 +52,12 @@ describe("createComponentView (6.23)", () => {
     const result = view.draw(job, 3_000);
 
     const given = await next;
-    expect(given).toEqual({ id: expect.any(String), module: "abc", values: { title: "Hi" } });
+    expect(given).toEqual({
+      id: expect.any(String),
+      module: "abc",
+      kind: "draw",
+      values: { title: "Hi" },
+    });
     expect(await (await page.get("/c/abc.js")).text()).toBe(
       "window.__webforgeComponent(function (module, exports, require) {exports.default = 1 // end\n});",
     );
@@ -68,7 +73,7 @@ describe("createComponentView (6.23)", () => {
     // Not even when the job has some.
     const result = view.read(job, 10_000);
     const given = await next;
-    expect(given).toEqual({ id: expect.any(String), module: "abc" });
+    expect(given).toEqual({ id: expect.any(String), module: "abc", kind: "read" });
     const threw = { status: "unread", reason: "threw", details: "No rows", line: 3 } as const;
     await page.answer(given, threw);
     expect(await result).toEqual(threw);
@@ -77,11 +82,14 @@ describe("createComponentView (6.23)", () => {
   it("ends a view that answers a read as a draw, or a draw with an error's text (#2166)", async () => {
     const answers = [
       ["read", drawn],
+      ["tryOut", drawn],
+      ["draw", { status: "tried", html: "", missing: [] }],
+      ["tryOut", { status: "untried", reason: "threw", details: "x".repeat(VIEW_ERROR_MAX + 1) }],
       ["draw", { status: "read", descriptor: {} }],
       ["draw", { status: "unread", reason: "threw", details: "secret" }],
       ["draw", { status: "failed", reason: "threw", details: "secret" } as ViewAnswer],
       ["read", { status: "unread", reason: "threw", details: "x".repeat(VIEW_ERROR_MAX + 1) }],
-    ] as const satisfies readonly (readonly ["read" | "draw", ViewAnswer])[];
+    ] as const satisfies readonly (readonly ["read" | "draw" | "tryOut", ViewAnswer])[];
     for (const [ask, answer] of answers) {
       const { view, page } = setUp();
       const next = page.next();

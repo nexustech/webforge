@@ -55,10 +55,53 @@ export const COMPONENT_PROBLEMS = {
   "item-id": "error",
   "too-many-fields": "error",
   "fields-too-long": "error",
+  // What it draws, and what stops that from showing: `OWN_DRAWING_PROBLEMS`, and nothing to show.
+  "drawing-too-long": "error",
+  "too-many-slides": "error",
+  "filled-too-long": "error",
+  "too-many-classes": "error",
+  "loose-list-item": "error",
+  "loose-table-part": "error",
+  "loose-in-table": "error",
+  moves: "error",
+  "unknown-behaviour": "error",
+  "misplaced-part": "error",
+  empty: "error",
+  // What's left out of the website, with the rest as it was drawn.
+  "taken-out": "warning",
+  form: "warning",
+  "class-loads": "warning",
+  "class-sign": "warning",
+  "class-slash": "warning",
+  "class-function": "warning",
+  "class-written": "warning",
+  "class-at-rule": "warning",
+  "class-page": "warning",
+  "class-round-parts": "warning",
+  "class-arrow": "warning",
+  "dead-button": "warning",
+  // What's likely a slip.
+  background: "warning",
+  "no-such-field": "warning",
+  "no-such-option": "warning",
+  "option-needed": "warning",
 } as const satisfies Readonly<Record<string, "error" | "warning">>;
 
 /** One of {@link COMPONENT_PROBLEMS}. */
 export type ComponentProblemCode = keyof typeof COMPONENT_PROBLEMS;
+
+/**
+ * Which draw of a check shows a problem that one of a new component, as it starts, doesn't: with all
+ * its pictures, links and texts there, its switches the other way and its choices the last; or with
+ * its lists and texts empty.
+ */
+const PROBLEM_WHENS = ["turned", "emptied"] as const;
+
+/** The most draws one check has: a new component's, and one for each of {@link PROBLEM_WHENS}. */
+export const COMPONENT_DRAWS_MAX = PROBLEM_WHENS.length + 1;
+
+/** One of {@link PROBLEM_WHENS}. */
+export type ProblemWhen = (typeof PROBLEM_WHENS)[number];
 
 /** The most problems one check gives: the errors first. */
 export const COMPONENT_PROBLEMS_MAX = 20;
@@ -74,7 +117,7 @@ export const componentProblemSchema = z.strictObject({
   code: z.enum(codes),
   /** The line of its source, from 1, where one is to blame. */
   line: z.int().positive().optional(),
-  /** The field it's about, as the code reaches it: `prices.photo`. */
+  /** The field it's about, as the code reaches it: `prices.photo`. Or the helper: `Picture`. */
   field: z.string().max(PROBLEM_NAME_MAX).optional(),
   /** What the code wrote: a tag, a name, an address. The code's own words, never Webforge's. */
   name: z.string().max(PROBLEM_NAME_MAX).optional(),
@@ -83,6 +126,7 @@ export const componentProblemSchema = z.strictObject({
    * marks it as the code's.
    */
   details: z.string().max(PROBLEM_DETAILS_MAX).optional(),
+  when: z.enum(PROBLEM_WHENS).optional(),
 });
 
 /** See {@link componentProblemSchema}. */
@@ -111,7 +155,7 @@ const quoted = (text: string): string =>
  */
 export function componentProblem(
   code: ComponentProblemCode,
-  { line, field, name, details }: Omit<ComponentProblem, "code"> = {},
+  { line, field, name, details, when }: Omit<ComponentProblem, "code"> = {},
 ): ComponentProblem {
   return {
     code,
@@ -119,6 +163,7 @@ export function componentProblem(
     ...(field === undefined ? {} : { field: quoted(field) }),
     ...(name === undefined ? {} : { name: quoted(name) }),
     ...(details === undefined ? {} : { details: oneLine(details, PROBLEM_DETAILS_MAX) }),
+    ...(when === undefined ? {} : { when }),
   };
 }
 
@@ -127,8 +172,8 @@ export const isProblemError = ({ code }: ComponentProblem): boolean =>
   COMPONENT_PROBLEMS[code] === "error";
 
 /**
- * `problems` as a check gives them: each once, by the first line that has it, the errors first, then
- * by line, and {@link COMPONENT_PROBLEMS_MAX} at most.
+ * `problems` as a check gives them: each once, by the first line and then the first draw that has it,
+ * the errors first, then by line, and {@link COMPONENT_PROBLEMS_MAX} at most.
  */
 export function worstProblems(problems: readonly ComponentProblem[]): ComponentProblem[] {
   const byLine = (a: ComponentProblem, b: ComponentProblem) => (a.line ?? 0) - (b.line ?? 0);

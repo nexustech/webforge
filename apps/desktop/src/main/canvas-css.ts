@@ -1,7 +1,7 @@
 import { errorCode } from "@webforge/errors";
-import type { Theme, ThemeTokens } from "@webforge/model";
+import type { ComponentProblem, Theme, ThemeTokens } from "@webforge/model";
 import type { CatalogueFont } from "@webforge/themes";
-import type { ItemHtmlRequest, JobOf } from "../shared/export-worker-protocol.js";
+import type { CheckTriedJob, ItemHtmlRequest, JobOf } from "../shared/export-worker-protocol.js";
 import type {
   CanvasCssRequest,
   CanvasCssResult,
@@ -27,6 +27,10 @@ export type CanvasStyles = {
   readonly classCss: (theme: Theme, classes: readonly string[]) => Promise<ClassCssResult>;
   /** An item of a page as the export writes it, for the CSS tab (3.14). */
   readonly itemHtml: (request: ItemHtmlRequest) => Promise<ItemHtmlResult>;
+  /** What a component drew has wrong with it, for its check (C8, #2166); undefined for no answer. */
+  readonly checkTried: (
+    job: Omit<CheckTriedJob, "type">,
+  ) => Promise<readonly ComponentProblem[] | undefined>;
   /**
    * Starts the worker before the first request, while the editor loads (#894), so the canvas's
    * first CSS doesn't wait for it to start. A worker that fails or exits meanwhile is started again
@@ -82,6 +86,16 @@ function compileFailed(reason: CompileFailure, code?: string): CanvasCssResult {
  */
 const COMPILE_TIMEOUT_MS = 20_000;
 
+/**
+ * How long reading what a component drew may take, for its check (C8, #2166), from when it's sent:
+ * after a compile under way, whose time would count and which a timeout would end too. Nothing else
+ * runs in the worker meanwhile, so it's well under {@link COMPILE_TIMEOUT_MS}: a read that's stuck is
+ * what ends, and a compile waiting beside it is tried again at once. HTML written to be slow took up
+ * to 4.7 s on a busy computer, an ordinary component's under 1 s, and loading the pipeline first
+ * takes about 2 s.
+ */
+const CHECK_TIMEOUT_MS = 10_000;
+
 /** How long any other job may take before it counts as failed, and its worker is stopped. */
 const JOB_TIMEOUT_MS = 60_000;
 
@@ -98,15 +112,17 @@ export function createCanvasStyles(
   families?: (theme: ThemeTokens) => Promise<CatalogueFont[]>,
 ): CanvasStyles {
   const request = createWorkerRequests<
-    "compile-css" | "class-catalogue" | "class-css" | "item-html"
+    "compile-css" | "class-catalogue" | "class-css" | "item-html" | "check-tried"
   >(startWorker, timeoutMs);
   // The compile last sent or waiting its turn, until it ends (see COMPILE_TIMEOUT_MS). `run`
   // answers a failure rather than rejecting, but a rejection would still pass the turn on, never
   // stopping every compile after it.
   let compiling: Promise<unknown> | undefined;
+  const afterCompiles = <T>(send: () => Promise<T>): Promise<T> =>
+    compiling === undefined ? send() : compiling.then(send, send);
   const compileInTurn = (job: JobOf<"compile-css">) => {
-    const send = () => request.run(job, Math.min(timeoutMs, COMPILE_TIMEOUT_MS));
-    const turn = compiling === undefined ? send() : compiling.then(send, send);
+    const limit = Math.min(timeoutMs, COMPILE_TIMEOUT_MS);
+    const turn = afterCompiles(() => request.run(job, limit));
     compiling = turn;
     const ended = () => {
       if (compiling === turn) compiling = undefined;
@@ -152,6 +168,11 @@ export function createCanvasStyles(
       return outcome?.type === "item-html"
         ? { status: "html", html: outcome.html }
         : { status: "failed" };
+    },
+    checkTried: async (job) => {
+      const limit = Math.min(timeoutMs, CHECK_TIMEOUT_MS);
+      const result = await afterCompiles(() => request.run({ type: "check-tried", ...job }, limit));
+      return result.ok ? result.outcome.problems : undefined;
     },
   };
 }

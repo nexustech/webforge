@@ -4,6 +4,7 @@ import type { ComponentLibrary } from "@webforge/site-components";
 import { componentsToBuild } from "../shared/component-list.js";
 import type { ExportWorkerJobType } from "../shared/export-worker-protocol.js";
 import { loadBundledResources, loadStyleResources } from "./bundled-resources.js";
+import { checkTried } from "./check-tried.js";
 import { createClassCatalogues } from "./class-catalogue.js";
 import { createCompileCss } from "./compile-css.js";
 import { installWorkerCrashHandlers } from "./crash-handlers.js";
@@ -88,6 +89,8 @@ const dispatch = createJobDispatch<ExportWorkerJobType>(
       type: "drawings-checked",
       drawings: await checkDrawings(drawings, theme, loadStyleResources()),
     }),
+    // A component's check (C8, #2166): in the canvas styles worker, which has the styles loaded.
+    "check-tried": (job) => checkTried(job, checkDrawings, loadStyleResources()),
     thumbnail: (job) => thumbnailFor(job, loadBundledResources),
     "class-catalogue": (job) => classes.catalogue(job),
     "class-css": (job) => classes.css(job),

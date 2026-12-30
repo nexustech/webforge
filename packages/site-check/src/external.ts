@@ -308,8 +308,11 @@ function linkKind(attributes: ReadonlyMap<string, string>): ExternalKind | undef
   return undefined;
 }
 
-/** Each address a start tag `name` loads, and what it is. */
-function tagResources(name: string, attributes: ReadonlyMap<string, string>): ExternalResource[] {
+/** Each address a start tag loads, and what it is, by its `name` and `attributes`, both lower-case. */
+export function tagResources(
+  name: string,
+  attributes: ReadonlyMap<string, string>,
+): ExternalResource[] {
   const found: ExternalResource[] = [];
   const add = (url: string | undefined, kind: ExternalKind) => {
     if (url !== undefined && isExternalUrl(url)) found.push({ url: url.trim(), kind });

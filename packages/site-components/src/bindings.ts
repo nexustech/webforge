@@ -12,6 +12,7 @@ import {
 import { createElement, isValidElement, type ReactNode } from "react";
 import type { ComponentLibrary } from "./component-def.js";
 import { isDocumentPath } from "./document-path.js";
+import { SAMPLE_LINK } from "./field-values.js";
 import type { RenderContext } from "./schema.js";
 
 /**
@@ -153,9 +154,6 @@ export function linkValue(value: unknown): LinkValue | undefined {
   const link = linkValueSchema.safeParse(value);
   return link.success ? link.data : undefined;
 }
-
-/** Where {@link withSampleLinks} sends a sample's buttons: nowhere a preview goes. */
-const SAMPLE_LINK: LinkValue = { kind: "url", href: "https://example.com" };
 
 /**
  * `doc` with a link on each button that has none, its slots' elements too: for a sample drawn from

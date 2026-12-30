@@ -26,18 +26,26 @@ export const VIEW_ANSWER_MAX = 2_000_000;
 /** The longest text of an error a view gives, in characters. */
 export const VIEW_ERROR_MAX = 500;
 
-/**
- * One job, as the view's page gets it: nothing of the site, the page or the element it's for. With
- * `values` it's a draw; without, only what the component says of itself is read, for its check (C8,
- * #2166).
- */
-export type ViewJob = {
+/** What a job is to do; see {@link ViewJob}. */
+type ViewTask =
+  /** Only what the component says of itself is read, for its check (C8, #2166). */
+  | { readonly kind: "read" }
+  /**
+   * It's drawn: `draw` for the site, `try` for its check, which has only values Webforge made up, so
+   * the page may say what went wrong, and watches for names that aren't there.
+   */
+  | {
+      readonly kind: "draw" | "try";
+      /** Its fields' values, each checked. */
+      readonly values: Readonly<Record<string, unknown>>;
+    };
+
+/** One job, as the view's page gets it: nothing of the site, the page or the element it's for. */
+export type ViewJob = ViewTask & {
   /** A random id, for this draw only. */
   readonly id: string;
   /** The SHA-256 of the component's source, which its code is loaded by. */
   readonly module: string;
-  /** Its fields' values, each checked. */
-  readonly values?: Readonly<Record<string, unknown>>;
 };
 
 /**
@@ -74,5 +82,33 @@ export type ReadAnswer =
       readonly line?: number | undefined;
     };
 
+/** The most names that aren't there one try gives. */
+export const VIEW_MISSING_MAX = 20;
+
+/** The longest each part of one is, in characters. */
+export const VIEW_NAME_MAX = 200;
+
+/**
+ * What the page posts for a try: the HTML and each name the code uses that isn't there, or why
+ * there's none, with the error it threw as {@link ReadAnswer} has one.
+ */
+export type TryAnswer =
+  | {
+      readonly status: "tried";
+      readonly html: string;
+      readonly missing: readonly {
+        readonly what: "field" | "option" | "needed";
+        readonly name: string;
+        /** The list whose item's field it is, or the helper. */
+        readonly of?: string | undefined;
+      }[];
+    }
+  | {
+      readonly status: "untried";
+      readonly reason: ViewFailure;
+      readonly details?: string | undefined;
+      readonly line?: number | undefined;
+    };
+
 /** What the page posts for a job. */
-export type ViewAnswer = DrawAnswer | ReadAnswer;
+export type ViewAnswer = DrawAnswer | ReadAnswer | TryAnswer;
