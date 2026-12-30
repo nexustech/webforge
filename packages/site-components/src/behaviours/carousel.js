@@ -310,7 +310,13 @@
       const { target } = event;
       if (fades || !(target instanceof Element) || !target.matches(":focus-visible")) return;
       const slide = slides.find((each) => each.contains(target));
-      slide?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      if (slide === undefined) return;
+      // The strip alone: the page is the browser's to scroll.
+      const [whole, strip] = [slide.getBoundingClientRect(), track.getBoundingClientRect()];
+      const before = Math.min(0, whole.left - strip.left);
+      const after = Math.max(0, whole.right - strip.right);
+      // One wider than the strip is over both its edges, with nowhere better to go.
+      if (after - before > 1 && before * after === 0) track.scrollBy({ left: before + after });
     });
     root.querySelector("[data-wf-carousel-previous]")?.addEventListener("click", () => {
       move(-1, true);

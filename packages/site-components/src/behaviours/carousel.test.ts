@@ -543,8 +543,14 @@ describe("the carousel behaviour (2.10)", () => {
     if (second === undefined) throw new Error("Too few slides");
     second.innerHTML = '<a href="#shop">Shop</a>';
     const link = second.querySelector("a");
-    const into = vi.fn();
-    second.scrollIntoView = into;
+    const scrolledBy = vi.fn();
+    track.scrollBy = scrolledBy;
+    const between = (element: Element, left: number, right: number) =>
+      vi
+        .spyOn(element, "getBoundingClientRect")
+        .mockReturnValue(new window.DOMRect(left, 0, right - left, 100));
+    between(track, 100, 500);
+    between(second, 450, 650);
     const focus = (byKeyboard: boolean) => {
       if (link === null) throw new Error("No link");
       vi.spyOn(link, "matches").mockReturnValue(byKeyboard);
@@ -552,9 +558,18 @@ describe("the carousel behaviour (2.10)", () => {
     };
 
     focus(false);
-    expect(into).not.toHaveBeenCalled();
-    focus(true);
-    expect(into).toHaveBeenCalledExactlyOnceWith({ block: "nearest", inline: "nearest" });
+    expect(scrolledBy).not.toHaveBeenCalled();
+    // Past the strip's end, then its start, whole in view, and wider than the strip.
+    for (const [left, right] of [
+      [450, 650],
+      [-50, 150],
+      [200, 400],
+      [50, 650],
+    ] as const) {
+      between(second, left, right);
+      focus(true);
+    }
+    expect(scrolledBy.mock.calls).toEqual([[{ left: 150 }], [{ left: -150 }]]);
   });
 
   describe("slides that all fit (#1667)", () => {
