@@ -30,7 +30,7 @@ A list of short items. **Style** is _Bullets_, _Numbers_ or _No markers_. Choose
 
 ### Quote
 
-What one person said, such as a customer, or a line from a newspaper. Click the words on the page and type. **Who said it** goes under them, with **Where from** below it, such as a book, a newspaper or their job; leave either empty and your website shows nothing in its place. **Style** is _Line at the side_ or _Large quotation mark_.
+What one person said, such as a customer, or a line from a newspaper. Click the words on the page and type. **Who said it** goes under them, with **Where from** below it, such as a book, a newspaper or their job. **Where from** starts empty, so type it in the Edit panel. Leave either empty and your website shows nothing in its place. **Style** is _Line at the side_ or _Large quotation mark_.
 
 For what several customers say, with an image and a star rating each, add the **Testimonials** section (see [Sections](sections.md)).
 
