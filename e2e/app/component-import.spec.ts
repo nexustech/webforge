@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { testNode } from "@webforge/model/testing";
+import { shortLimit } from "@webforge/test-run/limits";
 import { timeForRun } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
@@ -158,7 +159,8 @@ test("ends the check of a file that's cancelled, so the next one's starts (#3157
   await expect.poll(async () => (await views()).length, CHECK).toBe(1);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect.poll(views, { timeout: 5_000 }).toEqual([]);
+  const timeout = shortLimit(5_000, "Cancel ends it, before the check's own 10 seconds would");
+  await expect.poll(views, { timeout }).toEqual([]);
 
   await pick(app, page, folder, "price-card.tsx", CARD);
   await expect(dialog.getByRole("button", { name: "Keep the Code and Add" })).toBeVisible(CHECK);
