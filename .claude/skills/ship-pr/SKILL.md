@@ -15,7 +15,7 @@ One rule runs through all of it: **read a check's result in one call, and act on
 
 Each of these but `pnpm visual:github` is a heavy run and takes its turn by itself. `pnpm machine-busy` shows who is running.
 
-- `pnpm check:quick`, before the PR is opened, and again after a fix while it is a draft.
+- `pnpm check:quick`, before the PR is opened, and again after a fix while it is a draft (the author's review's fixes only when the machine is free: step 4).
 - The E2E specs the change touches: `pnpm e2e app/<name>.spec.ts`, with `WEBFORGE_EXPORTED_SITE_DIR` set to a folder of your own **outside the repository**.
 - When stories were added or changed, redraw them and commit the screenshots:
   - **A few stories:** here, with `pnpm visual:docker --update -- --grep X`.
@@ -52,6 +52,8 @@ Before the PR is marked ready, so CI's first run is on the version sent for its 
 - `/code-review high`, then `/ui-review <n>` when people will see the change, then `/simplify`.
 - Apply the fixes, `pnpm format`, and push them in **one batch**.
 - Run `pnpm check:quick` first only when `pnpm machine-busy` says the machine is free. When it's busy, push; CI checks them once the PR is ready.
+- If a fix changes a story, redraw it as in step 1, and update the description's pictures, before step 5.
+- A PR that needs a whole CI run by hand before its merge review (`CLAUDE.md`, _CI and merging_: one that changes how the app behaves on macOS, or something for Edge or for WebKit on Windows) starts it now, on the pushed fixes. Marking the PR ready doesn't cancel it.
 - Summarise in the description what the review found and fixed.
 - Take out each behaviour the PR adds or puts right, one at a time, see a test fail, and put it back (product owner, 2026-12-28). A part no test notices gets a test first. Unit tests are enough where they cover it; run a browser test again only for a part nothing else covers. Say in the description what was taken out and which test failed. A docs-only PR skips this.
 - Read the title again: if the review changed what the PR claims, fix the title too.

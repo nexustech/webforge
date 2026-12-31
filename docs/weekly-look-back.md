@@ -4,7 +4,7 @@ Each Monday the coordinating session reports to the product owner on the week be
 
 - estimates against `Actual days`, by type and size;
 - bugs by `found-by/*` label, and those `Introduced by` a recent PR;
-- for each PR, commits after its merge review (CI fixes pushed after a PR was sent count too), CI re-runs, failures on one system only, and the time from ready to merged;
+- for each PR, commits after its merge review (CI fixes pushed after a PR was sent count too), CI re-runs, failures on one system only, and the time from ready to merged (since 31 Dec 2026 a PR is marked ready after its author's review: the time no longer holds that review, and a CI fix nearly always comes after the PR was sent, so more commits count);
 - CI runs that a merge to `main` cancelled or left behind it, and which merges did so (#1529);
 - PRs that waited: the pinned issue **Stuck pull requests**, which the Merge queue workflow rewrites each hour (#1523) with the PRs green with auto-merge off (labelled `awaiting merge review`), and any PR that stayed on it for more than a day;
 - tests that passed on a re-run, and those still quarantined (`pnpm quarantines`, #2473: each with its issue and age; it marks those over a week overdue, though since 23 Dec 2026 a quarantined test's fix waits its turn at the end of its stream's queue, standards §5);
