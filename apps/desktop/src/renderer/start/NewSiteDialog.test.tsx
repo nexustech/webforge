@@ -185,6 +185,17 @@ describe("NewSiteDialog (2.14a, LF-11)", () => {
     expect(document.body.textContent).toContain(t("newSite.noTemplates"));
   });
 
+  it("announces that the templates couldn't be listed (#3162)", async () => {
+    await act(async () =>
+      root.render(
+        <NewSiteDialog open templates={[]} templatesFailed onCreate={vi.fn()} onCancel={vi.fn()} />,
+      ),
+    );
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      t("newSite.templatesFailed"),
+    );
+  });
+
   it("cancels", async () => {
     const { onCancel, onCreate } = await render();
     await act(async () => button(t("newSite.cancel"))?.click());

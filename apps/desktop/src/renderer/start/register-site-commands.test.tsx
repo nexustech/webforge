@@ -482,6 +482,39 @@ describe("a form that makes a site (#3162)", () => {
     setUsageLog(undefined);
   });
 
+  it("answers the brief of a form an error closed only once main has answered", async () => {
+    const all = setUp();
+    const asked = Promise.withResolvers<ProjectResult>();
+    all.project.create.mockReturnValue(asked.promise);
+    await all.hand();
+    await click(createButton());
+    act(() =>
+      all.windowDialogs
+        .list()
+        .find(({ id }) => id === "siteCommands")
+        ?.close(),
+    );
+    await all.settle();
+    expect(all.answers).toEqual([]);
+
+    asked.resolve({ status: "canceled" });
+    await all.settle();
+    expect(all.answers).toEqual(["declined"]);
+  });
+
+  it("tells an AI app its brief came to nothing when an example is opened from it", async () => {
+    const all = setUp({ list: async () => [{ ...trades, example: true }] });
+    all.project.create.mockResolvedValue(opened);
+    await all.hand();
+    // From the last step, where a brief opens it, to the one with the examples.
+    await click(button(t("quickStart.back")));
+    await click(button(t("quickStart.back")));
+    await click(button(t("quickStart.tryExample")));
+    await all.settle();
+    expect(all.project.create).toHaveBeenCalledOnce();
+    expect(all.answers).toEqual(["declined"]);
+  });
+
   it("answers a brief only once its site is made or the person cancels", async () => {
     const all = setUp();
     all.project.create
