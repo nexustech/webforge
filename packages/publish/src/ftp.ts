@@ -225,6 +225,8 @@ export function ftpPublisher(options: FtpOptions): Publisher<FtpDestination> {
             client = connecting;
           });
           tellTransfers(signedIn, moved);
+          // The control connection carries only the host's replies: each is an answer (#3177).
+          signedIn.ftp.socket.on("data", moved);
           return remoteFolder(signedIn, dest.folder);
         },
         close: () => client?.close(),

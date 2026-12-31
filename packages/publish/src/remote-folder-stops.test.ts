@@ -345,6 +345,35 @@ describe("what stopping a publish over a connection means (#3177)", () => {
     expect(late.ended).toMatchObject({ type: "published", uploaded: 0, removed: 2 });
   });
 
+  it("with nothing to change, is never too late to cancel", async () => {
+    const same = await publishing({
+      version: EARLIER,
+      before: cancelAt(`write ${MANIFEST_FILE}`),
+    });
+    expect(same.error).toMatchObject({ code: "cancelled", partWay: false });
+    expect(same.site).toEqual(await SITE());
+
+    // As its last request ends, too.
+    const host = hostOf();
+    await publish(host.folder, EARLIER);
+    const controller = new AbortController();
+    const folder: RemoteFolder = {
+      ...host.folder,
+      write: async (path, data) => {
+        await host.folder.write(path, data);
+        controller.abort();
+      },
+    };
+    const run = publishToFolder(folder, outputOf(EARLIER), controller.signal, destination);
+    await expect(
+      (async () => {
+        for await (const _ of run) {
+          // Each event, until it's cancelled.
+        }
+      })(),
+    ).rejects.toMatchObject({ code: "cancelled" });
+  });
+
   it("says why the host failed after a cancel that came too late, not that it was cancelled", async () => {
     const { error } = await publishing({
       before: async (change, controller) => {

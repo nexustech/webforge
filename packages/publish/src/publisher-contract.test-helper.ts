@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { shortLimit } from "@webforge/test-utils/vitest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type { BuildOutput, PublishEvent, Publisher } from "./publisher.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
 
@@ -22,8 +22,15 @@ export type PublisherUnderTest<D extends FolderDestination> = {
   readonly siteFolder: () => string;
   /** The password the test server takes. */
   readonly password: string;
-  /** The test server, for a test to drop its connections, or have them answer nothing more. */
-  readonly server: () => { drop(): void; silence(): void };
+  /**
+   * The test server, for a test to drop its connections, have them answer nothing more, or hold a
+   * request by its name until what's given for it settles.
+   */
+  readonly server: () => {
+    drop(): void;
+    silence(): void;
+    hold(next?: (request: string) => Promise<unknown> | undefined): void;
+  };
 };
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -176,10 +183,12 @@ export function describePublisherContract<D extends FolderDestination>(
     };
     const EARLIER = { ...SITE, "assets/old.css": "old {}" };
 
+    // FTP's library doesn't always say that it was the network.
+    const DROPPED = expect.stringMatching(/^(network|failed)$/);
+
     it.each([
       { how: "Cancel", code: "cancelled" },
-      // SFTP's library only says that the host didn't answer.
-      { how: "a dropped connection", code: expect.stringMatching(/^(network|failed)$/) },
+      { how: "a dropped connection", code: DROPPED },
     ])(
       "puts every file of the earlier version back after $how at any file (#3177)",
       async ({ how, code }) => {
@@ -213,6 +222,85 @@ export function describePublisherContract<D extends FolderDestination>(
         }
       },
     );
+
+    /** Has the server hold requests as `next` says, until the test ends. */
+    const hold = (next: (request: string) => Promise<unknown> | undefined) => {
+      const { server } = under();
+      server().hold(next);
+      onTestFinished(() => server().hold());
+    };
+    /** The request that renames a file into its place: OpenSSH's, plain SFTP's, or FTP's. */
+    const renames = (request: string) => /^(EXTENDED|RENAME|RNTO)$/.test(request);
+    const never = new Promise<never>(() => undefined);
+    // The renames of NEXT over EARLIER: the list, the three files, the list for the removals, and
+    // the list as it ends.
+    const IN_TIME = 3;
+    const LATE = 5;
+
+    it.each([
+      { stop: "a cancel, the host silent,", rename: IN_TIME, cancel: true, code: "cancelled" },
+      {
+        stop: "a cancel as it drops",
+        rename: IN_TIME,
+        cancel: true,
+        drop: true,
+        code: "cancelled",
+      },
+      { stop: "a dropped connection", rename: IN_TIME, drop: true, code: DROPPED },
+      { stop: "a late cancel, the host silent,", rename: LATE, cancel: true, code: "timeout" },
+      {
+        stop: "a late cancel as it drops",
+        rename: LATE,
+        cancel: true,
+        drop: true,
+        code: DROPPED,
+      },
+    ])(
+      "ends at $stop in rename $rename, and is then put right (#3177)",
+      async ({ rename, cancel, drop, code }) => {
+        await publish(EARLIER);
+        const before = everyFile();
+        const { publisher, destination, password, server } = under();
+        const controller = new AbortController();
+        let renamed = 0;
+        hold((request) => {
+          if (!renames(request)) return undefined;
+          renamed += 1;
+          if (renamed !== rename) return undefined;
+          if (cancel) controller.abort();
+          if (drop) server().drop();
+          return never;
+        });
+
+        const { error } = await run(
+          publisher(password, 300).publish(build(NEXT), destination(), controller.signal),
+        );
+
+        expect(error).toMatchObject({ name: "PublishError", code, partWay: true });
+        server().hold();
+        await publish(EARLIER);
+        expect(everyFile()).toEqual(before);
+      },
+    );
+
+    it("ends when the connection drops as it looks for an .htaccess it needn't have (#3177)", async () => {
+      await publish(EARLIER);
+      const { publisher, destination, password, server } = under();
+      let renamed = 0;
+      hold((request) => {
+        if (renames(request)) renamed += 1;
+        // The first file opened, or asked for, once the list and the three files are there.
+        if (renamed !== 4 || !/^(OPEN|RETR)$/.test(request)) return undefined;
+        server().drop();
+        return never;
+      });
+
+      const { error } = await run(
+        publisher(password).publish(build(NEXT), destination(), new AbortController().signal),
+      );
+
+      expect(error).toMatchObject({ name: "PublishError", code: DROPPED, partWay: true });
+    });
 
     /** Publishes {@link NEXT} over {@link EARLIER}, calling `then` as the first old file goes. */
     const cancelledAtRemoval = async (then: () => void, quietMs?: number) => {
@@ -261,6 +349,16 @@ export function describePublisherContract<D extends FolderDestination>(
       );
       const sent = await publish(NEXT);
       expect(sent.at(-1)).toMatchObject({ type: "published", removed: 2 });
+    });
+
+    it("waits, after such a cancel, for a host that's slow but answers (#3177)", async () => {
+      // Every answer comes in time, though a file takes several.
+      const { events, error } = await cancelledAtRemoval(() => {
+        hold(() => new Promise((resolve) => setTimeout(resolve, 250)));
+      }, 400);
+
+      expect(error).toBeUndefined();
+      expect(events.at(-1)).toMatchObject({ type: "published", removed: 2 });
     });
 
     it("tells a wrong password, a missing folder and an unreachable host apart", async () => {

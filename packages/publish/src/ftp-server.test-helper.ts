@@ -95,7 +95,10 @@ type ServerOptions = {
   readonly onTaken?: (bytes: number) => Promise<void>;
 };
 
-function serve(session: Session, root: string, options: ServerOptions) {
+/** What the command named `name` (`STOR`, `RNTO`) waits for before it's served, if anything. */
+type HoldCommand = (name: string) => Promise<unknown> | undefined;
+
+function serve(session: Session, root: string, options: ServerOptions, hold: HoldCommand) {
   const local = (path: string) => join(root, posix.resolve(session.cwd, path));
   const reply = (line: string) => session.control.write(`${line}\r\n`);
 
@@ -260,6 +263,7 @@ function serve(session: Session, root: string, options: ServerOptions) {
         const name = (space === -1 ? line : line.slice(0, space)).toUpperCase();
         const argument = space === -1 ? "" : line.slice(space + 1);
         queue = queue.then(async () => {
+          await hold(name);
           if (session.silent) return;
           const command = commands[name];
           if (command === undefined) reply("502 Not here");
@@ -283,6 +287,7 @@ export async function startFtpServer(options: ServerOptions) {
   mkdirSync(join(root, "site"));
   const sockets = new Set<Socket>();
   const sessions = new Set<Session>();
+  let hold: HoldCommand = () => undefined;
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -299,7 +304,7 @@ export async function startFtpServer(options: ServerOptions) {
     sessions.add(session);
     socket.on("close", () => sessions.delete(session));
     socket.write("220 Webforge test server\r\n");
-    serve(session, root, options);
+    serve(session, root, options, (name) => hold(name));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -313,6 +318,10 @@ export async function startFtpServer(options: ServerOptions) {
     /** Answers nothing more on the connections there are, which stay open. */
     silence() {
       for (const session of sessions) session.silent = true;
+    },
+    /** Has each command wait for what `next` gives for it; none does, without it. */
+    hold(next: HoldCommand = () => undefined) {
+      hold = next;
     },
     async stop() {
       this.drop();

@@ -159,24 +159,61 @@ export function sftpErrorCode(error: unknown): PublishErrorCode | undefined {
   return undefined;
 }
 
-/** A connection and its SFTP session; `end` closes both. */
-type Session = { readonly sftp: SFTPWrapper; end(): void };
+/** `operation` on the SFTP session, as a promise that always settles ({@link requestsOver}). */
+type Call = <T = void>(
+  operation: (done: (error: Error | null | undefined, value?: T) => void) => void,
+) => Promise<T>;
+
+/**
+ * Makes the requests of one connection. ssh2 never answers a request made once its connection has
+ * closed, so from `close` on, every one fails: those under way and any made later (#3177).
+ * `answered` is called each time the host answers one, a refusal included.
+ */
+function requestsOver(answered: () => void): { readonly call: Call; close(): void } {
+  const underWay = new Set<(error: Error) => void>();
+  let closed: Error | undefined;
+  const call: Call = (operation) =>
+    new Promise((resolve, reject) => {
+      if (closed !== undefined) return reject(closed);
+      operation((error, value) => {
+        underWay.delete(reject);
+        // A status is the host's own answer; ssh2's failures have none.
+        if (!error || typeof statusOf(error) === "number") answered();
+        if (error) reject(error);
+        else resolve(value as NonNullable<typeof value>);
+      });
+      // After it, as ssh2 throws at once for a request the host doesn't offer.
+      underWay.add(reject);
+    });
+  const close = () => {
+    closed = Object.assign(new Error("The connection closed"), { code: "ECONNRESET" });
+    for (const fail of underWay) fail(closed);
+    underWay.clear();
+  };
+  return { call, close };
+}
+
+/** A connection's SFTP session, and what makes requests on it; `end` closes both. */
+type Session = { readonly sftp: SFTPWrapper; readonly call: Call; end(): void };
 
 /**
  * Connects and signs in, refusing any host key but the trusted one before the password or the
  * key's signature goes.
- * `onClient` gets the connection at once, so a cancel can end it while it connects.
+ * `onClient` gets the connection at once, so a cancel can end it while it connects; `answered` is
+ * called at each answer to the session's requests.
  */
 function connect(
   dest: Omit<SftpDestination, "site">,
   options: SftpOptions,
   onClient: (client: Client) => void = () => undefined,
+  answered: () => void = () => undefined,
 ): Promise<Session> {
   return new Promise((resolve, reject) => {
     // A key that can't be read fails here, before anything connects.
     const signIn = credentials(options);
     const client = new ssh2.Client();
     onClient(client);
+    const requests = requestsOver(answered);
     let untrusted = false;
     client
       .on("ready", () => {
@@ -185,7 +222,9 @@ function connect(
             client.end();
             reject(error);
           } else {
-            resolve({ sftp, end: () => client.end() });
+            // The host may close the session alone.
+            sftp.on("close", requests.close);
+            resolve({ sftp, call: requests.call, end: () => client.end() });
           }
         });
       })
@@ -196,7 +235,10 @@ function connect(
             : error,
         );
       })
-      .on("close", () => reject(new PublishError("network", "The connection closed")))
+      .on("close", () => {
+        requests.close();
+        reject(new PublishError("network", "The connection closed"));
+      })
       .connect({
         host: dest.host,
         port: dest.port ?? 22,
@@ -211,15 +253,6 @@ function connect(
   });
 }
 
-/** `operation` on the SFTP session, as a promise. */
-function call<T = void>(
-  operation: (done: (error: Error | null | undefined, value?: T) => void) => void,
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    operation((error, value) => (error ? reject(error) : resolve(value as T)));
-  });
-}
-
 /**
  * How much of a file is written at once, each piece answered by the host (#2850). ssh2 sends no more
  * than 254 KB in one write to OpenSSH, and 31,952 bytes to other servers, and waits for the answer
@@ -229,14 +262,12 @@ function call<T = void>(
 const PIECE_BYTES = 8 * 31_952;
 
 /**
- * Writes `data` to a new file at `path`, as `sftp.writeFile` does, calling `movedOn` after each
- * piece the host takes.
+ * Writes `data` to a new file at `path`, as `sftp.writeFile` does, the host answering each piece.
  */
 async function writeInPieces(
-  sftp: SFTPWrapper,
+  { sftp, call }: Session,
   path: string,
   data: Uint8Array,
-  movedOn: (() => void) | undefined,
 ): Promise<void> {
   // The mode `writeFile` asks for: the host's own rules (its umask) take from it.
   const handle = await call<Buffer>((done) => sftp.open(path, "w", 0o666, done));
@@ -246,7 +277,6 @@ async function writeInPieces(
       const bytes = Buffer.from(piece.buffer, piece.byteOffset, piece.byteLength);
       await call((done) => sftp.write(handle, bytes, 0, bytes.byteLength, position, done));
       position += bytes.byteLength;
-      movedOn?.();
     }
   } catch (error) {
     // What stopped the write is the failure to tell, whether or not the file then closes.
@@ -256,8 +286,9 @@ async function writeInPieces(
   await call((done) => sftp.close(handle, done));
 }
 
-/** The destination's folder over `sftp`; `movedOn` is called as its writes go (#2850). */
-function remoteFolder(sftp: SFTPWrapper, root: string, movedOn?: () => void): RemoteFolder {
+/** The destination's folder over `session`. */
+function remoteFolder(session: Session, root: string): RemoteFolder {
+  const { sftp, call } = session;
   const at = (path: string) => posix.join(root, path);
   const exists = (path: string) =>
     call<unknown>((done) => sftp.stat(path, done)).then(
@@ -295,12 +326,13 @@ function remoteFolder(sftp: SFTPWrapper, root: string, movedOn?: () => void): Re
       const target = at(path);
       const upload = at(uploadPathFor(path));
       await makeFolders(posix.dirname(target));
-      await writeInPieces(sftp, upload, data, movedOn);
+      await writeInPieces(session, upload, data);
       try {
         // OpenSSH's posix-rename replaces the file in one step.
         await call((done) => sftp.ext_openssh_rename(upload, target, done));
       } catch {
-        // A server without it: plain SFTP rename won't replace a file, so remove it first.
+        // A server without it: plain SFTP rename won't replace a file, so remove it first. After a
+        // connection that closed, this fails at once.
         await unlink(target);
         await call((done) => sftp.rename(upload, target, done));
       }
@@ -348,7 +380,7 @@ export function sftpPublisher(options: SftpOptions): Publisher<SftpDestination> 
       let session: Session | undefined;
       try {
         session = await connect(dest, options);
-        const { sftp } = session;
+        const { sftp, call } = session;
         await call<unknown>((done) => sftp.stat(dest.folder, done));
         return { ok: true };
       } catch (error) {
@@ -362,10 +394,15 @@ export function sftpPublisher(options: SftpOptions): Publisher<SftpDestination> 
       let client: Client | undefined;
       const connection: FolderConnection = {
         open: async (moved) => {
-          const { sftp } = await connect(dest, options, (connecting) => {
-            client = connecting;
-          });
-          return remoteFolder(sftp, dest.folder, moved);
+          const session = await connect(
+            dest,
+            options,
+            (connecting) => {
+              client = connecting;
+            },
+            moved,
+          );
+          return remoteFolder(session, dest.folder);
         },
         // Not `end`, which waits for the host to close its side: one that has stopped never does.
         close: () => client?.destroy(),

@@ -22,19 +22,25 @@ const build = (files: Record<string, string>): BuildOutput => ({
 });
 
 let server: Awaited<ReturnType<typeof startSftpServer>>;
+/** One whose rename replaces a file, as OpenSSH's does, which most hosts run. */
+let openSsh: typeof server;
 beforeAll(async () => {
-  server = await startSftpServer({ user: "baker", password: "test-only-password" });
+  const signIn = { user: "baker", password: "test-only-password" };
+  [server, openSsh] = await Promise.all([
+    startSftpServer(signIn),
+    startSftpServer({ ...signIn, posixRename: true }),
+  ]);
 });
 afterAll(async () => {
-  await server?.stop();
+  await Promise.all([server?.stop(), openSsh?.stop()]);
 });
 
-const destination = (): SftpDestination => ({
+const destination = (at = server): SftpDestination => ({
   host: "127.0.0.1",
-  port: server.port,
+  port: at.port,
   user: "baker",
   folder: "/site",
-  hostKey: hostKeyFingerprint(server.hostPublicKey),
+  hostKey: hostKeyFingerprint(at.hostPublicKey),
   url: "https://bakery.example/",
   site: { projectId: "rosas-bakery", destinationId: "live" },
 });
@@ -72,14 +78,19 @@ const site = {
   "assets/css/site.css": "body {}",
 };
 
-describePublisherContract<SftpDestination>("sftpPublisher", () => ({
-  publisher: (password, quietMs) =>
-    sftpPublisher({ ...options, password, ...(quietMs === undefined ? {} : { quietMs }) }),
-  destination,
-  siteFolder: () => server.site,
-  server: () => server,
-  password: "test-only-password",
-}));
+for (const [host, serverOf] of [
+  ["a plain SFTP server", () => server],
+  ["OpenSSH's rename", () => openSsh],
+] as const) {
+  describePublisherContract<SftpDestination>(`sftpPublisher, with ${host}`, () => ({
+    publisher: (password, quietMs) =>
+      sftpPublisher({ ...options, password, ...(quietMs === undefined ? {} : { quietMs }) }),
+    destination: () => destination(serverOf()),
+    siteFolder: () => serverOf().site,
+    server: serverOf,
+    password: "test-only-password",
+  }));
+}
 
 // Each test talks to a real SSH server over the network stack, several publishes in some: more
 // than a unit test's time, on a loaded CI runner especially.
@@ -114,6 +125,24 @@ describe("sftpPublisher (0.3)", () => {
     expect(movedOn.mock.calls.length - before).toBeGreaterThanOrEqual(4);
     expect(readFileSync(join(server.site, "large.pdf")).equals(large)).toBe(true);
     expect(readFileSync(join(server.site, "empty.txt"))).toHaveLength(0);
+  });
+
+  it("ends when the host closes the session in a rename, its connection still open (#3177)", async () => {
+    openSsh.hold((request) => {
+      if (request !== "EXTENDED") return undefined;
+      openSsh.endSessions();
+      return new Promise(() => undefined);
+    });
+    try {
+      const publishing = sftpPublisher(options).publish(
+        build({ "index.html": `<p>${randomBytes(8).toString("hex")}</p>` }),
+        destination(openSsh),
+        AbortSignal.timeout(30_000),
+      );
+      expect(await failure(publishing)).toMatchObject({ code: "network" });
+    } finally {
+      openSsh.hold();
+    }
   });
 
   it("refuses a host whose key isn't the trusted one, before the password is sent", async () => {

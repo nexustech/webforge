@@ -125,14 +125,15 @@ It also found two things about Netlify sites:
 - **No half-written files.** Each file goes to a hidden `.<name>.webforge-upload` beside its place, then replaces it:
   - FTP renames over the file, or removes it first on a server that won't;
   - SFTP uses OpenSSH's `posix-rename`, or removes the file and renames it on a plain SFTP v3 server.
-- **Stopping, by Cancel or a lost connection** (#3177). Whatever is published next, an earlier version included, puts every file right.
+- **Stopping, by Cancel or a lost connection** (#3177). Whatever is published next, an earlier version included, puts right what one stop left, wherever it came.
   - Before a file is sent or removed, the manifest gives it a digest that matches nothing. So the next publish sends it again, or removes it if the site dropped it. That costs one more small write of the manifest than before at most, however many files there are.
-  - A host whose rename won't replace a file has no manifest for a moment. If a publish stops just then, the next one reads the manifest left under its upload name. It believes only its site and which files it lists, as it may be left from an older stop.
+  - A host whose rename won't replace a file has no manifest for a moment. If a publish stops just then, the next one reads the manifest left under its upload name. It believes only its site and which files it lists, as it may be left from an older stop. On such a host, two stops in a row, each in one of those moments, can still lose the list. The next publish then counts as a first one: it sends every file, but no longer knows which old ones to remove, or whose site was there.
   - A file cut off mid-transfer is only its upload file, and the home page goes last, so the live site keeps working.
 - **Cancelling** (#3177).
   - Until the last file has landed, it closes the connection at once and ends as `cancelled`.
-  - After that the new site is live, so it's too late: the rules, the removals and the last manifest are finished, and it ends as `published`. With nothing to send, it's too late from the first change on the host.
-  - A host that then does nothing for 10 seconds, Netlify's figure, fails as `timeout`. Any other failure keeps its own reason, and is never called cancelled.
+  - After that the new site is live, so it's too late: the rules, the removals and the last manifest are finished, and it ends as `published`. With nothing to send, it's too late from the first change on the host; with nothing to change, it never is.
+  - A host that then answers nothing for 10 seconds, Netlify's figure, fails as `timeout`: each answer starts them again. Any other failure keeps its own reason, and is never called cancelled.
+  - Closing the connection fails every request on it, those made later included. ssh2 never answers one made after it closed, so `sftp.ts` fails those itself.
   - `partWay` says that a cancel or a failure came once the site's files had begun to change. Main adds it when the worker itself stops while files are being sent.
   - A missing or damaged manifest counts as a first publish: everything is uploaded and nothing removed.
 - **The manifest names its site (version 2, 4.3, architecture review 2 A8).**

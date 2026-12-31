@@ -114,7 +114,7 @@ const encodeManifest = (manifest: Manifest) =>
 type HowFar = {
   /** The site's own files on the host have begun to change. */
   changing: boolean;
-  /** Every file has landed, or none had to go: cancelling is too late, and it finishes. */
+  /** Every file has landed, or with none to send, the first change is due: too late to cancel. */
   landed: boolean;
 };
 
@@ -151,10 +151,12 @@ async function keepRedirectRules(
  *
  * It may stop anywhere, so before it sends or removes a file, the manifest says that file isn't
  * known to be there as listed. Whatever is published next, an earlier version included, then puts
- * every file right (#3177).
+ * right what one stop left (#3177). Two in a row can still lose the list, on a host whose rename
+ * won't replace a file: everything is then sent again, but old files are no longer known.
  *
  * Cancelling stops it before the next file. Once the last has landed the new site is live, so the
- * rest is finished: `signal` isn't looked at again. `howFar` is told both.
+ * rest is finished: `signal` isn't looked at again. With nothing to change, it's never too late.
+ * `howFar` is told both.
  *
  * A folder whose manifest names another project stops with `other-site` before anything is
  * written, unless the person agreed to replace it (A8). A version 1 manifest names no site, so
@@ -216,8 +218,8 @@ export async function* publishToFolder(
     if (wanted) throw error;
   }
 
-  pastCancel();
   if (diff.remove.length > 0) {
+    pastCancel();
     // The new files are all there; until the old ones are gone the manifest lists them too, so a
     // publish that stops from here still removes them next time, or sends them again.
     const files = { ...next.files, ...unconfirmed(diff.remove) };
@@ -229,6 +231,8 @@ export async function* publishToFolder(
     }
   }
   await folder.write(MANIFEST_FILE, encodeManifest(next));
+  // Nothing changed on the website: a cancel is still in time.
+  if (!howFar.landed) throwIfCancelled(signal);
 
   yield {
     type: "published",
@@ -239,14 +243,20 @@ export async function* publishToFolder(
   };
 }
 
-/** How long a host may do nothing once a cancel came too late, before it's given up on (#3177). */
+/** How long a host may answer nothing once a cancel came too late, before it's given up on (#3177). */
 const QUIET_AFTER_CANCEL_MS = 10_000;
 
 /** One connection to a host, as a file-transfer publisher makes it for a publish. */
 export type FolderConnection = {
-  /** Connects, signs in and gives the site's folder, which calls `movedOn` as its bytes go. */
+  /**
+   * Connects, signs in and gives the site's folder, which calls `movedOn` as its bytes go and each
+   * time the host answers.
+   */
   readonly open: (movedOn: () => void) => Promise<RemoteFolder>;
-  /** Closes the connection however far it got, at once: what's under way on it then fails. */
+  /**
+   * Closes the connection however far it got, at once. Every request on it then fails, those under
+   * way and any made later: one that never settled would hold the publish for ever.
+   */
   readonly close: () => void;
   /** The kind of a failure by the protocol's own codes; `undefined` for a socket's. */
   readonly errorCode: (error: unknown) => PublishErrorCode | undefined;
@@ -259,7 +269,7 @@ type FolderDestination = Omit<FolderPublish, "url" | "now"> & { readonly url?: s
  * Publishes `build` over `connection`, for every file-transfer publisher ({@link publishToFolder}),
  * closing it at the end. Cancelling closes it at once until the last file has landed: a file being
  * sent goes to its hidden upload file, so the live one stays whole. After that it's too late, and
- * the publish finishes (#3177), unless the host does nothing for `quietMs`: then it's a `timeout`.
+ * the publish finishes (#3177), unless the host answers nothing for `quietMs`: then it's a `timeout`.
  *
  * Throws a {@link PublishError}: `cancelled` only for a cancel in time, and `partWay` for any stop
  * once the site's own files had begun to change.
