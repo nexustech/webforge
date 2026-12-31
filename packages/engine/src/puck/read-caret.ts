@@ -42,6 +42,16 @@ export const ReadCaret = Extension.create({
   name: "webforgeReadCaret",
   addProseMirrorPlugins() {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopListening = () => {};
+    // While the text has the focus, on the document it's in then: the canvas's editor is made in the
+    // app's document, and moved into the page's.
+    const listen = (view: EditorView) => {
+      stopListening();
+      const { ownerDocument } = view.dom;
+      const pressed = () => readCaret(view);
+      ownerDocument.addEventListener("pointerdown", pressed, true);
+      stopListening = () => ownerDocument.removeEventListener("pointerdown", pressed, true);
+    };
     const read = (view: EditorView) => {
       readCaret(view);
       return false;
@@ -50,13 +60,12 @@ export const ReadCaret = Extension.create({
       new Plugin({
         key: new PluginKey("webforgeReadCaret"),
         view: (view) => {
-          const { ownerDocument } = view.dom;
-          const pressed = () => readCaret(view);
-          ownerDocument.addEventListener("pointerdown", pressed, true);
+          // Made again while the text is edited, whenever the editor's plugins change.
+          if (view.hasFocus()) listen(view);
           return {
             destroy: () => {
               clearTimeout(timer);
-              ownerDocument.removeEventListener("pointerdown", pressed, true);
+              stopListening();
             },
           };
         },
@@ -70,10 +79,15 @@ export const ReadCaret = Extension.create({
             copy: read,
             paste: read,
             focus: (view) => {
+              listen(view);
               clearTimeout(timer);
               timer = setTimeout(() => {
                 if (view.hasFocus()) readCaret(view);
               }, FOCUS_MS);
+              return false;
+            },
+            blur: () => {
+              stopListening();
               return false;
             },
           },

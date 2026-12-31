@@ -50,9 +50,9 @@ export const RICH_TEXT_OPTIONS: NonNullable<RichtextField["options"]> = {
 
 /**
  * What both editors of rich text, the canvas's and the Edit panel's, have besides
- * {@link RICH_TEXT_OPTIONS}: the caret read before it's used (#3079), how a stored text is read (#3056), quotations kept (#3143), the theme's
- * highlight and text colour (ST-3), and Markdown pasted as the formatting it stands for (BS9-4). A
- * text one of them keeps, the other does.
+ * {@link RICH_TEXT_OPTIONS}: the caret read before it's used (#3079), how a stored text is read
+ * (#3056), quotations kept (#3143), the theme's highlight and text colour (ST-3), and Markdown pasted
+ * as the formatting it stands for (BS9-4). A text one of them keeps, the other does.
  */
 export const RICH_TEXT_EXTENSIONS: Extensions = [
   ReadCaret,

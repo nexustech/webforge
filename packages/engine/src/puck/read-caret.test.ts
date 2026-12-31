@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import type { Editor } from "@tiptap/core";
+import { Plugin } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { richTextField } from "./rich-text.js";
 import { RICH_TEXT_EXTENSIONS } from "./rich-text-options.js";
@@ -62,23 +63,47 @@ describe("the caret read before it's used", () => {
     expect(tiptap.state.selection.from).toBe(place);
   });
 
-  it("is read as the mouse goes down on a button beside the text, until the editor is gone", () => {
-    const { editor, tiptap } = editing();
-    const button = document.body.appendChild(document.createElement("button"));
-    const press = () => button.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  /** Presses the mouse on something else in `doc`, as on a format button. */
+  const press = (doc: Document) =>
+    doc.body
+      .appendChild(doc.createElement("button"))
+      .dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+
+  it("is read as the mouse goes down beside the text, while the text has the focus", () => {
+    const { editor, box, tiptap } = editing();
     const place = moveCaret(tiptap, "Second");
-    press();
+    press(document);
     expect(tiptap.state.selection.from).toBe(place);
+    // Its plugins made again, as Tiptap does when one is added: it still has the focus.
+    tiptap.registerPlugin(new Plugin({}));
+    const next = moveCaret(tiptap, "words");
+    press(document);
+    expect(tiptap.state.selection.from).toBe(next);
 
     const told = vi.fn();
     document.addEventListener("selectionchange", told);
+    box.blur();
+    press(document);
+    expect(told).not.toHaveBeenCalled();
+    document.removeEventListener("selectionchange", told);
+
+    box.focus();
     const removed = vi.spyOn(document, "removeEventListener");
     editor.destroy();
     expect(removed).toHaveBeenCalledWith("pointerdown", expect.any(Function), true);
     removed.mockRestore();
-    press();
-    expect(told).not.toHaveBeenCalled();
-    document.removeEventListener("selectionchange", told);
+  });
+
+  it("is read as the mouse goes down in the document the text was moved to, the canvas's page", () => {
+    const { box } = editing();
+    box.blur();
+    const page = document.implementation.createHTMLDocument();
+    page.body.append(page.adoptNode(box));
+    const told = vi.fn();
+    page.addEventListener("selectionchange", told);
+    box.dispatchEvent(new FocusEvent("focus"));
+    press(page);
+    expect(told).toHaveBeenCalledOnce();
   });
 
   it("is read as Tab leaves the Edit panel's text for its buttons", () => {
