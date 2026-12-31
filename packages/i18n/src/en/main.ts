@@ -132,9 +132,9 @@ export const main = {
   "site.newDialogTitle": "New Site",
   "site.notMade": "{appName} couldn't make your site. Try again, or save it in another folder.",
   "site.notMade.saved":
-    "{appName} saved your site as {file} in {folder}, but couldn't open it. Choose Open a Site… to try again.",
+    "{appName} saved your site as “{file}” in {folder}, but couldn't open it. Choose Open a Site… to try again.",
   "site.notMade.savedOnly":
-    "{appName} saved your site as {file}, but couldn't open it. Choose Open a Site… to try again.",
+    "{appName} saved your site as “{file}”, but couldn't open it. Choose Open a Site… to try again.",
   "site.openDialogTitle": "Open Site",
   "site.openFailed.damaged":
     "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",

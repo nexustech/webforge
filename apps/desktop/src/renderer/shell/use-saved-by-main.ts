@@ -1,5 +1,5 @@
 import { toast, useOpeningKey } from "@webforge/editor-ui";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 /**
  * A dialog that stays open until what it saves to has answered (#3162), so nothing typed is lost
@@ -14,7 +14,9 @@ export function useSavedByMain(open: boolean, close: () => void) {
   const opening = useOpeningKey(open);
   // The opening shown now, or none, for an answer that comes after a render.
   const shown = useRef<number | undefined>(undefined);
-  shown.current = open ? opening : undefined;
+  useLayoutEffect(() => {
+    shown.current = open ? opening : undefined;
+  }, [open, opening]);
   const [refused, setRefused] = useState<{ readonly message: string; readonly opening: number }>();
   const save = async (work: () => Promise<string | undefined>): Promise<void> => {
     const message = await work();

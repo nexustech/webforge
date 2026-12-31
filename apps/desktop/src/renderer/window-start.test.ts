@@ -1,8 +1,11 @@
+import { t } from "@webforge/i18n";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectSummary, ReadSiteResult } from "../shared/ipc/project.js";
 import { openFailureMessage } from "../shared/open-failure.js";
 import { reportFailure } from "./log.js";
-import { windowStart } from "./window-start.js";
+import { fakePreloadApi } from "./testing/preload.js";
+import { showWindow, windowStart } from "./window-start.js";
 
 vi.mock("./log.js", () => ({ reportFailure: vi.fn() }));
 
@@ -76,5 +79,20 @@ describe("windowStart (#3162)", () => {
   it("leaves a failure to load the editor to the window, as nothing works without it", async () => {
     load.mockRejectedValueOnce(new Error("no chunk"));
     await expect(start(async () => ({ status: "empty" }))).rejects.toThrow("no chunk");
+  });
+});
+
+describe("showWindow (#887)", () => {
+  it("reports a start that fails, and draws a way to try again", async () => {
+    const lost = new Error("no preferences");
+    const render = vi.fn();
+    const reportError = vi.fn();
+    const api = fakePreloadApi({ prefs: { get: () => Promise.reject(lost) } });
+
+    await showWindow({ root: { render }, api, loadEditor: load, reportError });
+
+    expect(reportError).toHaveBeenCalledExactlyOnceWith("uncaught-error", lost);
+    expect(render).toHaveBeenCalledOnce();
+    expect(renderToStaticMarkup(render.mock.calls[0]?.[0])).toContain(t("app.startFailed.reload"));
   });
 });

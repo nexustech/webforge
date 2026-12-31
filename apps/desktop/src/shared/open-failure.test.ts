@@ -36,11 +36,11 @@ describe("openFailureMessage", () => {
     );
     const made = { fileName: "Bakery.wforge", folder: "Documents" };
     expect(openFailureMessage({ reason: "not-made", made })).toBe(
-      "Webforge saved your site as Bakery.wforge in Documents, but couldn't open it. Choose Open a Site… to try again.",
+      "Webforge saved your site as “Bakery.wforge” in Documents, but couldn't open it. Choose Open a Site… to try again.",
     );
     // Saved on a drive itself, which has no folder to name.
     expect(openFailureMessage({ reason: "not-made", made: { ...made, folder: "" } })).toBe(
-      "Webforge saved your site as Bakery.wforge, but couldn't open it. Choose Open a Site… to try again.",
+      "Webforge saved your site as “Bakery.wforge”, but couldn't open it. Choose Open a Site… to try again.",
     );
   });
 });

@@ -693,9 +693,13 @@ export default {
       severity: "error",
       comment:
         "@webforge/storage/testing (#2614) reads every row of a site's file, for the tests that " +
-        "compare two: tests may take it, and nothing the app ships.",
+        "compare two, and damages one (#3162): tests may take it, and nothing the app ships.",
       from: {
-        pathNot: ["\\.test\\.tsx?$", "^packages/storage/src/testing\\.ts$"],
+        pathNot: [
+          "\\.test\\.tsx?$",
+          "^e2e/app/[^/]+\\.spec\\.ts$",
+          "^packages/storage/src/testing\\.ts$",
+        ],
       },
       to: { path: "^packages/storage/src/testing\\.ts$" },
     },

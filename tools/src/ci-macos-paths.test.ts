@@ -22,6 +22,7 @@ describe("ci.yml's macos_paths", () => {
     "apps/desktop/src/renderer/index.html",
     "apps/desktop/src/renderer/public/startup-theme.js",
     "apps/desktop/src/renderer/editor-start.tsx",
+    "apps/desktop/src/renderer/window-start.tsx",
     "apps/desktop/src/renderer/error-reporting.ts",
     "apps/desktop/electron-builder.yml",
     "apps/desktop/electron.vite.config.ts",

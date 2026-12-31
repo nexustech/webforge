@@ -17,7 +17,7 @@ import type { CallEntry } from "./call-judge.test-helper.js";
 // The start screen and the window's start (#3162), as the calls check's entries draw them: for
 // `project`'s, `templates`' and `prefs`' calls alike.
 
-export const INFO: AppInfo = { name: "Webforge", version: "1.0.0" };
+const INFO: AppInfo = { name: "Webforge", version: "1.0.0" };
 
 export const OPEN_SITE = {
   sessionId: "9b2f6c1e-4d3a-4f7b-8e21-5c6d7a8b9c0d",

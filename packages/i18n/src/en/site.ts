@@ -609,9 +609,9 @@ export const site = {
   // A new site that couldn't be made (#3162); {file} is its file's name, {folder} the folder's.
   "site.notMade": "{appName} couldn't make your site. Try again, or save it in another folder.",
   "site.notMade.saved":
-    "{appName} saved your site as {file} in {folder}, but couldn't open it. Choose Open a Site… to try again.",
+    "{appName} saved your site as “{file}” in {folder}, but couldn't open it. Choose Open a Site… to try again.",
   "site.notMade.savedOnly":
-    "{appName} saved your site as {file}, but couldn't open it. Choose Open a Site… to try again.",
+    "{appName} saved your site as “{file}”, but couldn't open it. Choose Open a Site… to try again.",
   // A copy of the whole site as a ZIP, for a backup or another computer (4.7, F-SITE-5): not the
   // website, which Export makes.
   "site.zip.fileType": "ZIP file",

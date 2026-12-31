@@ -5,6 +5,21 @@ import Database from "better-sqlite3";
 // compare a file the storage writer built with one made the old way, row for row.
 
 /**
+ * Damages the pages in the site's file at `path`, as a bad disk can (#3162): the file still
+ * opens, as opening checks its tables and the site's own document, not what each page says.
+ */
+export function damagePages(path: string): void {
+  const db = new Database(path);
+  try {
+    db.prepare(
+      "UPDATE blobs SET data = zeroblob(length(data)) WHERE hash IN (SELECT blob_hash FROM documents WHERE kind = 'page')",
+    ).run();
+  } finally {
+    db.close();
+  }
+}
+
+/**
  * Every row of every table of the site's file at `path`, with its content fingerprint and
  * application id: all but a new file's random id and the time it was made, which differ between
  * any two files.
