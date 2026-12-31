@@ -2,6 +2,7 @@
 import { findNode, insertPage, newId, type SiteDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
+import { DRAFT_WRITTEN_MAX } from "../../shared/ipc/assistant.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
 import {
@@ -87,6 +88,20 @@ describe("the quick start's business words (QS-7, #873)", () => {
       },
       texts: texts.map(({ role, sample }) => ({ role, sample })),
     });
+  });
+
+  it("tells a later part of the latest texts written, as many as a request takes (#3155)", () => {
+    const site = bakery();
+    const written = Array.from({ length: DRAFT_WRITTEN_MAX + 5 }, (_, index) => ({
+      role: `Role ${index}`,
+      text: `Words ${index}`,
+      example: false,
+    }));
+    const request = businessRequest(site, "Bread.", businessTexts(site, siteLibrary), written);
+    expect(request).toMatchObject({ kind: "business" });
+    const sent = "written" in request ? (request.written ?? []) : [];
+    expect(sent).toHaveLength(DRAFT_WRITTEN_MAX);
+    expect(sent.at(-1)).toEqual({ role: "Role 204", text: "Words 204" });
   });
 
   it("keeps the words as one undo step, a paragraph each in rich text, an empty one unchanged", () => {
