@@ -1,10 +1,12 @@
-// Whether a pull request's CI run is the merge queue's own update, which needs Linux only (#2910).
+// Whether a pull request's CI run is the merge queue's own update, which needs Linux only (#2910),
+// or no more than the code checks, the unit tests and the help check (#3168).
 //
 // The queue (`merge-queue.ts`) merges `main` into a reviewed pull request that has fallen behind,
 // and CI runs again on the result. When the pull request was green before, Windows included, and
 // the update adds nothing but `main`, that run leaves Windows out ("light"). `main`'s nightly run
 // covers every system. ci.yml's `changes` job asks this, and acts on the answer only while the
-// repository variable QUEUE_LINUX_ONLY is `true`.
+// repository variable QUEUE_LINUX_ONLY is `true`; while QUEUE_CODE_ONLY is as well, a light run that
+// can be is "code-only", and leaves out Linux's other jobs too.
 //
 // A light run needs all of these. Anything else, a call that fails included, is the full run:
 // 1. The push's sender is GitHub Actions' bot, as the queue's is. GitHub says who sent it, not the
@@ -20,9 +22,20 @@
 //    and 4 hold for it), its first parent is asked instead, up to {@link MAX_UPDATES} back: unless
 //    that run didn't succeed and had a job that failed, or one on Windows, however it ended.
 //
+// A light run can be code-only when it also has both of these. A failure to read them leaves it
+// light, with every Linux job:
+// 7. Every job that started, in each run 6 stepped past and in each earlier attempt of this run,
+//    passed. A light run does Linux again, so 6 lets a Linux job cancelled at its time limit by; a
+//    code-only one doesn't, so nothing seen to go wrong there may be forgotten.
+// 8. Every job of the full run in 5 ended within {@link MAX_AGE_DAYS} days.
+//
+// Not checked: which branch the full run was against. One against another branch than `main` chose
+// its jobs from other files; no pull request of the last 300 had one (31 Dec 2026).
+//
 // Usage:
 //   node tools/src/queue-run.ts            in ci.yml: reads HEAD, BEFORE, PR, SENDER and HEAD_REF,
-//                                          and writes `light` and `why` to GITHUB_OUTPUT
+//                                          and writes `light`, `code-only` and `why` to
+//                                          GITHUB_OUTPUT; GitHub sets the run's id and attempt
 //   node tools/src/queue-run.ts --replay <commit>
 //                                          what it says of a past update, for trying it on real ones
 // It runs GitHub's CLI (`gh`) with access to the repository `GH_REPO` names (owner/name). It makes the merge in a repository of its own, in the temporary folder, from the three commits
@@ -46,6 +59,9 @@ export const WINDOWS_JOB = "Packaged app (windows-latest)";
 /** How many of the queue's updates in a row it looks back through. */
 export const MAX_UPDATES = 10;
 
+/** How old, in days, the jobs of the full run a code-only run rests on may be (#3168). */
+export const MAX_AGE_DAYS = 3;
+
 /** What decides, so a pull request that changes it runs in full. */
 export const DECIDES: readonly string[] = [".github/workflows/ci.yml", "tools/src/queue-run.ts"];
 
@@ -60,19 +76,26 @@ export interface Push {
   readonly pr: string;
   readonly before: string;
   readonly head: string;
+  /** This run's id, and which attempt of it this is. */
+  readonly run: string;
+  readonly attempt: string;
 }
 
-/** What the decision asks: GitHub, and git for the merge. */
+/** What the decision asks: GitHub, git for the merge, and the time. */
 export interface Io {
   readonly gh: Gh;
   /** The tree that merging `theirs` into `ours` gives; throws on a conflict. */
   readonly mergeTree: (base: string, ours: string, theirs: string) => string;
+  /** Now, in milliseconds. */
+  readonly now: number;
 }
 
 /** The answer, and why: for a light run, the head and the run it rests on. */
 export interface Decision {
   readonly light: boolean;
   readonly why: string;
+  /** Why a light run needs every Linux job: nothing when it can be code-only (#3168). */
+  readonly linux?: string | undefined;
 }
 
 /** Why a run is a full one. */
@@ -120,18 +143,19 @@ interface Run {
   /** Its conclusion, or its status while it has none. */
   readonly state: string;
   readonly actor: string;
+  readonly attempt: string;
 }
 
 /** `commit`'s {@link Run}, if it has one. */
 function latestRun(commit: string, gh: Gh): Run | undefined {
-  const [id, state, actor] = api(
+  const [id, state, actor, attempt = ""] = api(
     gh,
     `actions/workflows/ci.yml/runs?head_sha=${commit}&event=pull_request&per_page=100`,
-    ".workflow_runs | sort_by(.created_at) | last | select(. != null) | [.id, (.conclusion // .status), .actor.login] | @tsv",
+    ".workflow_runs | sort_by(.created_at) | last | select(. != null) | [.id, (.conclusion // .status), .actor.login, .run_attempt] | @tsv",
   ).split("\t");
   return id === undefined || id === "" || state === undefined || actor === undefined
     ? undefined
-    : { id, state, actor };
+    : { id, state, actor, attempt };
 }
 
 /** A job of a run. */
@@ -142,6 +166,10 @@ interface Job {
   /** The runner it asked for (`windows-latest`), or nothing when it never got as far. */
   readonly on: string;
   readonly steps: string;
+  /** The attempt of the run it's in. */
+  readonly attempt: string;
+  /** When it ended, or nothing while it hasn't. */
+  readonly at: string;
 }
 
 /** Run `id`'s jobs: each one's latest attempt, or `all` of them. */
@@ -149,12 +177,14 @@ function jobsOf(id: string, gh: Gh, filter: "latest" | "all"): Job[] {
   const jobs = api(
     gh,
     `actions/runs/${id}/jobs?per_page=100&filter=${filter}`,
-    '.jobs[] | [.name, .conclusion, (.labels | join(",")), (.steps | length)] | @tsv',
+    '.jobs[] | [.name, .conclusion, (.labels | join(",")), (.steps | length), .run_attempt, .completed_at] | @tsv',
     "--paginate",
   );
   return jobs.split("\n").map((line) => {
-    const [name = "", ended = "", on = "", steps = ""] = line.trimEnd().split("\t");
-    return { name, ended, on, steps };
+    const [name = "", ended = "", on = "", steps = "", attempt = "", at = ""] = line
+      .trimEnd()
+      .split("\t");
+    return { name, ended, on, steps, attempt, at };
   });
 }
 
@@ -190,6 +220,55 @@ function unsettled(id: string, gh: Gh): string | undefined {
   return undefined;
 }
 
+/**
+ * Why Linux's jobs have to run again after run `id`: a job that started and didn't pass, in any
+ * attempt before `attempt` when given. "CI passed" only sums up the others. A job still running
+ * counts, as how it ends isn't known.
+ */
+function linuxAfter(id: string, gh: Gh, attempt = Number.POSITIVE_INFINITY): string | undefined {
+  const job = jobsOf(id, gh, "all").find(
+    (each) =>
+      each.name !== "" &&
+      each.name !== "CI passed" &&
+      // One with no attempt counts.
+      !(Number(each.attempt || 0) >= attempt) &&
+      !neverStarted(each) &&
+      each.ended !== "success",
+  );
+  return job && `${job.name} ended ${job.ended || "unfinished"} in run ${id}`;
+}
+
+/** Why the full run `id` is too old for a code-only run to rest on: its oldest job's end says. */
+function tooOld(id: string, { gh, now }: Io): string | undefined {
+  const ends = jobsOf(id, gh, "latest")
+    .filter((job) => job.ended === "success")
+    .map((job) => Date.parse(job.at));
+  // An end that can't be read is no number, and fails this too.
+  return Math.min(...ends) >= now - MAX_AGE_DAYS * 24 * 60 * 60 * 1000
+    ? undefined
+    : `run ${id} has a job that ended over ${MAX_AGE_DAYS} days ago`;
+}
+
+/**
+ * Why a light run needs every Linux job (7 and 8 in the file's header), or nothing when it can be
+ * code-only: `past` are the runs stepped past, `full` the one it rests on. It never throws.
+ */
+function needsLinux(push: Push, past: readonly string[], full: string, io: Io): string | undefined {
+  try {
+    if (!/^\d+$/.test(push.run) || !/^[1-9]\d*$/.test(push.attempt)) return "GitHub gave no run";
+    for (const id of past) {
+      const why = linuxAfter(id, io.gh);
+      if (why !== undefined) return why;
+    }
+    return linuxAfter(push.run, io.gh, Number(push.attempt)) ?? tooOld(full, io);
+  } catch (error) {
+    return `it couldn't be checked: ${firstLine(error)}`;
+  }
+}
+
+const firstLine = (error: unknown) =>
+  (error instanceof Error ? error.message : String(error)).split("\n")[0];
+
 /** Whether `push`'s run can be light (see the file's header). It never throws. */
 export function decide(push: Push, io: Io): Decision {
   try {
@@ -210,12 +289,13 @@ export function decide(push: Push, io: Io): Decision {
       throw new Full(`${short(head)} isn't a merge into the head before it, ${short(before)}`);
     }
     let at = before;
+    const past: string[] = [];
     for (let updates = 0; updates <= MAX_UPDATES; updates++) {
       const run = latestRun(at, io.gh);
       if (run === undefined) throw new Full(`${short(at)} has no CI run`);
       if (run.state === "success" && ranWindows(run.id, io.gh)) {
         const why = `it adds only main to ${short(at)}, whose full run ${run.id} passed, Windows included`;
-        return { light: true, why };
+        return { light: true, why, linux: needsLinux(push, past, run.id, io) };
       }
       if (FAILED.has(run.state)) throw new Full(`${short(at)}'s run ${run.id} ended ${run.state}`);
       if (run.actor !== BOT) {
@@ -225,14 +305,13 @@ export function decide(push: Push, io: Io): Decision {
       if (why !== undefined) {
         throw new Full(`in ${short(at)}'s run ${run.id} (${run.state}), ${why}`);
       }
+      past.push(run.id);
       at = updatedFrom(at, io);
     }
     throw new Full(`no full pass in the last ${MAX_UPDATES} updates`);
   } catch (error) {
     const why =
-      error instanceof Full
-        ? error.message
-        : `it couldn't be checked: ${(error instanceof Error ? error.message : String(error)).split("\n")[0]}`;
+      error instanceof Full ? error.message : `it couldn't be checked: ${firstLine(error)}`;
     return { light: false, why };
   }
 }
@@ -268,7 +347,8 @@ function replayed(commit: string, gh: Gh): Push {
   const pull = api(gh, `commits/${commit}/pulls`, ".[0] | [.number, .head.ref] | @tsv");
   const [pr = "", headRef = ""] = pull.split("\t");
   const before = api(gh, `commits/${commit}`, ".parents[0].sha");
-  return { sender: latestRun(commit, gh)?.actor ?? "", headRef, pr, before, head: commit };
+  const { actor = "", id = "", attempt = "" } = latestRun(commit, gh) ?? {};
+  return { sender: actor, headRef, pr, before, head: commit, run: id, attempt };
 }
 
 if (import.meta.main) {
@@ -277,7 +357,7 @@ if (import.meta.main) {
     const gh: Gh = (args) => run("gh", args);
     const { env } = process;
     const url = `${env.GITHUB_SERVER_URL ?? "https://github.com"}/${env.GH_REPO ?? ""}`;
-    const io: Io = { gh, mergeTree: mergeTreeIn(folder, url) };
+    const io: Io = { gh, mergeTree: mergeTreeIn(folder, url), now: Date.now() };
     const [flag, commit = ""] = process.argv.slice(2);
     const push =
       flag === "--replay"
@@ -288,12 +368,18 @@ if (import.meta.main) {
             pr: env.PR ?? "",
             before: env.BEFORE ?? "",
             head: env.HEAD ?? "",
+            run: env.GITHUB_RUN_ID ?? "",
+            attempt: env.GITHUB_RUN_ATTEMPT ?? "",
           };
-    const { light, why } = decide(push, io);
-    console.log(`${light ? "Linux only" : "The full run"}: ${why}.`);
+    const { light, why, linux } = decide(push, io);
+    const every = light && linux !== undefined ? ` It needs every Linux job: ${linux}.` : "";
+    console.log(`${light ? "A light run" : "The full run"}: ${why}.${every}`);
     const output = env.GITHUB_OUTPUT;
     if (output !== undefined && output !== "") {
-      appendFileSync(output, `light=${light}\nwhy=${why}\n`);
+      appendFileSync(
+        output,
+        `light=${light}\ncode-only=${light && linux === undefined}\nwhy=${why}\n`,
+      );
     }
   } finally {
     rmSync(folder, { recursive: true, force: true });
