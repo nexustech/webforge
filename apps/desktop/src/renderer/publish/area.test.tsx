@@ -264,6 +264,44 @@ describe("publishArea (4.4a)", () => {
     expect(screen.queryByRole("dialog", { name: "Your Site Is Live" })).toBeNull();
   });
 
+  it("opens Publish again from the notice of a new Netlify site that may be there (#3138)", async () => {
+    const { registries, api } = setUp();
+    const handle = "8d2c1f0e-1111-4222-8333-444455556666";
+    const creating = Promise.withResolvers<Awaited<ReturnType<typeof api.netlify.createSite>>>();
+    vi.mocked(api.netlify.signInWithToken).mockResolvedValue({ status: "signed-in", handle });
+    vi.mocked(api.netlify.sites).mockResolvedValue({ status: "listed", sites: [] });
+    vi.mocked(api.netlify.createSite).mockReturnValue(creating.promise);
+    vi.mocked(api.netlify.forgetSignIn).mockResolvedValue(null);
+    const shown = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const user = userEvent.setup({ delay: null });
+    act(() => void registries.commands.run(COMMAND_IDS.publish));
+    await user.click(await screen.findByRole("button", { name: "Add Destination" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Netlify/ }));
+    await user.type(await screen.findByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.netlify.createSite).toHaveBeenCalled());
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    await act(async () => creating.resolve({ status: "failed", reason: "timeout" }));
+    await waitFor(() =>
+      expect(shown).toHaveBeenCalledExactlyOnceWith(
+        expect.stringMatching(/may have made the site already/),
+        expect.objectContaining({ action: expect.objectContaining({ label: "Open Publish" }) }),
+      ),
+    );
+    const [, options] = shown.mock.calls[0] as unknown as [
+      string,
+      { action: { onClick: () => void } },
+    ];
+    act(() => options.action.onClick());
+    expect(await screen.findByRole("dialog", { name: "Publish" })).toBeTruthy();
+    shown.mockRestore();
+  });
+
   it("says when Copy Link or Open in Browser fails, and logs the code, never the address (#1971)", async () => {
     const { registries, api } = setUp();
     const log = vi.fn(async () => null);

@@ -8,7 +8,7 @@ import { expect, test as fixture } from "./test.js";
 // Netlify: the same in-memory service `@webforge/publish`'s tests use, answering HTTP. The app
 // reaches it when launched with `WEBFORGE_E2E_NETLIFY_API` set to its `apiBase`, which only an
 // unpackaged app honours. It answers sign-in tickets, sites, the digest deploy, file uploads,
-// deploy polling, a deploy and its restore, and forms; and it serves each site at its own address
+// deploy polling, a deploy, its cancel and its restore, and forms; and it serves each site at its own address
 // below `/served/`, as Netlify serves it to visitors, or sends them to Netlify's login when the
 // test protects it. 4.4b's UI tests can use it too.
 
@@ -40,6 +40,11 @@ export type MockNetlify = {
   forms(siteId: string): Promise<readonly MockForm[]>;
   /** Forgets deploy `id`, as Netlify does once a deploy is older than the account keeps. */
   dropDeploy(id: string): void;
+  /**
+   * Keeps the next deploy at work once everything is sent, until it's cancelled: which comes just
+   * too late, as it has gone live, or stops it (#3144).
+   */
+  holdDeploy(whenCancelled: "too-late" | "stops"): void;
   /** Every request so far: method and path below `/api/v1`. */
   readonly requests: readonly { readonly method: string; readonly path: string }[];
   close(): Promise<void>;
@@ -160,6 +165,10 @@ async function startMockNetlify(): Promise<MockNetlify> {
       return list.map(({ name, paths }) => ({ name, paths }));
     },
     dropDeploy: (id) => fake.dropDeploy(id),
+    holdDeploy: (whenCancelled) => {
+      fake.processing(Number.POSITIVE_INFINITY);
+      fake.cancelling(whenCancelled);
+    },
     requests: fake.requests,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };

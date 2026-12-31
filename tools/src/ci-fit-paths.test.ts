@@ -10,7 +10,8 @@ const RENDERER = "apps/desktop/src/renderer";
 /** What the two rows hold that moves nothing in them, and why. */
 const LEFT_OUT: Readonly<Record<string, string>> = {
   "shell/CanvasToolbarHost.tsx": "gives the canvas toolbar the session's page and view",
-  "shell/CommandLabel.tsx": "a command's words, which are the strings'",
+  "shell/CommandLabel.tsx":
+    "a command's words, which can change a menu row's width: Linux's rounds cover that",
   "shell/DeviceDialog.tsx": "a dialog the canvas toolbar opens",
   "shell/RetryingBoundary.tsx": "shows only when the canvas toolbar has failed",
 };

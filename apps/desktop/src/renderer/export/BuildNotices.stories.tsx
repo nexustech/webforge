@@ -7,7 +7,8 @@ import { namedNotDrawn } from "../editor/image-file-name.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { exportFailure, progressText } from "./export-command.js";
 
-// What an export and a publish say of the site's own components (C5, #2163).
+// What an export and a publish say of the site's own components (C5, #2163). What a cancel says is
+// in ../publish/PublishNotices.stories.tsx.
 const meta = {
   title: "Shell/Build notices",
   component: Toaster,
@@ -37,6 +38,24 @@ export const ExportNotDrawn: Story = noticeStory(() => {
     { duration: Number.POSITIVE_INFINITY },
   );
 }, /on the page “About us” just now/);
+
+/** A publish with everything sent, which can still be cancelled (#3144). */
+export const PublishFinishing: Story = noticeStory(() => {
+  toast.loading(t("publish.run.working"), {
+    description: t("publish.progress.finishing"),
+    action: { label: t("publish.run.cancel"), onClick: () => undefined },
+    className: QUIET_ACTION_TOAST,
+    duration: Number.POSITIVE_INFINITY,
+  });
+}, "Waiting for Netlify to finish");
+
+/** A new Netlify site that may be there after all, said once Publish has closed (#3138). */
+export const NetlifySiteUnsure: Story = noticeStory(() => {
+  toast.error(t("publish.netlify.createTimedOut"), {
+    action: { label: t("publish.netlify.openPublish"), onClick: () => undefined },
+    duration: Number.POSITIVE_INFINITY,
+  });
+}, /may have made the site already/);
 
 /** A publish stopped for one in the Header. */
 export const PublishNotDrawn: Story = noticeStory(() => {

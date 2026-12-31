@@ -232,6 +232,8 @@ export const publishEntries = {
       press: () => button("Publish to “My Host”"),
       // What stops it when the site isn't saved (#3018): each has words of its own.
       reasons: ["not-saved", "no-answer"],
+      // The website may have changed (#3144).
+      answers: { "cancelled, unsure": { status: "cancelled", unsure: true } },
       long: { stoppedBy: () => noticeButton("Cancel") },
     },
   ],

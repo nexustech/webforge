@@ -32,9 +32,13 @@ const liveState = (live: LivePublish, toFix = 0) => {
 };
 
 /** *Your site is live* with every note it can have, and `leftOut`. */
-const withEveryNote = (leftOut: ReportLines, visitors: "protected" | "unchecked" = "protected") => {
+const withEveryNote = (
+  leftOut: ReportLines,
+  visitors: "protected" | "unchecked" = "protected",
+  more: Partial<LivePublish> = {},
+) => {
   const outcomes = createPublishOutcomes();
-  outcomes.showLive({ ...LIVE, check: "different", versionSaved: false, leftOut }, 15);
+  outcomes.showLive({ ...LIVE, check: "different", versionSaved: false, leftOut, ...more }, 15);
   outcomes.markVisitors(LIVE.operationId, visitors);
   return outcomes.state;
 };
@@ -171,6 +175,24 @@ export const LiveVisitorsUncheckedAndNotes: Story = {
     await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
   },
   args: { state: withEveryNote(MANY_LEFT_OUT, "unchecked") },
+};
+
+/** Live, though Cancel was pressed: it came too late (#3144). */
+export const LiveCancelledTooLate: Story = {
+  args: { state: liveState({ ...LIVE, check: "unchecked", tooLate: true }) },
+};
+
+/** That with every other note, in the smallest window: the list scrolls, not the dialog. */
+export const LiveCancelledTooLateAndNotes: Story = {
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+  },
+  // The live check doesn't run once it's cancelled, so nothing is said of it.
+  args: {
+    state: withEveryNote(MANY_LEFT_OUT, "unchecked", { check: "unchecked", tooLate: true }),
+  },
 };
 
 /** Live on a host without a web address: nothing to open or copy yet. */
