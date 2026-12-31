@@ -440,6 +440,36 @@ describe("AI apps (4.9)", () => {
     ).toBeTruthy();
   });
 
+  it("holds Add and Install while main works on it, saying why, and busy after a moment (#3162)", async () => {
+    const { dialog, mcp, user } = setUp();
+    const waits = async (name: string, why: string) => {
+      const button = dialog().getByRole("button", { name });
+      await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
+      const described = (button.getAttribute("aria-describedby") ?? "").split(" ");
+      expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(why);
+      await waitFor(() => expect(button.getAttribute("aria-busy")).toBe("true"), {
+        timeout: 3000,
+      });
+    };
+    const added = mcp.add.getMockImplementation();
+    const adding = Promise.withResolvers<void>();
+    mcp.add.mockImplementationOnce(async (...args) => {
+      await adding.promise;
+      if (added === undefined) throw new Error("no stand-in");
+      return added(...args);
+    });
+    mcp.install.mockReturnValueOnce(new Promise(() => undefined));
+
+    await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
+    await user.click(dialog().getByRole("radio", { name: "VS Code (GitHub Copilot)" }));
+    await user.click(dialog().getByRole("button", { name: "Add" }));
+    await waits("Add", t("aiApps.add.adding"));
+    adding.resolve();
+
+    await user.click(await dialog().findByRole("button", { name: "Install in VS Code" }));
+    await waits("Install in VS Code", t("aiApps.added.installing"));
+  });
+
   it("says why an app wasn't added, and adds nothing while AI apps is off", async () => {
     const { dialog, mcp, user } = setUp();
     mcp.add.mockResolvedValueOnce({ status: "name-taken" });

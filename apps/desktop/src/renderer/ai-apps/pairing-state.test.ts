@@ -523,8 +523,8 @@ describe("copying", () => {
     pairing.copy("address", ADDED_ADDRESS);
     pairing.copyLine(ADDRESS);
     await settle();
-    expect(notify).toHaveBeenCalledTimes(2);
-    expect(notify).toHaveBeenCalledWith(t("site.clipboard.copyFailed"));
+    const words = t("site.clipboard.copyFailed");
+    expect(notify.mock.calls).toEqual([[words], [words]]);
     expect(now()).toMatchObject({ copied: null, copiedLine: null });
   });
 

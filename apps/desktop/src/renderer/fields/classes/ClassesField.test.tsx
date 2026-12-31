@@ -146,17 +146,40 @@ describe("the CSS classes field (#276)", () => {
     const canvas = fakeCanvas();
     vi.mocked(canvas.classCatalogue).mockResolvedValueOnce({ status: "failed" });
     // A theme no other test has: a list that was read is kept.
-    const { user } = setUp("", canvas, 123);
+    const { user, session } = setUp("", canvas, 123);
     const again = await screen.findByRole("button", { name: "Try Again" });
     expect(screen.getByRole("alert").textContent).toBe(t("editPanel.classes.browse.failed"));
 
+    const read = await canvas.classCatalogue(session.history.document.getState().theme);
+    const held = Promise.withResolvers<typeof read>();
+    vi.mocked(canvas.classCatalogue).mockReturnValueOnce(held.promise);
     await user.click(again);
+    // Asked again: it isn't known to have failed.
+    expect(screen.queryByRole("alert")).toBeNull();
+    held.resolve(read);
     const browse = await screen.findByRole("button", { name: "Browse Classes…" });
     await vi.waitFor(() => expect(browse.getAttribute("aria-disabled")).toBe("false"));
     expect(document.activeElement).toBe(browse);
     expect(screen.queryByRole("alert")).toBeNull();
     await user.click(browse);
     expect(screen.getByRole("option", { name: "p-4" })).toBeTruthy();
+  });
+
+  it("keeps the list it has when a new theme's couldn't be read (#3162)", async () => {
+    const canvas = fakeCanvas();
+    const { session } = setUp("", canvas, 124);
+    const browse = screen.getByRole("button", { name: "Browse Classes…" });
+    await vi.waitFor(() => expect(browse.getAttribute("aria-disabled")).toBe("false"));
+
+    vi.mocked(canvas.classCatalogue).mockResolvedValueOnce({ status: "failed" });
+    await act(async () =>
+      session.history.run("Changed the theme", (site) => {
+        site.theme.colors.primary.h = 125;
+      }),
+    );
+    expect(canvas.classCatalogue).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(browse.textContent).toBe("Browse Classes…");
   });
 
   it("keeps its warnings while the same classes are checked again with a new theme (#2009)", async () => {

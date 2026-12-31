@@ -1244,7 +1244,9 @@ describe("connectSiteCss", () => {
 
   it("says the styles are outdated until newer ones show, and not for an older compile's (#3162)", async () => {
     const { compile, reply, edit, status, stop } = setup((n) =>
-      n === 2 || n === 4 ? failed(false) : { status: "compiled", css: `.css${n}{}`, bodyClass: "" },
+      n === 2 || n === 4 || n === 6
+        ? failed(false)
+        : { status: "compiled", css: `.css${n}{}`, bodyClass: "" },
     );
     await reply(0);
     const changeTheme = (preset: string) =>
@@ -1268,9 +1270,17 @@ describe("connectSiteCss", () => {
     changeTheme("dark");
     await reply(4);
     expect(status.outdated.getState()).toBe(true);
+    // The next change's styles come, with nobody asking again.
+    changeTheme("cupcake");
+    await reply(5);
+    expect(status.outdated.getState()).toBe(false);
+
+    changeTheme("dark");
+    await reply(6);
+    expect(status.outdated.getState()).toBe(true);
     stop();
     expect(status.outdated.getState()).toBe(false);
-    expect(compile).toHaveBeenCalledTimes(5);
+    expect(compile).toHaveBeenCalledTimes(7);
   });
 
   it("answers no Try again once stopped, and says no failure", async () => {
