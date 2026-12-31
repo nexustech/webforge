@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
-import { reportOverBudget } from "./budget.js";
+import { noteNearLimit } from "./budget.js";
+import { modulesOf, packageAt, UNNAMED, weighBy, weightLines } from "./bundle-packages.js";
 import { desktopDir, mainBuildScripts } from "./launch.js";
 import { reactDevelopmentFiles } from "./react-build.js";
 
@@ -16,9 +17,9 @@ import { reactDevelopmentFiles } from "./react-build.js";
 
 /**
  * The most main's static graph may weigh, with about 100 KB of room over what it weighs (#2991,
- * product owner, 27 Dec 2026): 1,105,783 bytes with PR 2985. 10 KB is about 1 ms of a start-up, by
- * an estimate, and the 2% of room it had until then was used up by ordinary changes in a day. It
- * catches what the list below can't: one large addition to a package already on it, or a long creep.
+ * product owner, 27 Dec 2026): 1,195,206 bytes on 31 Dec. 10 KB is about 1 ms of a start-up, by an
+ * estimate. It catches what the list below can't: one large addition to a package already on it, or
+ * a long creep.
  *
  * The Monday look back reads the size (`docs/weekly-look-back.md`) and sets this again, after a
  * large saving too, always about 100 KB over. A PR that meets it in between, with every package on
@@ -27,7 +28,8 @@ import { reactDevelopmentFiles } from "./react-build.js";
  *
  * Its history: 6.2 MB before #892 and 1.42 MB after; 1.46 MB once main read its own strings only
  * (#1317); 1.16 MB without JSDoc (#2207); 1.09 MB once the assistant's service and Netlify's calls
- * loaded at their first use (#2884).
+ * loaded at their first use (#2884). The limit was 1,200,000 from 27 Dec, over 1,105,783; ordinary
+ * changes left under 6 KB of that by 31 Dec, so it was set again (#3004).
  */
 const BUDGET_BYTES = 1_300_000;
 
@@ -126,30 +128,9 @@ const EDITOR_STRING = /"theme\.studio\.[\w.-]+"/;
 /** A static import's target, relative (a chunk) or bare (a package), at the start of a line. */
 const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
 
-/** A module of the bundle, by the path the bundler's own comment gives it. */
-const MODULE_PATH = /^\/\/ (\S+\/\S+)$/gm;
-
-/** In {@link StaticGraph.packages}, what has no path comment before it, and {@link RUNTIME}. */
-const UNNAMED = "(no path)";
-
-/** The bundler's own helpers, the one path that is no file's. */
-const RUNTIME = "\\0rolldown/runtime.js";
-
-/**
- * The package the module at `path` is in: an npm one, Webforge's own, or the app itself. Any other
- * path is its own name, so it isn't in {@link ALLOWED_AT_START} and fails.
- */
-function packageAt(path: string): string {
-  const [, npm] = /.*\bnode_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path) ?? [];
-  if (npm !== undefined) return npm;
-  const [, own] = /^(?:\.\.\/)+packages\/([^/]+)\//.exec(path) ?? [];
-  if (own !== undefined) return `@webforge/${own}`;
-  return path.startsWith("src/") ? "apps/desktop" : path === RUNTIME ? UNNAMED : path;
-}
-
 /** Which of {@link AT_FIRST_USE} are in `code`, each by its module's comment. */
 const atFirstUseIn = (code: string) => {
-  const modules = [...code.matchAll(MODULE_PATH)].map(([, path = ""]) => `/${path}`);
+  const modules = modulesOf(code).map(({ path }) => `/${path}`);
   return AT_FIRST_USE.filter((name) => modules.some((path) => path.endsWith(`/${name}`)));
 };
 
@@ -172,9 +153,7 @@ type StaticGraph = {
 function staticGraph(): StaticGraph {
   const root = join(desktopDir, "out/main");
   const files = new Set<string>();
-  const packages = new Map<string, number>();
-  const weigh = (name: string, text: string) =>
-    packages.set(name, (packages.get(name) ?? 0) + Buffer.byteLength(text));
+  const modules: { path: string; bytes: number }[] = [];
   let componentString: string | undefined;
   let editorString: string | undefined;
   const waiting = ["index.js"];
@@ -186,17 +165,11 @@ function staticGraph(): StaticGraph {
     editorString ??= EDITOR_STRING.exec(code)?.[0];
     for (const [, target = ""] of code.matchAll(STATIC_IMPORT)) {
       if (target.startsWith(".")) waiting.push(normalize(join(dirname(file), target)));
-      else if (!target.startsWith("node:")) weigh(packageOf(target), "");
+      else if (!target.startsWith("node:")) modules.push({ path: packageOf(target), bytes: 0 });
     }
-    let name = UNNAMED;
-    let from = 0;
-    for (const { 1: path = "", index } of code.matchAll(MODULE_PATH)) {
-      weigh(name, code.slice(from, index));
-      name = packageAt(path);
-      from = index;
-    }
-    weigh(name, code.slice(from));
+    modules.push(...modulesOf(code));
   }
+  const packages = weighBy(modules, packageAt);
   return { files, packages, componentString, editorString };
 }
 
@@ -211,10 +184,7 @@ test("main's start-up loads only the packages it may, within its limit (#892, #2
   const bytes = [...packages.values()].reduce((sum, weight) => sum + weight, 0);
   const size = `Main's static graph: ${files.size} files, ${bytes} bytes`;
   console.log(size);
-  const byPackage = [...packages]
-    .sort(([, a], [, b]) => b - a)
-    .map(([name, weight]) => `${String(weight).padStart(9)} ${name}`)
-    .join("\n");
+  const byPackage = weightLines(packages);
 
   // First: with the path comments gone, the two checks after it name the wrong thing.
   expect
@@ -238,12 +208,7 @@ test("main's start-up loads only the packages it may, within its limit (#892, #2
     .toEqual([]);
   expect.soft(componentString, "the site components' strings, at main's start-up").toBeUndefined();
   expect.soft(editorString, "the editor's own strings, at main's start-up").toBeUndefined();
-  if (bytes >= NOTED_BYTES && bytes <= BUDGET_BYTES) {
-    reportOverBudget(
-      `${size}, under its limit of ${BUDGET_BYTES}, which the Monday look back sets again\n${byPackage}`,
-      "Near its limit",
-    );
-  }
+  noteNearLimit({ size, bytes, from: NOTED_BYTES, limit: BUDGET_BYTES, detail: byPackage });
   expect(
     bytes,
     `${size}, over BUDGET_BYTES. If main needs all of it before the window, raise the limit to about 100 KB over this size and say so in the pull request; don't rearrange code to fit. By package, roughly (a module with no path comment counts with the one before it):\n${byPackage}`,

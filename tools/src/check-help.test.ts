@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OFFER_KEYS } from "@webforge/i18n/offer";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HELP_INDEX_PATHS, helpIndexIn, main as writeHelpIndex } from "./build-help-index.js";
 import {
   appNameIn,
   checkHelp,
@@ -67,6 +68,9 @@ function repository(
     SAID.map((each) => each.replaceAll("{appName}", "Webforge")).join("\n"),
   );
   const components = Object.fromEntries(types.map((type) => [type, { label: type, fields: {} }]));
+  if (!Object.hasOwn(pages, "README.md")) {
+    writeFileSync(join(root, HELP_INDEX_PATHS.readme), "# Help\n");
+  }
   writeFileSync(join(root, HELP_PATHS.catalogue), JSON.stringify({ components }));
   writeFileSync(join(root, HELP_PATHS.links), JSON.stringify(links));
   writeFileSync(
@@ -119,7 +123,9 @@ describe("check-help (5.4b, HP-5)", () => {
   it("says the pages are in order, or lists each problem and fails", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    main(repository({ "export.md": `${front("export")}# Export` }), []);
+    const root = repository({ "export.md": `${front("export")}# Export` });
+    writeHelpIndex(root);
+    main(root, []);
     expect(log).toHaveBeenCalledWith("The help pages in docs/help are all in order.");
     expect(process.exitCode).toBeUndefined();
 
@@ -136,6 +142,80 @@ describe("check-help (5.4b, HP-5)", () => {
     writeFileSync(join(strings, "README.md"), '"app.name": "Readforge"');
     expect(appNameIn(strings)).toBe("Webforge");
     expect(() => appNameIn(join(root, HELP_PATHS.pages))).toThrow(/No "app.name"/);
+  });
+});
+
+describe("the pages' index (#3004)", () => {
+  const PAGES = {
+    "README.md": "## Contents\n\n**Going live**\n- [Publish](publish.md)\n- [Export](export.md)\n",
+    "export.md": `${front("export")}# Export\n\n## Options`,
+    "publish.md": `${front("publish")}# Publish`,
+  };
+  const LINKS = { options: { page: "export", anchor: "options" } };
+  const quiet = () => vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+  it("is out of date until pnpm help-index writes it, and again when a title changes", () => {
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const error = quiet();
+    const root = repository(PAGES, [], LINKS);
+    const stale =
+      "  apps/desktop/src/renderer/help/help-index.json is out of date: run pnpm help-index and commit it";
+    main(root, []);
+    expect(error).toHaveBeenCalledWith(stale);
+    expect(process.exitCode).toBe(1);
+
+    process.exitCode = undefined;
+    error.mockClear();
+    writeHelpIndex(root);
+    main(root, []);
+    expect(error).not.toHaveBeenCalled();
+    expect(process.exitCode).toBeUndefined();
+
+    const page = join(root, HELP_PATHS.pages, "publish.md");
+    writeFileSync(page, readFileSync(page, "utf8").replace("title: T", "title: Going live"));
+    main(root, []);
+    expect(error).toHaveBeenCalledWith(stale);
+  });
+
+  it("is out of date, not a crash, with a merge's conflict markers in it", () => {
+    const error = quiet();
+    const root = repository(PAGES, [], LINKS);
+    writeHelpIndex(root);
+    const index = join(root, HELP_INDEX_PATHS.index);
+    const written = readFileSync(index, "utf8");
+    writeFileSync(index, `<<<<<<< HEAD\n${written}=======\n${written}>>>>>>> main\n`);
+    main(root, []);
+    expect(error).toHaveBeenCalledWith(
+      "  apps/desktop/src/renderer/help/help-index.json is out of date: run pnpm help-index and commit it",
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("has the pages in the contents' order, with the headings a ? and an element's help open", () => {
+    const explained = { "export.md": `${front("export", "components: [Options]\n")}## Options` };
+    const root = repository({ ...PAGES, ...explained }, ["Options"], LINKS);
+    expect(helpIndexIn(root).slice(0, 2)).toEqual([
+      { id: "publish", title: "T", summary: "S.", headings: [], elements: [] },
+      {
+        id: "export",
+        title: "T",
+        summary: "S.",
+        headings: [{ anchor: "options", text: "Options" }],
+        elements: [{ type: "Options", anchor: "options" }],
+      },
+    ]);
+  });
+
+  it("isn't written while a ? opens no page or heading, saying which", () => {
+    const error = quiet();
+    const root = repository(PAGES, [], {
+      gone: { page: "export", anchor: "gone" },
+      lost: { page: "lost" },
+    });
+    writeHelpIndex(root);
+    expect(error).toHaveBeenCalledWith("? links: no heading export#gone\n? links: no page lost");
+    expect(process.exitCode).toBe(1);
+    expect(existsSync(join(root, HELP_INDEX_PATHS.index))).toBe(false);
   });
 });
 
@@ -266,7 +346,9 @@ describe("what you get, worded once (UC-5, #1526)", () => {
 
   it("fails when the Themes page leaves out a setting (#2113)", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    main(repository({ [THEME_PAGE]: themePage().replace("**Shadows:**", "Shadows:") }), []);
+    const root = repository({ [THEME_PAGE]: themePage().replace("**Shadows:**", "Shadows:") });
+    writeHelpIndex(root);
+    main(root, []);
     expect(error).toHaveBeenCalledTimes(3);
     expect(error).toHaveBeenCalledWith(
       expect.stringMatching(/^ {2}themes\.md: the theme setting \*\*Shadows\*\*/),

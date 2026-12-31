@@ -22,7 +22,7 @@ It writes a new family for the component, from the primitives below, and registe
 - the family's lines in `src/catalogue/index.ts` and in the strings' `components/index.ts`;
 - for a section, its default content width (`narrow`) in `src/content-width.test.tsx`, which lists every section's;
 - the component on its help page: in the page's `components`, with a heading named after it and a line to word, for _Help for this element_;
-- `src/catalogue-data.json`, regenerated (`pnpm catalogue-data`).
+- `src/catalogue-data.json` and the help pages' index, regenerated (`pnpm catalogue-data`, then `pnpm help-index`).
 
 What it writes passes `pnpm check` and renders in Storybook as it is; then make it the component, and word its help page's heading. The type (`PriceList`) is stored in every site file, so choose it with care. A child (`--place child`) is an item of another component's repeating list: add its type to that slot's `allow`.
 
