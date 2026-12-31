@@ -176,7 +176,7 @@ export function createComponentImport({
     if (checking === undefined) return;
     const operationId = checking;
     checking = undefined;
-    // Nobody waits for it: main ends every check in time by itself.
+    // silent: nobody waits for it, as main ends every check in time by itself.
     void callMain(() => api.cancelCheck(operationId), { context: "componentImport.cancelCheck" });
   };
 
