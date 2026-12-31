@@ -150,6 +150,16 @@ describe("the font field (2.3a)", () => {
     await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
+  it("says so too when they could be read as the field was drawn, not as the picker opened (#3138)", async () => {
+    const fonts = fakeFonts();
+    const list = vi.spyOn(fonts, "list");
+    const { user } = setUp(undefined, fonts);
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+    list.mockRejectedValue(new Error("locked"));
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("fonts.picker.listFailed"));
+  });
+
   it("says why a font didn't download, and changes nothing", async () => {
     for (const [reason, message] of [
       [
