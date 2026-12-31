@@ -182,8 +182,9 @@ describe("the hourly report that runs it (#3036)", () => {
 
   it("fails for a pull request it couldn't read, once the report is out", () => {
     const write = stepOf(report, "Write the report") ?? "";
-    // Its CI, how far behind it is, and the row for it.
-    expect(write.match(/^ +gap=true$/gm)).toHaveLength(3);
+    // Its CI, how far behind it is, its files, and the row for it.
+    expect(write.match(/^ +gap=true$/gm)).toHaveLength(4);
+    expect(write).toContain("--jq '.[].filename') || return 2\n");
     expect(write.trimEnd()).toMatch(/\n {10}finish$/);
     expect(write).toContain('if [ "$DRY_RUN" = true ]; then finish; fi');
   });

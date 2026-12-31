@@ -40,12 +40,13 @@ name: CI
 #   too gives no "CI passed".
 # - `gh workflow run ci.yml --ref <branch> -f only=macos` runs macOS's own jobs alone (#3084): its
 #   E2E, exported sites, packaged app and unit tests with their coverage, for a change to how the
-#   app behaves there, which a pull request doesn't try. They're under a third of a whole run. It
+#   app behaves there, of which a pull request tries only the packaged app and the E2E test files it
+#   adds or changes. They're under a third of a whole run. It
 #   ends in "macOS passed", which says that and no more: no full pass, nor "CI passed".
 # - The E2E test files a ready pull request adds or changes run up to 10 times on Linux, the app
 #   slowed 3 times, and once on macOS (#3037; product owner, 30 Dec 2026; `e2e-chosen`), so a test
-#   that fails now and then is found before it merges. Each has 12 minutes for that
-#   (tools/src/e2e-chosen.ts), and what doesn't fit is named in the run, never failed.
+#   that fails now and then is found before it merges. Each aims at 12 minutes, and Linux's rounds
+#   are stopped at 20 (tools/src/e2e-chosen.ts); what doesn't fit is named in the run, never failed.
 # - `gh workflow run ci.yml --ref <branch> -f only=e2e -f specs="app/add.spec.ts"` runs those files
 #   alone (#3037), with `-f os=`, `-f repeat=` and `-f slowed=`; `pnpm e2e:github` starts it, waits
 #   and says what failed. It ends in "Chosen tests passed", and gives no "CI passed" either.
@@ -1824,8 +1825,9 @@ jobs:
         run: node tools/src/ci-passed.ts
 
   report-nightly:
-    # A failed nightly run on `main` reaches someone (#2215). Pull requests don't run macOS's E2E
-    # (#2910), so a fault only macOS shows is first seen at night: the report names the merges since
+    # A failed nightly run on `main` reaches someone (#2215). A pull request runs only the
+    # E2E test files it adds or changes on macOS (#2910, #3037), so most faults only macOS shows are
+    # first seen at night: the report names the merges since
     # that job last passed at night; and
     # on 7 Dec 2026 a Windows failure went unseen until the coordinator looked (#2216). Each failed
     # job gets a comment, with the failed tests its log names, on its open `found-by/ci` issue, or

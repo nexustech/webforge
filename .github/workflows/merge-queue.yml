@@ -272,10 +272,11 @@ jobs:
                  (.title | gsub("[|\t\\\\]"; " ") | gsub("@"; "@​"))]
               | @tsv')
           # Whether PR `$1` changes docs only, by ci.yml's rule: docs pages, but none a unit test
-          # reads (tools/src/lib/docs-only.ts; its test keeps the three in step).
+          # reads (tools/src/lib/docs-only.ts; its test keeps the three in step). 2 when GitHub
+          # can't be read.
           docs_only() {
             local files
-            files=$(gh api "repos/$GH_REPO/pulls/$1/files" --paginate --jq '.[].filename') || return 1
+            files=$(gh api "repos/$GH_REPO/pulls/$1/files" --paginate --jq '.[].filename') || return 2
             ! grep -Evq '^(docs|spec|research)/|\.md$' <<< "$files" && ! grep -Eq '^docs/components\.md$' <<< "$files"
           }
           # The code PR in flight, as the queue's job finds one: auto-merge on, up to date with main
@@ -297,7 +298,14 @@ jobs:
               continue
             fi
             [ "$behind" -eq 0 ] || continue
-            if docs_only "$number"; then continue; fi
+            docs=0
+            docs_only "$number" || docs=$?
+            if [ "$docs" -eq 0 ]; then continue; fi
+            # Taken for a code PR, the safe guess.
+            if [ "$docs" -eq 2 ]; then
+              echo "Couldn't read #$number's files for the PR in flight." >&2
+              gap=true
+            fi
             inflight="$number"
             break
           done <<< "$prs"

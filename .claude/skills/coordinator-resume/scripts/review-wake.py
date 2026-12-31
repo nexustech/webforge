@@ -21,6 +21,8 @@ from pathlib import Path
 STATE = Path(__file__).with_name("review-wake-state.json")
 # Looks that fail in a row before it says so.
 MOST_FAILED = 3
+# How long one look may take, in seconds: a call to GitHub that never returns is a failed look.
+LOOK_SECONDS = 120
 
 
 def now() -> datetime:
@@ -28,10 +30,14 @@ def now() -> datetime:
 
 
 def waiting() -> dict[str, str] | None:
-    out = subprocess.run(
-        ["node", "tools/src/awaiting-review.ts", "--json"],
-        capture_output=True, text=True, encoding="utf-8",
-    )
+    try:
+        out = subprocess.run(
+            ["node", "tools/src/awaiting-review.ts", "--json"],
+            capture_output=True, text=True, encoding="utf-8", timeout=LOOK_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        print(f"{now():%H:%M} couldn't look: no answer in {LOOK_SECONDS} s", flush=True)
+        return None
     if out.returncode != 0:
         print(f"{now():%H:%M} couldn't look: {out.stderr.strip()[:400]}", flush=True)
         return None

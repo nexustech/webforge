@@ -181,6 +181,16 @@ describe("Playwright's report", () => {
     expect(outcome).toMatchObject({ stopped: true, errors: ["No tests found"] });
   });
 
+  it("knows running out of time in any step of Playwright's, not in the tests alone", () => {
+    for (const step of ["load tests", "clear output", "global setup"]) {
+      const words = `Timed out waiting 14.2s for the ${step} to run`;
+      expect(readReport(report([], { errors: [words] }))).toMatchObject({
+        stopped: true,
+        errors: [],
+      });
+    }
+  });
+
   it("says a failed test in a line pnpm e2e:github reads back", () => {
     const [test] = readReport(report([{ file: ADD, went: ["failed", "passed"] }])).tests;
     const line = test === undefined ? "" : failedLine(test);
@@ -219,6 +229,13 @@ describe("a pull request's files on Linux", () => {
     expect(exported?.env).toEqual({ WEBFORGE_EXPORT_TEMPLATES: "0" });
     // What the app's part took comes off the round's limit.
     expect(option(exported, "global-timeout")).toBe("660000");
+  });
+
+  it("don't start what has only seconds left, and don't fail for it", () => {
+    const { passed, began, said } = run({ names: [LINKS, ADD] }, [{ report: good(), takes: 710 }]);
+    expect(began.map((start) => start.name)).toEqual(["first-app"]);
+    expect(passed).toBe(true);
+    expect(said).toContain("The first round didn't finish in 12 minutes");
   });
 
   it("export the sites once, for every round, and don't count that as a test", () => {

@@ -73,7 +73,7 @@ export function checkedNames(names: readonly string[], files: readonly string[])
   const wrong = paths.filter((path) => !PLAIN.test(path) || !files.includes(path));
   if (wrong.length > 0) {
     throw new Error(
-      `Not a test file under e2e/app or e2e/export (letters, digits, "-", "_" and "." only, as in app/add.spec.ts): ${wrong.map((path) => JSON.stringify(path)).join(", ")}`,
+      `Not a test file under e2e/app or e2e/export (letters, digits, "-", "_" and "." only, as in app/add.spec.ts), or, in a pull request, one \`main\` has renamed: merge \`main\`. Named: ${wrong.map((path) => JSON.stringify(path)).join(", ")}`,
     );
   }
   if (paths.length === 0) throw new Error("No test file is named.");
@@ -217,8 +217,11 @@ function together(tests: readonly Tally[]): Tally[] {
   return [...found.values()];
 }
 
-/** Playwright's own words when a run reaches `--global-timeout`. */
-const TIMED_OUT = /Timed out waiting [\d.]+m?s for the (?:teardown for )?test suite to run/;
+/** Playwright's own words when a run reaches `--global-timeout`, whichever step it was in. */
+const TIMED_OUT = /Timed out waiting [\d.]+m?s for the .+ to run/;
+
+/** With less than this left, in seconds, a start would end while it loads its files. */
+const LEAST_SECONDS = 15;
 
 /** What Playwright's JSON report says. */
 export function readReport(json: string): Outcome {
@@ -398,8 +401,7 @@ export function runChosen(asked: Asked, io: Io): boolean {
     const until = io.now() + limit * 1000;
     const outcomes = starts(files, asked, { repeat, slowed, round }).map((start): Outcome => {
       const left = Math.floor(until - io.now());
-      // 0 would be no limit at all.
-      if (left <= 0) return { tests: [], stopped: true, errors: [] };
+      if (left < LEAST_SECONDS * 1000) return { tests: [], stopped: true, errors: [] };
       const { report, code } = io.playwright({
         ...start,
         args: [`--global-timeout=${left}`, ...start.args],
