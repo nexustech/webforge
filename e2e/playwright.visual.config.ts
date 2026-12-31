@@ -54,9 +54,9 @@ export default defineConfig({
     launchOptions: { args: ["--disable-best-effort-tasks"] },
   },
   projects: [
-    // The stories, and the checks that the screenshot tolerance sees a missing panel (#281) and that
-    // the browser draws nothing in the background (#2897).
-    { name: "stories", testMatch: /(?:stories|tolerance|background-drawing)\.spec\.ts$/ },
+    // The stories, and the checks that the screenshot tolerance sees a missing panel (#281), that
+    // the browser draws nothing in the background (#2897) and that axe sees inside a frame (#3084).
+    { name: "stories", testMatch: /(?:stories|tolerance|background-drawing|axe)\.spec\.ts$/ },
     {
       name: "template-thumbnails",
       testMatch: /template-thumbnails\.spec\.ts$/,
