@@ -174,7 +174,7 @@ describe("a quick run, from Run workflow", () => {
 
   it("never cancels a full run of its branch, or the nightly one", () => {
     expect(ci).toContain(
-      `\n  group: ci-\${{ github.ref }}\${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || inputs.only == 'macos' && '-macos' || '' }}\n`,
+      `\n  group: ci-\${{ github.ref }}\${{ inputs.only && inputs.only != 'everything' && format('-{0}', inputs.only) || '' }}\n`,
     );
   });
 
@@ -190,10 +190,9 @@ describe("each choice Run workflow gives, but everything", () => {
   const options = /\n {8}options: \[(.+)\]\n/.exec(ci)?.[1]?.split(", ") ?? [];
   const partial = options.filter((option) => option !== "everything");
 
-  // Without its own, a choice would get `CI passed` and cancel its branch's full run.
-  it.each(partial)("%s has a group and a last job's name of its own", (option) => {
+  // Without its own, a choice would get `CI passed`. Its group is named after it (above).
+  it.each(partial)("%s has a last job's name of its own", (option) => {
     const chosen = `inputs.only == '${option}' && '`;
-    expect(/\n {2}group: (.+)\n/.exec(ci)?.[1]).toContain(chosen);
     expect(/\n {4}name: (.+)\n/.exec(jobs.get("passed") ?? "")?.[1]).toContain(chosen);
   });
 
@@ -203,7 +202,7 @@ describe("each choice Run workflow gives, but everything", () => {
 });
 
 describe("macOS's jobs alone, from Run workflow (#3084)", () => {
-  const macos = decided(["macos-only", "run", "unit", "e2e"]);
+  const macos = decided(["macos-only", "run", "unit", "e2e", "all-browsers"]);
 
   it("runs its E2E, packaged app and unit tests with coverage, and nothing else", () => {
     const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(macos));
@@ -221,7 +220,7 @@ describe("macOS's jobs alone, from Run workflow (#3084)", () => {
 
   it("opens every template's site there, as a full run does", () => {
     expect(jobs.get("e2e-linux")).toContain(
-      `\n      WEBFORGE_EXPORT_TEMPLATES: \${{ (needs.changes.outputs.all-browsers == 'true' || needs.changes.outputs.macos-only == 'true') && '1' || '0' }}\n`,
+      `\n      WEBFORGE_EXPORT_TEMPLATES: \${{ needs.changes.outputs.all-browsers == 'true' && '1' || '0' }}\n`,
     );
   });
 

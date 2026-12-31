@@ -17,7 +17,7 @@ import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import { blackPng, heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
-import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cornerPhoto, cornerPng, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
 import {
   decodeOriginal,
@@ -47,6 +47,11 @@ vi.mock("@jsquash/resize", async (original) => {
 vi.mock("@jsquash/webp/encode.js", async (original) => {
   const real = await original<typeof import("@jsquash/webp/encode.js")>();
   return { ...real, default: vi.fn(real.default) };
+});
+
+// They record every picture they're given, which nothing reads after a test: tens of megabytes each.
+afterEach(() => {
+  vi.clearAllMocks();
 });
 
 let codecs: CodecModules;

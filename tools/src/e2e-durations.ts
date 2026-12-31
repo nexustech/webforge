@@ -55,11 +55,11 @@ import {
   type System,
 } from "@webforge/tools/e2e-groups";
 import {
-  BudgetSpent,
   checkReserve,
   counted,
   type Job,
   jobsOf,
+  jobsOrNone,
   listRuns,
   logLineText,
   pooled,
@@ -291,14 +291,7 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   };
   const look = async (batch: readonly Run[]) => {
     wouldPass(spent, batch.length, budget, "Listing the next runs' jobs", ADVICE);
-    // A run whose jobs GitHub won't list (a 502 after the retries) is passed over, and said.
-    const jobs = await pooled(batch, 8, (run) =>
-      jobsOf(spent, String(run.databaseId)).catch((error: unknown) => {
-        if (error instanceof BudgetSpent) throw error;
-        print(`Run ${run.databaseId}'s jobs couldn't be listed: it isn't counted.`);
-        return [];
-      }),
-    );
+    const jobs = await pooled(batch, 8, (run) => jobsOrNone(jobsOf, spent, run, print));
     batch.forEach((run, index) => {
       looked.add(run.databaseId);
       for (const [system, parts] of passedParts(jobs[index] ?? [])) {

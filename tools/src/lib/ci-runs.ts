@@ -256,6 +256,25 @@ export const timedJobsOf = (spent: Counted, run: string): Promise<TimedJob[]> =>
 };
 
 /**
+ * `run`'s jobs by `read` ({@link jobsOf} or {@link timedJobsOf}), or none when GitHub won't list
+ * them (a 502 after the retries), said through `print`. A spent budget throws, as for a log.
+ */
+export async function jobsOrNone<T>(
+  read: (spent: Counted, run: string) => Promise<T[]>,
+  spent: Counted,
+  run: Run,
+  print: (line: string) => void,
+): Promise<T[]> {
+  try {
+    return await read(spent, String(run.databaseId));
+  } catch (error) {
+    if (error instanceof BudgetSpent) throw error;
+    print(`Run ${run.databaseId}'s jobs couldn't be listed: it isn't counted.`);
+    return [];
+  }
+}
+
+/**
  * The `gh` arguments that read job `id`'s log. A log prints colours, which `gh api` won't pass on
  * without being told to.
  */

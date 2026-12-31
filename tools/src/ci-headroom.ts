@@ -11,9 +11,10 @@
 
 import { type LongTest, readLongTest } from "@webforge/test-run/long-test";
 import { SUITE_MINUTES } from "@webforge/tools/e2e-groups";
+import { FULL_JOB } from "@webforge/tools/full-pass";
 import {
-  BudgetSpent,
   type Counted,
+  jobsOrNone,
   listRuns,
   logLineText,
   pooled,
@@ -23,6 +24,7 @@ import {
   timedJobsOf,
   wouldPass,
 } from "@webforge/tools/lib/ci-runs";
+import { minutesBetween } from "@webforge/tools/lib/stats";
 
 /** The share of its limit from which a job is named, and over which the check fails. */
 const NAMED = 2 / 3;
@@ -36,7 +38,7 @@ const AT_LIMIT = 0.5;
 
 /** A kind of job in ci.yml. */
 export type JobLimit = {
-  /** What the jobs' names start with. */
+  /** The jobs' name, without the " (…)" that tells its parts and systems apart. */
   readonly name: string;
   /** Its `timeout-minutes`, by the job's name where that depends on it. */
   readonly minutes: number | ((name: string) => number);
@@ -57,44 +59,45 @@ export const JOB_LIMITS: Readonly<Record<string, JobLimit>> = {
   changes: { name: "Changes", minutes: 5 },
   audit: { name: "Dependency audit", minutes: 12 },
   help: { name: "Help pages", minutes: 10 },
-  secrets: { name: "Secrets (", minutes: 10 },
+  secrets: { name: "Secrets", minutes: 10 },
   check: { name: "Check", minutes: 15 },
   scaffolds: { name: "Scaffolds", minutes: 45 },
-  unit: { name: "Unit tests (", minutes: 20, tests: true },
-  coverage: { name: "Coverage (", minutes: 10 },
+  unit: { name: "Unit tests", minutes: 20, tests: true },
+  coverage: { name: "Coverage", minutes: 10 },
   // One entry for the three jobs that share the name.
   e2e: {
-    name: "E2E (",
+    name: "E2E",
     minutes: (name) => (name.includes("macos-latest") ? 40 : 35),
     tests: true,
     suite: "Electron E2E tests",
   },
   "export-browsers": {
-    name: "Exported site (",
+    name: "Exported site",
     minutes: 35,
     tests: true,
     suite: "The exported site's tests",
   },
   // A full run's six parts have longer than a pull request's three.
   visual: {
-    name: "Storybook (",
+    name: "Storybook",
     minutes: (name) => (partsOf(name) === 6 ? 60 : 30),
     tests: true,
   },
-  package: { name: "Packaged app (", minutes: 35, tests: true },
+  package: { name: "Packaged app", minutes: 35, tests: true },
   "file-transfer": { name: "File transfer servers", minutes: 15 },
   bench: { name: "Benchmarks", minutes: 40 },
-  perf: { name: "Performance (", minutes: 45 },
+  perf: { name: "Performance", minutes: 45 },
 };
 
 /** The entry of {@link JOB_LIMITS} for a job called `name`. */
 const limitOf = (name: string) =>
-  Object.values(JOB_LIMITS).find((limit) =>
-    limit.name.endsWith("(") ? name.startsWith(limit.name) : name.split(" (")[0] === limit.name,
-  );
+  Object.values(JOB_LIMITS).find((limit) => name.split(" (")[0] === limit.name);
 
-const minutesBetween = (from: string | null | undefined, to: string | null | undefined) =>
-  from && to ? (Date.parse(to) - Date.parse(from)) / 60_000 : undefined;
+/** How long a job or a step took, once it has ended. */
+const minutesOf = (ran: Pick<TimedJob, "started_at" | "completed_at"> | undefined) =>
+  ran?.started_at && ran.completed_at
+    ? minutesBetween(ran.started_at, ran.completed_at)
+    : undefined;
 
 /** One job's time against its limit. */
 type Time = { readonly minutes: number; readonly limit: number; readonly stopped: boolean };
@@ -107,7 +110,7 @@ export function timeOf(job: TimedJob): Time | undefined {
   const entry = limitOf(job.name);
   if (entry === undefined || job.conclusion === null || job.conclusion === "skipped") return;
   const jobLimit = typeof entry.minutes === "number" ? entry.minutes : entry.minutes(job.name);
-  const whole = minutesBetween(job.started_at, job.completed_at);
+  const whole = minutesOf(job);
   if (whole === undefined) return;
   if (job.conclusion === "cancelled" || job.conclusion === "timed_out") {
     return whole >= jobLimit - AT_LIMIT
@@ -120,7 +123,7 @@ export function timeOf(job: TimedJob): Time | undefined {
   const step = job.steps.find(
     (each) => each.name.startsWith(suite) && each.conclusion !== "skipped",
   );
-  const minutes = minutesBetween(step?.started_at, step?.completed_at);
+  const minutes = minutesOf(step);
   // It failed before its tests: there's nothing to measure.
   if (step === undefined || minutes === undefined) return;
   return {
@@ -135,11 +138,11 @@ export type RunJobs = { readonly run: number; readonly jobs: readonly TimedJob[]
 
 /** Whether a run checked everything, as a night's does: how many parts some jobs have differs. */
 const isFull = ({ jobs }: RunJobs) =>
-  jobs.some((job) => job.name === "Performance (windows-latest)" && job.conclusion !== "skipped");
+  jobs.some((job) => job.name === FULL_JOB && job.conclusion !== "skipped");
 
-/** A job's kind and system, such as "E2E (windows-latest": what its parts share. */
+/** A job's kind and system, such as "E2E windows-latest": what its parts share. */
 const groupOf = (name: string) =>
-  (limitOf(name)?.name ?? "") + (/\((\w+-latest)/.exec(name)?.[1] ?? "");
+  `${limitOf(name)?.name} ${/\((\w+-latest)/.exec(name)?.[1] ?? ""}`;
 
 /** A job that ran, or tried to: one whose matrix was never worked out keeps its name unfilled. */
 const ran = (job: TimedJob) =>
@@ -186,7 +189,7 @@ export function slowestTimes(runs: readonly RunJobs[]): {
   return {
     slowest: [...slowest.values()].toSorted((a, b) => b.minutes / b.limit - a.minutes / a.limit),
     unmeasured: [
-      ...missing.map((limit) => limit.name.replace(/ \($/, "")),
+      ...missing.map((limit) => limit.name),
       ...[...names].filter((name) => !slowest.has(name)).toSorted(),
     ],
   };
@@ -265,11 +268,7 @@ export async function measureHeadroom(
   );
   wouldPass(spent, runs.length, budget, "Listing the runs' jobs", advice);
   const read = await pooled(runs, 8, async (run: Run): Promise<RunJobs> => {
-    const jobs = await timedJobsOf(spent, String(run.databaseId)).catch((error: unknown) => {
-      if (error instanceof BudgetSpent) throw error;
-      print(`Run ${run.databaseId}'s jobs couldn't be listed: it isn't counted.`);
-      return [];
-    });
+    const jobs = await jobsOrNone(timedJobsOf, spent, run, print);
     return { run: run.databaseId, jobs };
   });
   const latest = new Set(nights.slice(0, NIGHTS_READ).map((run) => run.databaseId));

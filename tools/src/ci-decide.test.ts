@@ -172,7 +172,9 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     const run = decide("workflow_dispatch", { only: "macos" });
     const { "e2e-matrix": _, "package-os": __, ...outputs } = run.outputs;
     // No `full`: that's what release.yml's full pass and Storybook's every theme go by.
-    expect(outputs).toEqual({ "macos-only": "true", run: "true", unit: "true", e2e: "true" });
+    // Every template's site is opened there (`all-browsers`), as in a full run.
+    const said = { "macos-only": "true", run: "true", unit: "true", e2e: "true" };
+    expect(outputs).toEqual({ ...said, "all-browsers": "true" });
     expect(run).toMatchObject({ legs: macos, packages: [MACOS] });
     expect(run.browsers["macos export-firefox-webkit"]).toBe("firefox webkit");
   });

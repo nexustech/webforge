@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
@@ -140,6 +140,13 @@ describe("the specs on disk and the durations file", () => {
     expect(problems(left, groups)).toEqual([]);
     expect(gap(groups.map((group) => group.seconds))).toBeLessThan(0.1);
     expect(() => oneFitRound(out)).toThrow("960-dark.spec.ts isn't on disk");
+  });
+
+  it("leaves in the round with the keyboard's rules, 7 and 8", () => {
+    const rounds = readFileSync(join(ROOT, "e2e/app/dialog-fit/rounds.ts"), "utf8");
+    const own = rounds.split(`slug: "${basename(FIT_ROUND, ".spec.ts")}"`)[1];
+    const rules = /\brules: \[([\d, ]+)\]/.exec(own ?? "")?.[1]?.split(", ");
+    expect(rules).toEqual(expect.arrayContaining(["7", "8"]));
   });
 });
 

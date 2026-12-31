@@ -9,6 +9,7 @@
     "./ci-headroom": "./src/ci-headroom.ts",
     "./ci-of": "./src/ci-of.ts",
     "./e2e-groups": "./src/e2e-groups.ts",
+    "./full-pass": "./src/full-pass.ts",
     "./lib/*": "./src/lib/*.ts",
     "./scaffold/*": "./src/scaffold/*.ts",
     "./third-party-notices": "./src/third-party-notices.ts",

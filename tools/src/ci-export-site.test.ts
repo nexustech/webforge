@@ -1,6 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isTestOrStory, sourcesMatching } from "@webforge/test-utils/sources";
 import { describe, expect, it } from "vitest";
 import { pathsRule } from "./lib/ci-jobs.test-helper.js";
 
@@ -13,13 +14,11 @@ const rule = pathsRule(read(".github/workflows/ci.yml"), "export_site");
 
 /** The workspace packages `folder`'s source imports, tests and stories aside, by their folder. */
 function importsOf(folder: string): string[] {
-  const src = join(ROOT, "packages", folder, "src");
-  const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter(
-    (file) => /\.tsx?$/.test(file) && !/\.(?:test|test-helper|stories|example)\.tsx?$/.test(file),
-  );
-  const found = files.flatMap((file) => [
-    ...readFileSync(join(src, file), "utf8").matchAll(/from "@webforge\/([\w-]+)/g),
-  ]);
+  const files = sourcesMatching(join(ROOT, "packages", folder, "src"), 'from "@webforge/', [
+    "*.ts",
+    "*.tsx",
+  ]).filter(({ path }) => !isTestOrStory(path) && !/\.(?:test-helper|example)\.tsx?$/.test(path));
+  const found = files.flatMap(({ text }) => [...text.matchAll(/from "@webforge\/([\w-]+)/g)]);
   return [...new Set(found.map(([, name = ""]) => name))].filter((name) =>
     existsSync(join(ROOT, "packages", name)),
   );

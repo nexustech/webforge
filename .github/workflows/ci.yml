@@ -95,7 +95,7 @@ permissions:
 concurrency:
   # A new push cancels the run it replaces. A quick run, a redraw of the screenshots and macOS's
   # own have groups of their own, so none cancels a full run, or the nightly one, on its branch.
-  group: ci-${{ github.ref }}${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || inputs.only == 'macos' && '-macos' || '' }}
+  group: ci-${{ github.ref }}${{ inputs.only && inputs.only != 'everything' && format('-{0}', inputs.only) || '' }}
   cancel-in-progress: true
 
 # A download of the code that stands still, under 1,000 bytes a second for a minute, is given up and
@@ -284,7 +284,7 @@ jobs:
                   exit 1
                 fi
                 echo "macOS's jobs alone."
-                { echo "macos-only=true"; echo "run=true"; echo "unit=true"; echo "e2e=true"; } >> "$GITHUB_OUTPUT"
+                { echo "macos-only=true"; echo "run=true"; echo "unit=true"; echo "e2e=true"; echo "all-browsers=true"; } >> "$GITHUB_OUTPUT"
                 legs true true macos
                 exit 0
               fi
@@ -653,7 +653,7 @@ jobs:
 
       - name: Tests on compiled code (React Compiler, ADR 0010)
         if: needs.changes.outputs.run == 'true'
-        run: pnpm test:compiled --shard=${{ matrix.shard }}/${{ matrix.shards }}
+        run: pnpm test:compiled --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=default --reporter=./packages/test-run/src/long-test.reporter.ts
 
       - name: Clear the in-memory temporary files (Linux, #2316)
         # What the tests left in memory, then cleared, as it isn't wiped like a job's disk.
@@ -754,7 +754,7 @@ jobs:
       # Every template exported and opened from disk (3.10) only when what they're made from can
       # have changed, as Firefox and WebKit: several minutes of the `export` part otherwise. Always,
       # nightly and in macOS's own run.
-      WEBFORGE_EXPORT_TEMPLATES: ${{ (needs.changes.outputs.all-browsers == 'true' || needs.changes.outputs.macos-only == 'true') && '1' || '0' }}
+      WEBFORGE_EXPORT_TEMPLATES: ${{ needs.changes.outputs.all-browsers == 'true' && '1' || '0' }}
       # The macOS screen's switch (#287): a pinned release, checked against its SHA-256, which keys
       # its cache too (#1795). The Apple Silicon build: macos-latest runners are arm64.
       DISPLAYPLACER_URL: https://github.com/jakehilborn/displayplacer/releases/download/v1.4.0/displayplacer-apple-v140
@@ -995,14 +995,14 @@ jobs:
           OPENED_NEXT: ${{ runner.os == 'Linux' && needs.changes.outputs.all-browsers == 'true' }}
           FIT_ROUNDS: ${{ needs.changes.outputs.fit-rounds }}
         run: |
-          if [[ "$PART" == export* ]] && [ "$OPENED_NEXT" = true ]; then
-            args="--project=export-setup"
-          elif [[ "$PART" == export* ]]; then
+          if [[ "$PART" == export* ]]; then
             # The export setup, and the export tests in each browser installed, and in Edge, which
             # comes with Windows (3.10), where `legs` says so.
             args="--project=export-setup"
-            # shellcheck disable=SC2086 # BROWSERS is a space-separated list
-            for browser in $BROWSERS; do args="$args --project=export-$browser"; done
+            if [ "$OPENED_NEXT" != true ]; then
+              # shellcheck disable=SC2086 # BROWSERS is a space-separated list
+              for browser in $BROWSERS; do args="$args --project=export-$browser"; done
+            fi
             if [ "$EDGE" = true ]; then
               args="$args --project=export-msedge"
             elif [ "$RUNNER_OS" = Windows ] && [ "$PART" = export ]; then
@@ -1014,9 +1014,9 @@ jobs:
           else
             # One group of the app's specs, balanced by each spec's time on this system (#2133). It
             # fails the job if the groups wouldn't run every spec exactly once.
-            rounds=()
+            rounds=""
             if [ "$RUNNER_OS" = Windows ] && [ "$FIT_ROUNDS" = one ]; then
-              rounds=(--one-fit-round)
+              rounds=--one-fit-round
               if [ "$PART" = app-1 ]; then
                 # Left out, never taken for passed (#3030).
                 left="This pull request ran dialog-fit on Windows at 960 × 600 in Dark only. Its other rounds did not run there: Linux runs them all, and Windows does at night, for a release, from Run workflow, and for a pull request that changes dialog-fit, the window, the title bar or Electron."
@@ -1024,7 +1024,7 @@ jobs:
                 echo "**dialog-fit rounds left out on Windows.** $left" >> "$GITHUB_STEP_SUMMARY"
               fi
             fi
-            specs=$(node tools/src/e2e-groups.ts "$RUNNER_OS" "${PART#app-}/$APP_GROUPS" ${rounds[@]+"${rounds[@]}"})
+            specs=$(node tools/src/e2e-groups.ts "$RUNNER_OS" "${PART#app-}/$APP_GROUPS" ${rounds:+"$rounds"})
             args="--project=app $specs"
           fi
           echo "args=$args" >> "$GITHUB_OUTPUT"

@@ -13,6 +13,7 @@ import {
   timeOf,
 } from "./ci-headroom.js";
 import { main } from "./e2e-durations.js";
+import { FULL_JOB } from "./full-pass.js";
 
 const START = Date.parse("2026-12-30T02:35:00Z");
 const at = (minutes: number) => new Date(START + minutes * 60_000).toISOString();
@@ -38,7 +39,7 @@ const night = (run: number, ...others: TimedJob[]): RunJobs => {
     ...["Scaffolds", "Unit tests (ubuntu-latest, 1/3)", "Coverage (ubuntu-latest)"],
     ...["E2E (windows-latest, app-1)", "Exported site (Chromium)", "Packaged app (macos-latest)"],
     ...["Storybook (axe and screenshots, 1/6)", "File transfer servers (FTPS, SFTP)"],
-    ...["Benchmarks", "Performance (windows-latest)"],
+    ...["Benchmarks", FULL_JOB],
   ].map((name) => job(name, 1));
   const kept = all.filter((each) => !others.some((other) => other.name === each.name));
   return { run, jobs: [...kept, ...others] };

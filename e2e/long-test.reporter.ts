@@ -1,5 +1,6 @@
 import type { Reporter, TestCase, TestResult } from "@playwright/test/reporter";
 import { longTestLine } from "@webforge/test-run/long-test";
+import { nameOf } from "./test-name.js";
 
 /**
  * Names, in CI's log, each test that took half of its own limit or more (#3084), for the weekly look
@@ -8,11 +9,7 @@ import { longTestLine } from "@webforge/test-run/long-test";
 // Playwright loads a reporter as its module's default export, as `stall-watch.reporter.ts` says.
 export default class LongTests implements Reporter {
   onTestEnd(test: TestCase, result: TestResult): void {
-    const line = longTestLine(
-      test.titlePath().filter(Boolean).join(" › "),
-      result.duration,
-      test.timeout,
-    );
+    const line = longTestLine(nameOf(test), result.duration, test.timeout);
     if (line !== undefined) process.stdout.write(`${line}\n`);
   }
 }
