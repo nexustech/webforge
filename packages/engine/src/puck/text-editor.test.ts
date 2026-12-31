@@ -24,7 +24,7 @@ function editing(text: string, options: Partial<TextEditorOptions> = {}) {
     text,
     maxLength: 20_000,
     onChange: (next) => sent.push(next),
-    pickLink: async () => null,
+    pickLink: async () => undefined,
     ...options,
   });
   made = editor;
@@ -211,7 +211,9 @@ describe("createTextEditor (#2853)", () => {
   });
 
   it("links the selected text, says why it can't without any, and takes a link away", async () => {
-    const pickLink = vi.fn(async () => ({ href: "https://a.example", newTab: false }));
+    const pickLink = vi.fn(async () => ({
+      link: { href: "https://a.example", newTab: false },
+    }));
     const { editor, sent, tiptap, select } = editing("<p>Our bread</p>", { pickLink });
     tiptap.commands.setTextSelection(2);
     expect(editor.getState().linkOff).toBe(reason("canvas.richText.noText"));
@@ -228,7 +230,7 @@ describe("createTextEditor (#2853)", () => {
   });
 
   it("asks for a link from the keyboard, and splits nothing on Alt+Enter", () => {
-    const pickLink = vi.fn(async () => null);
+    const pickLink = vi.fn(async () => undefined);
     const { sent, tiptap, select } = editing("<p>Our bread</p>", { pickLink });
     select("bread");
     tiptap.commands.keyboardShortcut("Mod-k");

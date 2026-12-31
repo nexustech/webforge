@@ -12,7 +12,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { RichTextFieldChange } from "../../editor/link-change.js";
-import { createTextLinkRequests, TextLinkDialog, type TextLinkRequest } from "../../links/index.js";
+import {
+  createTextLinkRequests,
+  TextLinkDialog,
+  type TextLinkRequest,
+  tellLinkNotSaved,
+} from "../../links/index.js";
 import type { FieldRendererContext } from "../field-context.js";
 import { FormatBar } from "./FormatBar.js";
 
@@ -91,7 +96,9 @@ export function RichTextField({
     });
     setEditor(made);
     return () => {
-      // One still asked for a link goes with the field: answered, it would write in an editor gone.
+      // One still asked for a link goes with the field, as its element was taken away: the person,
+      // still in the dialog, is told.
+      if (requests.cancel()) tellLinkNotSaved();
       setEditor(null);
       made.destroy();
     };

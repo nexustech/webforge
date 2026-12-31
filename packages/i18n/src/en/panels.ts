@@ -248,6 +248,8 @@ export const panels = {
   "link.urlPlaceholder": "https://example.com",
   "link.newTab": "Open in a new tab",
   "link.save": "Save",
+  "link.textChanged":
+    "Your link wasn't saved, as this text changed while you were choosing it. Select the words again, then choose Link…",
   "link.error.page": "Choose a page.",
   "link.error.email": "Enter an email address such as hello@example.com.",
   "link.error.phone": "Enter a phone number using digits, spaces and an optional +.",

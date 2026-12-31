@@ -502,14 +502,9 @@ test.describe(() => {
     ),
   });
 
-  test("shortens an answer longer than the field takes, a letter at a time", async () => {
-    // Quarantined on Windows (#3094): Backspace once took a letter from the middle of the answer
-    // instead of its end, its cause unknown.
-    test.fixme(
-      process.platform === "win32",
-      "#3094: Backspace took a letter from the middle on Windows",
-    );
-
+  // Quarantined (#3094): Backspace took a letter from near the answer's start instead of its end,
+  // once on Windows and once on Linux, its cause unknown.
+  test.fixme("shortens an answer longer than the field takes, a letter at a time", async () => {
     await clickTitle(items().first(), "beside");
     await field("Answer").click();
     await placeCaret(field("Answer"), "end");

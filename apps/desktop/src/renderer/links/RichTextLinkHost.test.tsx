@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { LinkPicker, RichTextAt } from "@webforge/engine";
+import { Toaster } from "@webforge/editor-ui";
+import type { LinkAnswer, LinkPicker, RichTextAt } from "@webforge/engine";
+import { t } from "@webforge/i18n";
 import type { MediaId, RichTextLink } from "@webforge/model";
 import { type ComponentLibrary, siteLibrary } from "@webforge/site-components";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
@@ -48,7 +50,7 @@ function setUp() {
   const picker = vi.mocked(engine.setLinkPicker).mock.calls.at(-1)?.[0] as LinkPicker;
   /** Asks for a link as the format toolbar does, and returns its answer, once it comes. */
   const ask = (current: RichTextLink | null, at: RichTextAt | null = STARTER_TEXT) => {
-    let answer: Promise<RichTextLink | null | undefined> = Promise.resolve(undefined);
+    let answer: Promise<LinkAnswer | undefined> = Promise.resolve(undefined);
     act(() => {
       answer = picker(current, at);
     });
@@ -70,7 +72,9 @@ describe("RichTextLinkHost (F-ED-3, F-ED-18)", () => {
     await user.click(dialog.getByRole("checkbox", { name: "Open in a new tab" }));
     await user.click(dialog.getByRole("button", { name: "Save" }));
 
-    await expect(answer).resolves.toEqual({ href: "https://example.com", newTab: true });
+    await expect(answer).resolves.toMatchObject({
+      link: { href: "https://example.com", newTab: true },
+    });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -96,10 +100,11 @@ describe("RichTextLinkHost (F-ED-3, F-ED-18)", () => {
     await user.click(dialog.getByRole("button", { name: "Save" }));
 
     const pageId = session.ui.getState().pageId;
-    await expect(answer).resolves.toEqual({
-      href: `webforge:page/${pageId}#opening-times`,
-      newTab: false,
-    });
+    const chosen = await answer;
+    expect(chosen?.link).toEqual({ href: `webforge:page/${pageId}#opening-times`, newTab: false });
+    // Only once the link is sure to go in: one refused leaves no anchor, and no step (#3104).
+    expect(session.history.entries()).toEqual([]);
+    chosen?.applying?.();
     const section = currentPage(session)?.doc.content.find((node) => node.props.id === "times");
     expect(section?.props.advanced).toEqual({ anchorId: "opening-times" });
     // The text's step: the link that follows from the canvas joins it, and undo takes both away.
@@ -116,7 +121,7 @@ describe("RichTextLinkHost (F-ED-3, F-ED-18)", () => {
     const dialog = await openedDialog("Link");
     await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    await answer;
+    (await answer)?.applying?.();
 
     const pageId = session.ui.getState().pageId;
     const [entry] = session.history.entries();
@@ -131,11 +136,23 @@ describe("RichTextLinkHost (F-ED-3, F-ED-18)", () => {
     const dialog = await openedDialog("Link");
     await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
     await user.click(dialog.getByRole("button", { name: "Save" }));
-    await answer;
+    (await answer)?.applying?.();
 
     const [entry] = session.history.entries();
     expect(entry?.coalesceKey).toBeNull();
     expect(entry?.label).toBe("Changed “Opening times” anchor ID");
+  });
+
+  it("says a link chosen for a text that changed meanwhile wasn't saved (#3104)", async () => {
+    const { ask, user } = setUp();
+    render(<Toaster theme="light" />);
+    const answer = ask(null);
+    const dialog = await openedDialog("Link");
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    const chosen = await answer;
+    act(() => chosen?.changed?.());
+    await screen.findByText(t("link.textChanged"));
   });
 
   it("stops picking links when it goes, leaving an open request's text as it is", async () => {
@@ -171,6 +188,8 @@ describe("RichTextLinkHost (F-ED-3, F-ED-18)", () => {
     );
     await user.click(dialog.getByRole("button", { name: "Save" }));
 
-    await expect(answer).resolves.toEqual({ href: "webforge:file/prices?download", newTab: true });
+    await expect(answer).resolves.toMatchObject({
+      link: { href: "webforge:file/prices?download", newTab: true },
+    });
   });
 });

@@ -60,7 +60,7 @@ function instructionsFor(request: DraftRequest): string {
     : " ";
   switch (request.kind) {
     case "rewrite":
-      return `You help a small business owner with the words on their website.${voice}Your task: ${HOW[request.how]} ${factsRule(request.how)} Keep the text's language and any line breaks between paragraphs. ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
+      return `You help a small business owner with the words on their website.${voice}Your task: ${HOW[request.how]} ${factsRule(request.how)} Keep the text's language, its paragraphs, with a blank line between them, and the line breaks inside them. Put no bullets, dashes or numbers in front of them. ${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "description":
       return `You write the description a search engine shows under a web page's title. Write one for the page in the message: one or two plain sentences, at most 155 characters, saying what a visitor finds there.${language}${voice}${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "alt":

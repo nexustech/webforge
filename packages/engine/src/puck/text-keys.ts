@@ -1,25 +1,34 @@
 import { type Editor, Extension, getHTMLFromFragment } from "@tiptap/core";
 import type { RichTextLink } from "@webforge/model";
+import type { LinkAnswer } from "../canvas-engine.js";
+import { holdSelection } from "./held-selection.js";
 
-/** Asks for a link for the rich text being edited: undefined to leave it, null to remove it. */
-export type PickLink = (current: RichTextLink | null) => Promise<RichTextLink | null | undefined>;
+/** Asks for a link for the rich text being edited: undefined to leave it as it is. */
+export type PickLink = (current: RichTextLink | null) => Promise<LinkAnswer | undefined>;
 
 /**
  * Links the selected text, or changes the link at the caret, with what `pick` answers (F-ED-18):
- * the link button and Mod + K both do this.
+ * the link button and Mod + K both do this. Nothing changes if the text did while the person chose
+ * (#3104).
  */
 export async function pickLinkInto(editor: Editor, pick: PickLink): Promise<void> {
   const { href, target } = editor.getAttributes("link");
   const current = typeof href === "string" ? { href, newTab: target === "_blank" } : null;
-  const next = await pick(current);
-  const chain = editor.chain().focus().extendMarkRange("link");
-  if (next === null) {
-    chain.unsetLink().run();
-  } else if (next !== undefined) {
-    chain.setLink({ href: next.href, target: next.newTab ? "_blank" : null }).run();
-  } else {
-    chain.run();
+  const held = holdSelection(editor);
+  const answer = await pick(current);
+  if (answer === undefined) {
+    if (held.unchanged()) held.chain().extendMarkRange("link").run();
+    return;
   }
+  if (!held.unchanged()) {
+    answer.changed?.();
+    return;
+  }
+  answer.applying?.();
+  const { link } = answer;
+  const chain = held.chain().extendMarkRange("link");
+  if (link === null) chain.unsetLink().run();
+  else chain.setLink({ href: link.href, target: link.newTab ? "_blank" : null }).run();
 }
 
 /** Rich text split at the caret: what stays in the element, and what goes into a new one after it. */

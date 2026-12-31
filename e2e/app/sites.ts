@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Page } from "@playwright/test";
-import type { SiteDoc } from "@webforge/model";
+import { findNode, type NodeDoc, type SiteDoc } from "@webforge/model";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { expectGone } from "./gone.js";
 import { chooseFromMenu } from "./menus.js";
@@ -40,6 +40,13 @@ export const readSite = (page: Page) =>
     const { project } = (window as unknown as RendererWindow).webforge;
     return ((await project.readSite()) as { site?: SiteDoc }).site;
   });
+
+/** The props of element `id` in the open site as last saved, on whichever page it's on. */
+export async function savedProps(page: Page, id: string): Promise<NodeDoc["props"] | undefined> {
+  const pages = Object.values((await readSite(page))?.pages ?? {});
+  const nodes = pages.flatMap((each) => each.doc.content);
+  return findNode(nodes, (node) => node.props.id === id)?.props;
+}
 
 /**
  * Makes the main process's native save and open dialogs answer with `filePath` instead of

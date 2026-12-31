@@ -31,14 +31,28 @@ export type DropMark = {
 export type RichTextAt = { readonly nodeId: string; readonly field: string };
 
 /**
+ * What the app hears of an answer it gave for selected text (#3104): one of the two is called, once,
+ * before anything in the text changes.
+ */
+type AnswerOutcome = {
+  /** The answer is sure to go in. The app prepares its undo step here. */
+  readonly applying?: () => void;
+  /** It isn't going in: the text changed after it was asked for, or its editor has gone. */
+  readonly changed?: () => void;
+};
+
+/** The link chosen for rich text, or `null` to take the one there away. */
+export type LinkAnswer = AnswerOutcome & { readonly link: RichTextLink | null };
+
+/**
  * Asks the app for a link in rich text (F-ED-18), starting from `current`, the link at the caret if
- * there is one, in the field being edited (`at`, when known): resolves to the new link, `null` to
- * remove it, or `undefined` to leave it as it is.
+ * there is one, in the field being edited (`at`, when known): resolves to what the person chose, or
+ * `undefined` to leave it as it is.
  */
 export type LinkPicker = (
   current: RichTextLink | null,
   at: RichTextAt | null,
-) => Promise<RichTextLink | null | undefined>;
+) => Promise<LinkAnswer | undefined>;
 
 /** How the assistant rewrites text selected in rich text (G25a, #873). */
 export type RewriteHow = "friendlier" | "shorter" | "grammar";
@@ -46,23 +60,16 @@ export type RewriteHow = "friendlier" | "shorter" | "grammar";
 /** What the format toolbar asks the app to rewrite: the selected text, as plain text. */
 export type RewriteRequest = {
   readonly how: RewriteHow;
-  /** Paragraphs separated by a blank line. */
+  /** Paragraphs, bullets and steps separated by a blank line, a line break as a new line. */
   readonly text: string;
-  /** Whether the selection has formatting (bold, a colour, a link) that a rewrite leaves out. */
-  readonly formatted: boolean;
+  /** Whether the selection has formatting (bold, a link, a list) that using `answer` would lose. */
+  readonly losesFormatting: (answer: string) => boolean;
   /** The rich-text field it's in, when known. */
   readonly at: RichTextAt | null;
 };
 
 /** The rewrite the person accepted, for the format toolbar to put in place of the selection. */
-export type RewriteAnswer = {
-  readonly text: string;
-  /**
-   * Called just before the text replaces the selection, once it's sure to: not if the text there
-   * changed meanwhile, or the editor has gone. The app prepares its undo step here.
-   */
-  readonly applying?: () => void;
-};
+export type RewriteAnswer = AnswerOutcome & { readonly text: string };
 
 /**
  * Asks the app to rewrite selected text (G25a, #873): resolves to what the person accepted, which

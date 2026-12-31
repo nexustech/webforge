@@ -1,10 +1,12 @@
 import type { CanvasEngine, RewriteAnswer, RewriteRequest } from "@webforge/engine";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { DRAFT_TEXT_MAX } from "../../shared/ipc/assistant.js";
+import type { CopyText } from "../call-main.js";
 import { type EditorSession, textSessionKey } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { asAssistantStep } from "./assistant-step.js";
 import { RewriteDialog, type RewriteState } from "./RewriteDialog.js";
+import { tellNotUsed } from "./rewrite-notice.js";
 import { type DraftApi, type DraftState, useAssistantStatus, useDraft } from "./use-draft.js";
 
 /** A rewrite the format toolbar asked for, waiting for the person. */
@@ -27,6 +29,8 @@ export type RewriteHostProps = {
   readonly api: DraftApi;
   /** The open site's session in main. */
   readonly sessionId: string;
+  /** Puts text on the clipboard, through main. */
+  readonly copyText: CopyText;
 };
 
 /**
@@ -34,7 +38,7 @@ export type RewriteHostProps = {
  * its Rewrite menu while the assistant is on, asks main for a draft, and shows it for review. What
  * the person uses replaces the selection as one undo step of its own, labelled as the assistant's.
  */
-export function RewriteHost({ session, engine, api, sessionId }: RewriteHostProps) {
+export function RewriteHost({ session, engine, api, sessionId, copyText }: RewriteHostProps) {
   const status = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
@@ -80,13 +84,14 @@ export function RewriteHost({ session, engine, api, sessionId }: RewriteHostProp
   }, [engine, on]);
   if (asked === null) return null;
   const { request } = asked;
+  const state = rewriteStateOf(draft.state);
   return (
     <RewriteDialog
       open
       how={request.how}
       original={request.text}
-      formatted={request.formatted}
-      state={rewriteStateOf(draft.state)}
+      loses={state.step === "draft" && request.losesFormatting(state.text)}
+      state={state}
       onSiteAnswer={draft.answerSite}
       onAgain={draft.again}
       onUse={(text) => {
@@ -108,6 +113,7 @@ export function RewriteHost({ session, engine, api, sessionId }: RewriteHostProp
             }
             asAssistantStep(history);
           },
+          changed: () => tellNotUsed(text, copyText),
         });
       }}
       onCancel={() => asked.answer(undefined)}

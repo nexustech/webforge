@@ -1,7 +1,14 @@
 // @vitest-environment happy-dom
+import { PuckRichText } from "@puckeditor/core/rich-text";
 import { Editor, Mark, Node } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createTextKeys, splitAtSelection, type TextKeyHandlers } from "./text-keys.js";
+import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
+import {
+  createTextKeys,
+  pickLinkInto,
+  splitAtSelection,
+  type TextKeyHandlers,
+} from "./text-keys.js";
 
 // The smallest schema rich text has: paragraphs of text (Puck's editor adds the formatting).
 const Doc = Node.create({ name: "doc", topNode: true, content: "block+" });
@@ -94,5 +101,63 @@ describe("text keys (F-ED-27)", () => {
 
     expect(editor.commands.keyboardShortcut("Mod-k")).toBe(true);
     expect(pickLink).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a link for a text that changed meanwhile (#3104)", () => {
+  /** Asks for a link on "Opening", `meanwhile` happening before it's chosen. */
+  async function linked(meanwhile: (editor: Editor) => void, chosen = true) {
+    // With the app's own links, which the small schema above leaves out.
+    const made = new Editor({
+      extensions: [PuckRichText.configure(RICH_TEXT_OPTIONS)],
+      content: "<p>Opening times</p>",
+    });
+    editor = made;
+    made.commands.setTextSelection({ from: 1, to: 8 });
+    const heard: string[] = [];
+    await pickLinkInto(made, async () => {
+      meanwhile(made);
+      if (!chosen) return undefined;
+      return {
+        link: { href: "https://a.example", newTab: false },
+        applying: () => heard.push(`applying to ${made.getHTML()}`),
+        changed: () => heard.push("changed"),
+      };
+    });
+    return { heard, html: made.isDestroyed ? "" : made.getHTML() };
+  }
+  const LINKED = '<p><a href="https://a.example">Opening</a> times</p>';
+
+  it("links the words that were selected, wherever the caret is by then", async () => {
+    expect(await linked((editor) => editor.commands.setTextSelection(12))).toEqual({
+      heard: ["applying to <p>Opening times</p>"],
+      html: LINKED,
+    });
+  });
+
+  it("links nothing in another text, and says so", async () => {
+    const another = "<p>Closing times, all year</p>";
+    expect(await linked((editor) => editor.commands.setContent(another))).toEqual({
+      heard: ["changed"],
+      html: another,
+    });
+  });
+
+  it("links the words in a text that changed back", async () => {
+    const { heard, html } = await linked((editor) => {
+      editor.commands.setContent("<p>Closed</p>");
+      editor.commands.setContent("<p>Opening times</p>");
+    });
+    expect({ heard: heard.length, html }).toEqual({ heard: 1, html: LINKED });
+  });
+
+  it("says so when the editor has gone, and nothing for a cancel", async () => {
+    expect((await linked((editor) => editor.destroy())).heard).toEqual(["changed"]);
+    expect((await linked((editor) => editor.destroy(), false)).heard).toEqual([]);
+    const another = "<p>Closed</p>";
+    expect(await linked((editor) => editor.commands.setContent(another), false)).toEqual({
+      heard: [],
+      html: another,
+    });
   });
 });
