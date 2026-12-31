@@ -4,7 +4,7 @@ import { leftOutCount, leftOutRule } from "@webforge/site-check";
 import { createElement } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { callMain, openThroughMain } from "../call-main.js";
+import { copyThroughMain, openThroughMain } from "../call-main.js";
 import type { Area, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
 import { loadedOr } from "../editor/loaded.js";
@@ -137,11 +137,10 @@ export const publishArea: Area<WindowContext> = {
           }),
         showSiteCheck,
         copyLink: (url) => {
-          void callMain(() => api.clipboard.copyText(url).then(() => true), {
+          void copyThroughMain(() => api.clipboard.copyText(url), {
             context: "publish.copy",
+            copied: t("publish.live.copied"),
             failed: t("publish.live.copyFailed"),
-          }).then((copied) => {
-            if (copied === true) toast.success(t("publish.live.copied"));
           });
         },
       });

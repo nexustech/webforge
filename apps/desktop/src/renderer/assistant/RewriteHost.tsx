@@ -1,11 +1,12 @@
 import type { CanvasEngine, RewriteAnswer, RewriteRequest } from "@webforge/engine";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { DRAFT_TEXT_MAX } from "../../shared/ipc/assistant.js";
+import type { CopyText } from "../call-main.js";
 import { type EditorSession, textSessionKey } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { asAssistantStep } from "./assistant-step.js";
 import { RewriteDialog, type RewriteState } from "./RewriteDialog.js";
-import { type CopyText, tellNotUsed } from "./rewrite-notice.js";
+import { tellNotUsed } from "./rewrite-notice.js";
 import { type DraftApi, type DraftState, useAssistantStatus, useDraft } from "./use-draft.js";
 
 /** A rewrite the format toolbar asked for, waiting for the person. */

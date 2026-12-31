@@ -16,21 +16,19 @@ export async function pickLinkInto(editor: Editor, pick: PickLink): Promise<void
   const current = typeof href === "string" ? { href, newTab: target === "_blank" } : null;
   const held = holdSelection(editor);
   const answer = await pick(current);
-  if (!held.unchanged()) {
-    answer?.changed?.();
-    return;
-  }
-  answer?.applying?.();
-  const chain = held.chain().extendMarkRange("link");
   if (answer === undefined) {
-    chain.run();
+    if (held.unchanged()) held.chain().extendMarkRange("link").run();
     return;
   }
+  if (!held.unchanged()) {
+    answer.changed?.();
+    return;
+  }
+  answer.applying?.();
   const { link } = answer;
-  (link === null
-    ? chain.unsetLink()
-    : chain.setLink({ href: link.href, target: link.newTab ? "_blank" : null })
-  ).run();
+  const chain = held.chain().extendMarkRange("link");
+  if (link === null) chain.unsetLink().run();
+  else chain.setLink({ href: link.href, target: link.newTab ? "_blank" : null }).run();
 }
 
 /** Rich text split at the caret: what stays in the element, and what goes into a new one after it. */

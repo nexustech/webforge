@@ -86,7 +86,7 @@ export function TextLinkDialog<At>({
         if (request === null) return;
         const { link } = change;
         if (link === undefined) {
-          request.answer({ link: null, changed: tellLinkNotSaved });
+          request.answer({ link: null, changed: () => tellLinkNotSaved() });
           return;
         }
         const href = richTextHref(link);
@@ -94,7 +94,7 @@ export function TextLinkDialog<At>({
         request.answer({
           link: { href, newTab: link.newTab === true },
           applying: () => onLink(change, href, at),
-          changed: tellLinkNotSaved,
+          changed: () => tellLinkNotSaved(),
         });
       }}
       onCancel={() => request?.answer(undefined)}

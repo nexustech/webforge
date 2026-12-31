@@ -1,9 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { callMain } from "../call-main.js";
-
-/** Puts text on the clipboard, through main. */
-export type CopyText = (text: string) => Promise<unknown>;
+import { type CopyText, copyThroughMain } from "../call-main.js";
 
 /**
  * Says `suggestion` isn't in the text, as the text changed, or went, while it was read (#3104). The
@@ -18,13 +15,12 @@ export function tellNotUsed(suggestion: string, copyText: CopyText): void {
       onClick: (event) => {
         // Not closed by the click: one that couldn't be copied can be tried again.
         event.preventDefault();
-        void callMain(() => copyText(suggestion).then(() => true), {
+        void copyThroughMain(() => copyText(suggestion), {
           context: "assistant.copySuggestion",
+          copied: t("assistant.rewrite.copied"),
           failed: t("assistant.rewrite.copyFailed"),
         }).then((copied) => {
-          if (copied !== true) return;
-          toast.dismiss(notice);
-          toast.success(t("assistant.rewrite.copied"));
+          if (copied) toast.dismiss(notice);
         });
       },
     },

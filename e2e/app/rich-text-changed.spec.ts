@@ -1,14 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import { ACTION_BAR, RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
-import { findNode } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import { askAiBridge } from "./ai-bridge.js";
+import { changeHomePage } from "./ai-bridge.js";
 import { clickOnCanvas, editRichText } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
-import { addBlankPage, readSite } from "./sites.js";
+import { addBlankPage, savedProps } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Rich text the canvas didn't write, or that something else changes. A text from an AI app is drawn
@@ -72,11 +71,7 @@ const buttons = () => canvas().locator(RICH_TEXT_MENU);
 const leaveText = () => editor(page).selectSection();
 
 /** The rich text of element `id` in the site as saved. */
-async function saved(id: string): Promise<unknown> {
-  const pages = Object.values((await readSite(page))?.pages ?? {});
-  const nodes = pages.flatMap((each) => each.doc.content);
-  return findNode(nodes, (node) => node.props.id === id)?.props.text;
-}
+const saved = async (id: string) => (await savedProps(page, id))?.text;
 
 /** What a person sees of `text`: its words, and which of them start a line. */
 const drawn = (text: Locator) =>
@@ -113,20 +108,8 @@ async function buttonsWentUntilClicked(text: Locator): Promise<void> {
 }
 
 /** Changes the text `plain` as an AI app does, through the editor's bridge. */
-async function changeFromAiApp(app: WebforgeApp, text: string): Promise<void> {
-  const site = await readSite(page);
-  await askAiBridge(app, {
-    kind: "command",
-    name: "editText",
-    app: "Claude",
-    input: {
-      location: { kind: "page", pageId: site?.homePageId },
-      nodeId: "plain",
-      field: "text",
-      text,
-    },
-  });
-}
+const changeFromAiApp = (app: WebforgeApp, text: string) =>
+  changeHomePage(app, page, "editText", { nodeId: "plain", field: "text", text });
 
 for (const { id, stored, words, kept } of [
   {

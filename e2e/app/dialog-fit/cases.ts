@@ -31,7 +31,7 @@ import {
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
-import { askModelServer, assistantAsNew } from "../model-server.js";
+import { askModelServer, assistantAsNew, turnOnAssistant } from "../model-server.js";
 import { ownComponent, storedOwn } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
@@ -315,12 +315,20 @@ async function assistantConsent(page: Page): Promise<Locator> {
 /** The assistant for a case, asking a stand-in model that gives `answers`. */
 function standInAssistant(answers: ModelServerOptions["answers"] = []) {
   let server: ModelServer | undefined;
+  const start = async () => {
+    server = await startModelServer({ listen: listenOnUsablePort, answers });
+    return server;
+  };
   return {
-    /** Turns it on, as a person with a model on this computer does: LM Studio's setting takes no key. */
+    /** Turns it on at once, for a case about something else. */
     async turnOn(page: Page): Promise<void> {
-      server = await startModelServer({ listen: listenOnUsablePort, answers });
+      await turnOnAssistant(page, await start());
+    },
+    /** Turns it on as a person with a model on this computer does: LM Studio's setting takes no key. */
+    async turnOnInSettings(page: Page): Promise<void> {
+      const model = await start();
       await sideTab(page, "Left", "Assistant");
-      await askModelServer(page, server);
+      await askModelServer(page, model);
       const consent = await assistantConsent(page);
       await expect(
         consent.getByText("Nothing leaves this computer: the model runs on it."),
@@ -364,7 +372,7 @@ function assistantTurnedOn(): FitCase {
     name: "the Assistant panel, turned on",
     kind: "panel",
     open: async ({ page }) => {
-      await assistant.turnOn(page);
+      await assistant.turnOnInSettings(page);
       const panel = await sideTab(page, "Left", "Assistant");
       await expect(box(panel)).toBeVisible();
       return panel;

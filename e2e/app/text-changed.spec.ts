@@ -1,6 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
 import { RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
-import { findNode, type NodeDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import {
@@ -8,14 +7,14 @@ import {
   type ModelServer,
   startModelServer,
 } from "@webforge/test-utils/model-server";
-import { askAiBridge } from "./ai-bridge.js";
+import { changeHomePage } from "./ai-bridge.js";
 import { editRichText } from "./canvas-click.js";
 import { selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
 import { turnOnAssistant } from "./model-server.js";
-import { readSite } from "./sites.js";
+import { savedProps } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // What a dialog over selected text puts back in it: a rewrite in the text's own lines, lists and
@@ -70,23 +69,7 @@ const textOf = (id: string) =>
 const linkDialog = () => page.getByRole("dialog", { name: "Link", exact: true });
 
 /** Element `id`'s props in the site as saved. */
-async function saved(id: string): Promise<NodeDoc["props"] | undefined> {
-  const pages = Object.values((await readSite(page))?.pages ?? {});
-  const nodes = pages.flatMap((each) => each.doc.content);
-  return findNode(nodes, (node) => node.props.id === id)?.props;
-}
-
-/** Has an AI app change the home page with `name`, through the editor's bridge. */
-async function fromAiApp(name: "editText" | "updateFields", input: object): Promise<void> {
-  const pageId = (await readSite(page))?.homePageId;
-  const answer = await askAiBridge(app, {
-    kind: "command",
-    name,
-    app: "Claude",
-    input: { location: { kind: "page", pageId }, ...input },
-  });
-  expect(answer).toMatchObject({ status: "done" });
-}
+const saved = (id: string) => savedProps(page, id);
 
 /** Selects all of `text`, which is being edited, and asks for a link to the page's section. */
 async function linkToSection(text: Locator): Promise<void> {
@@ -109,7 +92,7 @@ for (const { where, id, field } of [
       await text.click();
     }
     await linkToSection(text);
-    await fromAiApp("editText", { nodeId: id, field, text: CHANGED });
+    await changeHomePage(app, page, "editText", { nodeId: id, field, text: CHANGED });
     await expect(textOf(id)).toHaveText("Tell all our customers about something else");
     await expect(steps()).toHaveCount(2);
 
@@ -126,8 +109,11 @@ for (const { where, id, field } of [
 test("a link goes in, as one step, after an AI app changed another text and this one's look", async () => {
   await editRichText(textOf("plain"));
   await linkToSection(textOf("plain"));
-  await fromAiApp("editText", { nodeId: "address", field: "text", text: CHANGED });
-  await fromAiApp("updateFields", { nodeId: "plain", values: { lookItalic: true } });
+  await changeHomePage(app, page, "editText", { nodeId: "address", field: "text", text: CHANGED });
+  await changeHomePage(app, page, "updateFields", {
+    nodeId: "plain",
+    values: { lookItalic: true },
+  });
   await expect(steps()).toHaveCount(3);
 
   await linkDialog().getByRole("button", { name: "Save", exact: true }).click();
@@ -193,7 +179,7 @@ test.describe("Rewrite, with a model that answers", () => {
 
   test("a suggestion for a text an AI app changed isn't used, and can be copied (#3104)", async () => {
     await rewrite("plain", "Come and see us");
-    await fromAiApp("editText", { nodeId: "plain", field: "text", text: CHANGED });
+    await changeHomePage(app, page, "editText", { nodeId: "plain", field: "text", text: CHANGED });
     await expect(steps()).toHaveCount(2);
     await use();
     const notice = page.getByText(/^The suggestion wasn't used, as this text changed/);

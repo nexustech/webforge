@@ -43,7 +43,7 @@ export type RewriteDialogProps = {
   readonly how: RewriteHow;
   /** The selected text. */
   readonly original: string;
-  /** Whether using the suggestion loses formatting the selection has. */
+  /** Whether there is a suggestion, and using it loses formatting the selection has. */
   readonly loses: boolean;
   readonly state: RewriteState;
   readonly onSiteAnswer: (allowed: boolean) => void;
@@ -137,7 +137,7 @@ export function RewriteDialog(props: RewriteDialogProps) {
             </section>
           </div>
         )}
-        {props.loses && state.step === "draft" ? (
+        {props.loses ? (
           <p className="m-0 text-xs text-muted-foreground">{t("assistant.rewrite.formatting")}</p>
         ) : null}
         <DialogFooter ref={footer}>
