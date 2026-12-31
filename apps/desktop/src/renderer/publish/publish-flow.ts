@@ -171,6 +171,8 @@ async function publishChecked(
       cancelLabel: t("publish.run.cancel"),
       cancelling: t("publish.run.cancelling"),
       cancel: () => flow.api.cancel(operationId),
+      // Live by then: only the check of it is left.
+      pastCancel: ({ stage }) => stage === "verifying",
       run: (onProgress) =>
         publishThrough(flow, destination.id, operationId, options, (progress) => {
           reached = progress.stage;

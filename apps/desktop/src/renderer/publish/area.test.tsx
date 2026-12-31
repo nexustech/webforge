@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "@webforge/editor-ui";
-import { createSite, type OwnDrawingsByKey, ownDrawingKey, type SiteDoc } from "@webforge/model";
+import { type OwnDrawingsByKey, ownDrawingKey, type SiteDoc } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { ignoreKey } from "@webforge/site-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -26,18 +26,9 @@ import { ownDrawingsForTest, registriesForTest, sessionWith } from "../testing/f
 import { fakePreloadApi } from "../testing/preload.js";
 import { servicesForTest } from "../testing/services.js";
 import { publishArea } from "./area.js";
+import { LIVE, publishable } from "./destinations.test-helper.js";
 
 afterEach(cleanup);
-
-const LIVE: PublishResult = {
-  status: "published",
-  url: "https://www.rosasbakery.co.uk/",
-  check: "live",
-  uploaded: 12,
-  unchanged: 0,
-  removed: 0,
-  versionSaved: true,
-};
 
 /** A destination this computer has the password for. */
 const rosas = {
@@ -73,14 +64,8 @@ function setUp({
 } = {}) {
   const registries = registriesForTest();
   const windowDialogs = createWindowDialogs();
-  // A site Site Check lets publish: nothing to fill in, and its web address.
-  const site = createSite({
-    name: "Rosa's Bakery",
-    language: "en",
-    homeTitle: "Home",
-    notFoundTitle: "Not found",
-  });
-  if (address) site.settings.address.url = "https://www.rosasbakery.co.uk";
+  const site = publishable();
+  if (!address) delete site.settings.address.url;
   if (leftOut) {
     site.pages[site.homePageId]?.doc.content.push({
       type: "Heading",

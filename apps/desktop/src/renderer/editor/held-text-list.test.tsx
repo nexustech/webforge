@@ -25,7 +25,7 @@ vi.mock("@webforge/editor-ui", async (original) => ({
   ...(await original<typeof import("@webforge/editor-ui")>()),
   toast: { error: vi.fn(), success: vi.fn() },
 }));
-vi.mock("../versions/working-notice.js", () => ({ workingNotice: () => () => undefined }));
+vi.mock("./working-notice.js", () => ({ workingNotice: () => () => undefined }));
 
 // A change from outside the canvas that brings another list of components (C1, #2159), made while
 // a keystroke is still held back in a rich text being typed. A version's restore sends the held

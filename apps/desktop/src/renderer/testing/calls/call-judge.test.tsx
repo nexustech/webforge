@@ -24,7 +24,16 @@ type Wrong =
   | "empties the field late"
   | "never saves";
 
-type Api = { save: (note: string) => Promise<{ readonly status: string } | null> };
+/** How main answers a save, in each shape a contract gives it (#3138). */
+type Answer = { readonly status: string } | { readonly ok: boolean } | boolean | string | null;
+
+type Api = { save: (note: string) => Promise<Answer> };
+
+/** Whether `answer` says the note is saved. */
+const isSaved = (answer: Answer) => {
+  if (typeof answer !== "object" || answer === null) return answer === true || answer === "saved";
+  return "ok" in answer ? answer.ok : answer.status === "saved";
+};
 
 function NoteForm({ api, wrong, site }: { api: Api; wrong?: Wrong; site: { name: string } }) {
   const [note, setNote] = useState("");
@@ -43,7 +52,7 @@ function NoteForm({ api, wrong, site }: { api: Api; wrong?: Wrong; site: { name:
       const sent = note;
       const answer = await api.save(sent);
       if (answer === null && wrong === "ignores an empty answer") return setState("idle");
-      if (answer?.status !== "saved" && wrong !== "takes any answer as saved") return failed();
+      if (!isSaved(answer) && wrong !== "takes any answer as saved") return failed();
       site.name = "Saved";
       setNote((now) => (now === sent || wrong === "empties the field late" ? "" : now));
       setState("saved");
@@ -85,10 +94,14 @@ const SAVES: IpcEntry = {
 /** A save that answers nothing, so can't say that it did nothing. */
 const SAVES_QUIETLY: IpcEntry = { ...SAVES, response: z.null() };
 
-const formWith = (wrong?: Wrong, more: Partial<CallEntry> = {}): CallEntry => ({
+const formWith = (
+  wrong?: Wrong,
+  more: Partial<CallEntry> = {},
+  saved: Answer = { status: "saved" },
+): CallEntry => ({
   name: "Save, in the note's form",
   draw: (give) => {
-    const api: Api = { save: async () => ({ status: "saved" }) };
+    const api: Api = { save: async () => saved };
     give(api);
     const site = { name: "Bakery" };
     render(<NoteForm api={api} site={site} {...(wrong === undefined ? {} : { wrong })} />);
@@ -174,6 +187,70 @@ describe("the judge of the calls check (#3100)", () => {
   it("finds a call that answers as if it worked and did nothing", async () => {
     expect(await found("ignores an empty answer", SAVES_QUIETLY)).toEqual([
       { when: "does nothing", what: "it looks as if the button is broken" },
+    ]);
+  });
+
+  it.each<[string, Answer, z.ZodType, string]>([
+    [
+      "ok: false",
+      { ok: true },
+      z.discriminatedUnion("ok", [
+        z.strictObject({ ok: z.literal(true) }),
+        z.strictObject({ ok: z.literal(false), code: z.enum(["timeout", "network"]) }),
+      ]),
+      "answers not ok",
+    ],
+    ["no, to a yes or no", true, z.boolean(), "answers false"],
+    ["another word", "saved", z.enum(["saved", "missing"]), "answers missing"],
+  ])(
+    "tries an answer of %s, which a form can take as saved (#3138)",
+    async (_, saved, response, when) => {
+      const contract: IpcEntry = { ...SAVES, response };
+      const judged = (wrong?: Wrong) => judge(formWith(wrong, {}, saved), "save", contract);
+      expect(await judged()).toEqual([]);
+      expect(await judged("takes any answer as saved")).toEqual([
+        { when, what: "nothing is said" },
+        { when, what: "what was typed is gone: Note" },
+        { when, what: "the site changed" },
+      ]);
+    },
+  );
+
+  it("tries each reason a row names, besides the first, and refuses one there isn't", async () => {
+    const contract: IpcEntry = {
+      ...SAVES,
+      response: z.discriminatedUnion("status", [
+        z.strictObject({ status: z.literal("saved") }),
+        z.strictObject({ status: z.literal("failed"), reason: z.enum(["unknown", "disk-full"]) }),
+      ]),
+    };
+    const reasons = ["disk-full"];
+    expect(await found("says nothing", contract, { reasons })).toEqual([
+      { when: "fails", what: "nothing is said" },
+      { when: "answers failed", what: "nothing is said" },
+      { when: "answers failed: disk-full", what: "nothing is said" },
+    ]);
+    await expect(found(undefined, contract, { reasons: ["no-such"] })).rejects.toThrow("no-such");
+  });
+
+  it("refuses a contract whose failed answer it can't make, so none goes untried", async () => {
+    const response = z.strictObject({
+      status: z.enum(["saved", "failed"]),
+      id: z.string().regex(/^note-\d{7}$/),
+    });
+    await expect(found(undefined, { ...SAVES, response })).rejects.toThrow("No answer can be made");
+  });
+
+  it("puts the fault in the method that makes the call, where that has another name", async () => {
+    const through = {
+      method: "save",
+      gives: () => ({ status: "full" }),
+      reads: (given: unknown) => given,
+    };
+    const internal = judge(formWith("says nothing", { through }), "savePaths", SAVES);
+    expect(await internal).toEqual([
+      { when: "fails", what: "nothing is said" },
+      { when: "answers full", what: "nothing is said" },
     ]);
   });
 

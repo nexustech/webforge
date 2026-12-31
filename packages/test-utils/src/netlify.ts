@@ -158,7 +158,19 @@ export function fakeNetlify({
       return json(201, { id: "token-1", access_token: FAKE_TOKEN, user_id: "user-1" });
     }
     if (route("GET", /^\/user$/)) return json(200, { id: "user-1" });
-    if (route("GET", /^\/sites$/)) return json(200, [...sites.values()].map(siteJson));
+    if (route("GET", /^\/sites$/)) {
+      // A page at a time, the next one's address in `Link`, as Netlify's lists are.
+      const size = Math.min(Number(url.searchParams.get("per_page") ?? 100), 100);
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const all = [...sites.values()];
+      const answer = json(200, all.slice((page - 1) * size, page * size).map(siteJson));
+      if (all.length > page * size) {
+        const next = new URL(url);
+        next.searchParams.set("page", String(page + 1));
+        answer.headers.set("Link", `<${next.href}>; rel="next"`);
+      }
+      return answer;
+    }
     if (route("POST", /^\/sites$/)) {
       const body = JSON.parse(String(init?.body ?? "{}")) as {
         name?: string;
@@ -175,17 +187,6 @@ export function fakeNetlify({
     if (params) {
       const site = sites.get(params[0] ?? "");
       return site === undefined ? json(404, {}) : json(200, siteJson(site));
-    }
-    params = route("GET", /^\/sites\/([^/]+)\/deploys$/);
-    if (params) {
-      const siteId = params[0];
-      return json(
-        200,
-        [...deploys.values()]
-          .filter((d) => d.site_id === siteId)
-          .reverse()
-          .map(deployJson),
-      );
     }
     params = route("POST", /^\/sites\/([^/]+)\/deploys$/);
     if (params) {

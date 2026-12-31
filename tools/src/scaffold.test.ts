@@ -413,6 +413,7 @@ describe("scaffold", () => {
     expect(result.written).toEqual([
       "apps/desktop/src/shared/ipc/calendar.ts",
       "apps/desktop/src/shared/ipc/calendar.test.ts",
+      "apps/desktop/src/renderer/testing/calls/rows/calendar.test-helper.ts",
       "apps/desktop/src/main/calendar/calendar-ipc.ts",
       "apps/desktop/src/main/calendar/calendar-ipc.test.ts",
     ]);
@@ -458,8 +459,11 @@ describe("scaffold", () => {
     // A row in the calls check, which a new call doesn't compile without (#3100).
     expect(
       read(root, "apps/desktop/src/renderer/testing/calls/call-table.test-helper.ts"),
-    ).toContain(
-      '  calendar: { status: { notUsed: "Written by the scaffold: nothing makes it yet" } },\n};',
+    ).toContain("  calendar: calendarRows,\n};");
+    const rows = read(root, "apps/desktop/src/renderer/testing/calls/rows/calendar.test-helper.ts");
+    expect(rows).toContain(
+      "export const calendarRows: RowsOf<typeof ipcDomains.calendar> = {\n" +
+        '  status: { notUsed: "Written by the scaffold: nothing makes it yet" },\n};',
     );
   });
 

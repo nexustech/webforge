@@ -46,6 +46,9 @@ Credentials never go in the `.wforge` file. Item 0.2 checks the Netlify half: di
   - **429:** waits for `Retry-After` or `X-RateLimit-Reset` (at most 60 s) and retries up to 3 times. Netlify allows 500 requests per minute, and a first publish of an image-heavy site can pass that.
   - **Network errors and 5xx on GET and PUT:** retried with backoff. Netlify documents retrying an upload as safe.
   - **POST after a 5xx:** not retried, because it may have created a deploy or site.
+- **Time limits (#3138):** the calls a person waits for (who the account is, its sites, one site, making a site) end after 30 s, waits for a 429 included, and say Netlify didn't answer. A 429 that asks for a longer wait than is left ends at once, as `rate-limited`. A site that timed out while being made may exist, so the message says to look for it in the list, which is read again.
+- **Sites (#3145):** `GET /sites` comes in pages of 100, read until its `Link` header names no next page.
+- **Restore:** asks for the one deploy (`GET /deploys/:id`) rather than the site's list, which is paged too. One Netlify no longer has, or that this account may not see (the destination was given another account's site since), is rebuilt instead.
 - **Limit:** the deploy is created synchronously, and Netlify ends requests after 30 s. A digest list for a few thousand files is far below that. If very large sites ever hit it, switch to `async: true` and poll for `required`.
 
 ### 4. Netlify sign-in: OAuth ticket, not a loopback redirect
