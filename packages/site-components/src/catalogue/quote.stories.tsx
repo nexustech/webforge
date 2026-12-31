@@ -72,13 +72,13 @@ export const OnBackgrounds: Story = {
   },
 };
 
-/** In the middle and at the end, the line beside the words of a short one and a long one. */
+/** In the middle and on the right, the line beside the words of a short one and a long one. */
 export const Aligned: Story = {
   args: {
     nodes: [
       section(
         "aligned",
-        ["centre", "end"].flatMap((lookAlign) => [
+        ["centre", "right"].flatMap((lookAlign) => [
           quote(`${lookAlign}-short`, { ...SHORT, lookAlign }),
           quote(`${lookAlign}-long`, { lookAlign }),
           quote(`${lookAlign}-mark`, { ...SHORT, lookAlign, style: "mark" }),

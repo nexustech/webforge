@@ -153,6 +153,32 @@ describe("a quotation in a text (#3143)", () => {
     expect(editor.getHTML()).toBe("<p>One</p><p>Two</p><p>Three</p><p>Four</p>");
   });
 
+  it.each([
+    [
+      "takes its second paragraph alone off",
+      "Three",
+      "<p>One</p><blockquote><p>Two</p></blockquote><p>Three</p><p>Four</p>",
+    ],
+    [
+      "joins the paragraph after it to its last line, making no paragraph of it a quoted one",
+      "Four",
+      "<p>One</p><blockquote><p>Two</p><p>ThreeFour</p></blockquote>",
+    ],
+  ])("%s with Backspace, in both editors", async (_, words, html) => {
+    const { editor, sent } = inPanel(QUOTED);
+    caretAt(editor, words);
+    press(editor, "Backspace");
+    expect([editor.getHTML(), sent]).toEqual([html, [html]]);
+
+    const canvas = await onCanvas(QUOTED);
+    await act(async () => {
+      caretAt(canvas.editor(), words);
+      press(canvas.editor(), "Backspace");
+    });
+    await settle(60);
+    expect([canvas.editor().getHTML(), canvas.sent()]).toEqual([html, [html]]);
+  });
+
   it("goes into no list before it as Backspace takes it off", () => {
     const { editor } = inPanel("<ul><li><p>One</p></li></ul><blockquote><p>Two</p></blockquote>");
     caretAt(editor, "Two");

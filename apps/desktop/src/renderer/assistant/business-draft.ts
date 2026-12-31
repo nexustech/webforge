@@ -34,6 +34,8 @@ export type BusinessText = TextFieldRef & {
   readonly price: boolean;
   /** What its element says somebody said, if this text is part of it (#1533): a review's words. */
   readonly saidBy?: SaidBy | undefined;
+  /** The value the field starts with, which for a Quote only asks for words. */
+  readonly starter?: unknown;
   /** The page, the element and the field, for the model and the review. */
   readonly role: string;
   readonly sample: string;
@@ -95,6 +97,7 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
             rich: field.rich,
             price: field.item === undefined && component.prices?.includes(field.field) === true,
             saidBy: component.saidBy?.fields.includes(field.field) ? component.saidBy : undefined,
+            starter: field.item === undefined ? component.defaults[field.field] : undefined,
             pageId,
             nodeId,
             role: [page.title, component.label, fieldLabel].join(" · ").slice(0, ROLE_MAX),
@@ -168,7 +171,8 @@ const markOf = (text: TextFieldRef) =>
  * Whether `text`, kept as `draft` wrote it, holds an example (#1228, WN-3): it's what somebody is
  * said to have said (#1533), the model flagged it, or it has a detail shaped like a fact that nobody
  * gave, neither the person (in what they told the quick start, or Site Settings) nor the draft's
- * request.
+ * request. An empty one holds none, nor do starter words sent back, as `markWritten` in `commands`
+ * judges them.
  */
 function holdsExample(
   draft: BusinessDraft,
@@ -176,8 +180,14 @@ function holdsExample(
   text: BusinessText | undefined,
   known: () => ReadonlySet<string>,
 ) {
-  if (text?.saidBy !== undefined || draft.examples[index] === true) return true;
-  const details = detailKeysOf(plainText(draft.texts[index] ?? ""), text?.price === true);
+  const words = draft.texts[index] ?? "";
+  if (words.trim() === "") return false;
+  if (draft.examples[index] === true) return true;
+  if (text?.saidBy !== undefined) {
+    const isStarter = fieldValue(words, text.rich) === text.starter;
+    if (text.saidBy.samplesAreExamples === true || !isStarter) return true;
+  }
+  const details = detailKeysOf(plainText(words), text?.price === true);
   return details.some((key) => !known().has(key));
 }
 

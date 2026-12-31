@@ -125,6 +125,15 @@ describe("a rewrite put back where it was (#3111)", () => {
     expect(all(blank, "Hello")).toMatchObject({ html: "<p>Hello</p>", loses: true });
     // Every kind is still there, but “Bye” is quoted now.
     expect(all(quoted, "Hello\n\nGreat bread\n\nBye")).toMatchObject({ loses: true });
+    // Two people's words made one's, or a third paragraph given to one of them.
+    const two =
+      "<blockquote><p>Best bread</p></blockquote><blockquote><p>Lovely staff</p></blockquote>";
+    expect(all(two, "Great bread\n\nKind staff")).toMatchObject({ loses: false });
+    expect(all(two, "Great bread and staff")).toMatchObject({ loses: true });
+    expect(all(two, "Great bread\n\nKind staff\n\nBye")).toMatchObject({ loses: true });
+    // One person's, said in fewer paragraphs.
+    const one = "<blockquote><p>Best bread</p><p>Lovely staff</p></blockquote>";
+    expect(all(one, "Great bread and staff")).toMatchObject({ loses: false });
   });
 
   it("takes single new lines as paragraphs, unless the text had line breaks", () => {

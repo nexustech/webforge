@@ -75,6 +75,17 @@ test.describe("a post with a quotation", () => {
     await placeCaret(quotation, "end");
     await page.keyboard.type(", she said");
     await expect(quotation).toHaveText("Best bread in town, she said");
+    // Another paragraph of it, which Backspace at its start makes ordinary text.
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Not her words");
+    await expect(quotation.locator("p")).toHaveText([
+      "Best bread in town, she said",
+      "Not her words",
+    ]);
+    await placeCaret(quotation.locator("p").last(), "start");
+    await page.keyboard.press("Backspace");
+    await expect(quotation).toHaveText("Best bread in town, she said");
+    await expect(text.getByText("Not her words")).toBeVisible();
 
     const exported = join(folder, "site");
     await stubFileDialogs(app, exported);

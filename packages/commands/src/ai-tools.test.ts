@@ -67,7 +67,7 @@ describe("the design guidance every AI is given (MO-3, 5.48)", () => {
 describe("the rule on examples every AI is given (WN-3)", () => {
   it("has it give no rating it wasn't told, and flag a testimonial or quote it writes (#1532, #1533)", () => {
     expect(EXAMPLES_RULE).toContain(
-      "A testimonial or quote you write is always an example: flag it.",
+      "A testimonial, or words you say somebody said, are always an example: flag them.",
     );
     expect(EXAMPLES_RULE).toContain("Give a star rating only if you were told it.");
   });

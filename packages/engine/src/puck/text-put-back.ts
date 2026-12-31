@@ -13,7 +13,10 @@ type Words = {
   readonly from: number;
   readonly to: number;
   readonly text: string;
-  /** The lists and quotations it's in and its alignment, for telling one kind of paragraph from another. */
+  /**
+   * The lists it's in, which quotations, and its alignment, for telling one kind of paragraph from
+   * another. Two quotations are two kinds, as each may be somebody else's words.
+   */
   readonly kind: string;
 };
 
@@ -55,9 +58,11 @@ export function selectedWords({ doc, selection }: EditorState): SelectedWords {
     );
     if (all.trim() === "") return;
     const around = doc.resolve(start);
-    const shapes = Array.from({ length: around.depth }, (_, depth) => around.node(depth).type)
-      .filter(isShape)
-      .map(({ name }) => name);
+    const shapes = Array.from({ length: around.depth }, (_, depth) => {
+      const { type } = around.node(depth);
+      if (!isShape(type)) return [];
+      return type.name === "blockquote" ? `${type.name}@${around.before(depth)}` : type.name;
+    }).flat();
     const kind = [...shapes, alignmentOf(node)].join(" ");
     // From one character that isn't a space to another, with no blank line between them.
     for (const { 0: text, index } of all.matchAll(/\S(?:(?!\n\s*\n)[\s\S])*(?<=\S)/g)) {

@@ -27,11 +27,16 @@ function withoutQuotations(html: string): string {
  * panel's both take it.
  *
  * It keeps quotations and makes none, as a Quote is the element for a new one: Tiptap's two hidden
- * ways, typing `> ` and Ctrl+Shift+B, are left out. Backspace at its start takes one off, as
- * it takes a bullet off, with no shortcut of Tiptap's.
+ * ways, typing `> ` and Ctrl+Shift+B, are left out. Tiptap's Backspace stays: at the start of any
+ * paragraph of a quotation it makes that one ordinary text, where the editor's own would join it to
+ * the one before; and after a quotation it joins the last line, where the editor's own would make
+ * the paragraph a part of the quotation.
  */
 export const Quotation = Blockquote.extend({
   addInputRules: () => [],
-  addKeyboardShortcuts: () => ({}),
+  addKeyboardShortcuts() {
+    const { Backspace } = this.parent?.() ?? {};
+    return Backspace === undefined ? {} : { Backspace };
+  },
   transformPastedHTML: withoutQuotations,
 });
