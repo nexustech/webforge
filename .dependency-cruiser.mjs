@@ -304,6 +304,8 @@ export default {
           // Declared subpath export: @webforge/test-run/limits (why a limit is short, #3099): it
           // imports nothing, so Playwright's tests take it without loading Vitest.
           "^packages/test-run/src/limits\\.ts$",
+          // Declared subpath export: the line for a long test, which reporters and a script share (#3084).
+          "^packages/test-run/src/long-test\\.ts$",
           // Declared subpath export: @webforge/test-utils/electron (Electron's binary unpacked
           // once by a Vitest global setup, without loading Vitest's own helpers, #2390).
           "^packages/test-utils/src/electron\\.ts$",
@@ -502,13 +504,15 @@ export default {
       comment:
         "@webforge/test-run (#2467) holds what a Vitest run provides its tests: tests, the " +
         "packages' Vitest files and test-utils, which re-exports it, may take it, and nothing " +
-        "the app ships. Playwright's tests take its limits (#3099), which load no Vitest.",
+        "the app ships. Playwright's tests take its limits (#3099), which load no Vitest, and the " +
+        "report on CI's jobs reads the line its reporters write for a long test (#3084).",
       from: {
         pathNot: [
           "\\.test\\.tsx?$",
           "^packages/test-run/",
           "^packages/test-utils/",
           "^e2e/",
+          "^tools/(dist/types/)?src/ci-headroom\\.(d\\.)?ts$",
           "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
         ],
       },
