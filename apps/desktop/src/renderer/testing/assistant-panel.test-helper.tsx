@@ -1,7 +1,9 @@
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { ComponentId } from "@webforge/model";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
+import { createStore } from "zustand/vanilla";
 import { registerAssistantPanel } from "../assistant/register-assistant-panel.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createFakeAssistant, type FakeAssistantOptions } from "./fake-assistant.js";
@@ -16,6 +18,7 @@ export function shown(
   const api = createFakeAssistant({ delayMs: 0, ...options });
   before(api);
   const send = vi.spyOn(api, "send");
+  const untrustedComponents = createStore<ReadonlySet<ComponentId>>(() => new Set());
   const openSettings = vi.fn<() => void>();
   const openCredits = vi.fn<() => void>();
   const openExamples = vi.fn<() => void>();
@@ -31,6 +34,7 @@ export function shown(
     },
     session,
     api,
+    untrustedComponents,
     sessionId: "site-1",
     openSettings,
     openCredits,
@@ -46,6 +50,7 @@ export function shown(
     },
     send,
     session,
+    untrustedComponents,
     openSettings,
     openCredits,
     openExamples,

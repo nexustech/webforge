@@ -9,12 +9,12 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { checkSite } from "@webforge/site-check";
-import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { TEMPLATE_IMAGE_HASHES } from "@webforge/templates";
 import { hexOf, imageColours, oklchCss } from "@webforge/themes";
 import { z } from "zod";
 import { pictureColoursInput } from "../../shared/ai-tools.js";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
+import type { OwnDrawings } from "../editor/own-drawings.js";
 import { reportFailure } from "../log.js";
 
 /** How long after one Open Preview another opens nothing more, so an app can't flood the browser. */
@@ -27,8 +27,8 @@ export type AppToolsDeps = {
    * its changes are on (5.18).
    */
   readonly site: (stage?: string) => SiteDoc;
-  /** The site's components as data, its own included (#2158): the session's list's. */
-  readonly catalogue: () => Catalogue;
+  /** The components of the site it checks as data, its own included (#2158): a draft's are its own. */
+  readonly drawings: Pick<OwnDrawings, "catalogueOf">;
   /** Whether its owner confirmed the addresses its Custom Code allows (#649), as Site Check reads. */
   readonly allowListConfirmed: () => boolean;
   /** Whether the site has a Netlify destination, where its Netlify Forms send (4.2). */
@@ -178,10 +178,11 @@ export function createAppTools(deps: AppToolsDeps): {
       }
     },
     runSiteCheck: (request) => {
+      const site = deps.site(request?.stage);
       const report = checkSite(
         {
-          site: deps.site(request?.stage),
-          catalogue: deps.catalogue(),
+          site,
+          catalogue: deps.drawings.catalogueOf(site),
           allowListConfirmed: deps.allowListConfirmed(),
           templateImages: TEMPLATE_IMAGE_HASHES,
           ...(deps.onNetlify?.() === true ? { host: "netlify" as const } : {}),

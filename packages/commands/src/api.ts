@@ -1,8 +1,18 @@
 import { t } from "@webforge/i18n";
-import { isKeyOf } from "@webforge/model";
+import { isKeyOf, type SiteDoc } from "@webforge/model";
 import { CATALOGUE_RESOURCE, catalogueResourceText } from "./catalogue.js";
 import { COMMANDS } from "./commands.js";
-import { failed, noteOf, type Plan, type QueryFailure } from "./plan.js";
+import { refusedCode } from "./component-commands.js";
+import type { CheckedCode } from "./define.js";
+import {
+  type Failure,
+  failed,
+  noteOf,
+  type Plan,
+  type PlanContext,
+  type QueryFailure,
+  refused,
+} from "./plan.js";
 import { QUERIES } from "./queries.js";
 import type { Actor, CommandHost, CommandResult } from "./types.js";
 
@@ -29,6 +39,29 @@ const BUSY =
  */
 const UNANSWERED =
   "The question closed before the person answered it, so nothing changed. Ask again when you're ready.";
+
+/** What a structural change is told in Content mode, before what its own plan adds. */
+const CONTENT_MODE =
+  "Webforge is in Content mode: AI apps can edit text and content, not structure or style.";
+
+/**
+ * How long a component's check may take, its wait for the one before it with it (#2169): over by the
+ * time main stops waiting for the answer and says to try again, or a late one would add it twice.
+ */
+const CHECK_WAIT_MS = 60_000;
+
+/** What a check that took too long is told: refused, not busy, which is asked again by itself. */
+const CHECK_TOO_LONG = refused(
+  "Checking the code took too long, so nothing changed. Another check may have been running: wait a little, then send it once more.",
+);
+
+/** What a command whose asker gave up during its check is told, if anything still listens. */
+const CHECK_STOPPED = refused("Stopped before the code was checked, so nothing changed.");
+
+/** What's said when the check itself couldn't run: Webforge's trouble, and no try used up. */
+const NOT_CHECKED = refused(
+  "Webforge couldn't check the code, which isn't the code's fault, so nothing changed. Send it once more as it is; if it can't be checked again, tell the person.",
+);
 
 /**
  * Whether the person is in the middle of a gesture, typing, a dialog or a question: nothing else
@@ -82,6 +115,40 @@ export function createCommandApi(host: CommandHost): CommandApi {
     ]);
   };
 
+  /**
+   * `source` checked, sealed off (#2169), or why it can't go in the site. Given up after
+   * {@link CHECK_WAIT_MS}, or as its asker does: the check then ends, and nothing it says counts.
+   */
+  const checkedCode = async (
+    source: string,
+    signal: Actor["signal"],
+  ): Promise<CheckedCode | Failure> => {
+    if (signal?.aborted === true) return CHECK_STOPPED;
+    const over = new AbortController();
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      over.abort();
+    }, CHECK_WAIT_MS);
+    signal?.addEventListener("abort", () => over.abort());
+    const gaveUp = new Promise<undefined>((resolve) =>
+      over.signal.addEventListener("abort", () => resolve(undefined)),
+    );
+    try {
+      const verdict = await Promise.race([
+        // What's being typed goes first, as its own step: the site is read again after.
+        host.sendHeldText().then(() => host.checkComponent(source, over.signal)),
+        gaveUp,
+      ]);
+      if (verdict === undefined || over.signal.aborted)
+        return late ? CHECK_TOO_LONG : CHECK_STOPPED;
+      if (verdict.status === "refused") return refusedCode(verdict.problems);
+      return verdict.status === "failed" ? NOT_CHECKED : verdict;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   return {
     resource: (uri) =>
       uri === CATALOGUE_RESOURCE.uri ? catalogueResourceText(host.catalogue()) : undefined,
@@ -107,11 +174,25 @@ export function createCommandApi(host: CommandHost): CommandApi {
       const checked = command.check(input);
       if (failed(checked)) return checked;
       const told = new Set(actor.told);
+      let planned: (site: SiteDoc, context: PlanContext) => Plan | Failure;
+      if (!("codeOf" in command)) {
+        planned = (site, context) => command.plan(site, checked, context);
+      } else {
+        // Whatever can be refused without running any code is, first.
+        const asked = command.codeOf(host.history.document.getState(), checked, host.catalogue());
+        if (failed(asked)) return asked;
+        if (busy(host)) return { status: "busy", message: BUSY };
+        if (host.mode() === "content") return refused(CONTENT_MODE);
+        const verdict = await checkedCode(asked.source, actor.signal);
+        if (!("draft" in verdict)) return verdict;
+        planned = (site, context) => command.planChecked(site, checked, context, verdict);
+      }
       /** The command planned against the site as it is now. */
       const planNow = () =>
-        command.plan(host.history.document.getState(), checked, {
+        planned(host.history.document.getState(), {
           published: host.published(),
           catalogue: host.catalogue(),
+          madeUp: host.madeUp.of,
           told,
         });
       const first = planNow();
@@ -121,7 +202,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
         return {
           status: "refused",
           message: [
-            "Webforge is in Content mode: AI apps can edit text and content, not structure or style.",
+            CONTENT_MODE,
             ...(first.contentModeNote === undefined ? [] : [first.contentModeNote]),
           ].join(" "),
         };
@@ -142,6 +223,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
       };
       const before = newest();
       host.run(label, plan.recipe, plan.kind, plan.removesPages);
+      if (plan.madeUp !== undefined) host.madeUp.set(plan.madeUp.component, plan.madeUp.words);
       // The step it ran as: an AI app's run has no coalesce key, so it's always an entry of its own.
       // One that changed nothing added none, and the newest is someone else's: no step is named.
       const after = newest();

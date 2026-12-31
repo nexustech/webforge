@@ -2,10 +2,11 @@
 // Security review S19 (docs/reviews/2026-10-30-security-review.md), restored by #658.
 import { createHistoryManager } from "@webforge/history";
 import type { SiteDoc } from "@webforge/model";
-import { testSite } from "@webforge/model/testing";
+import { testComponent, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it, vi } from "vitest";
 import { createCommandApi } from "./api.js";
+import { madeUpRecord } from "./made-up.js";
 import type { CommandHost } from "./types.js";
 
 describe("security review ai-1: AI apps repointing money and data destinations", () => {
@@ -60,6 +61,9 @@ describe("security review ai-1: AI apps repointing money and data destinations",
         published: () => false,
         catalogue: () => CATALOGUE,
         confirm,
+        sendHeldText: async () => undefined,
+        checkComponent: vi.fn<CommandHost["checkComponent"]>(async () => ({ status: "failed" })),
+        madeUp: madeUpRecord(),
       };
       const api = createCommandApi(host);
       const location = { kind: "page" as const, pageId: history.document.getState().homePageId };
@@ -96,7 +100,7 @@ describe("security review ai-2: AI apps and Custom Code", () => {
 
   function setup() {
     const history = createHistoryManager<SiteDoc>({ initial: site() });
-    const host: CommandHost = {
+    const host: { -readonly [K in keyof CommandHost]: CommandHost[K] } = {
       history,
       run: vi.fn<CommandHost["run"]>((label, recipe) => history.run(label, recipe)),
       editing: () => false,
@@ -104,9 +108,12 @@ describe("security review ai-2: AI apps and Custom Code", () => {
       published: () => false,
       catalogue: () => CATALOGUE,
       confirm: vi.fn<CommandHost["confirm"]>(async () => true),
-    } as unknown as CommandHost;
+      sendHeldText: async () => undefined,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
+    };
     const home = { kind: "page" as const, pageId: history.document.getState().homePageId };
-    return { history, api: createCommandApi(host), home };
+    return { history, host, api: createCommandApi(host), home };
   }
 
   it("refuses to remove a Custom Code element", async () => {
@@ -135,5 +142,59 @@ describe("security review ai-2: AI apps and Custom Code", () => {
     const result = await api.run("removeNode", { location: home, nodeId: "sec" }, { app: "X" });
     expect(result.status).toBe("refused");
     expect(history.document.getState()).toBe(before);
+  });
+
+  it("neither reads nor changes the owner's own code through a component's tools (S19, #2169)", async () => {
+    const own = testComponent("card000000000000", { label: "Price card", place: "section" });
+    const planted = {
+      code: { js: "ownerJs()", head: "<!--ownerHead-->", bodyEnd: "<!--ownerEnd-->" },
+      css: ".owner{}",
+      addresses: ["https://owner.example/"],
+    };
+    const { history, host, api } = setup();
+    history.run("The owner's own code", (site) => {
+      Object.assign(site.code, planted.code);
+      site.code.css = planted.css;
+      site.settings.allowedExternalUrls = planted.addresses;
+      site.components[own.id] = own;
+    });
+    const owners = () => {
+      const { code, settings, pages } = history.document.getState();
+      return structuredClone({ code, urls: settings.allowedExternalUrls, pages });
+    };
+    const before = owners();
+    // Each is there first, or finding it unchanged would say nothing.
+    const secrets = [
+      "ownerJs()",
+      "ownerHead",
+      "ownerEnd",
+      ".owner{}",
+      "owner.example",
+      "consent()",
+    ];
+    for (const secret of secrets) expect(JSON.stringify(before)).toContain(secret);
+
+    const source = "export default function New() { return null; }";
+    host.checkComponent = async () => ({
+      status: "passed",
+      draft: { source, contract: own.contract, descriptor: own.descriptor },
+      warnings: [],
+    });
+    const app = { app: "Claude" };
+    const answers = [
+      api.query("componentCode", { type: own.type }),
+      await api.run("changeComponent", { type: own.type, source }, app),
+    ];
+    expect(answers).toMatchObject([{ status: "done" }, { status: "done" }]);
+    for (const type of ["CustomCode", "cc", "js", "head", "css"]) {
+      const refused = [
+        api.query("componentCode", { type }),
+        await api.run("changeComponent", { type, source }, app),
+      ];
+      expect(refused).toMatchObject([{ status: "invalid" }, { status: "invalid" }]);
+      answers.push(...refused);
+    }
+    for (const secret of secrets) expect(JSON.stringify(answers)).not.toContain(secret);
+    expect(owners()).toEqual(before);
   });
 });

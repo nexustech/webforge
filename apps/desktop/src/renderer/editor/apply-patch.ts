@@ -77,6 +77,26 @@ export type MarkedEdit = { readonly on: string; readonly before: unknown };
 const markedOn = (props: NodeDoc["props"], field: string) =>
   exampleFields(props).some((key) => key === field || key.startsWith(`${field}.`));
 
+/** The node `nodeId` of `site` and where it's kept: the page `first`, or what every page shares. */
+export function placeOf(
+  site: SiteDoc,
+  first: string,
+  nodeId: string,
+): { readonly on: string; readonly node: NodeDoc } | undefined {
+  const places = [
+    first,
+    "header",
+    "footer",
+    ...Object.keys(site.sharedSections),
+    ...Object.keys(site.collections),
+  ];
+  for (const on of places) {
+    const node = elementAt(site, on, nodeId);
+    if (node !== undefined) return { on, node };
+  }
+  return undefined;
+}
+
 /**
  * Where the node `nodeId` is kept, if its `field`, or an item of its list, is marked as an example
  * (#1228, WN-3), and the field's value before the edit: what a canvas edit of it clears the marks
@@ -89,20 +109,10 @@ export function markedPlaceOf(
   nodeId: string,
   field: string,
 ): MarkedEdit | undefined {
-  const places = [
-    first,
-    "header",
-    "footer",
-    ...Object.keys(site.sharedSections),
-    ...Object.keys(site.collections),
-  ];
-  for (const on of places) {
-    const node = elementAt(site, on, nodeId);
-    if (node !== undefined) {
-      return markedOn(node.props, field) ? { on, before: node.props[field] } : undefined;
-    }
-  }
-  return undefined;
+  const place = placeOf(site, first, nodeId);
+  return place !== undefined && markedOn(place.node.props, field)
+    ? { on: place.on, before: place.node.props[field] }
+    : undefined;
 }
 
 /**

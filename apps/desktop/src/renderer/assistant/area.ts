@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { openThroughMain } from "../call-main.js";
 import type { Area, EditorContext, WindowContext } from "../editor/areas.js";
 import { disposers } from "../editor/disposers.js";
+import { TrustedCode } from "../editor/window-services.js";
 import { siteSession } from "../storage/index.js";
 import { businessDraftOverlay, rewriteOverlay } from "./assistant-overlays.js";
 import { registerAssistantExamples } from "./register-assistant-examples.js";
@@ -15,13 +16,15 @@ import { registerAssistantSettings } from "./register-assistant-settings.js";
  */
 export const assistantPanelArea: Area<WindowContext> = {
   id: "assistantPanel",
-  register: ({ api, commands, panels, session, settings, windowDialogs }) => {
+  uses: [TrustedCode],
+  register: ({ api, commands, panels, session, settings, windowDialogs, use }) => {
     // Settings › Assistant and its dialog, which the panel's Set Up opens too.
     const assistantSettings = registerAssistantSettings(settings, windowDialogs, api.assistant);
     const panel = registerAssistantPanel({
       panels,
       session,
       api: api.assistant,
+      untrustedComponents: use(TrustedCode).untrustedComponents,
       sessionId: siteSession(),
       openSettings: assistantSettings.open,
       // OpenRouter's page for credit (5.20), by its name: main knows the address.

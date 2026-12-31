@@ -2,12 +2,13 @@ import * as fs from "node:fs/promises";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
+import { covers } from "../../shared/assistant-reach.js";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import { createTurns } from "../in-turn.js";
 import type { JsonStoreFiles } from "../json-store.js";
 import { loggedLines } from "../log-capture.test-helper.js";
 import { OPENROUTER_KEY, providersWith, SERVER_KEY } from "./assistant-providers.js";
-import { covers, createAssistantSettings, givenFor, keysLeftOf } from "./assistant-settings.js";
+import { createAssistantSettings, givenFor, keysLeftOf } from "./assistant-settings.js";
 
 /** The providers as they are while Copilot isn't offered. */
 const providerOf = providersWith(undefined);

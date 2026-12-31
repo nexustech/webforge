@@ -99,7 +99,8 @@ function pairIds(draft: unknown, site: unknown, ids: Map<string, string>): void 
   const theirs = new Map(Object.entries(site));
   // Not the same kind of element: they aren't each other's, and neither are their children.
   const type = Object.entries(draft).find(([key]) => key === "type")?.[1];
-  if (type !== undefined && type !== theirs.get("type")) return;
+  // One of the site's own made in the draft has a new type on the site, paired already (#2169).
+  if (type !== undefined && withIds(type, ids) !== theirs.get("type")) return;
   for (const [key, value] of Object.entries(draft)) {
     const other = theirs.get(key);
     if (key === "id" && typeof value === "string" && typeof other === "string") {

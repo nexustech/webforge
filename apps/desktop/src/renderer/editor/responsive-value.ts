@@ -7,6 +7,7 @@ import {
   type ResponsiveValue,
   resolveResponsive,
   sameJson,
+  withoutEmptyOverrides,
 } from "@webforge/model";
 
 /**
@@ -49,21 +50,6 @@ export function sourceOf(value: unknown, breakpoint: Breakpoint): Breakpoint {
   );
 }
 
-/** Drops empty overrides; a value with none left is plain again. */
-export function normalised(value: ResponsiveValue<unknown>): Responsive<unknown> {
-  const { desktop, tablet, mobile } = value.$responsive;
-  if (tablet === undefined && mobile === undefined) {
-    return desktop;
-  }
-  return {
-    $responsive: {
-      desktop,
-      ...(tablet === undefined ? {} : { tablet }),
-      ...(mobile === undefined ? {} : { mobile }),
-    },
-  };
-}
-
 /**
  * `current` with `next` set for `breakpoint`: on Desktop the base value (overrides stay), on Tablet
  * or Mobile an override, turning a plain value into one that differs per device.
@@ -76,7 +62,7 @@ export function withValueAt(
   const responsive = isResponsiveValue(asResponsive(current))
     ? (current as ResponsiveValue<unknown>).$responsive
     : { desktop: current };
-  return normalised({ $responsive: { ...responsive, [breakpoint]: next } });
+  return withoutEmptyOverrides({ $responsive: { ...responsive, [breakpoint]: next } });
 }
 
 /** `current` without `breakpoint`'s override: that device uses the Desktop value again. */
@@ -85,7 +71,7 @@ export function withoutOverride(current: unknown, breakpoint: Breakpoint): Respo
     return asResponsive(current);
   }
   const { [breakpoint]: _dropped, ...rest } = (current as ResponsiveValue<unknown>).$responsive;
-  return normalised({ $responsive: { ...rest, desktop: rest.desktop } });
+  return withoutEmptyOverrides({ $responsive: { ...rest, desktop: rest.desktop } });
 }
 
 /**

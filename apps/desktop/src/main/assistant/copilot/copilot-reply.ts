@@ -3,7 +3,6 @@ import type { ChatToolCall } from "../chat-client.js";
 import {
   asOneMessage,
   openingOf,
-  REPLY_CAPS,
   type ReplyOutcome,
   type ReplyRequest,
   type ReplyRun,
@@ -106,7 +105,7 @@ export async function copilotReply(
     tools: run.tools,
     call: queue.call,
     signal,
-    maxTokens: REPLY_CAPS.maxTokens,
+    maxTokens: run.maxTokens,
     onText: request.onText,
     onEvent,
   });
@@ -132,7 +131,7 @@ function outcomeOf(run: ReplyRun, ended: ExchangeEnd): ReplyOutcome {
     case "stopped":
       return run.done("stopped");
     case "too-long":
-      return run.done("max-tokens");
+      return run.tooLong(ended.writing);
     case "model-call-cap":
       return run.done("model-call-cap");
     case "failed":
