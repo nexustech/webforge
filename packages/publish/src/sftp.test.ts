@@ -111,7 +111,7 @@ describe("sftpPublisher (0.3)", () => {
       {
         files: new Map<string, Uint8Array>([
           ["large.pdf", large],
-          ["small.pdf", bytes("small")],
+          ["last.txt", bytes("last")],
           ["empty.txt", new Uint8Array()],
         ]),
       },
@@ -127,8 +127,8 @@ describe("sftpPublisher (0.3)", () => {
       const from = startedAt[path] ?? Number.NaN;
       return Math.min(...Object.values(startedAt).filter((at) => at > from)) - from;
     };
-    // Everything a small file takes, and three pieces more.
-    expect(during("large.pdf") - during("small.pdf")).toBe(3);
+    // All that an empty file takes, and its four pieces.
+    expect(during("large.pdf") - during("empty.txt")).toBe(4);
     expect(readFileSync(join(server.site, "large.pdf")).equals(large)).toBe(true);
     expect(readFileSync(join(server.site, "empty.txt"))).toHaveLength(0);
   });
