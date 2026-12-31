@@ -3,7 +3,7 @@ import { expect, userEvent, within } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { SIDE_MIN_PX } from "../shell/narrow-window.js";
 import { panelStory, scrollToTop } from "../testing/stories.js";
-import { paleBrand, themePanelDepsForTest } from "../testing/theme-fixtures.js";
+import { ownThemesForTest, paleBrand, themePanelDepsForTest } from "../testing/theme-fixtures.js";
 import { registerThemePanel } from "./register-theme-panel.js";
 
 // The Theme tab as registerThemePanel adds it, with its Theme Studio button.
@@ -15,6 +15,13 @@ type Story = StoryObj<typeof meta>;
 export const Theme: Story = panelStory((panels, session) =>
   registerThemePanel(panels, session, themePanelDepsForTest()),
 );
+
+/** My themes couldn't be read (#3162): said under the list, which holds the others. */
+export const OwnThemesUnread: Story = panelStory((panels, session) => {
+  const ownThemes = ownThemesForTest([], { unread: true });
+  void ownThemes.refresh();
+  return registerThemePanel(panels, session, { ...themePanelDepsForTest(), ownThemes });
+});
 
 /** A brand colour hard to read, in words, with a darker shade one click away (#1174). */
 export const HardToRead: Story = panelStory(

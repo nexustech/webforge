@@ -6,6 +6,7 @@ import { useState } from "react";
 import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import type { ProjectApi, RecentSite } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { openFailureMessage } from "../../shared/open-failure.js";
 import { LONG_NAMES } from "../testing/fixtures.js";
 import { storyPreloadApi } from "../testing/story-preload.js";
 import { endSiteOpening, siteChosen } from "./open-site.js";
@@ -363,3 +364,8 @@ async function waitFor<T>(find: () => T | null | undefined): Promise<T> {
   }
   throw new Error("The story never drew what it waits for");
 }
+
+/** The window's site couldn't be read as it started (#3162): why, and another file to choose. */
+export const SiteUnreadable: Story = {
+  args: { project: project(many), failed: openFailureMessage({ reason: "corrupt" }) },
+};

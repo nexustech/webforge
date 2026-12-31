@@ -5,6 +5,7 @@ import type {
   VersionReason,
 } from "@webforge/model";
 import type { JsonValue, Manifest } from "./blob-reach.js";
+import type { FileIdentity } from "./file-identity.js";
 import type { ValidatedProject } from "./schema-check.js";
 
 // What a project store takes and gives (#986, out of `project-store.ts`).
@@ -199,4 +200,9 @@ export type CreateProjectOptions = {
    * as they are.
    */
   readonly timed?: CreateStepTimer;
+  /**
+   * Told the new file's identity once it's at its path, before it's opened there: a create that then
+   * fails has left that file, and one that fails before hasn't (#3162).
+   */
+  readonly placed?: (file: FileIdentity) => void;
 };

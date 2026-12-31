@@ -136,12 +136,14 @@ async function render(
   restart = vi.fn(),
   templates: () => Promise<TemplateSummary[]> = async () => [],
   ai?: { onBrief: (open: BriefOpener) => () => void },
+  failed?: string,
 ) {
   await act(async () =>
     root.render(
       <StartScreen
         info={info}
         preferences={DEFAULT_PREFERENCES}
+        failed={failed}
         api={fakePreloadApi({
           project,
           templates: { list: templates },
@@ -172,6 +174,13 @@ const openingStatus = () =>
   );
 
 describe("StartScreen", () => {
+  it("says why the site the window started with can't be shown, and offers another (#3162)", async () => {
+    await render(api([]), vi.fn(), async () => [], undefined, "That site is damaged.");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("That site is damaged.");
+    expect(alert.querySelector("button")?.textContent).toBe("Choose Another File…");
+  });
+
   it("says an update is ready to install, as the editor does (0.5a)", async () => {
     updateStatus = { state: "downloaded", version: "1.2.0" };
     try {
@@ -296,9 +305,9 @@ describe("StartScreen", () => {
     await expect(save?.()).resolves.toBe("saved");
   });
 
-  it("offers the quick start first, then New Site and Open, and says when there are no recent sites", async () => {
+  it("offers the quick start first, and says when there are no recent sites", async () => {
     const project = api([]);
-    const restart = await render(project);
+    await render(project);
 
     expect(container.textContent).toContain("Get started");
     expect(container.textContent).toContain("Sites you open or create appear here.");
@@ -318,9 +327,12 @@ describe("StartScreen", () => {
     expect(prefs.set).toHaveBeenCalledWith({
       onboarding: { ...DEFAULT_PREFERENCES.onboarding, tour: "offer" },
     });
+  });
+
+  it("offers New Site and Open, neither with the tour", async () => {
+    const project = api([]);
+    const restart = await render(project);
     prefs.set.mockClear();
-    // The window would start over with the site; here it waits, so end that, as starting over does.
-    endSiteOpening();
 
     await act(async () => button("Choose a Template Yourself…")?.click());
     // New Site's dialog, in a portal on the body (2.14a).
@@ -1020,13 +1032,21 @@ describe("an AI app's brief (4.12a, AIB-5)", () => {
     expect(project.create).not.toHaveBeenCalled();
   });
 
-  it("answers declined when the site couldn't be made, and busy while one is shown", async () => {
+  it("stays when the site couldn't be made, until the person cancels, and answers busy meanwhile", async () => {
     const failed = await withBrief({ status: "failed", reason: "newer-format" });
     await failed.hand();
     await failed.hand();
     expect(failed.answers).toEqual(["busy"]);
     await act(async () => dialogButton("Create Site")?.click());
 
-    await vi.waitFor(() => expect(failed.answers).toEqual(["busy", "declined"]));
+    // It can still be made (#3162).
+    await vi.waitFor(() =>
+      expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+        t("site.openFailed.newer"),
+      ),
+    );
+    expect(failed.answers).toEqual(["busy"]);
+    await act(async () => dialogButton("Cancel")?.click());
+    expect(failed.answers).toEqual(["busy", "declined"]);
   });
 });

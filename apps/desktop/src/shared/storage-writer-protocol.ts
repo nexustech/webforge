@@ -203,6 +203,8 @@ const buildSiteOutcomeSchema = z.discriminatedUnion("status", [
         }),
       )
       .max(BUILD_SITE_STEPS.length),
+    /** Which file it is, as storage's `fileIdentity` tells it; none when that can't be told (#3162). */
+    file: z.string().max(200).exactOptional(),
   }),
   z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
 ]);

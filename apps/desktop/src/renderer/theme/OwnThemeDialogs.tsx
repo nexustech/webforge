@@ -8,6 +8,7 @@ import type { OwnTheme } from "../../shared/ipc/themes.js";
 import type { NewTheme, OwnThemes } from "../editor/own-themes.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { presetName } from "../shell/theme-names.js";
+import { useSavedByMain } from "../shell/use-saved-by-main.js";
 import { themeName } from "./theme-edits.js";
 
 /** The New theme form's values: what it starts from (`site`, a preset, `own:<id>`) and its name. */
@@ -98,19 +99,23 @@ export function OwnThemeDialogs({
   readonly site: ThemeTokens;
 }) {
   const { question, themes } = useStore(ownThemes.store);
+  const naming = question?.kind === "name" ? question : undefined;
+  const { save, refused } = useSavedByMain(naming !== undefined, () => ownThemes.answer(undefined));
   return (
     <>
       <NameDialog
-        open={question?.kind === "name"}
-        title={question?.kind === "name" ? question.title : ""}
-        {...(question?.kind === "name" && question.description !== undefined
-          ? { description: question.description }
-          : {})}
+        open={naming !== undefined}
+        title={naming?.title ?? ""}
+        {...(naming?.description === undefined ? {} : { description: naming.description })}
         label={t("theme.own.name")}
-        initialValue={question?.kind === "name" ? question.initial : ""}
-        confirm={question?.kind === "name" ? question.confirm : ""}
+        initialValue={naming?.initial ?? ""}
+        confirm={naming?.confirm ?? ""}
         maxLength={THEME_NAME_MAX}
-        onSubmit={(name) => ownThemes.answer(name)}
+        onSubmit={(name) => {
+          const keep = naming?.save;
+          return keep === undefined ? ownThemes.answer(name) : save(() => keep(name));
+        }}
+        refused={refused}
         onCancel={() => ownThemes.answer(undefined)}
       />
       <ConfirmDialog

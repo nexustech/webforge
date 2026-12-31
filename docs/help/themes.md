@@ -106,13 +106,13 @@ Animations belongs to your site rather than its look. Choosing it doesn't save y
 
 ## Built-in themes and your own
 
-Built-in themes never change. The first time you change one, {appName} saves **your own version** of it, named after it, such as "Bistro (yours)". To give it a name of your own, rename it in Theme Studio's **Themes**. Your own themes are kept on this computer, under **My themes**, for all your sites. Each site also keeps a copy of its theme, so it looks the same even if you delete your theme or open the site on another computer.
+Built-in themes never change. The first time you change one, {appName} saves **your own version** of it, named after it, such as "Bistro (yours)". To give it a name of your own, rename it in Theme Studio's **Themes**. Your own themes are kept on this computer, under **My themes**, for all your sites. If they can't be read, the **Theme** list and Theme Studio say so, with **Try Again**: they're still on your computer. Each site also keeps a copy of its theme, so it looks the same even if you delete your theme or open the site on another computer.
 
 ## Theme Studio
 
 **Open Theme Studio**, at the top of the Theme tab (or **Site › Theme Studio…**), shows the whole theme in a window that fills {appName}'s window. Its parts are tabs at the top:
 
-- **Themes:** every theme drawn in its own colours and fonts, to compare. Create a **New Theme…** from any theme, and rename or delete your own.
+- **Themes:** every theme drawn in its own colours and fonts, to compare. Create a **New Theme…** from any theme, and rename or delete your own. If a new name can't be saved, the window stays open with it, and says so.
 - **Colours:** every colour and its shades, for the page and for reversed sections side by side, and [your colours](#your-colours). **Colours from an Image…** suggests brand colours from your logo or an image in Media.
 - **Text:** your fonts, the size of all your text, and the size, weight and line height of each kind of text.
 - **Styles:** corners, shadows and the other settings, drawn as examples.

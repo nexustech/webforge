@@ -127,7 +127,7 @@ describe("Version History's actions (4.6)", () => {
   it("saves the person's version by its name, once the canvas's edit has ended", async () => {
     const { actions, versions, flush, list, showHistory } = setUp();
 
-    expect(await actions.save("Before the menu")).toBe(true);
+    expect(await actions.save("Before the menu")).toBeUndefined();
 
     expect(flush).toHaveBeenCalledOnce();
     expect(versions.save).toHaveBeenCalledWith(SESSION_ID, {
@@ -149,8 +149,8 @@ describe("Version History's actions (4.6)", () => {
     const readOnly = setUp(
       fakeVersions({ save: async () => ({ status: "failed", reason: "read-only" }) }),
     );
-    expect(await readOnly.actions.save("Mine")).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.readOnly"));
+    // For its dialog, which stays open to say it (#3162).
+    expect(await readOnly.actions.save("Mine")).toBe(t("versionHistory.readOnly"));
 
     const thrown = setUp(
       fakeVersions({
@@ -159,8 +159,8 @@ describe("Version History's actions (4.6)", () => {
         },
       }),
     );
-    expect(await thrown.actions.save("Mine")).toBe(false);
-    expect(toast.error).toHaveBeenCalledWith(t("versionHistory.saveFailed"));
+    expect(await thrown.actions.save("Mine")).toBe(t("versionHistory.saveFailed"));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it.each(["not-saved", "no-answer"] as const)(
@@ -177,8 +177,7 @@ describe("Version History's actions (4.6)", () => {
         site,
       );
 
-      expect(await actions.save("Mine")).toBe(false);
-      expect(toast.error).toHaveBeenLastCalledWith(t(`versionHistory.${words}.save`));
+      expect(await actions.save("Mine")).toBe(t(`versionHistory.${words}.save`));
       expect(await actions.restore(summary())).toBe(false);
       expect(toast.error).toHaveBeenLastCalledWith(t(`versionHistory.${words}.restore`));
       expect(session.history.entries()).toEqual([]);
@@ -502,7 +501,7 @@ describe("Version History's actions (4.6)", () => {
     const before = summary({ name: "Before deleting 3 pages", reason: "before-site-wide" });
     const site = doc();
 
-    expect(await actions.rename(before, "  The old menu ")).toBe(true);
+    expect(await actions.rename(before, "  The old menu ")).toBeUndefined();
     expect(versions.update).toHaveBeenLastCalledWith(SESSION_ID, before.id, {
       name: "The old menu",
     });
@@ -516,9 +515,9 @@ describe("Version History's actions (4.6)", () => {
 
     // The name it has, or none for one with no name of the person's: nothing to send.
     vi.mocked(versions.update).mockClear();
-    expect(await actions.rename(renamed, "The old menu")).toBe(true);
-    expect(await actions.rename(before, "")).toBe(true);
-    expect(await actions.rename(before, "Before deleting 3 pages")).toBe(true);
+    expect(await actions.rename(renamed, "The old menu")).toBeUndefined();
+    expect(await actions.rename(before, "")).toBeUndefined();
+    expect(await actions.rename(before, "Before deleting 3 pages")).toBeUndefined();
     expect(versions.update).not.toHaveBeenCalled();
 
     // No notice, and no undo step: the row shows it, and the site didn't change.
@@ -541,17 +540,20 @@ describe("Version History's actions (4.6)", () => {
 
     toast.error.mockClear();
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "failed", reason: "unknown" });
-    expect(await actions.rename(daily, "Spring")).toBe(false);
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.updateFailed"));
+    // A rename's is its dialog's to say (#3162).
+    expect(await actions.rename(daily, "Spring")).toBe(t("versionHistory.updateFailed"));
+    expect(toast.error).not.toHaveBeenCalled();
 
     toast.error.mockClear();
     vi.mocked(versions.update).mockRejectedValueOnce(new Error("gone"));
     expect(await actions.keep(daily, true)).toBe(false);
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.updateFailed"));
 
-    // One gone meanwhile is as good as done: the list, read again, shows it gone.
+    // One gone meanwhile can't be kept, so that's said (#3162), and the list, read again, shows it.
+    toast.error.mockClear();
     vi.mocked(versions.update).mockResolvedValueOnce({ status: "not-found" });
-    expect(await actions.keep(daily, true)).toBe(true);
+    expect(await actions.keep(daily, true)).toBe(false);
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("versionHistory.unreadable.gone"));
   });
 
   it("deletes a version, and says so", async () => {
@@ -757,12 +759,6 @@ describe("Version History's actions (4.6)", () => {
     const gone = () => Promise.reject(new Error("gone"));
 
     it.each([
-      [
-        "save",
-        "versions.save",
-        t("versionHistory.saveFailed"),
-        (actions: ReturnType<typeof setUp>["actions"]) => actions.save("Before"),
-      ],
       [
         "update",
         "versions.update",

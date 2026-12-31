@@ -28,7 +28,7 @@ import {
   widenColumn,
 } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
-import { LONG_PAGE } from "../long-names.js";
+import { LONG_FILE, LONG_FOLDER, LONG_PAGE } from "../long-names.js";
 import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import {
@@ -645,6 +645,30 @@ function wordsForYourPages(): FitCase {
  */
 const ADD_BLOG_MS = timeForRun(30_000);
 
+/** A new site saved and not opened, in its longest words: its file's name and its folder's (#3162). */
+const NOT_MADE = {
+  status: "failed",
+  reason: "not-made",
+  made: { fileName: LONG_FILE, folder: LONG_FOLDER },
+};
+
+/**
+ * Has main answer `channel` with `answer`, a failure, as `button` is pressed: the form stays, with
+ * why beside its buttons (#3162). Main answers for itself again after.
+ */
+async function refused(
+  { app }: Context,
+  target: Locator,
+  button: string,
+  channel: string,
+  answer: unknown,
+): Promise<void> {
+  const mainAnswersAgain = await answerInMain(app, channel, { answer });
+  await target.getByRole("button", { name: button, exact: true }).click();
+  await expect(target.getByRole("alert")).toBeVisible();
+  await mainAnswersAgain();
+}
+
 export const CASES: readonly FitCase[] = [
   // Dialogs.
   {
@@ -671,6 +695,11 @@ export const CASES: readonly FitCase[] = [
           run: (target) => target.getByRole("button", { name: "Next" }).click(),
         }),
       ),
+      {
+        name: "no site made",
+        run: (target, context) =>
+          refused(context, target, "Create Site", "project:create", NOT_MADE),
+      },
     ],
   },
   {
@@ -717,6 +746,13 @@ export const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "File", "New Site…");
       return shown(page.getByRole("dialog", { name: "New Site" }));
     },
+    changes: [
+      {
+        // In its longest words: the site saved, and not opened (#3162).
+        name: "no site made",
+        run: (target, context) => refused(context, target, "Create", "project:create", NOT_MADE),
+      },
+    ],
   },
   {
     name: "Theme Studio",
@@ -1133,6 +1169,19 @@ export const CASES: readonly FitCase[] = [
       await page.keyboard.press("ControlOrMeta+Alt+s");
       return shown(page.getByRole("dialog", { name: "Save Version" }));
     },
+    changes: [
+      {
+        name: "not saved",
+        run: async (target, context) => {
+          // Off until it has a name.
+          await target.getByRole("textbox").fill("Before the winter menu");
+          await refused(context, target, "Save Version", "versions:save", {
+            status: "failed",
+            reason: "not-saved",
+          });
+        },
+      },
+    ],
   },
   {
     name: "Rename Version",
@@ -1142,6 +1191,15 @@ export const CASES: readonly FitCase[] = [
       await page.getByRole("menuitem", { name: "Rename…" }).click();
       return shown(page.getByRole("dialog", { name: "Rename Version" }));
     },
+    changes: [
+      {
+        name: "not renamed",
+        run: async (target, context) => {
+          await target.getByRole("textbox").fill("Before the winter menu");
+          await refused(context, target, "Rename", "versions:update", { status: "not-found" });
+        },
+      },
+    ],
   },
   {
     name: "Assistant settings",

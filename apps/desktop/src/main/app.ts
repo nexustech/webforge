@@ -154,6 +154,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
+    pageReplaced: (result) => handOff.answered(result),
   });
   const openSite = (path: string) =>
     openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
@@ -314,6 +315,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     if (feature.site !== undefined) projectSession.listen(feature.site);
     if (feature.page !== undefined) mainWindows.listen(feature.page);
   }
+  mainWindows.listen(siteSwitch.page);
 
   async function start(): Promise<void> {
     await app.whenReady();

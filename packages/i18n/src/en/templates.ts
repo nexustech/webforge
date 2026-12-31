@@ -115,6 +115,14 @@ export const templates = {
   "newSite.create": "Create",
   // Why Create is off, while the site has no name (#1451).
   "newSite.create.noName": "No name yet: type the site's name first.",
+  // While main makes the site (#3162): beside the buttons.
+  "newSite.making": "Making your site…",
+  // Why each button is off meanwhile; the last two are beside them too.
+  "newSite.making.wait": "Your site is being made: wait for it to finish.",
+  "newSite.making.save":
+    "The Save window is open: choose where to save your site there. It may be behind this window.",
+  "newSite.making.unsaved":
+    "Your open site has unsaved changes: answer the question about them. It may be behind this window.",
   "newSite.cancel": "Cancel",
   "newSite.noTemplates": "No templates of this type yet. Choose another type.",
   // In New Site and Start a Site, where only a blank site can be chosen (#3138).

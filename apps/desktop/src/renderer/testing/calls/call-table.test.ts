@@ -15,7 +15,7 @@ import { CALLS, INTERNAL_CALLS, WINDOW_CALLS } from "./call-table.test-helper.js
  * 3 write entries: a new call is covered as it's added. When two pull requests each change it, count
  * the rows again after merging (this test says how many there are); never add the two changes up.
  */
-const NOT_COVERED_YET = 69;
+const NOT_COVERED_YET = 34;
 
 type Call = {
   readonly domain: string;
@@ -99,7 +99,8 @@ const FAILURES = new Set(["failed", "not ok", "false"]);
 const reasonsOf = (row: Exclude<CallRow, string>): readonly string[] => {
   if ("notUsed" in row) return [row.notUsed];
   if ("nobodyWaits" in row) return [row.why];
-  return row.covered.flatMap(({ long, excused = [] }) => [
+  return row.covered.flatMap(({ long, excused = [], alsoWell = {} }) => [
+    ...Object.values(alsoWell),
     ...(long !== undefined && "noStop" in long ? [long.noStop] : []),
     ...excused.map(({ why }) => why),
   ]);

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { isMessageKey, t } from "@webforge/i18n";
 import { THEME_PRESETS } from "@webforge/themes";
 import { act } from "react";
@@ -184,6 +185,17 @@ describe("NewSiteDialog (2.14a, LF-11)", () => {
     expect(document.body.textContent).toContain(t("newSite.noTemplates"));
   });
 
+  it("announces that the templates couldn't be listed (#3162)", async () => {
+    await act(async () =>
+      root.render(
+        <NewSiteDialog open templates={[]} templatesFailed onCreate={vi.fn()} onCancel={vi.fn()} />,
+      ),
+    );
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      t("newSite.templatesFailed"),
+    );
+  });
+
   it("cancels", async () => {
     const { onCancel, onCreate } = await render();
     await act(async () => button(t("newSite.cancel"))?.click());
@@ -233,5 +245,24 @@ describe("NewSiteDialog's sort order (#2586)", () => {
       ["name", "Name"],
       ["category", "Business type"],
     ]);
+  });
+});
+
+describe("New Site opened while the last is still closing (#2832)", () => {
+  menusFadeOut("dialog-content");
+
+  it("starts afresh, and fades out as it was", async () => {
+    const draw = (open: boolean) =>
+      act(async () =>
+        root.render(
+          <NewSiteDialog open={open} templates={[bakery]} onCreate={vi.fn()} onCancel={vi.fn()} />,
+        ),
+      );
+    await draw(true);
+    await typeName("Rosa's Bakery");
+    await draw(false);
+    expect(nameField()?.value).toBe("Rosa's Bakery");
+    await draw(true);
+    expect(nameField()?.value).toBe(t("site.untitledName"));
   });
 });

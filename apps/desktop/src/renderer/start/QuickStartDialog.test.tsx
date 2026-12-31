@@ -188,12 +188,15 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
     expect(shownStep()).toContain(t("quickStart.step.business"));
     await click(t("quickStart.create"));
 
-    expect(onCreate).toHaveBeenCalledWith({
-      name: t("site.untitledName"),
-      theme: "light",
-      business: {},
-      pages: { leaveOut: [], recipes: [] },
-    });
+    expect(onCreate).toHaveBeenCalledWith(
+      {
+        name: t("site.untitledName"),
+        theme: "light",
+        business: {},
+        pages: { leaveOut: [], recipes: [] },
+      },
+      "business",
+    );
   });
 
   it("takes each step's answers: the type's template and theme, the pages, colours and details", async () => {
@@ -262,6 +265,7 @@ describe("QuickStartDialog (QS-1, 3.11b)", () => {
 
     expect(onCreate).toHaveBeenCalledWith(
       expect.objectContaining({ about: "Sourdough and rye, baked in Leeds." }),
+      expect.anything(),
     );
   });
 
@@ -551,7 +555,7 @@ describe("the quick start in the usage summary (5.40)", () => {
     setUsageLog(undefined);
   });
 
-  it("counts where it ended: a site made at a step, or put away at one", async () => {
+  it("counts where it was put away, and says which step a site is asked for from (#3162)", async () => {
     const counted = vi.fn(async (_usage: EditorUsage) => null);
     setUsageLog(counted);
     const { onCancel } = await render();
@@ -559,12 +563,13 @@ describe("the quick start in the usage summary (5.40)", () => {
     await click(t("quickStart.cancel"));
     expect(onCancel).toHaveBeenCalled();
     await unmount();
-    await render({ initialStep: "look" });
+    const { onCreate } = await render({ initialStep: "look" });
     await click(t("quickStart.create"));
 
+    // Counted as made once it is: a cancelled Save window makes none (register-site-commands).
+    expect(onCreate).toHaveBeenCalledWith(expect.anything(), "look");
     expect(counted.mock.calls.map(([usage]) => usage)).toEqual([
       { kind: "quickStart", outcome: "cancelled", step: "pages" },
-      { kind: "quickStart", outcome: "created", step: "look" },
     ]);
   });
 });

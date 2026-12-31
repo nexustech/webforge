@@ -29,7 +29,7 @@ describe("openSiteWith", () => {
 
     await expect(
       openSiteWith(async () => ({ status: "opened", project }), restart),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ status: "opened" });
     expect(restart).toHaveBeenCalledTimes(1);
   });
 
@@ -60,9 +60,9 @@ describe("openSiteWith", () => {
   it("does nothing when the user cancels", async () => {
     const restart = vi.fn();
 
-    await expect(
-      openSiteWith(async () => ({ status: "canceled" }), restart),
-    ).resolves.toBeUndefined();
+    await expect(openSiteWith(async () => ({ status: "canceled" }), restart)).resolves.toEqual({
+      status: "canceled",
+    });
     expect(restart).not.toHaveBeenCalled();
   });
 
@@ -71,12 +71,18 @@ describe("openSiteWith", () => {
 
     await expect(
       openSiteWith(async () => ({ status: "failed", reason: "not-a-project" }), restart),
-    ).resolves.toBe("This file isn't a Webforge site. Choose a file ending in .wforge.");
+    ).resolves.toEqual({
+      status: "failed",
+      message: "This file isn't a Webforge site. Choose a file ending in .wforge.",
+    });
     await expect(
       openSiteWith(async () => {
         throw new Error("IPC gone");
       }, restart),
-    ).resolves.toBe("Webforge couldn't open the site. Try again, or restart Webforge first.");
+    ).resolves.toEqual({
+      status: "failed",
+      message: "Webforge couldn't open the site. Try again, or restart Webforge first.",
+    });
     expect(restart).not.toHaveBeenCalled();
   });
 
@@ -84,9 +90,11 @@ describe("openSiteWith", () => {
     // The start screen shows this above its list, with Choose Another File…; the editor, a notice.
     await expect(
       openSiteWith(async () => ({ status: "failed", reason: "corrupt" }), vi.fn()),
-    ).resolves.toBe(
-      "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
-    );
+    ).resolves.toEqual({
+      status: "failed",
+      message:
+        "This site file is damaged and can't be opened. Choose another file, or a copy of the site you saved.",
+    });
   });
 
   it("opens one site at a time, however it's asked for (#1745)", async () => {
@@ -98,7 +106,7 @@ describe("openSiteWith", () => {
     const opening = openSiteWith(first, restart);
     expect(isSiteOpening()).toBe(true);
     // A second way in (Ctrl+O, the File menu, a card) while the first is going does nothing.
-    await expect(openSiteWith(second, restart)).resolves.toBeUndefined();
+    await expect(openSiteWith(second, restart)).resolves.toEqual({ status: "busy" });
     expect(second).not.toHaveBeenCalled();
 
     answer({ status: "canceled" });
@@ -154,6 +162,17 @@ describe("openSiteWith", () => {
     expect(isSiteOpening()).toBe(false);
   });
 
+  it("leaves it to a form that says so itself, whatever it's waiting for (#3162)", async () => {
+    const { result } = renderHook(() => useSiteOpeningShown());
+    void openSiteWith(() => new Promise(() => undefined), vi.fn(), {
+      choosing: true,
+      saidByForm: true,
+    });
+    act(() => siteChosen());
+    expect(isSiteOpening()).toBe(true);
+    expect(result.current).toBe(false);
+  });
+
   describe("hides its notice whenever main asks the person something again (#1788)", () => {
     /** An open whose answer is given by hand, and whether its notice shows, after each step. */
     function opening(choosing: boolean) {
@@ -161,7 +180,7 @@ describe("openSiteWith", () => {
       let answer: (result: { status: "opened" | "canceled"; project?: typeof project }) => void =
         () => undefined;
       const restart = vi.fn();
-      let done: Promise<string | undefined> = Promise.resolve(undefined);
+      let done: Promise<unknown> = Promise.resolve();
       // Begun inside act, so the window has drawn its first state before each check.
       act(() => {
         done = openSiteWith(

@@ -2,12 +2,14 @@ import type { WebforgeApp } from "./launch.js";
 
 /**
  * How main answers a call in a test: with `answer` in place of its own (once it has answered `after`
- * calls itself, if given), with its own after `holdMs`, or, `held`, not until main answers for itself again, then with `answer` if there's one
- * (a save that stays "Saving…" for as long as a test looks, #2515).
+ * calls itself, if given), with its own after `holdMs`, not at all as it `fails`, or, `held`, not until
+ * main answers for itself again, then with `answer` if there's one (a save that stays "Saving…" for as
+ * long as a test looks, #2515).
  */
 type MainAnswer =
   | { readonly answer: unknown; readonly after?: number }
   | { readonly holdMs: number }
+  | { readonly fails: true }
   | { readonly held: true; readonly answer?: unknown };
 
 /**
@@ -41,6 +43,7 @@ export async function answerInMain(
           ownCalls += 1;
           return own(...args);
         }
+        if ("fails" in how) throw new Error("E2E: main couldn't answer");
         if ("held" in how) {
           await new Promise<void>((resolve) => {
             global.e2eHeld = [...(global.e2eHeld ?? []), { channel, resolve }];

@@ -1,5 +1,13 @@
-import { ProjectStore, type StagedProject, type StoredFormats } from "@webforge/storage";
+import {
+  type FileIdentity,
+  ProjectStore,
+  type StagedProject,
+  type StoredFormats,
+} from "@webforge/storage";
 import { timeStep, writeTimer } from "./step-timings.js";
+
+/** Told which file a new site's is, once it's at its path and before it's opened there (#3162). */
+export type Placed = (file: FileIdentity) => void;
 
 /** How a `ProjectSession` gets a site's file, each injectable for tests. */
 export type SessionStoreOptions = {
@@ -14,10 +22,13 @@ export type SessionStoreOptions = {
     path: string,
     kept: { readonly projectId: string } & StoredFormats,
   ) => void;
-  /** Creates a site's file; `ProjectStore.create` unless a test wraps it. */
-  readonly createStore?: (path: string, name: string) => ProjectStore;
+  /**
+   * Creates a site's file; `ProjectStore.create` unless a test wraps it. `placed` is told once the
+   * file is at its path, before it's opened there (#3162), as `stageStore`'s is.
+   */
+  readonly createStore?: (path: string, name: string, placed: Placed) => ProjectStore;
   /** Creates a site's file to fill before it's placed; `ProjectStore.stage` unless a test wraps it. */
-  readonly stageStore?: (path: string, name: string) => StagedProject;
+  readonly stageStore?: (path: string, name: string, placed: Placed) => StagedProject;
 };
 
 /** A `ProjectSession`'s ways to a site's file: the options' own, or the storage's. */
@@ -53,8 +64,10 @@ export function sessionStores(options: SessionStoreOptions): SessionStores {
         return opened;
       }),
     createStore:
-      options.createStore ?? ((path, name) => ProjectStore.create(path, { name, timed: timeStep })),
+      options.createStore ??
+      ((path, name, placed) => ProjectStore.create(path, { name, timed: timeStep, placed })),
     stageStore:
-      options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep })),
+      options.stageStore ??
+      ((path, name, placed) => ProjectStore.stage(path, { name, timed: timeStep, placed })),
   };
 }
