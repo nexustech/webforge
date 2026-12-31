@@ -62,8 +62,9 @@ const startingLanguage = (project: Pick<ProjectApi, "newSiteLanguage">) =>
       return undefined;
     });
 
-/** The templates main lists; none when it can't, so a Blank site can still be made. */
 type Listed = Pick<Open, "templates" | "templatesFailed">;
+
+/** The templates main lists; none when it can't, so a Blank site can still be made. */
 const listTemplates = (templates: Pick<TemplatesApi, "list">) =>
   templates.list().then(
     (list): Listed => ({ templates: list }),
@@ -188,20 +189,21 @@ export function registerSiteCommands({
 
   function SiteDialogs() {
     const shown = useStore(open);
-    const listedTemplates = shown?.templates ?? [];
+    const read: Listed = {
+      templates: shown?.templates ?? [],
+      templatesFailed: shown?.templatesFailed === true,
+    };
     return (
       <>
         <NewSiteDialog
           open={shown?.dialog === "newSite"}
-          templates={listedTemplates}
-          templatesFailed={shown?.templatesFailed === true}
+          {...read}
           onCreate={create}
           onCancel={() => show(null)}
         />
         <QuickStartDialog
           open={shown?.dialog === "quickStart"}
-          templates={listedTemplates}
-          templatesFailed={shown?.templatesFailed === true}
+          {...read}
           askAbout={shown?.askAbout === true}
           siteLanguage={shown?.siteLanguage}
           // A brief opens it filled in, on the step the person checks last.
@@ -218,11 +220,7 @@ export function registerSiteCommands({
           // New Site, with the templates already listed: one click away (QS-4).
           onChooseTemplate={() => {
             decline();
-            show({
-              dialog: "newSite",
-              templates: listedTemplates,
-              templatesFailed: shown?.templatesFailed === true,
-            });
+            show({ dialog: "newSite", ...read });
           }}
           onCancel={() => {
             decline();

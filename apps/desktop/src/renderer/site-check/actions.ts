@@ -18,10 +18,9 @@ import {
 } from "@webforge/model";
 import type { Finding, FindingPlace, SearchGuide } from "@webforge/site-check";
 import { type Catalogue, kindIn } from "@webforge/site-components/catalogue-data";
-import { callMain } from "../call-main.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { quotedElementName } from "../editor/labels.js";
-import type { SettingsRegistry } from "../editor/settings-registry.js";
+import { type SettingsRegistry, showSettings } from "../editor/settings-registry.js";
 import { showElement } from "../editor/show-element.js";
 import { themeFieldOf } from "../editor/theme-field-name.js";
 import type { ItemRequests, PageSettingsOpener } from "../editor/window-services.js";
@@ -70,18 +69,12 @@ function showSiteSettings(
   settings: SiteCheckActions["settings"],
   section: "address" | "forms" | "contact" | "search",
 ): void {
-  void callMain(() => settings.show("site", section), {
-    context: `siteCheck.${section}`,
-    failed: t("action.failed"),
-  });
+  showSettings(settings, "site", section, `siteCheck.${section}`);
 }
 
 /** Settings, open on Custom Code (3.9): the site's own code, and the addresses it may load from. */
 function showCode(settings: SiteCheckActions["settings"]): void {
-  void callMain(() => settings.show(CODE_SETTINGS, CODE_SETTINGS), {
-    context: "siteCheck.code",
-    failed: t("action.failed"),
-  });
+  showSettings(settings, CODE_SETTINGS, CODE_SETTINGS, "siteCheck.code");
 }
 
 /**

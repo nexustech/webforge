@@ -235,16 +235,26 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "Webforge couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
       {
-        id: "progress",
-        description: null,
-        action: null,
+        id: "publish.run.cancelUnsure",
         // The only word they get of it: there until they close it.
         duration: Number.POSITIVE_INFINITY,
         closeButton: true,
       },
     );
-    expect(toast.dismiss).not.toHaveBeenCalled();
+    expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
     expect(flow.showLive).not.toHaveBeenCalled();
+  });
+
+  it("takes that away as the next publish starts, which says what's live (#3138)", async () => {
+    const { flow, api } = flowOf();
+    // Checked once it's over: the flow catches what its publish throws.
+    let gone: unknown;
+    api.publish.mockImplementationOnce(async () => {
+      gone = [...toast.dismiss.mock.calls];
+      return LIVE;
+    });
+    await publishTo(flow, destination);
+    expect(gone).toEqual([["publish.run.cancelUnsure"]]);
   });
 
   it("shows the site live when the cancel came too late, saying so there (#3144)", async () => {

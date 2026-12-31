@@ -1,4 +1,4 @@
-import { EmptyState } from "@webforge/editor-ui";
+import { EmptyState, ErrorText } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
@@ -137,9 +137,7 @@ function Turn({
           <ReplyText text={turn.reply} onOpenLink={(href) => onOpenLink(href, turn.replyId)} />
         )}
         {turn.endMissing === true ? (
-          <p role="alert" className="m-0 text-xs text-destructive-text">
-            {t("assistant.reply.cutFailed")}
-          </p>
+          <ErrorText role="alert" message={t("assistant.reply.cutFailed")} />
         ) : null}
         {turn.tools.length === 0 ? null : <ToolSummary tools={turn.tools} />}
         {asked?.(turn)}

@@ -81,12 +81,13 @@ function PartCopy({
       label={t("itemCss.copy")}
       copiedLabel={t("itemCss.copied")}
       onClick={() => {
-        void callMain(() => copyText(text).then(() => true), {
-          context: "itemCss.copy",
-          failed: t("site.clipboard.copyFailed"),
-        }).then((done) => {
-          if (done === true) setCopied(true);
-        });
+        void callMain(
+          async () => {
+            await copyText(text);
+            setCopied(true);
+          },
+          { context: "itemCss.copy", failed: t("site.clipboard.copyFailed") },
+        );
       }}
     />
   );

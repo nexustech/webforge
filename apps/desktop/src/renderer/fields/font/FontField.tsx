@@ -1,5 +1,6 @@
 import {
   Button,
+  ErrorText,
   type FieldRenderer,
   type FieldRendererProps,
   Input,
@@ -11,7 +12,7 @@ import { isMessageKey, type MessageKey, plural, reason, refusal, t } from "@webf
 import { type FontRef, fontRefSchema } from "@webforge/model";
 import { FONT_CATALOGUE, previewFileOf } from "@webforge/themes";
 import { CloudDownloadIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useState } from "react";
 import type { BrowsableFont, FontsApi, InstalledFont } from "../../../shared/ipc/fonts.js";
 import { reportFailure } from "../../log.js";
 import { addFontPreviews, previewFamily } from "./font-previews.js";
@@ -68,23 +69,19 @@ type FontFieldContext = {
 
 /**
  * Reads the fonts this computer has through `fonts`, downloaded ones too, adds their previews (on
- * the editor's page) and gives them to `then`; or tells `failed` they couldn't be read.
+ * the editor's page) and gives them; none when they couldn't be read.
  */
-function listInstalled(
-  fonts: () => FontsApi,
-  then: (list: readonly InstalledFont[]) => void,
-  failed: () => void,
-): void {
-  void Promise.resolve()
+function listInstalled(fonts: () => FontsApi): Promise<readonly InstalledFont[] | undefined> {
+  return Promise.resolve()
     .then(() => fonts().list())
     .then((list) => {
       addFontPreviews(document, list);
-      then(list);
+      return list;
     })
     .catch((error: unknown) => {
       // said: fonts.picker.listFailed
       reportFailure("fonts.list", error);
-      failed();
+      return undefined;
     });
 }
 
@@ -146,21 +143,19 @@ export function FontField({
   const current = parsed.success ? parsed.data : undefined;
   const shown = installed.find((font) => font.family === current?.family);
 
+  const took = (list: readonly InstalledFont[] | undefined) => {
+    if (list !== undefined) setInstalled(list);
+    setListFailed(list === undefined);
+  };
+  const tookAsShown = useEffectEvent(took);
+
   // The computer's fonts as the field shows, so its font is found and shown in itself.
   useEffect(() => {
     addFontPreviews(document);
     let live = true;
-    listInstalled(
-      fonts,
-      (list) => {
-        if (!live) return;
-        setInstalled(list);
-        setListFailed(false);
-      },
-      () => {
-        if (live) setListFailed(true);
-      },
-    );
+    void listInstalled(fonts).then((list) => {
+      if (live) tookAsShown(list);
+    });
     return () => {
       live = false;
     };
@@ -248,14 +243,7 @@ export function FontField({
           setPicking(true);
           // Again as the picker opens: a font another field downloaded since is listed, and isn't
           // offered for download again (#463 review).
-          listInstalled(
-            fonts,
-            (list) => {
-              setInstalled(list);
-              setListFailed(false);
-            },
-            () => setListFailed(true),
-          );
+          void listInstalled(fonts).then(took);
         }}
       >
         <span
@@ -331,9 +319,7 @@ export function FontField({
               {t("fonts.browse.loading")}
             </Loading>
             {listFailed ? (
-              <p role="alert" className="m-0 w-full text-xs text-destructive-text">
-                {t("fonts.picker.listFailed")}
-              </p>
+              <ErrorText role="alert" className="w-full" message={t("fonts.picker.listFailed")} />
             ) : null}
             {/* There and empty until there's a line, so the line is read out when it comes. */}
             <span

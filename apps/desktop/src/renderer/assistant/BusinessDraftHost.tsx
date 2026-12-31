@@ -34,10 +34,9 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   const status = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
-  // The paragraph, until the draft of it starts; then the texts it's of, while it's shown.
-  const [about, setAbout] = useState<string | null>(null);
-  // What they told it couldn't be read: said once the assistant is known to be on (#3138).
-  const [unread, setUnread] = useState(false);
+  // The paragraph, or that it couldn't be read (#3138), until that's acted on; then the texts it's
+  // of, while it's shown.
+  const [about, setAbout] = useState<{ readonly text: string } | "unread" | null>(null);
   const [texts, setTexts] = useState<readonly BusinessText[] | null>(null);
   // What the person told the quick start, while its draft is shown: facts they gave (#1228).
   const [told, setTold] = useState("");
@@ -48,19 +47,25 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
       .then(() => takeAbout(sessionId))
       .then(
         (text) => {
-          if (typeof text === "string") setAbout(text);
+          if (typeof text === "string") setAbout({ text });
         },
         (error: unknown) => {
           // said: assistant.business.readFailed
           reportFailure("assistant.business", error);
-          setUnread(true);
+          setAbout("unread");
         },
       );
   }, [takeAbout, sessionId]);
 
-  const start = useEffectEvent((text: string) => {
+  const start = useEffectEvent((read: NonNullable<typeof about>) => {
     setAbout(null);
+    // With the assistant off, nothing would have been drafted, so nothing is missed.
     if (status?.enabled !== true) return;
+    if (read === "unread") {
+      toast.error(t("assistant.business.readFailed"), UNTIL_CLOSED);
+      return;
+    }
+    const { text } = read;
     const site = session.history.document.getState();
     const list = businessTexts(site, session.library);
     if (list.length === 0) return;
@@ -74,14 +79,6 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   useEffect(() => {
     if (about !== null && known) start(about);
   }, [about, known]);
-
-  // With the assistant off, nothing would have been drafted, so nothing is missed.
-  const missed = unread && status?.enabled === true;
-  useEffect(() => {
-    if (!missed) return;
-    setUnread(false);
-    toast.error(t("assistant.business.readFailed"), UNTIL_CLOSED);
-  }, [missed]);
 
   if (texts === null) return null;
   const close = () => {

@@ -8,9 +8,8 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { type ComponentLibrary, componentLabel } from "@webforge/site-components";
-import { callMain } from "../call-main.js";
 import type { EditorSession } from "../editor/editor-session.js";
-import type { SettingsRegistry } from "../editor/settings-registry.js";
+import { type SettingsRegistry, showSettings } from "../editor/settings-registry.js";
 import { inDesign } from "../editor/shared-layout.js";
 import { showElement } from "../editor/show-element.js";
 import type { PageSettingsOpener } from "../editor/window-services.js";
@@ -132,10 +131,7 @@ export function showSpot(spot: TextSpot, { session, panels, settings, pageSettin
       return;
     case "settings": {
       const section = spot.field.startsWith("general.") ? "general" : "contact";
-      void callMain(() => settings.show("site", section), {
-        context: "findReplace.settings",
-        failed: t("action.failed"),
-      });
+      showSettings(settings, "site", section, "findReplace.settings");
       return;
     }
   }

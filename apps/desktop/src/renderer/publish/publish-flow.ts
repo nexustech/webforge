@@ -148,17 +148,15 @@ async function publishThrough(
   }
 }
 
+/** The one notice that a cancelled publish may be live, which the next publish takes away. */
+const CANCEL_UNSURE = "publish.run.cancelUnsure";
+
 /**
- * Says, in place of notice `id`, that a cancelled publish may be live (#3144). It's all the person
- * hears of it, so it stays until they close it.
+ * Says that a cancelled publish may be live (#3144). It's all the person hears of it, so it stays
+ * until they close it or publish again.
  */
-export function sayCancelUnsure(id?: string | number): void {
-  toast.error(t("publish.run.cancelUnsure"), {
-    ...(id === undefined ? {} : { id }),
-    description: null,
-    action: null,
-    ...UNTIL_CLOSED,
-  });
+export function sayCancelUnsure(): void {
+  toast.error(t(CANCEL_UNSURE), { id: CANCEL_UNSURE, ...UNTIL_CLOSED });
 }
 
 /**
@@ -171,6 +169,8 @@ async function publishChecked(
   destination: PublishDestination,
   { site, versionId }: Publishing,
 ): Promise<void> {
+  // This publish says what's live from here.
+  toast.dismiss(CANCEL_UNSURE);
   let replaceOtherSite = false;
   for (;;) {
     // The open site as the person sees it; a saved version is in the file already.
@@ -209,9 +209,9 @@ async function publishChecked(
         return;
       }
       case "cancelled":
+        toast.dismiss(progress);
         // Not closed as if nothing had changed: the website may have (#3144).
-        if (result.unsure === true) sayCancelUnsure(progress);
-        else toast.dismiss(progress);
+        if (result.unsure === true) sayCancelUnsure();
         return;
       case "must-fix":
         if (versionId !== undefined) {
