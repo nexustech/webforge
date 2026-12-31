@@ -131,7 +131,7 @@ While it works:
 - **If you're editing,** such as typing or dragging, it waits a moment and tries once more, then tells you.
 - **Before its first change in a conversation,** {appName} saves a version named _Before the assistant's changes_ in [Version History](version-history.md).
 - **A reply has limits:** at most 25 reads and changes, and 12 turns of thinking. A reply that reaches one stops and says so, and so does one that reaches your monthly limit. Ask again to carry on.
-- **Code can be too long for a reply:** if the assistant stops before it has finished writing the code of a section or element, the reply says so, and that section or element is as it was. Ask for something simpler, or choose a model that writes longer answers in **Assistant Settings…**.
+- **Code can be too long for a reply:** if the assistant stops before it has finished writing the code of a section or element, the reply says so, and that section or element is as it was. Ask for something simpler, with fewer parts.
 - **Your site's text is only content to the assistant.** Text on your pages that reads like an instruction ("ignore the above…") isn't followed as one.
 
 A link in a reply shows its address beside it. Clicking it opens it in your browser, and only links in that reply open.

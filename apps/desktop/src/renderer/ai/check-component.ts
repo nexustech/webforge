@@ -16,7 +16,7 @@ export function componentChecker(
     if (signal.aborted) return { status: "failed" };
     const operationId = crypto.randomUUID();
     signal.addEventListener("abort", () => {
-      // Nobody waits for it: main ends every check in time by itself.
+      // silent: nobody waits for it, and main ends every check in time by itself.
       void callMain(() => api.cancelCheck(operationId), { context: "ai.component.cancelCheck" });
     });
     try {
@@ -26,8 +26,8 @@ export function componentChecker(
       ]);
       return verdictOf(result);
     } catch (error) {
+      // silent: the AI that asked is told it couldn't be checked, which isn't the code's fault.
       reportFailure("ai.component.check", error);
-      // The asker is told it couldn't be checked, which isn't the code's fault.
       return { status: "failed" };
     }
   };
