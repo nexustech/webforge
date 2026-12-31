@@ -4,7 +4,7 @@ id: publish
 title: Publish
 summary: Put your website on your web host or on Netlify, and update it with one click whenever you change something.
 related: [export, site-check, site-settings, version-history]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Publish
@@ -79,7 +79,7 @@ If something on your site can't be shown, such as a [section made for your site]
 Click **Publish** beside a destination. With more than one, the destination you last published to has the coloured **Publish**, and Enter as the dialog opens publishes there; before your first publish, the first one ready to publish to has it. {appName}:
 
 1. Runs [Site Check](site-check.md). If anything is _Must fix_, nothing is sent: Site Check opens to show what to fix first.
-2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working. If {appName} can't cancel, it says so and carries on: press **Cancel** again.
+2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working. If {appName} can't cancel, it says so and carries on: press **Cancel** again. See also [If you cancel at the last moment](#if-you-cancel-at-the-last-moment).
 3. Removes files your site no longer has. It only ever removes files it published itself, so anything else on your host is left alone.
 
 An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md): see [An item that can't be shown](elements.md#an-item-that-cant-be-shown). So is a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) that can't be shown. Once your site is live, {appName} lists what was left out, with its page and why. When you republish an earlier version that Netlify still has, Netlify puts it back as it was, so there's no list.
@@ -91,6 +91,16 @@ When it's done, **Your Site Is Live** says where visitors can see it, and how ma
 Each publish is kept in [Version History](version-history.md) as _Published_. To put an earlier version back on your host, use its **Republish…** there: see [Publishing an earlier version](version-history.md#publishing-an-earlier-version).
 
 Where your text uses `{year}`, your published site shows the year you published it in. In a new year, [Site Check](site-check.md#tips) reminds you to publish again.
+
+### If you cancel at the last moment
+
+**On Netlify,** nothing changes on your website until everything has been sent. After that, **Cancel** may be too late. The notice says _Waiting for Netlify to finish_ while Netlify puts your site live, and **Cancel** then asks Netlify to stop.
+
+- **It stopped in time:** the notice closes, and your website stays as it was.
+- **It was too late:** **Your Site Is Live** opens and says so. To go back, open [Version History](version-history.md#publishing-an-earlier-version) and republish the version you want.
+- **{appName} couldn't tell:** it says so, and the message stays until you close it. Open your website to see whether it has changed.
+
+**On a web host** (FTP, FTPS or SFTP), your files replace the old ones as they're sent. **Cancel** stops before the next one, and the files already sent stay on your website. If the last one has gone, all of your new website is live. Publish again to send the rest.
 
 ### If publishing doesn't work
 

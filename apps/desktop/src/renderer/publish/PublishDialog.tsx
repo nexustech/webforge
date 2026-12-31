@@ -81,7 +81,7 @@ export type PublishDialogProps = {
    */
   readonly republishing?: string;
   /**
-   * Taken once, with `netlify`, `sessionId`, `notify`, `onSaved` and `onListed`, by the
+   * Taken once, with `netlify`, `sessionId`, `notify`, `notifyClosed`, `onSaved` and `onListed`, by the
    * destinations controller made as the dialog is first drawn (#2010): a different one given later
    * isn't used. In the app, what the controller uses from them doesn't change (`publish/area.ts`).
    */
@@ -92,6 +92,8 @@ export type PublishDialogProps = {
   readonly sessionId: () => string;
   /** Says what went wrong, in the window's toasts. */
   readonly notify: (message: string) => void;
+  /** Says it once the dialog has closed, with a button that opens it again. */
+  readonly notifyClosed: (message: string) => void;
   /** The site's web address in Site Settings, which a new host destination starts with (#1014). */
   readonly webAddress?: (() => string | undefined) | undefined;
   /** A destination was saved: Site Settings may take its web address. */
@@ -219,6 +221,7 @@ export function PublishDialog({
   netlify,
   sessionId,
   notify,
+  notifyClosed,
   webAddress,
   onSaved,
   onListed,
@@ -240,6 +243,7 @@ export function PublishDialog({
       netlify,
       sessionId,
       notify,
+      notifyClosed,
       onListed,
       onSaved,
     }),

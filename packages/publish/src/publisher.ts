@@ -16,9 +16,19 @@ export type BuildOutput = {
 /** A publish that did not complete. Messages never contain credentials or site content. */
 export class PublishError extends WebforgeError<PublishErrorCode> {
   override readonly name = "PublishError";
+  /**
+   * For `cancelled`: the host couldn't say whether it stopped in time, so what was being published
+   * may be live all the same (#3144).
+   */
+  readonly unsure: boolean;
 
-  constructor(code: PublishErrorCode, message: string, options?: ErrorOptions) {
+  constructor(
+    code: PublishErrorCode,
+    message: string,
+    { unsure = false, ...options }: ErrorOptions & { readonly unsure?: boolean } = {},
+  ) {
     super(code, message, options);
+    this.unsure = unsure;
   }
 }
 
@@ -45,6 +55,8 @@ export type PublishEvent =
       readonly done: number;
       readonly total: number;
     }
+  /** Everything is sent, and the host is making it live (Netlify): a cancel may be too late. */
+  | { readonly type: "finishing" }
   /** The new version of the site is live at `url`. */
   | {
       readonly type: "published";
@@ -94,6 +106,9 @@ export interface Publisher<D> {
   /**
    * Uploads what changed, assets first and `index.html` last (08), then removes files the site
    * no longer has. Throws {@link PublishError}; cancelling leaves the previous site usable.
+   * On Netlify, a cancel that comes too late still ends in `published`, and one Netlify can't
+   * answer for is `cancelled` and `unsure` (#3144). On FTP and SFTP it's always `cancelled`, and
+   * the files already sent stay, all of them once the last has gone.
    * `movedOn` is called as a file's bytes go and as each old file is removed, however often that
    * is: one large file sent slowly hasn't stopped (#2850).
    */

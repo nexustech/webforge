@@ -120,7 +120,8 @@ async function outcomeOf(
     if (event.type === "preparing") progress({ stage: "preparing" });
     else if (event.type === "uploading") {
       progress({ stage: "uploading", done: event.done, total: event.total });
-    } else if (event.type === "published") published = event;
+    } else if (event.type === "finishing") progress({ stage: "finishing" });
+    else if (event.type === "published") published = event;
     else if (event.type === "verifying") progress({ stage: "verifying" });
     else check = event.result.status;
   }
@@ -143,8 +144,9 @@ async function outcomeOf(
 /** What became of a publish that threw: by its code only, never with a secret or a path. */
 function failureOf(error: unknown): PublishOutcome {
   if (error instanceof PublishError) {
-    const { code } = error;
-    return code === "cancelled" ? { type: "cancelled" } : { type: "failed", code, detail: code };
+    const { code, unsure } = error;
+    if (code !== "cancelled") return { type: "failed", code, detail: code };
+    return { type: "cancelled", ...(unsure ? { unsure } : {}) };
   }
   return buildFailureOf(error) ?? { type: "failed", code: "failed", detail: "unexpected" };
 }

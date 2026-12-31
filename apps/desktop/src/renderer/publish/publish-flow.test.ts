@@ -225,6 +225,33 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(flow.showLive).not.toHaveBeenCalled();
   });
 
+  it("says to look when it can't tell whether a cancel was in time (#3144)", async () => {
+    const { flow } = flowOf({ results: [{ status: "cancelled", unsure: true }] });
+    await publishTo(flow, destination);
+    expect(toast.error).toHaveBeenCalledWith(
+      "Webforge couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
+      {
+        id: "progress",
+        description: null,
+        action: null,
+        // The only word they get of it: there until they close it.
+        duration: Number.POSITIVE_INFINITY,
+        closeButton: true,
+      },
+    );
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    expect(flow.showLive).not.toHaveBeenCalled();
+  });
+
+  it("shows the site live when the cancel came too late, saying so there (#3144)", async () => {
+    const { flow } = flowOf({ results: [{ ...LIVE, tooLate: true }] });
+    await publishTo(flow, destination);
+    expect(flow.showLive).toHaveBeenCalledWith(
+      expect.objectContaining({ tooLate: true }),
+      destination,
+    );
+  });
+
   it("cancels its own publish from the toast's Cancel", async () => {
     const { flow, api } = flowOf();
     let release: (result: PublishResult) => void = () => undefined;
@@ -247,6 +274,7 @@ describe("publishTo (4.5, F-PB-2)", () => {
 
   it.each([
     ["uploading", { stage: "uploading", done: 3, total: 12 }, true],
+    ["finishing", { stage: "finishing" }, true],
     ["verifying, as it's live by then", { stage: "verifying" }, false],
   ] as const)(
     "offers Cancel again after one that failed: %s (#3138)",
@@ -512,9 +540,11 @@ describe("publishFailure by stage (#1014)", () => {
     expect(
       publishFailure({ status: "failed", reason: "failed" }, site, { reached: "uploading" }),
     ).toMatch(/stopped while sending your files/);
-    expect(publishFailure(failed, site, { reached: "verifying" })).toMatch(
-      /Your files were sent, but .+ couldn't check that your website is live\. Open its address/,
-    );
+    for (const reached of ["finishing", "verifying"] as const) {
+      expect(publishFailure(failed, site, { reached })).toMatch(
+        /Your files were sent, but .+ couldn't check that your website is live\. Open its address/,
+      );
+    }
     // A failure with its own reason keeps its own words, whatever the stage.
     expect(
       publishFailure({ status: "failed", reason: "unauthorized" }, site, { reached: "uploading" }),
@@ -531,6 +561,7 @@ describe("publishProgressText", () => {
       "Sending file 12 of 12",
     );
     expect(publishProgressText({ stage: "preparing" })).toBe("Comparing with what's on your host");
+    expect(publishProgressText({ stage: "finishing" })).toBe("Waiting for Netlify to finish");
     expect(publishProgressText({ stage: "verifying" })).toBe("Checking your site is live");
   });
 });

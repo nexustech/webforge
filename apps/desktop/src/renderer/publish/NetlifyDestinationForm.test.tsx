@@ -315,6 +315,7 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
       await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
       await user.click(screen.getByRole("button", { name: "Connect" }));
       await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+      expect(screen.getByText("Signed in to Netlify.")).toBeTruthy();
       rerender(<Form netlify={netlify} unsureSites={1} />);
       await waitFor(() =>
         expect(describedText(screen.getByRole("button", { name: "Save" }))).toContain(
@@ -322,6 +323,8 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
         ),
       );
       expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+      // Nor does it still say it's signed in, over a line that says it isn't.
+      expect(screen.queryByText("Signed in to Netlify.")).toBeNull();
     },
   );
 

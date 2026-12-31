@@ -51,6 +51,17 @@ describe("Your site is live, for a Netlify site visitors can't see (4.4b, #826 r
   });
 });
 
+describe("Your site is live, though Cancel was pressed (#3144)", () => {
+  it("says it came too late, and how to go back", () => {
+    const outcomes = createPublishOutcomes();
+    outcomes.showLive({ ...LIVE, check: "unchecked", tooLate: true });
+    render(<PublishOutcomeDialogs state={outcomes.state} openLive={vi.fn()} copyLink={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Cancel came too late, so your website has changed. To go back, open Version History and republish the version you want.",
+    );
+  });
+});
+
 describe("Your site is live, with what Site Check lists to fix (#1171)", () => {
   it("says how many, and shows them in Site Check, closing itself", async () => {
     const outcomes = createPublishOutcomes();
