@@ -1,0 +1,625 @@
+[
+  {
+    "id": "getting-started",
+    "title": "Getting started",
+    "summary": "Make your first site, with the quick start, a template or an example.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "what-you-get",
+    "title": "What you get with {appName}",
+    "summary": "Your site is a file on your computer, your work is kept as you go, and AI helps only if you turn it on.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "moving-from-another-builder",
+    "title": "Moving from another website builder",
+    "summary": "What you can bring across from a site made elsewhere, what you can't, and how.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "templates",
+    "title": "Templates and example sites",
+    "summary": "The ready-made starting sites, their pages and their themes.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "the-editor",
+    "title": "The editor",
+    "summary": "Where everything is in the editor window, and its modes and views.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "glossary",
+    "title": "Glossary",
+    "summary": "The words {appName} uses, what each one means, and where to read more.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "editing-on-the-page",
+    "title": "Editing on the page",
+    "summary": "Select, type, move, copy and delete sections and elements right on the page.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "add-panel",
+    "title": "The Add panel",
+    "summary": "Find sections and elements and add them to your page.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "sections",
+    "title": "Sections",
+    "summary": "Every section you can add to a page, what it's for and what you can change.",
+    "headings": [],
+    "elements": [
+      {
+        "type": "Section",
+        "anchor": "section"
+      },
+      {
+        "type": "Hero",
+        "anchor": "hero"
+      },
+      {
+        "type": "TextSection",
+        "anchor": "text"
+      },
+      {
+        "type": "TextImage",
+        "anchor": "text--image"
+      },
+      {
+        "type": "CallToAction",
+        "anchor": "call-to-action"
+      },
+      {
+        "type": "Faq",
+        "anchor": "faq"
+      },
+      {
+        "type": "FaqItem",
+        "anchor": "faq"
+      },
+      {
+        "type": "Gallery",
+        "anchor": "gallery"
+      },
+      {
+        "type": "GalleryImage",
+        "anchor": "gallery"
+      },
+      {
+        "type": "Video",
+        "anchor": "video"
+      },
+      {
+        "type": "Map",
+        "anchor": "map"
+      },
+      {
+        "type": "ContactDetails",
+        "anchor": "opening-hours-and-contact"
+      },
+      {
+        "type": "ContactForm",
+        "anchor": "contact-form"
+      },
+      {
+        "type": "Newsletter",
+        "anchor": "newsletter-signup"
+      },
+      {
+        "type": "Features",
+        "anchor": "features"
+      },
+      {
+        "type": "Feature",
+        "anchor": "features"
+      },
+      {
+        "type": "Testimonials",
+        "anchor": "testimonials"
+      },
+      {
+        "type": "Testimonial",
+        "anchor": "testimonials"
+      },
+      {
+        "type": "Team",
+        "anchor": "team"
+      },
+      {
+        "type": "TeamMember",
+        "anchor": "team"
+      },
+      {
+        "type": "Pricing",
+        "anchor": "pricing"
+      },
+      {
+        "type": "PricingPlan",
+        "anchor": "pricing"
+      },
+      {
+        "type": "Logos",
+        "anchor": "logos"
+      },
+      {
+        "type": "Logo",
+        "anchor": "logos"
+      },
+      {
+        "type": "Stats",
+        "anchor": "stats"
+      },
+      {
+        "type": "Stat",
+        "anchor": "stats"
+      },
+      {
+        "type": "ContactButtons",
+        "anchor": "contact-buttons"
+      },
+      {
+        "type": "Steps",
+        "anchor": "steps"
+      },
+      {
+        "type": "Step",
+        "anchor": "steps"
+      },
+      {
+        "type": "Menu",
+        "anchor": "food-and-drink-menu"
+      },
+      {
+        "type": "MenuItem",
+        "anchor": "food-and-drink-menu"
+      }
+    ]
+  },
+  {
+    "id": "elements",
+    "title": "Elements",
+    "summary": "Every element you can put inside a section, what it's for and what you can change.",
+    "headings": [
+      {
+        "anchor": "adding-one-from-a-file",
+        "text": "Adding one from a file"
+      }
+    ],
+    "elements": [
+      {
+        "type": "Heading",
+        "anchor": "heading"
+      },
+      {
+        "type": "Text",
+        "anchor": "text"
+      },
+      {
+        "type": "Image",
+        "anchor": "image"
+      },
+      {
+        "type": "Button",
+        "anchor": "button"
+      },
+      {
+        "type": "Spacer",
+        "anchor": "spacer"
+      },
+      {
+        "type": "Divider",
+        "anchor": "divider"
+      },
+      {
+        "type": "Columns",
+        "anchor": "columns"
+      },
+      {
+        "type": "Column",
+        "anchor": "columns"
+      },
+      {
+        "type": "List",
+        "anchor": "list"
+      },
+      {
+        "type": "ListItem",
+        "anchor": "list"
+      },
+      {
+        "type": "Icon",
+        "anchor": "icon"
+      },
+      {
+        "type": "SocialLinks",
+        "anchor": "social-links"
+      },
+      {
+        "type": "Carousel",
+        "anchor": "carousel"
+      },
+      {
+        "type": "CarouselSlide",
+        "anchor": "carousel"
+      },
+      {
+        "type": "EmbedVideo",
+        "anchor": "embed-video"
+      },
+      {
+        "type": "EmbedMap",
+        "anchor": "embed-map"
+      },
+      {
+        "type": "Form",
+        "anchor": "form"
+      },
+      {
+        "type": "FormField",
+        "anchor": "form"
+      },
+      {
+        "type": "BuyButton",
+        "anchor": "buy-button"
+      },
+      {
+        "type": "Tabs",
+        "anchor": "tabs"
+      },
+      {
+        "type": "Tab",
+        "anchor": "tabs"
+      },
+      {
+        "type": "Accordion",
+        "anchor": "accordion"
+      },
+      {
+        "type": "AccordionItem",
+        "anchor": "accordion"
+      },
+      {
+        "type": "Table",
+        "anchor": "table"
+      },
+      {
+        "type": "TableRow",
+        "anchor": "table"
+      },
+      {
+        "type": "Quote",
+        "anchor": "quote"
+      }
+    ]
+  },
+  {
+    "id": "layers",
+    "title": "Layers",
+    "summary": "See everything on the page as a list, and select, reorder, hide, leave off your website and rename it.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "edit-panel",
+    "title": "The Edit panel",
+    "summary": "Change the selected section or element's content and options, on every device or just one.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "styling",
+    "title": "Styling",
+    "summary": "Change how a section or element looks, and give the same look to others like it.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "header-and-footer",
+    "title": "Header, Footer, announcements and shared sections",
+    "summary": "The parts that are the same on every page, an announcement bar above them, and sections you share between pages.",
+    "headings": [],
+    "elements": [
+      {
+        "type": "Header",
+        "anchor": "header-and-footer"
+      },
+      {
+        "type": "Footer",
+        "anchor": "header-and-footer"
+      },
+      {
+        "type": "FooterColumn",
+        "anchor": "header-and-footer"
+      },
+      {
+        "type": "MenuLinks",
+        "anchor": "header-and-footer"
+      },
+      {
+        "type": "AnnouncementBar",
+        "anchor": "announcement-bar"
+      }
+    ]
+  },
+  {
+    "id": "links",
+    "title": "Links",
+    "summary": "Link to a page, a section, an email address, a phone number, a website or a file.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "pages",
+    "title": "Pages and the menu",
+    "summary": "Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.",
+    "headings": [
+      {
+        "anchor": "page-settings",
+        "text": "Page Settings"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "blog",
+    "title": "Your blog",
+    "summary": "Add a blog, write posts on the page, tag them, list them anywhere, import them, and change the design every post shares.",
+    "headings": [],
+    "elements": [
+      {
+        "type": "LatestPosts",
+        "anchor": "latest-posts-on-any-page"
+      },
+      {
+        "type": "PostTags",
+        "anchor": "post-tags"
+      },
+      {
+        "type": "ShareButtons",
+        "anchor": "share-buttons"
+      }
+    ]
+  },
+  {
+    "id": "one-page-sites",
+    "title": "One-page sites",
+    "summary": "A whole site on one page, with a menu that scrolls to each section.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "themes",
+    "title": "Themes, colours and fonts",
+    "summary": "Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "media",
+    "title": "Media",
+    "summary": "Add images and files to your site, describe them, and choose what stays in view.",
+    "headings": [
+      {
+        "anchor": "iphone-photos-heic",
+        "text": "iPhone photos (HEIC)"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "forms",
+    "title": "Forms",
+    "summary": "Let visitors send you messages, and choose the service that delivers them to you.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "site-settings",
+    "title": "Site Settings",
+    "summary": "Your site's name, web address, business details, social profiles, search engine and analytics settings, and form service.",
+    "headings": [
+      {
+        "anchor": "general",
+        "text": "General"
+      },
+      {
+        "anchor": "web-address",
+        "text": "Web address"
+      },
+      {
+        "anchor": "social--sharing",
+        "text": "Social & sharing"
+      },
+      {
+        "anchor": "contact-details-and-opening-hours",
+        "text": "Contact details and opening hours"
+      },
+      {
+        "anchor": "search-engines",
+        "text": "Search engines"
+      },
+      {
+        "anchor": "analytics",
+        "text": "Analytics"
+      },
+      {
+        "anchor": "forms",
+        "text": "Forms"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "preview",
+    "title": "Preview",
+    "summary": "See your site in your web browser and on your phone, as visitors will, while you edit, and save a page as an image or a PDF.",
+    "headings": [
+      {
+        "anchor": "on-your-phone",
+        "text": "On your phone"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "site-check",
+    "title": "Site Check",
+    "summary": "What Site Check looks for, what each finding means, and how to fix it.",
+    "headings": [
+      {
+        "anchor": "must-fix",
+        "text": "Must fix"
+      },
+      {
+        "anchor": "should-fix",
+        "text": "Should fix"
+      },
+      {
+        "anchor": "tips",
+        "text": "Tips"
+      },
+      {
+        "anchor": "being-found",
+        "text": "Being found"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "export",
+    "title": "Export",
+    "summary": "Save your website as files, or one ZIP file, to put on any web host.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "publish",
+    "title": "Publish",
+    "summary": "Put your website on your web host or on Netlify, and update it with one click whenever you change something.",
+    "headings": [
+      {
+        "anchor": "choosing-a-web-host",
+        "text": "Choosing a web host"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "find-and-replace",
+    "title": "Find and Replace",
+    "summary": "Find text anywhere on your site and change it everywhere at once, or one place at a time.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "undo-and-history",
+    "title": "Undo and Undo History",
+    "summary": "Take back any change, or jump back several steps at once.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "version-history",
+    "title": "Version History",
+    "summary": "Save a version of your whole site, and go back to it, preview it, publish it again or open it as a new site.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "saving-and-backups",
+    "title": "Saving, copies and backups",
+    "summary": "How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "summary": "{appName}'s own preferences, such as its appearance, Simple or Advanced mode, your devices and where updates come from.",
+    "headings": [
+      {
+        "anchor": "interface",
+        "text": "Interface"
+      },
+      {
+        "anchor": "devices",
+        "text": "Devices"
+      },
+      {
+        "anchor": "version-history",
+        "text": "Version History"
+      },
+      {
+        "anchor": "updates",
+        "text": "Updates"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "keyboard-shortcuts",
+    "title": "Keyboard shortcuts",
+    "summary": "Every keyboard shortcut in {appName}, by what it does.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "custom-code",
+    "title": "Custom Code",
+    "summary": "Add your own HTML, CSS or JavaScript, and what {appName} asks when code comes from somewhere else.",
+    "headings": [
+      {
+        "anchor": "code-for-every-page",
+        "text": "Code for every page"
+      },
+      {
+        "anchor": "code-from-somewhere-else",
+        "text": "Code from somewhere else"
+      }
+    ],
+    "elements": [
+      {
+        "type": "CustomCode",
+        "anchor": "the-custom-code-element"
+      }
+    ]
+  },
+  {
+    "id": "stylesheet",
+    "title": "The Stylesheet panel",
+    "summary": "Write CSS of your own for your site, with suggestions, warnings and a live view on the page.",
+    "headings": [],
+    "elements": []
+  },
+  {
+    "id": "ai-apps",
+    "title": "AI apps",
+    "summary": "Let an AI app on this computer, such as Claude, read and change the site you have open.",
+    "headings": [
+      {
+        "anchor": "turning-it-on",
+        "text": "Turning it on"
+      }
+    ],
+    "elements": []
+  },
+  {
+    "id": "assistant",
+    "title": "The assistant",
+    "summary": "Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.",
+    "headings": [],
+    "elements": []
+  }
+]
