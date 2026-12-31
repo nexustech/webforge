@@ -70,6 +70,8 @@ export {
 } from "./hidden-fields.js";
 export { leftOutBy } from "./left-out.js";
 export { pageHeadings } from "./main-heading.js";
+// Opening hours as a page lists them, for the question an AI app's change to them asks (#3151).
+export { openingHoursLines } from "./opening-hours.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 // Where in its source a component's check says a thing is (#2166).
 export { problemsFoundIn } from "./own-findings.js";
@@ -77,7 +79,7 @@ export { problemsFoundIn } from "./own-findings.js";
 export { isPriceMark, onlyPricesMarked } from "./price-marks.js";
 export { ratingOf } from "./ratings.js";
 export { withCleanText } from "./rich-text-html.js";
-export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
+export { type DrawingsOf, drawnForBuild, shownComponentName } from "./stored-data.js";
 // What an element's text is on, and its colour there (#3026).
 export { textDownTo } from "./text-around.js";
 // Which chosen colour decides whether a text can be read (#2980).

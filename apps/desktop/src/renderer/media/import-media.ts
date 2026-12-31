@@ -1,4 +1,4 @@
-import { formatList, plural, refusal, t } from "@webforge/i18n";
+import { formatNames, plural, refusal, t } from "@webforge/i18n";
 import type { MediaMeta } from "@webforge/model";
 import {
   type ChangedImage,
@@ -10,6 +10,7 @@ import {
   type RejectedFile,
 } from "../../shared/ipc/media.js";
 import type { MediaImportResult } from "../../shared/ipc-contract.js";
+import { callMain } from "../call-main.js";
 import type { HelpTopic } from "../help/index.js";
 import { reportFailure } from "../log.js";
 import { siteSession } from "../storage/index.js";
@@ -67,6 +68,9 @@ const soFar = (
   sum.items.length === 0 || latest.status === "canceled"
     ? latest
     : { status: "partly", ...brought(sum), reason: latest.reason };
+
+/** What a request that couldn't be asked comes to: what came in before it stays. */
+const NOT_ASKED: MediaImportResult = { status: "failed", reason: "unknown" };
 
 /** What a drop's import can be told and asked (#1745). */
 export type ImportOptions = {
@@ -196,7 +200,10 @@ export async function importDroppedFiles(
     if (stopped()) break;
     const payload = read.filter((file) => file !== undefined);
     if (payload.length > 0) {
-      const result = await media.import(siteSession(), operationId, payload);
+      const result =
+        (await callMain(() => media.import(siteSession(), operationId, payload), {
+          context: "media.import",
+        })) ?? NOT_ASKED;
       if (result.status !== "imported") {
         return soFar(sum, result);
       }
@@ -231,11 +238,12 @@ export async function importDrop(
   for (let start = 0; start < files.length; start += most) {
     if (signal?.aborted === true) break;
     const group = files.slice(start, start + most);
-    const { result, withoutPath: left } = await media.importFiles(
-      siteSession(),
-      operationId,
-      group,
-    );
+    const { result, withoutPath: left } = (await callMain(
+      () => media.importFiles(siteSession(), operationId, group),
+      {
+        context: "media.import",
+      },
+    )) ?? { result: NOT_ASKED, withoutPath: [] };
     if (result.status !== "imported") {
       return soFar(sum, result);
     }
@@ -345,9 +353,9 @@ const NAMED = 5;
 
 /** `pictures`' names as a list, the first {@link NAMED} of them. */
 const namesOf = (pictures: readonly ChangedImage[]) =>
-  formatList(
-    pictures.slice(0, NAMED).map(({ fileName }) => t("history.namedItem", { name: fileName })),
-    { more: Math.max(0, pictures.length - NAMED) },
+  formatNames(
+    pictures.map(({ fileName }) => fileName),
+    { max: NAMED },
   );
 
 /** What a type of picture is called. */

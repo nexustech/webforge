@@ -48,7 +48,10 @@ export function PhonePreviewDialog({
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t("preview.phone.title")}</DialogTitle>
-          <DialogDescription>
+          {/* Why there's no address is read out as it takes the place of how to open one. */}
+          <DialogDescription
+            {...(shown.status === "offline" || shown.status === "failed" ? { role: "alert" } : {})}
+          >
             {shown.status === "offline"
               ? t("preview.phone.offline")
               : shown.status === "failed"

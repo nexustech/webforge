@@ -30,6 +30,7 @@ import {
 } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
+import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import { askModelServer, assistantAsNew, turnOnAssistant } from "../model-server.js";
 import { ownComponent, storedOwn } from "../own-components.js";
@@ -131,12 +132,31 @@ const nativeMenus = process.platform === "darwin";
 /** How long the check of a file may take: a compiler and a hidden view start for it (#2166). */
 const CHECK_MS = timeForRun(30_000);
 
-/** A section's code (#2165) with a form, and more that won't be on the website. */
-const LOSES = ownComponent(
-  `return <div className="modal p-4">{title}<progress /><form><input /></form></div>;`,
-  "",
-  "Price card",
-);
+/** {@link LOSES}' name: as long as one can be, as its fields' labels are. */
+const LOSES_NAME =
+  "Prices, seasonal offers and what is in every box from the bakery, the tea room and all of our stores";
+
+/** What {@link LOSES} and {@link LOSES_MORE} draw: a form, and more that won't be on the website. */
+const LOSES_RENDER = `return <div className="modal p-4">{title}<progress /><form><input /></form></div>;`;
+
+/** A section's code (#2165) with a form, and four more fields a new one holds something in. */
+const LOSES = ownComponent(LOSES_RENDER, "", LOSES_NAME, {
+  place: "section",
+  fields: Object.fromEntries(
+    ["title", "one", "two", "three", "four"].map((name, at) => [
+      name,
+      { kind: "text" as const, label: `${LOSES_NAME.slice(0, -2)} ${at}` },
+    ]),
+  ),
+  defaults: { title: "Our prices", one: "Bread", two: "Cakes", three: "Pies", four: "Tea" },
+});
+
+/** A newer {@link LOSES}, with none of the four: what a use of it holds in them goes. */
+const LOSES_MORE = ownComponent(LOSES_RENDER, "", LOSES_NAME, {
+  place: "section",
+  fields: { title: { kind: "text", label: "Title" } },
+  defaults: { title: "Our prices" },
+});
 
 /**
  * A section made for the site whose code hasn't been kept on this computer, in every round's site:
@@ -147,6 +167,9 @@ export const KEPT_ELSEWHERE = storedOwn(
   "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops",
   "return <div>{title}</div>;",
 );
+
+/** Has main keep code again, once a case has held that. */
+let trustAgain: (() => Promise<void>) | undefined;
 
 /** `source` as a file called `name`, removed once the round is done. */
 function codeFile(name: string, source: string): string {
@@ -622,6 +645,42 @@ export const CASES: readonly FitCase[] = [
         }),
       ),
     ],
+  },
+  {
+    // Its first step asks two more things while the assistant is on (QS-7, #3150).
+    name: "Start a Site, the assistant on",
+    kind: "dialog",
+    windows: BOTH,
+    open: async ({ app, page }) => {
+      // Never asked: the site isn't made.
+      await turnOnAssistant(page, { baseUrl: "http://127.0.0.1:1234/v1" });
+      await chooseFromMenu(app, page, "File", "Start a Site…");
+      return shown(page.getByRole("dialog", { name: "Start a site" }));
+    },
+    changes: [
+      {
+        name: "a language chosen, with its longest note",
+        run: async (target) => {
+          const language = target.getByRole("combobox", { name: "Site language" });
+          await language.selectOption({ label: "Arabic" });
+          await expect(language).toHaveAccessibleDescription(/The layout stays left to right\.$/);
+          // But for less than a pixel of its 32: a scroll stops on a whole pixel of the screen, which
+          // at 125% leaves 0.15 px of the note outside. Not scrolled to, all of it is.
+          await expect(
+            target.getByText(/The layout stays left to right\.$/),
+            "the note brought into view",
+          ).toBeInViewport({ ratio: 0.97 });
+        },
+      },
+      {
+        name: "the business described",
+        run: (target) =>
+          target
+            .getByRole("textbox", { name: "Tell us about your business" })
+            .fill("A family bakery in Leeds. Warm and calm."),
+      },
+    ],
+    after: ({ page }) => assistantAsNew(page),
   },
   {
     name: "New Site",
@@ -1215,6 +1274,45 @@ export const CASES: readonly FitCase[] = [
     },
   },
   {
+    // Every setting it names (#3151), long: it scrolls, its buttons in view.
+    name: "Confirm: an AI app's change to many settings",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      // Not waited for, as above.
+      void askAiBridge(app, {
+        kind: "command",
+        name: "updateSettings",
+        input: {
+          general: {
+            name: "Rosa's Bakery and Tea Room",
+            description: "Bread and cakes for the whole of Leeds. ".repeat(7).trim(),
+            language: "fr",
+            styleBrief: "Warm and calm, like the shop: cream and soft browns. ".repeat(30).trim(),
+          },
+          contact: {
+            address: "The Old Mill, 1 High Street, Leeds",
+            openingHours: [{ days: ["tue", "wed", "thu"], opens: "07:00", closes: "15:00" }],
+            openingHoursNote: "Closed on bank holidays and for the first two weeks of August",
+            geo: { latitude: 53.8, longitude: -1.55 },
+          },
+          search: { includeSitemap: false },
+        },
+        app: "Claude",
+        appId: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+      }).catch(() => undefined);
+      const question = await shown(
+        page.getByRole("alertdialog", { name: /^Allow Claude to Change Site Settings: / }),
+      );
+      await expect(question).toContainText("Language: from English (United Kingdom) to French.");
+      for (const name of ["Allow", "Cancel"]) {
+        await expect(question.getByRole("button", { name, exact: true })).toBeInViewport({
+          ratio: 1,
+        });
+      }
+      return question;
+    },
+  },
+  {
     name: "Confirm: remove a destination",
     kind: "dialog",
     open: async ({ page }) => {
@@ -1547,10 +1645,48 @@ export const CASES: readonly FitCase[] = [
       await add.click({ timeout: CHECK_MS });
       // Its own group's: once it's been placed, Recently used lists it too.
       const group = panel.getByRole("list", { name: "Made for your site" });
-      await group.getByRole("button", { name: "Price card", exact: true }).click();
-      await group.getByRole("button", { name: "Actions for “Price card”" }).click();
+      await group.getByRole("button", { name: LOSES_NAME, exact: true }).click();
+      await group.getByRole("button", { name: `Actions for “${LOSES_NAME}”` }).click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
-      return shown(page.getByRole("alertdialog", { name: /^Delete “Price card”/ }));
+      return shown(page.getByRole("alertdialog", { name: `Delete “${LOSES_NAME}”` }));
+    },
+  },
+  // A newer file of the one the case before left on the Home page, which holds something in four
+  // fields it has no place for: the most the dialog says, then its code being kept, then not kept.
+  {
+    name: "Add from a File: one that replaces another",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await addFromFile(app, page, "newer.tsx", LOSES_MORE);
+      const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
+      await expect(dialog.getByText(/^The new one has no place for/)).toBeAttached({
+        timeout: CHECK_MS,
+      });
+      return dialog;
+    },
+    changes: [
+      {
+        name: "the code being kept",
+        run: async (dialog, { app }) => {
+          const answer = { status: "failed", reason: "unknown" };
+          trustAgain = await answerInMain(app, "trust:trust-code", { held: true, answer });
+          await dialog.getByRole("button", { name: "Keep the Code and Replace" }).click();
+          await expect(dialog.getByText(/^Replacing “/)).toBeVisible();
+        },
+      },
+      {
+        name: "the code not being kept",
+        run: async (dialog) => {
+          await trustAgain?.();
+          await expect(dialog.getByRole("alert")).toBeVisible();
+        },
+      },
+    ],
+    // Once: the next round in this worker, which may drive no changes, has another app.
+    after: async () => {
+      const again = trustAgain;
+      trustAgain = undefined;
+      await again?.();
     },
   },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never

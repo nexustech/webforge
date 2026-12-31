@@ -1,4 +1,5 @@
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { newId } from "@webforge/model";
 import { testImage } from "@webforge/model/testing";
 import { siteLibrary } from "@webforge/site-components";
@@ -185,6 +186,18 @@ describe("registerPreviewCommands: the site's code (#649)", () => {
     // An AI app waiting for the preview's address hears at once that none follows (#1255).
     expect(api.cancelNext).toHaveBeenCalledOnce();
     expect(api.cancelNext).toHaveBeenCalledWith(SESSION);
+  });
+
+  it("says the preview couldn't start when the code can't be asked about (#3138)", async () => {
+    const { registry, api, confirmCode } = setUp();
+    confirmCode.mockRejectedValue(new Error("IPC failed"));
+
+    await runSettled(registry, COMMAND_IDS.preview);
+    expect(toast.error).toHaveBeenLastCalledWith(t("preview.failed"));
+    await runSettled(registry, COMMAND_IDS.previewOnPhone);
+    expect(toast.error).toHaveBeenLastCalledWith(t("preview.phone.failed"));
+    expect(api.open).not.toHaveBeenCalled();
+    expect(api.phone).not.toHaveBeenCalled();
   });
 
   it("builds again once more code is trusted, which main builds with, while it follows", async () => {

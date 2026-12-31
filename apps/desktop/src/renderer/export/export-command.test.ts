@@ -507,20 +507,27 @@ describe("registerExportCommand", () => {
   it("exports from the defaults when the site's choices can't be read", async () => {
     const failures = vi.fn(async () => null);
     setFailureLog(failures);
-    const { registry, shown, finished } = setUp({
+    const { registry, flow, shown, finished } = setUp({
       choices: () => Promise.reject(new Error("IPC failed")),
     });
     registry.run(EXPORT_COMMAND_ID);
 
-    (await shown("web-address")).answer("skip");
+    (await shown("web-address")).answer("skip-always");
     const options = await shown("options");
-    expect(options.initial).toEqual(LAST);
-    options.answer(undefined);
+    expect(options.initial).toEqual({ ...LAST, askWebAddress: false });
+    options.answer(options.initial);
     await finished();
     setFailureLog(undefined);
-    // Only logged: the export goes on from the defaults (#2077).
     expect(failures).toHaveBeenCalledExactlyOnceWith("export.choices", "Error");
+    // Said, and nothing of this export takes the place of the choices kept (#3138).
+    expect(options.unread).toBe(true);
     expect(toast.error).not.toHaveBeenCalled();
+    expect(flow.saveChoices).not.toHaveBeenCalled();
+    expect(flow.exportSite).toHaveBeenCalledWith(
+      expect.objectContaining({ forget: true }),
+      expect.any(String),
+      expect.any(Function),
+    );
   });
 
   it("goes on when not asking again can't be remembered, and only logs it (#2077)", async () => {

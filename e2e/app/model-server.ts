@@ -32,7 +32,7 @@ export async function askModelServer(
   );
 }
 
-/** Turns the assistant on, asking `server`, as its settings and their consent do. */
+/** Turns the assistant on, asking `server`, as the person's *Turn On* does once they've agreed. */
 export async function turnOnAssistant(
   page: Page,
   server: Pick<ModelServer, "baseUrl">,

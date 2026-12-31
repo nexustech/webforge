@@ -191,6 +191,14 @@ describe("exportFeature", () => {
     expect(String(error.mock.calls)).not.toContain("read-only");
   });
 
+  it("keeps no choices of an export that says to forget them (#3138)", async () => {
+    const { invoke, choices } = setUp(toFolder("/sites/my-site"));
+    await expect(invoke({ ...request, forget: true })).resolves.toMatchObject({
+      status: "exported",
+    });
+    expect(choices.write).not.toHaveBeenCalled();
+  });
+
   it("answers the open site's last choices, and remembers new ones at once (3.3)", async () => {
     const { choicesOf, setChoices, choices } = setUp(toFolder(undefined));
 

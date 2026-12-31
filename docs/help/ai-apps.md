@@ -123,7 +123,9 @@ An AI never passes off a made-up fact as yours. If it needs one you didn't give,
 Some changes ask you first, with **Allow**:
 
 - changes that reach every page: the theme, a new page with a menu entry, deleting a page, Site Settings, the Header or Footer, or a shared section;
-- changing where visitors' money or details go, such as a Buy button's payment link, even on one page, though not a link to one of your own pages that replaces no web address, email address or phone number. The question names the element, such as the plan by its name, and where the link goes now and would go: a web address, or one of your pages, files or lists by its name. Changing your web address, phone number, email address or a social profile, or whether search engines may show your site, names the old one and the new one too.
+- changing where visitors' money or details go, such as a Buy button's payment link, even on one page, though not a link to one of your own pages that replaces no web address, email address or phone number. The question names the element, such as the plan by its name, and where the link goes now and would go: a web address, or one of your pages, files or lists by its name.
+
+A change to Site Settings names each setting it changes, from what it is to what it would be, such as _Language: from English to French._ More than two lines of opening hours, and your place on a map, are only said to change.
 
 Deleting a page asks as **Delete Page** does, and says how many pages change: links to it on other pages stop working. An app can't delete the Home page or _Page not found_.
 
@@ -144,7 +146,7 @@ Before an app's first change after you open your site, {appName} saves a version
 - to make your home page's main heading say what your business does and where, and each button say what happens when it's clicked;
 - to set the site's **Animations** once for the whole site rather than section by section, to keep it gentle, and never to animate a page's main heading or first image, which visitors should see at once.
 
-It's told about the words it writes too: to use the tone you ask for, or the one your site already has, and plain words otherwise; to say what your business does before any praise; and to leave a customer's quote as it is. It writes in your site's language. If you write to it in another while your pages still hold a template's English words, it's told to ask which you want, then change **Language** in [Site Settings](site-settings.md).
+It's told about the words it writes too: to use the tone you ask for, or the one your site already has, and plain words otherwise; to say what your business does before any praise; and to leave a customer's quote as it is. It writes in your site's language. If you write to it in another while your site is in English and its pages still hold a template's words, it's told to ask which you want, then change **Language** in [Site Settings](site-settings.md).
 
 An app is told all this as soon as it connects, whether or not it uses **Build a site from a description**, and so is the rule on [examples](#examples-never-made-up-facts) above.
 
@@ -168,7 +170,7 @@ Some changes ask whatever you chose:
 - changing your **Logo** or **Site icon**;
 - starting a new site.
 
-In Content mode, an app still can't change what Content mode doesn't allow.
+In Content mode, an app still can't change what Content mode doesn't allow. Your site's language is one: change it yourself, in **Site › Site Settings…**.
 
 ### While you were away
 

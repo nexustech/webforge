@@ -148,6 +148,7 @@ export {
   UNSAFE_KEYS,
 } from "./documents.js";
 export { type EditorMode, editorModeSchema } from "./editor-mode.js";
+export { isEmptyValue } from "./empty-value.js";
 export { escapeHtml, escapeHtmlText, escapeRegExp, unescapeHtml } from "./escape.js";
 export {
   clearEditedExamples,
@@ -334,7 +335,7 @@ export {
   removeNode,
   slotFieldsOf,
 } from "./node-tree.js";
-export { oneLine } from "./one-line.js";
+export { DOUBLE_QUOTES, oneLine } from "./one-line.js";
 export { oneOffColours } from "./one-off-colours.js";
 export {
   colorFieldsIn,

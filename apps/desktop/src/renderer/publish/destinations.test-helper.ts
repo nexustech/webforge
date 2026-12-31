@@ -1,6 +1,6 @@
-import type { PublishDestination } from "@webforge/model";
+import { createSite, type PublishDestination, type SiteDoc } from "@webforge/model";
 import { vi } from "vitest";
-import type { ListedDestination, PublishApi } from "../../shared/ipc/publish.js";
+import type { ListedDestination, PublishApi, PublishResult } from "../../shared/ipc/publish.js";
 import type { NetlifySaveCalls } from "./destinations-controller.js";
 import type { PublishDialogApi } from "./PublishDialog.js";
 
@@ -19,6 +19,29 @@ export const MADE = {
   name: "brave-otter-1a2b",
   url: "https://brave-otter-1a2b.netlify.app",
 };
+
+/** A publish that went live, and was found there. */
+export const LIVE: Extract<PublishResult, { status: "published" }> = {
+  status: "published",
+  url: "https://www.rosasbakery.co.uk/",
+  check: "live",
+  uploaded: 12,
+  unchanged: 0,
+  removed: 0,
+  versionSaved: true,
+};
+
+/** A site Site Check lets publish: nothing to fill in, and its web address. */
+export function publishable(): SiteDoc {
+  const site = createSite({
+    name: "Rosa's Bakery",
+    language: "en",
+    homeTitle: "Home",
+    notFoundTitle: "Not found",
+  });
+  site.settings.address.url = "https://www.rosasbakery.co.uk";
+  return site;
+}
 
 /** The main process's side, listing `listed` and changing it as asked; each call a spy. */
 export function fakePublish(listed: ListedDestination[]) {

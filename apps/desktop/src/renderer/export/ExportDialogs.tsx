@@ -37,8 +37,11 @@ const optionsSchema = z.strictObject({
   developerFiles: z.boolean(),
 });
 
-/** The export's options (3.3): a folder or a ZIP, and *Minify output*; developer files in Advanced. */
-function optionsSpec(advanced: boolean): FormSpec<OptionValues, OptionValues> {
+/**
+ * The export's options (3.3): a folder or a ZIP, and *Minify output*; developer files in Advanced.
+ * With `unread`, a line under them says they aren't the last export's (#3138).
+ */
+function optionsSpec(advanced: boolean, unread: boolean): FormSpec<OptionValues, OptionValues> {
   return {
     fields: () => [
       {
@@ -71,6 +74,13 @@ function optionsSpec(advanced: boolean): FormSpec<OptionValues, OptionValues> {
     ],
     schema: optionsSchema,
     toModel: (values) => values,
+    after: () => ({
+      [advanced ? "developerFiles" : "minify"]: unread && (
+        <p role="alert" className="text-sm">
+          {t("export.choicesUnread")}
+        </p>
+      ),
+    }),
   };
 }
 
@@ -207,7 +217,7 @@ export function ExportDialogs({
           description={t("export.dialog.description")}
           help={<HelpButton topic="export" />}
           confirm={t("export.dialog.confirm")}
-          spec={optionsSpec(shown.advanced)}
+          spec={optionsSpec(shown.advanced, shown.unread)}
           initial={{
             format: shown.initial.format,
             minify: shown.initial.minify,

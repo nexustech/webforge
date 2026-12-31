@@ -114,11 +114,11 @@ describe("how an AI is told the site's words should sound (NV-2, #3110)", () => 
     }
   });
 
-  it("asks once about the language, only while the template's English words are there", () => {
+  it("asks once about the language, only while the site is in English with the template's words (#3150)", () => {
     expect(SITE_VOICE_GUIDANCE).toContain(
-      "Only while the pages still hold the template's English words, and the person writes to you " +
-        "in another language: ask once which they want, or use theirs if you can't ask. If it isn't " +
-        "the site's, set it",
+      "Only while the site's language is English (en or en-GB, say), its pages still hold the " +
+        "template's words, and the person writes to you in another language: ask once which they " +
+        "want, or use theirs if you can't ask. If it isn't the site's, set it",
     );
     expect(SITE_VOICE_GUIDANCE).toContain("Don't ask about it on a site with its own words");
     // As the command takes it: a tag, never the language's name.

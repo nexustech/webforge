@@ -149,6 +149,14 @@ describe("projectFeature", () => {
     await expect(languageMade()).resolves.toBe("en-IE");
   });
 
+  it("tells the quick start the language a new site would start in (#3150)", async () => {
+    let country = "GB";
+    const { invoke } = setUp({}, { country: () => country });
+    await expect(invoke(projectChannels.newSiteLanguage)).resolves.toBe("en-GB");
+    country = "FR";
+    await expect(invoke(projectChannels.newSiteLanguage)).resolves.toBe("en");
+  });
+
   it("refuses a New Site request without a name, or for a template the app doesn't have", async () => {
     const { session, invokeRaw } = setUp();
 
@@ -156,6 +164,7 @@ describe("projectFeature", () => {
       undefined,
       { ...bakery, name: "  " },
       { ...bakery, template: "../../secrets" },
+      { ...bakery, language: "tlh" },
       { ...bakery, extra: true },
     ]) {
       // Refused by the contract, sent as it is.

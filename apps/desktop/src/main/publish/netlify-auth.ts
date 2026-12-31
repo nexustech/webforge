@@ -11,6 +11,13 @@ import { canSignInWith } from "./netlify-ipc.js";
 /** How long a sign-in waits for its site to be chosen before it's dropped. */
 const KEEP_MS = 30 * 60_000;
 
+/**
+ * How long each call to Netlify may take, its tries and every page of a list included (#3138): as
+ * long as the check of an AI key. Without it, one that never answers held the person for minutes.
+ * Signing in through the browser isn't one of these: it waits for the person, who has Cancel Sign-In.
+ */
+const CALL_LIMIT_MS = 30_000;
+
 /** What Netlify sign-in needs from the main process. */
 export type NetlifySignInsOptions = {
   /** Opens a URL in the person's browser: `shell.openExternal`. */
@@ -22,6 +29,7 @@ export type NetlifySignInsOptions = {
   /** Injectable for tests. */
   readonly fetch?: typeof fetch;
   readonly now?: () => number;
+  readonly callLimitMs?: number;
 };
 
 /** The sign-ins made and not yet saved for a site, by handle. */
@@ -50,6 +58,9 @@ export function createNetlifySignIns(options: NetlifySignInsOptions): NetlifySig
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     ...(options.apiBase === undefined ? {} : { apiBase: options.apiBase }),
   };
+  /** Netlify's API as `token` reaches it, each call within the limit. */
+  const clientWith = (token: string) =>
+    netlifyClient({ token, timeLimitMs: options.callLimitMs ?? CALL_LIMIT_MS, ...network });
   const held = new Map<string, { readonly token: string; readonly at: number }>();
   // Each sign-in past its 30 minutes goes as another is held or read, so a dialog closed without
   // saving (and without `forget`) leaves its token no longer than that.
@@ -86,16 +97,16 @@ export function createNetlifySignIns(options: NetlifySignInsOptions): NetlifySig
     async signInWithToken(token, signal) {
       const trimmed = token.trim();
       if (trimmed === "") throw new PublishError("unauthorized", "No token was given");
-      await netlifyClient({ token: trimmed, ...network }).currentUser(signal);
+      await clientWith(trimmed).currentUser(signal);
       return hold(trimmed);
     },
 
     client(handle) {
       const token = tokenOf(handle);
-      return token === undefined ? undefined : netlifyClient({ token, ...network });
+      return token === undefined ? undefined : clientWith(token);
     },
 
-    clientWith: (token) => netlifyClient({ token, ...network }),
+    clientWith,
 
     token: tokenOf,
 

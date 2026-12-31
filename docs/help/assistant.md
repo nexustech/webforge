@@ -74,6 +74,8 @@ A model on this computer or your local network can take a few minutes to start, 
 
 While the assistant is on, **Start a Site…**'s first step asks you to **Tell us about your business**: a few sentences on what you offer, who for, and what makes you different.
 
+Under it, **Site language** is the language the assistant writes in, and your site's **Language** in [Site Settings](site-settings.md#general). Leave it alone for the English your computer uses. Choose another, such as French, and the assistant writes many of your pages' words in it once your site opens. The template's other words stay in English until you change them. If you don't tell it about your business, your site starts with the template's English words. Arabic, Hebrew, Persian and Urdu are written from right to left, but the layout of your site stays left to right.
+
 1. Once your new site opens, the assistant writes the words of its home page and About page from what you said, in place of the template's. The site's question comes first, as {appName} asks it for every site.
 2. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
 3. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**. A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Keep the Template's Words** ends the wait.
@@ -108,7 +110,7 @@ If what you asked could mean several things, such as "Make it look more professi
 - Or type your own answer in **Message the assistant** and press Enter or click **Send as Your Answer**.
 - The same reply then carries on with your answer, and the card keeps what you chose.
 
-It may also ask which language your site should be in, if you write to it in another language while your pages still hold a template's English words. If you choose another, it changes **Language** in [Site Settings](site-settings.md) too.
+It may also ask which language your site should be in, if you write to it in another language while your site is in English and its pages still hold a template's words. If you choose another, it changes **Language** in [Site Settings](site-settings.md) too.
 
 Nothing on your site changes while it waits, and it asks about each thing once in a reply. Click **Stop** to end the reply without answering: the card then says _Not answered_. A question doesn't ask your permission for a change: changes that need it ask as they always do.
 

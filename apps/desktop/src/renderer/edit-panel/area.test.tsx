@@ -95,4 +95,41 @@ describe("editPanelArea (#668)", () => {
     expect(row.getAttribute("aria-expanded")).toBe("true");
     expect(closed()).toEqual({});
   });
+
+  it("says the selected one goes without some of its styles on a page with too many (#2165)", () => {
+    const team = teamComponent();
+    const site = starterSite();
+    site.components[team.id] = team;
+    site.pages[site.homePageId]?.doc.content.push(testNode(team.type, "team"));
+    const session = sessionWith(site);
+    const registries = registriesForTest();
+    const drawings = {
+      ...ownDrawingsForTest(session),
+      unstyled: createStore<ReadonlySet<string>>(() => new Set(["team"])),
+    };
+    editPanelArea.register(
+      editorContextForTest({
+        ...registries,
+        session,
+        ...servicesForTest(
+          [SiteWide, registries.siteWide],
+          [OwnThemes, ownThemesForTest()],
+          [OwnDrawings, drawings],
+          [TrustedCode, codeTrustForTest(session)],
+          [ItemToShow, createStore(() => ({}))],
+        ),
+      }),
+    );
+    session.select("team");
+    const Edit = registries.panels.list()[0]?.component;
+    if (Edit === undefined) throw new Error("no panel");
+    render(
+      <CommandRegistryProvider registry={registries.commands}>
+        <Edit />
+      </CommandRegistryProvider>,
+    );
+
+    const words = t("componentImport.unstyled", { name: team.descriptor.label });
+    expect(screen.getByText(words)).toBeDefined();
+  });
 });

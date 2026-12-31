@@ -15,8 +15,8 @@ import type { Plan } from "@webforge/tools/scaffold/plan";
  */
 export type IpcReach = { readonly site: true } | { readonly site: false; readonly reason: string };
 
-/** The calls check's table (#3100): each call's row, which a new one doesn't compile without. */
-const CALL_TABLE = "apps/desktop/src/renderer/testing/calls/call-table.test-helper.ts";
+/** The calls check's folder (#3100): each domain's rows, which a new call doesn't compile without. */
+const CALLS_CHECK = "apps/desktop/src/renderer/testing/calls";
 
 const SESSIONS_TEST = "apps/desktop/src/shared/ipc-sessions.test.ts";
 
@@ -73,6 +73,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
   const channel = `${domain}:status`;
   const feature = `${domain}Feature`;
   const { site } = reach;
+  const rows = `${CALLS_CHECK}/rows/${domain}.test-helper.ts`;
   return {
     files: {
       [contract]: [
@@ -108,6 +109,17 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
         `import { ${domain}Channels } from "./${domain}.js";`,
         "",
         `describeChannels("${domain}", ${domain}Channels);`,
+        "",
+      ].join("\n"),
+      // Its calls' rows in the calls check (#3100).
+      [rows]: [
+        'import type { ipcDomains } from "../../../../shared/ipc-contract.js";',
+        'import type { RowsOf } from "../call-row.test-helper.js";',
+        "",
+        `/** The rows of \`${domain}\`'s calls (#3100): see \`call-row.test-helper.ts\`. */`,
+        `export const ${domain}Rows: RowsOf<typeof ipcDomains.${domain}> = {`,
+        '  status: { notUsed: "Written by the scaffold: nothing makes it yet" },',
+        "};",
         "",
       ].join("\n"),
       [`apps/desktop/src/main/${domain}/${domain}-ipc.ts`]: [
@@ -203,13 +215,14 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
       ],
       [SESSIONS_TEST]: [(text) => listChannel(text, channel, reach)],
       // Nothing in the editor makes the call yet: once it does, the calls check asks for an entry.
-      [CALL_TABLE]: [
+      [`${CALLS_CHECK}/call-table.test-helper.ts`]: [
+        (text) => addImport(text, `./rows/${domain}.test-helper.js`, `${domain}Rows`),
         (text) =>
           addEntry(
             text,
-            "export const CALLS: CallTable = {",
+            "export const CALLS: TableOf<typeof ipcDomains> = {",
             "\n};",
-            `${domain}: { status: { notUsed: "Written by the scaffold: nothing makes it yet" } },`,
+            `${domain}: ${domain}Rows,`,
           ),
       ],
       [`${shared}/webforge-api.ts`]: [
@@ -258,7 +271,7 @@ export function ipcDomainPlanFor(root: string, names: Names, reach: IpcReach | u
       `Fill in ${contract} (the calls, keyed by method, and their zod schemas), then main's handlers.`,
       `The renderer calls it as window.webforge.${domain}; an event or a reshaped argument makes the`,
       `preload's own builder (preload/api/${domain}.ts), as docs/extending.md shows.`,
-      `Give each call its row in ${CALL_TABLE}: an entry, when somebody waits for it.`,
+      `Give each call its row in ${rows}: an entry, when somebody waits for it.`,
       site
         ? `Each new call that reads or changes the open site takes the opening first: list it in ${SESSIONS_TEST}'s SITE_CHANNELS.`
         : `List each new call in ${SESSIONS_TEST}, with why it needn't name the opening, or as the site's.`,

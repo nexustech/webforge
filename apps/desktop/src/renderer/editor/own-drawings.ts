@@ -49,7 +49,7 @@ export const UNSTYLED_MS = 1000;
  * every compile ran out of its time, and nothing on the canvas was styled again (#2163).
  *
  * One page past either by itself shows the components that don't fit without their styles, on the
- * canvas only, and nothing says so yet: the component's own error could (#2165).
+ * canvas only, and the Edit panel says so ({@link OwnDrawings.unstyled}, #2165).
  */
 export const CLASSES_MAX = 3_000;
 export const VARIANT_CLASSES_MAX = 800;
@@ -108,6 +108,11 @@ export type OwnDrawings = DrawnClasses & {
    * hasn't shown, and Site Check has to list what main found with them.
    */
   told(drawings: OwnDrawingsByKey): void;
+  /** The elements on the page shown without some of their styles: there are too many for the canvas. */
+  readonly unstyled: Pick<
+    StoreApi<ReadonlySet<string>>,
+    "getState" | "getInitialState" | "subscribe"
+  >;
   /** How many drawings have come: `drawnOn` and `catalogue` may say more each time it changes. */
   readonly count: Pick<StoreApi<number>, "getState" | "getInitialState" | "subscribe">;
 };
@@ -234,6 +239,7 @@ export function createOwnDrawings({
   const classes = createStore<readonly string[]>(() => []);
   const styled = createStore<ReadonlySet<string>>(() => new Set());
   const count = createStore<number>(() => 0);
+  const unstyled = createStore<ReadonlySet<string>>(() => new Set());
 
   /** A number for each version of a component, which the document keeps while it's unchanged. */
   const names = new WeakMap<StoredComponent, number>();
@@ -328,7 +334,29 @@ export function createOwnDrawings({
     /** Whether what no longer held was asked for again already since the page changed. */
     let askedSpoiled = false;
 
-    const tell = () => engine.setDrawings((nodeId) => shown.get(nodeId)?.drawing);
+    /** Works out {@link OwnDrawings.unstyled} from what's shown and the classes there's CSS for. */
+    const noteUnstyled = () => {
+      const have = new Set(classes.getState());
+      const lacking = [...shown].flatMap(([nodeId, placed]) =>
+        classesOf(placed.drawing).every((name) => have.has(name)) ? [] : [nodeId],
+      );
+      unstyled.setState(new Set(lacking), true);
+    };
+
+    /** Styles those left without, once what's on the page fits again: another went, or changed. */
+    const restyle = () => {
+      if (unstyled.getState().size === 0) return;
+      const all = new Set(
+        [...shown.values(), ...held.values()].flatMap(({ drawing }) => classesOf(drawing)),
+      );
+      if (canCompile(all)) classes.setState([...all], true);
+    };
+
+    const tell = () => {
+      engine.setDrawings((nodeId) => shown.get(nodeId)?.drawing);
+      noteUnstyled();
+      restyle();
+    };
 
     /** Drops what waits in the place of `nodeId`. The next to wait there has a second of its own. */
     const drop = (nodeId: string) => {
@@ -466,6 +494,7 @@ export function createOwnDrawings({
 
     const stop = [
       styled.subscribe(() => showHeld((_, next) => isStyled(next))),
+      classes.subscribe(noteUnstyled),
       engine.onStyled(() => {
         ready = true;
         for (const id of waiting.keys()) void drawNext(id);
@@ -501,6 +530,7 @@ export function createOwnDrawings({
       clearTimeout(again);
       for (const nodeId of held.keys()) drop(nodeId);
       for (const each of stop) each();
+      unstyled.setState(new Set(), true);
     };
   };
 
@@ -587,6 +617,7 @@ export function createOwnDrawings({
     catalogue,
     catalogueForPublish,
     told,
+    unstyled,
     count,
   };
 }
