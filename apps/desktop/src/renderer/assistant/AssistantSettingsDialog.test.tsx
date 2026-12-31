@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describedText } from "@webforge/test-utils";
 import { type ComponentType, StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import {
   createFakeAssistant,
   FAKE_STATUS,
@@ -452,10 +453,43 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     expect(await screen.findByText("The assistant is off")).toBeDefined();
   });
 
+  describe("a double-click on what opened it (#3181)", () => {
+    it("changes nothing with its second click, whatever that lands on", async () => {
+      const { api, enable, update, dialog } = shown();
+      const off = await dialog.findByRole("button", { name: "Turn Off" });
+      fireEvent.click(off, { detail: 2 });
+      fireEvent.click(dialog.getByRole("radio", { name: /^Ollama/ }), { detail: 2 });
+      expect(enable).not.toHaveBeenCalled();
+      expect(update).not.toHaveBeenCalled();
+      expect(await api.status()).toEqual(FAKE_STATUS);
+      // One click of its own does.
+      fireEvent.click(off, { detail: 1 });
+      expect(enable).toHaveBeenCalledOnce();
+    });
+
+    it("isn't closed by a second click beside it, and is by one later", async () => {
+      const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+      const close = vi.fn();
+      const api = createFakeAssistant();
+      render(<AssistantSettingsDialog opened={OPENING} onOpenChange={close} api={api} />);
+      await screen.findByRole("button", { name: "Turn Off" });
+      const overlay = document.querySelector('[data-slot="dialog-overlay"]') as Element;
+      const outside = userEvent.setup({ delay: null, pointerEventsCheck: 0 });
+      now.mockReturnValue(1400);
+      await outside.click(overlay);
+      expect(close).not.toHaveBeenCalled();
+      now.mockReturnValue(1600);
+      await outside.click(overlay);
+      expect(close).toHaveBeenCalledWith(false);
+      now.mockRestore();
+    });
+  });
+
   it("is a line in Settings › Assistant that opens the dialog", async () => {
     const register = vi.fn((_entry: unknown) => () => undefined);
     let Dialog: ComponentType = () => null;
-    const settings = registerAssistantSettings(
+    const request = createDialogRequest();
+    const remove = registerAssistantSettings(
       { register },
       {
         register: (dialog) => {
@@ -464,13 +498,14 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
         },
       },
       createFakeAssistant(),
+      request,
     );
     expect(register.mock.calls[0]?.[0]).toMatchObject({ id: "assistant", heading: "app" });
     render(<Dialog />);
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    settings.open();
+    request.open();
     expect(await screen.findByRole("dialog", { name: "Assistant" })).toBeDefined();
-    settings.remove();
+    remove();
   });
 });

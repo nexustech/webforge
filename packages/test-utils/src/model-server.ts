@@ -20,13 +20,18 @@ export type ModelAnswer = {
   readonly calls?: readonly { readonly name: string; readonly input?: unknown }[];
   /** Why it stopped, where that isn't its words' or its calls' end; null for one left unfinished. */
   readonly finish?: string | null;
+  /** What it cost, in US dollars, as OpenRouter says it: none by default, as a local model's. */
+  readonly costUsd?: number;
 };
+
+/** The server's refusal, by its HTTP status (401: the key isn't accepted), in place of an answer. */
+type ModelRefusal = { readonly refused: number };
 
 /**
  * An answer made from the message asked: of as many texts as it wants, say, or one that waits, for a
  * test to see what shows meanwhile.
  */
-type AnswerTo = (body: unknown) => ModelAnswer | Promise<ModelAnswer>;
+type AnswerTo = (body: unknown) => ModelAnswer | ModelRefusal | Promise<ModelAnswer | ModelRefusal>;
 
 /**
  * An answer through the Responses API: its thoughts, words and calls in the order the model gave
@@ -56,20 +61,24 @@ export type ModelServerOptions = {
    */
   readonly listen: (server: Server, host: string) => Promise<number>;
   /** Its answers, one after another: once they've run out, {@link MODEL_REPLY}. */
-  readonly answers?: readonly (ModelAnswer | AnswerTo)[];
+  readonly answers?: readonly (ModelAnswer | ModelRefusal | AnswerTo)[];
   /** Its answers to those who ask through the Responses API, as {@link answers} are given. */
   readonly items?: readonly (readonly ModelItem[])[];
 };
 
 /** An answer as an OpenAI-style server streams it. */
-export function streamedAnswer(id: number, { text, calls = [], finish }: ModelAnswer): string {
-  const chunk = (delta: object, reason: string | null) =>
+export function streamedAnswer(
+  id: number,
+  { text, calls = [], finish, costUsd }: ModelAnswer,
+): string {
+  const chunk = (delta: object, reason: string | null, more = {}) =>
     `data: ${JSON.stringify({
       id: `answer-${id}`,
       object: "chat.completion.chunk",
       created: 1,
       model: STAND_IN_MODEL,
       choices: [{ index: 0, delta, finish_reason: reason }],
+      ...more,
     })}\n\n`;
   const toolCalls = calls.map(({ name, input = {} }, index) => ({
     index,
@@ -83,7 +92,11 @@ export function streamedAnswer(id: number, { text, calls = [], finish }: ModelAn
     ...(finish === null
       ? []
       : [
-          chunk({}, finish ?? (toolCalls.length === 0 ? "stop" : "tool_calls")),
+          chunk(
+            {},
+            finish ?? (toolCalls.length === 0 ? "stop" : "tool_calls"),
+            costUsd === undefined ? {} : { usage: { cost: costUsd } },
+          ),
           "data: [DONE]\n\n",
         ]),
   ].join("");
@@ -149,13 +162,20 @@ export async function startModelServer({
     if (request.method === "POST" && (asItems || request.url === "/v1/chat/completions")) {
       const body: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
       const nth = requests.push({ headers: request.headers, body });
-      response.writeHead(200, { "Content-Type": "text/event-stream" });
       if (asItems) {
+        response.writeHead(200, { "Content-Type": "text/event-stream" });
         response.end(streamedItems(nth, items[nth - 1] ?? [{ text: MODEL_REPLY }]));
         return;
       }
-      const answer = answers[nth - 1] ?? { text: MODEL_REPLY };
-      response.end(streamedAnswer(nth, typeof answer === "function" ? await answer(body) : answer));
+      const given = answers[nth - 1] ?? { text: MODEL_REPLY };
+      const answer = typeof given === "function" ? await given(body) : given;
+      if ("refused" in answer) {
+        response.writeHead(answer.refused);
+        response.end();
+        return;
+      }
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      response.end(streamedAnswer(nth, answer));
       return;
     }
     response.writeHead(404);

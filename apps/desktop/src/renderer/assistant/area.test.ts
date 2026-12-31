@@ -20,7 +20,7 @@ vi.mock("./register-assistant-panel.js", () => ({
   },
 }));
 vi.mock("./register-assistant-settings.js", () => ({
-  registerAssistantSettings: () => ({ open: () => undefined, remove: () => undefined }),
+  registerAssistantSettings: () => () => undefined,
 }));
 vi.mock("./register-assistant-examples.js", () => ({
   registerAssistantExamples: () => ({ open: () => undefined, remove: () => undefined }),

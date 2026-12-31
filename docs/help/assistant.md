@@ -87,6 +87,8 @@ Under it, **Site language** is the language the assistant writes in, and your si
 
 If you stop the writing, or a part of it fails, the words already written stay. The others are listed under **Still the template's words**. Click **Write the Rest** to have only those written, or **Use These** to use what you have. If you press **Esc** or click the X of **Words for Your Pages** instead, {appName} asks before the words are thrown away. **Keep the Template's Words** doesn't ask.
 
+If the assistant can't write because of its settings, such as your monthly limit or your sign-in, click **Assistant Settings…** under the message. Put it right there, click **Close**, then click **Write the Rest**, or **Try Again** if nothing was written yet. The words written, and your changes to them, stay as they were.
+
 What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_, or _Wrote some of the home and About pages' words_ if some weren't written. The assistant is told your business's name, its kind, what you said, the template's words on those two pages and, for a later part, the words written so far, with any changes you've made to them: nothing else of the site. What you said is kept with your site as its **Style brief**, which the assistant and AI apps read before they style it: change or clear it in [Site Settings](site-settings.md#general). It's never published.
 
 ### Examples, never made-up facts

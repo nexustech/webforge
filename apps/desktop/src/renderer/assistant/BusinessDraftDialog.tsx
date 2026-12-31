@@ -14,10 +14,12 @@ import {
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import { useId, useRef, useState } from "react";
+import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { BusinessText } from "./business-draft.js";
 import { type BusinessProgress, isWritten } from "./business-parts.js";
 import { SiteConsent } from "./Consent.js";
-import { errorMessage, laterPartMessage } from "./error-actions.js";
+import { ErrorActions } from "./ErrorActions.js";
+import { errorMessage, isForSettings, laterPartMessage, stoppedBy } from "./error-actions.js";
 import type { DraftState } from "./use-draft.js";
 
 /** Props of {@link BusinessDraftDialog}. */
@@ -29,11 +31,15 @@ export type BusinessDraftDialogProps = {
   readonly state: DraftState;
   /** The person stopped the writing part-way (#3155). */
   readonly stopped: boolean;
+  /** The assistant's status since the part failed, once its settings have changed; otherwise null. */
+  readonly changedTo: AssistantStatus | null;
   /** For each drafted text, whether it holds an example (#1228): listed for the person to check. */
   readonly examples?: readonly boolean[] | undefined;
   readonly onSiteAnswer: (allowed: boolean) => void;
   /** The person's `word` for the text `index`: empty for one that keeps the template's. */
   readonly onWord: (index: number, word: string) => void;
+  /** Opens the assistant's settings, over this. */
+  readonly onSettings: () => void;
   /** Stops the writing, and keeps what's written. */
   readonly onStop: () => void;
   /** Asks for the parts that aren't written. */
@@ -52,14 +58,25 @@ function messageFor(
   { parts, partsWritten }: BusinessProgress,
   state: DraftState,
   stopped: boolean,
+  changedTo: AssistantStatus | null,
 ): string | undefined {
   if (stopped) return t("assistant.business.stopped");
   switch (state.step) {
     case "denied":
       return t("assistant.siteDenied");
-    case "failed":
+    case "failed": {
       // The button after a later part is Write the Rest, not Try Again.
-      return (partsWritten > 0 ? laterPartMessage : errorMessage)(state.error, state.provider);
+      const say = partsWritten > 0 ? laterPartMessage : errorMessage;
+      if (changedTo === null) return say(state.error, state.provider);
+      // Never what no longer holds (#3181): what stops it now, or that they can go on.
+      const now = stoppedBy(changedTo);
+      if (now !== undefined) return say(now, changedTo.provider);
+      return t(
+        partsWritten > 0
+          ? "assistant.business.settingsChangedRest"
+          : "assistant.business.settingsChanged",
+      );
+    }
     case "writing": {
       const at = { part: partsWritten + 1, parts: parts.length };
       if (partsWritten > 0) return t("assistant.business.writingRest", at);
@@ -86,6 +103,9 @@ function messageFor(
  * the Template's Words* throws the words away without asking. *Try Again* and the site's *Use on This
  * Site* leave a shorter dialog, so their second click lands outside it, which closes it only once all
  * the words are written: the business's description is given once, so they can't be asked for again.
+ *
+ * A failure that _Settings › Assistant_ puts right has its button under the message (#3181), as this
+ * dialog covers every other way there.
  */
 export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
   const { state, progress, stopped } = props;
@@ -101,11 +121,11 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
   const left = cutShort ? texts.slice(words.length) : [];
   // How many drafted texts hold an example (#1228), listed above them once they've all come.
   const exampleCount = writing ? 0 : (props.examples?.filter(Boolean).length ?? 0);
-  // Once there's been one, its place is kept until the words go: the list below stays still as the
+  // Once there's been one, its place is kept until more are written: the list below stays still as the
   // person corrects the last.
   const [hadExamples, setHadExamples] = useState(false);
-  if (hadExamples ? !some : exampleCount > 0) setHadExamples(!hadExamples);
-  const message = messageFor(progress, state, stopped);
+  if (hadExamples ? !some || writing : exampleCount > 0) setHadExamples(!hadExamples);
+  const message = messageFor(progress, state, stopped, props.changedTo);
   return (
     <Dialog
       open={props.open}
@@ -147,14 +167,19 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
               some ? undefined : "min-h-16",
             )}
           >
-            <div
-              ref={messageText}
-              role={writing || stopped ? "status" : "alert"}
-              tabIndex={-1}
-              className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring"
-            >
-              <p className="m-0">{message}</p>
-              {cutShort ? <p className="m-0">{t("assistant.business.someWritten")}</p> : null}
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <div
+                ref={messageText}
+                role={writing || stopped ? "status" : "alert"}
+                tabIndex={-1}
+                className="flex flex-col gap-1 rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring"
+              >
+                <p className="m-0">{message}</p>
+                {cutShort ? <p className="m-0">{t("assistant.business.someWritten")}</p> : null}
+              </div>
+              {!stopped && state.step === "failed" && isForSettings(state.error) ? (
+                <ErrorActions actions={["settings"]} onSettings={props.onSettings} />
+              ) : null}
             </div>
             {writing && some ? (
               <Button

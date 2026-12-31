@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import { disposers } from "../editor/disposers.js";
 import { type SettingsRegistry, settingsPart } from "../editor/settings-registry.js";
-import { createDialogRequest } from "../shell/dialog-request.js";
+import type { DialogRequest } from "../shell/dialog-request.js";
 import type { WindowDialogRegistry } from "../shell/window-dialogs.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 
@@ -27,15 +27,15 @@ const assistantSpec = (
 });
 
 /**
- * Adds *Settings › Assistant* (6.9c) and the dialog it opens, drawn once by the window. Returns how
- * to open the dialog, for the panel's *Set Up the Assistant…*, and how to remove both.
+ * Adds *Settings › Assistant* (6.9c) and the dialog it opens, drawn once by the window and
+ * opened with `shown`, by the panel's *Set Up the Assistant…* too. Returns how to remove both.
  */
 export function registerAssistantSettings(
   settings: Pick<SettingsRegistry, "register">,
   dialogs: Pick<WindowDialogRegistry, "register">,
   api: AssistantApi,
-): { readonly open: () => void; readonly remove: () => void } {
-  const shown = createDialogRequest();
+  shown: DialogRequest,
+): () => void {
   const open = () => shown.open();
   function Dialog() {
     return (
@@ -46,7 +46,7 @@ export function registerAssistantSettings(
       />
     );
   }
-  const stops = disposers(
+  return disposers(
     dialogs.register({
       id: "assistantSettings",
       component: Dialog,
@@ -68,11 +68,5 @@ export function registerAssistantSettings(
           save: () => undefined,
         }),
     }),
-  );
-  return {
-    open,
-    remove: () => {
-      stops.dispose();
-    },
-  };
+  ).dispose;
 }

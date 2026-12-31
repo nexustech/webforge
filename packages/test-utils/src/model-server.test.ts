@@ -121,4 +121,12 @@ describe("the stand-in model", () => {
     const next = chunks((await ask(`${baseUrl}/chat/completions`, {})).body);
     expect(next[0].delta.content).toBe(MODEL_REPLY);
   });
+
+  it("says what an answer cost, or refuses one, when a test has it do so", async () => {
+    const { baseUrl } = await start([{ text: "Hi.", costUsd: 5 }, () => ({ refused: 401 })]);
+    const paid = (await ask(`${baseUrl}/chat/completions`, {})).body;
+    expect(paid).toContain('"usage":{"cost":5}');
+    expect((await ask(`${baseUrl}/chat/completions`, {})).status).toBe(401);
+    expect((await ask(`${baseUrl}/chat/completions`, {})).body).not.toContain("usage");
+  });
 });

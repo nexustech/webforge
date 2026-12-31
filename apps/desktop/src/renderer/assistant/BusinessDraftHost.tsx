@@ -17,6 +17,8 @@ export type BusinessDraftHostProps = {
   readonly takeAbout: (sessionId: string) => Promise<string | null>;
   /** The open site's session in main. */
   readonly sessionId: string;
+  /** Opens the assistant's settings, over the dialog. */
+  readonly onSettings: () => void;
 };
 
 /**
@@ -25,8 +27,15 @@ export type BusinessDraftHostProps = {
  * About pages' words, asking this site's question first. It's asked for them in parts, one after
  * another (#3155), and what's written stays if a later one fails or is stopped. The person reviews
  * and changes them, and *Use These* keeps them as one undo step; Cancel keeps the template's.
+ * The assistant's settings open over it (#3181), so what's written and said is here to go on from.
  */
-export function BusinessDraftHost({ session, api, takeAbout, sessionId }: BusinessDraftHostProps) {
+export function BusinessDraftHost({
+  session,
+  api,
+  takeAbout,
+  sessionId,
+  onSettings,
+}: BusinessDraftHostProps) {
   const { status, isUnread } = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
@@ -80,6 +89,7 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   }, [about, known]);
 
   if (progress === null) return null;
+  const failed = draft.state.step === "failed" ? draft.state : undefined;
   const close = () => {
     draft.close();
     setProgress(null);
@@ -90,9 +100,11 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
       progress={progress}
       state={draft.state}
       stopped={stopped}
+      changedTo={failed !== undefined && failed.status !== status ? status : null}
       examples={draftExamples(site(), progress.texts, progress.draft, progress.words)}
       onSiteAnswer={draft.answerSite}
       onWord={(index, word) => setProgress(withWord(progress, index, word))}
+      onSettings={onSettings}
       onStop={() => {
         draft.close();
         setStopped(true);

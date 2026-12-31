@@ -13,7 +13,7 @@ import {
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   ASSISTANT_CONSENT_VERSION,
   type AssistantApi,
@@ -30,6 +30,9 @@ import { useStatusCall } from "./use-status-call.js";
 
 /** The monthly limit's bounds, in US dollars (ADR 0026 §5): as main checks them. */
 const LIMIT = { min: 1, max: 1000 } as const;
+
+/** How long a double-click's second click may come after its first, in ms: Windows' own setting. */
+const DOUBLE_CLICK_MS = 500;
 
 /** Props of {@link AssistantSettingsDialog}. */
 export type AssistantSettingsDialogProps = {
@@ -99,6 +102,9 @@ function useStatus(api: AssistantSettingsDialogProps["api"], opened: object | nu
  * does, so it isn't a part of Settings, which saves on Save, and says beside itself when main
  * couldn't do it (#2754). *Turn Off* deletes the key from this computer; one it couldn't delete is
  * said in each opening until it's gone (#2755).
+ *
+ * As its controls act at once, a double-click on what opened it does nothing here (#3181): it may
+ * open under the pointer, with _Turn Off_ or another provider where the second click lands.
  */
 export function AssistantSettingsDialog({
   opened,
@@ -106,6 +112,10 @@ export function AssistantSettingsDialog({
   api,
 }: AssistantSettingsDialogProps) {
   const open = opened !== null;
+  const openedAt = useRef(0);
+  useEffect(() => {
+    if (opened !== null) openedAt.current = performance.now();
+  }, [opened]);
   const [loaded, setStatus] = useStatus(api, opened);
   const status = loadedOr<AssistantStatus | undefined>(loaded, undefined);
   const [asking, setAsking] = useState(false);
@@ -162,7 +172,17 @@ export function AssistantSettingsDialog({
     limit !== "" && Number.isFinite(typed) && typed >= LIMIT.min && typed <= LIMIT.max;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent
+        className="sm:max-w-lg"
+        onClickCapture={(event) => {
+          if (event.detail < 2) return;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
+        onInteractOutside={(event) => {
+          if (performance.now() - openedAt.current < DOUBLE_CLICK_MS) event.preventDefault();
+        }}
+      >
         {/* A limit typed and not set yet; the sections report their own (#1439). */}
         <UnsavedChanges changed={limit !== ""} />
         <DialogHeader>

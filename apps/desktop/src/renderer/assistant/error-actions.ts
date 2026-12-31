@@ -53,6 +53,24 @@ export function errorActions(
 }
 
 /**
+ * Whether _Settings › Assistant_ is the way on from `code` where a dialog covers the rest of the
+ * window (#3181). `consent-needed` too: only the panel has the consent screen that offers it there.
+ */
+export const isForSettings = (code: AssistantErrorCode): boolean =>
+  code === "consent-needed" || ACTIONS[known(code)].includes("settings");
+
+/**
+ * What still stops the assistant with the settings as `status` has them, in the order main checks;
+ * undefined when nothing it tells of does.
+ */
+export function stoppedBy(status: AssistantStatus): AssistantErrorCode | undefined {
+  if (!status.enabled) return "consent-needed";
+  if (status.provider.kind === "openrouter" && !status.provider.signedIn) return "not-signed-in";
+  if (status.model === null) return "no-model";
+  return status.month.reached ? "limit-reached" : undefined;
+}
+
+/**
  * The message for `code`, worded. The two that name OpenRouter (*didn't accept the sign-in*, *out
  * of credit*) are worded for the server when `provider` is another. `offline` from a server on
  * this computer or the local network names it by its address, and blames no internet (#2652).

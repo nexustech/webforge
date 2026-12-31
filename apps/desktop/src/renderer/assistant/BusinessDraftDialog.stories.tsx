@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { PageId } from "@webforge/model";
+import type { AssistantStatus } from "../../shared/ipc/assistant.js";
+import { FAKE_STATUS } from "../testing/fake-assistant.js";
 import { BusinessDraftDialog } from "./BusinessDraftDialog.js";
 import type { BusinessText } from "./business-draft.js";
 import type { DraftState } from "./use-draft.js";
@@ -43,12 +45,15 @@ const at = (
     examples,
     stopped = false,
     parts = 1,
+    changedTo = null,
   }: {
     readonly words?: readonly string[];
     readonly examples?: readonly boolean[];
     readonly stopped?: boolean;
     /** How many parts the words come in, one of them written once there are words. */
     readonly parts?: number;
+    /** The assistant's status, once its settings have changed since the failure (#3181). */
+    readonly changedTo?: AssistantStatus | null;
   } = {},
 ): Story => ({
   render: () => (
@@ -63,9 +68,11 @@ const at = (
       }}
       state={state}
       stopped={stopped}
+      changedTo={changedTo}
       examples={examples}
       onSiteAnswer={() => undefined}
       onWord={() => undefined}
+      onSettings={() => undefined}
       onStop={() => undefined}
       onRest={() => undefined}
       onUse={() => undefined}
@@ -124,6 +131,25 @@ export const LaterPartFailed: Story = at(
   { step: "failed", error: "provider-error", provider: { kind: "openrouter", signedIn: true } },
   { parts: 2, words: WRITTEN },
 );
+
+const LIMIT_REACHED: DraftState = {
+  step: "failed",
+  error: "limit-reached",
+  provider: FAKE_STATUS.provider,
+};
+
+/** The month's limit met before anything was written (#3181): Settings opens from the message. */
+export const LimitReached: Story = at(LIMIT_REACHED);
+
+/** The limit met part-way (#3181): the words written stay, and Settings opens over them. */
+export const LimitReachedPartWay: Story = at(LIMIT_REACHED, { parts: 2, words: WRITTEN });
+
+/** The limit raised since (#3181): the message says how to go on. */
+export const SettingsChanged: Story = at(LIMIT_REACHED, {
+  parts: 2,
+  words: WRITTEN,
+  changedTo: FAKE_STATUS,
+});
 
 /** This new site hasn't been asked yet. */
 export const SiteQuestion: Story = at({

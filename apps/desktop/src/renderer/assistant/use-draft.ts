@@ -32,6 +32,8 @@ export type DraftState =
       readonly step: "failed";
       readonly error: AssistantErrorCode;
       readonly provider?: AssistantStatus["provider"] | undefined;
+      /** The assistant's status it was asked for with: another one since is a change of settings. */
+      readonly status?: AssistantStatus | null;
     };
 
 /** The calls a draft needs from the assistant's domain. */
@@ -90,18 +92,32 @@ async function draftOrFailure(
   }
 }
 
-/** What a draft's answer shows: its texts, or why there are none, from `provider`. */
-function stateOf(
-  result: DraftResult,
-  provider: AssistantStatus["provider"] | undefined,
-): DraftState {
+/** What a draft's answer shows: its texts, or why there are none, asked for with `status`. */
+function stateOf(result: DraftResult, status: AssistantStatus | null): DraftState {
   return result.status === "ok"
     ? {
         step: "draft",
         texts: result.texts,
         ...(result.examples === undefined ? {} : { examples: result.examples }),
       }
-    : { step: "failed", error: result.status, provider };
+    : { step: "failed", error: result.status, provider: status?.provider, status };
+}
+
+/** Where requests go with `status`, when they leave this computer; null when not, or not known. */
+function awayReach(status: AssistantStatus | null): AwayReach | null {
+  const reach = status === null ? null : reachOf(status);
+  return reach === null || reach.kind === "this-computer" ? null : reach;
+}
+
+/** The assistant's status as main has it now, or null if it can't be read. */
+async function statusOrNull(api: Pick<AssistantApi, "status">): Promise<AssistantStatus | null> {
+  try {
+    return await api.status();
+  } catch (error) {
+    // said: assistant.error.consent-needed
+    reportFailure("assistant.status", error);
+    return null;
+  }
 }
 
 /** A draft's texts, as main answers with them. */
@@ -173,7 +189,7 @@ export function useDraft(
   /** Whether `asked` is still the draft asked for: not asked again since, nor closed. */
   const isAsking = (asked: DraftAsk) => asking.current === asked;
 
-  const write = async (asked: DraftAsk) => {
+  const write = async (asked: DraftAsk, known = status) => {
     // One draft at a time for this hook: an earlier one's answer would be dropped.
     cancelWriting(writing);
     const mine: Writing = { api, sessionId, id: crypto.randomUUID() };
@@ -182,8 +198,15 @@ export function useDraft(
     const result = await draftOrFailure(api, sessionId, asked.request, mine.id);
     if (writing.current === mine) writing.current = null;
     if (!isAsking(asked)) return;
+    // Refused for want of a yes it wasn't known to need: main's status may have gone unheard as
+    // the settings changed (#3181), so this site's question is asked now if that's what's missing.
+    if (result.status === "consent-needed" && awayReach(known) === null) {
+      const now = await statusOrNull(api);
+      if (!isAsking(asked)) return;
+      if (now?.enabled === true && awayReach(now) !== null) return start(asked, now);
+    }
     const following = result.status === "ok" ? asked.next?.(result) : undefined;
-    if (following === undefined) setState(stateOf(result, status?.provider));
+    if (following === undefined) setState(stateOf(result, status));
     else await askFor(following);
   };
 
@@ -192,9 +215,9 @@ export function useDraft(
    * as a draft is asked for, and again on Try Again, so a site answer that failed to save is asked
    * again rather than drafted without (#2738).
    */
-  const start = async (asked: DraftAsk) => {
-    const away = status === null ? null : reachOf(status);
-    if (away === null || away.kind === "this-computer") return write(asked);
+  const start = async (asked: DraftAsk, known = status): Promise<void> => {
+    const away = awayReach(known);
+    if (away === null) return write(asked, known);
     setState({ step: "writing" });
     const consent = await api.siteConsent(sessionId).catch((error: unknown) => {
       // silent: the site's question is asked again, and its answer kept.
@@ -204,7 +227,7 @@ export function useDraft(
     if (!isAsking(asked)) return;
     if (!consent.asked) setState({ step: "site", site: siteName, reach: away });
     else if (!consent.allowed) setState({ step: "denied" });
-    else await write(asked);
+    else await write(asked, known);
   };
 
   /** Drafts what `next` asks for, in place of any draft asked for before. */
