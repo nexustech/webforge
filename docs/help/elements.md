@@ -190,7 +190,7 @@ Someone who writes code, or an AI, can make a section or an element for you and 
 
 **Keep the code only if you trust whoever made it.** {appName} runs it on this computer to draw it, sealed off from your files and the internet. Your visitors get the finished page, with none of this code.
 
-If the file has mistakes, nothing is added and you see a list of them. **Copy the List** copies it, to send to whoever made the file. Each says which line of the code it's on, and other lines that have the same mistake.
+If the file has mistakes, nothing is added and you see a list of them. **Copy the List** copies it, to send to whoever made the file. Most say which line of the code they're on, and which others have the same mistake.
 
 ### Replacing one with a newer file
 
