@@ -1,24 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QUIET_ACTION_TOAST, Toaster, toast } from "@webforge/editor-ui";
-import { StoryToaster } from "@webforge/editor-ui/stories";
+import { noticeStory } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
-import { useEffect } from "react";
-import { screen } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { namedNotDrawn } from "../editor/image-file-name.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { exportFailure, progressText } from "./export-command.js";
-
-/** One notice, put up as an export or a publish does, which stays for the screenshot. */
-function Showing({ show }: { readonly show: () => void }) {
-  useEffect(() => {
-    show();
-    return () => {
-      toast.dismiss();
-    };
-  }, [show]);
-  return null;
-}
 
 // What an export and a publish say of the site's own components (C5, #2163).
 const meta = {
@@ -31,20 +18,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const story = (show: () => void, words: string | RegExp): Story => ({
-  render: (_args, { globals }) => (
-    <div className="h-60">
-      <StoryToaster globals={globals} />
-      <Showing show={show} />
-    </div>
-  ),
-  play: async () => {
-    await screen.findByText(words);
-  },
-});
-
 /** An export under way, as its hidden view draws the items made for the site. */
-export const DrawingItems: Story = story(() => {
+export const DrawingItems: Story = noticeStory(() => {
   toast.loading(t("export.working"), {
     description: progressText({ stage: "components", done: 2, total: 12 }),
     action: { label: t("export.cancel"), onClick: () => undefined },
@@ -56,7 +31,7 @@ export const DrawingItems: Story = story(() => {
 const undrawn = { status: "failed", reason: "not-drawn" } as const;
 
 /** An export stopped for one that couldn't be drawn, under the longest name it can have. */
-export const ExportNotDrawn: Story = story(() => {
+export const ExportNotDrawn: Story = noticeStory(() => {
   toast.error(
     exportFailure({ ...undrawn, item: LONGEST_COMPONENT_NAME, page: "About us" }, starterSite()),
     { duration: Number.POSITIVE_INFINITY },
@@ -64,7 +39,7 @@ export const ExportNotDrawn: Story = story(() => {
 }, /on the page “About us” just now/);
 
 /** A publish stopped for one in the Header. */
-export const PublishNotDrawn: Story = story(() => {
+export const PublishNotDrawn: Story = noticeStory(() => {
   toast.error(
     t("publish.failed.not-drawn", namedNotDrawn({ item: "Opening hours", place: "header" })),
     { duration: Number.POSITIVE_INFINITY },

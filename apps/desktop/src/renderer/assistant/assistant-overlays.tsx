@@ -14,6 +14,7 @@ export function rewriteOverlay(api: WebforgeApi): ComponentType<EditorOverlayPro
         engine={engine}
         api={api.assistant}
         sessionId={siteSession()}
+        copyText={(text) => api.clipboard.copyText(text)}
       />
     );
   };

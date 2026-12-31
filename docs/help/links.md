@@ -4,7 +4,7 @@ id: links
 title: Links
 summary: Link to a page, a section, an email address, a phone number, a website or a file.
 related: [editing-on-the-page, elements, media, pages]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # Links
@@ -12,7 +12,7 @@ updated: 2026-12-28
 Buttons, images, menu items and text can link somewhere. To add a link:
 
 - **Buttons, images and other items:** click **Add Link…** in the Edit panel. An image's is its **Image link**, beside **Open larger when clicked**, which it takes the place of.
-- **Text:** select some words while typing and press Ctrl+K (Cmd+K on a Mac), or click **Link…** on the text toolbar. The same works in the Edit panel, in an FAQ's **Answer** or an Accordion item's **Text**.
+- **Text:** select some words while typing and press Ctrl+K (Cmd+K on a Mac), or click **Link…** on the text toolbar. The same works in the Edit panel, in an FAQ's **Answer** or an Accordion item's **Text**. If an AI app changes the text while you're choosing, {appName} says your link wasn't saved: select the words again and add it once more.
 
 **Link to** offers five kinds of link:
 

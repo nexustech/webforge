@@ -40,6 +40,23 @@ export async function callMain<T>(
   }
 }
 
+/** Puts text on the clipboard, through main. */
+export type CopyText = (text: string) => Promise<unknown>;
+
+/**
+ * Puts text on the clipboard with `copy`, through main, and says `copied`, or `failed` when it
+ * couldn't. Resolves to whether it did.
+ */
+export async function copyThroughMain(
+  copy: () => ReturnType<CopyText>,
+  { copied, ...options }: CallMainOptions & { readonly copied: string; readonly failed: string },
+): Promise<boolean> {
+  const done = await callMain(() => copy().then(() => true), options);
+  if (done !== true) return false;
+  toast.success(copied);
+  return true;
+}
+
 /**
  * Why main answered that it didn't do it: a reason it gives for not remembering the editor's state
  * (`unknown`), or `not-opened` for something {@link openThroughMain} asked it to open.

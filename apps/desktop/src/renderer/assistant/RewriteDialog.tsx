@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -10,7 +11,7 @@ import {
 } from "@webforge/editor-ui";
 import type { RewriteHow } from "@webforge/engine";
 import { plural, t } from "@webforge/i18n";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import {
   type AssistantErrorCode,
   type AssistantStatus,
@@ -42,14 +43,18 @@ export type RewriteDialogProps = {
   readonly how: RewriteHow;
   /** The selected text. */
   readonly original: string;
-  /** Whether the selection has formatting a rewrite leaves out. */
-  readonly formatted: boolean;
+  /** Whether there is a suggestion, and using it loses formatting the selection has. */
+  readonly loses: boolean;
   readonly state: RewriteState;
   readonly onSiteAnswer: (allowed: boolean) => void;
   readonly onUse: (text: string) => void;
   readonly onAgain: () => void;
   readonly onCancel: () => void;
 };
+
+/** The person's text and the suggestion, each in a box that scrolls by itself. */
+const BOX =
+  "m-0 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring";
 
 /**
  * The assistant's rewrite of selected text (G25a, #873), for review: the person's text and the
@@ -59,6 +64,7 @@ export type RewriteDialogProps = {
 export function RewriteDialog(props: RewriteDialogProps) {
   const { state } = props;
   const id = useId();
+  const footer = useRef<HTMLDivElement>(null);
   const message =
     state.step === "denied"
       ? t("assistant.siteDenied")
@@ -74,7 +80,16 @@ export function RewriteDialog(props: RewriteDialogProps) {
         if (!next) props.onCancel();
       }}
     >
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent
+        className="sm:max-w-2xl"
+        onOpenAutoFocus={(event) => {
+          // On its buttons, not on the person's text, which only takes the focus to be scrolled.
+          const first = footer.current?.querySelector("button");
+          if (state.step === "site" || first == null) return;
+          event.preventDefault();
+          first.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{t("assistant.rewrite.title")}</DialogTitle>
           <DialogDescription>
@@ -91,7 +106,12 @@ export function RewriteDialog(props: RewriteDialogProps) {
               <h3 id={`${id}-original`} className="m-0 text-xs font-semibold text-muted-foreground">
                 {t("assistant.rewrite.original")}
               </h3>
-              <p className="m-0 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm text-muted-foreground">
+              {/* Each box takes the focus, so the keyboard can scroll a long text (axe). */}
+              <p
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a text that scrolls
+                tabIndex={0}
+                className={cn(BOX, "text-muted-foreground")}
+              >
                 {props.original}
               </p>
             </section>
@@ -105,7 +125,8 @@ export function RewriteDialog(props: RewriteDialogProps) {
               </h3>
               <p
                 role={message === undefined ? undefined : "alert"}
-                className="m-0 max-h-64 min-h-16 overflow-y-auto whitespace-pre-wrap rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]"
+                tabIndex={0}
+                className={cn(BOX, "min-h-16")}
               >
                 {state.step === "draft"
                   ? state.text
@@ -116,10 +137,10 @@ export function RewriteDialog(props: RewriteDialogProps) {
             </section>
           </div>
         )}
-        {props.formatted && state.step === "draft" ? (
+        {props.loses ? (
           <p className="m-0 text-xs text-muted-foreground">{t("assistant.rewrite.formatting")}</p>
         ) : null}
-        <DialogFooter>
+        <DialogFooter ref={footer}>
           {state.step === "draft" || state.step === "failed" ? (
             <Button variant="outline" onClick={props.onAgain}>
               {t("assistant.rewrite.again")}
