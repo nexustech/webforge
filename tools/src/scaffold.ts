@@ -27,13 +27,13 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { optionIn } from "@webforge/tools/lib/args";
 import { namesOf } from "@webforge/tools/lib/names";
-import { formatWritten } from "@webforge/tools/lib/run";
+import { formatWritten, runPnpm } from "@webforge/tools/lib/run";
 import { areaPlanFor } from "@webforge/tools/scaffold/area";
 import { commandsPlanFor } from "@webforge/tools/scaffold/commands";
 import { fieldKindPlanFor } from "@webforge/tools/scaffold/field-kind";
 import { type IpcReach, ipcDomainPlanFor } from "@webforge/tools/scaffold/ipc-domain";
 import { panelPlanFor } from "@webforge/tools/scaffold/panel";
-import { folderProblem, type Plan, type Scope } from "@webforge/tools/scaffold/plan";
+import { folderProblem, type Plan, type Scope, touchesHelp } from "@webforge/tools/scaffold/plan";
 
 /** What can be scaffolded. */
 export type What = "area" | "panel" | "commands" | "field-kind" | "ipc-domain";
@@ -78,24 +78,40 @@ export function planFor(
   }
 }
 
-/** What {@link scaffold} did: the files it wrote or changed, and whether Biome formatted them. */
+/** What {@link scaffold} runs once the files are written; `false` skips one. */
+export type ScaffoldSteps = {
+  /** Formats `files`; whether it could. */
+  readonly format: ((files: readonly string[], root: string) => boolean) | false;
+  /** Brings the help pages' index up to date (`pnpm help-index`, #3004); whether it could. */
+  readonly helpIndex: ((root: string) => boolean) | false;
+};
+
+const STEPS: ScaffoldSteps = {
+  format: formatWritten,
+  helpIndex: (root) => runPnpm(["help-index"], root),
+};
+
+/** What {@link scaffold} did: the files it wrote or changed, and whether each step after worked. */
 export type ScaffoldResult = {
   readonly written: string[];
   readonly changed: string[];
   readonly formatted: boolean;
+  readonly helpIndexed: boolean;
   readonly next: readonly string[];
 };
 
 /**
  * Carries out `plan` in the repository at `root`, then formats what it wrote and changed as the
- * repository formats its files (`format`, Biome unless given; `false` not at all). Everything is
- * worked out before anything is written, so a refusal leaves nothing behind.
+ * repository formats its files, and brings the help pages' index up to date if it touched them
+ * (`steps`). Everything is worked out before anything is written, so a refusal leaves nothing
+ * behind.
  */
 export function scaffold(
   plan: Plan,
   root = ".",
-  format: ((files: readonly string[], root: string) => boolean) | false = formatWritten,
+  steps: Partial<ScaffoldSteps> = {},
 ): ScaffoldResult {
+  const { format, helpIndex } = { ...STEPS, ...steps };
   for (const path of Object.keys(plan.files)) {
     if (existsSync(join(root, path))) throw new Error(`${path} exists already: pick another name`);
   }
@@ -106,10 +122,12 @@ export function scaffold(
     writeFileSync(join(root, path), text);
   }
   const all = Object.keys(files);
+  const helpIndexed = !touchesHelp(all) || (helpIndex !== false && helpIndex(root));
   return {
     written: Object.keys(plan.files),
     changed: Object.keys(changed).filter((path) => !(path in plan.files)),
     formatted: format !== false && format(all, root),
+    helpIndexed,
     next: plan.next,
   };
 }
@@ -174,18 +192,19 @@ export function main(
   args: readonly string[] = process.argv.slice(2),
   {
     root = ".",
-    format = formatWritten,
-  }: {
-    readonly root?: string;
-    readonly format?: ((files: readonly string[], root: string) => boolean) | false;
-  } = {},
+    steps = {},
+  }: { readonly root?: string; readonly steps?: Partial<ScaffoldSteps> } = {},
 ): void {
   try {
     const plan = planOfArgs(args, root);
-    const result = scaffold(plan, root, format);
+    const result = scaffold(plan, root, steps);
     for (const path of result.written) process.stdout.write(`wrote ${path}\n`);
     for (const path of result.changed) process.stdout.write(`changed ${path}\n`);
     process.stdout.write(`Next: ${result.next.join(" ")} Then pnpm check:quick.\n`);
+    if (!result.helpIndexed) {
+      process.stderr.write("the help index failed: run pnpm help-index\n");
+      process.exitCode = 1;
+    }
     if (!result.formatted) {
       process.stderr.write("formatting failed: run pnpm format\n");
       process.exitCode = 1;

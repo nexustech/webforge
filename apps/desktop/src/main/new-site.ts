@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { DEFAULT_THEME, type SiteDoc } from "@webforge/model";
-import type { ProjectStore } from "@webforge/storage";
+import type { FileIdentity, ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/templates";
 import { readTemplate, type TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
@@ -14,7 +14,7 @@ import type {
 } from "../shared/storage-writer-protocol.js";
 import { e2eValue } from "./e2e-hooks.js";
 import { logFailure } from "./log.js";
-import type { SessionStores } from "./session-stores.js";
+import type { Placed, SessionStores } from "./session-stores.js";
 import { recordSteps, timeStep, timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 
@@ -28,7 +28,8 @@ import type { StorageWriter } from "./storage-writer.js";
 export type NewSiteFill =
   | {
       readonly name: string;
-      readonly build: (writer: NewSiteWriter, path: string) => Promise<void>;
+      /** Makes the file at `path`, whole, and answers which file it is (#3162). */
+      readonly build: (writer: NewSiteWriter, path: string) => Promise<FileIdentity>;
     }
   | { readonly name: string; readonly fill: (target: NewSiteTarget) => Promise<void> };
 
@@ -102,21 +103,23 @@ export function newSiteWriter(writer: Pick<StorageWriter, "ask" | "discard">): N
  *   beside `path`, then moved over it (#1870).
  *
  * Either way a file at `path` is replaced only by a whole new site: one that fails (a damaged
- * template image, a full disk) or a crash leaves it as it was, and the temporary file goes.
+ * template image, a full disk) or a crash leaves it as it was, and the temporary file goes. `placed`
+ * is told which file the new site's is once it's at `path`, which it then may still not open from (#3162).
  */
 export async function newSiteStore(
   stores: Pick<SessionStores, "openStore" | "createStore" | "stageStore">,
   writer: StorageWriter,
   path: string,
   name: string,
-  newSite?: NewSiteFill,
+  newSite: NewSiteFill | undefined,
+  placed: Placed,
 ): Promise<ProjectStore> {
-  if (newSite === undefined) return stores.createStore(path, name);
+  if (newSite === undefined) return stores.createStore(path, name, placed);
   if ("build" in newSite) {
-    await newSite.build(newSiteWriter(writer), path);
+    placed(await newSite.build(newSiteWriter(writer), path));
     return timeStep("check the new file", () => stores.openStore(path));
   }
-  const staged = stores.stageStore(path, name);
+  const staged = stores.stageStore(path, name, placed);
   try {
     await newSite.fill({ store: staged.store });
     return staged.place();
@@ -174,7 +177,7 @@ export async function makeNewSite(
   request: NewSiteRequest,
   template: TemplateReader,
   country: string,
-): Promise<void> {
+): Promise<FileIdentity> {
   // The quick start's own colours on the preset (3.11b), or the preset as it is.
   const theme = request.themeTokens ?? themePreset(request.theme) ?? DEFAULT_THEME;
   const folder = template(request.template ?? BLANK_TEMPLATE_ID);
@@ -204,6 +207,7 @@ export async function makeNewSite(
     throw new SiteBuildError(`Template ${folder.template.id}'s site couldn't be built`, built.code);
   }
   recordSteps(built.steps);
+  return built.file;
 }
 
 /**

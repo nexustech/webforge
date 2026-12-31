@@ -134,6 +134,10 @@ export function Dialog({
   const [asking, setAsking] = useState<
     { readonly kind: "close" } | { readonly kind: "step"; readonly onDiscard: () => void }
   >();
+  // Closed by its caller meanwhile, as when what it was saving is done (#3162): there's nothing left
+  // to discard.
+  const closed = props.open === false;
+  if (closed && asking !== undefined) setAsking(undefined);
   // The question last asked, undefined for "Discard your changes?": kept while it closes.
   const [question, setQuestion] = useState<DiscardQuestion>();
   // The dialog's latest close, called on _Discard_: not the one of the render that asked.
@@ -186,10 +190,10 @@ export function Dialog({
         }}
       >
         <AlertDialogContent
-          // Discarded, the focus goes back with the dialog, to what opened it; kept editing, to the
+          // Discarded, or closed meanwhile, the focus goes back with the dialog, to what opened it; kept editing, to the
           // field the question was asked from.
           onCloseAutoFocus={(event) => {
-            if (!discarded.current) return;
+            if (!discarded.current && !closed) return;
             discarded.current = false;
             event.preventDefault();
           }}

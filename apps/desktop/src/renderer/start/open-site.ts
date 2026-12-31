@@ -163,10 +163,12 @@ export async function openSiteWith(
   try {
     result = await request();
   } catch (error) {
-    // said: site.openFailed.unknown
+    // said: site.openFailed.unknown, site.notMade
     reportFailure("site.open", error);
     end();
-    return { status: "failed", message: t("site.openFailed.unknown") };
+    // The forms that say it themselves are those that make a site.
+    const reason = saidByForm ? "not-made" : "unknown";
+    return { status: "failed", message: openFailureMessage({ reason }) };
   }
   if (result.status === "opened") {
     if (notice !== undefined) noticeAfterRestart(notice);

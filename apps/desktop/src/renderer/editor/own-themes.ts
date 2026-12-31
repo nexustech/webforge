@@ -150,7 +150,17 @@ export function createOwnThemes(
     return [...changed, ...listed.filter((theme) => !ids.has(theme.own.id))];
   };
 
-  async function refresh() {
+  /** The read under way, for whoever needs it done: another of theirs would end it (#3162). */
+  let reading: Promise<void> | undefined;
+  function refresh(): Promise<void> {
+    const mine = read().finally(() => {
+      if (reading === mine) reading = undefined;
+    });
+    reading = mine;
+    return mine;
+  }
+
+  async function read() {
     // The latest read wins, so the one before it neither lists nor fails for it.
     changes.end();
     const set = changes.setter();
@@ -208,7 +218,7 @@ export function createOwnThemes(
         await send(before.theme);
       }
       try {
-        if ((await api().keep(theme)) === "full") return refusal("theme.own.full");
+        if ((await api().keep(theme)) === "full") return refusal("theme.own.renameFull");
       } catch (error) {
         // said: theme.own.renameFailed
         reportFailure("themes.keep", error);
@@ -246,7 +256,10 @@ export function createOwnThemes(
       if (kept.length !== deleted.length) store.setState({ deleted: kept });
     },
     async ready() {
-      if (store.getState().read !== "done") await refresh();
+      if (store.getState().read === "done") return;
+      await (reading ?? refresh());
+      // Read again meanwhile, by a list that's been opened: that one's is the one to wait for.
+      while (reading !== undefined) await reading;
     },
     taken: () => store.getState().themes.map((theme) => theme.own.name),
     nameOf: (id) => store.getState().themes.find((theme) => theme.own.id === id)?.own.name,

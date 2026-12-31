@@ -12,15 +12,11 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { optionIn } from "@webforge/tools/lib/args";
+import { runPnpm } from "@webforge/tools/lib/run";
 import { businessTypesIn, TEMPLATES_FOLDER } from "@webforge/tools/lib/templates";
-
-/** Runs `command` in the repository at `root`; false if it failed. */
-const run = (command: string, root: string) =>
-  spawnSync(command, { cwd: root, stdio: "ignore", shell: true }).status === 0;
 
 /** The template every new one starts from. */
 const BLANK = `${TEMPLATES_FOLDER}/blank`;
@@ -40,10 +36,9 @@ export type NewTemplateSteps = {
 };
 
 const STEPS: NewTemplateSteps = {
-  // One command line each: the paths are the repository's own, nothing to escape.
   finish: (files, root) =>
-    run("pnpm template-index", root) &&
-    run(`pnpm exec biome format --write ${files.join(" ")}`, root),
+    runPnpm(["template-index"], root) &&
+    runPnpm(["exec", "biome", "format", "--write", ...files], root),
   today: new Date().toISOString().slice(0, 10),
 };
 

@@ -416,6 +416,9 @@ export const theme = {
     "The theme “{name}” couldn't be saved in My themes. The site keeps it, and {appName} tries again with your next change.",
   // Renaming one the open site doesn't use (#3162): said in the dialog, with the name still there.
   "theme.own.renameFailed": "{appName} couldn't rename the theme in My themes. Try again.",
+  // The theme isn't in My themes any more, and there's no room to put it back.
+  "theme.own.renameFull":
+    "My themes is full, so the theme couldn't be renamed: delete a theme you don't need to make room.",
   "theme.own.removeFailed": "The theme couldn't be removed from My themes. Try again.",
   // Style this ‹kind›… (3.13a, CT-2): the selected item's Appearance, previewed, and where it applies.
   "style.command": "Style This {item}…",
