@@ -68,7 +68,7 @@ test("an AI's section is checked, placed, asked about and undone", async ({
   await clickOnCanvas(placeholder);
   await right.getByRole("button", { name: "Keep the Code…" }).click();
   await answerQuestion(page.getByRole("alertdialog"), "Keep the Code", "The question to keep it");
-  await expect(drawn).toBeVisible({ timeout: 20_000 });
+  await expect(drawn).toBeVisible();
   const code = await ask(app, { kind: "query", name: "componentCode", input: { type: made.id } });
   expect(code).toMatchObject({ status: "done", data: { source: PRICES } });
   expect(await run("changeComponent", { type: made.id, source: CHANGED })).toMatchObject({

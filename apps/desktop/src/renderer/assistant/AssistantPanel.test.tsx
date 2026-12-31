@@ -221,6 +221,8 @@ describe("the assistant's panel (6.9c)", () => {
         "Change it{Enter}",
       );
       await screen.findByText("Done.");
+      // Once the reply has ended, which is when what's to keep is said.
+      await screen.findByRole("button", { name: "Keep" });
       return made;
     }
 
