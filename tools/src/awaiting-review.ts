@@ -7,14 +7,14 @@
 // An open, ready PR into `main` from this repository, with auto-merge off, whose latest
 // pull-request CI run on its head has passed, is listed in the pinned issue Stuck pull requests by
 // merge-queue.yml's hourly `report` job. The coordinating session's own watcher
-// (.claude/skills/coordinator-resume/scripts/review-wake.py) reads the same from CI every few
-// minutes. Until 31 Dec 2026 such a PR also got a label, which GitHub had refused for nine days
+// (.claude/skills/coordinator-resume/scripts/review-wake.py) runs this every few minutes. Until 31 Dec 2026 such a PR also got a label, which GitHub had refused for nine days
 // with nobody told, so the label went and what can't be read now fails the job (#3036; product
 // owner, 30 Dec 2026).
 // The release pull request waits for a release on purpose (docs/releasing.md), so it's left out.
 //
-// Usage: node tools/src/awaiting-review.ts [--section <file>]
+// Usage: node tools/src/awaiting-review.ts [--section <file> | --json]
 //   --section <file>  also write the Stuck pull requests issue's section listing the waiting PRs
+//   --json            print them as JSON instead: each one's number and head
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // It only reads, and passes numbers and SHAs from GitHub's API to `gh` as arguments, never through
 // a shell, and never checks out or runs a pull request's code.
@@ -92,23 +92,7 @@ export interface Waiting {
   readonly title: string;
   readonly url: string;
   readonly passedAt: string;
-}
-
-/**
- * The pull requests that wait, longest first: of `open` (those open into `main`), each candidate
- * that `passed` has, by its number, with when CI passed on its head.
- */
-export function waitingOf(
-  open: readonly PullRequest[],
-  passed: ReadonlyMap<number, string>,
-): Waiting[] {
-  return open
-    .filter(isCandidate)
-    .flatMap(({ number, title, url }) => {
-      const at = passed.get(number);
-      return at === undefined ? [] : [{ number, title, url, passedAt: at }];
-    })
-    .toSorted((a, b) => a.passedAt.localeCompare(b.passedAt) || a.number - b.number);
+  readonly head: string;
 }
 
 /** How long since `from`, in whole minutes: "45 min", "3 h 5 min". */
@@ -153,46 +137,53 @@ function ghJson<T extends z.ZodType>(schema: T, gh: Gh, args: readonly string[])
 export function listAwaitingReview(
   now: Date,
   gh: Gh = realGh,
-): { readonly lines: readonly string[]; readonly section: string } {
+): {
+  readonly waiting: readonly Waiting[];
+  readonly lines: readonly string[];
+  readonly section: string;
+} {
   const open = ghJson(pullRequestSchema, gh, [
     ...["pr", "list", "--base", "main", "--state", "open", "--limit", "200"],
     ...["--json", PR_FIELDS],
   ]);
-  const passed = new Map<number, string>();
-  for (const pr of open.filter(isCandidate)) {
+  const waiting: Waiting[] = [];
+  for (const { number, title, url, headRefOid } of open.filter(isCandidate)) {
     // A pull-request run on the head, as the merge queue reads it (`ci-of.ts`): a "Run workflow"
     // run on the same commit isn't the PR's. Only a held run is missing from this lookup (#1878),
     // and a held run hasn't passed.
     const runs = ghJson(runSchema, gh, [
-      ...["run", "list", "--workflow", "ci.yml", "--commit", pr.headRefOid],
+      ...["run", "list", "--workflow", "ci.yml", "--commit", headRefOid],
       ...["--event", "pull_request", "--json", RUN_FIELDS],
     ]);
     const at = passedAt(runs);
-    if (at !== null) passed.set(pr.number, at);
+    if (at !== null) waiting.push({ number, title, url, passedAt: at, head: headRefOid });
   }
-  const waiting = waitingOf(open, passed);
+  // Longest first.
+  waiting.sort((a, b) => a.passedAt.localeCompare(b.passedAt) || a.number - b.number);
   const lines = waiting.map(
     (pr) =>
       `#${pr.number} is green with auto-merge off: CI passed ${waited(pr.passedAt, now)} ago.`,
   );
   if (lines.length === 0) lines.push("No pull request is green with auto-merge off.");
-  return { lines, section: section(waiting, now) };
+  return { waiting, lines, section: section(waiting, now) };
 }
 
 /** What the command line asks for, or what's wrong. */
 export function parseArgs(
   args: readonly string[],
-): { readonly section?: string } | { readonly error: string } {
+): { readonly section?: string; readonly json?: true } | { readonly error: string } {
   try {
     const { values } = parseNodeArgs({
       args: [...args],
-      options: { section: { type: "string" } },
+      options: { section: { type: "string" }, json: { type: "boolean" } },
       strict: true,
     });
-    return values.section === undefined ? {} : { section: values.section };
+    if (values.section === undefined) return values.json === true ? { json: true } : {};
+    if (values.json !== true) return { section: values.section };
   } catch {
-    return { error: "Usage: node tools/src/awaiting-review.ts [--section <file>]" };
+    // Said below.
   }
+  return { error: "Usage: node tools/src/awaiting-review.ts [--section <file> | --json]" };
 }
 
 if (import.meta.main) {
@@ -203,7 +194,11 @@ if (import.meta.main) {
   } else {
     try {
       const result = listAwaitingReview(new Date());
-      for (const line of result.lines) console.log(line);
+      if (args.json) {
+        console.log(JSON.stringify(result.waiting.map(({ number, head }) => ({ number, head }))));
+      } else {
+        for (const line of result.lines) console.log(line);
+      }
       if (args.section !== undefined) writeFileSync(args.section, result.section);
     } catch (error) {
       // All of it: GitHub's own reason comes after the first line.

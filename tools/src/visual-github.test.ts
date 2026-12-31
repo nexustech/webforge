@@ -10,9 +10,10 @@ import {
 import { dirname, join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { API_VERSION } from "@webforge/tools/lib/branch-run";
-import { counted, RETRY_PAUSES_MS } from "@webforge/tools/lib/ci-runs";
+import { RETRY_PAUSES_MS } from "@webforge/tools/lib/ci-runs";
 import { git } from "@webforge/tools/lib/git";
 import { beforeEach, describe, expect, it } from "vitest";
+import { COMMIT, type FakeJob, type FakeRun, fakeBranchRun } from "./lib/branch-run.test-helper.js";
 import { ciJobs, scriptOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 import {
   ARTIFACT,
@@ -25,7 +26,6 @@ import {
   SCREENSHOT,
 } from "./visual-github.js";
 
-const COMMIT = "a".repeat(40);
 const OTHER = "b".repeat(40);
 const PNG = Buffer.from("89504e470d0a1a0a00", "hex");
 const STORY = "e2e/visual/__screenshots__/tabs--a--dark.png";
@@ -55,7 +55,6 @@ function artifact(
   return at;
 }
 
-type FakeJob = { name: string; conclusion: string | null };
 const shard = (number: number, conclusion: string | null = "success"): FakeJob => ({
   name: `Storybook (axe and screenshots, ${number}/4)`,
   conclusion,
@@ -63,105 +62,32 @@ const shard = (number: number, conclusion: string | null = "success"): FakeJob =
 const last = (conclusion: string | null = "success"): FakeJob => ({ name: LAST_JOB, conclusion });
 const PASSED = [shard(1), shard(2), shard(3), shard(4), last()];
 
-/** A git and a GitHub: a pushed branch, and a run whose jobs have ended at their second look. */
+/** A {@link fakeBranchRun} of the redraw, whose shards have `artifacts`, and a checkout. */
 function world(
-  given: {
-    branch?: string;
-    status?: string[];
-    /** HEAD at each time it's asked, the last one repeated. */
-    here?: string[];
-    /** The branch on GitHub at each time it's asked; "" when it isn't there. */
-    pushed?: string[];
-    runOf?: string;
-    conclusion?: string;
-    jobs?: FakeJob[];
+  given: Partial<Omit<FakeRun, "answers">> & {
     artifacts?: Record<number, Record<string, string | Buffer>>;
     /** The shard whose artifact GitHub doesn't have. */
     lost?: number;
     draft?: boolean;
-    endless?: boolean;
-    log?: string;
-    /** What the first reads of the jobs fail with, a try each. */
-    jobsFail?: string[];
   } = {},
 ) {
-  const { here = [COMMIT], pushed = [COMMIT], jobs = PASSED, artifacts = {} } = given;
+  const { artifacts = {}, lost, draft = true, ...run } = given;
   const root = join(folder, "checkout");
   write(join(root, STORY), "old");
-  const calls: string[][] = [];
-  const lines: string[] = [];
-  const asked = { here: 0, pushed: 0, jobs: 0 };
-  const failures = [...(given.jobsFail ?? [])];
-  const ended = () => given.endless !== true && asked.jobs > 1;
-  let clock = 0;
-  const next = (answers: readonly string[], at: number) => answers[at] ?? answers.at(-1) ?? "";
-  const io = {
-    root,
-    log: (line: string) => lines.push(line),
-    pause: async (ms: number) => {
-      clock += ms;
+  const { io, ...rest } = fakeBranchRun({
+    jobs: PASSED,
+    ...run,
+    answers: (args) => {
+      if (args[0] === "pr") return JSON.stringify([{ number: 9, isDraft: draft }]);
+      if (args[0] !== "run") return undefined;
+      const at = args[args.indexOf("--dir") + 1] ?? "";
+      const number = Number(args[args.indexOf("--name") + 1]?.split("-").at(-1));
+      if (number === lost) throw new Error("no artifact matches any of the names");
+      artifact(at, artifacts[number] ?? {});
+      return "";
     },
-    now: () => clock,
-    git: (args: readonly string[]) => {
-      switch (args[0]) {
-        case "branch":
-          return `${given.branch ?? "feat/a"}\n`;
-        case "status":
-          return (given.status ?? []).map((entry) => `${entry}\0`).join("");
-        case "rev-parse":
-          return `${next(here, asked.here++)}\n`;
-        case "ls-remote": {
-          const sha = next(pushed, asked.pushed++);
-          if (sha === "offline") throw new Error("Could not resolve host");
-          return sha === "" ? "" : `${sha}\trefs/heads/feat/a\n`;
-        }
-        default:
-          throw new Error(`git ${args.join(" ")}`);
-      }
-    },
-    gh: counted(
-      async (args) => {
-        calls.push([...args]);
-        const path = args.find((arg) => arg.startsWith("repos/")) ?? "";
-        if (args[0] === "pr") return JSON.stringify([{ number: 9, isDraft: given.draft ?? true }]);
-        if (args[0] === "run") {
-          const at = args[args.indexOf("--dir") + 1] ?? "";
-          const number = Number(args[args.indexOf("--name") + 1]?.split("-").at(-1));
-          if (number === given.lost) throw new Error("no artifact matches any of the names");
-          artifact(at, artifacts[number] ?? {});
-          return "";
-        }
-        if (path.endsWith("/dispatches")) return JSON.stringify({ workflow_run_id: 7 });
-        if (path.endsWith("/cancel")) return "";
-        if (path.endsWith("/logs")) return given.log ?? "";
-        if (path.includes("/jobs?")) {
-          const words = failures.shift();
-          if (words !== undefined) throw new Error(`Command failed: gh api ${path}\n${words}`);
-          asked.jobs++;
-          return JSON.stringify(
-            jobs.map(({ name, conclusion }, id) => ({
-              id,
-              name,
-              status: ended() ? "completed" : "in_progress",
-              conclusion: ended() ? conclusion : null,
-              html_url: `https://github.com/o/r/job/${id}`,
-            })),
-          );
-        }
-        return JSON.stringify({
-          status: ended() ? "completed" : "in_progress",
-          conclusion: ended() ? (given.conclusion ?? "success") : null,
-          head_sha: given.runOf ?? COMMIT,
-          html_url: "https://github.com/o/r/actions/runs/7",
-        });
-      },
-      1000,
-      "",
-      async () => undefined,
-    ),
-  };
-  const did = (part: string) => calls.filter((args) => args.some((arg) => arg.includes(part)));
-  return { io, root, calls, lines, did };
+  });
+  return { io: { ...io, root }, root, ...rest };
 }
 
 const read = (root: string, path: string) => readFileSync(join(root, path));

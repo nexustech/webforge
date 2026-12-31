@@ -34,6 +34,7 @@ import {
   changedFiles,
   currentBranch,
   failures,
+  keepingRun,
   listed,
   pushedCommit,
   readRun,
@@ -110,26 +111,20 @@ async function begin(io: BranchIo, options: Exclude<Options, { run: string }>): 
   }
   pushedCommit(io.git, branch);
   const { files, os, byHand } = options;
-  const id = await start(io, branch, {
+  const inputs = {
     only: "e2e",
     specs: files.join(" "),
     os,
     repeat: String(byHand.repeat),
     slowed: String(byHand.slowed),
-  });
-  io.log(`Started run ${id}. If this is stopped: ${again(id)}`);
-  return id;
+  };
+  return await start(io, branch, inputs, again);
 }
 
 /** Runs the files `options` name, or picks its run up, and says how it went; throws if it failed. */
 export async function runOnGitHub(io: BranchIo, options: Options): Promise<void> {
   const id = "run" in options ? options.run : await begin(io, options);
-  try {
-    await finish(io, id);
-  } catch (error) {
-    if (error instanceof Stopped) throw error;
-    throw new Stopped(`${messageOf(error)}\nRun ${id} isn't lost. To bring it back: ${again(id)}`);
-  }
+  await keepingRun(id, again, () => finish(io, id));
 }
 
 /** Waits for run `id` and says how it went. */

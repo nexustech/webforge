@@ -19,7 +19,7 @@ If another session is reviewing or arming the streams' PRs, tell it what you're 
 It reads each PR's own CI every 5 minutes, and wakes you when a ready PR has been green with auto-merge off for 20 minutes on one head, then every 2 hours while it still is.
 
 - Copy `scripts/review-wake.py` from this skill's folder to this session's scratchpad (it keeps its state in a file beside itself, which doesn't belong in the repository).
-- Run it in the background: `python -u <scratchpad>/review-wake.py --hours 24`.
+- Run it in the background, from the repository's folder: `python -u <scratchpad>/review-wake.py --hours 24`. It runs `tools/src/awaiting-review.ts` there, and exits with 1 when three looks in a row fail.
 - **Whenever it exits:** deal with the PRs it names, then start it again. It also exits after 24 hours with nothing found.
 
 ### 3. Start the load monitor

@@ -1,8 +1,7 @@
 import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { shortLimit } from "@webforge/test-run/limits";
-import { workflowCommand } from "@webforge/test-run/workflow-commands";
-import { appendStepSummary } from "../workflow-commands.js";
+import { appendStepSummary, workflowCommand } from "@webforge/test-run/workflow-commands";
 
 // Time in tests (ADR 0014, #446, #489). Opening a site in under 3 s (spec/02, F-SITE-1) is the
 // product's target, checked by `pnpm e2e:perf` on a quiet machine. Every other run shares its
@@ -251,9 +250,11 @@ export function hotSwapBudgetMs(): number {
  * CPU budgets are. For a test's or a wait's limit, where the work is the same and only the machine
  * differs: a development machine running other worktrees' checks ran dialog-fit's rounds
  * 4–10 times slower than CI, where the slowest round takes about two thirds of its limit (#1690).
+ * A run that slows the app has as many times longer (#3037).
  */
 export function timeForRun(ciMs: number): number {
-  return process.env.CI === "true" ? ciMs : ciMs * localCpuScale();
+  const own = ciMs * cpuSlowdown();
+  return process.env.CI === "true" ? own : own * localCpuScale();
 }
 
 /** The median opening's budget in this run: CI's, or locally the local backstop. */

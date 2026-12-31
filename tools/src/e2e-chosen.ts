@@ -20,10 +20,11 @@
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { workflowCommand } from "@webforge/test-run/workflow-commands";
+import { appendStepSummary, workflowCommand } from "@webforge/test-run/workflow-commands";
 import {
+  isFitRound,
   readDurations,
   SUITE_MINUTES,
   type System,
@@ -56,8 +57,6 @@ export const SPEEDS = [1, 2, 3] as const;
 /** A path without what would mean something to a shell, a regular expression or a log. */
 const PLAIN = /^(?:app|export)\/[\w-][\w./-]*\.spec\.ts$/;
 const isApp = (file: string) => file.startsWith("app/");
-/** Each is a window's size and appearance, minutes long, so a pull request doesn't repeat them. */
-const isFitRound = (file: string) => file.startsWith("app/dialog-fit/");
 
 /** The test files that can be chosen, by their path from `e2eDir`. */
 export const choosable = (e2eDir: string): string[] => [
@@ -285,6 +284,7 @@ export interface Io {
 export interface Asked {
   readonly names: readonly string[];
   readonly system: System;
+  /** What opens the exported sites, as Playwright's `export-…` projects name it. */
   readonly browsers: readonly string[];
   /** Named by hand; a pull request's files otherwise. */
   readonly byHand?: ByHand;
@@ -295,15 +295,17 @@ export interface Asked {
 /** Playwright takes a file as a regular expression over its whole path. */
 const pattern = (file: string) => `/e2e/${file.replaceAll(".", "\\.")}$`;
 
+/** The first round, or every round asked for by hand; and a pull request's later ones. */
+type Round = "first" | "later";
+
 /** The starts of Playwright that run `files` `repeat` times: the app's, then the exported sites'. */
 function starts(
   files: readonly string[],
   asked: Pick<Asked, "browsers" | "system">,
-  { repeat, slowed, round }: { repeat: number; slowed: number; round: string },
+  { repeat, slowed, round }: { repeat: number; slowed: number; round: Round },
 ): Start[] {
   const app = files.filter(isApp);
   const exported = files.filter((file) => !isApp(file));
-  const browsers = [...asked.browsers, ...(asked.system === "windows" ? ["msedge"] : [])];
   const start = (
     kind: "app" | "export",
     projects: readonly string[],
@@ -314,6 +316,8 @@ function starts(
     args: [
       ...projects.map((project) => `--project=${project}`),
       `--repeat-each=${repeat}`,
+      // The first round's exported sites are still there, and take a minute to export.
+      ...(kind === "export" && round === "later" ? ["--no-deps"] : []),
       ...own.map(pattern),
     ],
     env,
@@ -327,7 +331,7 @@ function starts(
           start(
             "export",
             // Not `export-setup` by name: as what the others depend on, it runs once, not `repeat` times.
-            browsers.map((browser) => `export-${browser}`),
+            asked.browsers.map((browser) => `export-${browser}`),
             exported,
             {
               // Minutes of exporting that only this file's tests open.
@@ -343,21 +347,54 @@ function starts(
 
 const list = (files: readonly string[]) => files.join(", ");
 
+/** Puts a note on the run's page, and in its summary. */
+type Say = (kind: "error" | "notice", title: string, message: string) => void;
+
+/** The files of a pull request's own that have the time to run, saying which don't. */
+function filesThatFit(
+  named: readonly string[],
+  { repeating, expected, say }: { repeating: boolean; expected: Expected; say: Say },
+): string[] {
+  // Each is a window's size and appearance, minutes long.
+  const fitRounds = repeating ? named.filter(isFitRound) : [];
+  if (fitRounds.length > 0) {
+    say(
+      "notice",
+      "dialog-fit isn't repeated",
+      `Each of its files takes minutes, so these had their usual run alone: ${list(fitRounds)}. To repeat one: pnpm e2e:github ${fitRounds[0]} --repeat 5 --slowed 3`,
+    );
+  }
+  const { run, left } = fitting(
+    named.filter((file) => !fitRounds.includes(file)),
+    expected,
+    { rounds: repeating ? FEWEST_ROUNDS : 1, minutes: ROUNDS_MINUTES, keepOne: !repeating },
+  );
+  if (left.length > 0) {
+    say(
+      "notice",
+      repeating ? "Test files not repeated" : "Test files not run on macOS",
+      repeating
+        ? `${FEWEST_ROUNDS} rounds of these don't fit in ${ROUNDS_MINUTES} minutes with the rest, so they had their usual run alone: ${list(left)}. To repeat one: pnpm e2e:github <file> --repeat 5 --slowed 3`
+        : `These don't fit in ${ROUNDS_MINUTES} minutes with the rest, so they next run on macOS at night: ${list(left)}. To run one now: pnpm e2e:github <file> --os macos`,
+    );
+  }
+  return run;
+}
+
 /** Runs what's asked, says how it went, and gives whether the job passes. */
 export function runChosen(asked: Asked, io: Io): boolean {
   const { byHand, system } = asked;
-  const say = (kind: "error" | "notice", title: string, message: string) => {
+  const say: Say = (kind, title, message) => {
     io.log(workflowCommand(kind, title, message));
     io.summary(`**${title}.** ${message.replaceAll("\n", "  \n")}\n`);
   };
   const named = checkedNames(asked.names, io.files);
   const repeating = byHand === undefined && system === "linux";
   const slowed = byHand?.slowed ?? (repeating ? SLOWED : 1);
-  const browsers = asked.browsers.length + (system === "windows" ? 1 : 0);
-  const expected = expectedFrom(asked.seconds, slowed, browsers);
+  const expected = expectedFrom(asked.seconds, slowed, asked.browsers.length);
 
   /** One round, or several at once, within `limit` seconds. */
-  const play = (files: readonly string[], repeat: number, round: string, limit: number) => {
+  const play = (files: readonly string[], repeat: number, round: Round, limit: number) => {
     const until = io.now() + limit * 1000;
     const outcomes = starts(files, asked, { repeat, slowed, round }).map((start): Outcome => {
       const left = Math.floor(until - io.now());
@@ -384,36 +421,9 @@ export function runChosen(asked: Asked, io: Io): boolean {
     };
   };
 
-  let files = named;
-  if (byHand !== undefined) {
-    checkLength(files, byHand, asked.seconds, browsers);
-  } else {
-    const rounds = named.filter(isFitRound);
-    if (repeating && rounds.length > 0) {
-      files = files.filter((file) => !isFitRound(file));
-      say(
-        "notice",
-        "dialog-fit isn't repeated",
-        `Each of its files takes minutes, so these had their usual run alone: ${list(rounds)}. To repeat one: pnpm e2e:github ${rounds[0]} --repeat 5 --slowed 3`,
-      );
-    }
-    const fit = fitting(files, expected, {
-      rounds: repeating ? FEWEST_ROUNDS : 1,
-      minutes: ROUNDS_MINUTES,
-      keepOne: !repeating,
-    });
-    files = fit.run;
-    if (fit.left.length > 0) {
-      say(
-        "notice",
-        repeating ? "Test files not repeated" : "Test files not run on macOS",
-        repeating
-          ? `${FEWEST_ROUNDS} rounds of these don't fit in ${ROUNDS_MINUTES} minutes with the rest, so they had their usual run alone: ${list(fit.left)}. To repeat one: pnpm e2e:github <file> --repeat 5 --slowed 3`
-          : `These don't fit in ${ROUNDS_MINUTES} minutes with the rest, so they next run on macOS at night: ${list(fit.left)}. To run one now: pnpm e2e:github <file> --os macos`,
-      );
-    }
-    if (files.length === 0) return true;
-  }
+  if (byHand !== undefined) checkLength(named, byHand, asked.seconds, asked.browsers.length);
+  const files = byHand === undefined ? filesThatFit(named, { repeating, expected, say }) : named;
+  if (files.length === 0) return true;
 
   const began = io.now();
   const spent = () => (io.now() - began) / 1000;
@@ -424,20 +434,14 @@ export function runChosen(asked: Asked, io: Io): boolean {
     "first",
     (byHand === undefined ? ROUNDS_MINUTES : SUITE_MINUTES[system]) * 60,
   );
-  let { tests } = first;
-  const errors = [...first.errors];
-  let rounds = byHand?.repeat ?? 1;
-  let laterStopped = false;
-  if (repeating && !first.stopped && first.errors.length === 0) {
-    rounds = roundsThatFit(spent());
-    if (rounds > 1) {
-      io.log(`The first round took ${minutes(spent())}: ${rounds - 1} more.`);
-      const later = play(files, rounds - 1, "later", ALL_ROUNDS_MINUTES * 60 - spent());
-      tests = together([...tests, ...later.tests]);
-      errors.push(...later.errors);
-      laterStopped = later.stopped;
-    }
-  }
+  const goesOn = repeating && !first.stopped && first.errors.length === 0;
+  const more = goesOn ? roundsThatFit(spent()) - 1 : 0;
+  if (more > 0) io.log(`The first round took ${minutes(spent())}: ${more} more.`);
+  const later =
+    more > 0 ? play(files, more, "later", ALL_ROUNDS_MINUTES * 60 - spent()) : undefined;
+  const rounds = (byHand?.repeat ?? 1) + more;
+  const tests = together([...first.tests, ...(later?.tests ?? [])]);
+  const errors = [...first.errors, ...(later?.errors ?? [])];
 
   const failed = tests.filter((test) => test.failed > 0);
   for (const test of failed) io.log(failedLine(test));
@@ -502,9 +506,12 @@ export function runChosen(asked: Asked, io: Io): boolean {
   }
   const passed = failed.length === 0 && errors.length === 0;
   if (passed && !first.stopped) {
-    const runs = tests.map((test) => test.passed).filter((count) => count > 0);
+    // Not the exported sites' setup, which runs once.
+    const runs = tests
+      .filter((test) => files.includes(test.file) && test.passed > 0)
+      .map((test) => test.passed);
     const fewest = runs.length === 0 ? 0 : Math.min(...runs);
-    const times = laterStopped
+    const times = later?.stopped
       ? `${fewest} to ${rounds} rounds, stopped at ${ALL_ROUNDS_MINUTES} minutes`
       : rounds === 1
         ? "1 round"
@@ -532,7 +539,9 @@ export function readAsked(
   const system = systemOf(env.RUNNER_OS ?? "");
   if (system === undefined) throw new Error("RUNNER_OS isn't Linux, Windows or macOS.");
   const names = z.array(z.string()).parse(JSON.parse(env.CHOSEN ?? "[]"));
-  const browsers = (env.BROWSERS ?? "").split(" ").filter((name) => name !== "");
+  const installed = (env.BROWSERS ?? "").split(" ").filter((name) => name !== "");
+  // Edge comes with Windows.
+  const browsers = system === "windows" ? [...installed, "msedge"] : installed;
   if (env.BY_HAND !== "true") return { names, system, browsers };
   const repeat = Number(env.REPEAT);
   const speed = Number(env.SLOWED);
@@ -571,10 +580,7 @@ if (import.meta.main) {
         },
         now: Date.now,
         log: (line) => console.log(line),
-        summary: (markdown) => {
-          const file = process.env.GITHUB_STEP_SUMMARY;
-          if (file) appendFileSync(file, `${markdown}\n`);
-        },
+        summary: appendStepSummary,
       },
     );
     if (!passed) process.exitCode = 1;

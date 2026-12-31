@@ -5,8 +5,9 @@ Run in the background; it exits (which wakes the session) with the PRs to look a
 still waits (a PR held for the one in flight, say). State is kept beside this file so a restart of
 the watcher doesn't report the same PRs again at once. Product owner, 2026-12-03.
 
-It reads each PR's own CI. Until 31 Dec 2026 it went by a label a workflow put on, which GitHub had
-refused for nine days with nobody told (#3036).
+It runs tools/src/awaiting-review.ts, which reads each PR's own CI, so start it in a checkout of the
+repository. Until 31 Dec 2026 it went by a label a workflow put on, which GitHub had refused for
+nine days with nobody told (#3036): so it also exits, with 1, after three looks in a row that fail.
 """
 
 import argparse
@@ -18,45 +19,23 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 STATE = Path(__file__).with_name("review-wake-state.json")
-# The release PR waits for a release on purpose (docs/releasing.md).
-RELEASE_BRANCH = "release-please--"
+# Looks that fail in a row before it says so.
+MOST_FAILED = 3
 
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def gh(*args: str) -> list | None:
-    """What `gh` lists, or None when it couldn't, saying why."""
+def waiting() -> dict[str, str] | None:
     out = subprocess.run(
-        ["gh", *args, "-R", "nexustech/webforge"], capture_output=True, text=True, encoding="utf-8"
+        ["node", "tools/src/awaiting-review.ts", "--json"],
+        capture_output=True, text=True, encoding="utf-8",
     )
     if out.returncode != 0:
-        print(f"{now():%H:%M} gh failed: {out.stderr.strip()[:200]}", flush=True)
+        print(f"{now():%H:%M} couldn't look: {out.stderr.strip()[:400]}", flush=True)
         return None
-    return json.loads(out.stdout)
-
-
-def waiting() -> dict[str, str] | None:
-    prs = gh("pr", "list", "--base", "main", "--limit", "50",
-             "--json", "number,headRefName,headRefOid,isDraft,autoMergeRequest")
-    if prs is None:
-        return None
-    waits = {}
-    for p in prs:
-        if p["isDraft"] or p.get("autoMergeRequest") is not None:
-            continue
-        if p["headRefName"].startswith(RELEASE_BRANCH):
-            continue
-        # The PR's own runs, as tools/src/awaiting-review.ts reads them: one started by hand on the
-        # same commit has a "CI passed" too, and a red one would hide the PR.
-        runs = gh("run", "list", "--workflow", "ci.yml", "--commit", p["headRefOid"],
-                  "--event", "pull_request", "--json", "conclusion,createdAt")
-        if runs is None:
-            return None
-        if runs and max(runs, key=lambda r: r["createdAt"])["conclusion"] == "success":
-            waits[str(p["number"])] = p["headRefOid"]
-    return waits
+    return {str(p["number"]): p["head"] for p in json.loads(out.stdout)}
 
 
 def main() -> int:
@@ -68,12 +47,18 @@ def main() -> int:
     a = ap.parse_args()
     state: dict = json.loads(STATE.read_text()) if STATE.exists() else {}
     end = now() + timedelta(hours=a.hours)
+    failed = 0
     while now() < end:
         seen = waiting()
         if seen is None:
             # A failed look says nothing: keep what's known, and look again next time.
+            failed += 1
+            if failed == MOST_FAILED:
+                print(f"{failed} looks in a row failed, so nothing is watched: see why above")
+                return 1
             time.sleep(a.every * 60)
             continue
+        failed = 0
         t = now()
         state = {n: s for n, s in state.items() if n in seen}
         due = []

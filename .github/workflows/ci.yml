@@ -1084,7 +1084,9 @@ jobs:
           key: ${{ steps.keys.outputs.apt }}
 
       - name: Save Playwright browsers
-        if: steps.browsers.outputs.cache-hit != 'true'
+        # Not the chosen tests' job: with an exported site's it has every browser, which no run on
+        # `main` saves together, so its 450 MB would serve that pull request alone.
+        if: steps.browsers.outputs.cache-hit != 'true' && matrix.part != 'chosen'
         uses: actions/cache/save@v6
         with:
           path: .ci-cache/ms-playwright

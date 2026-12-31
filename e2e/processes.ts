@@ -1,8 +1,7 @@
 import { type ChildProcess, execFile } from "node:child_process";
 import type { Browser, Page } from "@playwright/test";
 import { shortLimit } from "@webforge/test-run/limits";
-import { workflowCommand } from "@webforge/test-run/workflow-commands";
-import { appendStepSummary } from "./workflow-commands.js";
+import { appendStepSummary, workflowCommand } from "@webforge/test-run/workflow-commands";
 
 /** How `child` stands: "running", or how it ended, as far as Node has seen. */
 export function processState(child: ChildProcess): string {

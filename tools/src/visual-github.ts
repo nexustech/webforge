@@ -41,6 +41,7 @@ import {
   type Ended,
   failures,
   head,
+  keepingRun,
   listed,
   pushedCommit,
   pushedHead,
@@ -284,17 +285,8 @@ export async function redraw(io: Io, options: { readonly run?: string }): Promis
   const started = options.run === undefined;
   const { branch, commit } = branchToDraw(io, !started);
   await warnIfReady(io, branch);
-  const id = options.run ?? (await start(io, branch, { only: "screenshots" }));
-  if (started) {
-    io.log(`Started run ${id}. If this is stopped: ${again(id)}`);
-  }
-  try {
-    await finish(io, id, { branch, commit, started });
-  } catch (error) {
-    if (error instanceof Stopped) throw error;
-    // Anything else (no connection, a file that can't be written) leaves the run as it is.
-    throw new Stopped(`${messageOf(error)}\nRun ${id} isn't lost. To bring it back: ${again(id)}`);
-  }
+  const id = options.run ?? (await start(io, branch, { only: "screenshots" }, again));
+  await keepingRun(id, again, () => finish(io, id, { branch, commit, started }));
 }
 
 /** Waits for run `id` and brings its files in. */

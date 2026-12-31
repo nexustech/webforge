@@ -1,5 +1,8 @@
-// GitHub Actions' workflow commands: a line of a job's log it turns into a note on the run's page.
-// It imports nothing, so Playwright's tests and a script Node runs directly can both take it.
+// What GitHub Actions shows on a run's page: a workflow command, a line of a job's log it turns into
+// a note, and the job's summary. It imports nothing but Node's own, so Playwright's tests and a script
+// Node runs directly can both take it.
+
+import { appendFileSync } from "node:fs";
 
 /** A workflow command's message, escaped as GitHub Actions needs: `%`, carriage returns, line breaks. */
 function escapeData(text: string): string {
@@ -22,4 +25,10 @@ export function workflowCommand(
   message: string,
 ): string {
   return `::${kind} title=${escapeProperty(title)}::${escapeData(message)}`;
+}
+
+/** Adds Markdown to the job's summary on GitHub Actions (#2563); does nothing elsewhere. */
+export function appendStepSummary(markdown: string): void {
+  const file = process.env.GITHUB_STEP_SUMMARY;
+  if (file !== undefined && file !== "") appendFileSync(file, `${markdown}\n`);
 }

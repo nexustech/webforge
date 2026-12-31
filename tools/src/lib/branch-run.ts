@@ -11,6 +11,7 @@ import {
 } from "@webforge/tools/lib/ci-runs";
 import { commitSha } from "@webforge/tools/lib/gh";
 import { type Git, remoteCommit } from "@webforge/tools/lib/git";
+import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
 const REPO = "repos/{owner}/{repo}";
@@ -113,11 +114,15 @@ export function pushedCommit(git: Git, branch: string): string {
   );
 }
 
-/** Starts ci.yml on `branch` with `inputs`, and gives its run's id, as GitHub's answer has it. */
+/**
+ * Starts ci.yml on `branch` with `inputs`, and gives its run's id, as GitHub's answer has it, once
+ * it has said how to pick it up: `again` is the command for that.
+ */
 export async function start(
-  io: Pick<BranchIo, "gh">,
+  io: Pick<BranchIo, "gh" | "log">,
   branch: string,
   inputs: Readonly<Record<string, string>>,
+  again: (id: string) => string,
 ): Promise<string> {
   const answer = await io.gh.call([
     ...["api", "--method", "POST", `${REPO}/actions/workflows/ci.yml/dispatches`],
@@ -125,7 +130,26 @@ export async function start(
     ...["-f", `ref=${branch}`],
     ...Object.entries(inputs).flatMap(([name, value]) => ["-f", `inputs[${name}]=${value}`]),
   ]);
-  return String(startedSchema.parse(JSON.parse(answer)).workflow_run_id);
+  const id = String(startedSchema.parse(JSON.parse(answer)).workflow_run_id);
+  io.log(`Started run ${id}. If this is stopped: ${again(id)}`);
+  return id;
+}
+
+/**
+ * Does `work` on run `id`. Anything it throws but {@link Stopped} (no connection, a file that can't
+ * be written) leaves the run as it is, and says how to pick it up.
+ */
+export async function keepingRun(
+  id: string,
+  again: (id: string) => string,
+  work: () => Promise<void>,
+): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    if (error instanceof Stopped) throw error;
+    throw new Stopped(`${messageOf(error)}\nRun ${id} isn't lost. To bring it back: ${again(id)}`);
+  }
 }
 
 /** Cancels a run the command started, whose result nobody would use. */

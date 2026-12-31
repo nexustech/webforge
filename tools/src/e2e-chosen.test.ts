@@ -221,6 +221,21 @@ describe("a pull request's files on Linux", () => {
     expect(option(exported, "global-timeout")).toBe("660000");
   });
 
+  it("export the sites once, for every round, and don't count that as a test", () => {
+    const { began, said } = run({ names: [LINKS] }, [
+      {
+        report: report([
+          { file: "export/export.setup.ts", went: ["passed"], project: "export-setup" },
+          { file: LINKS, went: ["passed"], project: "export-chromium" },
+        ]),
+        takes: 100,
+      },
+      { report: good(LINKS, 6, "export-chromium") },
+    ]);
+    expect(began.map(({ args }) => args.includes("--no-deps"))).toEqual([false, true]);
+    expect(said).toContain("1 tests passed, 7 rounds");
+  });
+
   it("fail for a test that fails one round, saying how often and that a re-run is no answer", () => {
     const later = report([
       { file: ADD, went: ["passed", "passed", "failed", "passed", "passed", "passed"] },
@@ -364,9 +379,9 @@ describe("files named by hand", () => {
     expect(began[0]?.env.WEBFORGE_E2E_CPU_SLOWDOWN).toBe("2");
   });
 
-  it("open Edge as well on Windows, and every template's site when it's theirs", () => {
+  it("open every browser asked for, and every template's site when it's theirs", () => {
     const names = ["export/templates.spec.ts"];
-    const asked = { byHand, names, system: "windows", browsers: ["chromium"] } as const;
+    const asked = { byHand, names, system: "windows", browsers: ["chromium", "msedge"] } as const;
     const { began } = run(asked, [{ report: good(names[0], 5, "export-msedge") }]);
     expect(began[0]?.args).toContain("--project=export-msedge");
     expect(began[0]?.env.WEBFORGE_EXPORT_TEMPLATES).toBe("1");
@@ -417,6 +432,11 @@ describe("what the job asks", () => {
       ...asked,
       byHand: { repeat: 10, slowed: 3 },
     });
+  });
+
+  it("opens the exported sites in Edge too on Windows, which comes with it", () => {
+    const windows = { ...env, RUNNER_OS: "Windows", BY_HAND: "false" };
+    expect(readAsked(windows).browsers).toEqual(["chromium", "firefox", "msedge"]);
   });
 
   it("is refused when it isn't on offer", () => {

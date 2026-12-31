@@ -150,15 +150,17 @@ test("gives a time limit as it is on CI, and times the local factor off it (#169
   expect(timeWith(undefined, "2", 10_000)).toBe(20_000);
 });
 
-test("holds no budget while the app is slowed on purpose, and every one otherwise (#3037)", async () => {
+test("holds no budget while the app is slowed on purpose, and waits longer (#3037)", async () => {
   const waited = USUAL.map((wallMs) => wallMs + 5_000);
   const openings = () => expectMedianWithin(waited, 6_000, "Opening");
   const opening = () => expectWorkWithin(work(5.22), budget(4.4, 0.163), "Opening");
   expect(openings).toThrow(/median took/);
   await expect(opening()).rejects.toThrow(/cost 5.22 CPU-s/);
+  const limit = timeForRun(300);
   process.env.WEBFORGE_E2E_CPU_SLOWDOWN = "3";
   expect(openings).not.toThrow();
   await opening();
+  expect(timeForRun(300)).toBe(3 * limit);
   // A slip in its value slows nothing, so it lets nothing off.
   process.env.WEBFORGE_E2E_CPU_SLOWDOWN = "3x";
   expect(openings).toThrow(/median took/);

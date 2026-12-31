@@ -10,7 +10,6 @@ import {
   passedAt,
   section,
   waited,
-  waitingOf,
 } from "./awaiting-review.js";
 import { ciJobs, stepOf } from "./lib/ci-jobs.test-helper.js";
 
@@ -67,20 +66,6 @@ describe("when CI passed on a head", () => {
   });
 });
 
-describe("the pull requests that wait", () => {
-  it("are the candidates whose CI has passed, longest first", () => {
-    const passed = new Map([
-      [1, "2026-11-29T11:00:00Z"],
-      [2, "2026-11-29T09:00:00Z"],
-      [3, "2026-11-29T09:00:00Z"],
-      [4, "2026-11-29T08:00:00Z"],
-    ]);
-    // #4 is armed, and #5's CI hasn't passed.
-    const open = [pr(1), pr(2), pr(3), pr(4, { autoMergeRequest: {} }), pr(5)];
-    expect(waitingOf(open, passed).map((waiting) => waiting.number)).toEqual([2, 3, 1]);
-  });
-});
-
 describe("what it writes", () => {
   it("says how long in hours and minutes", () => {
     expect(waited("2026-11-29T11:59:30Z", NOW)).toBe("0 min");
@@ -98,6 +83,7 @@ describe("what it writes", () => {
           title: "fix(a|b): @someone's \\ change",
           url: "https://github.com/o/r/pull/12",
           passedAt: "2026-11-29T11:50:00Z",
+          head: HEAD,
         },
       ],
       NOW,
@@ -111,9 +97,11 @@ describe("what it writes", () => {
 });
 
 describe("the command line", () => {
-  it("takes --section", () => {
+  it("takes --section or --json", () => {
     expect(parseArgs([])).toEqual({});
     expect(parseArgs(["--section", "s.md"])).toEqual({ section: "s.md" });
+    expect(parseArgs(["--json"])).toEqual({ json: true });
+    expect(parseArgs(["--json", "--section", "s.md"])).toHaveProperty("error");
     expect(parseArgs(["--dry-run"])).toHaveProperty("error", expect.stringContaining("Usage"));
     expect(parseArgs(["--other"])).toHaveProperty("error", expect.stringContaining("Usage"));
     expect(parseArgs(["--section"])).toHaveProperty("error", expect.stringContaining("Usage"));
@@ -141,6 +129,16 @@ describe("reading the pull requests on GitHub", () => {
     expect(result.lines).toEqual(["#1 is green with auto-merge off: CI passed 30 min ago."]);
     expect(result.section).toContain("| [#1](https://github.com/o/r/pull/1) PR 1 | 30 min |");
     expect(result.section).not.toContain("label");
+    // What the coordinating session's watcher reads.
+    expect(result.waiting).toEqual([expect.objectContaining({ number: 1, head: HEAD })]);
+  });
+
+  it("lists the longest wait first", () => {
+    const later = "c".repeat(40);
+    const runs = { ...green, [later]: [run("2026-11-29T09:00:00Z", "completed", "success")] };
+    const open = [pr(1), pr(2), pr(3, { headRefOid: later })];
+    const { lines } = listAwaitingReview(NOW, fakeGh(open, runs));
+    expect(lines.map((line) => line.split(" ")[0])).toEqual(["#3", "#1", "#2"]);
   });
 
   it("says when nothing waits", () => {
@@ -170,25 +168,24 @@ describe("the hourly report that runs it (#3036)", () => {
   );
   const report = ciJobs(workflow).get("report") ?? "";
   const steps = report.split("\n      - name: ").slice(1);
-  const last = steps.at(-1) ?? "";
-  const LAST = "Fail if a part of the report couldn't be read";
 
-  it("goes out whatever couldn't be read, and then fails", () => {
-    expect(last).toMatch(new RegExp(`^${LAST}\\n`));
-    const continued = steps.filter((step) => step.includes("\n        continue-on-error: true\n"));
-    expect(continued.length).toBeGreaterThan(4);
-    for (const step of continued) {
-      const id = /\n {8}id: ([\w-]+)\n/.exec(step)?.[1];
-      expect(id, step.split("\n")[0]).toBeDefined();
-      expect(last).toContain(`steps.${id}.outcome`);
-    }
-    // Each pull request the report can't read is a gap too: the ways it goes on past one.
+  it("goes out whatever couldn't be read, and still fails", () => {
+    // Each step's own failure fails the job: none is let off.
+    expect(report).not.toContain("continue-on-error");
+    const always = steps.filter((step) => step.includes(`\n        if: \${{ !cancelled() }}\n`));
+    expect(always.map((step) => step.split("\n")[0])).toEqual([
+      "List the pull requests the queue re-armed",
+      "Write the report",
+    ]);
+    expect(steps.at(-1)).toMatch(/^Write the report\n/);
+  });
+
+  it("fails for a pull request it couldn't read, once the report is out", () => {
     const write = stepOf(report, "Write the report") ?? "";
-    expect(write.match(/^ +gap$/gm)).toHaveLength(3);
-    expect(last).toContain("steps.report.outputs.gap == 'true' && 'failure'");
-    // The report itself is written before it, and never carries on past its own failure.
-    expect(stepOf(report, "Write the report")).not.toContain("continue-on-error");
-    expect(steps.at(-2)).toMatch(/^Write the report\n/);
+    // Its CI, how far behind it is, and the row for it.
+    expect(write.match(/^ +gap=true$/gm)).toHaveLength(3);
+    expect(write.trimEnd()).toMatch(/\n {10}finish$/);
+    expect(write).toContain('if [ "$DRY_RUN" = true ]; then finish; fi');
   });
 
   it("can't change a pull request", () => {
