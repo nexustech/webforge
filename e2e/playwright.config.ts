@@ -34,7 +34,8 @@ export default defineConfig({
   // before the tests, uncached on a slow runner, and the report's upload after (2.3 minutes at the
   // median on macOS, 6.7 at most). CI runs the tests in parts (#1286): the app's in groups balanced
   // by each spec's time (#2133) and the exported site's in a job of their own, or in a full run two
-  // on macOS (#3067) and one a browser on Windows (#3175). On the times of 22 Dec 2026, a group's tests take about 16 minutes on Linux (3 groups), 13 on Windows (4,
+  // on macOS (#3067) and one a browser on Windows (#3175). On the times of 22 Dec 2026, a group's
+  // tests take about 16 minutes on Linux (3 groups), 13 on Windows (4,
   // #2724) and 13 on macOS (5). Some macOS runners run a whole group up to 1.9 times slower
   // (#2224), hence its fifth group and longer limit; SUITE_MINUTES in tools/src/e2e-groups.ts says the same, and
   // `pnpm e2e-durations --check` says how close each part comes to it.

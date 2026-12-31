@@ -223,8 +223,8 @@ function unsettled(id: string, gh: Gh): string | undefined {
 
 /**
  * Why Linux's jobs have to run again after run `id`: a job that started and didn't pass, in any
- * attempt before `attempt` when given, or no word of one of those attempts. "CI passed" only sums up the others. A job still running
- * counts, as how it ends isn't known.
+ * attempt before `attempt` when given, or no word of one of those attempts. "CI passed" only sums up
+ * the others. A job still running counts, as how it ends isn't known.
  */
 function linuxAfter(id: string, gh: Gh, attempt = Number.POSITIVE_INFINITY): string | undefined {
   const jobs = jobsOf(id, gh, "all");
