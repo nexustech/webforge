@@ -1,3 +1,5 @@
+import { componentHelp, helpComponentsOf } from "@webforge/help/pages";
+import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import { bundledHelpIndex } from "./help-index.js";
 import { bundledHelpLibrary } from "./help-library.js";
@@ -11,6 +13,13 @@ describe("bundledHelpIndex (#3004)", () => {
       summary,
     });
     expect(bundledHelpIndex().ordered.map(told)).toEqual(bundledHelpLibrary().ordered.map(told));
+  });
+
+  it("opens each element's help where the pages explain it", () => {
+    const { ordered } = bundledHelpLibrary();
+    const explained = componentHelp(ordered, helpComponentsOf(CATALOGUE));
+    expect(explained.size).toBeGreaterThan(20);
+    expect(bundledHelpIndex().elements).toEqual(explained);
   });
 
   it("names every heading a ? opens, with the app's name filled in", () => {

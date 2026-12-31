@@ -8,4 +8,4 @@ export {
   useHelpAt,
 } from "./HelpButton.js";
 export { openHelpAt, openHelpWith } from "./HelpCommands.js";
-export { bundledHelpIndex, type HelpIndex } from "./help-index.js";
+export { bundledHelpIndex } from "./help-index.js";

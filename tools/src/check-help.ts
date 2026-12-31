@@ -25,19 +25,16 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { checkHelpPages, helpComponentsOf } from "@webforge/help/pages";
+import { checkHelpPages } from "@webforge/help/pages";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
 import { OFFER_KEYS, OFFER_PAGE } from "@webforge/i18n/offer";
-import { HELP_INDEX_PATHS, helpIndexIn } from "./build-help-index.js";
+import { HELP_INDEX_PATHS, helpIndexIn, helpSourcesIn } from "./build-help-index.js";
 import { checkThemeHelp, THEME_PAGE } from "./check-theme-help.js";
 
 /** Where the pages, the catalogue and the strings are, from the repository root. */
 export const HELP_PATHS = {
-  pages: "docs/help",
-  catalogue: "packages/site-components/src/catalogue-data.json",
+  ...HELP_INDEX_PATHS,
   strings: "packages/i18n/src/en",
-  /** The app's **?** links, each a page and maybe a heading. */
-  links: "apps/desktop/src/renderer/help/help-links.json",
 } as const;
 
 /**
@@ -236,26 +233,9 @@ export function checkHelp(
   root: string,
   exceptions: readonly HelpWordException[] = HELP_WORD_EXCEPTIONS,
 ): readonly string[] {
-  const folder = join(root, HELP_PATHS.pages);
-  const files = readdirSync(folder)
-    .filter((name) => name.endsWith(".md") && name !== "README.md")
-    .toSorted()
-    .map((name) => ({ name, text: readFileSync(join(folder, name), "utf8") }));
-  const catalogue = JSON.parse(readFileSync(join(root, HELP_PATHS.catalogue), "utf8")) as {
-    components: Parameters<typeof helpComponentsOf>[0];
-  };
-  const pages = checkHelpPages({
-    files,
-    components: helpComponentsOf(catalogue.components),
-    appName: appNameIn(join(root, HELP_PATHS.strings)),
-    links: Object.values(
-      JSON.parse(readFileSync(join(root, HELP_PATHS.links), "utf8")) as Record<
-        string,
-        { page: string; anchor?: string }
-      >,
-    ),
-  });
-  return [...pages, ...checkHelpWords(files, exceptions)];
+  const sources = helpSourcesIn(root);
+  const appName = appNameIn(join(root, HELP_PATHS.strings));
+  return [...checkHelpPages({ ...sources, appName }), ...checkHelpWords(sources.files, exceptions)];
 }
 
 /**

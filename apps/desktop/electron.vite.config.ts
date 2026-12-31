@@ -90,7 +90,7 @@ function startupScreen(): Plugin {
 }
 
 /**
- * The comments main's bundles and the window's keep: licences and `__PURE__` annotations, not JSDoc
+ * The comments every bundle of the app keeps, main's, the preloads' and the windows': licences and `__PURE__` annotations, not JSDoc
  * (#2207, #3004). The code's own documentation is in the source, and nothing reads it as the app
  * runs: it was a tenth of what the start screen loads.
  */
@@ -350,7 +350,7 @@ export default defineConfig(({ command }) => {
             "picture-view": "src/picture-view/index.ts",
           },
           // Sandboxed preload scripts cannot be ES modules.
-          output: { format: "cjs" },
+          output: { format: "cjs", comments: COMMENTS },
         },
       },
     },

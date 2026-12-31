@@ -1,9 +1,8 @@
 export {
-  componentHelp,
   type HelpContentsGroup,
   type HelpIndexPage,
+  type HelpLink,
   type HelpPage,
-  helpComponentsOf,
   helpWithSomeWords,
   inContentsOrder,
   parseHelpContents,

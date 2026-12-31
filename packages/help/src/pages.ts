@@ -520,23 +520,28 @@ export function inContentsOrder(
 
 /**
  * What the windows know of a help page without loading it (#3004): its title and summary, for
- * Search Commands, and each heading a **?** opens, which names the button.
+ * Search Commands; each heading a **?** opens, which names the button; and the component types it
+ * explains, each with its heading, for *Help for this element*.
  */
 export type HelpIndexPage = Pick<HelpPage, "id" | "title" | "summary"> & {
   readonly headings: readonly Pick<HelpHeading, "anchor" | "text">[];
+  readonly elements: readonly { readonly type: string; readonly anchor: string }[];
 };
 
 /**
- * The index of `pages`, in the order given, with the headings the app's **?** `links` open. Throws
- * {@link HelpPageError}, in {@link checkHelpPages}' words, when a link reaches no page or heading,
- * so no **?** is left without a name.
+ * The index of `pages`, in the order given, with the headings the app's **?** `links` open and
+ * where each of the `components` is explained ({@link componentHelp}). Throws {@link HelpPageError},
+ * in {@link checkHelpPages}' words, when a link reaches no page or heading, so no **?** is left
+ * without a name.
  */
 export function helpIndexOf(
   pages: readonly HelpPage[],
   links: readonly HelpLink[],
+  components: readonly HelpComponent[],
 ): readonly HelpIndexPage[] {
   const problems = helpLinkProblems(new Map(pages.map((page) => [page.id, page])), links);
   if (problems.length > 0) throw new HelpPageError(problems.join("\n"));
+  const explained = [...componentHelp(pages, components)];
   return pages.map(({ id, title, summary, headings }) => ({
     id,
     title,
@@ -544,6 +549,9 @@ export function helpIndexOf(
     headings: headings
       .filter(({ anchor }) => links.some((link) => link.page === id && link.anchor === anchor))
       .map(({ anchor, text }) => ({ anchor, text })),
+    elements: explained
+      .filter(([, link]) => link.page === id)
+      .map(([type, { anchor }]) => ({ type, anchor })),
   }));
 }
 

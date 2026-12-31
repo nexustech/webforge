@@ -3,15 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
-import { reportOverBudget } from "./budget.js";
-import {
-  MODULE_PATH,
-  modulesOf,
-  packageAt,
-  UNNAMED,
-  weighBy,
-  weightLines,
-} from "./bundle-packages.js";
+import { noteNearLimit } from "./budget.js";
+import { modulesOf, packageAt, UNNAMED, weighBy, weightLines } from "./bundle-packages.js";
 import { desktopDir, mainBuildScripts } from "./launch.js";
 import { reactDevelopmentFiles } from "./react-build.js";
 
@@ -137,7 +130,7 @@ const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
 
 /** Which of {@link AT_FIRST_USE} are in `code`, each by its module's comment. */
 const atFirstUseIn = (code: string) => {
-  const modules = [...code.matchAll(MODULE_PATH)].map(([, path = ""]) => `/${path}`);
+  const modules = modulesOf(code).map(({ path }) => `/${path}`);
   return AT_FIRST_USE.filter((name) => modules.some((path) => path.endsWith(`/${name}`)));
 };
 
@@ -161,7 +154,6 @@ function staticGraph(): StaticGraph {
   const root = join(desktopDir, "out/main");
   const files = new Set<string>();
   const modules: { path: string; bytes: number }[] = [];
-  const outside: string[] = [];
   let componentString: string | undefined;
   let editorString: string | undefined;
   const waiting = ["index.js"];
@@ -173,12 +165,11 @@ function staticGraph(): StaticGraph {
     editorString ??= EDITOR_STRING.exec(code)?.[0];
     for (const [, target = ""] of code.matchAll(STATIC_IMPORT)) {
       if (target.startsWith(".")) waiting.push(normalize(join(dirname(file), target)));
-      else if (!target.startsWith("node:")) outside.push(packageOf(target));
+      else if (!target.startsWith("node:")) modules.push({ path: packageOf(target), bytes: 0 });
     }
     modules.push(...modulesOf(code));
   }
   const packages = weighBy(modules, packageAt);
-  for (const name of outside) packages.set(name, packages.get(name) ?? 0);
   return { files, packages, componentString, editorString };
 }
 
@@ -217,12 +208,7 @@ test("main's start-up loads only the packages it may, within its limit (#892, #2
     .toEqual([]);
   expect.soft(componentString, "the site components' strings, at main's start-up").toBeUndefined();
   expect.soft(editorString, "the editor's own strings, at main's start-up").toBeUndefined();
-  if (bytes >= NOTED_BYTES && bytes <= BUDGET_BYTES) {
-    reportOverBudget(
-      `${size}, under its limit of ${BUDGET_BYTES}, which the Monday look back sets again\n${byPackage}`,
-      "Near its limit",
-    );
-  }
+  noteNearLimit({ size, bytes, from: NOTED_BYTES, limit: BUDGET_BYTES, detail: byPackage });
   expect(
     bytes,
     `${size}, over BUDGET_BYTES. If main needs all of it before the window, raise the limit to about 100 KB over this size and say so in the pull request; don't rearrange code to fit. By package, roughly (a module with no path comment counts with the one before it):\n${byPackage}`,

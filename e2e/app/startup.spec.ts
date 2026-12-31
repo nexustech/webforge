@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { crashReportFiles, mainLogPath } from "../app-output.js";
-import { OPEN_WAIT, reportOverBudget } from "./budget.js";
+import { noteNearLimit, OPEN_WAIT } from "./budget.js";
 import {
   growthLines,
   kindAt,
@@ -60,8 +60,27 @@ const START_FIRST_LOAD_WAS: Readonly<Record<string, number>> = {
   zod: 189_497,
 };
 
-/** What the start screen has an index of in its place (#3004): the help pages, and their reader. */
+/** What the editor's window has an index of in its place (#3004): the help pages, and their reader. */
 const HELP_PAGES = /(?:^|\/)docs\/help\/|\bnode_modules\/marked\//;
+
+/**
+ * `files` of the renderer's build and every script they name, at once or later, by path under
+ * `built`: all the window that starts with them can load.
+ */
+function scriptsFrom(built: string, files: readonly string[]): ReadonlyMap<string, string> {
+  const found = new Map<string, string>();
+  const names = new Set(readdirSync(join(built, "assets")).filter((name) => name.endsWith(".js")));
+  const waiting = [...files];
+  for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
+    if (found.has(file)) continue;
+    const code = readFileSync(join(built, file), "utf8");
+    found.set(file, code);
+    for (const [name] of code.matchAll(/[\w.-]+\.js\b/g)) {
+      if (names.has(name)) waiting.push(`assets/${name}`);
+    }
+  }
+  return found;
+}
 
 /** A `/** … *\/` note of the code's, unless it's a licence, which the build keeps (#3004). */
 const notesIn = (code: string) =>
@@ -335,29 +354,42 @@ test("the start screen draws without the editor's code, then loads it while idle
   const kinds = weighBy(modules, kindAt);
   console.log(`${size}\n${weightLines(kinds)}`);
   const byPackage = weightLines(weighBy(modules, packageAt));
-  if (bytes >= START_FIRST_LOAD_NOTED && bytes <= START_FIRST_LOAD_MOST) {
-    reportOverBudget(
-      `${size}, under its limit of ${START_FIRST_LOAD_MOST}, which the Monday look back sets again\n${growthLines(kinds, START_FIRST_LOAD_WAS)}`,
-      "Near its limit",
-    );
-  }
+  const growth = growthLines(kinds, START_FIRST_LOAD_WAS);
+  noteNearLimit({
+    size,
+    bytes,
+    from: START_FIRST_LOAD_NOTED,
+    limit: START_FIRST_LOAD_MOST,
+    detail: growth,
+  });
   // Soft, so a first load over its budget says too whether something named below is why.
   expect
     .soft(
       bytes,
-      `${size}, over START_FIRST_LOAD_MOST. If the start screen needs all of it, raise the limit and say so in the pull request. Since it was last set:\n${growthLines(kinds, START_FIRST_LOAD_WAS)}\nBy package, roughly:\n${byPackage}`,
+      `${size}, over START_FIRST_LOAD_MOST. If the start screen needs all of it, raise the limit and say so in the pull request. Since it was last set:\n${growth}\nBy package, roughly:\n${byPackage}`,
     )
     .toBeLessThanOrEqual(START_FIRST_LOAD_MOST);
+  // The editor's code too: its first element selected would wait while every page was read.
+  const editors = scriptsFrom(built, firstLoad);
+  expect(editors.size).toBeGreaterThan(firstLoad.length);
   expect
     .soft(
-      modules.map(({ path }) => path).filter((path) => HELP_PAGES.test(path)),
-      "Help pages, or what reads them, in the start screen's first load: use `bundledHelpIndex`",
+      [...editors.values()]
+        .flatMap(modulesOf)
+        .map(({ path }) => path)
+        .filter((path) => HELP_PAGES.test(path)),
+      "Help pages, or what reads them, in the editor's window: use `bundledHelpIndex`",
     )
     .toEqual([]);
+  const preloads = join(desktopDir, "out/preload");
+  const preload = readdirSync(preloads)
+    .filter((name) => name.endsWith(".cjs"))
+    .map((name) => readFileSync(join(preloads, name), "utf8"));
+  expect(preload.length).toBeGreaterThan(0);
   expect
     .soft(
-      builds.flatMap(notesIn).slice(0, 3),
-      "The code's notes are in the window's build: see COMMENTS in electron.vite.config.ts",
+      [...builds, ...preload].flatMap(notesIn).slice(0, 3),
+      "The code's notes are in the window's build or its preload: see COMMENTS in electron.vite.config.ts",
     )
     .toEqual([]);
   expect.soft(builds.join("\n"), "The licences' comments stay").toContain("@license");

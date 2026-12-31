@@ -177,15 +177,17 @@ describe("the pages' index (#3004)", () => {
     expect(error).toHaveBeenCalledWith(stale);
   });
 
-  it("has the pages in the contents' order, with the headings a ? opens", () => {
-    const root = repository(PAGES, [], LINKS);
+  it("has the pages in the contents' order, with the headings a ? and an element's help open", () => {
+    const explained = { "export.md": `${front("export", "components: [Options]\n")}## Options` };
+    const root = repository({ ...PAGES, ...explained }, ["Options"], LINKS);
     expect(helpIndexIn(root).slice(0, 2)).toEqual([
-      { id: "publish", title: "T", summary: "S.", headings: [] },
+      { id: "publish", title: "T", summary: "S.", headings: [], elements: [] },
       {
         id: "export",
         title: "T",
         summary: "S.",
         headings: [{ anchor: "options", text: "Options" }],
+        elements: [{ type: "Options", anchor: "options" }],
       },
     ]);
   });

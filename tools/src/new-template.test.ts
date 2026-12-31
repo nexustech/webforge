@@ -85,7 +85,7 @@ describe("new-template (#983)", () => {
     expect(help).toContain("updated: 2026-11-15");
     // Its row changes nothing the help pages' index holds, so it needs no pnpm help-index (#3004).
     const before = readFileSync(join(ROOT, "docs/help/templates.md"), "utf8");
-    const indexed = (text: string) => helpIndexOf([parseHelpPage(text)], []);
+    const indexed = (text: string) => helpIndexOf([parseHelpPage(text)], [], []);
     expect(indexed(help)).toEqual(indexed(before));
   });
 

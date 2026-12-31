@@ -1,3 +1,4 @@
+import type { HelpIndexPage } from "@webforge/help";
 import { t } from "@webforge/i18n";
 import { graphemes } from "@webforge/model";
 import { HELP_SEARCH_MOST, type HelpApi, type HelpTarget } from "../../shared/ipc/help.js";
@@ -6,7 +7,10 @@ import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import { type HelpTopic, helpLinkOf } from "./HelpButton.js";
-import { bundledHelpIndex, type HelpIndex } from "./help-index.js";
+import { bundledHelpIndex } from "./help-index.js";
+
+/** What Search Commands shows of a page. */
+type HelpPageSummary = Pick<HelpIndexPage, "id" | "title" | "summary">;
 
 /**
  * `search` cut to what a Help target holds ({@link HELP_SEARCH_MOST}), between characters as a
@@ -49,7 +53,7 @@ export const openHelpAt = (help: Pick<HelpApi, "open">, topic: HelpTopic): void 
 export function registerHelpCommands(
   commands: Pick<CommandRegistry, "register">,
   help: Pick<HelpApi, "open">,
-  index: Pick<HelpIndex, "ordered"> = bundledHelpIndex(),
+  index: { readonly ordered: readonly HelpPageSummary[] } = bundledHelpIndex(),
 ): () => void {
   const open = (target: HelpTarget) => openHelpWith(help, target);
   return disposers(

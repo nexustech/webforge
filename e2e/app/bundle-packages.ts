@@ -3,7 +3,7 @@
 // approximate; together they are all the script weighs.
 
 /** A module of the bundle, by the path the bundler's own comment gives it. */
-export const MODULE_PATH = /^\/\/ (\S+\/\S+)$/gm;
+const MODULE_PATH = /^\/\/ (\S+\/\S+)$/gm;
 
 /** Stands for the path of what comes before a script's first path comment. */
 export const UNNAMED = "(no path)";

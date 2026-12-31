@@ -18,12 +18,7 @@ export function messageOf(error: unknown): string {
  * --write`: imports sorted, long lines wrapped), printing nothing; false if it couldn't.
  */
 export function formatWritten(files: readonly string[], root: string): boolean {
-  const biome = spawnSync("pnpm", ["exec", "biome", "check", "--write", ...files], {
-    cwd: root,
-    stdio: "ignore",
-    shell: true,
-  });
-  return biome.status === 0;
+  return runPnpm(["exec", "biome", "check", "--write", ...files], root);
 }
 
 /** Runs `pnpm <args>` in the repository at `root`, printing nothing; false if it failed. */

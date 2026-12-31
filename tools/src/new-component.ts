@@ -324,6 +324,8 @@ export type NewComponentSteps = {
   readonly format: ((files: readonly string[], root: string) => boolean) | false;
   /** Regenerates `catalogue-data.json` from the catalogue with the new family; whether it could. */
   readonly catalogueData: ((root: string) => boolean) | false;
+  /** Then brings the help pages' index up to date with both (#3004); whether it could. */
+  readonly helpIndex: ((root: string) => boolean) | false;
   /** Today, `2026-11-14`, for the help page's `updated`. */
   readonly today: string;
 };
@@ -333,18 +335,20 @@ export type NewComponentResult = {
   readonly written: string[];
   readonly formatted: boolean;
   readonly catalogueData: boolean;
+  readonly helpIndexed: boolean;
 };
 
 const STEPS: NewComponentSteps = {
   format: formatWritten,
   catalogueData: (root) => runPnpm(["catalogue-data"], root),
+  helpIndex: (root) => runPnpm(["help-index"], root),
   today: new Date().toISOString().slice(0, 10),
 };
 
 /**
  * Writes the family of component `request.type` in the repository at `root` and puts it on its
- * help page, then formats what it wrote and regenerates the catalogue's data (`steps`; `false`
- * skips one). Everything is worked out before anything is written, so a refusal leaves nothing
+ * help page, then formats what it wrote and regenerates the catalogue's data and the help
+ * pages' index (`steps`; `false` skips one). Everything is worked out before anything is written, so a refusal leaves nothing
  * behind.
  */
 export function newComponent(
@@ -353,7 +357,7 @@ export function newComponent(
   steps: Partial<NewComponentSteps> = {},
 ): NewComponentResult {
   const { place, helpPage, icon } = request;
-  const { format, catalogueData, today } = { ...STEPS, ...steps };
+  const { format, catalogueData, helpIndex, today } = { ...STEPS, ...steps };
   const names = namesOf(request.type, COMPONENT_TYPE);
   if (typeof names === "string") throw new Error(names);
   if (catalogueTypes(root).has(names.pascal)) {
@@ -409,12 +413,14 @@ export function newComponent(
   writeFileSync(join(root, page), help);
   const code = Object.keys(files);
   // As the repository formats them: imports sorted, long lines wrapped. Then the catalogue's data,
-  // which help-check and a site-components test read, with the family in it.
+  // which help-check and a site-components test read, with the family in it, and from that and its
+  // page the help index.
   const formatted = format !== false && format(code, root);
   return {
     written: [...code, page],
     formatted,
     catalogueData: catalogueData !== false && catalogueData(root),
+    helpIndexed: helpIndex !== false && helpIndex(root),
   };
 }
 
@@ -447,7 +453,8 @@ export function main(
     for (const path of result.written) process.stdout.write(`wrote ${path}\n`);
     if (!result.formatted) process.stderr.write("formatting failed: run pnpm format\n");
     if (!result.catalogueData) process.stderr.write("its data failed: run pnpm catalogue-data\n");
-    if (result.formatted && result.catalogueData) {
+    if (!result.helpIndexed) process.stderr.write("the help index failed: run pnpm help-index\n");
+    if (result.formatted && result.catalogueData && result.helpIndexed) {
       process.stdout.write(
         "Next: fill it in (docs/components.md) and word its help page's heading, then pnpm check:quick.\n" +
           "If it writes the page's main heading (<h1>), give it a mainHeading, so Site Check counts it.\n" +

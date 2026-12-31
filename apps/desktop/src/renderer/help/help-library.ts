@@ -49,8 +49,8 @@ export function helpLibraryOf(
 /**
  * The pages in `docs/help/`, bundled with the Help window at build time (HP-6): nothing is read
  * from disk or the network at run time. Read once, the first time it's asked for. For the Help
- * window and the editor only: the start screen, and what it shares with them, reads
- * {@link bundledHelpIndex}, so it never loads the pages (#3004).
+ * window only: the editor's window reads {@link bundledHelpIndex}, so it never loads the pages
+ * (#3004).
  */
 let bundled: HelpLibrary | undefined;
 export function bundledHelpLibrary(): HelpLibrary {
