@@ -5,6 +5,7 @@ import { editRichText } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
+import { inputMethod } from "./input-method.js";
 import { expect, test } from "./test.js";
 
 // What a person does in rich text acts where the caret is, on a page too busy to tell the editor
@@ -52,8 +53,6 @@ const holdNotices = (text: Locator) =>
     );
   });
 
-const paragraphs = (text: Locator) => text.locator("p").allTextContents();
-
 const SIDES = [
   {
     where: "on the canvas",
@@ -85,21 +84,19 @@ for (const { where, open } of SIDES) {
       await placeCaret(text, "end");
       await page.keyboard.press("Enter");
       await page.keyboard.type("Third");
-      await expect
-        .poll(() => paragraphs(text))
-        .toEqual(["First words here", "Second words here", "Third"]);
+      await expect(text.locator("p")).toHaveText([
+        "First words here",
+        "Second words here",
+        "Third",
+      ]);
 
       await placeCaret(text, "start");
       await page.keyboard.press("Delete");
-      await expect
-        .poll(() => paragraphs(text))
-        .toEqual(["irst words here", "Second words here", "Third"]);
+      await expect(text.locator("p")).toHaveText(["irst words here", "Second words here", "Third"]);
 
       await placeCaret(text, "end");
       await page.keyboard.press("Backspace");
-      await expect
-        .poll(() => paragraphs(text))
-        .toEqual(["irst words here", "Second words here", "Thir"]);
+      await expect(text.locator("p")).toHaveText(["irst words here", "Second words here", "Thir"]);
 
       await placeCaret(text, "start");
       await page.keyboard.press("Shift+Enter");
@@ -108,13 +105,13 @@ for (const { where, open } of SIDES) {
 
       await selectText(text);
       await page.keyboard.press("ControlOrMeta+x");
-      await expect.poll(() => paragraphs(text)).toEqual([""]);
+      await expect(text.locator("p")).toHaveText([""]);
       await page.keyboard.press("ControlOrMeta+v");
-      await expect.poll(async () => (await paragraphs(text)).at(-1)).toBe("Thir");
+      await expect(text.locator("p").last()).toHaveText("Thir");
 
       await selectText(text);
       await page.keyboard.type("New");
-      await expect.poll(() => paragraphs(text)).toEqual(["New"]);
+      await expect(text.locator("p")).toHaveText(["New"]);
     });
 
     test("a selection made just after the focus stays, and is linked (#3192)", async () => {
@@ -148,38 +145,23 @@ for (const { where, open } of SIDES) {
       const { text } = await open();
       await placeCaret(text, "start");
       await holdNotices(text);
-      const cdp = await page.context().newCDPSession(page);
-      const compose = (words: string) =>
-        cdp.send("Input.imeSetComposition", {
-          text: words,
-          selectionStart: words.length,
-          selectionEnd: words.length,
-        });
+      const method = await inputMethod(page);
       await placeCaret(text, "end");
-      await cdp.send("Input.dispatchKeyEvent", {
-        type: "rawKeyDown",
-        key: "Process",
-        code: "KeyN",
-        windowsVirtualKeyCode: 229,
-      });
-      await compose("に");
-      await compose("にほ");
-      await cdp.send("Input.insertText", { text: "日本" });
-      await expect
-        .poll(() => paragraphs(text))
-        .toEqual(["First words here", "Second words here日本"]);
+      await method.key();
+      await method.compose("に");
+      await method.compose("にほ");
+      await method.commit("日本");
+      await expect(text.locator("p")).toHaveText(["First words here", "Second words here日本"]);
 
       // One that starts straight after the focus, still open when the editor's timer runs.
       await text.evaluate((element) => {
         element.blur();
         element.focus();
       });
-      await compose("ご");
+      await method.compose("ご");
       await text.evaluate(() => new Promise((resolve) => setTimeout(resolve, 60)));
-      await cdp.send("Input.insertText", { text: "語" });
-      await expect
-        .poll(() => paragraphs(text))
-        .toEqual(["First words here", "Second words here日本語"]);
+      await method.commit("語");
+      await expect(text.locator("p")).toHaveText(["First words here", "Second words here日本語"]);
     });
 
     test("Undo has the same steps as on a page that keeps up", async () => {
@@ -193,9 +175,11 @@ for (const { where, open } of SIDES) {
         await placeCaret(text, "end");
         await page.keyboard.press("Enter");
         await page.keyboard.type("Third");
-        await expect
-          .poll(() => paragraphs(text))
-          .toEqual(["Our First words here", "Second words here", "Third"]);
+        await expect(text.locator("p")).toHaveText([
+          "Our First words here",
+          "Second words here",
+          "Third",
+        ]);
         await editor(page).selectSection();
         await expect.poll(() => steps.count()).toBeGreaterThan(before);
         const names = await steps.allTextContents();
@@ -205,9 +189,7 @@ for (const { where, open } of SIDES) {
       for (const _step of usual) await page.keyboard.press("ControlOrMeta+z");
       await expect(steps).toHaveCount(before + usual.length);
       const again = await open();
-      await expect
-        .poll(() => paragraphs(again.text))
-        .toEqual(["First words here", "Second words here"]);
+      await expect(again.text.locator("p")).toHaveText(["First words here", "Second words here"]);
       await holdNotices(again.text);
       expect(await edit()).toEqual(usual);
     });

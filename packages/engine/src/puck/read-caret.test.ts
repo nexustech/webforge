@@ -11,10 +11,13 @@ import { panelEditor, placeIn } from "./text-editor.test-helper.js";
 // real keys: e2e/app/read-caret.spec.ts.
 
 const made: TextEditor[] = [];
+let listening = new AbortController();
 beforeEach(() => {
   vi.useFakeTimers();
 });
 afterEach(() => {
+  listening.abort();
+  listening = new AbortController();
   for (const editor of made.splice(0)) editor.destroy();
   document.body.replaceChildren();
   vi.useRealTimers();
@@ -37,6 +40,13 @@ function moveCaret(tiptap: Editor, words: string): number {
   document.getSelection()?.collapse(node, offset);
   window.removeEventListener("selectionchange", quiet, true);
   return place;
+}
+
+/** Hears each notice of a caret move sent in `doc`, until the test ends. */
+function noticesIn(doc: Document) {
+  const told = vi.fn();
+  doc.addEventListener("selectionchange", told, { signal: listening.signal });
+  return told;
 }
 
 const key = (init: KeyboardEventInit & { keyCode?: number }) =>
@@ -80,12 +90,10 @@ describe("the caret read before it's used", () => {
     press(document);
     expect(tiptap.state.selection.from).toBe(next);
 
-    const told = vi.fn();
-    document.addEventListener("selectionchange", told);
+    const told = noticesIn(document);
     box.blur();
     press(document);
     expect(told).not.toHaveBeenCalled();
-    document.removeEventListener("selectionchange", told);
 
     box.focus();
     const removed = vi.spyOn(document, "removeEventListener");
@@ -99,8 +107,7 @@ describe("the caret read before it's used", () => {
     box.blur();
     const page = document.implementation.createHTMLDocument();
     page.body.append(page.adoptNode(box));
-    const told = vi.fn();
-    page.addEventListener("selectionchange", told);
+    const told = noticesIn(page);
     box.dispatchEvent(new FocusEvent("focus"));
     press(page);
     expect(told).toHaveBeenCalledOnce();
@@ -148,20 +155,17 @@ describe("the caret read before it's used", () => {
     box.dispatchEvent(key({ key: "n", isComposing: true }));
     expect(tiptap.state.selection.from).not.toBe(place);
 
-    const told = vi.fn();
-    document.addEventListener("selectionchange", told);
+    const told = noticesIn(document);
     const composing = vi.spyOn(tiptap.view, "composing", "get").mockReturnValue(true);
     box.dispatchEvent(key({ key: "Enter" }));
     vi.advanceTimersByTime(20);
     expect(told).not.toHaveBeenCalled();
     composing.mockRestore();
-    document.removeEventListener("selectionchange", told);
   });
 
   it("is never read once the editor is gone, or once the focus has moved on", () => {
     const { editor, box } = editing();
-    const told = vi.fn();
-    document.addEventListener("selectionchange", told);
+    const told = noticesIn(document);
     box.blur();
     box.focus();
     box.blur();
@@ -173,7 +177,6 @@ describe("the caret read before it's used", () => {
     expect(vi.getTimerCount()).toBeLessThan(waiting);
     vi.advanceTimersByTime(20);
     expect(told).not.toHaveBeenCalled();
-    document.removeEventListener("selectionchange", told);
   });
 
   it("is read in the editor with the focus alone, of two in the panel", () => {
