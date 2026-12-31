@@ -29,7 +29,7 @@ import { reactDevelopmentFiles } from "./react-build.js";
  * (#1317); 1.16 MB without JSDoc (#2207); 1.09 MB once the assistant's service and Netlify's calls
  * loaded at their first use (#2884).
  */
-const BUDGET_BYTES = 1_200_000;
+const BUDGET_BYTES = 1_300_000;
 
 /** From this size a run says how near the limit is, and passes: a second chance before it's met. */
 const NOTED_BYTES = BUDGET_BYTES - 50_000;

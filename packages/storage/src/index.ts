@@ -6,6 +6,7 @@ export {
   ReadOnlyProjectError,
   VacuumFailedError,
 } from "./errors.js";
+export { type FileIdentity, fileIdentity } from "./file-identity.js";
 export { worthGivingBack } from "./give-back.js";
 export { ProjectStore, type StagedProject } from "./project-store.js";
 export { APPLICATION_ID, FORMAT_VERSION } from "./schema.js";

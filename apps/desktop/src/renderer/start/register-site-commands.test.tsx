@@ -364,7 +364,7 @@ describe("a form that makes a site (#3162)", () => {
       await click(createButton());
       expect(screen.queryByRole("alert")).toBeNull();
       await fail();
-      expect(screen.getByRole("alert").textContent).toBe(t("site.openFailed.unknown"));
+      expect(screen.getByRole("alert").textContent).toBe(t("site.notMade"));
     },
   );
 

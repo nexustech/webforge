@@ -9,10 +9,10 @@ import { chooseFromMenu } from "./menus.js";
 import { answerUnsaved, failSaves, saveStatus } from "./save-status.js";
 import { sessionEnder } from "./session-end.js";
 import {
+  askToSaveVersion,
   closeSite,
   exportFromEditor,
   type RendererWindow,
-  saveVersion,
   stubFileDialogs,
 } from "./sites.js";
 import { expect, test as fixture } from "./test.js";
@@ -182,8 +182,12 @@ test("a version and a ZIP stop and say why; an export has the changes", async ({
   await changeUnsaved(app, page, "Close Without Saving");
   const toasts = page.locator("[data-sonner-toast]");
 
-  await saveVersion(page, "Mine");
-  await expect(toasts.filter({ hasText: "so a version would miss them" })).toBeVisible();
+  // Said in its dialog, which keeps the name typed (#3162).
+  const naming = await askToSaveVersion(page, "Mine");
+  await expect(naming.getByRole("alert")).toContainText("so a version would miss them");
+  await expect(naming.getByLabel("Version name")).toHaveValue("Mine");
+  await naming.getByRole("button", { name: "Cancel" }).click();
+  await expect(naming).toHaveCount(0);
 
   await chooseFromMenu(app, page, "File", "Save a Copy as ZIP…");
   await expect(toasts.filter({ hasText: "so the copy would miss them" })).toBeVisible();

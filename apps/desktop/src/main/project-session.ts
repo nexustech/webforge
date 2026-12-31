@@ -293,7 +293,7 @@ export class ProjectSession {
    * (#2614). A site's ZIP and a version opened as a new site give `fill`, which writes into a
    * staged file on main. Either way the file is made under a temporary name it is moved from only
    * once whole: one that fails leaves a file at `path` as it was, and the open site stays open
-   * (#1870). One made whole that then won't open is removed, unless it replaced another, and the
+   * (#1870). One put in place that then won't open is removed, unless it replaced another, and the
    * failure says so ({@link beforeMaking}, #3162).
    */
   async create(path: string, newSite?: NewSiteFill): Promise<ProjectResult> {
@@ -307,10 +307,17 @@ export class ProjectSession {
     if (replaced !== undefined) {
       await this.close();
     }
-    const notMade = beforeMaking(target);
+    const making = beforeMaking(target);
     const name =
       newSite?.name ?? (basename(target, extname(target)).trim() || t("site.untitledName"));
-    const made = await newSiteStore(this.#stores, this.#writer, target, name, newSite).then(
+    const made = await newSiteStore(
+      this.#stores,
+      this.#writer,
+      target,
+      name,
+      newSite,
+      making.placed,
+    ).then(
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );
@@ -321,7 +328,7 @@ export class ProjectSession {
       }),
     );
     if (result.status !== "failed") return result;
-    const failed = notMade();
+    const failed = making.failed();
     if (replaced !== undefined) {
       await this.#replaceWith(
         replaced.path,

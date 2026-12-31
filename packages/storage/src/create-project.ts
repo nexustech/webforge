@@ -22,6 +22,7 @@ import {
 } from "./connection.js";
 import { stampContent } from "./content-check.js";
 import { StoreWriteError } from "./errors.js";
+import { type FileIdentity, fileIdentity } from "./file-identity.js";
 import { sha256 } from "./hash.js";
 import { APPLICATION_ID, FORMAT_VERSION, SCHEMA } from "./schema.js";
 import type { CreateStepTimer, NewAsset } from "./store-types.js";
@@ -194,18 +195,23 @@ function insertDocuments(db: Database.Database, site: SiteDoc): void {
  * on macOS and Linux flushes its folder, so the rename is kept too. Every connection to it must be
  * closed: a journal left beside it would be named for the temporary file, and no longer match its
  * database once it's moved (#1870), so one there fails the move, which leaves `path` as it was.
+ *
+ * Answers the file's identity, for whoever may have to remove it: taken before the rename, so no
+ * other file put at `path` since can be taken for it (#3162).
  */
-function moveIntoPlace(tempPath: string, path: string, timed: CreateStepTimer): void {
+function moveIntoPlace(tempPath: string, path: string, timed: CreateStepTimer): FileIdentity {
   if (existsSync(`${tempPath}-journal`)) {
     throw new StoreWriteError(
       "unfinished-file",
       "The new site's file still has a journal: it isn't finished",
     );
   }
+  const identity = fileIdentity(tempPath);
   timed("move into place", () => {
     renameSync(tempPath, path);
     flushFolderOf(path);
   });
+  return identity;
 }
 
 /** Deletes the unfinished file at `tempPath`, and any journal beside it. */
@@ -225,10 +231,10 @@ export function createProjectFile(
   path: string,
   name: string,
   timed: CreateStepTimer = untimed,
-): void {
+): FileIdentity {
   const { place, discard } = stageProjectFile(path, name, timed);
   try {
-    place();
+    return place();
   } catch (error) {
     discard();
     throw error;
@@ -240,7 +246,7 @@ export type StagedFile = {
   /** Where it is until it's placed. */
   readonly tempPath: string;
   /** Renames it over the path it's for ({@link moveIntoPlace}): every connection closed first. */
-  readonly place: () => void;
+  readonly place: () => FileIdentity;
   /** Deletes it, and any journal beside it, leaving the path it was for as it was. */
   readonly discard: () => void;
 };
@@ -296,17 +302,17 @@ function builtBeside(
  * open. A file at `path` is replaced only by a whole new site: a build that fails, or a crash,
  * leaves it as it was, and the temporary file goes (or, after a crash, goes with the next create
  * of the same site). The made file holds what staging it, storing its images with the writer's
- * `store-all` and `ProjectStore.saveSite` did, row for row.
+ * `store-all` and `ProjectStore.saveSite` did, row for row. Answers the made file's identity.
  */
 export function buildSiteFile(
   path: string,
   name: string,
   content: NewSiteContent,
   timed: CreateStepTimer = untimed,
-): void {
+): FileIdentity {
   const tempPath = builtBeside(path, name, timed, content);
   try {
-    moveIntoPlace(tempPath, path, timed);
+    return moveIntoPlace(tempPath, path, timed);
   } catch (error) {
     discardFile(tempPath);
     throw error;
