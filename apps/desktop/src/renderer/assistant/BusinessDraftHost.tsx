@@ -7,7 +7,7 @@ import { reportFailure } from "../log.js";
 import { BusinessDraftDialog } from "./BusinessDraftDialog.js";
 import { businessTexts, draftExamples, keepBusinessWords } from "./business-draft.js";
 import { type BusinessProgress, restOf, startProgress, withWord } from "./business-parts.js";
-import { type DraftApi, useAssistantStatus, useDraft } from "./use-draft.js";
+import { type DraftApi, type DraftState, useAssistantStatus, useDraft } from "./use-draft.js";
 
 /** Props of {@link BusinessDraftHost}. */
 export type BusinessDraftHostProps = {
@@ -44,6 +44,9 @@ export function BusinessDraftHost({
   const [about, setAbout] = useState<{ readonly text: string } | "unread" | null>(null);
   const [progress, setProgress] = useState<BusinessProgress | null>(null);
   const [stopped, setStopped] = useState(false);
+  // The failure the person opened the settings from: only then is a new status their doing. Main
+  // sends one as it counts what a cut request cost, too.
+  const [settingsFrom, setSettingsFrom] = useState<DraftState | null>(null);
 
   // Main gives it once, to this opening's editor; a page that loads again gets none.
   useEffect(() => {
@@ -100,11 +103,16 @@ export function BusinessDraftHost({
       progress={progress}
       state={draft.state}
       stopped={stopped}
-      changedTo={failed !== undefined && failed.status !== status ? status : null}
+      changedTo={
+        failed !== undefined && failed === settingsFrom && failed.status !== status ? status : null
+      }
       examples={draftExamples(site(), progress.texts, progress.draft, progress.words)}
       onSiteAnswer={draft.answerSite}
       onWord={(index, word) => setProgress(withWord(progress, index, word))}
-      onSettings={onSettings}
+      onSettings={() => {
+        setSettingsFrom(draft.state);
+        onSettings();
+      }}
       onStop={() => {
         draft.close();
         setStopped(true);

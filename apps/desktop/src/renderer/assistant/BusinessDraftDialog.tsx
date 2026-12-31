@@ -31,7 +31,7 @@ export type BusinessDraftDialogProps = {
   readonly state: DraftState;
   /** The person stopped the writing part-way (#3155). */
   readonly stopped: boolean;
-  /** The assistant's status since the part failed, once its settings have changed; otherwise null. */
+  /** The assistant's status, once the person has changed its settings from here; otherwise null. */
   readonly changedTo: AssistantStatus | null;
   /** For each drafted text, whether it holds an example (#1228): listed for the person to check. */
   readonly examples?: readonly boolean[] | undefined;

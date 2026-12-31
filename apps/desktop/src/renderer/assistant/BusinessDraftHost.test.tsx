@@ -549,6 +549,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
 
       it("says what stops it now, when the settings changed and something still does", async () => {
         const kept = await refusedPartWay("limit-reached");
+        await kept.press(SETTINGS);
         for (const [status, says] of [
           [REACHED, "assistant.error.limit-reached"],
           [{ ...REACHED, model: null }, "assistant.error.no-model"],
@@ -568,6 +569,16 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         await kept.press("Write the Rest");
         await kept.expectRestAsked(3);
       });
+
+      it.each(["offline", "limit-reached"] as const)(
+        "still says why it failed (%s) when main counts what a cut request cost",
+        async (error) => {
+          const kept = await refusedPartWay(error);
+          const said = kept.alert();
+          await kept.change({ ...FAKE_STATUS, month: { ...FAKE_STATUS.month, spentUsd: 0.02 } });
+          expect(kept.alert()).toBe(said);
+        },
+      );
 
       it("asks this site's question before another provider writes the rest", async () => {
         const site = { asked: false, allowed: false };
