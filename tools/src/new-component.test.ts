@@ -238,7 +238,12 @@ describe("newComponent", () => {
     ...over,
   });
   /** No formatting or data: what's written, as it's written. */
-  const NO_STEPS = { format: false, catalogueData: false, today: "2026-11-14" } as const;
+  const NO_STEPS = {
+    format: false,
+    catalogueData: false,
+    helpIndex: false,
+    today: "2026-11-14",
+  } as const;
 
   it("refuses an icon Lucide doesn't have by that name now, or another component's (#1753)", () => {
     const at = repository();
@@ -363,12 +368,24 @@ describe("newComponent", () => {
         steps.push("catalogue data");
         return true;
       },
+      helpIndex: () => {
+        steps.push("help index");
+        return true;
+      },
     });
 
-    expect(failing).toMatchObject({ formatted: false, catalogueData: false });
-    expect(done).toMatchObject({ formatted: true, catalogueData: true });
-    // Every code file it wrote, the indexes too (not the help page), then the data from them.
-    expect(steps).toEqual([`format ${done.written.length - 1}`, "catalogue data"]);
+    expect(failing).toMatchObject({ formatted: false, catalogueData: false, helpIndexed: false });
+    expect(done).toMatchObject({ formatted: true, catalogueData: true, helpIndexed: true });
+    // Every code file it wrote, the indexes too (not the help page), then the data from them, then the index.
+    expect(steps).toEqual([`format ${done.written.length - 1}`, "catalogue data", "help index"]);
+  });
+
+  it("makes no help index from the old data when the catalogue's data failed", () => {
+    const helpIndex = vi.fn(() => true);
+    const steps = { ...NO_STEPS, format: () => true, catalogueData: () => false, helpIndex };
+    const result = newComponent(request(), repository(), steps);
+    expect(helpIndex).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ catalogueData: false, helpIndexed: false });
   });
 
   it("refuses a name that isn't a component type", () => {
@@ -442,7 +459,10 @@ describe("pnpm new-component", () => {
       "text",
     ];
 
-    main(args, { root: at, steps: { format: () => true, catalogueData: () => true } });
+    main(args, {
+      root: at,
+      steps: { format: () => true, catalogueData: () => true, helpIndex: () => true },
+    });
 
     expect(printed(output)).toContain("wrote docs/help/elements.md");
     expect(printed(output)).toContain("word its help page's heading, then pnpm check:quick");
@@ -469,7 +489,7 @@ describe("pnpm new-component", () => {
       ],
       {
         root: at,
-        steps: { format: () => true, catalogueData: () => true },
+        steps: { format: () => true, catalogueData: () => true, helpIndex: () => true },
       },
     );
 
@@ -513,13 +533,14 @@ describe("pnpm new-component", () => {
       ],
       {
         root: at,
-        steps: { format: () => false, catalogueData: () => false },
+        steps: { format: () => false, catalogueData: () => false, helpIndex: () => false },
       },
     );
 
     expect(printed(errors)).toContain("--category must be a group the Add panel has: text");
     expect(printed(errors)).toContain("formatting failed: run pnpm format");
     expect(printed(errors)).toContain("its data failed: run pnpm catalogue-data");
+    expect(printed(errors)).toContain("the help index wasn't made: run pnpm help-index");
     expect(process.exitCode).toBe(1);
   });
 });
@@ -566,6 +587,7 @@ describe("new-component's output passes help-check (#979)", () => {
       newComponent({ type, place, helpPage, icon, category }, root, {
         format: false,
         catalogueData: catalogueData(type, label, place),
+        helpIndex: false,
         today: "2026-11-14",
       });
     }

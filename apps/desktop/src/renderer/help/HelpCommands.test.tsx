@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup } from "@testing-library/react";
-import { toast } from "@webforge/editor-ui";
+import { filterForgiving, toast } from "@webforge/editor-ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { helpTargetSchema } from "../../shared/ipc/help.js";
 import { setFailureLog } from "../log.js";
@@ -51,6 +51,21 @@ describe("HelpCommands (5.4b)", () => {
     remove();
     expect(registry.get(COMMAND_IDS.help)).toBeUndefined();
     expect(registry.get("help.page.publish")).toBeUndefined();
+  });
+
+  it("finds a page by a word only its summary has, from the index alone (#3004)", () => {
+    const registry = createCommandRegistry({ mac: false });
+    registerHelpCommands(registry, { open: vi.fn(async () => true) });
+    const publish = registry.get("help.page.publish");
+    const { paletteLabel = "", keywords = [] } = publish ?? {};
+    const word = "host";
+    expect(paletteLabel.toLowerCase()).not.toContain(word);
+    expect(keywords.join(" ").toLowerCase()).toContain(word);
+    // As Search Commands looks through it.
+    expect(filterForgiving("help.page.publish", word, [paletteLabel, ...keywords])).toBeGreaterThan(
+      0,
+    );
+    expect(filterForgiving("help.page.publish", word, [paletteLabel])).toBe(0);
   });
 
   it("says when the Help window didn't open", async () => {

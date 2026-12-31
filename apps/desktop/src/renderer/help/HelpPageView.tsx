@@ -4,6 +4,7 @@ import type { HelpPage, Token, Tokens } from "@webforge/help";
 import { t } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import type { HelpTarget } from "../../shared/ipc/help.js";
+import { withAppName } from "./help-index.js";
 import { helpLinkDestination } from "./help-navigation.js";
 
 export type HelpPageViewProps = {
@@ -16,9 +17,6 @@ export type HelpPageViewProps = {
 
 /** What drawing a page needs besides its tokens. */
 type Context = HelpPageViewProps & { readonly anchors: ReadonlyMap<Token, string> };
-
-/** `{appName}` in a page's text, as the app's name (`docs/branding.md`). */
-const withAppName = (text: string) => text.replaceAll("{appName}", t("app.name"));
 
 const HEADING_CLASSES: Readonly<Record<number, string>> = {
   1: "mb-3 text-2xl font-semibold",

@@ -488,6 +488,73 @@ export function componentHelp(
   return found;
 }
 
+/** Whether `page` has the heading a link's `anchor` names; any page has none asked for. */
+const hasHeading = (page: HelpPage | undefined, anchor: string | undefined) =>
+  anchor === undefined || (page?.headings.some((heading) => heading.anchor === anchor) ?? false);
+
+/** Each of the app's **?** `links` that reaches no page or heading of `pages`, as a line. */
+function helpLinkProblems(
+  pages: ReadonlyMap<string, HelpPage>,
+  links: readonly HelpLink[],
+): readonly string[] {
+  return links.flatMap(({ page, anchor }) => {
+    if (!pages.has(page)) return [`? links: no page ${page}`];
+    return hasHeading(pages.get(page), anchor) ? [] : [`? links: no heading ${page}#${anchor}`];
+  });
+}
+
+/**
+ * `pages` in the order of `contents`, then any the contents leave out: as Search Commands lists
+ * them and Help searches them.
+ */
+export function inContentsOrder(
+  pages: ReadonlyMap<string, HelpPage>,
+  contents: readonly HelpContentsGroup[],
+): readonly HelpPage[] {
+  const listed = contents.flatMap((group) => group.pages);
+  return [
+    ...listed.flatMap((id) => pages.get(id) ?? []),
+    ...[...pages.values()].filter((page) => !listed.includes(page.id)),
+  ];
+}
+
+/**
+ * What the windows know of a help page without loading it (#3004): its title and summary, for
+ * Search Commands; each heading a **?** opens, which names the button; and the component types it
+ * explains, each with its heading, for *Help for this element*.
+ */
+export type HelpIndexPage = Pick<HelpPage, "id" | "title" | "summary"> & {
+  readonly headings: readonly Pick<HelpHeading, "anchor" | "text">[];
+  readonly elements: readonly { readonly type: string; readonly anchor: string }[];
+};
+
+/**
+ * The index of `pages`, in the order given, with the headings the app's **?** `links` open and
+ * where each of the `components` is explained ({@link componentHelp}). Throws {@link HelpPageError},
+ * in {@link checkHelpPages}' words, when a link reaches no page or heading, so no **?** is left
+ * without a name.
+ */
+export function helpIndexOf(
+  pages: readonly HelpPage[],
+  links: readonly HelpLink[],
+  components: readonly HelpComponent[],
+): readonly HelpIndexPage[] {
+  const problems = helpLinkProblems(new Map(pages.map((page) => [page.id, page])), links);
+  if (problems.length > 0) throw new HelpPageError(problems.join("\n"));
+  const explained = [...componentHelp(pages, components)];
+  return pages.map(({ id, title, summary, headings }) => ({
+    id,
+    title,
+    summary,
+    headings: headings
+      .filter(({ anchor }) => links.some((link) => link.page === id && link.anchor === anchor))
+      .map(({ anchor, text }) => ({ anchor, text })),
+    elements: explained
+      .filter(([, link]) => link.page === id)
+      .map(([type, { anchor }]) => ({ type, anchor })),
+  }));
+}
+
 /** What {@link checkHelpPages} checks. */
 export type HelpCheckInput = {
   /** Each page's file name (`export.md`) and contents; not the README. */
@@ -547,8 +614,6 @@ export function checkHelpPages(input: HelpCheckInput): readonly string[] {
     }
   }
 
-  const hasAnchor = (id: string, anchor: string | undefined) =>
-    anchor === undefined || (pages.get(id)?.headings.some((h) => h.anchor === anchor) ?? false);
   for (const [id, page] of pages) {
     const name = `${id}.md`;
     for (const href of page.links) {
@@ -565,7 +630,7 @@ export function checkHelpPages(input: HelpCheckInput): readonly string[] {
       }
       const target = link[1] ?? id;
       if (!pages.has(target)) problems.push(`${name}: links to a page that isn't there: ${href}`);
-      else if (!hasAnchor(target, link[2])) {
+      else if (!hasHeading(pages.get(target), link[2])) {
         problems.push(`${name}: links to a heading that isn't there: ${href}`);
       }
     }
@@ -592,10 +657,6 @@ export function checkHelpPages(input: HelpCheckInput): readonly string[] {
     }
   }
 
-  for (const { page, anchor } of input.links ?? []) {
-    const where = anchor === undefined ? page : `${page}#${anchor}`;
-    if (!pages.has(page)) problems.push(`? links: no page ${page}`);
-    else if (!hasAnchor(page, anchor)) problems.push(`? links: no heading ${where}`);
-  }
+  problems.push(...helpLinkProblems(pages, input.links ?? []));
   return problems;
 }
