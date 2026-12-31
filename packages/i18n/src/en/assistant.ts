@@ -35,6 +35,8 @@ export const assistant = {
   "assistant.stop.tool-cap": "Stopped: a reply can make at most 25 changes or lookups.",
   "assistant.stop.model-call-cap": "Stopped: this reply took too many steps.",
   "assistant.stop.max-tokens": "Stopped: the reply was too long.",
+  "assistant.stop.code-too-long":
+    "Stopped: the code was too long to finish, so that section or element wasn't added or changed. Ask for something simpler.",
   "assistant.stop.limit-reached": "Stopped: this month's limit is reached.",
   // Why a message wasn't sent, or a reply failed (ADR 0026 §7). Never the provider's own text.
   "assistant.error.consent-needed":
@@ -122,7 +124,7 @@ export const assistant = {
   "assistant.consent.description":
     "Read what the assistant sends, and to whom, before you turn it on.",
   "assistant.consent.sent":
-    "When you send the assistant a message, {appName} sends it to an AI model with the parts of your site it needs to answer: the text and settings of the page and sections involved, and your business details when you ask about them. Images and files aren't sent.",
+    "When you send the assistant a message, {appName} sends it to an AI model with the parts of your site it needs to answer: the text and settings of the page and sections involved, the code of sections and elements made for your site, and your business details when you ask about them. Images, files and Custom Code aren't sent.",
   "assistant.consent.receivers": "{receivers} receive it.",
   "assistant.consent.retention":
     "{appName} asks for providers that don't keep your requests or train on them. OpenRouter stores what you send only if you turn that on in your OpenRouter account. The makers of {appName} receive nothing.",
@@ -177,6 +179,8 @@ export const assistant = {
   "assistant.setUp": "Set Up the Assistant…",
   "assistant.reconsent":
     "The assistant now sends your requests somewhere new. Read where before you turn it on again.",
+  "assistant.reconsent.code":
+    "The assistant can now read and write the code of sections and elements made for your site. Read what it sends before you turn it on again.",
   "assistant.siteDenied": "You chose not to use the assistant on this site.",
   "assistant.newConversation": "New Conversation",
   // Why New Conversation is off before anything is said (#1677).

@@ -4,6 +4,7 @@ import {
   SITE_VOICE_GUIDANCE,
   UNTRUSTED_SITE_TEXT,
 } from "@webforge/commands";
+import { BEFORE_CODE_TOOLS, CODE_TOOLS } from "../../shared/ipc/ai.js";
 import type {
   AssistantErrorCode,
   ConversationTurn,
@@ -49,6 +50,12 @@ import { labelledSiteText } from "./site-text.js";
 
 /** Per reply (§5): the most tool calls, model calls, and tokens one model call may write. */
 export const REPLY_CAPS = { toolCalls: 25, modelCalls: 12, maxTokens: 4096 } as const;
+
+/**
+ * The most tokens one model call may write once the reply has asked how a component is written, or
+ * for one's code (#2169): a component is sent whole, and one of any size is longer than a reply.
+ */
+export const CODE_MAX_TOKENS = 8192;
 
 /** How many earlier turns go with a message: enough to follow on, no more (§6). */
 const EARLIER_TURNS = 10;
@@ -236,6 +243,13 @@ type CallAnswer =
 export type ReplyRun = {
   /** What the model is offered: the site's tools, then the reply's own. */
   readonly tools: readonly ChatTool[];
+  /** The most tokens the next model call may write: more once the reply is to write code (#2169). */
+  maxTokens(): number;
+  /**
+   * The reply's end when its last model call was cut short, part way through a call of `writing`'s
+   * tools, if any: a component's code cut off is told apart, as nothing of it was used (#2169).
+   */
+  tooLong(writing: readonly string[]): ReplyOutcome;
   /** Before a model call: how the reply ends instead, or undefined to make it. */
   starting(): ReplyOutcome | undefined;
   /** A model call's tool calls, in the order it asked for them, beside its `text`. */
@@ -319,6 +333,8 @@ export async function startReply(
   /** How many of the reply's changes the last check covered: the next covers those after. */
   let checkedSteps = 0;
   let checkedHeld = 0;
+  /** Whether the reply writes a component, or has asked for what it needs to (#2169). */
+  let writesCode = false;
   let modelCalls = 0;
   let toolCalls = 0;
 
@@ -327,6 +343,7 @@ export async function startReply(
     if (toolCalls >= REPLY_CAPS.toolCalls) return ended(done("tool-cap"));
     toolCalls += 1;
     const { name, arguments: argumentText } = asked.function;
+    writesCode ||= BEFORE_CODE_TOOLS.includes(name) || CODE_TOOLS.includes(name);
     // As the panel shows it: the model's own name and id go only back to the model.
     const tool = TOOL_NAME.test(name) ? name : "unknown";
     const callId =
@@ -362,6 +379,9 @@ export async function startReply(
     status: "started",
     run: {
       tools,
+      maxTokens: () => (writesCode ? CODE_MAX_TOKENS : REPLY_CAPS.maxTokens),
+      tooLong: (writing) =>
+        done(writing.some((name) => CODE_TOOLS.includes(name)) ? "code-too-long" : "max-tokens"),
       starting: () => {
         const now = over();
         if (now !== undefined) return now;

@@ -1,4 +1,9 @@
-import { BUSINESS_TYPES, SITE_NAME_MAX, siteSettingsSchema } from "@webforge/model";
+import {
+  BUSINESS_TYPES,
+  COMPONENT_PROBLEMS_MAX,
+  SITE_NAME_MAX,
+  siteSettingsSchema,
+} from "@webforge/model";
 import { businessDetailsSchema, TEMPLATE_IDS } from "@webforge/templates";
 import { themeContrastSchema } from "@webforge/themes";
 import { z } from "zod";
@@ -32,6 +37,13 @@ const fitsAsJson = (input: unknown) => {
 const inputSchema = z.unknown().refine(fitsAsJson, {
   message: `A request's input can be at most ${AI_INPUT_MAX_CHARS} characters as JSON.`,
 });
+
+/**
+ * The tools whose input is a component's code (C10, #2169), and those an AI reads before it writes
+ * any: what writing code is told by, in the limits on tries and on how long one answer may be.
+ */
+export const CODE_TOOLS: readonly string[] = ["createComponent", "changeComponent"];
+export const BEFORE_CODE_TOOLS: readonly string[] = ["componentGuide", "componentCode"];
 
 /** The in-app assistant's app id in the tool layer (6.9b): paired apps' are random UUIDs. */
 export const ASSISTANT_APP_ID = "assistant";
@@ -129,6 +141,22 @@ const aiResponseSchema = z.union([
   z.strictObject({
     status: z.enum(["invalid", "not-found", "refused", "busy", "declined"]),
     message: z.string(),
+    /**
+     * What the check found wrong with the code it was given (#2169): only such a refusal has any, and
+     * three in a row are the most an AI gets.
+     */
+    problems: z
+      .array(
+        z.strictObject({
+          problem: z.string().min(1),
+          lines: z.array(z.int().positive()).min(1).readonly().optional(),
+          textFromTheCode: z.string().optional(),
+        }),
+      )
+      .min(1)
+      .max(COMPONENT_PROBLEMS_MAX)
+      .readonly()
+      .optional(),
   }),
   /**
    * What the person is still deciding, by its id, for the app to ask about later: a brief they're

@@ -1,3 +1,4 @@
+import { covers } from "../../shared/assistant-reach.js";
 import {
   ASSISTANT_CONSENT_VERSION,
   type AssistantStatus,
@@ -21,7 +22,6 @@ import {
 } from "./assistant-replies.js";
 import {
   type AssistantFile,
-  covers,
   createAssistantSettings,
   givenFor,
   keysLeftOf,

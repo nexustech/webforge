@@ -2,6 +2,7 @@ import { createHistoryManager, type HistoryManager } from "@webforge/history";
 import { createSite, type NodeDoc, newId, type SiteDoc } from "@webforge/model";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { vi } from "vitest";
+import { madeUpRecord } from "./made-up.js";
 import type { PlanContext } from "./plan.js";
 import type { CommandHost } from "./types.js";
 
@@ -50,6 +51,7 @@ export type Setup = {
     mode: () => "design" | "content";
     published: ReturnType<typeof vi.fn<CommandHost["published"]>>;
     catalogue: ReturnType<typeof vi.fn<CommandHost["catalogue"]>>;
+    checkComponent: ReturnType<typeof vi.fn<CommandHost["checkComponent"]>>;
   };
   readonly confirm: ReturnType<typeof vi.fn<CommandHost["confirm"]>>;
 };
@@ -71,6 +73,10 @@ export function setup(answer: boolean | "never" = true, edit?: (doc: SiteDoc) =>
     // Webforge's own components unless a test gives the site its own (#2158).
     catalogue: vi.fn<CommandHost["catalogue"]>(() => CATALOGUE),
     confirm,
+    sendHeldText: vi.fn<CommandHost["sendHeldText"]>(async () => undefined),
+    // Couldn't be checked, unless a test says what came of it (#2169).
+    checkComponent: vi.fn<CommandHost["checkComponent"]>(async () => ({ status: "failed" })),
+    madeUp: madeUpRecord(),
   };
   return { history, host, confirm };
 }

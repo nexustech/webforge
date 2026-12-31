@@ -127,7 +127,7 @@ describe("an app working without asking, in AI apps (UA-9)", () => {
 
 describe("AI apps says where what an app reads goes (#1747, UR-7)", () => {
   const SENT =
-    "An app you add reads your site's content to work on it, and may send what it reads to the company that makes it. What it reads goes from Webforge to the app on this computer, not to the makers of Webforge.";
+    "An app you add reads your site's content, and the code of sections and elements made for your site, to work on it, and may send what it reads to the company that makes it. It can't read Custom Code. What it reads goes from Webforge to the app on this computer, not to the makers of Webforge.";
   const PEOPLE =
     "If your site holds other people's details, such as names in testimonials, staff or contact details, an app may read them. Only add an app you trust with your site.";
   // No key (AIA-19): what any program on the computer can do while it's on.

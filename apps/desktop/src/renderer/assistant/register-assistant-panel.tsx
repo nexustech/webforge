@@ -1,8 +1,20 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { exampleFields, findNode, pageIdSchema } from "@webforge/model";
+import {
+  type ComponentId,
+  eachElement,
+  exampleFields,
+  findNode,
+  pageIdSchema,
+  type SiteDoc,
+  type StoredComponent,
+} from "@webforge/model";
+import { shownComponentName } from "@webforge/site-components/catalogue-data";
 import { SparklesIcon } from "lucide-react";
+import { useStore } from "zustand";
+import { shallow } from "zustand/shallow";
 import { ASSISTANT_CONSENT_VERSION, type AssistantApi } from "../../shared/ipc/assistant.js";
+import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { showElement } from "../editor/show-element.js";
 import { useDocument } from "../editor/use-document.js";
@@ -19,6 +31,8 @@ export type AssistantPanelOptions = {
   readonly panels: Pick<PanelRegistry, "register" | "show">;
   readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select">;
   readonly api: AssistantApi;
+  /** The site's own components whose code isn't trusted on this computer (#2169). */
+  readonly untrustedComponents: CodeTrust["untrustedComponents"];
   /** The site open in the window, as main names it. */
   readonly sessionId: string;
   /** Opens the assistant's settings (*Settings › Assistant*). */
@@ -41,6 +55,17 @@ export type AssistantPanelHandle = {
   readonly tryExample: (text: string) => void;
 };
 
+/** Those of `site`'s own components `ids` that it has a use of. Asked at every edit: one walk at most. */
+function placedOf(site: SiteDoc, ids: ReadonlySet<ComponentId>): readonly StoredComponent[] {
+  const components = [...ids].flatMap((id) => site.components[id] ?? []);
+  if (components.length === 0) return [];
+  const used = new Set<string>();
+  eachElement(site, ({ type }) => {
+    used.add(type);
+  });
+  return components.filter(({ type }) => used.has(type));
+}
+
 /**
  * Puts the assistant's panel (6.9c, UX-28) in the left column, after Undo History and Version
  * History: its conversation on this site with main, through the `assistant` domain (ADR 0026 §7).
@@ -52,6 +77,8 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
   );
   function Panel() {
     const siteName = useDocument(session, (site) => site.settings.general.name);
+    const untrusted = useStore(options.untrustedComponents);
+    const toKeep = useDocument(session, (site) => placedOf(site, untrusted), shallow);
     return (
       <AssistantPanel
         model={model}
@@ -88,6 +115,11 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
           const node = findNode(content, (each) => each.props.id === nodeId);
           return node !== undefined && exampleFields(node.props).length > 0;
         }}
+        toKeep={(types) =>
+          toKeep
+            .filter(({ type }) => types.includes(type))
+            .map(({ descriptor }) => shownComponentName(descriptor))
+        }
         onOpenLink={(href, replyId) =>
           void model.openLink(replyId, href).then((status) => {
             // Opened in the browser, which says so itself; otherwise a word why not.

@@ -11,6 +11,7 @@ import { reversingCipher } from "../credential-store.test-helper.js";
 import { createJsonStore } from "../json-store.js";
 import { siteChoices } from "../site/site-brief.js";
 import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
+import { CODE_TRIES } from "./mcp-limits.js";
 import type { McpListener, McpListenerOptions } from "./mcp-listener.js";
 import { answerMainTool, createMcpService } from "./mcp-service.js";
 
@@ -741,6 +742,29 @@ describe("the assistant's connection to the tool layer (6.9b, ADR 0026 §1)", ()
       ["time:09:00", "amount:850.00"],
     ]);
     await close();
+  });
+
+  it("gives each reply its own tries at a component's code (#2169)", async () => {
+    const { service, ask } = setUp();
+    const write = async (times: number) => {
+      const { client, close } = await service.connectAssistant(async () => undefined, {
+        told: () => [],
+      });
+      ask.mockClear();
+      for (let at = 0; at < times; at++) {
+        ask.mockResolvedValueOnce({
+          status: "refused",
+          message: "It doesn't compile.",
+          problems: [{ problem: "It doesn't compile." }],
+        });
+        await client.callTool({ name: "createComponent", arguments: { source: `code ${at}` } });
+      }
+      await close();
+      return ask.mock.calls.length;
+    };
+    // The fourth runs nothing; the next reply starts again.
+    expect(await write(CODE_TRIES.most + 1)).toBe(CODE_TRIES.most);
+    expect(await write(1)).toBe(1);
   });
 
   it("sends a held reply's requests to its stage in the window (6.9e)", async () => {

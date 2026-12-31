@@ -7,7 +7,7 @@ export const aiApps = {
   // Where what an app reads goes (#1747, UR-7, UI rules §9.2), as the assistant says of itself:
   // true of the AI Apps connection alone, which stays on this computer.
   "aiApps.sent":
-    "An app you add reads your site's content to work on it, and may send what it reads to the company that makes it. What it reads goes from {appName} to the app on this computer, not to the makers of {appName}.",
+    "An app you add reads your site's content, and the code of sections and elements made for your site, to work on it, and may send what it reads to the company that makes it. It can't read Custom Code. What it reads goes from {appName} to the app on this computer, not to the makers of {appName}.",
   "aiApps.people":
     "If your site holds other people's details, such as names in testimonials, staff or contact details, an app may read them. Only add an app you trust with your site.",
   "aiApps.enabled": "Let AI apps connect",

@@ -26,6 +26,7 @@ import {
 import type { AddItem } from "../editor/add-item.js";
 import { currentPage, type EditorSession } from "../editor/editor-session.js";
 import { labelFor } from "../editor/labels.js";
+import { markMadeUpWords } from "../editor/made-up-words.js";
 import { regionHidden } from "../editor/shared-layout.js";
 import { recordUsage } from "../usage.js";
 
@@ -496,7 +497,10 @@ export function insertAt(content: NodeDoc[], target: AddTarget, nodes: readonly 
 }
 
 /** The parts of an editor session adding uses. */
-export type AddSession = Pick<EditorSession, "history" | "ui" | "edit" | "library" | "select">;
+export type AddSession = Pick<
+  EditorSession,
+  "history" | "ui" | "edit" | "library" | "select" | "madeUp" | "catalogue"
+>;
 
 /**
  * Where a click on `type` (a component's, or a preset's, {@link presetKey}) would add it on the
@@ -596,6 +600,7 @@ export function addComponent(session: AddSession, key: string, point?: InsertPoi
         () => ids.shift() ?? newId("node"),
       );
       if (node === undefined) return;
+      markMadeUpWords(session, node);
       if (toRegion === "header") content.unshift(node);
       else if (toRegion === "footer") content.push(node);
       else insertAt(content, target, [node]);

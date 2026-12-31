@@ -9,7 +9,7 @@ import {
 } from "@webforge/model";
 import { testComponent, testImage, testNode } from "@webforge/model/testing";
 import { OWN_DRAWING_CLASSES, OWN_DRAWING_MAX } from "@webforge/site-components";
-import { leftOutBy } from "@webforge/site-components/catalogue-data";
+import { kindIn, leftOutBy } from "@webforge/site-components/catalogue-data";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentsApi, DrawResult } from "../../shared/ipc/components.js";
@@ -244,6 +244,25 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     await asks[1]?.answer(failed("failing"));
     expect([shown("a"), shown("b")]).toEqual([{ html: "<p>Cakes</p>" }, { problem: "code" }]);
     expect(leftOutBy(drawings.catalogue(), of(card, "any", { title: "Buns" }))).toBeUndefined();
+  });
+
+  it("knows a draft's own components, and what was drawn of those it left alone (#2169)", async () => {
+    const { drawings, asks, session } = setUp([of(card, "a")]);
+    await vi.advanceTimersByTimeAsync(0);
+    await asks[0]?.answer(failed("threw"));
+    const site = session.history.document.getState();
+    const made = testComponent("madehere00000000", { label: "Made here", place: "section" });
+    const other = { ...badge, source: `${badge.source} // changed` };
+    const draft: SiteDoc = {
+      ...site,
+      components: { ...site.components, [made.id]: made, [badge.id]: other },
+    };
+    const catalogue = drawings.catalogueOf(draft);
+    expect(leftOutBy(catalogue, of(made, "m"))).toBeUndefined();
+    expect(leftOutBy(catalogue, of(card, "any"))).toBe("values");
+    expect(kindIn(drawings.catalogue(), made.type)).toBeUndefined();
+    // The open site's own is the one kept.
+    expect(drawings.catalogueOf(site)).toBe(drawings.catalogue());
   });
 
   it("stops a publish for a component that can't be compiled, or that main can't fit (#2163)", async () => {

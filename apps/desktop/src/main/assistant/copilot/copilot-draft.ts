@@ -15,8 +15,10 @@ export async function copilotDraft(
   signal: AbortSignal,
 ): Promise<DraftAnswer> {
   let text = "";
+  const { maxTokens, ...opening } = draftOpening(request);
   const ended = await exchange(copilot, {
-    ...draftOpening(request),
+    ...opening,
+    maxTokens: () => maxTokens,
     model,
     tools: [],
     call: async () => "",

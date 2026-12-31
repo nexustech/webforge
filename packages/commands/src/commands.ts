@@ -11,6 +11,7 @@ import {
 } from "@webforge/themes";
 import { z } from "zod";
 import { colorFieldsOf } from "./command-checks.js";
+import { CODE_COMMANDS } from "./component-commands.js";
 import { defineCommand } from "./define.js";
 import { ELEMENT_COMMANDS } from "./element-commands.js";
 import { PAGE_COMMANDS } from "./page-commands.js";
@@ -109,9 +110,9 @@ const STEPS = {
 
 /**
  * The commands AI apps can run (F-AI-1): each takes its input and plans one undo step; a plan runs
- * several as one (4.12a).
+ * several as one (4.12a), but none that writes code, which is checked first (#2169).
  */
-export const COMMANDS = { ...STEPS, plan: planCommand(STEPS) };
+export const COMMANDS = { ...STEPS, ...CODE_COMMANDS, plan: planCommand(STEPS) };
 
 /** The name of a command. */
 export type CommandName = keyof typeof COMMANDS;
