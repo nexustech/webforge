@@ -424,10 +424,7 @@ describe("outdated year (F-CM-8)", () => {
   });
 
   it("tips at the text of one of the site's own components too, which the export fills in (#3137)", () => {
-    const own = testComponent("pricecard0000000", {
-      fields: { text: { kind: "text", label: "Text" } },
-      defaults: { text: "" },
-    });
+    const own = testComponent("pricecard0000000");
     const its = testSite([testNode(own.type, "card", { text: "© {year} Rosa's" })]);
     its.components[own.id] = own;
     const found = outdatedYearRule.check({

@@ -2690,10 +2690,7 @@ describe("buildSite: site files (3.5)", () => {
   it(
     "fills in {year} in what a component of the site's own draws from its text (#3137)",
     async () => {
-      const card = testComponent("pricecard0000000", {
-        fields: { text: { kind: "text", label: "Text" } },
-        defaults: { text: "" },
-      });
+      const card = testComponent("pricecard0000000");
       const props = { text: "© {year} Rosa's" };
       const drawings = drawnForBuild({
         [ownDrawingKey(card, props)]: { html: "<p>© {year} Rosa&#x27;s</p>" },

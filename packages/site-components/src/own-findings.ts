@@ -353,6 +353,6 @@ export function problemsFoundIn(
       counts.set(code, count + 1);
       lines.set(key, linesOf(found));
     }
-    return [componentProblem(code, { ...about, lines: lines.get(key), when })];
+    return [componentProblem(code, { ...about, lines: lines.get(key), guessed: true, when })];
   };
 }

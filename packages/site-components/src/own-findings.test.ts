@@ -164,7 +164,7 @@ describe("where a thing found is in the source (C8, #2166)", () => {
     [{ code: "dead-button" }, undefined],
   ] as const)("%o", (found, line, ...alsoOn: number[]) => {
     expect(problemsFoundIn(SOURCE)(found)).toEqual([
-      { ...found, ...(line && { line }), ...(alsoOn.length > 0 && { alsoOn }) },
+      { ...found, ...(line && { line }), ...(alsoOn.length > 0 && { alsoOn, guessed: true }) },
     ]);
   });
 
@@ -174,7 +174,7 @@ describe("where a thing found is in the source (C8, #2166)", () => {
     const tab = { code: "taken-out", name: "tabindex" } as const;
     const source =
       "<p tabIndex={0} /><p tabIndex={1} />\n<p />\n<p tabIndex={2} />\n<p tabIndex />";
-    expect(on(source, tab)).toEqual({ ...tab, line: 1, alsoOn: [3, 4] });
+    expect(on(source, tab)).toEqual({ ...tab, line: 1, alsoOn: [3, 4], guessed: true });
     // Every use of the helper, most of them right.
     const needed = { code: "option-needed", name: "value", field: "Link" } as const;
     expect(on("<Link />\n<Link value={a} />", needed)).toEqual({ ...needed, line: 1 });

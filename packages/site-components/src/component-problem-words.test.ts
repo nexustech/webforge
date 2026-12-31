@@ -17,8 +17,10 @@ describe("the words for a component's problem (#2166)", () => {
   it("give the other lines, four at most and how many more, as sure as they are (#3140)", () => {
     const on = (code: "handler" | "taken-out" | "clock", ...lines: number[]) =>
       problemWords(componentProblem(code, { name: "a", lines }));
-    expect(on("taken-out", 49, 57)).toMatch(/or remove it\. It may also be on line 57\.$/);
-    expect(on("taken-out", 1, 2, 3)).toMatch(/ It may also be on lines 2 and 3\.$/);
+    const guessed = (...lines: number[]) =>
+      problemWords(componentProblem("taken-out", { name: "a", lines, guessed: true }));
+    expect(guessed(49, 57)).toMatch(/or remove it\. It may also be on line 57\.$/);
+    expect(guessed(1, 2, 3)).toMatch(/ It may also be on lines 2 and 3\.$/);
     expect(on("handler", 1, 2)).toMatch(/ It's also on line 2\.$/);
     expect(on("clock", 1, 2, 3, 4, 1_205)).toMatch(/ It's also on lines 2, 3, 4 and 1205\.$/);
     expect(on("clock", 1, 2, 3, 4, 5, 6)).toMatch(/ lines 2, 3, 4, 5 and 1 more\.$/);

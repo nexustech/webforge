@@ -48,38 +48,15 @@ function textOn(name: string): string | undefined {
 /** The most lines the words give besides the first: the rest are counted. */
 const LINES_MAX = 4;
 
-/**
- * The problems found in what the code drew: a line of the code that has the same name is likely one
- * to put right too, and may not be. The rest are read from the code itself, or seen as it ran.
- */
-const FOUND_BY_NAME: ReadonlySet<ComponentProblemCode> = new Set([
-  "address",
-  "address-in-text",
-  "taken-out",
-  "form",
-  "class-loads",
-  "class-sign",
-  "class-slash",
-  "class-function",
-  "class-written",
-  "class-at-rule",
-  "class-page",
-  "class-round-parts",
-  "class-arrow",
-  "background",
-  "no-such-field",
-  "no-such-option",
-]);
-
 /** The words for `problem`, with the other lines that have it (#3140). */
 function wordsWithLines(problem: ComponentProblem): string {
-  const { code, alsoOn = [] } = problem;
+  const { alsoOn = [], guessed } = problem;
   const words = wordsOf(problem);
   if (alsoOn.length === 0) return words;
   const lines = formatList(alsoOn.slice(0, LINES_MAX).map(String), {
     more: Math.max(0, alsoOn.length - LINES_MAX),
   });
-  const how = FOUND_BY_NAME.has(code) ? "mayAlsoBeOn" : "alsoOn";
+  const how = guessed ? "mayAlsoBeOn" : "alsoOn";
   return plural(`componentCheck.${how}`, alsoOn.length, { problem: words, lines });
 }
 

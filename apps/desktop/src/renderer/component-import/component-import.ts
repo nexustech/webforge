@@ -16,6 +16,7 @@ import {
   COMPONENT_FILE_NAME_MAX,
   type ComponentsApi,
 } from "../../shared/ipc/components.js";
+import { callMain } from "../call-main.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
@@ -176,9 +177,7 @@ export function createComponentImport({
     const operationId = checking;
     checking = undefined;
     // Nobody waits for it: main ends every check in time by itself.
-    api.cancelCheck(operationId).catch((error: unknown) => {
-      reportFailure("componentImport.cancelCheck", error);
-    });
+    void callMain(() => api.cancelCheck(operationId), { context: "componentImport.cancelCheck" });
   };
 
   /** Shows `next`, leaving whatever was going to set nothing after. */

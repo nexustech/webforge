@@ -89,6 +89,16 @@ describe("a component's problems (#2166)", () => {
     ]);
   });
 
+  it("stay a guess when one found by name joins one that's certain, and not on one line", () => {
+    const address = (lines: number[], guessed?: boolean) =>
+      componentProblem("address", { name: "a", lines, guessed });
+    const joined = worstProblems([address([4]), address([4, 9], true)]);
+    expect(joined).toEqual([{ code: "address", name: "a", line: 4, alsoOn: [9], guessed: true }]);
+    expect(componentProblemSchema.array().parse(joined)).toEqual(joined);
+    expect(worstProblems([address([4]), address([9])])[0]).not.toHaveProperty("guessed");
+    expect(address([4], true)).toEqual({ code: "address", name: "a", line: 4 });
+  });
+
   it("happen when the first draw that has them does, whichever line a later one adds", () => {
     const clock = (lines: number[], when?: "turned") => componentProblem("clock", { lines, when });
     expect(worstProblems([clock([8]), clock([3, 8], "turned")])).toEqual([

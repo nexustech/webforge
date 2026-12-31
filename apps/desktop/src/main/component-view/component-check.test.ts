@@ -629,7 +629,7 @@ describe("the check of a component (C8, #2166)", () => {
 
   it.each([
     ["progress", { code: "taken-out", name: "<progress>", line: 40 }],
-    ["tabindex", { code: "taken-out", name: "tabindex", line: 49, alsoOn: [57] }],
+    ["tabindex", { code: "taken-out", name: "tabindex", line: 49, alsoOn: [57], guessed: true }],
   ])("passes one an AI wrote, naming the one thing it loses: %s", async (name, warning) => {
     expect(await setUp().check(trialAnswer(name))).toMatchObject({
       status: "passed",
