@@ -17,7 +17,7 @@ import { reactDevelopmentFiles } from "./react-build.js";
 
 /**
  * The most main's static graph may weigh, with about 100 KB of room over what it weighs (#2991,
- * product owner, 27 Dec 2026): 1,194,304 bytes on 31 Dec. 10 KB is about 1 ms of a start-up, by an
+ * product owner, 27 Dec 2026): 1,195,206 bytes on 31 Dec. 10 KB is about 1 ms of a start-up, by an
  * estimate. It catches what the list below can't: one large addition to a package already on it, or
  * a long creep.
  *

@@ -30,8 +30,8 @@ const STARTER_HEADING = "Welcome";
 
 /**
  * The most the start screen's first load may come to (#896, #2008, #3004): the scripts its built page
- * loads at once, its entry and what that preloads, in bytes. 2,514,969 on 31 Dec 2026, so about
- * 235,000 of room: some ten days at the pace of late December, 22,000 a day. The checks beside it,
+ * loads at once, its entry and what that preloads, in bytes. 2,520,672 on 31 Dec 2026, so about
+ * 230,000 of room: some ten days at the pace of late December, 22,000 a day. The checks beside it,
  * by name, catch something large: the help pages, `marked` and the component catalogue.
  *
  * The Monday look back reads the size (`docs/weekly-look-back.md`) and sets this again. A pull request
@@ -53,15 +53,18 @@ const START_FIRST_LOAD_NOTED = START_FIRST_LOAD_MOST - 70_000;
  * (#3004). Set again with it, from what the test prints.
  */
 const START_FIRST_LOAD_WAS: Readonly<Record<string, number>> = {
-  "our own code": 925_342,
+  "our own code": 928_840,
   "react-dom": 537_376,
-  "other dependencies": 513_002,
-  "English strings": 349_752,
+  "other dependencies": 514_611,
+  "English strings": 350_348,
   zod: 189_497,
 };
 
 /** What the editor's window has an index of in its place (#3004): the help pages, and their reader. */
-const HELP_PAGES = /(?:^|\/)docs\/help\/|\bnode_modules\/marked\//;
+const HELP_PAGES = /(?:^|\/)(?:docs|packages)\/help\//;
+
+/** What reads Markdown: the editor draws the assistant's replies with it, the start screen nothing. */
+const MARKDOWN_READER = /\bnode_modules\/marked\//;
 
 /**
  * `files` of the renderer's build and every script they name, at once or later, by path under
@@ -379,6 +382,12 @@ test("the start screen draws without the editor's code, then loads it while idle
         .map(({ path }) => path)
         .filter((path) => HELP_PAGES.test(path)),
       "Help pages, or what reads them, in the editor's window: use `bundledHelpIndex`",
+    )
+    .toEqual([]);
+  expect
+    .soft(
+      modules.map(({ path }) => path).filter((path) => MARKDOWN_READER.test(path)),
+      "What reads Markdown, in the start screen's first load, which shows none",
     )
     .toEqual([]);
   const preloads = join(desktopDir, "out/preload");
