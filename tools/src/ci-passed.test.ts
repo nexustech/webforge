@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type Decided, EXPECTED, readNeeds, wrong } from "./ci-passed.js";
+import { type Decided, EXPECTED, queueNotice, readNeeds, wrong } from "./ci-passed.js";
 import { CI_PASSED, FULL_JOB } from "./full-pass.js";
 import { ciJobs, needsOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 import { WINDOWS_JOB } from "./queue-run.js";
@@ -156,12 +156,56 @@ describe("the names the scripts look for in ci.yml", () => {
     expect(changes).toContain(
       `LIGHT: \${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}`,
     );
+    expect(changes).toContain(`\n          QUEUE_CODE_ONLY: \${{ vars.QUEUE_CODE_ONLY }}\n`);
     expect(changes).toContain("github.event.sender.login == 'github-actions[bot]'");
     expect(changes).toMatch(/id: queue-main[\s\S]+?ref: main\n[\s\S]+?id: queue\n/);
   });
 
   it("has the release pull request run everything", () => {
     expect(ci).toContain('if [[ "$HEAD_REF" == release-please--* ]]; then everything true; fi');
+  });
+});
+
+describe("the merge queue's light runs", () => {
+  const RUNS = "https://github.com/o/r/actions/runs";
+  const why = "it adds only main to 0123abcde, whose full run 42 passed, Windows included";
+  const rests = (run: Decided): Decided => ({
+    ...run,
+    outputs: { ...run.outputs, "light-why": why },
+  });
+  const codeOnly = rests(decided(["run", "check", "unit", "help", "light", "code-only"]));
+
+  it("need the code checks, the unit tests and the help check alone while code-only (#3168)", () => {
+    const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(codeOnly));
+    expect(needed).toEqual(["changes", "help", "check", "unit", "coverage"]);
+    expect(wrong(asDecided(codeOnly), codeOnly)).toEqual([]);
+    for (const result of ["success", "failure"]) {
+      expect(wrong({ ...asDecided(codeOnly), "e2e-linux": result }, codeOnly)).toEqual([
+        `e2e-linux: ${result}, though this run leaves it out`,
+      ]);
+    }
+  });
+
+  it("say a code-only run was one, each job it left out and the full run it rests on", () => {
+    expect(queueNotice(asDecided(codeOnly), codeOnly, RUNS)).toBe(
+      `A merge queue run, of the code checks, the unit tests and the help check alone: audit, secrets, scaffolds, bench, e2e-linux, e2e-linux-export, e2e, export-browsers, visual, package, file-transfer, perf were left out on purpose, as ${why}. The full run: ${RUNS}/42`,
+    );
+  });
+
+  it("say another was on Linux only", () => {
+    const light = rests(decided(["run", "check", "unit", "e2e", "help", "light"]));
+    expect(queueNotice(asDecided(light), light, RUNS)).toBe(
+      `A merge queue run, on Linux only: Windows was left out on purpose, as ${why}. The full run: ${RUNS}/42`,
+    );
+  });
+
+  it("are the only ones it speaks of", () => {
+    const run = rests(decided(["run", "check", "unit", "e2e", "help"]));
+    expect(queueNotice(asDecided(run), run, RUNS)).toBeUndefined();
+  });
+
+  it("find the full run in queue-run.ts's own words", () => {
+    expect(read("tools/src/queue-run.ts")).toContain(`whose full run \${run.id} passed`);
   });
 });
 

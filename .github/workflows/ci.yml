@@ -14,6 +14,10 @@ name: CI
 #   repository variable QUEUE_LINUX_ONLY is `true`; without it, `changes` prints the answer and the
 #   run is a full one. Delete the variable to put Windows back. The green run it rests on has no
 #   age limit: what weeks of `main` change for a pull request on Windows shows at night.
+# - While QUEUE_CODE_ONLY is `true` as well, a light run is Check, Linux's unit tests with their
+#   coverage and the help check alone (#3168; product owner, 31 Dec 2026): a clash of two merges that
+#   shows only in the running app, a picture or an exported site is found at night. "CI passed" says
+#   so, with the full run it rests on. To turn it off: `gh variable set QUEUE_CODE_ONLY --body false`.
 # - "CI passed" is the one required check on `main`, which also requires a branch to be up to
 #   date with `main`. PRs merge themselves with auto-merge once it passes; merge-queue.yml brings
 #   them up to date one at a time.
@@ -24,7 +28,7 @@ name: CI
 #   the release pull request once it's ready. When all of it passes, the commit has had a full
 #   pass, which release.yml needs before it builds (tools/src/full-pass.ts, docs/releasing.md).
 # - `gh workflow run ci.yml --ref <branch> -f only=quick` runs Check and Linux's unit tests alone
-#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 57, and
+#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 53, and
 #   as there no coverage or compiled code. It gives no full pass, nor "CI passed": its last job has
 #   another name, as `main` takes the check by its name on the commit.
 # - `gh workflow run ci.yml --ref <branch> -f only=screenshots` redraws the story screenshots and the
@@ -125,6 +129,8 @@ jobs:
       # Linux only: the merge queue's update of a pull request that was green, and why it is one.
       light: ${{ steps.decide.outputs.light }}
       light-why: ${{ steps.queue.outputs.why }}
+      # A light run of the code checks, the unit tests and the help check alone (#3168).
+      code-only: ${{ steps.decide.outputs.code-only }}
       # macOS's jobs alone, from "Run workflow" (#3084).
       macos-only: ${{ steps.decide.outputs.macos-only }}
       # Check: with `run`, and with the unit tests alone in a quick run.
@@ -198,6 +204,7 @@ jobs:
           ONLY: ${{ inputs.only }}
           FULL_CI: ${{ vars.FULL_CI_ENABLED }}
           LIGHT: ${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}
+          QUEUE_CODE_ONLY: ${{ vars.QUEUE_CODE_ONLY }}
         run: |
           set -euo pipefail
           # The Windows and macOS legs of `e2e` and `package`. $1: whether this run is a full one,
@@ -345,6 +352,12 @@ jobs:
           { echo "run=true"; echo "check=true"; echo "unit=true"; echo "light=$LIGHT"; } | tee -a "$GITHUB_OUTPUT"
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
+          # The queue's lightest run (#3168): every output below stays unset, so their jobs are skipped.
+          if [ "$LIGHT" = true ] && [ "$QUEUE_CODE_ONLY" = true ]; then
+            echo "The code checks, the unit tests and the help check alone."
+            echo "code-only=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if matches "$deps"; then audit=true; else audit=false; fi
           if matches "$secrets"; then secrets=true; else secrets=false; fi
           echo "secrets=$secrets" >> "$GITHUB_OUTPUT"

@@ -7,9 +7,12 @@
 // that they agree, whatever `changes` decides.
 //
 // Usage: node tools/src/ci-passed.ts, with NEEDS (`toJSON(needs)`) and FULL_CI (the repository
-// variable FULL_CI_ENABLED). It prints each job's result, and exits 1 when one is wrong.
+// variable FULL_CI_ENABLED). It prints each job's result, and exits 1 when one is wrong. Of a merge
+// queue's run it says, in the run's summary too, what was left out and the full run it rests on.
 //
 // It uses Node's own modules only, as nothing is installed before it.
+
+import { appendFileSync } from "node:fs";
 
 /** What a run decided: `changes`' outputs, and whether Windows and macOS are switched on. */
 export interface Decided {
@@ -23,6 +26,8 @@ const on =
     outputs[output] === "true";
 const [run, unit, e2e] = [on("run"), on("unit"), on("e2e")];
 const [light, full, macosOnly] = [on("light"), on("full"), on("macos-only")];
+/** The queue's lightest run (#3168), which is a light one too. */
+const codeOnly = on("code-only");
 /** Linux's E2E jobs: left out of macOS's own run (#3084). */
 const linuxE2e = (decided: Decided): boolean => e2e(decided) && !macosOnly(decided);
 
@@ -63,6 +68,28 @@ export function wrong(results: Readonly<Record<string, string>>, decided: Decide
   });
 }
 
+/**
+ * What to say of a merge queue's light run: which kind it was, what it left out and why, with a
+ * link to the full run it rests on, among `runs` (the address of the repository's runs). Nothing
+ * for any other run.
+ */
+export function queueNotice(
+  results: Readonly<Record<string, string>>,
+  decided: Decided,
+  runs: string,
+): string | undefined {
+  if (!light(decided)) return undefined;
+  const why = decided.outputs["light-why"] ?? "";
+  // `queue-run.ts` words it: "… whose full run <id> passed, Windows included".
+  const id = /full run (\d+)/.exec(why)?.[1];
+  const link = id === undefined ? "" : ` The full run: ${runs}/${id}`;
+  const skipped = Object.keys(results).filter((name) => results[name] === "skipped");
+  const what = codeOnly(decided)
+    ? `of the code checks, the unit tests and the help check alone: ${skipped.join(", ")} were`
+    : "on Linux only: Windows was";
+  return `A merge queue run, ${what} left out on purpose, as ${why}.${link}`;
+}
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
@@ -91,10 +118,12 @@ if (import.meta.main) {
   const { results, outputs } = readNeeds(process.env.NEEDS ?? "");
   const decided: Decided = { outputs, fullCi: process.env.FULL_CI === "true" };
   for (const [name, result] of Object.entries(results)) console.log(`${name}: ${result}`);
-  if (light(decided)) {
-    console.log(
-      `::notice::A merge queue run, on Linux only: Windows was left out on purpose, as ${outputs["light-why"]}.`,
-    );
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env;
+  const runs = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs`;
+  const notice = queueNotice(results, decided, runs);
+  if (notice !== undefined) {
+    console.log(`::notice::${notice}`);
+    if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${notice}\n`);
   }
   const found = wrong(results, decided);
   for (const line of found) console.log(`::error::${line}`);
