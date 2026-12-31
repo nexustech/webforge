@@ -408,6 +408,8 @@ export const assistant = {
   "assistant.business.title": "Words for Your Pages",
   "assistant.business.about":
     "The assistant wrote your home and About pages' words from what you said about your business. Check each one and change what you like: nothing changes until you use them.",
+  "assistant.business.aboutWriting":
+    "The assistant writes your home and About pages' words from what you said about your business. Nothing changes on your site until you use them.",
   "assistant.business.writing": "Writing your pages' words…",
   // The words come in parts (#3155), up to four or so: the first, then each later one, with those
   // written shown under it to read.

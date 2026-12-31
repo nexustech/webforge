@@ -108,7 +108,9 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
         />
         <DialogHeader>
           <DialogTitle>{t("assistant.business.title")}</DialogTitle>
-          <DialogDescription>{t("assistant.business.about")}</DialogDescription>
+          <DialogDescription>
+            {t(writing ? "assistant.business.aboutWriting" : "assistant.business.about")}
+          </DialogDescription>
         </DialogHeader>
         {state.step === "site" ? (
           <SiteConsent site={state.site} reach={state.reach} onAnswer={props.onSiteAnswer} />
@@ -155,15 +157,16 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
                     value={words[index]}
                     rows={text.rich ? 4 : 2}
                     readOnly={writing}
-                    // A box that's off, but its words as easy to read: they're what there is to do.
-                    className={cn("h-auto resize-y", writing && "border-border bg-muted")}
+                    // The fill of a box that's off, but its edge and words as clear as ever: it can
+                    // be reached and read.
+                    className={cn("h-auto resize-y", writing && "bg-muted")}
                     onChange={(event) => props.onWord(index, event.currentTarget.value)}
                   />
                 </li>
               ))}
             </ol>
             {left.length === 0 ? null : (
-              <section aria-labelledby={`${id}-left`} className="mt-4">
+              <section aria-labelledby={`${id}-left`} className="mt-4 p-px">
                 <h3 id={`${id}-left`} className="m-0 mb-2 text-sm font-semibold">
                   {t("assistant.business.left")}
                 </h3>
