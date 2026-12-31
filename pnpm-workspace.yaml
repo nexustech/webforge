@@ -130,13 +130,13 @@ overrides:
   # (GHSA-37g9-w4hg-h9qr, high, 1 Dec 2026, fixed in 8.23.0) and by keeping whole buffers for small
   # messages (GHSA-rx28-c24h-x234, high, 30 Dec 2026), and to crash on a crafted frame
   # (GHSA-w7p6-25gg-jppr, high, 30 Dec 2026). Only tests and builds load it (happy-dom, jsdom,
-  # Playwright, Vite), and every path asks for ^8: the patched release for those alone (#1845, #3170).
-  # Drop it once the lockfile has no ws below 8.23.2 without it.
+  # Playwright, Vite), and every path asks for ^8: the patched release for those alone (#1845,
+  # #3170). Drop it once the lockfile has no ws below 8.23.2 without it.
   "ws@>=8.0.0 <8.23.2": ^8.23.2
   # js-yaml 4.x before 4.3.3 can be made to use too much time or memory by a crafted document
-  # (GHSA-2xrw-5p2q-h55j, high, 30 Dec 2026; #3170). The app ships it in electron-updater, which reads the
-  # update file with it; electron-builder and commitlint have it too. Every path asks for ^4. Drop it
-  # once the lockfile has no 4.x below 4.3.3 without it.
+  # (GHSA-2xrw-5p2q-h55j, high, 30 Dec 2026; #3170). The app ships it in electron-updater, which
+  # reads the update file with it; electron-builder and commitlint have it too. Every path asks for
+  # ^4. Drop it once the lockfile has no 4.x below 4.3.3 without it.
   "js-yaml@>=4.0.0 <4.3.3": ^4.3.3
   # tar 7.5.22 and later 7.x never finish a synchronous extraction after a failing entry
   # (GHSA-25mm-r35j-6hgm, high, 1 Dec 2026), fixed only in tar 8; up to 7.5.20 has GHSA-r292-9mhp-454m
