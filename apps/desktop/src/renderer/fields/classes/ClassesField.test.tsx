@@ -41,11 +41,15 @@ function fakeCanvas(): CanvasApi {
 }
 
 /** The field showing `value`, and what it reports. */
-function setUp(value = "") {
+function setUp(value = "", canvas = fakeCanvas(), hue?: number) {
   const onChange = vi.fn();
   const onCommit = vi.fn();
-  const canvas = fakeCanvas();
   const session = sessionWith();
+  if (hue !== undefined) {
+    session.history.run("Changed the theme", (site) => {
+      site.theme.colors.primary.h = hue;
+    });
+  }
   const props: FieldRendererProps<"classes"> = {
     id: "classes",
     labelId: "classes-label",
@@ -122,7 +126,7 @@ describe("the CSS classes field (#276)", () => {
     expect(onCommit).toHaveBeenCalledOnce();
   });
 
-  it("shows no style when the worker can't be asked, logging its kind, never the class (#2009)", async () => {
+  it("says a class's CSS couldn't be read, not that it makes none (#3162), logging its kind, never the class (#2009)", async () => {
     const log = vi.fn(async () => null);
     setFailureLog(log);
     const { canvas, user } = setUp();
@@ -133,9 +137,26 @@ describe("the CSS classes field (#276)", () => {
     await user.click(browse);
     const picker = within(screen.getByRole("dialog", { name: "Browse Classes" }));
     await user.type(picker.getByRole("searchbox"), "p-4");
-    // Worded as now (#2009 critique): no new words for a read that failed.
-    expect(await picker.findByText(t("editPanel.classes.previewNone"))).toBeTruthy();
+    expect(await picker.findByText(t("editPanel.classes.previewFailed"))).toBeTruthy();
+    expect(picker.queryByText(t("editPanel.classes.previewNone"))).toBeNull();
     expect(log).toHaveBeenCalledWith("classes.preview", "TypeError");
+  });
+
+  it("says the list couldn't be read, and reads it again from the same button (#3162)", async () => {
+    const canvas = fakeCanvas();
+    vi.mocked(canvas.classCatalogue).mockResolvedValueOnce({ status: "failed" });
+    // A theme no other test has: a list that was read is kept.
+    const { user } = setUp("", canvas, 123);
+    const again = await screen.findByRole("button", { name: "Try Again" });
+    expect(screen.getByRole("alert").textContent).toBe(t("editPanel.classes.browse.failed"));
+
+    await user.click(again);
+    const browse = await screen.findByRole("button", { name: "Browse Classes…" });
+    await vi.waitFor(() => expect(browse.getAttribute("aria-disabled")).toBe("false"));
+    expect(document.activeElement).toBe(browse);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await user.click(browse);
+    expect(screen.getByRole("option", { name: "p-4" })).toBeTruthy();
   });
 
   it("keeps its warnings while the same classes are checked again with a new theme (#2009)", async () => {

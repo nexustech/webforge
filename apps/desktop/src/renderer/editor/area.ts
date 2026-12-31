@@ -6,6 +6,8 @@ import type { Area, EditorContext } from "./areas.js";
 import { deleteSelected, duplicateSelected, moveSelected } from "./bulk-layers.js";
 import { type BulkCanvasAction, registerCanvasCommands } from "./canvas-commands.js";
 import { createCanvasPointer } from "./canvas-pointer.js";
+import { tellStylesOutdated } from "./canvas-styles-notice.js";
+import { disposers } from "./disposers.js";
 import { registerElementCommands } from "./element-commands.js";
 import { connectFieldDrags } from "./field-drag.js";
 import { provide } from "./services.js";
@@ -22,16 +24,21 @@ import {
 
 /**
  * The site's CSS in the canvas, compiled again as the theme changes, and whether it has failed for
- * good, for the cover over the canvas (#2595).
+ * good, for the cover over the canvas (#2595), and for a notice once it shows older styles (#3162).
  */
 export const siteCssArea: Area<EditorContext> = {
   id: "siteCss",
   provides: [provide(CanvasStylesStatus, () => createSiteCssStatus())],
   uses: [OwnDrawings],
-  register: ({ engine, session, compileCss, use }) =>
-    engine.whileMounted(({ engine: canvas }) =>
-      connectSiteCss(canvas, session, compileCss, use(CanvasStylesStatus), use(OwnDrawings)),
-    ),
+  register: ({ engine, session, compileCss, use }) => {
+    const status = use(CanvasStylesStatus);
+    return disposers(
+      tellStylesOutdated(status),
+      engine.whileMounted(({ engine: canvas }) =>
+        connectSiteCss(canvas, session, compileCss, status, use(OwnDrawings)),
+      ),
+    ).dispose;
+  },
 };
 
 /**

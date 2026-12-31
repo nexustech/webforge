@@ -392,7 +392,6 @@ export const theme = {
   // The list on this computer couldn't be read (#3162): in place of the line above, which would say
   // they have none.
   "theme.own.unread": "{appName} couldn't read your own themes, so some may be missing here.",
-  "theme.own.readAgain": "Try Again",
   "theme.own.new": "New Theme…",
   "theme.own.newTitle": "New Theme",
   "theme.own.newDescription":

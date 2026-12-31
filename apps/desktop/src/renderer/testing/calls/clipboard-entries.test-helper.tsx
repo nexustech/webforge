@@ -1,10 +1,12 @@
 import { render } from "@testing-library/react";
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
+import { componentProblem } from "@webforge/model";
 import { createStore } from "zustand/vanilla";
 import type { ClipboardApi } from "../../../shared/ipc/clipboard.js";
 import { tellNotUsed } from "../../assistant/rewrite-notice.js";
 import { clipboardCommandsArea } from "../../clipboard/area.js";
+import { componentImportArea } from "../../component-import/area.js";
 import { ItemCssView } from "../../editor/editing/ItemCssView.js";
 import { reportProblemArea } from "../../shell/area.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
@@ -20,6 +22,7 @@ import {
   twice,
   type,
 } from "./call-judge.test-helper.js";
+import { added, aiApps, openAiApps } from "./mcp-entries.test-helper.js";
 import { liveSite, publishing } from "./publish-entries.test-helper.js";
 
 // The clipboard's calls (#3162): Cut, Copy and Paste on the canvas, and each Copy button's text.
@@ -141,6 +144,51 @@ export const clipboardEntries = {
       },
       before: () => settle(1000),
       press: () => button(t("itemCss.copy.label", { part: t("itemCss.markup") })),
+      excused: [COPIED_TWICE],
+    },
+    {
+      name: "Copy Address, in AI Apps",
+      draw: aiApps("clipboard"),
+      before: openAiApps,
+      press: () => button(t("aiApps.address.copy")),
+      excused: [COPIED_TWICE],
+    },
+    {
+      name: "Copy, in the setup of an app just added",
+      draw: aiApps("clipboard"),
+      before: async () => {
+        await added(t("aiApps.client.claudeCode.label"));
+      },
+      press: () => button(t("aiApps.added.copyAddress")),
+      excused: [COPIED_TWICE],
+    },
+    {
+      name: "Copy the List, of what's wrong with a component's file",
+      draw: (give) => {
+        const api = fakePreloadApi({
+          clipboard: { copyText: async () => null },
+          components: {
+            chooseFile: async () => ({ status: "chosen", name: "card.tsx", source: "nothing" }),
+            check: async () => ({
+              status: "refused",
+              problems: [componentProblem("import", { line: 2, name: "axios" })],
+            }),
+            cancelCheck: async () => null,
+          },
+        });
+        give(api.clipboard);
+        return drawArea({
+          area: componentImportArea,
+          api,
+          session: sessionWith(),
+          commands: [COMMAND_IDS.addFromFile],
+        });
+      },
+      before: async () => {
+        await click(button(t("componentImport.command")));
+        await settle();
+      },
+      press: () => button(t("componentImport.copyList")),
       excused: [COPIED_TWICE],
     },
     {

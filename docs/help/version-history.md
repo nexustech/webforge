@@ -19,7 +19,7 @@ A **version** is a copy of your whole site as it was at one moment: every page, 
 
 ## Saving a version
 
-Choose **File › Save Version…**, press Ctrl+Alt+S (Cmd+Alt+S on a Mac), or click **Save Version…** at the top of the panel. Give it a **Version name** that says what it was, such as "Before the new menu", and click **Save Version**. Without a name it's listed as _Untitled version_. A notice says the version is saved, with **Open Version History** to see it in the list. If it couldn't be saved, the window stays open with the name you typed, and says why: click **Save Version** to try again.
+Choose **File › Save Version…**, press Ctrl+Alt+S (Cmd+Alt+S on a Mac), or click **Save Version…** at the top of the panel. Give it a **Version name** that says what it was, such as "Before the new menu", and click **Save Version**. A notice says the version is saved, with **Open Version History** to see it in the list. If it couldn't be saved, the window stays open with the name you typed, and says why: click **Save Version** to try again.
 
 Versions you save yourself are always kept, until you delete them.
 

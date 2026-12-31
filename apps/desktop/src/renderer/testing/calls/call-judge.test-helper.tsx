@@ -174,6 +174,9 @@ export const openMenu = async (name: string) => {
 /** The item named `name` in the menu that's open. */
 export const menuItem = (name: string) => named(all('[role="menuitem"]'), name);
 
+/** The item named `name` in a picker's list. */
+export const option = (name: string) => named(all('[role="option"]'), name);
+
 /** The radio button, tick box or select whose name starts with `name`. */
 export const control = (name: string) => {
   const found = all('select, input[type="radio"], input[type="checkbox"], [role="switch"]');

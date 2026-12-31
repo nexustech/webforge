@@ -1,11 +1,16 @@
 import type { ipcDomains } from "../../../../shared/ipc-contract.js";
+import { appEntries } from "../app-entries.test-helper.js";
 import type { RowsOf } from "../call-row.test-helper.js";
 
 /** The rows of `app`'s calls (#3100): see `call-row.test-helper.ts`. */
 export const appRows: RowsOf<typeof ipcDomains.app> = {
-  getInfo: "not covered yet",
-  openCrashReports: "not covered yet",
-  hasCrashNotice: "not covered yet",
+  getInfo: { covered: appEntries.getInfo },
+  openCrashReports: { covered: appEntries.openCrashReports },
+  hasCrashNotice: {
+    nobodyWaits: "kept for next time",
+    why: "Whether to show the notice after a crash: if it can't be asked, the next start asks again",
+    failureHeardBy: "Nobody needs to: false says there was no crash, not that it failed",
+  },
   markCrashNoticeSeen: {
     nobodyWaits: "kept for next time",
     why: "The notice has been read: if this fails, it shows once more at the next start",
@@ -22,25 +27,25 @@ export const appRows: RowsOf<typeof ipcDomains.app> = {
     nobodyWaits: "work behind the scenes",
     why: "macOS's menus follow the editor's: the next change to a command sends them all again",
   },
-  openGuide: "not covered yet",
-  listLicences: "not covered yet",
-  openChromiumLicences: "not covered yet",
+  openGuide: { covered: appEntries.openGuide },
+  listLicences: { covered: appEntries.listLicences },
+  openChromiumLicences: { covered: appEntries.openChromiumLicences },
   recordUsage: {
     nobodyWaits: "a log",
     why: "What the editor did, counted on this computer for Diagnostics",
   },
-  getDiagnostics: "not covered yet",
-  saveDiagnostics: "not covered yet",
-  openDiagnosticsFolder: "not covered yet",
-  clearDiagnostics: "not covered yet",
+  getDiagnostics: { covered: appEntries.getDiagnostics },
+  saveDiagnostics: { covered: appEntries.saveDiagnostics },
+  openDiagnosticsFolder: { covered: appEntries.openDiagnosticsFolder },
+  clearDiagnostics: { covered: appEntries.clearDiagnostics },
   setSpellCheckLanguage: {
     nobodyWaits: "work behind the scenes",
     why: "The spelling checker follows the site's language: without it, it keeps the last one",
   },
-  getReportInfo: "not covered yet",
-  openReport: "not covered yet",
-  captureWindow: "not covered yet",
-  saveWindowCapture: "not covered yet",
+  getReportInfo: { covered: appEntries.getReportInfo },
+  openReport: { covered: appEntries.openReport },
+  captureWindow: { covered: appEntries.captureWindow },
+  saveWindowCapture: { covered: appEntries.saveWindowCapture },
   discardWindowCapture: {
     nobodyWaits: "a clean-up",
     why: "Report a Problem's screenshot, let go as it closes: main keeps one at most",

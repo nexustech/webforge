@@ -76,6 +76,8 @@ export const aiApps = {
     "What you call it, such as Claude Desktop. Its changes are named after it.",
   "aiApps.add.shared": "The app will read and change the sites you open in {appName}.",
   "aiApps.add.confirm": "Add",
+  // Why Add is off while the app is being added (#3162).
+  "aiApps.add.adding": "Adding the app: wait a moment.",
   "aiApps.add.failed.name-empty": "Give the app a name.",
   "aiApps.add.failed.name-taken": "Another AI app has that name. Give this one another.",
   "aiApps.add.failed.off": "AI apps can't connect: turn on “Let AI apps connect” first.",
@@ -90,6 +92,8 @@ export const aiApps = {
   "aiApps.added.risk":
     "While {appName} is closed, another program on this computer could answer at this address and read what the app sends. Turn this server off in the app while {appName} is closed.",
   "aiApps.added.done": "Done",
+  // Why an app's Install is off while it's being installed (#3162).
+  "aiApps.added.installing": "Opening the app: wait a moment.",
   // While the dialog shows a new app (#1245): waiting for it, then connected.
   // names: the AI app doing it (T7)
   "aiApps.shown.waiting": "Waiting for {name} to connect.",
@@ -165,5 +169,8 @@ export const aiApps = {
     "{appName} couldn't save whether “{name}” works without asking, so nothing changed. Try again.",
   // An app working without asking on the open site (5.35, UA-2), in the title bar.
   "aiApps.indicatorUnasked": "Working without asking: {names}. Open AI apps.",
+  "aiApps.reading": "Reading your AI apps…",
+  // In place of the dialog's switch and list, beside Try Again (#3162).
+  "aiApps.unread": "{appName} couldn't read your AI apps.",
   "aiApps.failed": "{appName} couldn't reach AI apps. Try again.",
 } as const;

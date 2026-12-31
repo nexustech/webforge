@@ -71,6 +71,8 @@ export const DISABLED_REASON_KEYS = [
   "diagnostics.reading",
   "diagnostics.save.nothing",
   "aiApps.add.off",
+  "aiApps.add.adding",
+  "aiApps.added.installing",
   "assistant.newConversation.empty",
   "assistant.settings.setLimit.invalid",
   "assistant.settings.turnOn.noProvider",

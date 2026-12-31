@@ -65,14 +65,19 @@ export const SITE_CSS_DEBOUNCE_MS = 300;
 export const SITE_CSS_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000];
 
 /**
- * Whether the canvas's styles have failed for good before any were shown (#2595), which
- * `CanvasCover` says, and its Try again. The canvas areas provide one for the window; each canvas
+ * Whether the canvas's styles have failed for good: before any were shown (#2595), which
+ * `CanvasCover` says, or since (#3162), which a notice does (`tellStylesOutdated`); and Try again. The canvas areas provide one for the window; each canvas
  * connected to it ({@link connectSiteCss}) sets it and answers its `retry`.
  */
 export type SiteCssStatus = {
   /** `true` once the compiles have stopped with nothing shown; `false` once styles are shown. */
   readonly failed: StoreApi<boolean>;
-  /** Asks the connected canvas for its styles again, from the first try, and clears `failed`. */
+  /**
+   * `true` once the compiles have stopped while older styles are shown, so the last changes may
+   * not look right; `false` once newer ones are.
+   */
+  readonly outdated: StoreApi<boolean>;
+  /** Asks the connected canvas for its styles again, from the first try, and clears both. */
   readonly retry: () => void;
   /** Answers `retry` with `again` until the returned function is called. */
   readonly connect: (again: () => void) => () => void;
@@ -81,18 +86,24 @@ export type SiteCssStatus = {
 /** A {@link SiteCssStatus}, not failed, with no canvas connected. */
 export function createSiteCssStatus(): SiteCssStatus {
   const failed = createStore<boolean>(() => false);
+  const outdated = createStore<boolean>(() => false);
+  const clear = () => {
+    failed.setState(false, true);
+    outdated.setState(false, true);
+  };
   let again: (() => void) | undefined;
   return {
     failed,
+    outdated,
     retry: () => {
-      failed.setState(false, true);
+      clear();
       again?.();
     },
     connect: (next) => {
       again = next;
       return () => {
         if (again === next) again = undefined;
-        failed.setState(false, true);
+        clear();
       };
     },
   };
@@ -754,8 +765,8 @@ export function connectSiteCss(
           retrying = null;
           update();
         }, delay);
-      } else if (shown === 0) {
-        status.failed.setState(true, true);
+      } else {
+        (shown === 0 ? status.failed : status.outdated).setState(true, true);
       }
     };
     sent += 1;
@@ -779,6 +790,8 @@ export function connectSiteCss(
           shown = order;
           failures = 0;
           status.failed.setState(false, true);
+          // Not by an older one's, come late: the latest has failed.
+          if (key === requested) status.outdated.setState(false, true);
           engine.setSiteCss(result.css, result.bodyClass);
           // One the compile refused counts too: no later CSS will have it.
           compiled = new Set([...candidates, ...ownCandidates]);
@@ -792,7 +805,7 @@ export function connectSiteCss(
       },
       (error: unknown) => {
         // The call itself failed (the window closing, a refused answer): no other try mends it.
-        // said: canvas.stylesFailed.message
+        // said: canvas.stylesFailed.message, canvas.stylesOutdated.message
         reportFailure("canvas.styles", error);
         failed(false);
       },

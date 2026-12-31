@@ -10,6 +10,8 @@ export const app = {
   "app.startFailed.message":
     "Something went wrong starting {appName}. Your work is saved. Restart {appName}, and if it happens again, report it from Help › Report a Problem.",
   "app.startFailed.reload": "Try Again",
+  // Beside a list that couldn't be read (#3162): reads it again.
+  "app.readAgain": "Try Again",
   // The native menu bar (macOS), and development's own menu.
   "app.menu.view": "View",
   "app.menu.developer": "Developer",

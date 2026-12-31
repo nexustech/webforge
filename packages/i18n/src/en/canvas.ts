@@ -16,6 +16,9 @@ export const canvas = {
   "canvas.stylesFailed.message":
     "This page can't be shown with its theme yet, but your work is saved. Try again, or close the site and open it again.",
   "canvas.stylesFailed.retry": "Try Again",
+  // The page shows with styles from before the last changes, as newer ones couldn't be had (#3162).
+  "canvas.stylesOutdated.message":
+    "Some of your last changes may not look right here yet, but your work is saved.",
   // Quick actions on the selected element (1.12).
   "canvas.moveUp": "Move up",
   "canvas.moveDown": "Move down",
@@ -363,11 +366,16 @@ export const canvas = {
   "editPanel.classes.browse": "Browse Classes…",
   // Why Browse Classes is off until the stylesheet's classes have been read (#2187).
   "editPanel.classes.browse.reading": "Reading the stylesheet's classes: wait a moment.",
+  // The list couldn't be read (#3162): beside Try Again, in Browse Classes' place.
+  "editPanel.classes.browse.failed":
+    "The list of classes couldn't be read. Try again, or type a class.",
   "editPanel.classes.browseTitle": "Browse Classes",
   "editPanel.classes.browseDescription":
     "Double-click a class, or press Enter, to add it to this element.",
   "editPanel.classes.none": "No class matches.",
   "editPanel.classes.previewLoading": "Getting its CSS…",
+  "editPanel.classes.previewFailed":
+    "Its CSS couldn't be read. Choose another class, then this one again.",
   "editPanel.classes.previewNone": "This class makes no style.",
   "editPanel.classes.unknown":
     "No style called “{name}”. Check the name: did you mean “{suggestion}”?",

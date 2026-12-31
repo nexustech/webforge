@@ -91,15 +91,28 @@ describe("the pairing state's status (#2010)", () => {
     mcp.status.mockRejectedValueOnce(new Error("main went away"));
     pairing.open();
     await settle();
+    // Said by the dialog, in the apps' place (#3162).
     expect(now().status).toEqual({ status: "failed" });
-    expect(notify).toHaveBeenLastCalledWith(t("aiApps.failed"));
+    expect(notify).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     expect(now().status).toEqual({ status: "ready", value: statusOf() });
     mcp.status.mockRejectedValueOnce(new Error("main went away"));
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     expect(now().status).toEqual({ status: "ready", value: statusOf() });
-    expect(notify).toHaveBeenCalledTimes(2);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(t("aiApps.failed"));
+  });
+
+  it("reads again at once when asked, loading meanwhile (#3162)", async () => {
+    const { pairing, mcp, now } = setUp();
+    mcp.status.mockRejectedValueOnce(new Error("main went away"));
+    pairing.open();
+    await settle();
+    pairing.readAgain();
+    expect(now().status).toEqual({ status: "loading" });
+    await settle();
+    expect(now().status).toEqual({ status: "ready", value: statusOf() });
+    expect(mcp.status).toHaveBeenCalledTimes(2);
   });
 
   it("says nothing of a failed read the dialog closed on, nor logs it", async () => {
@@ -116,10 +129,9 @@ describe("the pairing state's status (#2010)", () => {
   });
 
   it("says and logs a run of failed reads once, however many polls pass (#2502)", async () => {
-    const { pairing, mcp, notify } = setUp();
+    const { mcp, notify } = await opened();
     const { logged } = failureContexts();
     mcp.status.mockRejectedValue(new Error("main went away"));
-    pairing.open();
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 5);
     expect(mcp.status).toHaveBeenCalledTimes(6);
     expect(notify).toHaveBeenCalledOnce();
@@ -128,16 +140,15 @@ describe("the pairing state's status (#2010)", () => {
   });
 
   it("says the next run of failures once a read has answered (#2502)", async () => {
-    const { pairing, mcp, notify } = setUp();
+    const { mcp, notify } = await opened();
     const { logged } = failureContexts();
     const away = new Error("main went away");
     mcp.status.mockRejectedValueOnce(away).mockRejectedValueOnce(away);
-    pairing.open();
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
     expect(notify).toHaveBeenCalledOnce();
 
-    // Answered, then failing again: said again, once.
-    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS);
+    // Failing still, then answered, then failing again: said again, once.
+    await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 2);
     mcp.status.mockRejectedValue(away);
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 3);
     expect(notify).toHaveBeenCalledTimes(2);
@@ -158,9 +169,8 @@ describe("the pairing state's status (#2010)", () => {
   });
 
   it("says a run of failures again in each opening (#2502)", async () => {
-    const { pairing, mcp, notify } = setUp();
+    const { pairing, mcp, notify } = await opened();
     mcp.status.mockRejectedValue(new Error("main went away"));
-    pairing.open();
     await vi.advanceTimersByTimeAsync(STATUS_EVERY_MS * 2);
     expect(notify).toHaveBeenCalledOnce();
 
@@ -514,7 +524,7 @@ describe("copying", () => {
     pairing.copyLine(ADDRESS);
     await settle();
     expect(notify).toHaveBeenCalledTimes(2);
-    expect(notify).toHaveBeenCalledWith(t("aiApps.failed"));
+    expect(notify).toHaveBeenCalledWith(t("site.clipboard.copyFailed"));
     expect(now()).toMatchObject({ copied: null, copiedLine: null });
   });
 
@@ -546,6 +556,32 @@ describe("installing a paired app (#980)", () => {
     pairing.install(ADDED_ID);
     await settle();
     expect(now().installed).toBe("failed");
+  });
+
+  it("installs once while it's being installed, and says nothing of it after Done (#3162)", async () => {
+    const { pairing, mcp, now } = await opened();
+    const answer = Promise.withResolvers<McpInstallResult>();
+    mcp.install.mockReturnValueOnce(answer.promise);
+    pairing.install(ADDED_ID);
+    pairing.install(ADDED_ID);
+    expect(mcp.install).toHaveBeenCalledOnce();
+    expect(now().installing).toBe(ADDED_ID);
+
+    pairing.done();
+    answer.resolve({ status: "failed" });
+    await settle();
+    expect(now()).toMatchObject({ installed: null, installing: null });
+  });
+
+  it("can add and install again once opened after going meanwhile (#3162)", async () => {
+    const { pairing, mcp, now } = await opened();
+    mcp.add.mockReturnValueOnce(new Promise(() => undefined));
+    mcp.install.mockReturnValueOnce(new Promise(() => undefined));
+    pairing.choose("claude");
+    pairing.add();
+    pairing.install(ADDED_ID);
+    pairing.dispose();
+    expect(now()).toMatchObject({ pairing: false, installing: null });
   });
 });
 
