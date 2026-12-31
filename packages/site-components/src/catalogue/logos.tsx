@@ -4,22 +4,26 @@ import { linkAttributes, linkValue } from "../bindings.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TITLE_FIELD } from "../frame.js";
+import { MovingStrip, STRIP_DEFAULTS, STRIP_FIELDS } from "../moving-strip.js";
 import { Picture, pictureField, placedPicture } from "../picture.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { SectionTitle } from "../typography.js";
 
-const LOGOS_LAYOUTS = ["row", "grid"] as const;
+const LOGOS_LAYOUTS = ["row", "grid", "strip"] as const;
 type LogosLayout = (typeof LOGOS_LAYOUTS)[number];
 
 /** The layout of the Logos section a logo is in, which draws it. */
 const [LogosItems, useLogosItems] = createItemsContext<LogosLayout>("row");
 
+/** Logos in a row that wraps, which a strip draws too while it stands still. */
+const ROW_CLASSES = "flex flex-wrap items-center justify-center gap-x-12 gap-y-8";
+
 /**
  * Logos of customers, partners or where the business has been featured (the spec's Logos / "As
  * seen in"): a title and logos, each an image from Media, the company's name and an optional link,
- * edited as a list in the Edit panel. Laid out in a row that wraps, or in a grid of tiles. A logo's
- * name for screen readers is its alt text, else the company's name; a linked logo without either is
+ * edited as a list in the Edit panel. Laid out in a row that wraps, in a grid of tiles, or in a strip
+ * that runs by itself (#2093), where one logo alone stands still. A logo's name for screen readers is its alt text, else the company's name; a linked logo without either is
  * named by where it goes, so the link always has a name.
  */
 const logos = defineSection({
@@ -27,29 +31,48 @@ const logos = defineSection({
   icon: "shapes",
   name: "logos",
   category: t("category.logos"),
-  variants: optionsOf("field.logosLayout.", LOGOS_LAYOUTS),
+  variants: optionsOf("field.logosLayout.", LOGOS_LAYOUTS).map((layout) =>
+    layout.value === "strip" ? layout : { ...layout, hides: ["speed", "direction"] as const },
+  ),
+  variantsHelp: t("field.logosLayout.help"),
+  behaviours: (values) => (values.variant === "strip" ? ["strip"] : []),
   fields: {
     title: TITLE_FIELD,
     items: { kind: "slot", label: t("field.logos"), allow: ["Logo"] },
+    ...STRIP_FIELDS,
   },
   defaults: {
+    ...STRIP_DEFAULTS,
     contentWidth: "wide",
     title: t("starter.logosTitle"),
     items: starterItems("Logo", "logo", [{}, {}, {}, {}]),
   },
-  render: ({ values, slots }) => {
+  render: ({ values, slots, context }) => {
     const Items = slots.items;
+    const items = (
+      <Items
+        className={
+          values.variant === "grid" ? "grid grid-cols-2 gap-4 md:grid-cols-4" : ROW_CLASSES
+        }
+      />
+    );
     return (
       <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-8 text-center`}>
         <SectionTitle>{values.title}</SectionTitle>
         <LogosItems layout={values.variant}>
-          <Items
-            className={
-              values.variant === "grid"
-                ? "grid grid-cols-2 gap-4 md:grid-cols-4"
-                : "flex flex-wrap items-center justify-center gap-x-12 gap-y-8"
-            }
-          />
+          {values.variant === "strip" ? (
+            <MovingStrip
+              siteText={context.siteText}
+              speed={values.speed}
+              direction={values.direction}
+              button="above"
+              least={2}
+            >
+              {items}
+            </MovingStrip>
+          ) : (
+            items
+          )}
         </LogosItems>
       </div>
     );

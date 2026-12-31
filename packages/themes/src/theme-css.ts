@@ -11,6 +11,7 @@ import {
   LINKS_AS_TEXT_CLASS,
   labelledText,
   MAIN_FILL,
+  MOVING_STRIP_CLASS,
   type Oklch,
   ON_GROUND_CLASS,
   ONE_PLAN_CLASS,
@@ -1008,6 +1009,58 @@ function pictureStripRules(shownCards: readonly string[]): string[] {
 }
 
 /**
+ * A strip that runs by itself (#2093, #1573), as a utility on what holds it and its button, so only
+ * a site that uses it has it:
+ * - standing still, as its own classes draw it (what it holds wraps), with no button, no copies and
+ *   no symbol after the last phrase: on the canvas, on paper, with less motion and with no script;
+ * - in one line, once its script runs (`data-ready`), cut at both ends but not above or below, so a
+ *   focus ring shows. Half a gap at each end of a set makes one set and the next as far apart as
+ *   any two things in it;
+ * - in one line before that, where scripts run (`scripting`), so nothing moves up as the script
+ *   starts, with the button's place kept. It scrolls, in case the script never comes. Not
+ *   `onCanvas`, where none ever does; a browser that can't tell (Safari 16) starts standing still.
+ */
+function movingStripRules(onCanvas: boolean): string[] {
+  const view = "> [data-wf-strip-window]";
+  const symbol = `${view} > * > * > :last-child > [data-wf-strip-symbol]`;
+  const gap = "var(--wf-strip-gap, calc(var(--spacing) * 12))";
+  const moves = "(prefers-reduced-motion: no-preference)";
+  const oneLine = (state: string, overflow: readonly string[], button: readonly string[]) => [
+    `    &${state} {`,
+    `      & ${view} { ${overflow.join(" ")} }`,
+    `      & ${view} > * { display: flex; width: max-content; }`,
+    `      & ${view} > * > * { display: flex; flex: none; flex-wrap: nowrap; column-gap: ${gap}; padding-inline: calc(${gap} / 2); white-space: nowrap; }`,
+    `      & ${view} > * > * > * { flex: none; column-gap: ${gap}; }`,
+    `      & ${symbol} { display: block; }`,
+    `      & > [data-wf-strip-button] { ${button.join(" ")} }`,
+    "    }",
+  ];
+  return [
+    `@utility ${MOVING_STRIP_CLASS} {`,
+    `  & > [data-wf-strip-button], & [data-wf-strip-copies], & ${symbol} { display: none; }`,
+    ...(onCanvas
+      ? []
+      : [
+          `  @media screen and (scripting: enabled) and ${moves} {`,
+          ...oneLine(
+            ":not([data-ready]):not([data-still])",
+            ["overflow-x: auto;", "scrollbar-width: none;"],
+            ["display: flex;", "visibility: hidden;"],
+          ),
+          "  }",
+        ]),
+    `  @media screen and ${moves} {`,
+    ...oneLine("[data-ready]", ["overflow-x: clip;"], ["display: flex;"]),
+    "  }",
+    // Printed part-way along, it's put back: only an important rule is over a running animation's.
+    "  @media print {",
+    `    & ${view} > * { transform: none !important; }`,
+    "  }",
+    "}",
+  ];
+}
+
+/**
  * What comes in one after another on a Lively theme (5.45, MO-1): the cards of Features, Stats,
  * Team and Testimonials (`wf-card`, in their card layouts) and Pricing's plans, by its own class so
  * a plan doesn't take the theme's card look. A component whose items should stagger joins here.
@@ -1270,6 +1323,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     ...wallRules(options.shownCards ?? []),
     ...pictureStripRules(options.shownCards ?? []),
+    ...movingStripRules((options.shownCards ?? []).length > 0),
     // A utility, so only a site with such a card has it.
     `@utility ${PAGE_PALETTE_CLASS} {`,
     ...pagePaletteValues(tokens, textsOn),

@@ -345,6 +345,9 @@ const STARTER_PROMPTS = [
   "starter.testimonialName",
   "starter.testimonialRole",
   "starter.quoteName",
+  "starter.phraseOne",
+  "starter.phraseTwo",
+  "starter.phraseThree",
   // The note to the owner opening the Privacy, Terms and Cookies pages (#855, #866): left in,
   // visitors read that it isn't legal advice.
   "legalPage.note",

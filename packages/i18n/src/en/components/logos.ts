@@ -8,6 +8,8 @@ export const logos = {
   "field.logos": "Logos",
   "field.logosLayout.row": "Row",
   "field.logosLayout.grid": "Grid of tiles",
+  "field.logosLayout.strip": "Strip",
+  "field.logosLayout.help": "Strip moves on your website. Use Preview to see it.",
   "field.logoName": "Company name",
   "field.logoName.help": "Read out in place of the logo when its image has no alt text.",
   "field.logoLink": "Link",

@@ -8,6 +8,7 @@ import {
   CARD_TURNS_CLASS,
   DEFAULT_THEME,
   escapeRegExp,
+  MOVING_STRIP_CLASS,
   ONE_PLAN_CLASS,
   PICTURE_PLACE_CLASS,
   PICTURE_ROW_CLASS,
@@ -182,6 +183,24 @@ describe("compileCss", () => {
         );
       }
       expect(await compiled(["text-body"])).not.toContain("--wf-count");
+    },
+    scaledTestTimeout(120_000),
+  );
+
+  it(
+    "never draws a moving strip in one line before its script on the canvas, where none runs (#2093)",
+    async () => {
+      const compiled = async (candidates: string[]) => {
+        const outcome = await compileCss(
+          { type: "compile-css", theme: DEFAULT_THEME, candidates, families: [] },
+          loadNodeResources,
+        );
+        return outcome.type === "css" ? outcome.css : "";
+      };
+      const css = await compiled([MOVING_STRIP_CLASS]);
+      expect(css).toContain("[data-wf-strip-window]");
+      expect(css).not.toContain("scripting");
+      expect(await compiled(["text-body"])).not.toContain("data-wf-strip");
     },
     scaledTestTimeout(120_000),
   );

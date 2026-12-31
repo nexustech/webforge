@@ -184,6 +184,10 @@
       {
         "type": "MenuItem",
         "anchor": "food-and-drink-menu"
+      },
+      {
+        "type": "ScrollingText",
+        "anchor": "scrolling-text"
       }
     ]
   },

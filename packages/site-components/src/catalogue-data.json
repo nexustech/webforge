@@ -9813,6 +9813,38 @@
             "Logo"
           ]
         },
+        "speed": {
+          "kind": "select",
+          "label": "Speed",
+          "help": "It stands still for visitors who prefer less motion.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Slow",
+              "value": "slow"
+            },
+            {
+              "label": "Medium",
+              "value": "medium"
+            }
+          ]
+        },
+        "direction": {
+          "kind": "select",
+          "label": "Direction",
+          "help": "Forwards goes to the left, or to the right for languages read from right to left.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Forwards",
+              "value": "forwards"
+            },
+            {
+              "label": "Backwards",
+              "value": "backwards"
+            }
+          ]
+        },
         "contentWidth": {
           "kind": "select",
           "label": "Content width",
@@ -9986,6 +10018,7 @@
           "kind": "select",
           "group": "style",
           "label": "Layout",
+          "help": "Strip moves on your website. Use Preview to see it.",
           "options": [
             {
               "label": "Row",
@@ -9994,6 +10027,10 @@
             {
               "label": "Grid of tiles",
               "value": "grid"
+            },
+            {
+              "label": "Strip",
+              "value": "strip"
             }
           ]
         }
@@ -10003,6 +10040,8 @@
         "colors": "page",
         "overlay": "60",
         "overlayColor": "base",
+        "speed": "slow",
+        "direction": "forwards",
         "contentWidth": "wide",
         "title": "As seen in",
         "items": [
@@ -10030,6 +10069,16 @@
               "id": "logo-3"
             }
           }
+        ]
+      },
+      "variantHides": {
+        "row": [
+          "speed",
+          "direction"
+        ],
+        "grid": [
+          "speed",
+          "direction"
         ]
       },
       "pictureBehind": [
@@ -12293,6 +12342,292 @@
           "source"
         ]
       }
+    },
+    "ScrollingText": {
+      "label": "Scrolling text",
+      "icon": "move-horizontal",
+      "place": "section",
+      "category": "Basic",
+      "framed": true,
+      "appearance": "noText",
+      "fields": {
+        "backgroundImage": {
+          "kind": "media",
+          "label": "Background image",
+          "help": "Shown behind the section, cut to fit with its focal point in view. Choose an overlay to keep the text readable.",
+          "group": "content"
+        },
+        "phrases": {
+          "kind": "list",
+          "label": "Phrases",
+          "help": "Two to six short phrases work best. They move on your website: use Preview to see it.",
+          "itemLabel": "Phrase",
+          "fields": {
+            "text": {
+              "kind": "text",
+              "label": "Phrase"
+            }
+          },
+          "defaults": {
+            "text": "Add a short phrase"
+          }
+        },
+        "symbol": {
+          "kind": "select",
+          "label": "Symbol between them",
+          "group": "style",
+          "options": [
+            {
+              "label": "Dot",
+              "value": "dot"
+            },
+            {
+              "label": "Star",
+              "value": "star"
+            },
+            {
+              "label": "Sparkle",
+              "value": "sparkle"
+            }
+          ]
+        },
+        "speed": {
+          "kind": "select",
+          "label": "Speed",
+          "help": "It stands still for visitors who prefer less motion.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Slow",
+              "value": "slow"
+            },
+            {
+              "label": "Medium",
+              "value": "medium"
+            }
+          ]
+        },
+        "direction": {
+          "kind": "select",
+          "label": "Direction",
+          "help": "Forwards goes to the left, or to the right for languages read from right to left.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Forwards",
+              "value": "forwards"
+            },
+            {
+              "label": "Backwards",
+              "value": "backwards"
+            }
+          ]
+        },
+        "contentWidth": {
+          "kind": "select",
+          "label": "Content width",
+          "help": "How wide the content inside can be. Its background still goes across the page.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Narrow",
+              "value": "narrow"
+            },
+            {
+              "label": "Medium",
+              "value": "medium"
+            },
+            {
+              "label": "Wide",
+              "value": "wide"
+            },
+            {
+              "label": "Full",
+              "value": "full"
+            }
+          ]
+        },
+        "colors": {
+          "kind": "select",
+          "label": "Colours",
+          "help": "Reversed swaps the theme's light and dark colours: a dark band on a light page, a light one on a dark page.",
+          "options": [
+            {
+              "label": "Page colours",
+              "value": "page"
+            },
+            {
+              "label": "Reversed",
+              "value": "inverse"
+            }
+          ]
+        },
+        "overlay": {
+          "kind": "slider",
+          "label": "Overlay",
+          "help": "A layer of colour over the background image, so the text on it is easier to read.",
+          "group": "style",
+          "optionGroup": {
+            "id": "appearance",
+            "label": "Appearance"
+          },
+          "steps": [
+            {
+              "label": "None",
+              "value": "0"
+            },
+            {
+              "label": "Light",
+              "value": "20"
+            },
+            {
+              "label": "Medium",
+              "value": "40"
+            },
+            {
+              "label": "Strong",
+              "value": "60"
+            },
+            {
+              "label": "Very strong",
+              "value": "80"
+            }
+          ]
+        },
+        "overlayColor": {
+          "kind": "select",
+          "label": "Overlay colour",
+          "group": "style",
+          "optionGroup": {
+            "id": "appearance",
+            "label": "Appearance"
+          },
+          "options": [
+            {
+              "label": "Page background",
+              "value": "base"
+            },
+            {
+              "label": "Neutral",
+              "value": "neutral"
+            }
+          ]
+        },
+        "padding": {
+          "kind": "box",
+          "label": "Space inside",
+          "help": "Space between the section's edges and its content (padding)",
+          "alsoCalled": "padding",
+          "property": "padding",
+          "responsive": true
+        },
+        "margin": {
+          "kind": "box",
+          "label": "Space outside",
+          "help": "Space above and below it (margin)",
+          "alsoCalled": "margin",
+          "property": "margin",
+          "responsive": true,
+          "sides": [
+            "top",
+            "bottom"
+          ]
+        },
+        "entrance": {
+          "kind": "select",
+          "label": "Entrance animation",
+          "help": "Same as theme follows the Theme tab's Animations, except inside another section. None never moves, and nothing moves for visitors who prefer less motion.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Same as theme",
+              "value": "theme"
+            },
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Fade in",
+              "value": "fade"
+            },
+            {
+              "label": "Slide up",
+              "value": "slideUp"
+            },
+            {
+              "label": "Slide in from the left",
+              "value": "slideLeft"
+            },
+            {
+              "label": "Slide in from the right",
+              "value": "slideRight"
+            },
+            {
+              "label": "Zoom in",
+              "value": "zoom"
+            }
+          ]
+        },
+        "entranceDelay": {
+          "kind": "slider",
+          "label": "Delay",
+          "group": "style",
+          "steps": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Short",
+              "value": "short"
+            },
+            {
+              "label": "Medium",
+              "value": "medium"
+            },
+            {
+              "label": "Long",
+              "value": "long"
+            }
+          ]
+        }
+      },
+      "defaults": {
+        "colors": "inverse",
+        "overlay": "60",
+        "overlayColor": "base",
+        "phrases": [
+          {
+            "id": "phrase-1",
+            "text": "Add a short phrase"
+          },
+          {
+            "id": "phrase-2",
+            "text": "Such as your opening hours"
+          },
+          {
+            "id": "phrase-3",
+            "text": "Or what you're known for"
+          }
+        ],
+        "symbol": "dot",
+        "speed": "slow",
+        "direction": "forwards",
+        "contentWidth": "full",
+        "padding": {
+          "top": "none",
+          "right": "none",
+          "bottom": "none",
+          "left": "none"
+        }
+      },
+      "pictureBehind": [
+        {
+          "field": "backgroundImage"
+        }
+      ],
+      "textStyle": "h4"
     }
   }
 }

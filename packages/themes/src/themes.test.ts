@@ -860,6 +860,22 @@ describe("themeCss (2.1)", () => {
     expect(site).toContain("var(--spacing) * var(--wf-gap)");
   });
 
+  it("draws a moving strip in one line where scripts run, but never on the canvas (#2093)", () => {
+    const strip = (css: string) =>
+      css.split("@utility wf-moving-strip {")[1]?.split("\n}")[0] ?? "";
+    const site = strip(themeCss(DEFAULT_THEME));
+    const canvas = strip(themeCss(DEFAULT_THEME, { shownCards: ["[data-shown]"] }));
+    const running = "@media screen and (prefers-reduced-motion: no-preference) {";
+
+    expect(site).toContain(
+      "@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {",
+    );
+    expect(canvas).not.toContain("scripting");
+    // Once it runs it's the same in both, and never on paper or with less motion.
+    expect(site.split(running)[1]).toBe(canvas.split(running)[1]);
+    expect(site).toContain("transform: none !important;");
+  });
+
   it("gives a card in a Reversed section the page's own palette, whole and alone (#1592)", () => {
     /** What the block opened by `opener` declares. */
     const block = (css: string, opener: string) => {

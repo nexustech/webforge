@@ -349,6 +349,7 @@ export const site = {
   "site.settings.labelPlace.logos": "Logos",
   "site.settings.labelPlace.menu": "Header and Footer",
   "site.settings.labelPlace.moved": "Moved pages",
+  "site.settings.labelPlace.moving": "Moving logos and text",
   "site.settings.labelPlace.pictures": "Images and galleries",
   "site.settings.labelPlace.testimonials": "Testimonials",
   "site.settings.error.labelEmpty":

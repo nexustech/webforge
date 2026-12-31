@@ -344,6 +344,8 @@
     "colors": "page",
     "overlay": "60",
     "overlayColor": "base",
+    "speed": "slow",
+    "direction": "forwards",
     "contentWidth": "wide",
     "title": "As seen in",
     "items": [
