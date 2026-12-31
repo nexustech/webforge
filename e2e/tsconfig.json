@@ -18,6 +18,7 @@
     "drawn-colour.ts",
     "no-motion.ts",
     "processes.ts",
+    "long-test.reporter.ts",
     "screen-colour.ts",
     "slug.ts",
     "stall-watch.reporter.ts",

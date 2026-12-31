@@ -1436,6 +1436,9 @@ importers:
       '@webforge/templates':
         specifier: workspace:*
         version: link:../packages/templates
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../packages/test-run
       '@webforge/themes':
         specifier: workspace:*
         version: link:../packages/themes

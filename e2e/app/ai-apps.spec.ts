@@ -4,7 +4,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { chromium, type Page } from "@playwright/test";
-import { heroPhoto } from "@webforge/test-utils";
+import { shortLimit } from "@webforge/test-run/limits";
+import { heroPhoto, SHORT_AI_WAITS } from "@webforge/test-utils";
 import { unzipSync } from "fflate";
 import { colourReader } from "../drawn-colour.js";
 import { aiAppRow } from "./ai-apps-rows.js";
@@ -624,70 +625,85 @@ test("an AI app asks for images with its reason; the person chooses them in Add 
   }
 });
 
-test("files chosen in Add files after an app's timeouts still reach it, through mediaStatus (#1252)", async ({
-  app,
-  folder,
-}) => {
-  // Past main's 75 s for a command and a client's 60 s, as the trial's three minutes were.
-  test.setTimeout(180_000);
-  const { address } = await pairAnotherApp(app, "Test client");
-  const client = await connect(address);
-  try {
-    const photo = join(folder, "Workshop.jpg");
-    writeFileSync(photo, heroPhoto());
-    // Add files stays open until the test closes it, as a person choosing pictures keeps it.
-    await app.evaluate(({ dialog }, path) => {
-      Object.assign(dialog, {
-        showOpenDialog: () =>
-          new Promise((resolve) => {
-            Object.assign(globalThis, {
-              closeAddFiles: () => resolve({ canceled: false, filePaths: [path] }),
-            });
-          }),
+test.describe("an AI app's timeouts, short enough to wait out (#3084)", () => {
+  // Past main's limit for a command and the client's, as the trial's three minutes were.
+  test.use({
+    launch: {
+      afterStart: showUndoHistoryAtStart,
+      env: { WEBFORGE_E2E_AI_COMMAND_WAIT: String(SHORT_AI_WAITS.commandMs) },
+    },
+  });
+
+  test("files chosen in Add files after an app's timeouts still reach it, through mediaStatus (#1252)", async ({
+    app,
+    folder,
+  }) => {
+    const { address } = await pairAnotherApp(app, "Test client");
+    const client = await connect(address);
+    try {
+      const photo = join(folder, "Workshop.jpg");
+      writeFileSync(photo, heroPhoto());
+      // Add files stays open until the test closes it, as a person choosing pictures keeps it.
+      await app.evaluate(({ dialog }, path) => {
+        Object.assign(dialog, {
+          showOpenDialog: () =>
+            new Promise((resolve) => {
+              Object.assign(globalThis, {
+                closeAddFiles: () => resolve({ canceled: false, filePaths: [path] }),
+              });
+            }),
+        });
+      }, photo);
+      const asked = page.getByRole("alertdialog", {
+        name: "Test client asks you to add images or files",
       });
-    }, photo);
-    const asked = page.getByRole("alertdialog", {
-      name: "Test client asks you to add images or files",
-    });
 
-    const started = Date.now();
-    const request = client.callTool({
-      name: "requestMedia",
-      arguments: { reason: "Photos of your workshop" },
-    });
-    await answerQuestion(asked, "Add Files…", "The request for files");
-    // Within the client's minute: waiting, with the request's id.
-    const waiting = answer(await request) as unknown as {
-      status: string;
-      data: { requestId: number };
-    };
-    expect(waiting).toMatchObject({ status: "waiting", data: { requestId: expect.any(Number) } });
-    expect(Date.now() - started).toBeLessThan(60_000);
-    const { requestId } = waiting.data;
-    // Asked again meanwhile: the same request, still open, not "busy".
-    expect(
-      answer(await client.callTool({ name: "requestMedia", arguments: { reason: "Photos" } })),
-    ).toMatchObject({ status: "waiting", data: { requestId } });
-    expect(
-      answer(await client.callTool({ name: "mediaStatus", arguments: { requestId } })),
-    ).toMatchObject({ status: "waiting" });
+      const started = Date.now();
+      const request = client.callTool(
+        { name: "requestMedia", arguments: { reason: "Photos of your workshop" } },
+        undefined,
+        {
+          timeout: shortLimit(
+            SHORT_AI_WAITS.clientMs,
+            "the client's limit, which the test outwaits",
+          ),
+        },
+      );
+      await answerQuestion(asked, "Add Files…", "The request for files");
+      // Within the client's limit: waiting, with the request's id.
+      const waiting = answer(await request) as unknown as {
+        status: string;
+        data: { requestId: number };
+      };
+      expect(waiting).toMatchObject({ status: "waiting", data: { requestId: expect.any(Number) } });
+      const { requestId } = waiting.data;
+      // Asked again meanwhile: the same request, still open, not "busy".
+      expect(
+        answer(await client.callTool({ name: "requestMedia", arguments: { reason: "Photos" } })),
+      ).toMatchObject({ status: "waiting", data: { requestId } });
+      expect(
+        answer(await client.callTool({ name: "mediaStatus", arguments: { requestId } })),
+      ).toMatchObject({ status: "waiting" });
 
-    // The person chooses after the old timeouts: the file still reaches the app.
-    // Time itself is what's tested here: no event marks the old timeouts passing.
-    await new Promise((resolve) =>
-      setTimeout(resolve, Math.max(0, 80_000 - (Date.now() - started))),
-    );
-    await app.evaluate(() => (globalThis as unknown as { closeAddFiles(): void }).closeAddFiles());
-    await expect(step("Added image “Workshop.jpg”")).toBeVisible();
-    expect(
-      answer(await client.callTool({ name: "mediaStatus", arguments: { requestId } })),
-    ).toMatchObject({
-      status: "done",
-      data: { added: [{ fileName: "Workshop.jpg", kind: "image" }] },
-    });
-  } finally {
-    await client.close();
-  }
+      // The person chooses after the old timeouts: the file still reaches the app.
+      // Time itself is what's tested here: no event marks the old timeouts passing.
+      await new Promise((resolve) =>
+        setTimeout(resolve, Math.max(0, SHORT_AI_WAITS.chosenMs - (Date.now() - started))),
+      );
+      await app.evaluate(() =>
+        (globalThis as unknown as { closeAddFiles(): void }).closeAddFiles(),
+      );
+      await expect(step("Added image “Workshop.jpg”")).toBeVisible();
+      expect(
+        answer(await client.callTool({ name: "mediaStatus", arguments: { requestId } })),
+      ).toMatchObject({
+        status: "done",
+        data: { added: [{ fileName: "Workshop.jpg", kind: "image" }] },
+      });
+    } finally {
+      await client.close();
+    }
+  });
 });
 
 /** What the garage's owner asks for in product/16's prompt, as its brief. */

@@ -647,7 +647,7 @@ jobs:
 
       - name: Tests with coverage
         # A quick run measures none, and leaves the compiled code out, as `pnpm check:quick` does.
-        run: pnpm test --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=default --reporter=blob ${{ needs.changes.outputs.run != 'true' && '--coverage.enabled=false' || '' }}
+        run: pnpm test --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=default --reporter=blob --reporter=./packages/test-run/src/long-test.reporter.ts ${{ needs.changes.outputs.run != 'true' && '--coverage.enabled=false' || '' }}
 
       - name: Tests on compiled code (React Compiler, ADR 0010)
         if: needs.changes.outputs.run == 'true'

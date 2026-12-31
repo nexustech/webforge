@@ -41,7 +41,12 @@ export default defineConfig({
   globalTimeout: process.env.CI ? (process.env.RUNNER_OS === "macOS" ? 30 : 26) * 60_000 : 0,
   // In CI, a run gone quiet is ended in minutes, saying where and what was still running (#2043).
   reporter: process.env.CI
-    ? [["list"], ["./stall-watch.reporter.ts"], ["html", { open: "never" }]]
+    ? [
+        ["list"],
+        ["./stall-watch.reporter.ts"],
+        ["./long-test.reporter.ts"],
+        ["html", { open: "never" }],
+      ]
     : "list",
   use: {
     trace: "retain-on-failure",

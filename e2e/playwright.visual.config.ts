@@ -27,7 +27,9 @@ export default defineConfig({
   // local `pnpm visual:docker`, and over 30 s in a full one, with six workers. At 30 s, whichever
   // was unluckiest timed out (#754). A minute still fails a story that hangs.
   timeout: 60_000,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI
+    ? [["list"], ["./long-test.reporter.ts"], ["html", { open: "never" }]]
+    : "list",
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
   expect: {
     // Likewise, a tall page's full-page screenshot, taken until two in a row match, took over the

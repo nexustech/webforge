@@ -1,10 +1,18 @@
+import { DEFAULT_REQUEST_TIMEOUT_MSEC } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import { type MessageKey, t } from "@webforge/i18n";
+import { SHORT_AI_WAITS } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AiRequest, ANSWER_WITHIN_MS, aiInternalChannels } from "../../shared/ipc/ai.js";
 import { PREVIEW_OPEN_WAIT_MS } from "../../shared/ipc/preview.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
-import { type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
+import {
+  type AiWindow,
+  aiFeature,
+  COMMAND_TIMEOUT_MS,
+  commandTimeoutMs,
+  exposeForE2eTests,
+} from "./ai-ipc.js";
 
 /**
  * The bridge, its window's sent messages, and its calls, registered as the app registers them
@@ -404,6 +412,30 @@ describe("aiFeature", () => {
     await queries[0];
     void ai.ask(outline);
     expect(sent).toHaveLength(8);
+  });
+});
+
+describe("the limits an AI app's request meets (#1252, #3084)", () => {
+  const launched = (value: string | undefined) => ({ WEBFORGE_E2E_AI_COMMAND_WAIT: value });
+
+  it("come in the same order in the app and in the E2E test that waits them out", () => {
+    // The window says it's still waiting, before the client gives up, before main does.
+    const { clientMs, commandMs, chosenMs } = SHORT_AI_WAITS;
+    for (const waits of [
+      [ANSWER_WITHIN_MS, DEFAULT_REQUEST_TIMEOUT_MSEC, COMMAND_TIMEOUT_MS],
+      [ANSWER_WITHIN_MS, clientMs, commandMs, chosenMs],
+    ]) {
+      expect(waits).toEqual(waits.toSorted((a, b) => a - b));
+      expect(new Set(waits).size).toBe(waits.length);
+    }
+    expect(commandTimeoutMs(false, launched(String(commandMs)))).toBe(commandMs);
+  });
+
+  it("are the app's own in the installed app, and for a wait that would change the order", () => {
+    expect(commandTimeoutMs(true, launched(String(SHORT_AI_WAITS.commandMs)))).toBe(75_000);
+    for (const value of [undefined, "", "soon", "0", String(ANSWER_WITHIN_MS), "75001"]) {
+      expect(commandTimeoutMs(false, launched(value))).toBe(75_000);
+    }
   });
 });
 
