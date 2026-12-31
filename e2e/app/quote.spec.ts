@@ -47,7 +47,9 @@ test("adds a Quote, typed on the page, an undo step each, and exports it as one 
   await stubFileDialogs(app, exported);
   await exportFromEditor(page);
   const html = readFileSync(join(exported, "index.html"), "utf8").replace(/>\s+/g, ">");
-  expect(html).toMatch(/<blockquote[^>]*><p>Best bread in town\.<\/p>\s*<\/blockquote>/);
+  expect(html).toMatch(
+    /<blockquote[^>]*><div class="contents"><p>Best bread in town\.<\/p>\s*<\/div>\s*<\/blockquote>/,
+  );
   // Nothing for where it's from, which was left empty.
   expect(html).toMatch(/<figcaption[^>]*><span[^>]*>Sam<\/span>\s*<\/figcaption>/);
 });
