@@ -1,7 +1,7 @@
 import type { ElectronApplication } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { shortLimit } from "@webforge/test-run/limits";
-import { appendStepSummary, workflowCommand } from "../workflow-commands.js";
+import { appendStepSummary, workflowCommand } from "@webforge/test-run/workflow-commands";
 
 // Time in tests (ADR 0014, #446, #489). Opening a site in under 3 s (spec/02, F-SITE-1) is the
 // product's target, checked by `pnpm e2e:perf` on a quiet machine. Every other run shares its
@@ -12,6 +12,8 @@ import { appendStepSummary, workflowCommand } from "../workflow-commands.js";
 // - a loose wall-clock backstop beside it, for time spent waiting, which costs no CPU (a timer, a
 //   lost event, an IPC round trip in series);
 // - generous waits ({@link OPEN_WAIT}), so a slow run fails on its budget, never on a wait.
+// A run that slows the app on purpose ({@link cpuSlowdown}) prints its figures and holds none of
+// them: they'd say how much it was slowed (#3037).
 // Nothing is retried. A runner slower than CI's usual ones gets a larger CPU budget, by as much as
 // it is slower at a fixed piece of work timed in the same run ({@link calibrate}, #677): one slow
 // runner failed every opening on it, though nothing had changed.
@@ -19,6 +21,22 @@ import { appendStepSummary, workflowCommand } from "../workflow-commands.js";
 // The performance suite's figures (`pnpm e2e:perf`, `e2e/perf/`) are held to their budgets through
 // {@link holdToBudget}: they gate on Windows and Linux, and are reported only on macOS (#2386),
 // whose runner's speed varies twofold within half an hour.
+
+/**
+ * How many times slower a run asks for the app's renderer to be (`WEBFORGE_E2E_CPU_SLOWDOWN=3`,
+ * `launch.ts`): 1 when it doesn't.
+ */
+export function cpuSlowdown(): number {
+  const rate = Number(process.env.WEBFORGE_E2E_CPU_SLOWDOWN ?? "1");
+  // What isn't a number slows nothing, and holds the budgets.
+  return rate > 1 ? rate : 1;
+}
+
+/** Fails the test over its budget, or, while the app is slowed on purpose, only says so (#3037). */
+function failBudget(failure: string): void {
+  if (cpuSlowdown() === 1) throw new Error(failure);
+  console.log(`[work] not held: the app is slowed on purpose. ${failure}`);
+}
 
 /** How long a test waits for what a timed operation shows: far past any budget it checks. */
 export const OPEN_WAIT = 30_000;
@@ -232,9 +250,11 @@ export function hotSwapBudgetMs(): number {
  * CPU budgets are. For a test's or a wait's limit, where the work is the same and only the machine
  * differs: a development machine running other worktrees' checks ran dialog-fit's rounds
  * 4–10 times slower than CI, where the slowest round takes about two thirds of its limit (#1690).
+ * A run that slows the app has as many times longer (#3037).
  */
 export function timeForRun(ciMs: number): number {
-  return process.env.CI === "true" ? ciMs : ciMs * localCpuScale();
+  const own = ciMs * cpuSlowdown();
+  return process.env.CI === "true" ? own : own * localCpuScale();
 }
 
 /** The median opening's budget in this run: CI's, or locally the local backstop. */
@@ -416,7 +436,7 @@ export async function expectWorkWithin(
   const { line, failure } = await checkWork(work, budget, what, recalibrate);
   test.info().annotations.push({ type: "work", description: line });
   console.log(`[work] ${line}`);
-  if (failure !== undefined) throw new Error(failure);
+  if (failure !== undefined) failBudget(failure);
 }
 
 /** The median of `values`; with none, infinity, which {@link holdToBudget} refuses. */
@@ -451,7 +471,7 @@ export function expectMedianWithin(
   const medianMs = Math.round(median(wallMs));
   console.log(`[work] ${what}: median ${medianMs} ms of ${budgetMs}, of ${wallMs.length}`);
   if (medianMs > budgetMs) {
-    throw new Error(`${what}: the median took ${medianMs} ms, over its ${budgetMs} ms`);
+    failBudget(`${what}: the median took ${medianMs} ms, over its ${budgetMs} ms`);
   }
 }
 

@@ -32,7 +32,7 @@
   - runs `publishSite` on the build in memory;
   - streams `PublishRunEvent`s back as `progress`, which gains a publish variant;
   - ends with a `published` outcome: the live check's result and the publisher's `version`, such as Netlify's deploy id. Main records both.
-- **Cancel reuses `cancel`.** It stops the build, or the upload as `publishSite` does, leaving the previous site usable. One that comes too late, or that Netlify can't answer for, says so (ADR 0006 decision 3, #3144).
+- **Cancel reuses `cancel`.** It stops the build, or the upload as `publishSite` does, leaving the previous site usable. One that comes too late, that Netlify can't answer for, or that stops part-way on a web host, says so (ADR 0006 decisions 3 and 7, #3144, #3177).
 - **Short calls stay in main:** Test connection, reading a host key and Netlify sign-in (4.3, ADR 0006 §4). They build nothing and finish in seconds. So `basic-ftp` and `ssh2` load in both processes.
 - **Alternatives:**
   - _Main runs `publishSite`_, the obvious route since the secrets are there. Every built file would be cloned into main, undoing R15's memory work, and main's event loop, which also serves IPC and autosave, would sit on the upload path.

@@ -8,6 +8,7 @@
     "./bundle-side-effects": "./src/bundle-side-effects.ts",
     "./ci-headroom": "./src/ci-headroom.ts",
     "./ci-of": "./src/ci-of.ts",
+    "./e2e-chosen": "./src/e2e-chosen.ts",
     "./e2e-groups": "./src/e2e-groups.ts",
     "./full-pass": "./src/full-pass.ts",
     "./lib/*": "./src/lib/*.ts",

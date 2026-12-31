@@ -449,7 +449,7 @@ export const PUBLISH_FAILURES = [
  * What a publish job reports back (ADR 0018 §1): what went up and the live site's check, with the
  * publisher's version of it (Netlify's deploy id), for main to record; cancelled, the previous site
  * left as it was, or `unsure` when the host couldn't say so (#3144); or why it failed, by its code
- * only (standards §4).
+ * only (standards §4). `partWay`: either stopped with some of the changes perhaps live (#3177).
  */
 const publishOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
@@ -469,10 +469,15 @@ const publishOutcomeSchema = z.discriminatedUnion("type", [
   }),
   /** The deploy to restore is gone, and the site has its own components to draw before a build (C5). */
   z.strictObject({ type: z.literal("drawings-needed") }),
-  z.strictObject({ type: z.literal("cancelled"), unsure: z.literal(true).optional() }),
+  z.strictObject({
+    type: z.literal("cancelled"),
+    unsure: z.literal(true).optional(),
+    partWay: z.literal(true).optional(),
+  }),
   z.strictObject({
     type: z.literal("failed"),
     code: z.enum(PUBLISH_FAILURES),
+    partWay: z.literal(true).optional(),
     /** A machine-readable detail such as a BuildError code; safe to log. */
     detail: z.string().max(200),
     ...whatToFixSchema.shape,

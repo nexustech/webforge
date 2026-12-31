@@ -43,7 +43,7 @@ const PR_LIMIT = 500;
 /**
  * What {@link QUERY} costs of the hour's 5,000 GraphQL points, shared by every session here (`gh
  * pr` commands use them): its last 50 commits, 6 check suites each (a commit has 5 at most:
- * CI, the Merge queue, Awaiting merge review…). Measured with `rateLimit { cost }`.
+ * CI, the Merge queue, Release…). Measured with `rateLimit { cost }`.
  */
 const QUERY_POINTS = 4;
 

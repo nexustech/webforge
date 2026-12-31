@@ -27,8 +27,8 @@ name: Merge queue
 # on, and once an hour as a safety net (every 15 minutes until 31 Oct 2026: the schedule made 256
 # of the 440 runs from 28 to 31 Oct; research/stack/09). The hourly run also reports every PR that
 # has waited more than an hour, and whose move it is: the `report` job below (#1523). It also
-# labels `awaiting merge review` the ready PRs whose CI has passed with auto-merge off, and lists
-# them however briefly they've waited: the backstop of awaiting-review.yml, which does it as CI runs.
+# lists the ready PRs whose CI has passed with auto-merge off, however briefly they've waited. When
+# a part of it can't be read, the report still goes out and says so, and then the run fails (#3036).
 on:
   push:
     branches: [main]
@@ -138,53 +138,48 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      # Reads the open PRs; their labels, and the pinned issue, change through the issues API.
+      # Reads the open PRs. The pinned issue changes through the issues API.
       pull-requests: read
       actions: read
       issues: write
     steps:
-      # The PRs green with auto-merge off, labelled as awaiting-review.yml does as CI runs: this
-      # catches any it missed. It checks out `main` (the branch chosen, on "Run workflow"), never a
-      # pull request's code. If any of these steps fails (GitHub, the registry or a setup), the
-      # report still goes out, and says so.
+      # The PRs green with auto-merge off. It checks out `main` (the branch chosen, on "Run
+      # workflow"), never a pull request's code. If any of these steps fails (GitHub, the registry
+      # or a setup), the job fails, so that somebody sees it (#3036), but the report still goes out,
+      # and says so: the last two steps run whatever failed before them.
       - name: Check out main
-        continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Set up pnpm
-        continue-on-error: true
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Set up Node
-        continue-on-error: true
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
 
       - name: Install the tools' dependencies
-        continue-on-error: true
         run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
 
-      - name: Flag the green pull requests with auto-merge off
-        continue-on-error: true
+      - name: List the green pull requests with auto-merge off
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
-        run: node tools/src/awaiting-review.ts $DRY_RUN --section "$RUNNER_TEMP/awaiting-review.md"
+        run: node tools/src/awaiting-review.ts --section "$RUNNER_TEMP/awaiting-review.md"
 
       # The PRs the queue re-armed in the last 24 hours, and the hidden block that carries them to
       # the next hour's body, read from the issue's body as it is now (#2132).
       - name: List the pull requests the queue re-armed
-        continue-on-error: true
+        if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: node tools/src/merge-queue.ts --report-section "$RUNNER_TEMP/re-armed.md"
 
       - name: Write the report
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -195,6 +190,8 @@ jobs:
           set -euo pipefail
           TITLE="Stuck pull requests"
           now=$(date -u +%s)
+          # Whether GitHub couldn't be read for a pull request: the report goes out, then this fails.
+          gap=false
           # The latest pull-request CI run on commit `$1`, as "id state created", as the queue's job
           # reads it (ci-of.ts, #1878): created is when GitHub started the run, which is when the
           # commit was pushed ("-" with no run). awaiting-review.ts reads "CI passed" by the commit
@@ -275,10 +272,11 @@ jobs:
                  (.title | gsub("[|\t\\\\]"; " ") | gsub("@"; "@​"))]
               | @tsv')
           # Whether PR `$1` changes docs only, by ci.yml's rule: docs pages, but none a unit test
-          # reads (tools/src/lib/docs-only.ts; its test keeps the three in step).
+          # reads (tools/src/lib/docs-only.ts; its test keeps the three in step). 2 when GitHub
+          # can't be read.
           docs_only() {
             local files
-            files=$(gh api "repos/$GH_REPO/pulls/$1/files" --paginate --jq '.[].filename') || return 1
+            files=$(gh api "repos/$GH_REPO/pulls/$1/files" --paginate --jq '.[].filename') || return 2
             ! grep -Evq '^(docs|spec|research)/|\.md$' <<< "$files" && ! grep -Eq '^docs/components\.md$' <<< "$files"
           }
           # The code PR in flight, as the queue's job finds one: auto-merge on, up to date with main
@@ -289,16 +287,25 @@ jobs:
             [ -n "$number" ] && [ "$auto" = true ] || continue
             if ! found=$(ci_of "$head"); then
               echo "Couldn't read #$number's CI for the PR in flight." >&2
+              gap=true
               continue
             fi
             read -r _ state _ <<< "$found"
             [[ "$state" =~ ^(RUNNING|WAITING|HELD|NONE)$ ]] || continue
             if ! behind=$(gh api "repos/$GH_REPO/compare/main...$head" --jq .behind_by); then
               echo "Couldn't compare #$number with main for the PR in flight." >&2
+              gap=true
               continue
             fi
             [ "$behind" -eq 0 ] || continue
-            if docs_only "$number"; then continue; fi
+            docs=0
+            docs_only "$number" || docs=$?
+            if [ "$docs" -eq 0 ]; then continue; fi
+            # Taken for a code PR, the safe guess.
+            if [ "$docs" -eq 2 ]; then
+              echo "Couldn't read #$number's files for the PR in flight." >&2
+              gap=true
+            fi
             inflight="$number"
             break
           done <<< "$prs"
@@ -315,6 +322,7 @@ jobs:
               if [ -n "$row" ]; then rows+="$row"$'\n'; fi
             else
               rows+="| [#$number]($url) $title | ? | GitHub couldn't be read for it this hour | |"$'\n'
+              gap=true
             fi
           done <<< "$prs"
           {
@@ -365,7 +373,14 @@ jobs:
           } > report.md
           cat report.md >> "$GITHUB_STEP_SUMMARY"
           cat report.md
-          if [ "$DRY_RUN" = true ]; then exit 0; fi
+          finish() {
+            if [ "$gap" = true ]; then
+              echo "::error title=The hourly report has a gap::GitHub couldn't be read for a pull request. The report and this log name it."
+              exit 1
+            fi
+            exit 0
+          }
+          if [ "$DRY_RUN" = true ]; then finish; fi
           # Not by search, whose index can lag a new issue and make a second one.
           issue=$(gh issue list --state open --limit 200 --json number,title \
             --jq "map(select(.title == \"$TITLE\")) | first | .number // empty")
@@ -375,3 +390,4 @@ jobs:
             gh issue edit "$issue" --body-file report.md > /dev/null
             echo "Updated #$issue."
           fi
+          finish

@@ -16,6 +16,7 @@
     "test:compiled": "vitest run --config vitest.compiled.config.ts --maxWorkers=50%",
     "e2e": "node tools/src/heavy-run.ts e2e",
     "e2e:run": "turbo run build --filter=@webforge/desktop && pnpm --filter @webforge/e2e e2e",
+    "e2e:github": "node tools/src/e2e-github.ts",
     "e2e:packaged": "node tools/src/heavy-run.ts e2e:packaged",
     "e2e:packaged:run": "pnpm --filter @webforge/desktop package:e2e && pnpm --filter @webforge/e2e e2e:packaged",
     "e2e:perf": "node tools/src/heavy-run.ts e2e:perf",
