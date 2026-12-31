@@ -73,8 +73,10 @@ type Refused = { readonly message: string };
 
 /**
  * The failures after which Netlify may have made the site all the same (#3138): it didn't answer in
- * time, the line dropped, or its answer was an error of its own or couldn't be read. After any
- * other (a sign-in not taken, asked to wait, refused) it made none.
+ * time, the line dropped, or its answer was an error of its own or couldn't be read. `failed` is
+ * also what main calls a request Netlify certainly refused (a 400, 404 or 422): the person is then
+ * asked to look for a site that isn't there, which does no harm. After any other (a sign-in not
+ * taken, asked to wait) it made none.
  */
 const MAY_BE_MADE: readonly NetlifyFailure[] = ["timeout", "network", "failed"];
 
@@ -128,6 +130,8 @@ export type DestinationsControllerDeps = {
   readonly sessionId: () => string;
   /** Says what went wrong, in the window's toasts. */
   readonly notify: (message: string) => void;
+  /** Says it once the dialog has closed, with a way back to it: what to do is there. */
+  readonly notifyClosed: (message: string) => void;
   /** The site's destinations, each time they're read: as the dialog opens, and after a change. */
   readonly onListed: (destinations: readonly PublishDestination[]) => void;
   /** A destination was saved: Site Settings may take its web address. */
@@ -191,6 +195,8 @@ type MakingSite = {
   readonly signIn: string;
   /** Never rejects: a call that fails answers `failed`. */
   readonly created: Promise<Created>;
+  /** For each later save that waited for it: the failures that save told the person of, if any. */
+  readonly waiting: Promise<readonly Created[]>[];
 };
 
 /**
@@ -380,7 +386,8 @@ export function createDestinationsController(
 
   /**
    * Says why a site couldn't be made. One that may be there all the same is said though Publish has
-   * closed too, while `alive`: nothing else would tell the person to look before making another.
+   * closed too, while `alive`: nothing else would tell the person to look before making another. In
+   * a notice then, though its form still shows for a moment as the dialog fades.
    */
   const refuseSite = (set: FormSetter, alive: FormSetter, reason: NetlifyFailure) => {
     if (!MAY_BE_MADE.includes(reason)) {
@@ -390,13 +397,13 @@ export function createDestinationsController(
     const message = t(
       reason === "timeout" ? "publish.netlify.createTimedOut" : "publish.netlify.createUnsure",
     );
-    if (set.live() || isOpen) refuse(set, message);
-    else if (alive.live()) notify(message);
+    if (isOpen) refuse(set, message);
+    else if (alive.live()) deps.notifyClosed(message);
   };
 
   /**
-   * Makes a site named `asked` in `account` (`by`, as JSON), kept from then on. Never rejects: a
-   * call that fails is logged, and answers `failed`.
+   * Makes a site named `asked` in `account` (`by`, as JSON), kept from then on, `said` when a later
+   * save says why it failed. Never rejects: a call that fails is logged, and answers `failed`.
    */
   const make = async (account: NetlifyAccount, by: string, asked: string | undefined) => {
     const alive = setter();
@@ -417,13 +424,16 @@ export function createDestinationsController(
       }
       return created;
     };
-    const making = { asked, signIn: by, created: start() };
+    const making: MakingSite = { asked, signIn: by, created: start(), waiting: [] };
     makingSites.add(making);
-    try {
-      return await making.created;
-    } finally {
-      makingSites.delete(making);
-    }
+    const created = await making.created;
+    makingSites.delete(making);
+    // A save that waited may say so in its form, which shows: not said twice at once. It may also go
+    // on without a word, having found another site, so it's asked what it did.
+    const said =
+      created.status === "failed" &&
+      (await Promise.all(making.waiting)).some((told) => told.includes(created));
+    return { created, said };
   };
 
   /**
@@ -471,9 +481,9 @@ export function createDestinationsController(
     const by = JSON.stringify(account);
     const alive = setter();
     const makeOne = async () => {
-      const created = await make(account, by, asked);
+      const { created, said } = await make(account, by, asked);
       if (created.status === "failed") {
-        refuseSite(set, alive, created.reason);
+        if (!said) refuseSite(set, alive, created.reason);
         return undefined;
       }
       // Its form has gone: the site is kept for trying again, and nothing is saved for a form
@@ -484,47 +494,61 @@ export function createDestinationsController(
     // The usual: none made or being made, so nothing to wait for.
     if (making.length === 0 && !madeSites.some((each) => each.asked === asked)) return makeOne();
 
-    // Being made under this sign-in already, for a form since left: this save's too, or its failure.
-    const joined = await making.find((each) => each.signIn === by)?.created;
-    if (joined?.status === "failed") {
-      // This form left meanwhile too: the save that started it has said so.
-      if (set.live()) refuseSite(set, alive, joined.reason);
-      return undefined;
-    }
-    const known = await keptSite(set, asked, id, (each) => each.signIns.has(by));
-    if (known !== undefined) return known.site;
-
-    // One being made under another sign-in may be one this reaches. If it certainly wasn't made,
-    // that's its own form's to say: this save goes on without it.
-    const ended = await Promise.all(making.map((each) => each.created));
-    if (!set.live()) return undefined;
-    if (madeSites.some((each) => each.asked === asked)) {
-      const reached = await netlify.sites(account);
-      if (!set.live()) return undefined;
-      if (reached.status === "failed") {
-        // Making one without knowing could leave a second on the account.
-        refuse(set, netlifyFailureMessage(reached.reason));
+    // What this save tells the person of those it waits for, which their own saves then don't.
+    const told = Promise.withResolvers<readonly Created[]>();
+    for (const each of making) each.waiting.push(told.promise);
+    try {
+      // Being made under this sign-in already, for a form since left: this save's too, or its failure.
+      const joined = await making.find((each) => each.signIn === by)?.created;
+      if (joined?.status === "failed") {
+        // This form left meanwhile too: the save that started it has said so.
+        if (set.live()) {
+          told.resolve([joined]);
+          refuseSite(set, alive, joined.reason);
+        }
         return undefined;
       }
-      const listed = new Map(reached.sites.map((each) => [each.id, each]));
-      const found = await keptSite(set, asked, id, (each) => listed.has(each.site.id));
-      if (!set.live()) return undefined;
-      if (found !== undefined) {
-        // As Netlify has it now: its name or address may have changed since it was made. Known
-        // under this sign-in too, so trying again asks Netlify nothing.
-        const site = listed.get(found.site.id) ?? found.site;
-        const signIns = new Set([...found.signIns, by]);
-        madeSites = madeSites.map((each) => (each === found ? { asked, site, signIns } : each));
-        return site;
-      }
-    }
+      const known = await keptSite(set, asked, id, (each) => each.signIns.has(by));
+      if (known !== undefined) return known.site;
 
-    // Not found, but it may be there.
-    for (const each of ended) {
-      if (each.status === "failed" && MAY_BE_MADE.includes(each.reason)) {
-        refuseSite(set, alive, each.reason);
+      // One being made under another sign-in may be one this reaches. If it certainly wasn't made,
+      // that's its own form's to say: this save goes on without it.
+      const ended = await Promise.all(making.map((each) => each.created));
+      if (!set.live()) return undefined;
+      if (madeSites.some((each) => each.asked === asked)) {
+        const reached = await netlify.sites(account);
+        if (!set.live()) return undefined;
+        if (reached.status === "failed") {
+          // Making one without knowing could leave a second on the account.
+          refuse(set, netlifyFailureMessage(reached.reason));
+          return undefined;
+        }
+        const listed = new Map(reached.sites.map((each) => [each.id, each]));
+        const found = await keptSite(set, asked, id, (each) => listed.has(each.site.id));
+        if (!set.live()) return undefined;
+        if (found !== undefined) {
+          // As Netlify has it now: its name or address may have changed since it was made. Known
+          // under this sign-in too, so trying again asks Netlify nothing.
+          const site = listed.get(found.site.id) ?? found.site;
+          const signIns = new Set([...found.signIns, by]);
+          madeSites = madeSites.map((each) => (each === found ? { asked, site, signIns } : each));
+          return site;
+        }
+      }
+
+      // Not found, but it may be there.
+      const unsure = ended.filter(
+        (each) => each.status === "failed" && MAY_BE_MADE.includes(each.reason),
+      );
+      const [first] = unsure;
+      if (first?.status === "failed") {
+        told.resolve(unsure);
+        refuseSite(set, alive, first.reason);
         return undefined;
       }
+    } finally {
+      // However else it ended: nothing told.
+      told.resolve([]);
     }
     return makeOne();
   };

@@ -54,6 +54,12 @@ test("every round in ROUNDS has one spec file, and every round file runs its own
   }
   const slugs = new Set(ROUNDS.map((round) => round.slug));
   expect(slugs.size, "each round's slug is its own").toBe(ROUNDS.length);
+  // The one round Windows runs on a pull request (#3030, `FIT_ROUND` in tools/src/e2e-groups.ts) is
+  // the one with the keyboard's rules.
+  for (const rule of [7, 8] as const) {
+    const having = ROUNDS.filter((round) => round.rules.includes(rule)).map((round) => round.slug);
+    expect(having, `the rounds with rule ${rule}`).toEqual(["960-dark"]);
+  }
   expect(wrong).toEqual([]);
 });
 

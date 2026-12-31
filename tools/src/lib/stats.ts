@@ -1,4 +1,9 @@
-// Numbers summed up, for the scripts that report on CI: `ci-openings.ts` and `merge-stages.ts`.
+// Numbers and times summed up, for the scripts that report on CI: `ci-headroom.ts`,
+// `ci-openings.ts`, `e2e-durations.ts` and `merge-stages.ts`.
+
+/** The minutes from one of GitHub's times to another. */
+export const minutesBetween = (from: string, to: string): number =>
+  (Date.parse(to) - Date.parse(from)) / 60_000;
 
 /**
  * A set of numbers summed up: how many, their median, their 75th and 90th percentiles and the

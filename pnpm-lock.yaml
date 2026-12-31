@@ -233,7 +233,7 @@ overrides:
   js-beautify>glob: 15.0.14
   editorconfig>minimatch: 11.0.25
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
-  ws@>=8.0.0 <8.23.2: ^8.23.2
+  ws@>=8.0.0 <8.23.4: ^8.23.4
   js-yaml@>=4.0.0 <4.3.3: ^4.3.3
   tar@>=7.5.22 <8.0.0: 7.5.21
   semver@<5.7.3: ^5.7.3
@@ -1439,6 +1439,9 @@ importers:
       '@webforge/templates':
         specifier: workspace:*
         version: link:../packages/templates
+      '@webforge/test-run':
+        specifier: workspace:*
+        version: link:../packages/test-run
       '@webforge/themes':
         specifier: workspace:*
         version: link:../packages/themes
