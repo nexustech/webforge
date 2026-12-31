@@ -113,6 +113,14 @@ const isHidden = (element: Element) =>
   element.attributes.hidden !== undefined ||
   element.attributes["aria-hidden"] === "true";
 
+/**
+ * Whether `element` stands on its own: by its name, or a `<span>` drawn as a block, as the name and
+ * the line under it are in a testimonial's or a Quote's caption (#1533).
+ */
+const isBlock = ({ name, attributes }: Element) =>
+  BLOCKS.has(name) ||
+  (name === "span" && attributes.class?.split(/\s+/).includes("block") === true);
+
 /** `nodes` as Markdown blocks: runs of text and inline elements become paragraphs. */
 function blocksOf(nodes: readonly Node[], options: MarkdownOptions): string[] {
   const blocks: string[] = [];
@@ -123,7 +131,7 @@ function blocksOf(nodes: readonly Node[], options: MarkdownOptions): string[] {
     run = "";
   };
   for (const node of nodes) {
-    if (typeof node === "string" || !BLOCKS.has(node.name)) {
+    if (typeof node === "string" || !isBlock(node)) {
       run += inline(node, options);
       continue;
     }
@@ -272,7 +280,7 @@ function inline(node: Node, options: MarkdownOptions): string {
   if (typeof node === "string") return escapeMarkdown(node.replace(/\s+/g, " "));
   if (isHidden(node)) return "";
   // A block inside an inline element (a card that's one link) is kept apart by spaces.
-  if (BLOCKS.has(node.name)) return ` ${inlineOf(node.children, options)} `;
+  if (isBlock(node)) return ` ${inlineOf(node.children, options)} `;
   const text = () => inlineOf(node.children, options);
   switch (node.name) {
     case "br":

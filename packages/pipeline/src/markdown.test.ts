@@ -56,6 +56,16 @@ describe("htmlToMarkdown (F-EX-5)", () => {
     ).toBe("Mon–Fri\n7–3\n\n> Best bread\n>\n> – Sam\n\n```\na  b\n```\n\n---\n\n``x`y``\n");
   });
 
+  it("keeps who said a quote apart from where it's from (#1533)", () => {
+    expect(
+      markdown(
+        '<figure><blockquote><p>Best bread.</p></blockquote><figcaption><span class="block font-semibold">Sam</span><span class="block text-sm">The Leeds Post</span></figcaption></figure>',
+      ),
+    ).toBe("> Best bread.\n\nSam\n\nThe Leeds Post\n");
+    // A span drawn in its line stays in it.
+    expect(markdown('<p>Best <span class="inline-block">bread</span></p>')).toBe("Best bread\n");
+  });
+
   it("escapes what Markdown would read as formatting, and decodes entities", () => {
     expect(markdown("<p>2 * 3 &amp; [a_b]</p>")).toBe("2 \\* 3 & \\[a\\_b\\]\n");
   });
