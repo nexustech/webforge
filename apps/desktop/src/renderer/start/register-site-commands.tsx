@@ -201,6 +201,12 @@ export function registerSiteCommands({
       { choosing: true, saidByForm: true, notice: "siteCreated" },
     );
     if (outcome.status === "opened") return;
+    if (outcome.status === "saved") {
+      // The site it asked for is there, with a notice of where: made again, there would be two.
+      void shown.brief?.answer("declined");
+      if (open.getState() === asked) show(null);
+      return;
+    }
     const refused = outcome.status === "failed" ? { message: outcome.message } : undefined;
     if (open.getState() === asked) {
       open.setState({ ...shown, refused }, true);

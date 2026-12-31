@@ -6,6 +6,7 @@ import { Worker } from "node:worker_threads";
 import { changedDocuments } from "@webforge/model";
 import { pngHeader, testSite } from "@webforge/model/testing";
 import { ProjectStore, writeSiteZip } from "@webforge/storage";
+import { isHeld } from "@webforge/storage/testing";
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto, TYPESCRIPT_HOOK } from "@webforge/test-utils";
 import { scaledTestTimeout, shortLimit, tempDirFactory } from "@webforge/test-utils/vitest";
@@ -449,11 +450,14 @@ describe("the storage writer thread (R13b)", () => {
   // waits on a promise, so its timers keep running. A stall held on main shows as one gap of the
   // whole stall, so any shorter gap passes: a Windows runner's pauses of whole seconds don't fail
   // it (ADR 0014).
-  const stalledThread = (step: string) => () =>
-    startThread(new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url), {
-      step,
-      ms: STALL_MS,
-    });
+  const stalledThread =
+    (step: string, held = new SharedArrayBuffer(4)) =>
+    () =>
+      startThread(new URL("../worker/stalled-storage-writer.test-helper.ts", import.meta.url), {
+        step,
+        ms: STALL_MS,
+        held,
+      });
 
   /**
    * Runs `work`, which waits out a thread's stall, and checks this thread stayed free all through
@@ -582,11 +586,19 @@ describe("the storage writer thread (R13b)", () => {
       const id = siteFileWithVersion(open, bakery);
       const session = sessionForTest();
       await session.open(open);
-      const readers = createSiteReaders(() => createStorageWriter(stalledThread("read-version")));
+      const held = new SharedArrayBuffer(4);
+      const readers = createSiteReaders(() =>
+        createStorageWriter(stalledThread("read-version", held)),
+      );
       const opening = session.forSession(session.current()?.sessionId ?? "");
       const reading = readers.withReader((reader) => opening.readVersionToOpen(id, reader));
-      // Well inside the read's hold.
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await expect
+        .poll(() => Atomics.load(new Int32Array(held), 0), {
+          message: "the thread holds the site's file, locked for reading",
+          timeout: scaledTestTimeout(30_000),
+        })
+        .toBe(1);
+      expect(isHeld(open)).toBe(true);
 
       const typed = structuredClone(bakery);
       typed.settings.general.name = "Typed as it was read";

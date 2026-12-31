@@ -453,6 +453,20 @@ describe("a form that makes a site (#3162)", () => {
     expect(createButton().getAttribute("aria-disabled")).not.toBe("true");
   });
 
+  it("closes the form, and says where the site is, when the person kept working on the open one (#2751)", async () => {
+    const said = vi.spyOn(toast, "success").mockReturnValue("");
+    onTestFinished(() => said.mockRestore());
+    const { answer } = await pressCreate(COMMAND_IDS.newSite);
+
+    await answer({ status: "canceled", made: { fileName: "Bakery.wforge", folder: "Documents" } });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(said).toHaveBeenCalledWith(
+      "Your new site is saved as “Bakery.wforge” in Documents.",
+      expect.anything(),
+    );
+  });
+
   it("says a late failure in a notice when an error closed the form meanwhile", async () => {
     const { answer, windowDialogs, settle } = await pressCreate(COMMAND_IDS.newSite);
     act(() =>

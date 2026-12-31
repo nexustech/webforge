@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import {
@@ -68,6 +68,11 @@ function heldThread(hold: string, writer = inlineStorageWriter()) {
   }) as StorageWriter["ask"]);
   return { thread: { ask, stop } as Pick<StorageWriter, "ask" | "stop">, stop, ask, reached };
 }
+
+/** Lets everything already settled run on, a few times over: no time to wait for, only turns. */
+const turns = async () => {
+  for (let turn = 0; turn < 10; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+};
 
 /** Reads version `id` of the site at `path`, with the gate free. */
 const versionOf = (reader: SiteReader, path: string, id: string) =>
@@ -224,7 +229,8 @@ describe("createSiteReaders (#2751)", () => {
       saved = true;
       return result;
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // Behind the read, however often it's looked for: `reached` says the read has the gate.
+    await turns();
     expect(saved).toBe(false);
 
     readers.stopReadingVersions();
@@ -243,11 +249,16 @@ describe("createSiteReaders (#2751)", () => {
     const ended = new Promise<void>((resolve) => {
       end = resolve;
     });
+    let asked: () => void = () => undefined;
+    const stopAsked = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
     const readers = createSiteReaders(() => ({
       ask: thread.ask,
       // Its answers stop at once; the thread itself ends a moment later, its file still open.
       stop: async () => {
         await thread.stop();
+        asked();
         await ended;
       },
     }));
@@ -262,7 +273,9 @@ describe("createSiteReaders (#2751)", () => {
     await reached;
 
     readers.stopReadingVersions();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The read has had its answer, so only the thread's end still holds the gate.
+    await stopAsked;
+    await turns();
     expect(released).toBe(false);
 
     end();
@@ -311,6 +324,40 @@ describe("createSiteReaders (#2751)", () => {
     await failed;
     expect(readdirSync(dir)).toEqual(["new.wforge"]);
     expect(readFileSync(made, "utf8")).toBe("the site it would replace");
+  });
+
+  it("removes what a thread that ended part-way through a build left (#2751)", async () => {
+    const zip = await zipAt(join(tempDir(), "site.zip"), "Bakery");
+    const writer = inlineStorageWriter();
+    const left = join(dir, ".new.wforge.0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d.tmp");
+    let running = true;
+    const readers = createSiteReaders(() => ({
+      ask: (async (type, request) => {
+        if (type !== "build-read-site") return writer.ask(type, request);
+        // Out of memory, say: main hears `failed`, and nothing in the thread cleans up.
+        writeFileSync(left, "half made");
+        return { status: "failed" };
+      }) as StorageWriter["ask"],
+      stop: async () => {
+        // Not before the thread has gone: Windows won't delete a file it still has open.
+        expect(existsSync(left)).toBe(true);
+        running = false;
+      },
+    }));
+
+    await expect(
+      readers.withReader(async (reader) => {
+        const read = await reader.readZip(zip);
+        if (read.status !== "read") throw new Error(read.status);
+        try {
+          await read.build(join(dir, "new.wforge"), "Bakery");
+        } finally {
+          // Gone by the time the person hears that it failed.
+          expect(running).toBe(false);
+          expect(readdirSync(dir)).toEqual([]);
+        }
+      }),
+    ).rejects.toThrow("couldn't be built");
   });
 
   it("waits for a thread stuck on the disk only so long, as Webforge quits", async () => {

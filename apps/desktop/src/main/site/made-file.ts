@@ -1,6 +1,7 @@
 import { rmSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { errnoOf } from "@webforge/errors";
+import type { MadeFile } from "../../shared/ipc/project.js";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
 import { logFailure } from "../log.js";
 
@@ -13,6 +14,12 @@ function fileAt(path: string): string | "none" | "unknown" {
     return errnoOf(error) === "ENOENT" ? "none" : "unknown";
   }
 }
+
+/** What the window is told of the new site saved at `path`: never its whole path. */
+export const madeFile = (path: string): MadeFile => ({
+  fileName: basename(path),
+  folder: basename(dirname(path)),
+});
 
 /** What there is to say of a new site that couldn't be made, or was and wouldn't open. */
 type NotMade = Extract<ProjectResult, { status: "failed" }>;
@@ -43,7 +50,7 @@ export function beforeMaking(path: string): () => NotMade {
     return {
       status: "failed",
       reason: "not-made",
-      made: { fileName: basename(path), folder: basename(dirname(path)) },
+      made: madeFile(path),
     };
   };
 }

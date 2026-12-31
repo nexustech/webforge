@@ -3,6 +3,7 @@ import { toast } from "@webforge/editor-ui";
 import { StoryToaster } from "@webforge/editor-ui/stories";
 import { plural, t } from "@webforge/i18n";
 import { useEffect } from "react";
+import { showSavedNotOpened } from "./open-site.js";
 import { type StartupNotice, showCrashNotice, showStartupNotice } from "./startup-notices.js";
 
 // The notices that end four tasks by saying they worked and what to do next (#1740): a new site
@@ -13,7 +14,7 @@ import { type StartupNotice, showCrashNotice, showStartupNotice } from "./startu
 const SITE = { name: "Rosa's Bakery", fileName: "Rosa's Bakery.wforge", folder: "Documents" };
 
 /** Which notice the story shows. */
-type Shown = StartupNotice | "versionSaved" | "postsImported" | "crashed";
+type Shown = StartupNotice | "savedNotOpened" | "versionSaved" | "postsImported" | "crashed";
 
 /** Shows `shown`'s notice as the window does. */
 function Notice({ shown }: { readonly shown: Shown }) {
@@ -23,6 +24,8 @@ function Notice({ shown }: { readonly shown: Shown }) {
         description: t("versionHistory.savedNext"),
         action: { label: t("versionHistory.savedOpen"), onClick: () => undefined },
       });
+    } else if (shown === "savedNotOpened") {
+      showSavedNotOpened(SITE);
     } else if (shown === "crashed") {
       showCrashNotice({
         openCrashReports: async () => true,
@@ -62,6 +65,9 @@ export const SiteCreated: Story = {};
 
 /** A site opened from a ZIP: a site file of its own, apart from the ZIP. */
 export const SiteOpenedFromZip: Story = { args: { shown: "siteOpenedFromZip" } };
+
+/** A new site saved but not opened, as the person kept working on the open one (#2751). */
+export const SavedNotOpened: Story = { args: { shown: "savedNotOpened" } };
 
 /** A version saved: where to find it, with a button there. */
 export const VersionSaved: Story = { args: { shown: "versionSaved" } };

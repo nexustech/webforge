@@ -158,13 +158,34 @@ export class ProjectStore {
    * file from a newer Webforge opens read-only, with `info.newerFormat` set, instead of failing.
    */
   static open(path: string, options: OpenProjectOptions = {}): ProjectStore {
+    return ProjectStore.#open(path, options, { quickCheck: true });
+  }
+
+  /**
+   * Opens a project read-only, as {@link open} does, but without SQLite's quick check, which reads
+   * the whole file in one statement: seconds, for a large site on a slow disk. All that time it
+   * holds the file against a save, and a thread told to stop can't until it ends (#2751). Every
+   * other check is made.
+   *
+   * Only for a job that reads, in a thread, the file the app has open and so has checked already:
+   * `open-without-quick-check.test.ts` names each one.
+   */
+  static openWithoutQuickCheck(path: string): ProjectStore {
+    return ProjectStore.#open(path, { readOnly: true }, { quickCheck: false });
+  }
+
+  static #open(
+    path: string,
+    options: OpenProjectOptions,
+    checks: Parameters<typeof validateProject>[1],
+  ): ProjectStore {
     if (!existsSync(path)) {
       throw new ProjectFileError("not-found", "The project file does not exist");
     }
     const readOnly = options.readOnly === true;
     const db = connect(path, { readOnly });
     try {
-      const validated = validateProject(db);
+      const validated = validateProject(db, checks);
       if (validated.newerFormat && !readOnly) {
         db.close();
         return ProjectStore.open(path, { readOnly: true });

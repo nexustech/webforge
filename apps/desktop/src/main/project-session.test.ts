@@ -355,7 +355,10 @@ describe("ProjectSession", () => {
 
     expect(
       await session.create(made, newSiteOf("New", site, { beforeOpen: async () => "stay" })),
-    ).toEqual({ status: "canceled" });
+    ).toEqual({
+      status: "canceled",
+      made: { fileName: "new.wforge", folder: basename(dir) },
+    });
 
     expect(session.current()?.fileName).toBe("open.wforge");
     expect(temporary()).toEqual([]);

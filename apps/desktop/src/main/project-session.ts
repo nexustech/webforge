@@ -42,7 +42,7 @@ import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
 import { type SessionStoreOptions, type SessionStores, sessionStores } from "./session-stores.js";
-import { beforeMaking } from "./site/made-file.js";
+import { beforeMaking, madeFile } from "./site/made-file.js";
 import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
 import { samePath, withProjectExtension } from "./site/site-paths.js";
@@ -295,7 +295,7 @@ export class ProjectSession {
    *
    * The open site goes on being edited while the file is built, so what was typed meanwhile is saved
    * before the new site takes its place (`beforeOpen`): `canceled` when it can't be and the person
-   * kept working. Not when the new site replaces the open one's own file: that site has gone.
+   * kept working, naming the new site's file, which stays. Not when the new site replaces the open one's own file: that site has gone.
    */
   async create(path: string, newSite?: NewSiteToMake): Promise<ProjectResult> {
     const target = withProjectExtension(path);
@@ -320,7 +320,8 @@ export class ProjectSession {
       });
       if (answer === "stay") {
         made.store.close();
-        return { status: "canceled" };
+        // Its file stays, whole, and may have replaced one as agreed: the person is told where.
+        return { status: "canceled", made: madeFile(target) };
       }
     }
     const result = await timeStepLater("open the session", () =>

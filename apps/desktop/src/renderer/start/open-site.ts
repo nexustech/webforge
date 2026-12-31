@@ -1,6 +1,8 @@
+import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { useSyncExternalStore } from "react";
+import type { MadeFile } from "../../shared/ipc/project.js";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
 import { openFailureMessage } from "../../shared/open-failure.js";
 import { reportFailure } from "../log.js";
@@ -116,10 +118,11 @@ export function endSiteOpening(): void {
 
 /**
  * What came of an open (#3162): `busy`, another was already going, and it goes on; `failed`, with
- * the message to show.
+ * the message to show; `saved`, the new site was made, and the person kept working on the open one
+ * (#2751), which a notice has said.
  */
 export type OpenOutcome =
-  | { readonly status: "opened" | "canceled" | "busy" }
+  | { readonly status: "opened" | "canceled" | "saved" | "busy" }
   | { readonly status: "failed"; readonly message: string };
 
 /**
@@ -174,9 +177,20 @@ export async function openSiteWith(
     return { status: "opened" };
   }
   end();
-  return result.status === "failed"
-    ? { status: "failed", message: openFailureMessage(result) }
-    : { status: "canceled" };
+  if (result.status === "failed") return { status: "failed", message: openFailureMessage(result) };
+  if (result.made === undefined) return { status: "canceled" };
+  showSavedNotOpened(result.made);
+  return { status: "saved" };
+}
+
+/** Says where a new site was saved that isn't open, as the person kept working on another (#2751). */
+export function showSavedNotOpened({ fileName: file, folder }: MadeFile): void {
+  toast.success(
+    folder === ""
+      ? t("site.notice.savedNotOpened.titleNoFolder", { file })
+      : t("site.notice.savedNotOpened.title", { file, folder }),
+    { description: t("site.notice.savedNotOpened.description") },
+  );
 }
 
 /** Ends an open that didn't open a site, keeping where the focus was to give it back. */

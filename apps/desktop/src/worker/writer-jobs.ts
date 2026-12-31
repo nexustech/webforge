@@ -303,8 +303,9 @@ export function createWriterJobs(
     readVersion(id: number, sitePath: string, version: string): WriterOutcomeOf<"read-version"> {
       let store: ProjectStore | undefined;
       try {
-        // Checked whole, as every opening is, though main has it open: it's read as the disk has it.
-        store = ProjectStore.open(sitePath, { readOnly: true });
+        // Its content checked, as every opening's is, but not the whole file again, which main did as
+        // it opened the site: that's one long statement, and stopping the thread waits for it.
+        store = ProjectStore.openWithoutQuickCheck(sitePath);
         const found = readVersionSite(store, version);
         if (found.status === "not-found") return { status: "not-found" };
         if (found.status === "unreadable") {

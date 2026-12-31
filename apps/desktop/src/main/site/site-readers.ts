@@ -12,7 +12,8 @@ import { siteBuilt } from "./site-built.js";
 // was read stays in the thread; it goes with it.
 
 /**
- * How long an opening waits for its thread to end: one stuck on the disk ends when that does. Less
+ * How long an opening waits for its thread to end: one stuck on the disk ends when that does. A
+ * version's opening then lets saves go on, since the close gives the last one 5 s in all. Less
  * than quitting gives a feature to close (2 s, `app-lifecycle.ts`), so `closing` can still remove
  * what the thread left.
  */
@@ -50,7 +51,11 @@ export type SiteReader = {
   /**
    * Reads version `id` of the open site. `holding` runs the read with the site's path, holding the
    * store gate alone: the thread locks the file for reading, and a save that met the lock would
-   * hold main's thread. The read ends only once the thread has let the file go, stopped or not.
+   * hold main's thread. A read that's stopped ends once the thread has let the file go, or after
+   * {@link STOP_WAIT_MS}: a thread can't be stopped inside one statement of SQLite's, so one that
+   * the disk holds longer still has the file then, and the save that comes next waits for it on
+   * main, up to SQLite's own limit. The thread's statements are short for that reason: it leaves
+   * out the check of the whole file.
    */
   readVersion(
     id: string,
@@ -83,6 +88,16 @@ function versionRead(
     case "failed":
       log.error("Webforge could not read a version of a site", { code: read.code });
       return { status: "failed", reason: read.status === "unreadable" ? "corrupt" : "unknown" };
+  }
+}
+
+/** Removes what a build of the site at `path` left unfinished, its thread ended. Never throws. */
+function removeUnfinishedOf(path: string): void {
+  try {
+    removeUnfinished(path);
+  } catch (error) {
+    // The next site made there removes it.
+    logFailure("Webforge could not remove a new site it stopped making", error);
   }
 }
 
@@ -120,14 +135,23 @@ export function createSiteReaders(
         // Asked, a stopped thread would start again, with nothing read.
         if (opening.stopped !== undefined) throw new Error("The site's reading was stopped");
         opening.building = path;
+        let failed = false;
         try {
           siteBuilt(
             await thread.ask("build-read-site", { read: token, sitePath: path, name }),
             "The new site couldn't be built from what was read",
           );
+        } catch (error) {
+          failed = true;
+          throw error;
         } finally {
           // What was read, up to 2 GiB, goes now, not once the person has answered a question.
-          void stop(opening);
+          const stopped = stop(opening);
+          if (failed) {
+            // A build that fails deletes its own file; a thread that ended part-way couldn't.
+            await stopped;
+            removeUnfinishedOf(path);
+          }
         }
       };
     return {
@@ -198,13 +222,7 @@ export function createSiteReaders(
         [...openings].map(async (opening) => {
           const { building } = opening;
           await stop(opening);
-          if (building === undefined) return;
-          try {
-            removeUnfinished(building);
-          } catch (error) {
-            // The next site made there removes it.
-            logFailure("Webforge could not remove a new site it stopped making", error);
-          }
+          if (building !== undefined) removeUnfinishedOf(building);
         }),
       );
     },
