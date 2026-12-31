@@ -262,7 +262,7 @@ export function checkHelp(
  * Whether the pages' index under `root` is what `pnpm help-index` would write now (#3004), as a
  * line if not. Only for pages `checkHelp` found nothing wrong with: no index is made of others.
  */
-export function checkHelpIndex(root: string): readonly string[] {
+function checkHelpIndex(root: string): readonly string[] {
   const path = join(root, HELP_INDEX_PATHS.index);
   const written: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
   return isDeepStrictEqual(written, helpIndexIn(root))
