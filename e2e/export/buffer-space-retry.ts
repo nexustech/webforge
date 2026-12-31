@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { workflowCommand } from "../workflow-commands.js";
+import { workflowCommand } from "@webforge/test-run/workflow-commands";
 
 // The one failure an exported-site test is run again for (#1892; product owner, 6 Dec 2026): a
 // request to the site's own server on this computer refused with net::ERR_NO_BUFFER_SPACE, which

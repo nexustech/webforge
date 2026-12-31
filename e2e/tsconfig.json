@@ -24,7 +24,6 @@
     "stall-watch.reporter.ts",
     "test-name.ts",
     "windows-shell.ts",
-    "workflow-commands.ts",
     "playwright.config.ts",
     "playwright.packaged.config.ts",
     "playwright.perf.config.ts",

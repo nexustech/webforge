@@ -309,6 +309,8 @@ export default {
           "^packages/test-run/src/limits\\.ts$",
           // Declared subpath export: the line for a long test, which reporters and a script share (#3084).
           "^packages/test-run/src/long-test\\.ts$",
+          // Declared subpath export: a note on a GitHub run's page, which tests and a script print (#3037).
+          "^packages/test-run/src/workflow-commands\\.ts$",
           // Declared subpath export: @webforge/test-utils/electron (Electron's binary unpacked
           // once by a Vitest global setup, without loading Vitest's own helpers, #2390).
           "^packages/test-utils/src/electron\\.ts$",
@@ -508,14 +510,15 @@ export default {
         "@webforge/test-run (#2467) holds what a Vitest run provides its tests: tests, the " +
         "packages' Vitest files and test-utils, which re-exports it, may take it, and nothing " +
         "the app ships. Playwright's tests take its limits (#3099), which load no Vitest, and the " +
-        "report on CI's jobs reads the line its reporters write for a long test (#3084).",
+        "report on CI's jobs reads the line its reporters write for a long test (#3084). The script " +
+        "that runs the chosen E2E files prints its notes as those tests do (#3037).",
       from: {
         pathNot: [
           "\\.test\\.tsx?$",
           "^packages/test-run/",
           "^packages/test-utils/",
           "^e2e/",
-          "^tools/(dist/types/)?src/ci-headroom\\.(d\\.)?ts$",
+          "^tools/(dist/types/)?src/(ci-headroom|e2e-chosen)\\.(d\\.)?ts$",
           "^(apps|packages)/[^/]+/vitest\\.[a-z-]+\\.ts$",
         ],
       },

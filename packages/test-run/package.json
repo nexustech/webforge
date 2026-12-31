@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./limits": "./src/limits.ts",
-    "./long-test": "./src/long-test.ts"
+    "./long-test": "./src/long-test.ts",
+    "./workflow-commands": "./src/workflow-commands.ts"
   },
   "dependencies": {
     "vitest": "catalog:"
