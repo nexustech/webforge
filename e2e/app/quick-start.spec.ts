@@ -2,15 +2,15 @@ import { join } from "node:path";
 import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { listenOnUsablePort } from "@webforge/publish/ports";
-import { startModelServer } from "@webforge/test-utils/model-server";
+import { type ModelServerOptions, startModelServer } from "@webforge/test-utils/model-server";
 import { brandedTheme, brandFromImage, themePreset } from "@webforge/themes";
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { editor, sideTab } from "./editor.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { turnOnAssistant } from "./model-server.js";
-import { closeSite, type RendererWindow, stubFileDialogs } from "./sites.js";
+import { draftedTexts, turnOnAssistant } from "./model-server.js";
+import { closeSite, type RendererWindow, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // The quick start (QS-1…QS-4, 3.11b): from the start screen's Start a site, through its four steps,
@@ -369,3 +369,85 @@ test("makes the site in the language chosen: the assistant is asked for French w
     await server.close();
   }
 });
+
+/** The words the stand-in gives text `nth` of `part`, found in the saved site by {@link WRITTEN}. */
+const wordsOf = (part: number, nth: number) => `Part ${part}, text ${nth}.`;
+const WRITTEN = /Part \d+, text \d+\./g;
+
+for (const { ends, failing, step } of [
+  { ends: "all of them", failing: undefined, step: "Wrote the home and About pages' words" },
+  {
+    ends: "those before a last part that fails",
+    failing: 4,
+    step: "Wrote some of the home and About pages' words",
+  },
+]) {
+  test(`writes a one-page site's words in parts, and uses ${ends}, as one step (#3155)`, async ({
+    app,
+    page,
+    folder,
+  }) => {
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+      timeout: APP_START_TIMEOUT_MS,
+    });
+    await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
+    // How many texts each part was asked for, in turn.
+    const asked: number[] = [];
+    // The café's words on one page take four parts.
+    const answers: ModelServerOptions["answers"] = [1, 2, 3, 4].map((part) => (body: unknown) => {
+      const answer = draftedTexts(body, (nth) => wordsOf(part, nth));
+      asked.push(answer.text?.match(WRITTEN)?.length ?? 0);
+      return part === failing ? { text: "not a list" } : answer;
+    });
+    const server = await startModelServer({ listen: listenOnUsablePort, answers });
+    try {
+      await turnOnAssistant(page, server);
+      await page.getByRole("button", { name: /^Start a Site…/ }).click();
+      const quickStart = page.getByRole("dialog", { name: "Start a site" });
+      await quickStart.getByRole("radio", { name: "Food and drink" }).click();
+      await quickStart
+        .getByRole("textbox", { name: "Tell us about your business" })
+        .fill("A family bakery in Leeds.");
+      await quickStart.getByRole("button", { name: "Next" }).click();
+      await quickStart.getByRole("button", { name: "Next" }).click();
+      await quickStart.getByText("One page", { exact: true }).click();
+      await quickStart.getByRole("button", { name: "Create site" }).click();
+
+      const draft = page.getByRole("dialog", { name: "Words for Your Pages" });
+      const use = draft.getByRole("button", { name: "Use These" });
+      await expect(use).toBeVisible({ timeout: OPEN_WAIT });
+      expect(asked).toHaveLength(4);
+      const left = draft.getByRole("region", { name: "Still the template's words" });
+      await expect(left).toHaveCount(failing === undefined ? 0 : 1);
+      const written = asked.flatMap((count, at) =>
+        at + 1 === failing
+          ? []
+          : Array.from({ length: count }, (_, nth) => wordsOf(at + 1, nth + 1)),
+      );
+      if (failing !== undefined)
+        await expect(left.getByRole("listitem")).toHaveCount(asked[3] ?? 0);
+
+      // The last part was told of every text before it, and the first of none.
+      const messages = server.requests.map(({ body }) => JSON.stringify(body));
+      expect(messages[0]).not.toContain("alreadyWritten");
+      expect(messages[3]?.match(WRITTEN)).toEqual(
+        written.filter((words) => !words.startsWith("Part 4")),
+      );
+
+      await use.click();
+      await expect(draft).toHaveCount(0);
+      await expect
+        .poll(async () =>
+          JSON.stringify(await readSite(page))
+            .match(WRITTEN)
+            ?.toSorted(),
+        )
+        .toEqual(written.toSorted());
+      await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
+      await expect(editor(page).undoSteps).toHaveCount(1);
+      await expect(editor(page).undoSteps).toContainText(step);
+    } finally {
+      await server.close();
+    }
+  });
+}

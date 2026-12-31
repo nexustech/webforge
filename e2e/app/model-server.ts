@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
-import { type ModelServer, STAND_IN_MODEL } from "@webforge/test-utils/model-server";
+import {
+  type ModelAnswer,
+  type ModelServer,
+  STAND_IN_MODEL,
+} from "@webforge/test-utils/model-server";
 
 // Has the app's assistant ask the stand-in model of @webforge/test-utils/model-server (#2657), for
 // it to be turned on with no key and nothing sent off the computer.
@@ -30,6 +34,15 @@ export async function askModelServer(
         .then(() => undefined),
     [baseUrl, STAND_IN_MODEL] as const,
   );
+}
+
+/**
+ * The model's answer to Words for Your Pages: as many texts as `body` asks for, as main takes no
+ * other number, each the words `wordsFor` gives for its place among them, from 1.
+ */
+export function draftedTexts(body: unknown, wordsFor: (nth: number) => string): ModelAnswer {
+  const wanted = Number(/array of (\d+) items/.exec(JSON.stringify(body))?.[1]);
+  return { text: JSON.stringify(Array.from({ length: wanted }, (_, at) => wordsFor(at + 1))) };
 }
 
 /** Turns the assistant on, asking `server`, as the person's *Turn On* does once they've agreed. */

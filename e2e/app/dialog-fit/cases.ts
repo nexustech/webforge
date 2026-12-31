@@ -32,7 +32,7 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
-import { askModelServer, assistantAsNew, turnOnAssistant } from "../model-server.js";
+import { askModelServer, assistantAsNew, draftedTexts, turnOnAssistant } from "../model-server.js";
 import { ownComponent, storedOwn } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
@@ -484,13 +484,15 @@ function assistantTurnedOn(): FitCase {
 const triedAgain = (
   assistant: ReturnType<typeof standInAssistant>,
   writing: ReturnType<typeof heldAnswer>,
+  /** The messages the stand-in has had by then. */
+  asked = 2,
 ): readonly Change[] => [
   {
     name: "another being written",
     run: async (target) => {
       await target.getByRole("button", { name: "Try Again" }).click();
       await expect(target.getByText(/^Writing/)).toBeVisible();
-      await expect.poll(assistant.asked, "messages the stand-in had").toBe(2);
+      await expect.poll(assistant.asked, "messages the stand-in had").toBe(asked);
     },
   },
   {
@@ -569,17 +571,20 @@ const NEW_SITE_MS = timeForRun(30_000);
 
 /**
  * Words for Your Pages (5.20, #2845), which opens over a site made from _Start a Site_ with the
- * business described: every text the model was asked for, a line or two each.
+ * business described: every text the model was asked for, a line or two each. A café's are asked
+ * for in two parts (#3155), so it's also shown part-way: the second being written, then failed,
+ * with the texts it leaves, then written after all.
  */
 function wordsForYourPages(): FitCase {
-  /** As many texts as main asked for: it takes no other number. */
-  const drafts = (body: unknown): ModelAnswer => {
-    const wanted = Number(/array of (\d+) items/.exec(JSON.stringify(body))?.[1]);
-    const texts = Array.from({ length: wanted }, (_, nth) => `Words ${nth + 1}, for a bakery.`);
-    return { text: JSON.stringify(texts) };
-  };
+  const drafts = (body: unknown) => draftedTexts(body, (nth) => `Words ${nth}, for a bakery.`);
   const failure = heldAnswer({ text: "not a list" });
-  const assistant = standInAssistant([drafts, failure.answer]);
+  const laterFailure = heldAnswer({ text: "not a list" });
+  const assistant = standInAssistant([
+    ...[drafts, drafts],
+    failure.answer,
+    ...[drafts, laterFailure.answer],
+    drafts,
+  ]);
   return {
     name: "Words for Your Pages",
     kind: "dialog",
@@ -592,6 +597,7 @@ function wordsForYourPages(): FitCase {
       await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
       await chooseFromMenu(app, page, "File", "Start a Site…");
       const start = await shown(page.getByRole("dialog", { name: "Start a site" }));
+      await start.getByRole("radio", { name: "Food and drink" }).click();
       await start.getByRole("textbox", { name: "Business or site name" }).fill("Rosa's");
       await start
         .getByRole("textbox", { name: "Tell us about your business" })
@@ -602,12 +608,40 @@ function wordsForYourPages(): FitCase {
       await start.getByRole("button", { name: "Create site" }).click();
       const dialog = page.getByRole("dialog", { name: "Words for Your Pages" });
       await expect(dialog).toBeVisible({ timeout: NEW_SITE_MS });
-      await expect(dialog.getByText("Words 1, for a bakery.")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "Use These" })).toBeVisible();
+      expect(assistant.asked(), "messages for the two parts").toBe(2);
       return shown(dialog);
     },
-    changes: triedAgain(assistant, failure),
+    changes: [
+      ...triedAgain(assistant, failure, 3),
+      {
+        name: "a later part being written",
+        run: async (target) => {
+          await target.getByRole("button", { name: "Try Again" }).click();
+          await expect(target.getByText(/^Writing part 2 of 2/)).toBeVisible();
+          await expect.poll(assistant.asked, "messages the stand-in had").toBe(5);
+        },
+      },
+      {
+        name: "a later part's failure",
+        run: async (target) => {
+          laterFailure.letGo();
+          await expect(target.getByRole("alert")).toBeVisible();
+          await expect(target.getByRole("button", { name: "Write the Rest" })).toBeVisible();
+        },
+      },
+      {
+        name: "the rest written",
+        run: async (target) => {
+          await target.getByRole("button", { name: "Write the Rest" }).click();
+          await expect(target.getByRole("button", { name: "Try Again" })).toBeVisible();
+          await expect(target.getByRole("alert")).toHaveCount(0);
+        },
+      },
+    ],
     after: async () => {
       failure.letGo();
+      laterFailure.letGo();
       await assistant.stop();
     },
   };
