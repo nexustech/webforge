@@ -1,5 +1,5 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
-import { CANVAS } from "@webforge/engine/puck-dom";
+import { CANVAS, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { PADDED_COLUMN_CLASS } from "@webforge/model";
 import { LOOK_WAIT, TRY_WAIT, timeForRun } from "./budget.js";
 import { CANVAS_FRAME } from "./selectors.js";
@@ -216,6 +216,17 @@ export async function editOnCanvas(field: Locator): Promise<void> {
     await clickOnCanvas(field);
     await expect(field).toBeFocused({ timeout: TRY_WAIT });
   }).toPass({ timeout: 45_000 });
+}
+
+/**
+ * Starts editing `text`, formatted text on the canvas, its text buttons showing: the first click
+ * selects its element, and the second is in the text. {@link editOnCanvas} is for a plain field.
+ */
+export async function editRichText(text: Locator): Promise<void> {
+  await clickOnCanvas(text);
+  await clickOnCanvas(text);
+  await expect(text).toBeFocused();
+  await expect(text.page().frameLocator(CANVAS_FRAME).locator(RICH_TEXT_MENU)).toBeVisible();
 }
 
 /**

@@ -47,6 +47,25 @@ const chunks = (body: string) =>
     .map((line) => JSON.parse(line).choices[0]);
 
 describe("the stand-in model", () => {
+  it("answers from the message asked, once a test lets it", async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const { baseUrl, requests } = await start([
+      async (body) => {
+        await promise;
+        return { text: `You said ${(body as { message: string }).message}` };
+      },
+    ]);
+    let ended = false;
+    const asked = ask(`${baseUrl}/chat/completions`, { message: "one" }).then((answer) => {
+      ended = true;
+      return answer;
+    });
+    await expect.poll(() => requests.length).toBe(1);
+    expect(ended).toBe(false);
+    resolve();
+    expect(chunks((await asked).body)[0].delta.content).toBe("You said one");
+  });
+
   it("lists one model, and answers every message with the same words", async () => {
     const { baseUrl, requests } = await start();
     expect(JSON.parse((await ask(`${baseUrl}/models`)).body)).toEqual({

@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { type MediaId, newId } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
@@ -263,7 +264,8 @@ export function expectFaults(name: string, round: Round, faults: readonly FitFau
 
 /** An error's first line and, when it timed out, what it was waiting for. */
 export function firstLines(error: unknown): string {
-  const lines = String(error).split("\n");
+  // Playwright colours its errors on CI, which hid the line that says what it waited for.
+  const lines = stripVTControlCharacters(String(error)).split("\n");
   const waiting = lines.map((line) => line.trim()).find((line) => line.startsWith("- waiting for"));
   return waiting === undefined ? (lines[0] ?? "") : `${lines[0]} (${waiting.slice(2)})`;
 }
