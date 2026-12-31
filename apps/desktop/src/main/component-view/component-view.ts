@@ -113,6 +113,8 @@ export type ComponentView = {
   ended(): ViewEnd | undefined;
 };
 
+const clockSchema = z.array(z.int().positive()).max(VIEW_CLOCK_MAX).optional();
+
 const answerSchema: z.ZodType<ViewAnswer> = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("drawn"), html: z.string(), descriptor: z.unknown() }),
   z.strictObject({ status: z.literal("failed"), reason: z.enum(VIEW_FAILURES) }),
@@ -135,13 +137,14 @@ const answerSchema: z.ZodType<ViewAnswer> = z.discriminatedUnion("status", [
         }),
       )
       .max(VIEW_MISSING_MAX),
-    clock: z.array(z.int().positive()).max(VIEW_CLOCK_MAX).optional(),
+    clock: clockSchema,
   }),
   z.strictObject({
     status: z.literal("untried"),
     reason: z.enum(VIEW_FAILURES),
     details: z.string().max(VIEW_ERROR_MAX).optional(),
     line: z.int().positive().optional(),
+    clock: clockSchema,
   }),
 ]);
 

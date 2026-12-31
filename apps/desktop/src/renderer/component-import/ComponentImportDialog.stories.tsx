@@ -85,6 +85,20 @@ export const LeftOut: Story = {
   },
 };
 
+/** One that has the same mistakes on many lines, and shows the date: the most a warning says. */
+export const OnManyLines: Story = {
+  args: {
+    state: {
+      ...passed,
+      warnings: [
+        componentProblem("clock", { lines: [14, 21], when: "emptied" }),
+        componentProblem("taken-out", { lines: [12, 48, 57, 63, 88, 91, 104], name: "tabindex" }),
+        componentProblem("dead-button"),
+      ],
+    },
+  },
+};
+
 /** One being added, once that has taken long enough to say so. */
 export const Adding: Story = {
   args: { state: { ...passed, busy: true } },

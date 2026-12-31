@@ -139,6 +139,12 @@ export function startView(scope: Window & typeof globalThis): void {
     if (line !== undefined && lines.size < VIEW_CLOCK_MAX) lines.add(line);
   };
 
+  /** What a try of `module` says of the clock, whether it drew or threw. */
+  const clockOf = (module: string): Pick<TryAnswer, "clock"> => {
+    const lines = clocks.get(module);
+    return lines === undefined ? {} : { clock: [...lines] };
+  };
+
   /**
    * Loads and runs the component's code: what it is, or undefined for something else. A check's
    * view only reads and tries, so the first job a component has says which helpers it gets.
@@ -248,15 +254,14 @@ export function startView(scope: Window & typeof globalThis): void {
       } catch {
         // What it's watched with isn't quite the values: only the first draw says it fails.
       }
-      const clock = clocks.get(module);
-      return {
-        status: "tried",
-        html,
-        missing: [...missing.values()],
-        ...(clock === undefined ? {} : { clock: [...clock] }),
-      };
+      return { status: "tried", html, missing: [...missing.values()], ...clockOf(module) };
     } catch (error) {
-      return { status: "untried", reason: "threw", ...errorOf(error, module) };
+      return {
+        status: "untried",
+        reason: "threw",
+        ...errorOf(error, module),
+        ...clockOf(module),
+      };
     } finally {
       note = () => undefined;
     }

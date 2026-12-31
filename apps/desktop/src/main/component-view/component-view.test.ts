@@ -79,6 +79,20 @@ describe("createComponentView (6.23)", () => {
     expect(await result).toEqual(threw);
   });
 
+  it("takes the lines that asked for the date from a try that threw, and from one that drew (#3137)", async () => {
+    const answers: ViewAnswer[] = [
+      { status: "untried", reason: "threw", details: "No rows", line: 3, clock: [2] },
+      { status: "tried", html: "", missing: [], clock: [] },
+    ];
+    for (const answer of answers) {
+      const { view, page } = setUp();
+      const next = page.next();
+      const result = view.tryOut(job, 10_000);
+      await page.answer(await next, answer);
+      expect(await result).toEqual(answer);
+    }
+  });
+
   it("ends a view that answers a read as a draw, or a draw with an error's text (#2166)", async () => {
     const answers = [
       ["read", drawn],

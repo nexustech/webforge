@@ -236,6 +236,10 @@ export function createComponentCheck({
       const tried = await view.tryOut({ module, code, values }, ALONE_MS);
       // The first that hangs is enough: each could take as long.
       if (tried.status === "lost") return lost(tried.end, problems, when);
+      if (tried.clock !== undefined) {
+        const lines = tried.clock.toSorted((a, b) => a - b);
+        problems.push(componentProblem("clock", { lines, when }));
+      }
       if (tried.status === "untried") {
         const { reason, line, details } = tried;
         // It loaded, and is a component, or its description wasn't read.
@@ -246,10 +250,6 @@ export function createComponentCheck({
       draws.push({ html: tried.html, props, when });
       for (const { what, name, of } of tried.missing) {
         problems.push(...problemFound({ code: MISSING[what], name, field: of }, when));
-      }
-      if (tried.clock !== undefined) {
-        const lines = tried.clock.toSorted((a, b) => a - b);
-        problems.push(componentProblem("clock", { lines, when }));
       }
     }
     const { fields, defaults } = descriptor;

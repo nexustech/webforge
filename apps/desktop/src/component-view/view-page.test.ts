@@ -165,6 +165,15 @@ describe("the hidden view's page (6.23)", () => {
     expect(await tryOut("card", { title: "" })).toMatchObject({ clock: [6, 14] });
   });
 
+  it("notes the clock of a draw that threw, too (#3137)", async () => {
+    const card = codeOf(define("<p>{Date.now()}{(title as any).no.such}</p>"));
+    expect(await page({ card }).tryOut("card", { title: "Hi" })).toMatchObject({
+      status: "untried",
+      reason: "threw",
+      clock: [14],
+    });
+  });
+
   it("watches the clock only for a check: a view that draws keeps the page's own (#3137)", async () => {
     const drawn = page({ card: codeOf(define("<p>{Date.now()}</p>")) });
     const { Date: own } = drawn.scope;

@@ -447,6 +447,18 @@ describe("what the check says of a broken component (C8, #2166)", () => {
     expect(warning).toEqual({ code: "clock", line: 6 });
   });
 
+  it("says a date asked for at once is, though that draw threw and a later one didn't (#3137)", async () => {
+    const throws = define(`{ day: ${text} }`, '{ day: "a" }').replace(
+      "() => <p>a</p>",
+      "({ day }) => { const now = Date.now(); if (day) throw new Error('No'); return <p>{now}</p>; }",
+    );
+    const answer = await setUp().check(throws);
+    expect(answer.status === "refused" && answer.problems).toEqual([
+      expect.objectContaining({ code: "threw", line: 6 }),
+      { code: "clock", line: 6 },
+    ]);
+  });
+
   it("names a list's item's field with its list's", async () => {
     const { check } = setUp();
     const cases = [
@@ -752,7 +764,7 @@ describe("the check of a component (C8, #2166)", () => {
     it.each(["read", "tryOut"] as const)("ends its view, once, at its %s", async (step) => {
       const { check, stop, views, holdNext } = setUp();
       // Each order, as when the site closes with the dialog open.
-      for (const ends of [["cancel"], ["cancel", "stop"], ["stop", "cancel"]]) {
+      for (const ends of [["cancel"], ["stop"], ["cancel", "stop"], ["stop", "cancel"]]) {
         const cancel = new AbortController();
         const held = holdNext(step);
         const first = check(define(), cancel.signal);
