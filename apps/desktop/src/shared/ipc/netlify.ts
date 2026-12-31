@@ -26,6 +26,8 @@ const failureSchema = z.strictObject({
     "timeout",
     "cancelled",
     "network",
+    // Netlify asked for a longer wait than the call has: too many requests, for a while.
+    "rate-limited",
     // A sign-in that has been saved for a site, or dropped: sign in again.
     "signed-out",
     "failed",

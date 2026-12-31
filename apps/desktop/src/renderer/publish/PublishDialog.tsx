@@ -64,6 +64,8 @@ type Unpublished = { readonly count: number; readonly show?: (() => void) | unde
 type LeftOut = {
   readonly count: number;
   readonly checking: boolean;
+  /** It couldn't be found out: said, as nothing listed would read as nothing left out. */
+  readonly unchecked: boolean;
   readonly show: () => void;
 };
 
@@ -248,6 +250,7 @@ export function PublishDialog({
   const removing = useStore(destinations.state, (state) => state.removing);
   const tests = useStore(destinations.state, (state) => state.tests);
   const refused = useStore(destinations.state, (state) => state.refused);
+  const unsureSites = useStore(destinations.state, (state) => state.unsureSites);
   const saved = useStore(destinations.state, (state) => state.saved);
 
   /** Draws `next`'s form in place of the list, the focus to come back to `from` after it. */
@@ -384,6 +387,7 @@ export function PublishDialog({
                   })}
               netlify={netlify}
               refused={refused}
+              unsureSites={unsureSites}
               onSave={destinations.saveNetlify}
               onBack={destinations.leave}
             />
@@ -495,6 +499,11 @@ export function PublishDialog({
                   {t("publish.leftOut.checking")}
                 </Loading>
               )}
+              {leftOut?.unchecked === true ? (
+                <p role="alert" className="m-0 text-sm">
+                  {t("publish.leftOut.unchecked")}
+                </p>
+              ) : null}
               <DialogFooter>
                 {listed.status === "failed" || none ? null : (
                   // Which kind of destination (4.4b): a web host with a control panel, or Netlify. The

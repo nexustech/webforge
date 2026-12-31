@@ -28,6 +28,8 @@ export type ExportDialogShown =
       readonly initial: ExportChoices;
       /** Advanced mode: *Include developer files* is offered (T2, X6). */
       readonly advanced: boolean;
+      /** The last export's choices couldn't be read: `initial` is the usual ones, for this one only. */
+      readonly unread: boolean;
       readonly answer: (choices: ExportChoices | undefined) => void;
     }
   | { readonly kind: "report"; readonly report: ExportReport };
@@ -40,8 +42,15 @@ export type ExportDialogs = {
   shown(): ExportDialogShown | null;
   subscribe(listener: () => void): () => void;
   askWebAddress(): Promise<WebAddressAnswer>;
-  /** The person's choices for this export, starting from `initial`; `undefined` if cancelled. */
-  chooseOptions(initial: ExportChoices, advanced: boolean): Promise<ExportChoices | undefined>;
+  /**
+   * The person's choices for this export, starting from `initial`; `undefined` if cancelled. With
+   * `unread`, the dialog says the last export's couldn't be read, so these are for this one only.
+   */
+  chooseOptions(
+    initial: ExportChoices,
+    advanced: boolean,
+    unread?: boolean,
+  ): Promise<ExportChoices | undefined>;
   showReport(report: ExportReport): void;
   /** Closes what's shown: a question as cancelled, or the report. */
   close(): void;
@@ -70,12 +79,13 @@ export function createExportDialogs(): ExportDialogs {
           },
         }),
       ),
-    chooseOptions: (initial, advanced) =>
+    chooseOptions: (initial, advanced, unread = false) =>
       new Promise((resolve) =>
         show({
           kind: "options",
           initial,
           advanced,
+          unread,
           answer: (choices) => {
             show(null);
             resolve(choices);

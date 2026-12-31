@@ -1,4 +1,4 @@
-import { formatList, plural, t } from "@webforge/i18n";
+import { formatNames, plural, t } from "@webforge/i18n";
 import { type PageId, type SiteDoc, shortened } from "@webforge/model";
 import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
@@ -73,14 +73,8 @@ const shortTitle = (title: string) => shortened(title, TITLE_SHOWN);
 function described(summary: PlanSummary, switches: readonly string[]): string {
   const groups: string[][] = [];
   if (summary.asksFirst.length > 0) groups.push([t("ai.plan.first"), ...summary.asksFirst]);
-  const list = (names: Iterable<string>) => {
-    const all = [...names];
-    const shown = all
-      .slice(0, MOST_LISTED)
-      .map((name) => t("history.namedItem", { name: shortTitle(name) }));
-    const more = all.length - shown.length;
-    return formatList(shown, { more });
-  };
+  const list = (names: Iterable<string>) =>
+    formatNames(Array.from(names, shortTitle), { max: MOST_LISTED });
   const changes: string[] = [];
   if (summary.pagesAdded.length > 0) {
     const pages = list(summary.pagesAdded);

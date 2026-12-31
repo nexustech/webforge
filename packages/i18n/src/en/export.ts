@@ -9,6 +9,9 @@ export const exportSite = {
   "export.dialog.title": "Export Site",
   "export.dialog.description":
     "Save your site as files you can open on this computer or upload to any web host.",
+  // As the dialog opens, when the choices kept with the site can't be read.
+  "export.choicesUnread":
+    "{appName} couldn't read the choices from your last export, so these are the usual ones. They're for this export only.",
   "export.dialog.confirm": "Export…",
   "export.dialog.format": "Save as",
   "export.dialog.format.folder": "A folder",
@@ -34,6 +37,8 @@ export const exportSite = {
   "build.progress.pages": "Getting page {done} of {total} ready",
   "build.progress.styles": "Getting the styles ready",
   "build.progress.fonts": "Adding the fonts",
+  // Cancel failed, in the notice of an export, a publish, a page being saved or files being added.
+  "build.cancelFailed": "{appName} couldn't cancel that, so it's still going. Try Cancel again.",
   "export.progress.writing": "Saving the files",
   "export.cancel": "Cancel",
   "export.cancelling": "Cancelling…",

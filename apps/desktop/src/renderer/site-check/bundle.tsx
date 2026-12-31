@@ -1,10 +1,12 @@
-import { ConfirmDialog } from "@webforge/editor-ui";
+import { ConfirmDialog, LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import type { Finding } from "@webforge/site-check";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { BundleResult } from "../../shared/ipc/site.js";
+import { callMain } from "../call-main.js";
 import type { EditorSession } from "../editor/editor-session.js";
+import { workingNotice } from "../editor/working-notice.js";
 
 /** What Download and bundle reaches: the person's yes, the download, and a message. */
 export type BundleActions = {
@@ -56,9 +58,12 @@ export async function downloadAndBundle(
   url: string,
 ): Promise<void> {
   if (!(await bundle.confirm(url))) return;
-  const result = await bundle
-    .download(url)
-    .catch((): BundleResult => ({ status: "failed", reason: "unknown" }));
+  // Said once it takes over a second: a large file on a slow line does.
+  const done = workingNotice(t("siteCheck.bundle.working"), { after: LOADING_DELAY_MS });
+  const result: BundleResult = (await callMain(() => bundle.download(url), {
+    context: "siteCheck.bundle",
+  })) ?? { status: "failed", reason: "unknown" };
+  done();
   if (result.status === "failed") {
     bundle.notify(t(`siteCheck.bundle.failed.${result.reason}`));
     return;

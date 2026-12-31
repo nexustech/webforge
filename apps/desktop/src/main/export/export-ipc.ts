@@ -184,11 +184,13 @@ export function exportFeature(deps: ExportDeps): CallsFeature {
                 }
                 // Remembered once the person has gone ahead; a site that can't save them still
                 // exports, and the failure is logged by its code (#990).
-                await site
-                  .setExportChoices(choices)
-                  .catch((error: unknown) =>
-                    logFailure("Webforge could not keep the site's export choices", error),
-                  );
+                if (request.forget !== true) {
+                  await site
+                    .setExportChoices(choices)
+                    .catch((error: unknown) =>
+                      logFailure("Webforge could not keep the site's export choices", error),
+                    );
+                }
                 if (signal.aborted) return canceled;
                 const target: ExportTarget = {
                   destination,

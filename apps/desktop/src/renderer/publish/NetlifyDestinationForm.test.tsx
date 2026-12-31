@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent } from "@webforge/editor-ui";
 import { describedText } from "@webforge/test-utils";
@@ -30,6 +30,17 @@ function InPublish({ form }: { readonly form: (back: () => void) => ReactNode })
   );
 }
 
+/** The form in Publish, drawn again with other `props`. */
+function Form(
+  props: Pick<NetlifyDestinationFormProps, "netlify"> & Partial<NetlifyDestinationFormProps>,
+) {
+  return (
+    <InPublish
+      form={(back) => <NetlifyDestinationForm onSave={() => undefined} onBack={back} {...props} />}
+    />
+  );
+}
+
 const HANDLE = "8d2c1f0e-1111-4222-8333-444455556666";
 const SAVED = "c0ffee00-1111-4222-8333-444455556666";
 const SHOP: NetlifySite = {
@@ -51,7 +62,7 @@ function fakeNetlify(overrides: Partial<NetlifyDestinationApi> = {}) {
       status: "signed-in",
       handle: HANDLE,
     })),
-    cancelSignIn: vi.fn(),
+    cancelSignIn: vi.fn(async () => undefined),
     forgetSignIn: vi.fn(),
     signInWithToken: vi.fn<NetlifyDestinationApi["signInWithToken"]>(async () => ({
       status: "signed-in",
@@ -168,7 +179,7 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
           answer = resolve;
         }),
     );
-    const cancelSignIn = vi.fn(() => answer({ status: "failed", reason: "cancelled" }));
+    const cancelSignIn = vi.fn(async () => answer({ status: "failed", reason: "cancelled" }));
     const netlify = fakeNetlify({ canSignIn: true, signIn, cancelSignIn });
     const { user } = setUp(netlify);
     await user.click(screen.getByRole("button", { name: "Sign In with Netlify" }));
@@ -186,6 +197,176 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
       screen.queryByText("Signing in was cancelled. Sign in again, or paste a token instead."),
     ).toBeNull();
     expect(screen.queryByText(/Approve Webforge/)).toBeNull();
+  });
+
+  it("says when a sign-in couldn't be cancelled, still waiting, and can be asked again (#3138)", async () => {
+    const cancelSignIn = vi.fn(async () => Promise.reject(new Error("IPC failed")));
+    const signIn = vi.fn<NetlifyDestinationApi["signIn"]>(() => new Promise(() => undefined));
+    const { user } = setUp(fakeNetlify({ canSignIn: true, signIn, cancelSignIn }));
+    await user.click(screen.getByRole("button", { name: "Sign In with Netlify" }));
+    await user.click(await screen.findByRole("button", { name: "Cancel Sign-In" }));
+
+    const said = "Webforge couldn't cancel the sign-in. Try Cancel Sign-In again.";
+    expect(await screen.findByText(said)).toBeTruthy();
+    expect(screen.getByText(/Approve Webforge/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel Sign-In" }));
+    expect(cancelSignIn).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(said)).toBeTruthy();
+  });
+
+  it("reads the sites again when a new one may have been made (#3138)", async () => {
+    const netlify = fakeNetlify();
+    const form = (props: Pick<NetlifyDestinationFormProps, "refused" | "unsureSites"> = {}) => (
+      <Form netlify={netlify} {...props} />
+    );
+    const { rerender } = render(form());
+    const user = userEvent.setup({ delay: null });
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await screen.findByLabelText("Netlify site");
+    expect(netlify.sites).toHaveBeenCalledTimes(1);
+    rerender(form({ refused: { message: "Not saved." } }));
+    expect(netlify.sites).toHaveBeenCalledTimes(1);
+    rerender(form({ refused: { message: "It may be there." }, unsureSites: 1 }));
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(2));
+    await screen.findByLabelText("Netlify site");
+    // Refused for something else next: the picker stays, with nothing read.
+    rerender(form({ refused: { message: "Another has that name." }, unsureSites: 1 }));
+    expect(screen.getByLabelText("Netlify site")).toBeTruthy();
+    expect(netlify.sites).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the picker while the sites are read again, and makes no new site until they are (#3138)", async () => {
+    let answer: (sites: Awaited<ReturnType<NetlifyDestinationApi["sites"]>>) => void = () =>
+      undefined;
+    const waits = () =>
+      new Promise<Awaited<ReturnType<NetlifyDestinationApi["sites"]>>>((resolve) => {
+        answer = resolve;
+      });
+    const netlify = fakeNetlify({
+      sites: vi
+        .fn<NetlifyDestinationApi["sites"]>(waits)
+        .mockResolvedValueOnce({ status: "listed", sites: [SHOP] }),
+    });
+    const onSave = vi.fn();
+    const form = (props: Pick<NetlifyDestinationFormProps, "refused" | "unsureSites"> = {}) => (
+      <Form netlify={netlify} onSave={onSave} {...props} />
+    );
+    const { rerender } = render(form());
+    const user = userEvent.setup({ delay: null });
+    const save = () => user.click(screen.getByRole("button", { name: "Save" }));
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+    await user.type(screen.getByLabelText("New site's name (optional)"), "rosas-shop");
+    await save();
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    /** What the person chose and typed is still on screen, and Save makes nothing. */
+    const kept = async (why: string) => {
+      expect(screen.getByLabelText<HTMLSelectElement>("Netlify site").value).toBe("new");
+      expect(screen.getByLabelText<HTMLInputElement>("New site's name (optional)").value).toBe(
+        "rosas-shop",
+      );
+      await save();
+      expect(onSave).toHaveBeenCalledTimes(1);
+      expect(describedText(screen.getByRole("button", { name: "Save" }))).toContain(why);
+      expect(screen.getByText("Look for it under Netlify site.")).toBeTruthy();
+    };
+    // Under way.
+    rerender(form({ refused: { message: "Look for it under Netlify site." }, unsureSites: 1 }));
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(2));
+    await kept("Getting your Netlify sites: wait until they're listed.");
+    // Failed: said, and brought into view, and Try Again reads them again.
+    const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+    await act(async () => answer({ status: "failed", reason: "timeout" }));
+    expect(screen.getByText("Your Netlify sites couldn't be read. Try again.")).toBeTruthy();
+    expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest" });
+    expect(
+      (scrolled.mock.instances[0] as unknown as HTMLElement).contains(
+        screen.getByRole("button", { name: "Try Again" }),
+      ),
+    ).toBe(true);
+    scrolled.mockRestore();
+    await kept("Your Netlify sites couldn't be read: choose Try Again first.");
+    await user.click(screen.getByRole("button", { name: "Try Again" }));
+    expect(netlify.sites).toHaveBeenCalledTimes(3);
+    // The button stays while they're read, so the focus does too.
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Try Again" }));
+    await kept("Getting your Netlify sites: wait until they're listed.");
+    // Read: the new site is in the list, and Save works again.
+    await act(async () => answer({ status: "listed", sites: [SHOP, STAGING] }));
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(screen.getByRole("option", { name: /rosas-staging/ })).toBeTruthy();
+    await save();
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["signed-out", "unauthorized"] as const)(
+    "asks to sign in again, not to try again, once the sign-in isn't taken: %s (#3138)",
+    async (why) => {
+      const netlify = fakeNetlify({
+        sites: vi
+          .fn<NetlifyDestinationApi["sites"]>(async () => ({ status: "failed", reason: why }))
+          .mockResolvedValueOnce({ status: "listed", sites: [SHOP] }),
+      });
+      const { rerender } = render(<Form netlify={netlify} />);
+      const user = userEvent.setup({ delay: null });
+      await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+      await user.click(screen.getByRole("button", { name: "Connect" }));
+      await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+      rerender(<Form netlify={netlify} unsureSites={1} />);
+      await waitFor(() =>
+        expect(describedText(screen.getByRole("button", { name: "Save" }))).toContain(
+          "Netlify no longer takes this sign-in: sign in to Netlify again first.",
+        ),
+      );
+      expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    },
+  );
+
+  it("offers Try Again only for the read it was pressed for (#3138)", async () => {
+    const listed = { status: "listed", sites: [SHOP] } as const;
+    const netlify = fakeNetlify({
+      sites: vi
+        .fn<NetlifyDestinationApi["sites"]>(() => new Promise(() => undefined))
+        .mockResolvedValueOnce({ status: "failed", reason: "timeout" })
+        .mockResolvedValueOnce(listed),
+    });
+    const { rerender } = render(<Form netlify={netlify} />);
+    const user = userEvent.setup({ delay: null });
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    await screen.findByLabelText("Netlify site");
+    rerender(<Form netlify={netlify} unsureSites={1} />);
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(3));
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+  });
+
+  it("saves to a site there already while the sites can't be read again (#3138)", async () => {
+    const sites = vi
+      .fn<NetlifyDestinationApi["sites"]>(async () => ({ status: "failed", reason: "timeout" }))
+      .mockResolvedValueOnce({ status: "listed", sites: [SHOP] });
+    const netlify = fakeNetlify({ sites });
+    const onSave = vi.fn();
+    const form = (props: Pick<NetlifyDestinationFormProps, "refused" | "unsureSites"> = {}) => (
+      <Form netlify={netlify} onSave={onSave} {...props} />
+    );
+    const { rerender } = render(form());
+    const user = userEvent.setup({ delay: null });
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await screen.findByLabelText("Netlify site");
+    rerender(form({ refused: { message: "It may be there." }, unsureSites: 1 }));
+    await screen.findByRole("button", { name: "Try Again" });
+    await user.selectOptions(screen.getByLabelText("Netlify site"), SHOP.id);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith({
+      name: SHOP.name,
+      site: SHOP,
+      signIn: { handle: HANDLE },
+    });
   });
 
   it("makes a new site, named or left for Netlify to name", async () => {

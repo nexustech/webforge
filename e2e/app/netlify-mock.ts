@@ -8,17 +8,9 @@ import { expect, test as fixture } from "./test.js";
 // Netlify: the same in-memory service `@webforge/publish`'s tests use, answering HTTP. The app
 // reaches it when launched with `WEBFORGE_E2E_NETLIFY_API` set to its `apiBase`, which only an
 // unpackaged app honours. It answers sign-in tickets, sites, the digest deploy, file uploads,
-// deploy polling, deploys and their restore, and forms; and it serves each site at its own address
+// deploy polling, a deploy and its restore, and forms; and it serves each site at its own address
 // below `/served/`, as Netlify serves it to visitors, or sends them to Netlify's login when the
 // test protects it. 4.4b's UI tests can use it too.
-
-/** A Netlify deploy as the mock lists it. */
-type MockDeploy = {
-  readonly id: string;
-  readonly site_id: string;
-  readonly state: string;
-  readonly created_at: string;
-};
 
 /** A form Netlify found in a site's live deploy. */
 type MockForm = { readonly name: string; readonly paths: readonly string[] };
@@ -40,8 +32,7 @@ export type MockNetlify = {
   addressOf(name: string): string;
   /** The site paths uploaded so far, in order: only what Netlify didn't have. */
   uploads(): readonly string[];
-  /** The site's deploys, newest first, and the one it serves. */
-  deploys(siteId: string): Promise<readonly MockDeploy[]>;
+  /** The id of the deploy the site serves. */
   live(siteId: string): Promise<string | undefined>;
   /** The live content of `path` (`index.html`), as a visitor would get it. */
   file(siteId: string, path: string): string | undefined;
@@ -149,12 +140,6 @@ async function startMockNetlify(): Promise<MockNetlify> {
     },
     addressOf: served,
     uploads: () => fake.uploads(),
-    async deploys(siteId) {
-      const from = sent();
-      const list = await ask<MockDeploy[]>("GET", `/sites/${encodeURIComponent(siteId)}/deploys`);
-      forget(from);
-      return list;
-    },
     async live(siteId) {
       const from = sent();
       const site = await ask<{ published_deploy: { id: string } | null }>(

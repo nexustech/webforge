@@ -79,7 +79,7 @@ export { problemsFoundIn } from "./own-findings.js";
 export { isPriceMark, onlyPricesMarked } from "./price-marks.js";
 export { ratingOf } from "./ratings.js";
 export { withCleanText } from "./rich-text-html.js";
-export { type DrawingsOf, drawnForBuild } from "./stored-data.js";
+export { type DrawingsOf, drawnForBuild, shownComponentName } from "./stored-data.js";
 // What an element's text is on, and its colour there (#3026).
 export { textDownTo } from "./text-around.js";
 // Which chosen colour decides whether a text can be read (#2980).

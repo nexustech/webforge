@@ -9,8 +9,23 @@ import { AssistantSettingsDialog } from "../../assistant/AssistantSettingsDialog
 import { RewriteHost } from "../../assistant/RewriteHost.js";
 import { createEditorSession } from "../../editor/editor-session.js";
 import { shown } from "../assistant-panel.test-helper.js";
-import { createFakeAssistant, earlierTurn, type FakeAssistantOptions } from "../fake-assistant.js";
-import { button, type CallEntry, click, link, settle, type } from "./call-judge.test-helper.js";
+import {
+  createFakeAssistant,
+  earlierTurn,
+  FAKE_MODEL,
+  type FakeAssistantOptions,
+} from "../fake-assistant.js";
+import {
+  button,
+  type CallEntry,
+  click,
+  control,
+  link,
+  quiet,
+  settle,
+  twice,
+  type,
+} from "./call-judge.test-helper.js";
 
 // The assistant's calls (#3100, #3085): one entry for each place that shows what one of them does.
 // How long a call takes is checked where it waits for the network or for the assistant.
@@ -104,15 +119,9 @@ const askedSomething = async () => {
   await settle(200);
 };
 
-/** Why a second press may reach main too. */
-const twice = (why: string) => ({ when: "pressed twice", what: "main is asked 2 times", why });
+const TURN = earlierTurn("Hi", "Hello.");
 
-/** Why a call that did nothing needn't say so. */
-const quiet = (why: string) => ({
-  when: "does nothing",
-  what: "it looks as if the button is broken",
-  why,
-});
+const SAME_CHOICE = twice("It chooses the same again, which changes nothing");
 
 const SAME_ANSWER = twice("It gives main the same answer again, which changes nothing");
 
@@ -124,6 +133,19 @@ export const assistantEntries = {
       draw: settings({ status: { enabled: false, consentVersion: null } }),
       before: () => click(button("Turn On…")),
       press: () => button("Turn On"),
+    },
+    {
+      name: "Turn Off, in Assistant Settings",
+      draw: settings(),
+      press: () => button("Turn Off"),
+      excused: [twice("It's safe to ask again: off stays off, and its key stays deleted")],
+    },
+    {
+      name: "Turn On, in the panel",
+      draw: panel({ status: { enabled: false } }),
+      before: () => click(button("Turn On")),
+      press: () => button("Turn On", true),
+      excused: [twice("It's safe to ask again: on stays on, for the same provider")],
     },
   ],
   deleteKeysLeft: [
@@ -141,6 +163,30 @@ export const assistantEntries = {
       press: () => button("Set Limit"),
       typedMeanwhile: { field: "Limit in US dollars", text: "35" },
       excused: [twice("It sets the same limit again, which changes nothing")],
+    },
+    {
+      name: "Where requests go, in Assistant Settings",
+      draw: settings(),
+      press: () => control("Ollama on this computer"),
+    },
+    {
+      name: "The model that answers, in Assistant Settings",
+      draw: settings({ models: [FAKE_MODEL, { ...FAKE_MODEL, id: "example/other" }] }),
+      press: () => control("The model that answers"),
+      picks: "example/other",
+      excused: [SAME_CHOICE],
+    },
+    {
+      name: "Review changes before they're made, in Assistant Settings",
+      draw: settings(),
+      press: () => control("Review changes before they're made"),
+      excused: [SAME_CHOICE],
+    },
+    {
+      name: "Allow models that may keep requests, in Assistant Settings",
+      draw: settings(),
+      before: () => click(control("Allow models that may keep requests")),
+      press: () => button("Allow Them"),
     },
   ],
   signIn: [
@@ -235,6 +281,16 @@ export const assistantEntries = {
       before: () => type(BOX, "Make it warmer"),
       press: () => button("Send"),
       typedMeanwhile: { field: BOX, text: "And shorter" },
+    },
+    {
+      name: "A suggestion of what to ask next, in the panel",
+      draw: panel({ conversation: [{ ...TURN, suggestions: ["Add our hours"] }] }),
+      press: () => button("Ask “Add our hours”"),
+    },
+    {
+      name: "Try Again under a reply that failed, in the panel",
+      draw: panel({ conversation: [{ ...TURN, state: "failed", error: "offline" }] }),
+      press: () => button("Try Again"),
     },
   ],
   draft: [

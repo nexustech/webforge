@@ -1,6 +1,7 @@
 import { type PublishDestination, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
+import { callMain } from "../call-main.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
@@ -29,6 +30,8 @@ type PublishState = {
   readonly versionUnpublished: { readonly id: string; readonly count: Loaded<number> };
   /** Whether main is drawing the open site's own components, to say what's left out (#2937). */
   readonly checking: boolean;
+  /** Whether that couldn't be found out, as the dialog opened (#3138). */
+  readonly unchecked: boolean;
 };
 
 /** What the controller works with: main, the open site, and the services Publish uses. */
@@ -83,6 +86,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     canSignIn: { status: "loading" },
     versionUnpublished: { id: "", count: { status: "loading" } },
     checking: false,
+    unchecked: false,
   }));
   // One setter, taken now and ended by `dispose` (#2499): nothing sets the state after it.
   const lifetime = createGenerations(state);
@@ -132,6 +136,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   // opening asks again, as main keeps what it drew; one overtaken, or closed on, hands over nothing.
   let checking: string | undefined;
   const stopChecking = () => {
+    if (state.getState().unchecked) set({ unchecked: false });
     if (checking === undefined) return;
     api.publish
       .cancel(checking)
@@ -146,15 +151,14 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     const live = () => checking === operationId;
     checking = operationId;
     set({ checking: true });
-    try {
-      const answer = await api.publish.drawings(sessionId(), operationId);
-      if (live() && answer.status === "drawn") deps.drawings.told(answer.drawings);
-    } catch (error) {
-      reportFailure("publish.drawings", error);
-    }
+    const answer = await callMain(() => api.publish.drawings(sessionId(), operationId), {
+      context: "publish.drawings",
+    });
     if (!live()) return;
     checking = undefined;
-    set({ checking: false });
+    // Not known isn't nothing left out: the dialog says so.
+    set({ checking: false, unchecked: answer?.status !== "drawn" });
+    if (answer?.status === "drawn") deps.drawings.told(answer.drawings);
   };
   /** Opens the destinations for the open site, or for `version`, whose elements it has no list of. */
   const show = (version: VersionToRepublish | undefined) => {
@@ -187,16 +191,15 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
       outcomes.showLive(live, deps.toFix.getState());
       // A Netlify site whose visitors get its log-in page, as a new project kept private does:
       // said on Your site is live, since the API reports it live all the same (ADR 0006
-      // decision 6). A check that fails says nothing to the person, and is logged.
+      // decision 6). So is a check that couldn't be made: they may not see it (#3138).
       if (destination.kind === "netlify" && destination.siteId !== undefined) {
-        netlify
-          .checkAccess({ saved: destination.id }, destination.siteId)
-          .then((access) => {
-            if (access.status === "checked" && access.protected) {
-              outcomes.markProtected(live.operationId);
-            }
-          })
-          .catch((error: unknown) => reportFailure("publish.netlify.access", error));
+        const { id, siteId } = destination;
+        void callMain(() => netlify.checkAccess({ saved: id }, siteId), {
+          context: "publish.netlify.access",
+        }).then((access) => {
+          if (access?.status !== "checked") outcomes.markVisitors(live.operationId, "unchecked");
+          else if (access.protected) outcomes.markVisitors(live.operationId, "protected");
+        });
       }
     },
     // Still for the version being republished, if it's one: its password is typed again there. Not

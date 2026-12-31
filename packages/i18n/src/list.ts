@@ -1,5 +1,5 @@
 import { CATALOGUE_LANGUAGE } from "./lookup.js";
-import { plural } from "./translate.js";
+import { plural, t } from "./translate.js";
 
 /** How a list's last two items are joined: "A, B and C", or "A, B or C". */
 type ListType = "and" | "or";
@@ -22,6 +22,22 @@ export function formatList(
   { type = "and", more = 0 }: { readonly type?: ListType; readonly more?: number } = {},
 ): string {
   return LISTS[type].format(more > 0 ? [...items, plural("list.more", more)] : items);
+}
+
+/**
+ * `names` as one list a person reads, each in quotation marks (T7): with `max`, that many of them,
+ * and the count of the rest.
+ *
+ * @example formatNames(["Home", "About", "Contact"], { max: 2 }) // "“Home”, “About” and 1 more"
+ */
+export function formatNames(
+  names: readonly string[],
+  { max = names.length }: { readonly max?: number } = {},
+): string {
+  return formatList(
+    names.slice(0, max).map((name) => t("history.namedItem", { name })),
+    { more: Math.max(0, names.length - max) },
+  );
 }
 
 /** A part of a list of things that aren't text: the index of an item, or the words between two. */
