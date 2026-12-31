@@ -164,7 +164,7 @@ export function draftParts<Text extends Pick<BusinessText, "sample">>(
 }
 
 /** A text already written, as a later part of the draft is told of it (#3155). */
-export type WrittenText = {
+type WrittenText = {
   readonly role: string;
   readonly text: string;
   readonly example: boolean;
@@ -230,6 +230,10 @@ export type BusinessDraft = {
   readonly told: string;
 };
 
+/** Whether the text `index` is still as `draft` wrote it, and not the person's own: spaces aside. */
+export const isAsDrafted = (draft: BusinessDraft, index: number, word: string) =>
+  word.trim() === draft.texts[index]?.trim();
+
 /** The mark's name for `text`'s field: its own, or its list item's by the item's id. */
 const markOf = (text: TextFieldRef) =>
   text.item === undefined ? text.field : itemExampleKey(text.field, text.item.id, text.item.field);
@@ -267,9 +271,8 @@ function givenFacts(
       ...givenKeysIn([draft?.told ?? ""]),
       ...factKeysIn([site.settings.general.name]),
       ...words.flatMap((word, index) => {
-        const drafted = draft?.texts[index] ?? "";
-        if (word.trim() === drafted.trim()) return [];
-        const before = givenKeysIn([drafted]);
+        if (draft === undefined || isAsDrafted(draft, index, word)) return [];
+        const before = givenKeysIn([draft.texts[index] ?? ""]);
         return [...givenKeysIn([word])].filter((key) => !before.has(key));
       }),
     ]);
@@ -323,9 +326,8 @@ export function keepBusinessWords(
       if (node === undefined) return;
       setTextField(node, text, value);
       if (node.type === TESTIMONIAL_EXAMPLE.type) markTestimonial(node.props);
-      const asDrafted = draft !== undefined && word === draft.texts[index]?.trim();
-      if (asDrafted && holdsExample(draft, index, text.price, facts))
-        markExamples(node.props, [markOf(text)]);
+      if (draft === undefined || !isAsDrafted(draft, index, word)) return;
+      if (holdsExample(draft, index, text.price, facts)) markExamples(node.props, [markOf(text)]);
     });
   });
 }

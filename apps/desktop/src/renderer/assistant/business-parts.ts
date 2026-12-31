@@ -5,6 +5,7 @@ import {
   businessRequest,
   draftExamples,
   draftParts,
+  isAsDrafted,
 } from "./business-draft.js";
 import type { DraftAnswer, DraftAsk } from "./use-draft.js";
 
@@ -16,8 +17,8 @@ import type { DraftAnswer, DraftAsk } from "./use-draft.js";
 export type BusinessProgress = {
   /** Every text to write, in the pages' order. */
   readonly texts: readonly BusinessText[];
-  /** How many parts they're asked for in. */
-  readonly parts: number;
+  /** The same texts in the parts they're asked for in. */
+  readonly parts: readonly (readonly BusinessText[])[];
   /** How many of the parts are written. */
   readonly partsWritten: number;
   /** The words written so far, as drafted, with the model's flags and what the person told it. */
@@ -30,7 +31,7 @@ export type BusinessProgress = {
 export function startProgress(texts: readonly BusinessText[], told: string): BusinessProgress {
   return {
     texts,
-    parts: draftParts(texts).length,
+    parts: draftParts(texts),
     partsWritten: 0,
     draft: { texts: [], examples: [], told },
     words: [],
@@ -38,7 +39,8 @@ export function startProgress(texts: readonly BusinessText[], told: string): Bus
 }
 
 /** Whether every part is written. */
-export const isWritten = ({ parts, partsWritten }: BusinessProgress) => partsWritten >= parts;
+export const isWritten = ({ parts, partsWritten }: BusinessProgress) =>
+  partsWritten >= parts.length;
 
 /** `progress` with the person's `word` for its text `index`. */
 export const withWord = (progress: BusinessProgress, index: number, word: string) => ({
@@ -75,7 +77,7 @@ export function restOf(
   onPart: (progress: BusinessProgress) => void,
 ): DraftAsk | undefined {
   const { texts, draft, words } = progress;
-  const part = draftParts(texts)[progress.partsWritten];
+  const part = progress.parts[progress.partsWritten];
   if (part === undefined) return undefined;
   const examples = draftExamples(site(), texts, draft, words);
   const written = words.flatMap((word, index) => {
@@ -83,7 +85,7 @@ export function restOf(
     const text = word.trim();
     // An emptied one keeps the template's words, which aren't this business's.
     if (role === undefined || text === "") return [];
-    return [{ role, text, example: examples[index] === true && word === draft.texts[index] }];
+    return [{ role, text, example: examples[index] === true && isAsDrafted(draft, index, word) }];
   });
   return {
     request: businessRequest(site(), draft.told, part, written),

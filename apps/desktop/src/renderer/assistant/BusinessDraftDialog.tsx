@@ -28,7 +28,7 @@ export type BusinessDraftDialogProps = {
   /** The state of the part asked for last. */
   readonly state: DraftState;
   /** The person stopped the writing part-way (#3155). */
-  readonly stopped?: boolean;
+  readonly stopped: boolean;
   /** For each drafted text, whether it holds an example (#1228): listed for the person to check. */
   readonly examples?: readonly boolean[] | undefined;
   readonly onSiteAnswer: (allowed: boolean) => void;
@@ -60,9 +60,11 @@ function messageFor(
     case "failed":
       return errorMessage(state.error, state.provider);
     case "writing": {
-      const at = { part: partsWritten + 1, parts };
+      const at = { part: partsWritten + 1, parts: parts.length };
       if (partsWritten > 0) return t("assistant.business.writingRest", at);
-      return parts > 1 ? t("assistant.business.writingFirst", at) : t("assistant.business.writing");
+      return parts.length > 1
+        ? t("assistant.business.writingFirst", at)
+        : t("assistant.business.writing");
     }
     default:
       return undefined;
@@ -79,7 +81,7 @@ function messageFor(
  * the writing ends: finished, stopped or failed. The texts not written are then listed after them.
  */
 export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
-  const { state, progress, stopped = false } = props;
+  const { state, progress, stopped } = props;
   const { texts, words, draft } = progress;
   const id = useId();
   const writing = state.step === "writing" && !stopped;

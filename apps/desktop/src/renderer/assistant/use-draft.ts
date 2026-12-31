@@ -106,9 +106,6 @@ export type DraftAsk = {
   readonly next?: (answer: DraftAnswer) => DraftAsk | undefined;
 };
 
-/** A draft asked for: a new one for each ask, so an answer for an earlier one can tell. */
-type Asked = DraftAsk;
-
 /** A draft main is writing: the calls, site and id its Cancel needs (#2660). */
 type Writing = {
   readonly api: Pick<AssistantApi, "cancelDraft">;
@@ -148,7 +145,7 @@ export function useDraft(
 ) {
   const [state, setState] = useState<DraftState>({ step: "writing" });
   // The draft asked for now, a new one for each ask: an answer for an earlier one is dropped.
-  const asking = useRef<Asked | null>(null);
+  const asking = useRef<DraftAsk | null>(null);
   // The draft main is writing for this hook, by its id, until it answers: Cancel names it.
   const writing = useRef<Writing | null>(null);
 
@@ -156,9 +153,9 @@ export function useDraft(
   useEffect(() => () => cancelWriting(writing), []);
 
   /** Whether `asked` is still the draft asked for: not asked again since, nor closed. */
-  const isAsking = (asked: Asked) => asking.current === asked;
+  const isAsking = (asked: DraftAsk) => asking.current === asked;
 
-  const write = async (asked: Asked) => {
+  const write = async (asked: DraftAsk) => {
     // One draft at a time for this hook: an earlier one's answer would be dropped.
     cancelWriting(writing);
     const mine: Writing = { api, sessionId, id: crypto.randomUUID() };
@@ -177,7 +174,7 @@ export function useDraft(
    * as a draft is asked for, and again on Try Again, so a site answer that failed to save is asked
    * again rather than drafted without (#2738).
    */
-  const start = async (asked: Asked) => {
+  const start = async (asked: DraftAsk) => {
     const away = status === null ? null : reachOf(status);
     if (away === null || away.kind === "this-computer") return write(asked);
     setState({ step: "writing" });
@@ -193,19 +190,19 @@ export function useDraft(
 
   /** Drafts what `next` asks for, in place of any draft asked for before. */
   const askFor = async (next: DraftAsk) => {
-    const asked: Asked = { ...next };
+    // A copy, so each ask is a new one: an answer for an earlier one can tell.
+    const asked = { ...next };
     asking.current = asked;
     await start(asked);
   };
 
   const ask = useEffectEvent(async (request: DraftRequest, tooLong = false) => {
-    const asked: Asked = { request };
-    asking.current = asked;
     if (tooLong) {
+      asking.current = { request };
       setState({ step: "too-long" });
       return;
     }
-    await start(asked);
+    await askFor({ request });
   });
 
   const again = () => {

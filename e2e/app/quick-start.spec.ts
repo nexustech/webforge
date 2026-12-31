@@ -443,7 +443,7 @@ for (const { ends, failing, step } of [
             ?.toSorted(),
         )
         .toEqual(written.toSorted());
-      await editor(page).left.getByRole("tab", { name: "Undo History" }).click();
+      await sideTab(page, "Left", "Undo History");
       // The newest first, over the page as it opened.
       await expect(editor(page).undoSteps).toHaveCount(2);
       await expect(editor(page).undoSteps.first()).toContainText(step);

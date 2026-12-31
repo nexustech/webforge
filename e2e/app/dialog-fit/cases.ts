@@ -580,9 +580,11 @@ function wordsForYourPages(): FitCase {
   const failure = heldAnswer({ text: "not a list" });
   const laterFailure = heldAnswer({ text: "not a list" });
   const assistant = standInAssistant([
-    ...[drafts, drafts],
+    drafts,
+    drafts,
     failure.answer,
-    ...[drafts, laterFailure.answer],
+    drafts,
+    laterFailure.answer,
     drafts,
   ]);
   return {

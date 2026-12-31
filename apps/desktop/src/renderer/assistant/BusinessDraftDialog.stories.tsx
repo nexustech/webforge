@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { PageId } from "@webforge/model";
 import { BusinessDraftDialog } from "./BusinessDraftDialog.js";
 import type { BusinessText } from "./business-draft.js";
-import type { BusinessProgress } from "./business-parts.js";
 import type { DraftState } from "./use-draft.js";
 
 // The quick start's business step (QS-7, #873): the home and About pages' words the assistant
@@ -42,27 +41,28 @@ const at = (
   {
     words = [],
     examples,
-    stopped,
-    ...progress
+    stopped = false,
+    parts = 1,
   }: {
     readonly words?: readonly string[];
     readonly examples?: readonly boolean[];
     readonly stopped?: boolean;
-  } & Partial<Pick<BusinessProgress, "parts" | "partsWritten">> = {},
+    /** How many parts the words come in, one of them written once there are words. */
+    readonly parts?: number;
+  } = {},
 ): Story => ({
   render: () => (
     <BusinessDraftDialog
       open
       progress={{
         texts: TEXTS,
-        parts: 1,
+        parts: Array.from({ length: parts }, () => []),
         partsWritten: words.length === 0 ? 0 : 1,
         draft: { texts: words, examples: examples ?? [], told: "" },
         words,
-        ...progress,
       }}
       state={state}
-      stopped={stopped ?? false}
+      stopped={stopped}
       examples={examples}
       onSiteAnswer={() => undefined}
       onWord={() => undefined}

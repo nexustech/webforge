@@ -162,6 +162,16 @@ describe("a business's words, a part after another (#3155)", () => {
     expect(progress.draft.examples.indexOf(true)).toBe(0);
   });
 
+  it("tells a later part an example is still one with only a space added", () => {
+    const { progress } = written(startProgress(TEXTS, TOLD), 1);
+    const { asked } = written(withWord(progress, 0, "Role 0, written "), 1);
+    expect(asked[0]?.written?.[0]).toEqual({
+      role: "Role 0",
+      text: "Role 0, written",
+      example: true,
+    });
+  });
+
   it("asks only for what's missing after a stop, with the person's own corrections", () => {
     const { progress } = written(startProgress(TEXTS, TOLD), 1);
     expect(progress.words).toHaveLength(34);
