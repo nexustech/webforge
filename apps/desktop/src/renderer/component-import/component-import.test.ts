@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ComponentsApi } from "../../shared/ipc/components.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { addComponent, removeComponent } from "../editor/site-components.js";
+import { setFailureLog } from "../log.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { createComponentImport } from "./component-import.js";
 
@@ -34,10 +35,11 @@ function setUp(site: SiteDoc = starterSite()) {
     draft: DRAFT,
     warnings: [],
   }));
+  const cancelCheck = vi.fn<ComponentsApi["cancelCheck"]>(async () => null);
   const trustSource = vi.fn<(source: string) => Promise<boolean>>(async () => true);
   const onAdded = vi.fn();
   const controller = createComponentImport({
-    api: { chooseFile, check },
+    api: { chooseFile, check, cancelCheck },
     session,
     sessionId: () => SESSION,
     trust: { trustSource },
@@ -45,14 +47,14 @@ function setUp(site: SiteDoc = starterSite()) {
   });
   const steps = () => session.history.state.getState().entries.map(({ label }) => label);
   const own = () => Object.values(session.history.document.getState().components);
-  return { session, chooseFile, check, trustSource, onAdded, controller, steps, own };
+  return { session, chooseFile, check, cancelCheck, trustSource, onAdded, controller, steps, own };
 }
 
 describe("adding one from a file (C7, #2165)", () => {
   it("checks the picked text, then trusts exactly that and adds it, in one step", async () => {
     const { controller, check, trustSource, onAdded, steps, own, session } = setUp();
     await controller.pick();
-    expect(check).toHaveBeenCalledExactlyOnceWith(SESSION, DRAFT.source);
+    expect(check).toHaveBeenCalledExactlyOnceWith(SESSION, expect.any(String), DRAFT.source);
     expect(controller.state.getState()).toMatchObject({ step: "passed", name: "Price card" });
     // Nothing is trusted, or in the site, until it's accepted.
     expect(trustSource).not.toHaveBeenCalled();
@@ -89,6 +91,69 @@ describe("adding one from a file (C7, #2165)", () => {
     await controller.keepAndAdd();
     expect(controller.state.getState()).toEqual({ step: "closed" });
     expect([trustSource.mock.calls, steps(), own()]).toEqual([[], [], []]);
+  });
+
+  /** The import with its first check under way, which the test answers. */
+  async function checking() {
+    const made = setUp();
+    const { check, controller } = made;
+    const first = Promise.withResolvers<Awaited<ReturnType<ComponentsApi["check"]>>>();
+    check.mockImplementationOnce(() => first.promise);
+    const picking = controller.pick();
+    await vi.waitFor(() => expect(check).toHaveBeenCalledOnce());
+    return { ...made, first, picking, id: check.mock.calls[0]?.[1] };
+  }
+  const CLOSED = { status: "failed", reason: "closed" } as const;
+
+  it("ends the check main is making as it's closed, once, and none that has ended (#3157)", async () => {
+    const { controller, cancelCheck, id, first, picking } = await checking();
+    controller.close();
+    controller.close();
+    expect(cancelCheck).toHaveBeenCalledExactlyOnceWith(id);
+    first.resolve(CLOSED);
+    await picking;
+
+    await controller.pick();
+    expect(controller.state.getState()).toMatchObject({ step: "passed" });
+    controller.close();
+    expect(cancelCheck).toHaveBeenCalledOnce();
+  });
+
+  it("ends it for another file, whose own check it leaves, and not for no file", async () => {
+    const { controller, chooseFile, check, cancelCheck, id, first, picking } = await checking();
+    chooseFile.mockResolvedValueOnce({ status: "cancelled" });
+    await controller.pick();
+    expect(cancelCheck).not.toHaveBeenCalled();
+    expect(controller.state.getState()).toMatchObject({ step: "checking" });
+
+    const second = Promise.withResolvers<Awaited<ReturnType<ComponentsApi["check"]>>>();
+    check.mockImplementationOnce(() => second.promise);
+    const again = controller.pick();
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+    expect(cancelCheck).toHaveBeenCalledExactlyOnceWith(id);
+    // The first's answer comes late: the second can still be ended.
+    first.resolve(CLOSED);
+    await picking;
+    controller.close();
+    expect(check.mock.calls[1]?.[1]).not.toBe(id);
+    expect(cancelCheck).toHaveBeenLastCalledWith(check.mock.calls[1]?.[1]);
+    second.resolve(CLOSED);
+    await again;
+  });
+
+  it("stays closed when the check can't be ended, and logs it", async () => {
+    const logged = vi.fn(async () => undefined);
+    setFailureLog(logged);
+    const { controller, cancelCheck, first, picking } = await checking();
+    cancelCheck.mockRejectedValueOnce(new Error("gone"));
+    controller.close();
+    first.resolve(CLOSED);
+    await picking;
+    await vi.waitFor(() =>
+      expect(logged).toHaveBeenCalledExactlyOnceWith("componentImport.cancelCheck", "Error"),
+    );
+    expect(controller.state.getState()).toEqual({ step: "closed" });
+    setFailureLog(undefined);
   });
 
   it("keeps what it showed when no other file is picked, and opens one picker at a time", async () => {

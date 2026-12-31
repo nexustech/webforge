@@ -13,12 +13,20 @@ export function codeOf(source: string): string {
 /** A job without its id, whichever kind it is. */
 type AskedJob = ViewJob extends infer Job ? (Job extends ViewJob ? Omit<Job, "id"> : never) : never;
 
-/** What a component's code is run as, from `address`, so an error's stack says where in it. */
-type Run = (code: string, address: string) => unknown;
+/** What a component's code is made a function of `names` as, from `address`, so an error's stack says where in it. */
+type Run = (code: string, address: string, names: readonly string[]) => unknown;
+
+/** What only a page of its own has: its code is given them, as Node's own must stay as they are. */
+const ITS_OWN = ["Date", "Intl"] as const;
+
+/** Node, as far as it's used here: this folder is a browser's code, so it has none of its types. */
+const { process } = globalThis as unknown as {
+  process: { getBuiltinModule(name: "node:vm"): { runInNewContext(code: string): object } };
+};
 
 /** Two lines further down than in a window, as `Function` puts two of its own first. */
-const asFunction: Run = (code, address) =>
-  new Function("module", "exports", "require", `${code}\n//# sourceURL=${address}`);
+const asFunction: Run = (code, address, names) =>
+  new Function(...names, `${code}\n//# sourceURL=${address}`);
 
 /** A window as the page uses it, and main at the other end of its `fetch`. */
 export function page(modules: Readonly<Record<string, string>>, run: Run = asFunction) {
@@ -26,6 +34,7 @@ export function page(modules: Readonly<Record<string, string>>, run: Run = asFun
   const waiting: ((response: Response) => void)[] = [];
   let onAnswer: () => void = () => undefined;
   const scope: Record<string, unknown> = {
+    ...process.getBuiltinModule("node:vm").runInNewContext("({ Date, Intl })"),
     JSON: { ...JSON, parse: JSON.parse, stringify: JSON.stringify },
     Reflect,
     TextEncoder,
@@ -47,7 +56,9 @@ export function page(modules: Readonly<Record<string, string>>, run: Run = asFun
           const code = modules[script.src.slice("/c/".length, -".js".length)];
           if (code === undefined) return script.onerror();
           const loader = scope.__webforgeComponent as (body: unknown) => void;
-          loader(run(code, script.src));
+          const names = ["module", "exports", "require", ...ITS_OWN];
+          const body = run(code, script.src, names) as (...given: unknown[]) => void;
+          loader((...given: unknown[]) => body(...given, ...ITS_OWN.map((name) => scope[name])));
           script.onload();
         },
       },

@@ -1,7 +1,7 @@
 // What the check of a site's own component (C8, #2166) says to whoever puts its code right: the
 // words for each problem, and the problems with what the component says of itself.
 
-import { formatList, formatNumber, t } from "@webforge/i18n";
+import { formatList, formatNumber, plural, t } from "@webforge/i18n";
 import {
   COLOR_ROLES,
   COMPONENT_CATEGORY_MAX,
@@ -45,12 +45,27 @@ function textOn(name: string): string | undefined {
   return `text-${role.startsWith("base-") ? "base" : role}-content`;
 }
 
+/** The most lines the words give besides the first: the rest are counted. */
+const LINES_MAX = 4;
+
+/** The words for `problem`, with the other lines that have it (#3140). */
+function wordsWithLines(problem: ComponentProblem): string {
+  const { alsoOn = [], guessed } = problem;
+  const words = wordsOf(problem);
+  if (alsoOn.length === 0) return words;
+  const lines = formatList(alsoOn.slice(0, LINES_MAX).map(String), {
+    more: Math.max(0, alsoOn.length - LINES_MAX),
+  });
+  const how = guessed ? "mayAlsoBeOn" : "alsoOn";
+  return plural(`componentCheck.${how}`, alsoOn.length, { problem: words, lines });
+}
+
 /**
- * The words for `problem`: what's wrong, then what to do, and when it happens if not at once. Its
- * line and `details` go beside them.
+ * The words for `problem`: what's wrong, then what to do, the other lines that have it, and when it
+ * happens if not at once. Its first line and `details` go beside them.
  */
 export function problemWords(problem: ComponentProblem): string {
-  const words = wordsOf(problem);
+  const words = wordsWithLines(problem);
   return problem.when === undefined
     ? words
     : t("componentCheck.when", {

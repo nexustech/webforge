@@ -145,12 +145,12 @@ export const templates = {
     "A few sentences: what you offer, who for, and what makes you different. Once your site opens, the assistant writes its home and About pages' words from this, for you to check. It's kept as your site's style brief, which the assistant and AI apps read before they style it: change or clear it in Site Settings.",
   // The language the assistant writes in and the site is made in (#3150), asked with the above.
   "quickStart.language": "Site language",
-  // Under it, for any but English, which the templates are in. A draft doesn't always reach the end
-  // of a home page (#3155), so it says "many".
+  // Under it, for any but English, which the templates are in. The assistant writes every text of
+  // those two pages (#3155), and nothing else of the site.
   "quickStart.languageNote":
-    "Once your site opens, the assistant writes many of your pages' words in this language. The template's other words stay in English until you change them.",
+    "Once your site opens, the assistant writes your home and About pages' words in this language. The other pages, the menu, the header and the footer stay in English until you change them.",
   "quickStart.languageNoteEmpty":
-    "Your site starts with the template's English words. Tell us about your business above, and the assistant writes many of your pages' words in this language.",
+    "Your site starts with the template's English words. Tell us about your business above, and the assistant writes your home and About pages' words in this language.",
   // And for Arabic, Hebrew, Persian and Urdu.
   "quickStart.languageLeftToRight": "The layout stays left to right.",
   // A look.

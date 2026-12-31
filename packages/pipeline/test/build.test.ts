@@ -2697,6 +2697,24 @@ describe("buildSite: site files (3.5)", () => {
     scaledTestTimeout(60_000),
   );
 
+  it(
+    "fills in {year} in what a component of the site's own draws from its text (#3137)",
+    async () => {
+      const card = testComponent("pricecard0000000");
+      const props = { text: "© {year} Rosa's" };
+      const drawings = drawnForBuild({
+        [ownDrawingKey(card, props)]: { html: "<p>© {year} Rosa&#x27;s</p>" },
+      });
+      const site = siteWith([{ type: card.type, props: { id: "shown", ...props } }]);
+      const library = withStoredComponents(siteLibrary, [card], drawings);
+
+      const page = text(await buildSite(site, library, resources, { year: 2031 }), "index.html");
+      expect(page).toMatch(/<p>© 2031 Rosa/);
+      expect(page).not.toContain("{year}");
+    },
+    scaledTestTimeout(60_000),
+  );
+
   describe("AI-readable copies (F-EX-5)", () => {
     const readable = (address?: string): SiteSnapshot => ({
       ...withNotFound(address === undefined ? {} : { "address.url": address }),
