@@ -189,6 +189,7 @@ const BOX = cn(
   editableBoxClass,
   "[&_p]:m-0 [&_p+p]:mt-1.5 [&_li_p]:m-0 [&_:is(ul,ol)]:my-1.5 [&_:is(ul,ol)]:pl-5",
   "[&_ul]:list-disc [&_ol]:list-decimal",
+  "[&_blockquote]:my-1.5 [&_blockquote]:border-s-2 [&_blockquote]:border-current/40 [&_blockquote]:ps-2",
   "[&_a]:text-info [&_a]:underline",
   "[&_span[class^=bg-]]:rounded-xs [&_span[class^=bg-]]:bg-ring/25!",
   // A link's own colour is too faint on a highlight: its underline still shows it's one.

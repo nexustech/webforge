@@ -105,20 +105,17 @@ export function clearEditedExamples(
 }
 
 /**
- * A testimonial's fields that a made-up one makes up: the review, who gave it and who they are. A
- * generated or template sample testimonial is always marked on them (#1228, WN-3): on a live site
- * it would be a fake review.
+ * Marks what `props`, a testimonial's, says somebody said as an example (#1228, WN-3), on each of
+ * `fields` that has a value: those its component names as `saidBy`. On a live site a made-up one
+ * would be a fake review.
  */
-export const TESTIMONIAL_EXAMPLE = {
-  type: "Testimonial",
-  fields: ["quote", "name", "role"],
-} as const;
-
-/** Marks the testimonial with `props` as an example, on each of its fields that has a value. */
-export function markTestimonial(props: Marked & Readonly<Record<string, unknown>>): void {
+export function markSaid(
+  props: Marked & Readonly<Record<string, unknown>>,
+  fields: readonly string[],
+): void {
   markExamples(
     props,
-    TESTIMONIAL_EXAMPLE.fields.filter((field) => {
+    fields.filter((field) => {
       const value = props[field];
       return typeof value === "string" && value.trim() !== "";
     }),

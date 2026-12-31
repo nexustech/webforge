@@ -12,7 +12,6 @@ export const testimonials = {
   "field.testimonialsLayout.photos": "Image beside each quote",
   "field.testimonialsLayout.single": "One at a time",
   "field.testimonialsLayout.wall": "Wall",
-  "field.quote": "Quote",
   "field.testimonialName": "Name",
   "field.testimonialRole": "Who they are",
   "field.photo": "Image",

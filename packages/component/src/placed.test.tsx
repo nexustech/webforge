@@ -9,7 +9,12 @@ import {
   Tab,
   Tabs,
 } from "@webforge/component";
-import { cleanedDrawing } from "@webforge/site-components";
+import {
+  cleanedDrawing,
+  EDITOR_RENDER_CONTEXT,
+  renderNodesToHtml,
+  siteLibrary,
+} from "@webforge/site-components";
 import {
   BEHAVIOUR_ATTRIBUTE,
   BODY_TEXT_CLASSES,
@@ -194,8 +199,23 @@ describe("what a component has only a place for (#2163)", () => {
   it("shows rich text with running text's gaps and markers, its links in the colour round them", () => {
     const [, classes = ""] = /class="contents ([^"]*)"/.exec(drawn({ blurb: true })) ?? [];
     const lists = (all: string) => all.split(" ").filter((name) => !/_a[\]:]|text-body/.test(name));
+    const drawnOnes = lists(classes.replaceAll("&amp;", "&"));
+    const isQuotation = (name: string) => name.startsWith("[&_blockquote]:");
 
-    expect(lists(classes.replaceAll("&amp;", "&"))).toEqual(lists(BODY_TEXT_CLASSES));
+    expect(drawnOnes.filter((name) => !isQuotation(name))).toEqual(lists(BODY_TEXT_CLASSES));
+    // A quotation's line and indent are the Quote's (#3143), which the theme's rule for ours has too.
+    const quote = renderNodesToHtml(
+      [{ type: "Quote", props: { id: "quote" } }],
+      siteLibrary,
+      EDITOR_RENDER_CONTEXT,
+    );
+    const ofQuote = /<figure class="([^"]*)"/.exec(quote)?.[1]?.split(" ") ?? [];
+    expect(drawnOnes.filter(isQuotation)).toEqual([
+      "[&_blockquote]:my-4",
+      ...ofQuote
+        .filter((name) => /^(?:border-s|ps)-\d/.test(name))
+        .map((name) => `[&_blockquote]:${name}`),
+    ]);
     expect(lists(BODY_TEXT_CLASSES).length).toBeGreaterThan(5);
     expect(classes).toContain("[&amp;_a]:underline [&amp;_a]:[color:currentColor]");
   });

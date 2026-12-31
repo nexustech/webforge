@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { PuckRichText } from "@puckeditor/core/rich-text";
-import { type Editor, getSchema } from "@tiptap/core";
+import { getSchema } from "@tiptap/core";
 import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { richTextField } from "./rich-text.js";
-import { createTextEditor, type TextEditor, type TextEditorOptions } from "./text-editor.js";
+import type { TextEditor, TextEditorOptions } from "./text-editor.js";
+import { panelEditor, paste, placeIn } from "./text-editor.test-helper.js";
 
 // The editor of rich text outside the canvas (#2853), as the Edit panel's field uses it.
 
@@ -15,41 +16,16 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** An editor of `text`, with what it sent, and Tiptap's own editor to type and select with. */
+/** {@link panelEditor}, destroyed after the test, and a way to select words in it. */
 function editing(text: string, options: Partial<TextEditorOptions> = {}) {
-  const element = document.body.appendChild(document.createElement("div"));
-  const sent: string[] = [];
-  const editor = createTextEditor({
-    element,
-    text,
-    maxLength: 20_000,
-    onChange: (next) => sent.push(next),
-    pickLink: async () => undefined,
-    ...options,
-  });
-  made = editor;
-  const box = element.querySelector<HTMLElement & { editor?: Editor }>(".ProseMirror");
-  if (box?.editor === undefined) throw new Error("no editor");
-  const tiptap = box.editor;
+  const panel = panelEditor(text, options);
+  made = panel.editor;
   /** Selects the first `words` in the text. */
   const select = (words: string) => {
-    tiptap.state.doc.descendants((node, at) => {
-      const start = node.isText ? (node.text ?? "").indexOf(words) : -1;
-      if (start < 0) return;
-      tiptap.commands.setTextSelection({ from: at + start, to: at + start + words.length });
-    });
+    const from = placeIn(panel.tiptap.state.doc, words);
+    panel.tiptap.commands.setTextSelection({ from, to: from + words.length });
   };
-  return { editor, sent, box, tiptap, select };
-}
-
-/** Pastes `text`, and `html` as a page or Word gives it, at the selection, from the clipboard. */
-function paste({ view }: Editor, text: string, html?: string) {
-  const clipboardData = new DataTransfer();
-  clipboardData.setData("text/plain", text);
-  if (html !== undefined) clipboardData.setData("text/html", html);
-  view.dom.dispatchEvent(
-    new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-  );
+  return { ...panel, select };
 }
 
 describe("createTextEditor (#2853)", () => {
