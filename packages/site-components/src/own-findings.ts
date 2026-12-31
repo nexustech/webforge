@@ -316,8 +316,8 @@ function patternOf({ code, name = "", field }: Found): RegExp | undefined {
 }
 
 /**
- * Makes each thing found in a drawing of `source` a problem, in a list, with the first line of
- * `source` that has it, if any does: it may be another use of the same thing, so its words name the
+ * Makes each thing found in a drawing of `source` a problem, in a list, with every line of `source`
+ * that has it (#3140), if any does: one may be another use of the same thing, so its words name the
  * thing too. `when`, the draw that showed it. Each is looked for once, however many draws have it.
  *
  * None for one more of a code that has as many already as a check tells of: a drawing can have
@@ -327,14 +327,22 @@ export function problemsFoundIn(
   source: string,
 ): (found: Found, when?: ComponentProblem["when"]) => readonly ComponentProblem[] {
   const ends = [...source.matchAll(/\n/g)].map(({ index }) => index);
-  const lines = new Map<string, number | undefined>();
+  const lines = new Map<string, readonly number[]>();
   const counts = new Map<ComponentProblemCode, number>();
-  const lineOf = (found: Found): number | undefined => {
-    const match = patternOf(found)?.exec(source);
-    if (match == null) return undefined;
-    const end = match.index + match[0].length;
-    const after = ends.findIndex((each) => each >= end);
-    return (after === -1 ? ends.length : after) + 1;
+  const linesOf = (found: Found): readonly number[] => {
+    const pattern = patternOf(found);
+    if (pattern === undefined) return [];
+    const on = new Set<number>();
+    // They come in order, so the lines are gone through once.
+    let passed = 0;
+    for (const { 0: text, index } of source.matchAll(new RegExp(pattern, `${pattern.flags}g`))) {
+      const end = index + text.length;
+      while (passed < ends.length && (ends[passed] ?? 0) < end) passed += 1;
+      on.add(passed + 1);
+      // Every use of the helper is found, and only one is known to lack something.
+      if (found.code === "option-needed") break;
+    }
+    return [...on];
   };
   return (found, when) => {
     const { code, ...about } = found;
@@ -343,8 +351,8 @@ export function problemsFoundIn(
       const count = counts.get(code) ?? 0;
       if (count === COMPONENT_PROBLEMS_MAX) return [];
       counts.set(code, count + 1);
-      lines.set(key, lineOf(found));
+      lines.set(key, linesOf(found));
     }
-    return [componentProblem(code, { ...about, line: lines.get(key), when })];
+    return [componentProblem(code, { ...about, lines: lines.get(key), guessed: true, when })];
   };
 }

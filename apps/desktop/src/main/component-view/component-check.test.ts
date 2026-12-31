@@ -24,8 +24,8 @@ import type { ComponentView, ReadOutcome, TryOutcome, ViewEnd } from "./componen
 type Compiled = Awaited<ReturnType<ComponentCompiler["compile"]>>;
 
 /** Runs a component's code with its lines where a window has them. */
-const asInAWindow = (code: string, address: string) =>
-  compileFunction(code, ["module", "exports", "require"], { filename: address });
+const asInAWindow = (code: string, address: string, names: readonly string[]) =>
+  compileFunction(code, names, { filename: address });
 
 /** What the compiler's process answers, made here. */
 function compiledHere(source: string): Compiled {
@@ -65,6 +65,8 @@ function setUp({
 } = {}) {
   const compile = vi.fn(async (source: string) => compiled.shift() ?? compiledHere(source));
   const views: Record<"read" | "tryOut" | "end", ReturnType<typeof vi.fn>>[] = [];
+  /** The step the next view hangs at, until it's ended, and who hears it got there. */
+  let hang: { readonly step: "read" | "tryOut"; readonly reached: () => void } | undefined;
   let mayStart = true;
   const { check, stop } = createComponentCheck({
     compiler: { compile },
@@ -77,18 +79,29 @@ function setUp({
         if (quits) mayStart = false;
         return { status: "lost", end: lost ?? "ended" } as const;
       };
+      const ended = Promise.withResolvers<void>();
+      /** Whether this view hangs at `step`, as one does whose code never ends: only its end is an end. */
+      const hangsAt = async (step: "read" | "tryOut") => {
+        if (hang?.step !== step) return false;
+        hang.reached();
+        hang = undefined;
+        await ended.promise;
+        return true;
+      };
       const view = {
         read: vi.fn(async ({ module, code }: Parameters<ComponentView["read"]>[0]) => {
+          if (await hangsAt("read")) return { status: "lost", end: "ended" } as const;
           if (lost !== undefined && lostAt === undefined) return gone() satisfies ReadOutcome;
           its = page({ [module]: code }, asInAWindow);
           return (await its.read(module)) as ReadAnswer;
         }),
         tryOut: vi.fn(async ({ module, values }: Parameters<ComponentView["tryOut"]>[0]) => {
           draws += 1;
+          if (await hangsAt("tryOut")) return { status: "lost", end: "ended" } as const;
           if (draws === lostAt) return gone() satisfies TryOutcome;
           return (await its?.tryOut(module, values)) as TryAnswer;
         }),
-        end: vi.fn(),
+        end: vi.fn(() => ended.resolve()),
         ended: () => undefined,
       };
       views.push(view);
@@ -100,6 +113,12 @@ function setUp({
     stop,
     compile,
     views,
+    /** Has the next view hang at `step`; `reached` once it does. */
+    holdNext: (step: "read" | "tryOut") => {
+      const { promise: reached, resolve } = Promise.withResolvers<void>();
+      hang = { step, reached: resolve };
+      return { reached };
+    },
     quit: () => {
       mayStart = false;
     },
@@ -344,6 +363,7 @@ ${define("fields", "defaults")}`,
     source: withParts("<div>{title}{(<Link {...({} as any)}>{go && title}</Link>)}</div>"),
     is: { name: "value", field: "Link" },
   },
+  clock: { source: drawing("<p>\n{new Date().getFullYear()}</p>"), is: { line: 7 } },
 };
 
 const codes = Object.keys(COMPONENT_PROBLEMS) as ComponentProblemCode[];
@@ -365,6 +385,78 @@ describe("what the check says of a broken component (C8, #2166)", () => {
     const words = problemWords(problem);
     for (const each of [is.name, is.field]) if (each) expect(words).toContain(`“${each}”`);
     expect(words).not.toMatch(/\{(?!appName)/);
+  });
+
+  /** What's found of each `code` in `source`: its first line, then the others. */
+  const linesOf = async (source: string, code: ComponentProblemCode) => {
+    const answer = await setUp().check(source);
+    const all =
+      answer.status === "refused"
+        ? answer.problems
+        : answer.status === "passed"
+          ? answer.warnings
+          : [];
+    return all
+      .filter((each) => each.code === code)
+      .map(({ line, alsoOn = [] }) => [line, ...alsoOn]);
+  };
+
+  it.each([
+    ["handler", drawing("<b onClick={() => 1}>a\n<i onClick={() => 1}>a</i></b>"), [6, 7]],
+    ["network", `${define()}\nfetch("/a");\nfetch("/b");`, [8, 9]],
+    ["require", `${define()}\nrequire("fs");\nrequire("os");`, [8, 9]],
+    ["runs-text", `${define()}\neval("1");\neval("2");`, [8, 9]],
+    ["script", drawing("<div><script>a</script>\n<script>b</script></div>"), [6, 7]],
+    ["taken-out", drawing("<p tabIndex={0}>a\n<b tabIndex={1}>b</b></p>"), [6, 7]],
+    ["form", drawing("<div>a<input />\n<select /></div>"), [6, 7]],
+    ["class-page", drawing('<p className="modal">a\n<b className="modal">b</b></p>'), [6, 7]],
+    ["no-such-field", withParts("<p>{title}{values.titel}\n{values.titel}</p>"), [8, 9]],
+    [
+      "clock",
+      `const now = Date.now();\n${drawing("<p>{now}\n{new Date().getDay()}\n{Date.now()}</p>")}`,
+      [1, 8, 9],
+    ],
+  ] as const)(
+    "gives a repeated mistake once, with every line: %s (#3140)",
+    async (code, source, lines) => {
+      expect(await linesOf(source, code)).toEqual([lines]);
+    },
+  );
+
+  it("tells of a tag a list draws many times once, on the one line it's on", async () => {
+    const many = drawing(
+      "<div>{Array.from({ length: 50 }, (_, n) => <p key={n} tabIndex={n}>a</p>)}</div>",
+    );
+    expect(await linesOf(many, "taken-out")).toEqual([[6]]);
+  });
+
+  it("warns of the present date only where the draw that has none asks for it (#3137)", async () => {
+    const dated = (starts: string) =>
+      define(`{ day: ${text} }`, `{ day: "${starts}" }`).replace(
+        "() => <p>a</p>",
+        "({ day }) => <p>{(day ? new Date(day) : new Date()).getFullYear()}</p>",
+      );
+    expect(await setUp().check(dated("2026-01-01"))).toMatchObject({
+      status: "passed",
+      warnings: [{ code: "clock", line: 6, when: "emptied" }],
+    });
+    // Empty as it starts, it asks at once.
+    const [warning] = await setUp()
+      .check(dated(""))
+      .then((answer) => (answer.status === "passed" ? answer.warnings : []));
+    expect(warning).toEqual({ code: "clock", line: 6 });
+  });
+
+  it("says a date asked for at once is, though that draw threw and a later one didn't (#3137)", async () => {
+    const throws = define(`{ day: ${text} }`, '{ day: "a" }').replace(
+      "() => <p>a</p>",
+      "({ day }) => { const now = Date.now(); if (day) throw new Error('No'); return <p>{now}</p>; }",
+    );
+    const answer = await setUp().check(throws);
+    expect(answer.status === "refused" && answer.problems).toEqual([
+      expect.objectContaining({ code: "threw", line: 6 }),
+      { code: "clock", line: 6 },
+    ]);
   });
 
   it("names a list's item's field with its list's", async () => {
@@ -537,7 +629,7 @@ describe("the check of a component (C8, #2166)", () => {
 
   it.each([
     ["progress", { code: "taken-out", name: "<progress>", line: 40 }],
-    ["tabindex", { code: "taken-out", name: "tabindex", line: 49 }],
+    ["tabindex", { code: "taken-out", name: "tabindex", line: 49, alsoOn: [57], guessed: true }],
   ])("passes one an AI wrote, naming the one thing it loses: %s", async (name, warning) => {
     expect(await setUp().check(trialAnswer(name))).toMatchObject({
       status: "passed",
@@ -632,6 +724,99 @@ describe("the check of a component (C8, #2166)", () => {
       },
     });
     expect(await read.check(define())).toEqual({ status: "failed", reason: "closed" });
+  });
+
+  describe("one that's cancelled (#3157)", () => {
+    const CLOSED = { status: "failed", reason: "closed" };
+
+    it("never starts while it waits its turn, and the one before it goes on", async () => {
+      const held = Promise.withResolvers<Compiled>();
+      const { check, compile } = setUp();
+      compile.mockImplementationOnce(() => held.promise);
+      const first = check(define());
+      const cancel = new AbortController();
+      const second = check(define("[]"), cancel.signal);
+      cancel.abort();
+      expect(await second).toEqual(CLOSED);
+      held.resolve(compiledHere(define()));
+      expect(await first).toMatchObject({ status: "passed" });
+      expect(compile).toHaveBeenCalledOnce();
+      // Nor one that was cancelled before it was asked for.
+      expect(await check(define(), AbortSignal.abort())).toEqual(CLOSED);
+      expect(compile).toHaveBeenCalledOnce();
+    });
+
+    it("leaves a compile that hangs, and the next one is checked meanwhile", async () => {
+      const { check, compile, views } = setUp();
+      compile.mockImplementationOnce(() => new Promise(() => undefined));
+      const cancel = new AbortController();
+      const first = check(define(), cancel.signal);
+      await expect.poll(() => compile.mock.calls.length).toBe(1);
+      const second = check(define());
+      cancel.abort();
+      expect(await first).toEqual(CLOSED);
+      expect(await second).toMatchObject({ status: "passed" });
+      // No second try, and no view, for the first.
+      expect(compile).toHaveBeenCalledTimes(2);
+      expect(views).toHaveLength(1);
+    });
+
+    it.each(["read", "tryOut"] as const)("ends its view, once, at its %s", async (step) => {
+      const { check, stop, views, holdNext } = setUp();
+      // Each order, as when the site closes with the dialog open.
+      for (const ends of [["cancel"], ["stop"], ["cancel", "stop"], ["stop", "cancel"]]) {
+        const cancel = new AbortController();
+        const held = holdNext(step);
+        const first = check(define(), cancel.signal);
+        await held.reached;
+        for (const each of ends) each === "stop" ? stop() : cancel.abort();
+        const second = check(define());
+        expect(await first).toEqual(CLOSED);
+        expect(await second).toMatchObject({ status: "passed" });
+        expect(views.at(-2)?.end).toHaveBeenCalledOnce();
+      }
+    });
+
+    it("leaves what reads its drawing, and the next one's is read once that has ended", async () => {
+      const first = Promise.withResolvers<undefined>();
+      const reads: string[] = [];
+      const { check, views } = setUp({
+        checkTried: async (job) => {
+          reads.push(job.source);
+          return reads.length === 1 ? first.promise : checkedHere(job);
+        },
+      });
+      const cancel = new AbortController();
+      const asked = check(define(), cancel.signal);
+      await expect.poll(() => reads.length).toBe(1);
+      cancel.abort();
+      expect(await asked).toEqual(CLOSED);
+
+      // Another that's cancelled as it waits to be read never is.
+      const between = new AbortController();
+      const waits = check(drawing("<i>b</i>"), between.signal);
+      await expect.poll(() => views[1]?.tryOut.mock.calls.length).toBe(1);
+      const next = check(drawing("<i>c</i>"));
+      between.abort();
+      expect(await waits).toEqual(CLOSED);
+      await expect.poll(() => views[2]?.tryOut.mock.calls.length).toBe(1);
+      expect(reads).toHaveLength(1);
+
+      first.resolve(undefined);
+      expect(await next).toMatchObject({ status: "passed" });
+      expect(reads).toEqual([define(), drawing("<i>c</i>")]);
+    });
+
+    it("gives no verdict when it comes as the last step ends", async () => {
+      const cancel = new AbortController();
+      const { check } = setUp({
+        checkTried: async () => {
+          cancel.abort();
+          return [];
+        },
+      });
+      expect(await check(define(), cancel.signal)).toEqual(CLOSED);
+    });
   });
 
   it("starts nothing once Webforge is closing", async () => {

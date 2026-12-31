@@ -20,6 +20,7 @@ Run from the repository's root. The week runs Monday to Sunday, UTC.
 
 - **Merge stages:** `pnpm merge-stages --since <Monday> --until <Sunday>`.
 - **Every job's headroom, and the long tests:** `pnpm e2e-durations --check`. It fails when a job took over 75% of its limit, was stopped at it, or has no run to measure.
+- **Faults the lighter runs let through:** the week's nightly comments on `found-by/ci` issues. For each failure on Linux a merge caused, `CI passed` on that merge's last run says whether it was code-only, and links the full run it rests on, which shows the jobs that pull request needed (#3168). Two that a queue run with every Linux job would have caught, and `QUEUE_CODE_ONLY` is turned off: say so first in the report.
 - **Code health:** `pnpm code-health` on `main`, against the week before.
 - **PR screenshots:** `git ls-remote origin 'refs/pr-screenshots/*'` (they left `main` on 8 Dec).
 - **The machine's load:** from the load monitor's CSV, `$HOME\.webforge-coordinator\machine-load-week.csv` (see `coordinator-resume`): minutes at 90% CPU or more, and heavy runs that overlapped.

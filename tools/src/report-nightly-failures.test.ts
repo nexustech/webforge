@@ -150,6 +150,13 @@ describe("what was merged since the job last passed (#2910)", () => {
     expect(calls.filter((call) => call.includes("runs/5/jobs"))).toHaveLength(1);
   });
 
+  it("lists every merge of a day with ten, one a line (#3168)", () => {
+    const titles = Array.from({ length: 10 }, (_, at) => `fix(a): ${at} (#${at})`);
+    const body = said(mergesSince(7, RUN, fakeGh(titles).gh)(MAC));
+    const list = titles.map((title) => `- ${title}`).join("\n");
+    expect(body.endsWith(`(444444444): 10.\n${list}`)).toBe(true);
+  });
+
   it("lists the newest 50, and says how many came before", () => {
     const titles = Array.from({ length: 60 }, (_, at) => `chore: ${at}`);
     const body = said(mergesSince(7, RUN, fakeGh(titles).gh)(MAC));
