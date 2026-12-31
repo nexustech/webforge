@@ -85,6 +85,7 @@ describe("createComponentView (6.23)", () => {
       ["tryOut", drawn],
       ["draw", { status: "tried", html: "", missing: [] }],
       ["tryOut", { status: "untried", reason: "threw", details: "x".repeat(VIEW_ERROR_MAX + 1) }],
+      ["tryOut", { status: "tried", html: "", missing: [], clock: [0] }],
       ["draw", { status: "read", descriptor: {} }],
       ["draw", { status: "unread", reason: "threw", details: "secret" }],
       ["draw", { status: "failed", reason: "threw", details: "secret" } as ViewAnswer],

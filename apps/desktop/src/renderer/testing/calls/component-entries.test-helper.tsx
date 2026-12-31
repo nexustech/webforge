@@ -15,13 +15,14 @@ const { source, contract, descriptor } = testComponent("card000000000000", { lab
 
 /** Its row in the Add panel, which runs the controller's `pick`, and its dialog. */
 const draw: CallEntry["draw"] = (give) => {
-  const api: Pick<ComponentsApi, "chooseFile" | "check"> = {
+  const api: Pick<ComponentsApi, "chooseFile" | "check" | "cancelCheck"> = {
     chooseFile: async () => ({ status: "chosen", name: "price-card.tsx", source }),
     check: async () => ({
       status: "passed",
       draft: { source, contract, descriptor },
       warnings: [],
     }),
+    cancelCheck: async () => null,
   };
   give(api);
   const session = sessionWith();
@@ -29,7 +30,8 @@ const draw: CallEntry["draw"] = (give) => {
     // As they're called: the judge puts its fault in after.
     api: {
       chooseFile: (sessionId) => api.chooseFile(sessionId),
-      check: (sessionId, text) => api.check(sessionId, text),
+      check: (...asked) => api.check(...asked),
+      cancelCheck: (operationId) => api.cancelCheck(operationId),
     },
     session,
     sessionId: () => "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",

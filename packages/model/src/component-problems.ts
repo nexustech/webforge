@@ -85,6 +85,8 @@ export const COMPONENT_PROBLEMS = {
   "no-such-field": "warning",
   "no-such-option": "warning",
   "option-needed": "warning",
+  // It asks for the present date or time, which a website made once doesn't have (#3137).
+  clock: "warning",
 } as const satisfies Readonly<Record<string, "error" | "warning">>;
 
 /** One of {@link COMPONENT_PROBLEMS}. */
@@ -106,6 +108,9 @@ export type ProblemWhen = (typeof PROBLEM_WHENS)[number];
 /** The most problems one check gives: the errors first. */
 export const COMPONENT_PROBLEMS_MAX = 20;
 
+/** The most lines a problem gives besides its first: how many more there are is counted from these. */
+const PROBLEM_LINES_MAX = 1_000;
+
 /** The longest a problem's `name` or `field` is, and its `details`, in characters. */
 export const PROBLEM_NAME_MAX = 200;
 const PROBLEM_DETAILS_MAX = 500;
@@ -117,6 +122,8 @@ export const componentProblemSchema = z.strictObject({
   code: z.enum(codes),
   /** The line of its source, from 1, where one is to blame. */
   line: z.int().positive().optional(),
+  /** The other lines that have the same mistake, in order, where there are any (#3140). */
+  alsoOn: z.array(z.int().positive()).min(1).max(PROBLEM_LINES_MAX).readonly().optional(),
   /** The field it's about, as the code reaches it: `prices.photo`. Or the helper: `Picture`. */
   field: z.string().max(PROBLEM_NAME_MAX).optional(),
   /** What the code wrote: a tag, a name, an address. The code's own words, never Webforge's. */
@@ -148,18 +155,34 @@ export type ComponentPlace = Readonly<z.infer<typeof componentPlaceSchema>>;
 const quoted = (text: string): string =>
   oneLine(text, PROBLEM_NAME_MAX).replace(/[\u201C-\u201F\u275D\u275E\u301D\u301E\uFF02]/g, '"');
 
+/** Where a problem is, for the `lines` that have it, in order: none when no line is known. */
+function onLines([line, ...others]: readonly number[]): Pick<ComponentProblem, "line" | "alsoOn"> {
+  if (line === undefined) return {};
+  return others.length === 0 ? { line } : { line, alsoOn: others.slice(0, PROBLEM_LINES_MAX) };
+}
+
 /**
  * A problem with what the component's code wrote made safe to show in a sentence: one line, with
  * nothing in it that hides or turns the words round it, or ends the quotation marks it's in, and cut
- * to length. Made here, where each problem is, so no one who shows it can forget.
+ * to length. Made here, where each problem is, so no one who shows it can forget. `lines` are all it's
+ * on, in order, for one that's on several.
  */
 export function componentProblem(
   code: ComponentProblemCode,
-  { line, field, name, details, when }: Omit<ComponentProblem, "code"> = {},
+  {
+    line,
+    lines = line === undefined ? [] : [line],
+    field,
+    name,
+    details,
+    when,
+  }: Omit<ComponentProblem, "code" | "alsoOn"> & {
+    readonly lines?: readonly number[] | undefined;
+  } = {},
 ): ComponentProblem {
   return {
     code,
-    ...(line === undefined ? {} : { line }),
+    ...onLines(lines),
     ...(field === undefined ? {} : { field: quoted(field) }),
     ...(name === undefined ? {} : { name: quoted(name) }),
     ...(details === undefined ? {} : { details: oneLine(details, PROBLEM_DETAILS_MAX) }),
@@ -171,29 +194,39 @@ export function componentProblem(
 export const isProblemError = ({ code }: ComponentProblem): boolean =>
   COMPONENT_PROBLEMS[code] === "error";
 
+/** What a mistake on each line is another one: its line is where the code can't be read, or stopped. */
+const ONE_EACH_LINE: ReadonlySet<ComponentProblemCode> = new Set(["syntax", "threw"]);
+
+/** The lines that have `problem`, the first of them first. */
+const linesOf = ({ line, alsoOn = [] }: ComponentProblem): readonly number[] =>
+  line === undefined ? [] : [line, ...alsoOn];
+
 /**
- * `problems` as a check gives them: each once, by the first line and then the first draw that has it,
- * the errors first, then a form, which visitors would lose the most by, then the rest, each by
+ * `problems` as a check gives them: each once, with every line that has it (#3140) and the first draw
+ * that does, the errors first, then a form, which visitors would lose the most by, then the rest, each by
  * line, and {@link COMPONENT_PROBLEMS_MAX} at most.
  */
 export function worstProblems(problems: readonly ComponentProblem[]): ComponentProblem[] {
-  const byLine = (a: ComponentProblem, b: ComponentProblem) => (a.line ?? 0) - (b.line ?? 0);
-  const first = new Map<string, ComponentProblem>();
-  for (const problem of problems.toSorted(byLine)) {
-    const { code, field, name, details } = problem;
-    // The same mistake on two lines is one to put right in both; a syntax's has no name to tell by.
-    const key = JSON.stringify([
-      code,
-      field,
-      name,
-      details,
-      ...(name === undefined && field === undefined ? [problem.line] : []),
-    ]);
-    if (!first.has(key)) first.set(key, problem);
+  const same = new Map<string, ComponentProblem[]>();
+  for (const problem of problems) {
+    const { code, field, name, details, line } = problem;
+    const key = JSON.stringify([code, field, name, details, ONE_EACH_LINE.has(code) && line]);
+    const others = same.get(key);
+    if (others === undefined) same.set(key, [problem]);
+    else others.push(problem);
   }
+  const joined = [...same.values()].flatMap((each) => {
+    const [first] = each;
+    if (first === undefined) return [];
+    const lines = [...new Set(each.flatMap(linesOf))].toSorted((a, b) => a - b);
+    return [{ ...first, ...onLines(lines) }];
+  });
+  const byLine = (a: ComponentProblem, b: ComponentProblem) => (a.line ?? 0) - (b.line ?? 0);
   const rank = (problem: ComponentProblem) =>
     isProblemError(problem) ? 0 : problem.code === "form" ? 1 : 2;
-  return [...first.values()].toSorted((a, b) => rank(a) - rank(b)).slice(0, COMPONENT_PROBLEMS_MAX);
+  return joined
+    .toSorted((a, b) => rank(a) - rank(b) || byLine(a, b))
+    .slice(0, COMPONENT_PROBLEMS_MAX);
 }
 
 /** What a schema of a component's description says with an issue: which problem it is. */

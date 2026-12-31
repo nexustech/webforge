@@ -5,7 +5,7 @@ import { testNode } from "@webforge/model/testing";
 import { timeForRun } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
-import { watchHiddenWindows } from "./hidden-windows.js";
+import { hiddenWindows, watchHiddenWindows } from "./hidden-windows.js";
 import type { WebforgeApp } from "./launch.js";
 import { ownComponent, storedOwn } from "./own-components.js";
 import { answerQuestion } from "./questions.js";
@@ -143,6 +143,25 @@ test("adds nothing from a file with mistakes, or from one that isn't code", asyn
   await dialog.getByRole("button", { name: "Choose Another File…" }).click();
   await expect(dialog.getByText("“shop.png” can't be added.")).toBeVisible();
   expect((await readSite(page))?.components).toEqual({});
+});
+
+test("ends the check of a file that's cancelled, so the next one's starts (#3157)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  const views = () => hiddenWindows(app, "webforge-component:");
+  const dialog = dialogOf(page);
+  // Drawing it never ends, which the check would wait 10 seconds for.
+  await pick(app, page, folder, "hangs.tsx", ownComponent("while (true); return null;"));
+  await expect(dialog.getByText("Checking “hangs.tsx”…")).toBeVisible();
+  await expect.poll(async () => (await views()).length, CHECK).toBe(1);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(views, { timeout: 5_000 }).toEqual([]);
+
+  await pick(app, page, folder, "price-card.tsx", CARD);
+  await expect(dialog.getByRole("button", { name: "Keep the Code and Add" })).toBeVisible(CHECK);
 });
 
 const CAME_WITH = storedOwn("pricecard0000000", "Price card", "return <h2>{title}</h2>;");

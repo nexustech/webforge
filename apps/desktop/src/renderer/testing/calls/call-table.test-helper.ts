@@ -284,6 +284,10 @@ export const CALLS: CallTable = {
   components: {
     draw: "not covered yet",
     check: { covered: componentEntries.check },
+    cancelCheck: {
+      nobodyWaits: "a clean-up",
+      why: "The dialog has closed, or shows another file: main ends each check in time by itself",
+    },
     chooseFile: { covered: componentEntries.chooseFile },
   },
 };

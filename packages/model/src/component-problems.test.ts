@@ -47,7 +47,6 @@ describe("a component's problems (#2166)", () => {
     expect(sorted.map(({ code, line }) => `${code}@${line}`)).toEqual([
       "network@4",
       "require@5",
-      "require@6",
       "handler@1",
     ]);
     const many = Array.from({ length: 50 }, (_, index) =>
@@ -65,6 +64,46 @@ describe("a component's problems (#2166)", () => {
         .map(({ code }) => code)
         .slice(0, 3),
     ).toEqual(["syntax", "form", "handler"]);
+  });
+
+  it("are one for all the lines that have the same mistake, however often they're joined (#3140)", () => {
+    const at = (line: number, name = "a") => componentProblem("taken-out", { line, name });
+    const joined = worstProblems([at(9), at(2), at(9), at(4), at(3, "b")]);
+    expect(joined).toEqual([
+      { code: "taken-out", name: "a", line: 2, alsoOn: [4, 9] },
+      { code: "taken-out", name: "b", line: 3 },
+    ]);
+    expect(componentProblemSchema.array().parse(joined)).toEqual(joined);
+    expect(worstProblems([at(7), ...joined, ...joined])[0]).toMatchObject({
+      line: 2,
+      alsoOn: [4, 7, 9],
+    });
+    // One with no name, one with no line, and those whose line is the mistake.
+    const plain = (code: "form" | "syntax", line?: number) => componentProblem(code, { line });
+    expect(worstProblems([plain("form", 5), plain("form"), plain("form", 1)])).toEqual([
+      { code: "form", line: 1, alsoOn: [5] },
+    ]);
+    expect(worstProblems([plain("syntax", 5), plain("syntax", 1)])).toEqual([
+      { code: "syntax", line: 1 },
+      { code: "syntax", line: 5 },
+    ]);
+  });
+
+  it("happen when the first draw that has them does, whichever line a later one adds", () => {
+    const clock = (lines: number[], when?: "turned") => componentProblem("clock", { lines, when });
+    expect(worstProblems([clock([8]), clock([3, 8], "turned")])).toEqual([
+      { code: "clock", line: 3, alsoOn: [8] },
+    ]);
+    expect(worstProblems([clock([8], "turned")])[0]?.when).toBe("turned");
+  });
+
+  it("give so many lines at most", () => {
+    const lines = Array.from({ length: 5_000 }, (_, index) => index + 1);
+    const problem = componentProblem("clock", { lines });
+    expect(componentProblemSchema.parse(problem).alsoOn).toHaveLength(1_000);
+    expect(
+      worstProblems([problem, componentProblem("clock", { line: 4_000 })])[0]?.alsoOn,
+    ).toHaveLength(1_000);
   });
 
   it("refuse a component only with an error among them", () => {

@@ -15,6 +15,7 @@ import type { CheckResult } from "../../shared/ipc/components.js";
 import type { CanvasStyles } from "../canvas-css.js";
 import type { ComponentCompiler } from "../component-compiler.js";
 import { createTurns } from "../in-turn.js";
+import { unlessStopped } from "../unless-stopped.js";
 import type {
   COMPONENTS_DOING,
   ComponentView,
@@ -40,8 +41,8 @@ export type ComponentCheckDeps = {
 
 /** Checks a component's source; see {@link createComponentCheck}. */
 export type ComponentCheck = {
-  /** Checks `source`, in its turn. Never rejects. */
-  check(source: string): Promise<CheckResult>;
+  /** Checks `source`, in its turn, until `cancelled`, which answers `closed`. Never rejects. */
+  check(source: string, cancelled?: AbortSignal): Promise<CheckResult>;
   /** Ends every check asked for so far, answered `closed`. */
   stop(): void;
 };
@@ -103,7 +104,8 @@ type Run = {
   readonly found: readonly ComponentProblem[];
   readonly places: readonly ComponentPlace[];
   readonly view: CheckView;
-  readonly isStopped: () => boolean;
+  /** It's no longer wanted: its import was cancelled, or its site or the window closed. */
+  readonly stopped: AbortSignal;
 };
 
 /**
@@ -126,6 +128,10 @@ type Run = {
  *
  * Checks take turns, so there's one such view at most. A source that hangs the compiler holds up
  * the canvas's compiles while it does, and no longer.
+ *
+ * **One that's cancelled gives up its turn at once** (#3157), and its view goes with it. Its compile
+ * and the reading of what it drew run on, as the canvas shares what does them: the next check waits
+ * for either only when it gets that far, 5 seconds and the compiler's restart at most, or 10.
  */
 export function createComponentCheck({
   compiler,
@@ -134,21 +140,28 @@ export function createComponentCheck({
   mayStart,
 }: ComponentCheckDeps): ComponentCheck {
   const inTurn = createTurns();
-  /** The checks asked for since the last {@link ComponentCheck.stop}, and the view of the one under way. */
-  let run: { stopped: boolean; view?: CheckView | undefined } = { stopped: false };
+  /**
+   * The readings take turns of their own, as a cancelled check's runs on: two at once in the worker,
+   * and the one that ran out of time would end the other. Each one's time starts as it's sent, so at
+   * its turn. The canvas's own work there takes no turn, as before: a style compile that goes with a
+   * reading is tried again (`canvas-css.ts`). A check waits here in its turn, and no reading waits
+   * for a check's.
+   */
+  const readInTurn = createTurns();
+  /** Ends the checks asked for since the last {@link ComponentCheck.stop}. */
+  let all = new AbortController();
 
   /** Runs a component that's been read, in a view of its own, which ends with it. */
-  const inView = async (
-    mine: typeof run,
-    given: Pick<Run, "source" | "code" | "found" | "places">,
-  ) => {
+  const inView = async (given: Omit<Run, "view">) => {
+    const { stopped } = given;
     const view = makeView();
-    mine.view = view;
+    const end = () => view.end();
+    stopped.addEventListener("abort", end, { once: true });
     try {
-      return await runIt({ ...given, view, isStopped: () => mine.stopped });
+      return await runIt({ ...given, view });
     } finally {
-      mine.view = undefined;
-      view.end();
+      stopped.removeEventListener("abort", end);
+      if (!stopped.aborted) end();
     }
   };
 
@@ -161,15 +174,16 @@ export function createComponentCheck({
     return refused([...found, componentProblem(LOST[end], { when })]);
   };
 
-  const checkNow = async (source: string, mine: typeof run): Promise<CheckResult> => {
-    const isClosed = () => mine.stopped || !mayStart();
+  const checkNow = async (source: string, stopped: AbortSignal): Promise<CheckResult> => {
+    const isClosed = () => stopped.aborted || !mayStart();
     if (isClosed()) return failed("closed");
-    let compiled = await compiler.compile(source);
+    const compile = () => unlessStopped(compiler.compile(source), stopped);
+    let compiled = await compile();
     // Once more, in a new process: the first may have been slow for another reason.
-    if (compiled.type === "component-failed" && compiled.again && !isClosed()) {
-      compiled = await compiler.compile(source);
+    if (compiled?.type === "component-failed" && compiled.again && !isClosed()) {
+      compiled = await compile();
     }
-    if (isClosed()) return failed("closed");
+    if (compiled === undefined || isClosed()) return failed("closed");
     if (compiled.type === "component-failed") {
       const { reason } = compiled;
       if (reason === "start") return failed("start");
@@ -181,17 +195,16 @@ export function createComponentCheck({
       const refusals = compiled.refusals.map(({ reason, ...at }) => componentProblem(reason, at));
       return refused([...refusals, ...found]);
     }
-    return found.some(isProblemError)
-      ? refused(found)
-      : inView(mine, { source, code: compiled.code, found, places });
+    if (found.some(isProblemError)) return refused(found);
+    const answer = await inView({ source, code: compiled.code, found, places, stopped });
+    // Whatever step it was cancelled at, or between two: it's no verdict.
+    return stopped.aborted ? failed("closed") : answer;
   };
 
   /** The steps that run it. */
   const runIt = async (its: Run): Promise<CheckResult> => {
-    const { source, code, found, places, view, isStopped } = its;
+    const { source, code, found, places, view } = its;
     const answer = await view.read({ module: sha256(source), code }, ALONE_MS);
-    // Its answer may have come just before.
-    if (isStopped()) return failed("closed");
     if (answer.status === "lost") return lost(answer.end, found);
     if (answer.status === "unread") {
       const { reason, line, details } = answer;
@@ -208,7 +221,7 @@ export function createComponentCheck({
 
   /** Draws it, as its description says it can be, and reads what it drew. */
   const drawIt = async (
-    { source, code, found, view, isStopped }: Run,
+    { source, code, found, view, stopped }: Run,
     descriptor: ComponentDraft["descriptor"],
   ): Promise<CheckResult> => {
     const { drawnValues, problemsFoundIn, triedDraws } = await import(
@@ -221,7 +234,6 @@ export function createComponentCheck({
     for (const { props, when } of triedDraws(descriptor)) {
       const values = drawnValues(descriptor, props);
       const tried = await view.tryOut({ module, code, values }, ALONE_MS);
-      if (isStopped()) return failed("closed");
       // The first that hangs is enough: each could take as long.
       if (tried.status === "lost") return lost(tried.end, problems, when);
       if (tried.status === "untried") {
@@ -235,10 +247,17 @@ export function createComponentCheck({
       for (const { what, name, of } of tried.missing) {
         problems.push(...problemFound({ code: MISSING[what], name, field: of }, when));
       }
+      if (tried.clock !== undefined) {
+        const lines = tried.clock.toSorted((a, b) => a - b);
+        problems.push(componentProblem("clock", { lines, when }));
+      }
     }
     const { fields, defaults } = descriptor;
-    const read = await checkTried({ source, fields, defaults, draws });
-    if (isStopped()) return failed("closed");
+    const reading = readInTurn(() => checkTried({ source, fields, defaults, draws }), {
+      signal: stopped,
+      answer: () => undefined,
+    });
+    const read = await unlessStopped(reading, stopped);
     if (read === undefined) return failed(mayStart() ? "unknown" : "closed");
     problems.push(...read);
     return problems.some(isProblemError)
@@ -251,14 +270,18 @@ export function createComponentCheck({
   };
 
   return {
-    check: (source) => {
-      const mine = run;
-      return inTurn(() => checkNow(source, mine));
+    check: (source, cancelled) => {
+      const stopped =
+        cancelled === undefined ? all.signal : AbortSignal.any([all.signal, cancelled]);
+      return inTurn(() => checkNow(source, stopped), {
+        signal: stopped,
+        answer: () => failed("closed"),
+      });
     },
     stop: () => {
-      run.stopped = true;
-      run.view?.end();
-      run = { stopped: false };
+      const ended = all;
+      all = new AbortController();
+      ended.abort();
     },
   };
 }

@@ -114,6 +114,66 @@ describe("the hidden view's page (6.23)", () => {
     });
   });
 
+  it.each([
+    "new Date().getTime()",
+    "Date()",
+    "Date(2026 as any)",
+    "Date.now()",
+    "[0].map(Date.now).length",
+    "new (class extends Date {})().getTime()",
+    "new Intl.DateTimeFormat('en').format()",
+    "new Intl.DateTimeFormat('en').format(undefined)",
+    "new Intl.DateTimeFormat('en').formatToParts().length",
+  ])("notes the line that asks for the date or the time: %s (#3137)", async (asks) => {
+    const { tryOut } = page({ card: codeOf(define(`<p>\n{${asks}}</p>`)) });
+    // Its own thirteenth: `asFunction` adds two.
+    expect(await tryOut("card")).toMatchObject({ status: "tried", clock: [15] });
+  });
+
+  it("notes nothing for a date that's given, which stays what it was (#3137)", async () => {
+    const { tryOut } = page({
+      card: codeOf(
+        define(`<p>{[
+          new Date(title).getUTCFullYear(), new Date(2026, 0, 1).getMonth(), String(new Date(undefined as any)),
+          new Date(0) instanceof Date, new Date(0).constructor === Date, Date.UTC(2026, 0), Date.parse(title), Date.length,
+          new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "UTC" }).format(new Date(title)),
+          new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "UTC" }).formatToParts(0)[0]?.value,
+          new Intl.NumberFormat("en").format(1),
+        ].join(" ")}</p>`),
+      ),
+    });
+    expect(
+      await tryOut("card", { title: "2026-06-01", blurb: false, photo: false, more: false }),
+    ).toEqual({
+      status: "tried",
+      html: `<p>2026 0 Invalid Date true true ${Date.UTC(2026, 0)} ${Date.parse("2026-06-01")} 7 2026 1970 1</p>`,
+      missing: [],
+    });
+  });
+
+  it("notes a clock read as the file loads, and each line of a later draw (#3137)", async () => {
+    const card = codeOf(
+      define(
+        "<p>{year}{title === '' ? Date.now() : title}</p>",
+        "const year = new Date().getFullYear();",
+      ),
+    );
+    const { read, tryOut } = page({ card });
+    // The read is what loads it.
+    await read("card");
+    expect(await tryOut("card", { title: "Hi" })).toMatchObject({ clock: [6] });
+    expect(await tryOut("card", { title: "" })).toMatchObject({ clock: [6, 14] });
+  });
+
+  it("watches the clock only for a check: a view that draws keeps the page's own (#3137)", async () => {
+    const drawn = page({ card: codeOf(define("<p>{Date.now()}</p>")) });
+    const { Date: own } = drawn.scope;
+    await drawn.draw("card");
+    expect(drawn.scope.Date).toBe(own);
+    await drawn.tryOut("card");
+    expect(drawn.scope.Date).not.toBe(own);
+  });
+
   it("says where a try threw, with the error (#2166)", async () => {
     const { tryOut } = page({ card: codeOf(define("{ throw new Error('no'); }")) });
     expect(await tryOut("card", {})).toMatchObject({

@@ -89,7 +89,7 @@ export type ImportState =
 
 /** What {@link createComponentImport} works with. */
 export type ComponentImportDeps = {
-  readonly api: Pick<ComponentsApi, "chooseFile" | "check">;
+  readonly api: Pick<ComponentsApi, "chooseFile" | "check" | "cancelCheck">;
   readonly session: Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
   /** This opening of the site, as main knows it (R6). */
   readonly sessionId: () => string;
@@ -167,18 +167,34 @@ export function createComponentImport({
   const generations = createGenerations(state);
   const site = () => session.history.document.getState();
   let picking = false;
+  /** The id of the check main is making, until it answers. */
+  let checking: string | undefined;
+
+  /** Ends the check under way, if there is one: the next file's would wait for it (#3157). */
+  const endCheck = () => {
+    if (checking === undefined) return;
+    const operationId = checking;
+    checking = undefined;
+    // Nobody waits for it: main ends every check in time by itself.
+    api.cancelCheck(operationId).catch((error: unknown) => {
+      reportFailure("componentImport.cancelCheck", error);
+    });
+  };
 
   /** Shows `next`, leaving whatever was going to set nothing after. */
   const show = (next: ImportState) => {
     generations.end();
+    endCheck();
     state.setState(next, true);
   };
 
   const check = async (picked: PickedFile) => {
     show({ step: "checking", file: picked.name });
     const set = generations.setter();
+    const operationId = crypto.randomUUID();
+    checking = operationId;
     try {
-      const result = await api.check(sessionId(), picked.source);
+      const result = await api.check(sessionId(), operationId, picked.source);
       if (result.status === "refused") {
         set.replace({ step: "refused", file: picked.name, problems: result.problems });
       } else if (result.status === "passed") {
@@ -189,6 +205,9 @@ export function createComponentImport({
     } catch (error) {
       reportFailure("componentImport.check", error);
       set.replace({ step: "unchecked", picked });
+    } finally {
+      // Another may be under way by now.
+      if (checking === operationId) checking = undefined;
     }
   };
 

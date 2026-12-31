@@ -7,6 +7,7 @@ import {
   type ReadAnswer,
   type TryAnswer,
   VIEW_ANSWER_MAX,
+  VIEW_CLOCK_MAX,
   VIEW_ERROR_MAX,
   VIEW_FAILURES,
   VIEW_LOADER,
@@ -134,6 +135,7 @@ const answerSchema: z.ZodType<ViewAnswer> = z.discriminatedUnion("status", [
         }),
       )
       .max(VIEW_MISSING_MAX),
+    clock: z.array(z.int().positive()).max(VIEW_CLOCK_MAX).optional(),
   }),
   z.strictObject({
     status: z.literal("untried"),
