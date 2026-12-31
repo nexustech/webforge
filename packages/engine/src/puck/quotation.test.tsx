@@ -118,6 +118,8 @@ function caretAt(editor: Editor, words: string, end = false): void {
 
 function press(editor: Editor, key: string, more: KeyboardEventInit = {}): void {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more });
+  // What a shortcut with Shift is looked up by, which happy-dom leaves at 0.
+  if (key.length === 1) Object.defineProperty(event, "keyCode", { value: key.charCodeAt(0) });
   editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, event));
 }
 
@@ -170,6 +172,13 @@ describe("a quotation in a text (#3143)", () => {
     caretAt(editor, "Three");
     press(editor, "Backspace");
     expect(editor.getHTML()).toBe("<p>One</p><p>Two</p><p>Three</p><p>Four</p>");
+  });
+
+  it("goes into no list before it as Backspace takes it off", () => {
+    const { editor } = inPanel("<ul><li><p>One</p></li></ul><blockquote><p>Two</p></blockquote>");
+    caretAt(editor, "Two");
+    press(editor, "Backspace");
+    expect(editor.getHTML()).toBe("<ul><li><p>One</p></li></ul><p>Two</p>");
   });
 
   it("goes on with Enter, and ends with Enter on an empty last line", () => {
@@ -236,6 +245,11 @@ describe("a quotation in a text (#3143)", () => {
       "an email's, a reply in a reply",
       "<div>Hi</div><blockquote class='gmail_quote'><div>Reply</div><blockquote>Older</blockquote></blockquote>",
       "<p>Hi</p><p>Reply</p><p>Older</p>",
+    ],
+    [
+      "one between bare words",
+      "Hi<blockquote>Reply</blockquote>Bye",
+      "<p>Hi</p><p>Reply</p><p>Bye</p>",
     ],
     [
       "one with a list",

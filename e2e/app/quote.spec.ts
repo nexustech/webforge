@@ -37,6 +37,9 @@ test("adds a Quote, typed on the page, an undo step each, and exports it as one 
   await clickOnCanvas(name);
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Sam");
+  // Where it's from, empty: no room for it here either, so the page is as tall as the site's.
+  const empty = quote.locator("figcaption > :last-child");
+  await expect.poll(() => empty.evaluate((line) => line.clientHeight)).toBe(0);
   await selectSection();
   await left.getByRole("tab", { name: "Undo History" }).click();
   await expect(undoSteps.nth(0)).toHaveText("Edited Quote who said it");

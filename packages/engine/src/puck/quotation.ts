@@ -1,6 +1,5 @@
 import { Blockquote } from "@tiptap/extension-blockquote";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
-import { BLOCKS } from "./parse-rich-text.js";
 
 /**
  * `html`, pasted, with each quotation's words as ordinary text. Email programs and older web editors
@@ -15,14 +14,10 @@ function withoutQuotations(html: string): string {
   const { body } = new DOMParser().parseFromString(html, "text/html");
   // From the outermost in: one in another is still there once that has gone.
   for (const quotation of body.querySelectorAll("blockquote")) {
-    if (quotation.querySelector(BLOCKS) !== null) {
-      quotation.replaceWith(...quotation.childNodes);
-      continue;
-    }
-    // Bare words would join the text beside them.
-    const paragraph = body.ownerDocument.createElement("p");
-    paragraph.append(...quotation.childNodes);
-    quotation.replaceWith(paragraph);
+    // Not its words alone, which would join bare words beside it.
+    const plain = body.ownerDocument.createElement("div");
+    plain.append(...quotation.childNodes);
+    quotation.replaceWith(plain);
   }
   return body.innerHTML;
 }
@@ -33,14 +28,12 @@ function withoutQuotations(html: string): string {
  * panel's both take it.
  *
  * It keeps quotations and makes none, as a Quote is the element for a new one: Tiptap's two hidden
- * ways, typing `> ` and Ctrl+Shift+B, are left out. Backspace at its start takes one off.
+ * ways, typing `> ` and Ctrl+Shift+B, are left out. Backspace at its start takes one off, as
+ * it takes a bullet off, with no shortcut of Tiptap's.
  */
 export const Quotation = Blockquote.extend({
   addInputRules: () => [],
-  addKeyboardShortcuts() {
-    const backspace = this.parent?.().Backspace;
-    return backspace === undefined ? {} : { Backspace: backspace };
-  },
+  addKeyboardShortcuts: () => ({}),
   addProseMirrorPlugins: () => [
     new Plugin({
       key: new PluginKey("webforgeQuotation"),

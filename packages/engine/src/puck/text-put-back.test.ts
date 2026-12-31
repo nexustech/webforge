@@ -133,6 +133,9 @@ describe("a rewrite put back where it was (#3111)", () => {
       loses: false,
     });
     expect(all(quoted, "Hello")).toMatchObject({ html: "<p>Hello</p>", loses: true });
+    // One with nothing written in it yet, between the words, goes too.
+    const blank = "<p>Hi</p><blockquote><p></p></blockquote><p>Bye</p>";
+    expect(all(blank, "Hello")).toMatchObject({ html: "<p>Hello</p>", loses: true });
     // Every kind is still there, but “Bye” is quoted now.
     expect(all(quoted, "Hello\n\nGreat bread\n\nBye")).toMatchObject({ loses: true });
   });

@@ -2,7 +2,7 @@ import { commands, Extension } from "@tiptap/core";
 import { type Node, type Schema, DOMParser as SchemaParser } from "@tiptap/pm/model";
 
 /** The elements stored rich text has on lines of their own, and those an AI app may add to them. */
-export const BLOCKS = "p, ul, ol, li, blockquote, div, h1, h2, h3, h4, h5, h6, hr, pre, table";
+const BLOCKS = "p, ul, ol, li, blockquote, div, h1, h2, h3, h4, h5, h6, hr, pre, table";
 
 const isBlock = (node: ChildNode | null): boolean =>
   node !== null && "matches" in node && (node as Element).matches(BLOCKS);
