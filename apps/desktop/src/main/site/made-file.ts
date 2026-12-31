@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from "node:fs";
+import { rmSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { type FileIdentity, fileIdentity } from "@webforge/storage";
 import type { MadeFile } from "../../shared/ipc/project.js";
@@ -10,6 +10,15 @@ export const madeFile = (path: string): MadeFile => ({
   fileName: basename(path),
   folder: basename(dirname(path)),
 });
+
+/** Whether nothing is at `path` for certain: one that can't be looked at may hold a file. */
+function nothingAt(path: string): boolean {
+  try {
+    return statSync(path, { throwIfNoEntry: false }) === undefined;
+  } catch {
+    return false;
+  }
+}
 
 /** What there is to say of a new site that couldn't be made, or was and wouldn't open. */
 type NotMade = Extract<ProjectResult, { status: "failed" }>;
@@ -32,10 +41,11 @@ type Making = {
  * - **No file was there before it:** it goes, but only if the file there is certainly still the one
  *   put there, as it goes for good.
  * - **Otherwise** what's there stays, and the failure names it and its folder: the new site in place
- *   of a file the person chose to replace, or one that can't be told apart, or removed.
+ *   of a file the person chose to replace, or may have, as the path couldn't be looked at; or one
+ *   that can't be told apart, or removed.
  */
 export function beforeMaking(path: string): Making {
-  const free = !existsSync(path);
+  const free = nothingAt(path);
   let made: { readonly file: FileIdentity } | undefined;
   return {
     placed: (file) => {
@@ -43,7 +53,7 @@ export function beforeMaking(path: string): Making {
     },
     failed: () => {
       const notMade: NotMade = { status: "failed", reason: "not-made" };
-      if (made === undefined || !existsSync(path)) return notMade;
+      if (made === undefined || nothingAt(path)) return notMade;
       if (free && made.file !== undefined && fileIdentity(path) === made.file) {
         try {
           rmSync(path);

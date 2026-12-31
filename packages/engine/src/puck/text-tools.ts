@@ -23,6 +23,11 @@ export function inLink(state: ToolbarState): boolean {
   return state !== null && isActive(state, "link");
 }
 
+/** Why Remove link is off, while neither the selection nor the caret is in a link. */
+export function noLinkHere(state: ToolbarState): DisabledReasonText | undefined {
+  return state === null || inLink(state) ? undefined : reason("canvas.richText.noLink");
+}
+
 /** The role `name`'s mark has at the selection, or an empty string for none. */
 export function markRole(state: ToolbarState, name: TextMarkName): TextMarkRole | "" {
   const role = state === null ? undefined : getAttributes(state, name).role;

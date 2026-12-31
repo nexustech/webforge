@@ -3,7 +3,8 @@ import type { Locator } from "@playwright/test";
 // Moving the caret without Home and End, which scroll on macOS and leave the caret where it is
 // (#287): a text field through its selection range, editable text through the Selection API.
 // Each waits two frames after, as an editor (ProseMirror) takes a new selection on
-// `selectionchange`, which comes later: keys pressed before then would act on the old one.
+// `selectionchange`, which comes later. Rich text reads it before a key too (#3079), so the wait is
+// for what shows the selection: a button that's on only with text selected.
 
 /** Puts the caret at the start or the end of the text in `editor`, a text field or editable text. */
 export async function placeCaret(editor: Locator, at: "start" | "end"): Promise<void> {

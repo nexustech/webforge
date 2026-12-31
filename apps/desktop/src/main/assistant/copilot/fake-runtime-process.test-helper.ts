@@ -353,7 +353,7 @@ function createSession(params: SessionParams, { send, ask, plan }: Wire) {
 
 /** Runs the program, its plan and notes in `dir`. */
 export function runFakeRuntime(dir: string): void {
-  const plan = (): RuntimePlan => JSON.parse(readFileSync(join(dir, PLAN_FILE), "utf8"));
+  const plan = planReader(dir);
   const note = (line: RuntimeNote) =>
     appendFileSync(join(dir, NOTES_FILE), `${JSON.stringify(line)}\n`);
   note({ pid: process.pid, args: process.argv.slice(2), env: process.env, folder: process.cwd() });
@@ -444,6 +444,23 @@ export function runFakeRuntime(dir: string): void {
   });
   // A deaf one outlives its pipe.
   setInterval(() => undefined, 60_000);
+}
+
+/**
+ * Reads the plan the program in `dir` has, as it is now. The test rewrites the file while the program
+ * runs, so it can be read empty or half-written (#3189): the plan before holds until the new one is
+ * whole.
+ */
+export function planReader(dir: string): () => RuntimePlan {
+  let whole: RuntimePlan | undefined;
+  return () => {
+    try {
+      whole = JSON.parse(readFileSync(join(dir, PLAN_FILE), "utf8")) as RuntimePlan;
+    } catch (error) {
+      if (whole === undefined || !(error instanceof SyntaxError)) throw error;
+    }
+    return whole;
+  };
 }
 
 /** Writes `plan` where the program in `dir` reads it. */
