@@ -1,7 +1,7 @@
 import { isMessageKey, t } from "@webforge/i18n";
 import { describe, expect, it } from "vitest";
 import { ASSISTANT_ERRORS, type AssistantStatus } from "../../shared/ipc/assistant.js";
-import { errorActions, errorMessage } from "./error-actions.js";
+import { errorActions, errorMessage, laterPartMessage } from "./error-actions.js";
 
 type Provider = AssistantStatus["provider"];
 
@@ -105,6 +105,20 @@ describe("what the person can do about each of the assistant's errors (5.20, OL-
       expect(errorActions("offline", provider)).toEqual(["retry"]);
       // Only `offline` is worded for the address: every other code reads as before.
       expect(errorMessage("rate-limited", provider)).toBe(t("assistant.error.rate-limited"));
+    }
+  });
+});
+
+describe("a later part of a business's words that fails (#3155)", () => {
+  it("never says to try again, as its button is Write the Rest", () => {
+    for (const provider of [undefined, OPENROUTER, INTERNET, ...Object.values(NEARBY)]) {
+      for (const code of ASSISTANT_ERRORS) {
+        const message = laterPartMessage(code, provider);
+        expect(message, code).not.toMatch(/try again/i);
+        // The same reason, word for word, up to where that says so.
+        const [reason] = errorMessage(code, provider).split(/[.:]/);
+        expect(message.startsWith(reason ?? "?"), `${code}: ${message}`).toBe(true);
+      }
     }
   });
 });
