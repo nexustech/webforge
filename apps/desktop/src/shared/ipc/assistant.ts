@@ -403,8 +403,11 @@ const DRAFT_PAGE_MAX = 8000;
 /** The longest draft main gives back: twice the longest text a rewrite takes. */
 export const DRAFT_RESULT_MAX = 2 * DRAFT_TEXT_MAX;
 
-/** The most texts one page's draft rewrites for the business (QS-7). */
+/** The most texts one part of a business draft rewrites (QS-7, #3155). */
 export const DRAFT_TEXTS_MAX = 40;
+
+/** The most texts already written that a business draft's later part is told of (#3155). */
+export const DRAFT_WRITTEN_MAX = 200;
 
 /** The site's language, as Site Settings holds it (`en-GB`): what a draft is written in. */
 const languageSchema = z
@@ -446,7 +449,8 @@ const draftRequestSchema = z.discriminatedUnion("kind", [
   }),
   /**
    * A template page's texts rewritten for the business the quick start describes (QS-7): each
-   * text's role ("Hero heading") and its sample, answered in the same order.
+   * text's role ("Hero heading") and its sample, answered in the same order. A page's texts come in
+   * parts (#3155), each later one with what's `written` so far, so the facts and prices agree.
    */
   z.strictObject({
     kind: z.literal("business"),
@@ -456,6 +460,17 @@ const draftRequestSchema = z.discriminatedUnion("kind", [
       type: z.string().max(100),
       about: z.string().trim().min(1).max(DRAFT_TEXT_MAX),
     }),
+    written: z
+      .array(
+        z.strictObject({
+          role: z.string().min(1).max(100),
+          text: z.string().max(DRAFT_RESULT_MAX),
+          /** Whether it holds an example for a fact the person didn't give (#1228). */
+          example: z.literal(true).optional(),
+        }),
+      )
+      .max(DRAFT_WRITTEN_MAX)
+      .optional(),
     texts: z
       .array(
         z.strictObject({

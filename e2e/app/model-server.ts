@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
-import { type ModelServer, STAND_IN_MODEL } from "@webforge/test-utils/model-server";
+import {
+  type ModelAnswer,
+  type ModelServer,
+  STAND_IN_MODEL,
+} from "@webforge/test-utils/model-server";
 
 // Has the app's assistant ask the stand-in model of @webforge/test-utils/model-server (#2657), for
 // it to be turned on with no key and nothing sent off the computer.
@@ -9,7 +13,7 @@ type AssistantWindow = {
   webforge: {
     assistant: {
       update(settings: {
-        provider?: { kind: "openrouter" } | { kind: "lmstudio"; baseUrl: string };
+        provider?: { kind: "openrouter" } | { kind: StandInKind; baseUrl: string };
         modelId?: string;
         reviewBeforeApplying?: boolean;
       }): Promise<unknown>;
@@ -18,26 +22,40 @@ type AssistantWindow = {
   };
 };
 
-/** Has the assistant ask `server`, as choosing LM Studio and its model in its settings does. */
+/** What the stand-in is to the app: LM Studio on this computer, or a server each site is asked about. */
+type StandInKind = "lmstudio" | "server";
+
+/** Has the assistant ask `server`, as choosing LM Studio (or `kind`) and its model in settings does. */
 export async function askModelServer(
   page: Page,
   { baseUrl }: Pick<ModelServer, "baseUrl">,
+  kind: StandInKind = "lmstudio",
 ): Promise<void> {
   await page.evaluate(
-    ([url, modelId]) =>
+    ([url, modelId, provider]) =>
       (window as unknown as AssistantWindow).webforge.assistant
-        .update({ provider: { kind: "lmstudio", baseUrl: url }, modelId })
+        .update({ provider: { kind: provider, baseUrl: url }, modelId })
         .then(() => undefined),
-    [baseUrl, STAND_IN_MODEL] as const,
+    [baseUrl, STAND_IN_MODEL, kind] as const,
   );
+}
+
+/**
+ * The model's answer to Words for Your Pages: as many texts as `body` asks for, as main takes no
+ * other number, each the words `wordsFor` gives for its place among them, from 1.
+ */
+export function draftedTexts(body: unknown, wordsFor: (nth: number) => string): ModelAnswer {
+  const wanted = Number(/array of (\d+) items/.exec(JSON.stringify(body))?.[1]);
+  return { text: JSON.stringify(Array.from({ length: wanted }, (_, at) => wordsFor(at + 1))) };
 }
 
 /** Turns the assistant on, asking `server`, as the person's *Turn On* does once they've agreed. */
 export async function turnOnAssistant(
   page: Page,
   server: Pick<ModelServer, "baseUrl">,
+  kind?: StandInKind,
 ): Promise<void> {
-  await askModelServer(page, server);
+  await askModelServer(page, server, kind);
   await page.evaluate(() =>
     (window as unknown as AssistantWindow).webforge.assistant
       .setEnabled(true, 1)
@@ -61,4 +79,20 @@ export async function assistantAsNew(page: Page): Promise<void> {
     await assistant.setEnabled(false, 1);
     await assistant.update({ provider: { kind: "openrouter" } });
   });
+}
+
+/**
+ * A model's answer that waits until it's let go, for _Writing…_ to stay. Held anew each time it's
+ * asked for: a case is made once for every round its worker runs, and an answer let go for good in
+ * one came at once in the next, _Writing…_ gone before it was seen.
+ */
+export function heldAnswer(answer: ModelAnswer) {
+  let letGo = () => {};
+  return {
+    answer: () =>
+      new Promise<ModelAnswer>((resolve) => {
+        letGo = () => resolve(answer);
+      }),
+    letGo: () => letGo(),
+  };
 }
