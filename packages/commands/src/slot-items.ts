@@ -142,7 +142,7 @@ export function builtNode(
     { component, values: stored.values, flagged: examples },
     givenBy(site, context),
   );
-  if (depth === 0) markNewTestimonials(node);
+  if (depth === 0) markNewTestimonials(node, catalogue);
   return { node, changes };
 }
 

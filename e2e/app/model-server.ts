@@ -42,11 +42,21 @@ export async function askModelServer(
 
 /**
  * The model's answer to Words for Your Pages: as many texts as `body` asks for, as main takes no
- * other number, each the words `wordsFor` gives for its place among them, from 1.
+ * other number, each the words `wordsFor` gives for its place among them, from 1, and its role
+ * ("Home · Hero · Title").
  */
-export function draftedTexts(body: unknown, wordsFor: (nth: number) => string): ModelAnswer {
-  const wanted = Number(/array of (\d+) items/.exec(JSON.stringify(body))?.[1]);
-  return { text: JSON.stringify(Array.from({ length: wanted }, (_, at) => wordsFor(at + 1))) };
+export function draftedTexts(
+  body: unknown,
+  wordsFor: (nth: number, role: string) => string,
+): ModelAnswer {
+  const asked = JSON.stringify(body);
+  const wanted = Number(/array of (\d+) items/.exec(asked)?.[1]);
+  // A text to write has a sample after its role; one already written has its words.
+  const roles = [...asked.matchAll(/\\"role\\": \\"([^"\\]*)\\",\\n *\\"sample\\"/g)].map(
+    ([, role = ""]) => role,
+  );
+  if (roles.length !== wanted) throw new Error(`${wanted} texts asked for, ${roles.length} roles`);
+  return { text: JSON.stringify(roles.map((role, at) => wordsFor(at + 1, role))) };
 }
 
 /** Turns the assistant on, asking `server`, as the person's *Turn On* does once they've agreed. */

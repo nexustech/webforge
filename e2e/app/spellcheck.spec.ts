@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { BACKGROUND_WAIT } from "./budget.js";
 import { clickOnCanvas } from "./canvas-click.js";
@@ -94,8 +95,10 @@ test.beforeEach(async ({ app }) => {
   // Record the context menu instead of showing a native one the test can't close.
   await app.evaluate(({ Menu }) => {
     const shown: string[][] = [];
-    (globalThis as { shownMenus?: string[][] }).shownMenus = shown;
+    const kept = globalThis as { shownMenus?: string[][]; lastMenu?: Electron.Menu };
+    kept.shownMenus = shown;
     Menu.prototype.popup = function popup() {
+      kept.lastMenu = this;
       shown.push(this.items.map((item) => (item.type === "separator" ? "—" : item.label)));
     };
   });
@@ -146,7 +149,11 @@ test("offers spelling suggestions for a misspelt word in a text field", async ({
   expect(menu.slice(-5)).toEqual(["Cut", "Copy", "Paste", "—", "Select All"]);
 });
 
-test("offers spelling suggestions inside rich text on the canvas (1.23)", async ({ app }) => {
+/**
+ * Types a misspelt word at the end of the page's rich text, which reads `text`, and right-clicks it
+ * until the system's checker has looked at it.
+ */
+async function misspellInRichText(app: WebforgeApp, text: string): Promise<Locator> {
   const page = await app.firstWindow();
   // The system's checker takes its time on a busy machine (#446): room for its wait.
   test.slow();
@@ -154,7 +161,7 @@ test("offers spelling suggestions inside rich text on the canvas (1.23)", async 
   await waitForCanvas(page);
   const { canvas } = editor(page);
   const richText = canvas.locator(`.site-text ${RICH_TEXT}`);
-  await clickOnCanvas(canvas.getByText("Tell visitors what you do and why they will love it."));
+  await clickOnCanvas(canvas.getByText(text));
   await richText.click();
   await expect(richText).toBeFocused();
   await placeCaret(richText, "end");
@@ -205,4 +212,36 @@ test("offers spelling suggestions inside rich text on the canvas (1.23)", async 
     )
     .toContain("Add to Dictionary");
   expect((await shownMenus(app)).at(-1) ?? []).toContain("bakery");
+  return richText;
+}
+
+test("offers spelling suggestions inside rich text on the canvas (1.23)", async ({ app }) => {
+  await misspellInRichText(app, "Tell visitors what you do and why they will love it.");
+});
+
+test.describe("in a quotation (#3143)", () => {
+  const text = "<p>Hello</p><blockquote><p>Said by Sam.</p></blockquote>";
+  test.use({
+    siteFile: {
+      build: (site) => {
+        const home = site.pages[site.homePageId];
+        if (home === undefined) throw new Error("No home page");
+        home.doc.content = [
+          {
+            type: "Section",
+            props: { id: "s", content: [{ type: "Text", props: { id: "t", text } }] },
+          },
+        ];
+      },
+    },
+  });
+
+  test("corrects a word, which stays quoted", async ({ app }) => {
+    const richText = await misspellInRichText(app, "Said by Sam.");
+    await app.evaluate(() => {
+      const { lastMenu } = globalThis as { lastMenu?: Electron.Menu };
+      lastMenu?.items.find(({ label }) => label === "bakery")?.click();
+    });
+    await expect(richText.locator("blockquote")).toHaveText(/^Said by Sam\. Fresh bakery\s*$/);
+  });
 });

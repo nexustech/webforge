@@ -74,6 +74,18 @@ describe("the format 1 fixture", () => {
 });
 
 describe("ProjectStore.readSite and saveSite", () => {
+  it("keeps the look of a kind this version doesn't have, as a newer one's (#1533)", () => {
+    const { store, path } = newStore();
+    const site = newSite();
+    const looks = { NotYetMade: { lookColor: "accent", lookPadding: "m" } } as const;
+    store.saveSite({ ...site, theme: { ...site.theme, looks } });
+    store.close();
+
+    const reopened = ProjectStore.open(path);
+    expect(reopened.readSite().theme.looks).toEqual(looks);
+    reopened.close();
+  });
+
   it("saves a whole site and reads it back after reopening", () => {
     const { store, path } = newStore();
     const site = newSite();

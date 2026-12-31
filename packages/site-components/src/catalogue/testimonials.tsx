@@ -1,7 +1,7 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import { type ImageValue, WALL_CLASS } from "@webforge/model";
 import type { ReactNode } from "react";
-import { useBox, useFaded } from "../box-text.js";
+import { useBox } from "../box-text.js";
 import { CARD_ROWS } from "../card-rows.js";
 import { CAROUSEL_DOTS_FIELD, CAROUSEL_SLIDE_CLASSES, carouselFrame } from "../carousel-frame.js";
 import type { ComponentDef } from "../component-def.js";
@@ -13,15 +13,15 @@ import {
   smallLineField,
   TITLE_FIELD,
 } from "../frame.js";
-import { LucideIcon } from "../icons.js";
 import { CARD_HOVER_FIELDS, hoverClasses } from "../motion.js";
 import { PlacedPicture, pictureField } from "../picture.js";
 import { plainText } from "../plain-text.js";
+import { LARGE_QUOTE_CLASSES, QuotedBy, QuoteMark } from "../quote.js";
 import { ratingOf } from "../ratings.js";
 import type { RenderContext } from "../schema.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { OVERALL_RATING_FIELD, OverallRating, RATING_FIELD, Stars } from "../stars.js";
-import { BODY_TEXT_CLASSES, SectionHeader, useMark } from "../typography.js";
+import { BODY_TEXT_CLASSES, SectionHeader } from "../typography.js";
 
 const TESTIMONIALS_LAYOUTS = ["cards", "large", "photos", "single", "wall"] as const;
 type TestimonialsLayout = (typeof TESTIMONIALS_LAYOUTS)[number];
@@ -175,7 +175,7 @@ function CardMarks({
   readonly rating: unknown;
   readonly context: RenderContext;
 }) {
-  const mark = <LucideIcon name="quote" className={`size-8 ${useMark(true).icon}`} />;
+  const mark = <QuoteMark inBox />;
   // On a line of its own without a rating, so a card has the element it had before there were any.
   return ratingOf(rating) !== undefined ? (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -205,11 +205,9 @@ function TestimonialView({
 }) {
   const { layout, hover } = useTestimonialsItems();
   const box = useBox();
-  const faded = useFaded();
   const caption = (
     <figcaption>
-      <span className="block font-semibold">{name}</span>
-      <span className={faded("block text-sm")}>{role}</span>
+      <QuotedBy name={name} line={role} />
     </figcaption>
   );
   if (layout === "photos") {
@@ -234,7 +232,7 @@ function TestimonialView({
       >
         <Stars value={rating} context={context} />
         {/* A pull quote, larger than running text. */}
-        <blockquote className="font-heading text-2xl leading-snug italic">
+        <blockquote className={LARGE_QUOTE_CLASSES}>
           <p>{quote}</p>
         </blockquote>
         <div className="flex items-center gap-4 text-left">
@@ -287,6 +285,8 @@ const testimonial = defineComponent({
     rating: "none",
   },
   ratings: ["rating"],
+  // Its samples read as a real customer's, so they're examples too (#1228).
+  saidBy: { fields: ["quote", "name", "role"], samplesAreExamples: true },
   render: ({ values, context }) => (
     <TestimonialView
       quote={values.quote}

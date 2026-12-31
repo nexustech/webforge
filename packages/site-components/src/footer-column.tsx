@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { isEmptyText } from "./plain-text.js";
 import { SectionTitle } from "./typography.js";
 
 /**
@@ -7,7 +8,7 @@ import { SectionTitle } from "./typography.js";
  * one is left out of the export.
  */
 export function FooterColumnTitle({ children }: { readonly children: ReactNode }) {
-  if (typeof children === "string" && children.trim() === "") return null;
+  if (isEmptyText(children)) return null;
   return (
     <SectionTitle size="small" level="h2">
       {children}
