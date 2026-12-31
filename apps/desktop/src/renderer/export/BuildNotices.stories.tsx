@@ -4,12 +4,11 @@ import { noticeStory } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import { starterSite } from "../../shared/starter-site.js";
 import { namedNotDrawn } from "../editor/image-file-name.js";
-import { sayCancelUnsure } from "../publish/publish-flow.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { exportFailure, progressText } from "./export-command.js";
 
-// What an export and a publish say of the site's own components (C5, #2163), and of a cancel
-// (#3144).
+// What an export and a publish say of the site's own components (C5, #2163). What a cancel says is
+// in ../publish/PublishNotices.stories.tsx.
 const meta = {
   title: "Shell/Build notices",
   component: Toaster,
@@ -49,11 +48,6 @@ export const PublishFinishing: Story = noticeStory(() => {
     duration: Number.POSITIVE_INFINITY,
   });
 }, "Waiting for Netlify to finish");
-
-/** A publish cancelled then, and Netlify couldn't be asked whether that was in time (#3144). */
-export const PublishCancelUnsure: Story = noticeStory(() => {
-  sayCancelUnsure();
-}, /cancelled in time/);
 
 /** A new Netlify site that may be there after all, said once Publish has closed (#3138). */
 export const NetlifySiteUnsure: Story = noticeStory(() => {
