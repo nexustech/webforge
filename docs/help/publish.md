@@ -106,6 +106,8 @@ Where your text uses `{year}`, your published site shows the year you published 
 
 {appName} says what went wrong and what to do, such as checking the user name, password or folder in **Edit…**, or publishing again once your internet connection is back. If it stopped for no reason it can name, it says how far it got: before anything was sent, while sending your files, or after sending them, while checking your site is live. Publishing again sends whatever didn't arrive.
 
+Only one publish runs at a time. If you click **Publish** before the last one, or its **Cancel**, has finished, {appName} says so: wait for it, then publish again.
+
 ## Testing, changing and removing
 
 Each destination has:

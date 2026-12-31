@@ -1,3 +1,5 @@
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { type PublishDestination, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
@@ -229,7 +231,11 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     open: () => show(undefined),
     close,
     publish(destination) {
-      if (publishing) return;
+      if (publishing) {
+        // Such as one just cancelled, which can take 10 seconds to say whether it was in time.
+        toast(t("publish.run.busy"));
+        return;
+      }
       publishing = true;
       const { version } = state.getState();
       running = version;
