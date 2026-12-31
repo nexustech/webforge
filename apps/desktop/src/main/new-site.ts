@@ -150,7 +150,7 @@ export const computerCountry = (
  * engines which country its address is in, and how to find its postcode (`postal-address.ts`). A
  * computer in Germany that lists British English second would put a Berlin business in the UK.
  */
-function newSiteLanguage(language: string, country: string): string {
+export function newSiteLanguage(language: string, country: string): string {
   const regional = SITE_LANGUAGES.find((offered) => offered === `${language}-${country}`);
   // On purpose: plain `en` writes times and dates as `en-US` does, and says no country. Many
   // computers outside America are set to the United States, and no country beats a wrong one.
@@ -161,8 +161,8 @@ function newSiteLanguage(language: string, country: string): string {
  * Makes the site New Site asked for at `path` (2.14a, F-SITE-1): the template's pages, Header and
  * Footer, menu and settings, with its images as Media assets, or the Blank template's without one
  * (2.15c). Named as typed, in the chosen theme preset (the default theme for a preset this build
- * doesn't have), in the template's language as the computer's `country` writes it
- * ({@link newSiteLanguage}).
+ * doesn't have), in the language the person chose (#3150), or else the template's as the computer's
+ * `country` writes it ({@link newSiteLanguage}).
  *
  * Nothing of it is written on the main thread (#2614): each image is read, checked and hashed by
  * the storage writer, then the writer builds the whole file, images and site, in one transaction
@@ -187,7 +187,7 @@ export async function makeNewSite(
     ...(request.pages === undefined ? {} : { pages: request.pages }),
   });
   const { general } = site.settings;
-  general.language = newSiteLanguage(general.language, country);
+  general.language = request.language ?? newSiteLanguage(general.language, country);
   // The site's first style brief (AS-1, 5.54), which the person sees and changes in Site Settings:
   // the one an AI app's brief gave (#2773), or the quick start's *Tell us about your business*,
   // sent only with the assistant on. The quick start never sends both; the one named for it wins.

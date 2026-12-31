@@ -11,13 +11,13 @@ const TEXT =
   "We are open every single day of the week from nine o'clock in the morning until five in the afternoon.";
 
 /** The dialog at `state`. */
-const at = (state: RewriteState, formatted = false): Story => ({
+const at = (state: RewriteState, loses = false, original = TEXT): Story => ({
   render: () => (
     <RewriteDialog
       open
       how="shorter"
-      original={TEXT}
-      formatted={formatted}
+      original={original}
+      loses={loses}
       state={state}
       onSiteAnswer={() => undefined}
       onUse={() => undefined}
@@ -27,8 +27,24 @@ const at = (state: RewriteState, formatted = false): Story => ({
   ),
 });
 
-/** The suggestion, ready to use; the selection had a link, which a rewrite leaves out. */
+/** The suggestion, ready to use; some of the selection was bold, which it loses. */
 export const Suggestion: Story = at({ step: "draft", text: "Open daily, 9am to 5pm." }, true);
+
+/**
+ * A suggestion longer than its box, beside a text with line breaks and bullets, which it keeps in part
+ * (#3111): the suggestion scrolls in its box, over what's lost.
+ */
+export const LongSuggestion: Story = at(
+  {
+    step: "draft",
+    text: `Come and see us at 12 Mill Lane,\nLeeds.\n\n${Array.from(
+      { length: 9 },
+      (_, nth) => `Loaf ${nth + 1}: baked before you're up, and warm when we open.`,
+    ).join("\n\n")}`,
+  },
+  true,
+  "12 Mill Lane\nLeeds\n\nWe sell:\n\nBread\n\nCakes",
+);
 
 /** Waiting for the assistant. */
 export const Writing: Story = at({ step: "writing" });

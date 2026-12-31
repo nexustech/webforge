@@ -23,6 +23,12 @@ export type ModelAnswer = {
 };
 
 /**
+ * An answer made from the message asked: of as many texts as it wants, say, or one that waits, for a
+ * test to see what shows meanwhile.
+ */
+type AnswerTo = (body: unknown) => ModelAnswer | Promise<ModelAnswer>;
+
+/**
  * An answer through the Responses API: its thoughts, words and calls in the order the model gave
  * them, each an item of its own there.
  */
@@ -50,7 +56,7 @@ export type ModelServerOptions = {
    */
   readonly listen: (server: Server, host: string) => Promise<number>;
   /** Its answers, one after another: once they've run out, {@link MODEL_REPLY}. */
-  readonly answers?: readonly ModelAnswer[];
+  readonly answers?: readonly (ModelAnswer | AnswerTo)[];
   /** Its answers to those who ask through the Responses API, as {@link answers} are given. */
   readonly items?: readonly (readonly ModelItem[])[];
 };
@@ -144,11 +150,12 @@ export async function startModelServer({
       const body: unknown = JSON.parse(Buffer.concat(parts).toString("utf8"));
       const nth = requests.push({ headers: request.headers, body });
       response.writeHead(200, { "Content-Type": "text/event-stream" });
-      response.end(
-        asItems
-          ? streamedItems(nth, items[nth - 1] ?? [{ text: MODEL_REPLY }])
-          : streamedAnswer(nth, answers[nth - 1] ?? { text: MODEL_REPLY }),
-      );
+      if (asItems) {
+        response.end(streamedItems(nth, items[nth - 1] ?? [{ text: MODEL_REPLY }]));
+        return;
+      }
+      const answer = answers[nth - 1] ?? { text: MODEL_REPLY };
+      response.end(streamedAnswer(nth, typeof answer === "function" ? await answer(body) : answer));
       return;
     }
     response.writeHead(404);

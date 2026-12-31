@@ -78,6 +78,13 @@ describe("a rewrite's task (NV-2, #3110)", () => {
     expect(systemOf("shorter")).toContain("keeping what matters and the text's own tone");
   });
 
+  it("keeps the text's paragraphs and line breaks, and adds no bullets (#3111)", () => {
+    for (const how of ["friendlier", "shorter", "grammar"] as const) {
+      expect(systemOf(how), how).toContain("and the line breaks inside them");
+      expect(systemOf(how), how).toContain("Put no bullets, dashes or numbers in front of them");
+    }
+  });
+
   it("comes after how the words should sound, so the tone it asks for wins", () => {
     for (const [how, task] of [
       ["friendlier", "Your task: rewrite the text to sound friendlier"],

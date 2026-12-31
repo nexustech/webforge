@@ -3,6 +3,7 @@ import { type PageId, type SiteDoc, shortened } from "@webforge/model";
 import { themeContrast } from "@webforge/themes";
 import { produce } from "immer";
 import { z } from "zod";
+import { yesOrNo } from "./command-checks.js";
 import { type CommandDef, defineCommand } from "./define.js";
 import {
   type ClearedAlt,
@@ -32,7 +33,6 @@ const SWITCHES = [
  * and to: the switches that decide whether it's found at all, whichever command changed them.
  */
 function switchesChanged(before: SiteDoc, after: SiteDoc): string[] {
-  const shown = (on: boolean) => t(on ? "ai.confirm.yes" : "ai.confirm.no");
   const lines: string[] = [];
   for (const id of before.pageOrder) {
     const [from, to] = [before.pages[id], after.pages[id]];
@@ -43,8 +43,8 @@ function switchesChanged(before: SiteDoc, after: SiteDoc): string[] {
         t("ai.plan.pageSwitch", {
           page: to.title,
           field: t(field),
-          from: shown(on(from)),
-          to: shown(on(to)),
+          from: yesOrNo(on(from)),
+          to: yesOrNo(on(to)),
         }),
       );
     }
@@ -171,6 +171,8 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         asksFirst: [],
       };
       let structural = false;
+      // What Content mode's refusal adds, from the first step with something to add (#3151).
+      let contentModeNote: string | undefined;
       // Whether any of its commands would ask even an app working without asking (5.35).
       let alwaysAsk = false;
       // The pictures its questions would show (UA-8), all in the plan's one question.
@@ -189,12 +191,16 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
         command.summarize(summary, working, checked);
         const asked = planned.confirm?.("{app}");
         if (asked !== undefined) {
-          const ask = [asked.action, asked.description].filter(Boolean).join(" ");
+          // A setting's line each on its own (#3151), but one paragraph among a plan's.
+          const ask = [asked.action, asked.description?.replaceAll("\n", " ")]
+            .filter(Boolean)
+            .join(" ");
           (asked.first === true ? summary.asksFirst : summary.asks).push(ask);
           alwaysAsk ||= asked.alwaysAsk === true;
           pictures.push(...(asked.pictures ?? []));
         }
         structural ||= planned.structural;
+        contentModeNote ??= planned.contentModeNote;
         if (planned.removesPages !== undefined) removesPages.push(...planned.removesPages);
         if (planned.clearedAlt !== undefined) clearedAlt.push(...planned.clearedAlt);
         if (planned.lateFlags !== undefined) lateFlags.push(...planned.lateFlags);
@@ -210,6 +216,7 @@ export function planCommand(commands: Readonly<Record<string, CommandDef>>): Com
       return {
         action: input.title,
         structural,
+        ...(contentModeNote === undefined ? {} : { contentModeNote }),
         // Pages and elements added, changed and removed: the toast offers Undo as for a removal.
         kind: summary.pagesRemoved.length > 0 || summary.elements.removed > 0 ? "remove" : "props",
         confirm: (app) => ({

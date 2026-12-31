@@ -4,7 +4,7 @@ id: assistant
 title: The assistant
 summary: Ask {appName}'s built-in assistant to change your site, and check, keep or undo what it changed.
 related: [settings, undo-and-history, version-history, ai-apps, what-you-get]
-updated: 2026-12-30
+updated: 2026-12-31
 status: partial
 ---
 
@@ -55,7 +55,11 @@ While the assistant is on, the toolbar you see while typing has a **Rewrite…**
 3. {appName} shows your text and the assistant's suggestion side by side. Nothing changes yet. A model on this computer or your local network (Ollama, LM Studio, or _Another server_ at a local address) can take a few minutes to start its suggestion, while it reads what {appName} sends: {appName} shows _Writing…_ until it starts, and **Cancel** ends the wait.
 4. Click **Use This** to put the suggestion in place of your text, **Try Again** for another, or **Cancel**.
 
-Only the selected text is sent. The suggestion is plain text: bold, italic, colours and links in the text you selected aren't kept, and {appName} says so before you use it. What you use is one step in Undo History, named _AI (Assistant): …_. Each suggestion counts towards your monthly limit.
+Only the selected text is sent, without its formatting. When you use the suggestion, your line breaks, bullets, numbers and alignment stay, and so does formatting that all of the selected text has, such as a link or bold. Formatting on only some of the words goes. {appName} says so before you use a suggestion that might lose some.
+
+If the text changes while you're reading, because an AI app edited it, the suggestion isn't used. {appName} says so: select the words again, or click **Copy Suggestion** to keep it.
+
+What you use is one step in Undo History, named _AI (Assistant): …_. Each suggestion counts towards your monthly limit.
 
 ## Writing descriptions and alt text
 
@@ -69,6 +73,8 @@ A model on this computer or your local network can take a few minutes to start, 
 ## Writing your pages' words
 
 While the assistant is on, **Start a Site…**'s first step asks you to **Tell us about your business**: a few sentences on what you offer, who for, and what makes you different.
+
+Under it, **Site language** is the language the assistant writes in, and your site's **Language** in [Site Settings](site-settings.md#general). Leave it alone for the English your computer uses. Choose another, such as French, and the assistant writes many of your pages' words in it once your site opens. The template's other words stay in English until you change them. If you don't tell it about your business, your site starts with the template's English words. Arabic, Hebrew, Persian and Urdu are written from right to left, but the layout of your site stays left to right.
 
 1. Once your new site opens, the assistant writes the words of its home page and About page from what you said, in place of the template's. The site's question comes first, as {appName} asks it for every site.
 2. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
@@ -104,7 +110,7 @@ If what you asked could mean several things, such as "Make it look more professi
 - Or type your own answer in **Message the assistant** and press Enter or click **Send as Your Answer**.
 - The same reply then carries on with your answer, and the card keeps what you chose.
 
-It may also ask which language your site should be in, if you write to it in another language while your pages still hold a template's English words. If you choose another, it changes **Language** in [Site Settings](site-settings.md) too.
+It may also ask which language your site should be in, if you write to it in another language while your site is in English and its pages still hold a template's words. If you choose another, it changes **Language** in [Site Settings](site-settings.md) too.
 
 Nothing on your site changes while it waits, and it asks about each thing once in a reply. Click **Stop** to end the reply without answering: the card then says _Not answered_. A question doesn't ask your permission for a change: changes that need it ask as they always do.
 

@@ -13,6 +13,7 @@ export type {
   HistoryCommand,
   HistoryCommandHandler,
   InsertPoint,
+  LinkAnswer,
   LinkPicker,
   RewriteAnswer,
   RewriteHow,

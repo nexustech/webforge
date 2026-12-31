@@ -2,6 +2,12 @@
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 
 /**
+ * Every double quotation mark, and what reads as one: a sentence of Webforge's that quotes what
+ * someone else wrote takes them out of it, so it can't end the quotation or seem to.
+ */
+export const DOUBLE_QUOTES = /["\u00AB\u00BB\u201C-\u201F\u2033\u275D\u275E\u301D-\u301F\uFF02]/g;
+
+/**
  * `text`, which someone else wrote, as one line to show in a sentence of Webforge's: no line breaks,
  * control characters or changes of direction, trimmed, and `max` characters at most.
  */

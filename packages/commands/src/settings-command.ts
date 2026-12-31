@@ -1,16 +1,20 @@
-import { formatList, t } from "@webforge/i18n";
+import { formatList, languageName, t } from "@webforge/i18n";
+import { siteTextFor } from "@webforge/i18n/site-text";
 import {
+  businessKindOf,
   type MediaId,
   mediaItem,
+  oneLine,
   onlyStyleBriefChanged,
   type SiteDoc,
   type SiteSettings,
   sameJson,
   siteSettingsSchema,
 } from "@webforge/model";
+import { openingHoursLines } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
-import { shortName } from "./command-checks.js";
+import { shortName, shown, withoutSpoofs, yesOrNo } from "./command-checks.js";
 import { defineCommand } from "./define.js";
 import { type Failure, invalid, invalidInput } from "./plan.js";
 import type { ConfirmPicture } from "./types.js";
@@ -129,6 +133,10 @@ function structural(change: SettingsChange): boolean {
   );
 }
 
+/** What an app refused the language in Content mode is told (#3151): Site Settings opens there too. */
+const LANGUAGE_IN_CONTENT_MODE =
+  "The person can change the site's language themselves, in Site > Site Settings: tell them so, and write in the language they want meanwhile.";
+
 /** `settings` with `change` over it: `null` deletes, a value replaces, what's left out stays. */
 function changed(settings: SiteSettings, change: SettingsChange): unknown {
   const next: Record<string, unknown> = structuredClone(settings);
@@ -138,6 +146,8 @@ function changed(settings: SiteSettings, change: SettingsChange): unknown {
     const group: Record<string, unknown> = { ...(next[part] as object) };
     for (const [key, value] of Object.entries(values)) {
       if (value === undefined) continue;
+      // Off before and after, kept as `false` or never set: no change, so nothing to ask.
+      if (key === "readableByAi" && !value && !settings.search.readableByAi) continue;
       if (value === null) delete group[key];
       else group[key] = value;
     }
@@ -192,16 +202,157 @@ function pictureName(site: SiteDoc, id: MediaId | undefined): string {
     : t("ai.confirm.toPicture", { file: shortName(item.fileName) });
 }
 
+/** Setting `field` in the question, only said to change. */
+const wouldChange = (field: string) => t("ai.confirm.wouldChange", { field });
+
+/** Characters that join or part letters, which two texts that look the same can differ by. */
+const JOINERS = /[\u200C\u200D]/g;
+
 /**
- * What the person should see before allowing it, from what it was to what it'd be, in the dialog's
- * words (S18's way): the web address and whether search engines may show the site, which decide
- * whether the site is found at all; and where visitors reach the business, its email, phone and
- * each network's profiles.
+ * Setting `field` in the question, from what it was to what it'd be, each already in words; only
+ * said to change if both read the same, as when only a line break or an order nobody sees differs.
  */
-function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings): string[] {
-  const none = t("ai.confirm.noAddress");
+const fromTo = (field: string, from: string, to: string) =>
+  from.replace(JOINERS, "") === to.replace(JOINERS, "")
+    ? wouldChange(field)
+    : t("ai.confirm.destinationFromTo", { field, from, to });
+
+/** A joiner between two letters, where it's spelling, as in Persian. */
+const SPELT_JOINER = /(?<=[\p{L}\p{M}])([\u200C\u200D])(?=[\p{L}\p{M}])/u;
+
+/**
+ * Text a setting holds, quoted, or "none": in full, but on one line and with no quotation marks of
+ * its own, so what an app writes can't pass for another setting's line (as {@link shortName}). Its
+ * joiners between letters stay, which {@link oneLine} takes out of a name: two names must never
+ * look the same and differ, while {@link fromTo} says so of two texts that do.
+ */
+function quoted(text: string | undefined): string {
+  if (!text) return none();
+  // Split round each joiner, which is kept as a piece of its own.
+  const pieces = withoutSpoofs(text).split(SPELT_JOINER);
+  const plain = pieces.map((piece, index) =>
+    index % 2 === 1 ? piece : oneLine(piece, text.length),
+  );
+  return t("ai.confirm.quoted", { text: plain.join("") });
+}
+
+/** What an empty setting is shown as. */
+const none = () => t("ai.confirm.none");
+
+/** The most opening hours, before or after, that the question shows in full (#3151). */
+const HOURS_SHOWN_MAX = 2;
+
+/** The site's opening hours in the question, as its pages list them, or "none". */
+const hoursShown = ({ general, contact }: SiteSettings) =>
+  formatList(
+    openingHoursLines(contact.openingHours, siteTextFor(general.language), general.language).map(
+      ({ days, opensText, closesText }) =>
+        t("ai.confirm.hours", { days, opens: opensText, closes: closesText }),
+    ),
+  ) || none();
+
+/** The type search engines are told the business is, as Site Settings shows it. */
+const kindOf = ({ general: { businessType, businessKind } }: SiteSettings) =>
+  businessType === undefined ? undefined : businessKindOf(businessType, businessKind);
+
+/**
+ * Each social network whose profiles change, from and to: the addresses as a browser reads them
+ * ({@link shown}), so one can't hold what looks like another setting's line.
+ */
+function networkChanges(before: SiteSettings, after: SiteSettings): string[] {
+  const urls = (settings: SiteSettings, network: string) =>
+    settings.social.profiles
+      .filter((profile) => profile.network === network)
+      .map((profile) => profile.url);
+  const inWords = (addresses: readonly string[]) =>
+    formatList(addresses.map(shown)) || t("ai.confirm.noAddress");
+  const networks = new Set(
+    [...before.social.profiles, ...after.social.profiles].map((profile) => profile.network),
+  );
+  return [...networks].flatMap((network) => {
+    const [from, to] = [urls(before, network), urls(after, network)];
+    return sameJson(from, to)
+      ? []
+      : [fromTo(t(`site.settings.network.${network}`), inWords(from), inWords(to))];
+  });
+}
+
+/**
+ * Every other setting `change` would change (#3151), so the question never leaves out what it
+ * allows: named from and to like {@link askedChanges}, but not enough by itself to ask an app that
+ * works without asking. Opening hours past {@link HOURS_SHOWN_MAX} and a map position's numbers,
+ * which nobody could check at a glance, are only said to change.
+ */
+function otherChanges(before: SiteSettings, after: SiteSettings): string[] {
+  /** A setting that changed, its `value` as `inWords`. */
+  const named = <T>(
+    field: string,
+    value: (settings: SiteSettings) => T,
+    inWords: (value: T, settings: SiteSettings) => string,
+  ) => {
+    const [was, willBe] = [value(before), value(after)];
+    return sameJson(was, willBe)
+      ? []
+      : [fromTo(field, inWords(was, before), inWords(willBe, after))];
+  };
+  const [hours, newHours] = [before.contact.openingHours, after.contact.openingHours];
+  const hoursField = t("site.settings.openingHours");
+  return [
+    ...named(t("site.settings.language"), ({ general }) => general.language, languageName),
+    ...named(t("site.settings.name"), ({ general }) => general.name, quoted),
+    ...named(t("site.settings.siteDescription"), ({ general }) => general.description, quoted),
+    ...named(
+      t("site.settings.businessType"),
+      ({ general }) => general.businessType,
+      (type) => (type === undefined ? none() : t(`template.category.${type}`)),
+    ),
+    ...named(
+      t("ai.confirm.businessKind"),
+      ({ general }) => general.businessKind,
+      (_, settings) => {
+        const kind = kindOf(settings);
+        return kind === undefined ? none() : t(`site.settings.businessKind.${kind}`);
+      },
+    ),
+    ...named(t("site.settings.businessName"), ({ contact }) => contact.businessName, quoted),
+    ...named(t("site.settings.address"), ({ contact }) => contact.address, quoted),
+    ...(sameJson(hours, newHours)
+      ? []
+      : Math.max(hours.length, newHours.length) > HOURS_SHOWN_MAX
+        ? [wouldChange(hoursField)]
+        : [fromTo(hoursField, hoursShown(before), hoursShown(after))]),
+    ...named(
+      t("site.settings.openingHoursNote"),
+      ({ contact }) => contact.openingHoursNote,
+      quoted,
+    ),
+    ...named(t("site.settings.priceRange"), ({ contact }) => contact.priceRange, quoted),
+    ...(sameJson(before.contact.geo, after.contact.geo) ? [] : [wouldChange(t("ai.confirm.geo"))]),
+    // The same addresses in another order across networks: the icons on every page move.
+    ...(networkChanges(before, after).length > 0 ||
+    sameJson(before.social.profiles, after.social.profiles)
+      ? []
+      : [wouldChange(t("site.settings.profiles"))]),
+    ...named(t("site.settings.xHandle"), ({ social }) => social.xHandle, quoted),
+    ...named(t("site.settings.includeSitemap"), ({ search }) => search.includeSitemap, yesOrNo),
+    ...named(
+      t("site.settings.readableByAi"),
+      ({ search }) => search.readableByAi === true,
+      yesOrNo,
+    ),
+  ];
+}
+
+/**
+ * What the person must always see before allowing it, from what it was to what it'd be, in the
+ * dialog's words (S18's way): the web address and whether search engines may show the site, which
+ * decide whether the site is found at all; and where visitors reach the business, its email, phone
+ * and each network's profiles. The rest are {@link otherChanges}.
+ */
+function askedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings): string[] {
+  const noAddress = t("ai.confirm.noAddress");
   const line = (field: string, from: string | undefined, to: string | undefined) =>
-    t("ai.confirm.destinationFromTo", { field, from: from || none, to: to || none });
+    fromTo(field, from || noAddress, to || noAddress);
   const lines: string[] = [];
   // The logo and icon by file name (UA-8), shown first: what the person sees on every page.
   for (const { key, label } of PICTURES) {
@@ -210,10 +361,6 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
   }
   // The style brief, the person's own words that every AI styles from (AS-1, 5.54), in full.
   if (before.general.styleBrief !== after.general.styleBrief) {
-    const quoted = (text: string | undefined) =>
-      text === undefined
-        ? t("ai.confirm.styleBriefNone")
-        : t("ai.confirm.styleBriefText", { text });
     lines.push(
       line(
         t("site.settings.styleBrief"),
@@ -223,15 +370,20 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
     );
   }
   if (before.address.url !== after.address.url) {
-    lines.push(line(t("site.settings.webAddress"), before.address.url, after.address.url));
+    lines.push(
+      fromTo(
+        t("site.settings.webAddress"),
+        shown(before.address.url ?? ""),
+        shown(after.address.url ?? ""),
+      ),
+    );
   }
   if (before.search.allowIndexing !== after.search.allowIndexing) {
-    const shown = (allowed: boolean) => t(allowed ? "ai.confirm.yes" : "ai.confirm.no");
     lines.push(
       line(
         t("site.settings.allowIndexing"),
-        shown(before.search.allowIndexing),
-        shown(after.search.allowIndexing),
+        yesOrNo(before.search.allowIndexing),
+        yesOrNo(after.search.allowIndexing),
       ),
     );
   }
@@ -241,18 +393,7 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
   if (before.contact.phone !== after.contact.phone) {
     lines.push(line(t("site.settings.phone"), before.contact.phone, after.contact.phone));
   }
-  const urls = (settings: SiteSettings, network: string) =>
-    settings.social.profiles
-      .filter((profile) => profile.network === network)
-      .map((profile) => profile.url);
-  const networks = new Set(
-    [...before.social.profiles, ...after.social.profiles].map((profile) => profile.network),
-  );
-  for (const network of networks) {
-    const [from, to] = [formatList(urls(before, network)), formatList(urls(after, network))];
-    if (from !== to) lines.push(line(t(`site.settings.network.${network}`), from, to));
-  }
-  return lines;
+  return [...lines, ...networkChanges(before, after)];
 }
 
 /**
@@ -260,8 +401,9 @@ function namedChanges(site: SiteDoc, before: SiteSettings, after: SiteSettings):
  * type, web address, contact details, opening hours, social profiles and search settings. Never
  * publishing, forms, analytics, Custom Code, search engines' verification codes or adding pictures:
  * those stay the person's (F-AI-1). The name and contact details show on every page, so it asks once (D7),
- * naming a changed web address, search engines' permission, phone, email or social profile from
- * what it was to what it'd be, as S18 does for payment links. It sets or clears the logo and icon
+ * naming each changed setting from what it was to what it'd be (#3151), as S18 does for payment
+ * links; a changed web address, search engines' permission, phone, email or social profile asks
+ * even an app that works without asking. It sets or clears the logo and icon
  * too, choosing among the pictures in Media (UA-8): always asked, by file name, with each new one
  * shown small.
  */
@@ -281,7 +423,8 @@ export const updateSettings = defineCommand({
     const parts = PARTS.filter((part: Part) => !sameJson(before[part], after[part]));
     if (parts.length === 0) return invalid("Site Settings are already like that.");
     const sections = formatList(parts.map((part) => t(`site.settings.section.${part}`)));
-    const lines = namedChanges(site, before, after);
+    const asked = askedChanges(site, before, after);
+    const lines = [...asked, ...otherChanges(before, after)];
     // Each new logo or icon, shown small in the question (UA-8); one cleared shows nothing.
     const pictures: ConfirmPicture[] = PICTURES.flatMap(({ key, label }) => {
       const id = after.general[key];
@@ -295,15 +438,18 @@ export const updateSettings = defineCommand({
         ? t("site.settings.history.setting", { setting: t("site.settings.styleBrief") })
         : t("site.settings.historySections", { sections }),
       structural: structural(input),
+      ...(input.general?.language === undefined
+        ? {}
+        : { contentModeNote: LANGUAGE_IN_CONTENT_MODE }),
       kind: "props",
       confirm: (app) => ({
         action: t("ai.confirm.settings", { app, sections }),
-        ...(lines.length === 0 ? {} : { description: lines.join(" ") }),
+        ...(lines.length === 0 ? {} : { description: lines.join("\n") }),
         confirm: t("ai.confirm.allow"),
         affectedPages: site.pageOrder.length,
         first: true,
         // A changed address, contact or search permission, named from and to, always asks (5.35).
-        ...(lines.length === 0 ? {} : { alwaysAsk: true as const }),
+        ...(asked.length === 0 ? {} : { alwaysAsk: true as const }),
         ...(pictures.length === 0 ? {} : { pictures }),
       }),
       recipe: (draft) => {

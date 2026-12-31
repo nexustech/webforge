@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { withKeys } from "@webforge/editor-ui";
+import { Toaster, withKeys } from "@webforge/editor-ui";
 import { createTextEditor } from "@webforge/engine";
-import { reason } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import { MAX_TEXT_LENGTH } from "@webforge/site-components";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -60,7 +60,7 @@ function shown(text: unknown, off = false) {
       </>
     );
   }
-  render(<Host />);
+  const { unmount } = render(<Host />);
   const box = screen.getByRole<HTMLElement & { editor: Typing }>("textbox", {
     name: "Description",
   });
@@ -73,6 +73,7 @@ function shown(text: unknown, off = false) {
     onCommit,
     select,
     setValue: (value: unknown) => act(() => set(value)),
+    remove: unmount,
     user: userEvent.setup({ delay: null }),
   };
 }
@@ -150,6 +151,37 @@ describe("RichTextField (#2853)", () => {
     // Nor for a later change without the link.
     act(() => void box.editor.commands.insertContentAt(1, "b"));
     expect(changes).toEqual([expect.stringMatching(/^<p>ba/)]);
+  });
+
+  it("links nothing in a text that changed meanwhile, says so and forgets the anchor (#3104)", async () => {
+    const { session, changes, box, select, setValue, user } = shown("<p>Our bread</p>");
+    render(<Toaster theme="light" />);
+    act(() => box.focus());
+    select(5, 10);
+    await user.click(button("Link…"));
+    const dialog = await openedDialog("Link");
+    await user.selectOptions(dialog.getByRole("combobox", { name: "Section" }), "Opening times");
+    setValue("<p>All of our cakes</p>");
+    await user.click(dialog.getByRole("button", { name: "Save" }));
+    await screen.findByText(t("link.textChanged"));
+    expect(box.editor.getHTML()).toBe("<p>All of our cakes</p>");
+    expect(changes).toEqual([]);
+    // A later change that has the section's address, pasted say, brings no anchor of that link's.
+    const href = `webforge:page/${currentPage(session)?.id}#opening-times`;
+    act(() => void box.editor.commands.insertContentAt(1, `<a href="${href}">Times</a>`));
+    expect(changes).toEqual([expect.stringContaining(href)]);
+  });
+
+  it("says a link wasn't saved when its field goes while it's chosen (#3104)", async () => {
+    const { box, remove, select, user } = shown("<p>Our bread</p>");
+    render(<Toaster theme="light" />);
+    act(() => box.focus());
+    select(5, 10);
+    await user.click(button("Link…"));
+    await openedDialog("Link");
+    remove();
+    await screen.findByText(t("link.textChanged"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("says why Link… and Remove link are off, Remove link staying in its place", () => {

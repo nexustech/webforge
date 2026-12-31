@@ -268,6 +268,24 @@ describe("adding one from a file (C7, #2165)", () => {
     expect(controller.state.getState()).not.toHaveProperty("replaces");
   });
 
+  it("takes an unseen joiner in a name as the space it's shown as, so no two names look alike", async () => {
+    const { controller, session, check } = setUp();
+    const named = (label: string, source: string) => ({
+      ...DRAFT,
+      source,
+      descriptor: { ...DRAFT.descriptor, label },
+    });
+    for (const [spaced, joined] of [
+      ["田 中", "田\u200C中"],
+      ["کا رها", "کا\u200Dرها"],
+    ] as const) {
+      const id = await addComponent(session, named(spaced, `${spaced}'s code`));
+      passing(check, named(joined, "code"));
+      await controller.pick();
+      expect(controller.state.getState()).toMatchObject({ step: "passed", replaces: { id } });
+    }
+  });
+
   it("says it's in the site when something fails once it is, not that nothing changed", async () => {
     const { controller, session, own } = setUp();
     session.onEntryAdded(() => {

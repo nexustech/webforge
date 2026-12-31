@@ -65,7 +65,7 @@ const rewriting =
       void rewriter({
         how: "shorter",
         text: "We are open every single day.",
-        formatted: false,
+        losesFormatting: () => false,
         at: { nodeId: "text-1", field: "text" },
       });
     };
@@ -79,6 +79,7 @@ const rewriting =
           engine={engine}
           api={api}
           sessionId="1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5"
+          copyText={async () => null}
         />
       </>,
     );

@@ -34,7 +34,7 @@ const ThemeColor = Mark.create({
 });
 
 const Toolbar = createFormatToolbar(
-  () => async () => null,
+  () => async () => undefined,
   () => async () => undefined,
 );
 

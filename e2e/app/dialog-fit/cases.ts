@@ -4,13 +4,20 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { expect, type Locator, type Page } from "@playwright/test";
-import { componentSelector } from "@webforge/engine/puck-dom";
+import { componentSelector, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { listenOnUsablePort } from "@webforge/publish/ports";
-import { MODEL_REPLY, type ModelServer, startModelServer } from "@webforge/test-utils/model-server";
+import {
+  MODEL_REPLY,
+  type ModelAnswer,
+  type ModelServer,
+  type ModelServerOptions,
+  startModelServer,
+} from "@webforge/test-utils/model-server";
 import { aiAppRow } from "../ai-apps-rows.js";
 import { askAiBridge } from "../ai-bridge.js";
 import { timeForRun } from "../budget.js";
-import { overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
+import { editRichText, overlapping, selectSection, sideBandOnPage } from "../canvas-click.js";
+import { selectText } from "../caret.js";
 import { editor, sideTab } from "../editor.js";
 import {
   type FitFault,
@@ -25,7 +32,7 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
-import { askModelServer, assistantAsNew } from "../model-server.js";
+import { askModelServer, assistantAsNew, turnOnAssistant } from "../model-server.js";
 import { ownComponent, storedOwn } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
@@ -328,29 +335,78 @@ async function assistantConsent(page: Page): Promise<Locator> {
   return shown(page.getByRole("dialog", { name: "Turn On the Assistant?" }));
 }
 
-/**
- * The Assistant panel with the assistant on (#2657), as a person with a model on this computer has
- * it: a reply, and the message box with a long message in it. The model is `model-server.ts`'
- * stand-in, chosen by the assistant's own LM Studio setting, which takes no key. Off again after
- * it, as new: on, _Start a Site_ gains a question, and the panel has no _Set Up the Assistant…_.
- */
-function assistantTurnedOn(): FitCase {
+/** The assistant for a case, asking a stand-in model that gives `answers`. */
+function standInAssistant(answers: ModelServerOptions["answers"] = []) {
   let server: ModelServer | undefined;
-  const box = (panel: Locator) => panel.getByRole("textbox", { name: "Message the assistant" });
-  const send = (panel: Locator) => panel.getByRole("button", { name: "Send", exact: true });
+  const start = async () => {
+    server = await startModelServer({ listen: listenOnUsablePort, answers });
+    return server;
+  };
   return {
-    name: "the Assistant panel, turned on",
-    kind: "panel",
-    open: async ({ page }) => {
-      server = await startModelServer({ listen: listenOnUsablePort });
-      const panel = await sideTab(page, "Left", "Assistant");
-      await askModelServer(page, server);
+    /** Turns it on at once, for a case about something else. */
+    async turnOn(page: Page): Promise<void> {
+      await turnOnAssistant(page, await start());
+    },
+    /** Turns it on as a person with a model on this computer does: LM Studio's setting takes no key. */
+    async turnOnInSettings(page: Page): Promise<void> {
+      const model = await start();
+      await sideTab(page, "Left", "Assistant");
+      await askModelServer(page, model);
       const consent = await assistantConsent(page);
       await expect(
         consent.getByText("Nothing leaves this computer: the model runs on it."),
       ).toBeVisible();
       await answerQuestion(consent, "Turn On", "The assistant's consent", { exact: true });
       expect(await closeAll(page), "the assistant's settings closed").toBe(true);
+    },
+    /** How many messages the model has had. */
+    asked: () => server?.requests.length ?? 0,
+    /**
+     * Turns it off, as new: on, _Start a Site_ gains a question, and the panel has no _Set Up the
+     * Assistant…_.
+     */
+    async turnOff(page: Page): Promise<void> {
+      await assistantAsNew(page);
+      const panel = await sideTab(page, "Left", "Assistant");
+      await expect(panel.getByRole("button", { name: "Set Up the Assistant…" })).toBeVisible();
+    },
+    async stop(): Promise<void> {
+      await server?.close();
+      server = undefined;
+    },
+  };
+}
+
+/**
+ * A model's answer that waits until it's let go, for _Writing…_ to stay. Held anew each time it's
+ * asked for: a case is made once for every round its worker runs, and an answer let go for good in
+ * one came at once in the next, _Writing…_ gone before it was seen.
+ */
+export function heldAnswer(answer: ModelAnswer) {
+  let letGo = () => {};
+  return {
+    answer: () =>
+      new Promise<ModelAnswer>((resolve) => {
+        letGo = () => resolve(answer);
+      }),
+    letGo: () => letGo(),
+  };
+}
+
+/**
+ * The Assistant panel with the assistant on (#2657): a reply, and the message box with a long
+ * message in it.
+ */
+function assistantTurnedOn(): FitCase {
+  const assistant = standInAssistant();
+  const box = (panel: Locator) => panel.getByRole("textbox", { name: "Message the assistant" });
+  const send = (panel: Locator) => panel.getByRole("button", { name: "Send", exact: true });
+  return {
+    name: "the Assistant panel, turned on",
+    kind: "panel",
+    open: async ({ page }) => {
+      await assistant.turnOnInSettings(page);
+      const panel = await sideTab(page, "Left", "Assistant");
       await expect(box(panel)).toBeVisible();
       return panel;
     },
@@ -361,7 +417,7 @@ function assistantTurnedOn(): FitCase {
           await box(panel).fill("Make the Hero's title shorter");
           await send(panel).click();
           await expect(panel.getByText(MODEL_REPLY), "the stand-in's reply shown").toBeVisible();
-          expect(server?.requests.length, "messages the stand-in answered").toBe(1);
+          expect(assistant.asked(), "messages the stand-in answered").toBe(1);
         },
       },
       {
@@ -413,12 +469,146 @@ function assistantTurnedOn(): FitCase {
             await expect(panel.getByText(MODEL_REPLY)).toHaveCount(0);
           }
         }
-        await assistantAsNew(page);
-        await expect(panel.getByRole("button", { name: "Set Up the Assistant…" })).toBeVisible();
+        await assistant.turnOff(page);
       } finally {
-        await server?.close();
-        server = undefined;
+        await assistant.stop();
       }
+    },
+  };
+}
+
+/**
+ * Its suggestion or draft, tried again: _Writing…_ for as long as `writing` is held, then why there
+ * is none.
+ */
+const triedAgain = (
+  assistant: ReturnType<typeof standInAssistant>,
+  writing: ReturnType<typeof heldAnswer>,
+): readonly Change[] => [
+  {
+    name: "another being written",
+    run: async (target) => {
+      await target.getByRole("button", { name: "Try Again" }).click();
+      await expect(target.getByText(/^Writing/)).toBeVisible();
+      await expect.poll(assistant.asked, "messages the stand-in had").toBe(2);
+    },
+  },
+  {
+    name: "a failure",
+    run: async (target) => {
+      writing.letGo();
+      await expect(target.getByRole("alert")).toBeVisible();
+      await expect(target.getByRole("button", { name: "Try Again" })).toBeVisible();
+    },
+  },
+];
+
+/**
+ * Rewrite's dialog (#873, #2845), from words selected in a Text it adds: its tallest, a suggestion
+ * longer than its box that loses the Text's list, and says so.
+ */
+function rewriteText(): FitCase {
+  const long = Array.from({ length: 40 }, (_, nth) => `Loaf ${nth + 1} is warm by seven.`);
+  const failure = heldAnswer({ text: " " });
+  const assistant = standInAssistant([{ text: long.join(" ") }, failure.answer]);
+  const added = (page: Page) =>
+    editor(page).canvas.getByRole("textbox", { name: "Text", exact: true });
+  return {
+    name: "Rewrite Text",
+    kind: "dialog",
+    open: async ({ page }) => {
+      await assistant.turnOn(page);
+      const add = await sideTab(page, "Left", "Add");
+      await add.getByRole("button", { name: "Text", exact: true }).click();
+      await editRichText(added(page));
+      await selectText(added(page));
+      await page.keyboard.insertText("We bake every morning:");
+      await page.keyboard.press("Enter");
+      // Two bullets, as a person types them.
+      await page.keyboard.type("- Bread");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("Cakes");
+      await expect(added(page).locator("ul > li")).toHaveText(["Bread", "Cakes"]);
+      await selectText(added(page));
+      await editor(page)
+        .canvas.locator(RICH_TEXT_MENU)
+        .getByRole("combobox", { name: "Rewrite…" })
+        .selectOption({ label: "Friendlier" });
+      const dialog = await shown(page.getByRole("dialog", { name: "Rewrite Text" }));
+      await expect(dialog.getByText("Loaf 40 is warm by seven.")).toBeVisible();
+      await expect(
+        dialog.getByText(/^Some of this text's formatting may not be kept/),
+      ).toBeVisible();
+      return dialog;
+    },
+    changes: triedAgain(assistant, failure),
+    after: async ({ page }) => {
+      try {
+        failure.letGo();
+        await closeAll(page);
+        // What was typed in the Text it added, then the Text: each step shows before the next goes.
+        const undo = page.getByRole("banner").getByRole("button", { name: "Undo", exact: true });
+        const drawn = () =>
+          added(page).evaluateAll((texts) => texts.map(({ innerHTML }) => innerHTML));
+        for (let tries = 0; tries < 6 && (await added(page).count()) > 0; tries++) {
+          const before = await drawn();
+          await undo.click();
+          await expect.poll(drawn, "the Text after an Undo").not.toEqual(before);
+        }
+        await expect(added(page)).toHaveCount(0);
+        await assistant.turnOff(page);
+      } finally {
+        await assistant.stop();
+      }
+    },
+  };
+}
+
+/** How long a site made from Start a Site may take to open, and ask for its words. */
+const NEW_SITE_MS = timeForRun(30_000);
+
+/**
+ * Words for Your Pages (5.20, #2845), which opens over a site made from _Start a Site_ with the
+ * business described: every text the model was asked for, a line or two each.
+ */
+function wordsForYourPages(): FitCase {
+  /** As many texts as main asked for: it takes no other number. */
+  const drafts = (body: unknown): ModelAnswer => {
+    const wanted = Number(/array of (\d+) items/.exec(JSON.stringify(body))?.[1]);
+    const texts = Array.from({ length: wanted }, (_, nth) => `Words ${nth + 1}, for a bakery.`);
+    return { text: JSON.stringify(texts) };
+  };
+  const failure = heldAnswer({ text: "not a list" });
+  const assistant = standInAssistant([drafts, failure.answer]);
+  return {
+    name: "Words for Your Pages",
+    kind: "dialog",
+    // Another site is open after it, with a file of its own.
+    changesTheSite: true,
+    open: async ({ app, page }) => {
+      await assistant.turnOn(page);
+      const folder = mkdtempSync(join(tmpdir(), "webforge-fit-words-"));
+      folders.push(folder);
+      await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
+      await chooseFromMenu(app, page, "File", "Start a Site…");
+      const start = await shown(page.getByRole("dialog", { name: "Start a site" }));
+      await start.getByRole("textbox", { name: "Business or site name" }).fill("Rosa's");
+      await start
+        .getByRole("textbox", { name: "Tell us about your business" })
+        .fill("A bakery in Leeds, with a café.");
+      for (let step = 0; step < 3; step++) {
+        await start.getByRole("button", { name: "Next" }).click();
+      }
+      await start.getByRole("button", { name: "Create site" }).click();
+      const dialog = page.getByRole("dialog", { name: "Words for Your Pages" });
+      await expect(dialog).toBeVisible({ timeout: NEW_SITE_MS });
+      await expect(dialog.getByText("Words 1, for a bakery.")).toBeVisible();
+      return shown(dialog);
+    },
+    changes: triedAgain(assistant, failure),
+    after: async () => {
+      failure.letGo();
+      await assistant.stop();
     },
   };
 }
@@ -457,6 +647,42 @@ export const CASES: readonly FitCase[] = [
         }),
       ),
     ],
+  },
+  {
+    // Its first step asks two more things while the assistant is on (QS-7, #3150).
+    name: "Start a Site, the assistant on",
+    kind: "dialog",
+    windows: BOTH,
+    open: async ({ app, page }) => {
+      // Never asked: the site isn't made.
+      await turnOnAssistant(page, { baseUrl: "http://127.0.0.1:1234/v1" });
+      await chooseFromMenu(app, page, "File", "Start a Site…");
+      return shown(page.getByRole("dialog", { name: "Start a site" }));
+    },
+    changes: [
+      {
+        name: "a language chosen, with its longest note",
+        run: async (target) => {
+          const language = target.getByRole("combobox", { name: "Site language" });
+          await language.selectOption({ label: "Arabic" });
+          await expect(language).toHaveAccessibleDescription(/The layout stays left to right\.$/);
+          // But for less than a pixel of its 32: a scroll stops on a whole pixel of the screen, which
+          // at 125% leaves 0.15 px of the note outside. Not scrolled to, all of it is.
+          await expect(
+            target.getByText(/The layout stays left to right\.$/),
+            "the note brought into view",
+          ).toBeInViewport({ ratio: 0.97 });
+        },
+      },
+      {
+        name: "the business described",
+        run: (target) =>
+          target
+            .getByRole("textbox", { name: "Tell us about your business" })
+            .fill("A family bakery in Leeds. Warm and calm."),
+      },
+    ],
+    after: ({ page }) => assistantAsNew(page),
   },
   {
     name: "New Site",
@@ -918,6 +1144,8 @@ export const CASES: readonly FitCase[] = [
     },
     changes: [search("Search the examples", "animation")],
   },
+  rewriteText(),
+  wordsForYourPages(),
   {
     name: "About",
     kind: "dialog",
@@ -1044,6 +1272,45 @@ export const CASES: readonly FitCase[] = [
       await expect(
         question.getByRole("button", { name: "Allow, and Don't Ask Again on This Site" }),
       ).toBeVisible();
+      return question;
+    },
+  },
+  {
+    // Every setting it names (#3151), long: it scrolls, its buttons in view.
+    name: "Confirm: an AI app's change to many settings",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      // Not waited for, as above.
+      void askAiBridge(app, {
+        kind: "command",
+        name: "updateSettings",
+        input: {
+          general: {
+            name: "Rosa's Bakery and Tea Room",
+            description: "Bread and cakes for the whole of Leeds. ".repeat(7).trim(),
+            language: "fr",
+            styleBrief: "Warm and calm, like the shop: cream and soft browns. ".repeat(30).trim(),
+          },
+          contact: {
+            address: "The Old Mill, 1 High Street, Leeds",
+            openingHours: [{ days: ["tue", "wed", "thu"], opens: "07:00", closes: "15:00" }],
+            openingHoursNote: "Closed on bank holidays and for the first two weeks of August",
+            geo: { latitude: 53.8, longitude: -1.55 },
+          },
+          search: { includeSitemap: false },
+        },
+        app: "Claude",
+        appId: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+      }).catch(() => undefined);
+      const question = await shown(
+        page.getByRole("alertdialog", { name: /^Allow Claude to Change Site Settings: / }),
+      );
+      await expect(question).toContainText("Language: from English (United Kingdom) to French.");
+      for (const name of ["Allow", "Cancel"]) {
+        await expect(question.getByRole("button", { name, exact: true })).toBeInViewport({
+          ratio: 1,
+        });
+      }
       return question;
     },
   },
