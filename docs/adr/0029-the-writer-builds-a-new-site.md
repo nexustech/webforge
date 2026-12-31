@@ -33,7 +33,7 @@ Main can't do these writes without waiting on them: better-sqlite3's calls are s
    - **What main opens:** once the file is in place, main opens it as any Open does ("check the new file").
    - **Failures:** a failure answers with the error's code only, which main logs as it logged the error before. The start screen says what it said before.
 5. **The open's read stays on main.** Opening the new file runs SQLite's quick check on main, as every Open does. The file has just been written, so its pages are in the system's cache. #2605 found only writes stalling. If a probe ever shows a read stalling, that gets its own issue.
-6. **New Site only.** Opening a site's ZIP and opening a version as a new site also make a new file. Their fills write more than documents, blobs and assets: the ZIP's versions, and the version's project choices. They still run on main through `ProjectStore.stage`. Whether the writer may write those parts of a new file as well is the product owner's call, in [#2751](https://github.com/nexustech/webforge/issues/2751).
+6. **New Site only.** Opening a site's ZIP and opening a version as a new site also make a new file. Their fills write more than documents, blobs and assets: the ZIP's versions, and the version's project choices. They still run on main through `ProjectStore.stage`. Whether the writer may write those parts of a new file as well is the product owner's call, in [#2751](https://github.com/nexustech/webforge/issues/2751). **Settled since:** the writer builds those too; see the addendum.
 
 ## Consequences
 
@@ -44,3 +44,19 @@ Main can't do these writes without waiting on them: better-sqlite3's calls are s
 - **The `store-all` job goes** (ADR 0013's #1852 addendum). New Site was its only user, and `build-site` stores the images now. `store` keeps its all-or-none store, for one file.
 - **A test thread can hold a step.** `serveWriter` runs the thread's message loop, so a test thread can serve the same jobs with one step held (`stalled-storage-writer.test-helper.ts`), as a stalled disk would. A test then makes the Café with its flush held 3 s, and checks that main's timers keep running and that nothing on main writes the file.
 - **The writer is one thread.** A build queues behind an import or a clean-up of the open site, as `store-all` did. If the thread is stopped mid-build (a quit, or a close's 5 s limit), New Site fails. The temporary file is then deleted by the next create of the same site.
+
+## Addendum: a site's ZIP and a version opened as a new site (#2751, 31 December 2026)
+
+Point 6 left out two ways to make a site. Both read and wrote everything on main: a 189 MB ZIP held the window for 11 to 16 s on an ordinary disk, and a version of the same site for 8 to 9 s. The product owner decided on 27 December 2026 that they're done in the background too.
+
+1. **Reading and building both leave main.** Three more jobs of the storage writer's script do it:
+   - `read-site-zip` reads a site's ZIP and checks it, as `readSiteZip` always has;
+   - `read-version` reads a version of the open site, with what it reaches, through a read-only connection of its own;
+   - `build-read-site` builds the new file from what was read, with `buildSiteFile`.
+
+   What was read stays in the thread, and main holds a token for it. So a site's content is never copied to main, and the protocol's limits on names and counts don't refuse a ZIP that opened before. A ZIP that changes on the disk after it was read changes nothing.
+2. **The file may hold everything a site has.** `buildSiteFile` also writes the other files the site names, the person's choices and the versions, in the same one transaction. Points 2 and 3 hold as they are: only in a new file, under its temporary name.
+3. **A thread for each opening.** What was read can be up to 2 GiB, and is held while the Save dialog is up. A thread of its own gives that back as it stops, whether the site opened, failed or was cancelled, and it never holds up an import or the open site's clean-up. New Site stays on the shared writer: its thread is already running, and what it holds is small.
+4. **A version is read behind the store gate's exclusive side** (ADR 0013). The thread's connection locks the file for reading, and a save on main that met the lock would wait on main's thread. So saves wait for the read instead. Before the open site's last changes are saved, as the window closes or another site replaces it, the read is stopped: a save that waited behind it could run out of time and be lost.
+5. **The open site is saved once more before the swap.** The window stays usable while the file is built, so the person may have typed since the first save. This is for New Site too. It isn't asked again once the person chose to close the site without its changes, nor when the new site replaces the open one's own file.
+6. **`ProjectStore.stage` goes**, with the fills on main it was for.
