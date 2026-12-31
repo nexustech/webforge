@@ -1,4 +1,10 @@
-import { clearEditedExamples, clearExample, findNode, type NodeDoc } from "@webforge/model";
+import {
+  clearEditedExamples,
+  clearExample,
+  eachNode,
+  findNode,
+  type NodeDoc,
+} from "@webforge/model";
 import { teamComponent, testNode } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
@@ -197,6 +203,63 @@ describe("text an AI writes holds an example (#1228, WN-3)", () => {
     for (const testimonial of testimonials) {
       expect(Object.keys(testimonial.props.examples ?? {})).toContain("quote");
     }
+  });
+});
+
+describe("a Quote an AI writes (#1533)", () => {
+  const WORDS = "<p>Best bread in Leeds.</p>";
+
+  /** What's marked on the Quote added with `values`, and what a change to it leaves marked. */
+  async function withQuote(values: Readonly<Record<string, unknown>>) {
+    const { api, location, history } = writing();
+    const add = { location, type: "Quote", parentId: "section", slot: "content", values };
+    expect(await api.run("addNode", add, app)).toMatchObject({ status: "done" });
+    const props = () => findNode(content(history), ({ type }) => type === "Quote")?.props;
+    const marks = () => Object.keys(props()?.examples ?? {}).toSorted();
+    return {
+      marks,
+      write: async (next: Readonly<Record<string, unknown>>) => {
+        const nodeId = props()?.id;
+        await api.run("updateFields", { location, nodeId, values: next }, app);
+        return marks();
+      },
+    };
+  }
+
+  it("is marked on each part it wrote, unflagged and with no detail in it", async () => {
+    const all = await withQuote({ quote: WORDS, name: "A regular", source: "The market" });
+    expect(all.marks()).toEqual(["name", "quote", "source"]);
+    // The name's starter text asks for one, which Site Check lists as that.
+    const words = await withQuote({ quote: WORDS });
+    expect(words.marks()).toEqual(["quote"]);
+    expect(await words.write({ name: "A regular" })).toEqual(["name", "quote"]);
+    expect(await words.write({ name: "" })).toEqual(["quote"]);
+  });
+
+  it("isn't marked while it has its starter text, sent back or not", async () => {
+    expect((await withQuote({})).marks()).toEqual([]);
+    const { quote, name } = CATALOGUE.Quote?.defaults ?? {};
+    const sent = await withQuote({ quote, name });
+    expect(sent.marks()).toEqual([]);
+    expect(await sent.write({ quote: WORDS, name })).toEqual(["quote"]);
+  });
+
+  it("is marked where it's written inside a section added with it, as testimonials there are", async () => {
+    const { api, location, history } = writing();
+    const add = (type: string, values: object) =>
+      api.run("addNode", { location, type, parentId: null, slot: null, values }, app);
+    const inColumns = { type: "Quote", values: { quote: WORDS } };
+    const column = { type: "Column", values: { content: [inColumns, { type: "Quote" }] } };
+    expect(
+      await add("Section", { content: [{ type: "Columns", values: { columns: [column] } }] }),
+    ).toMatchObject({ status: "done" });
+    expect(await add("Testimonials", {})).toMatchObject({ status: "done" });
+
+    const marked = [...eachNode(content(history))]
+      .filter(({ node }) => node.type === "Quote" || node.type === "Testimonial")
+      .map(({ node }) => [node.type, ...Object.keys(node.props.examples ?? {})]);
+    const sample = ["Testimonial", "quote", "name", "role"];
+    expect(marked).toEqual([["Quote", "quote"], ["Quote"], sample, sample, sample]);
   });
 });
 

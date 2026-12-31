@@ -5,7 +5,7 @@ title: Your blog
 summary: Add a blog, write posts on the page, tag them, list them anywhere, import them, and change the design every post shares.
 components: [LatestPosts, PostTags, ShareButtons]
 related: [pages, header-and-footer, edit-panel, export, site-settings]
-updated: 2026-12-16
+updated: 2026-12-31
 ---
 
 # Your blog
@@ -24,7 +24,7 @@ Click **+** beside the blog's name (**New Post**) to add a post dated today. Its
 
 Each post's address is in the blog's folder, such as `blog/spring-opening.html`. Renaming a post changes its address, as for any page.
 
-Drafted your post elsewhere in Markdown? Paste it into the post's text: headings, **bold**, _italic_, links and lists keep their shape. A heading becomes a bold line, as text on your pages has no headings of its own.
+Drafted your post elsewhere in Markdown? Paste it into the post's text: headings, **bold**, _italic_, links, lists and quotations keep their shape. A heading becomes a bold line, as text on your pages has no headings of its own. A quotation (lines that start with `>`) has a line at its side. To make one of its paragraphs ordinary text, click at its start and press **Backspace**. A quotation copied from a web page or an email is pasted as ordinary text. For a new one, add a [Quote](elements.md#quote).
 
 ### A post's date, summary, picture and tags
 
@@ -74,6 +74,8 @@ To bring in posts you wrote elsewhere, open the **…** menu beside the blog's n
 
 - **Markdown files** (`.md`): each file is a post. Its title is the `title:` in the front matter at its top, else its first heading, else its file's name. The front matter can also give its `date:` (such as `2026-03-01`), `summary:` (or `description:`) and `tags:`.
 - **A CSV file** (`.csv`), as a spreadsheet saves it: each row is a post, under a first row naming the columns `title`, `date`, `summary`, `tags` and `body`, the post's text in Markdown.
+
+Quotations in your posts stay quotations, with a line at their side (see [Writing a post](#writing-a-post)).
 
 A post without a title is left out, and one without a date is dated today. All the posts come in as one step you can undo, such as _Imported 12 posts_, and a notice says where they are: in **Pages**, under your blog's name. You can choose up to 200 files at once, each up to 1 MB.
 

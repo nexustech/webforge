@@ -66,6 +66,7 @@ export const TEXT_FIELDS: Readonly<Record<string, Written>> = {
   ratingLine: "text",
   role: "text",
   siteName: "text",
+  source: "text",
   text: "text",
   // On a button, for a screen reader or a computer, or read by none.
   action: "none",

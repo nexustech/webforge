@@ -205,6 +205,68 @@ describe("a business draft's examples (#1228, WN-3)", () => {
     ]);
   });
 
+  it.each([
+    // What's left of a Quote's starter text only asks for words; a testimonial's samples read as real.
+    ["Quote", { quote: "<p>Old.</p>", name: "Old name", source: "" }, ["quote"]],
+    ["Testimonial", { quote: "Old.", name: "Old name", role: "" }, ["name", "quote"]],
+  ] as const)("marks a drafted %s, and lists it in the review (#1533)", (type, props, marks) => {
+    const site = bakery();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const said = { type, props: { id: "said", ...props } };
+    home.doc.content = [
+      type === "Quote"
+        ? { type: "Section", props: { id: "around", content: [said] } }
+        : { type: "Testimonials", props: { id: "around", title: "", items: [said] } },
+    ];
+    const session = createEditorSession(() => siteLibrary, site);
+    const texts = businessTexts(site, siteLibrary).filter(({ nodeId }) => nodeId === "said");
+    const drafted = texts.map(({ field }) => `Drafted ${field}`);
+    const draft = { texts: drafted, examples: drafted.map(() => false), told: "" };
+    expect(draftExamples(site, texts, draft, drafted)).toEqual(drafted.map(() => true));
+
+    // The name changed in review: the person's own.
+    const words = texts.map(({ field }, at) => (field === "name" ? "Sam" : (drafted[at] ?? "")));
+    expect(draftExamples(site, texts, draft, words)).toEqual(
+      texts.map(({ field }) => field !== "name"),
+    );
+    keepBusinessWords(session, texts, words, draft);
+    const content = session.history.document.getState().pages[site.homePageId]?.doc.content ?? [];
+    const kept = findNode(content, (node) => node.props.id === "said")?.props.examples ?? {};
+    expect(Object.keys(kept).toSorted()).toEqual(marks);
+  });
+
+  it("lists and marks no text left empty, nor a Quote's starter words sent back (#1533)", () => {
+    const site = bakery();
+    const home = site.pages[site.homePageId];
+    if (home === undefined) throw new Error("No home page");
+    const { quote, name } = siteLibrary.components.Quote?.defaults ?? {};
+    const said = { type: "Quote", props: { id: "said", quote, name, source: "The Post" } };
+    home.doc.content = [{ type: "Section", props: { id: "around", content: [said] } }];
+    const session = createEditorSession(() => siteLibrary, site);
+    const texts = businessTexts(site, siteLibrary).filter(({ nodeId }) => nodeId === "said");
+    expect(texts.map(({ field }) => field)).toEqual(["quote", "name", "source"]);
+    const listed = (drafted: string[], examples = [false, false, false]) =>
+      draftExamples(site, texts, { texts: drafted, examples, told: "" }, drafted);
+    const starters = texts.map(({ sample }) => sample);
+    // Flagged or not, an empty box holds nothing to check.
+    expect(listed([starters[0] ?? "", starters[1] ?? "", " "], [false, false, true])).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect(listed(["Best bread", starters[1] ?? "", "The Star"])).toEqual([true, false, true]);
+
+    const drafted = [starters[0] ?? "", starters[1] ?? "", ""];
+    keepBusinessWords(session, texts, drafted, {
+      texts: drafted,
+      examples: [false, false, false],
+      told: "",
+    });
+    const content = session.history.document.getState().pages[site.homePageId]?.doc.content ?? [];
+    expect(findNode(content, (node) => node.props.id === "said")?.props.examples).toBeUndefined();
+  });
+
   /** The marks of three plans' prices, drafted as `prices` for a business that said `told`. */
   function pricesKept(prices: readonly string[], told: string) {
     const site = bakery();

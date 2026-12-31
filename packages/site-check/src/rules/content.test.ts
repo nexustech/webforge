@@ -322,6 +322,18 @@ describe("placeholders", () => {
     ).toEqual(["starter/text", "blank/text"]);
   });
 
+  it("finds a Quote's starter words and name, each until it's changed (#1533)", () => {
+    const quote = `<p>${t("starter.quoteText")}</p>`;
+    const name = t("starter.quoteName");
+    expect(
+      keys([
+        testNode("Quote", "new", { quote, name, source: "" }),
+        testNode("Quote", "words", { quote: "<p>Best bread in Leeds.</p>", name }),
+        testNode("Quote", "done", { quote: "<p>Best bread in Leeds.</p>", name: "Sam" }),
+      ]),
+    ).toEqual(["new/quote", "new/name", "words/name"]);
+  });
+
   it("finds a starter plan's sentence, and each line of its list while the others are changed (#1589)", () => {
     const list = (...lines: string[]) =>
       `<ul>${lines.map((line) => `<li><p>${line}</p></li>`).join("")}</ul>`;

@@ -9,15 +9,14 @@ import {
   itemExampleKey,
   languageTagSchema,
   markExamples,
-  markTestimonial,
+  markSaid,
   type NodeDoc,
   type PageId,
   plainText,
   type SiteDoc,
   settingsFactKeys,
-  TESTIMONIAL_EXAMPLE,
 } from "@webforge/model";
-import { type ComponentLibrary, MAX_TEXT_LENGTH } from "@webforge/site-components";
+import { type ComponentLibrary, MAX_TEXT_LENGTH, type SaidBy } from "@webforge/site-components";
 import {
   DRAFT_RESULT_MAX,
   DRAFT_TEXT_MAX,
@@ -39,6 +38,10 @@ export type BusinessText = TextFieldRef & {
   readonly rich: boolean;
   /** Whether it's a price by what it's for (#3069): a plan's, a dish's. */
   readonly price: boolean;
+  /** What its element says somebody said, if this text is part of it (#1533): a review's words. */
+  readonly saidBy?: SaidBy | undefined;
+  /** The value the field starts with, which for a Quote only asks for words. */
+  readonly starter?: unknown;
   /** The page, the element and the field, for the model and the review. */
   readonly role: string;
   readonly sample: string;
@@ -99,6 +102,8 @@ export function businessTexts(site: SiteDoc, library: ComponentLibrary): Busines
             ...(field.item === undefined ? {} : { item: field.item }),
             rich: field.rich,
             price: field.item === undefined && component.prices?.includes(field.field) === true,
+            saidBy: component.saidBy?.fields.includes(field.field) ? component.saidBy : undefined,
+            starter: field.item === undefined ? component.defaults[field.field] : undefined,
             pageId,
             nodeId,
             role: [page.title, component.label, fieldLabel].join(" · ").slice(0, ROLE_MAX),
@@ -239,18 +244,26 @@ const markOf = (text: TextFieldRef) =>
   text.item === undefined ? text.field : itemExampleKey(text.field, text.item.id, text.item.field);
 
 /**
- * Whether the drafted text `index`, kept as drafted, holds an example (#1228, WN-3): the model
- * flagged it, or it has a detail shaped like a fact that nobody gave, neither the person (in what
- * they told the quick start, or Site Settings) nor the draft's request.
+ * Whether `text`, kept as `draft` wrote it, holds an example (#1228, WN-3): it's what somebody is
+ * said to have said (#1533), the model flagged it, or it has a detail shaped like a fact that nobody
+ * gave, neither the person (in what they told the quick start, or Site Settings) nor the draft's
+ * request. An empty one holds none, nor do starter words sent back, as `markWritten` in `commands`
+ * judges them.
  */
 function holdsExample(
   draft: BusinessDraft,
   index: number,
-  price: boolean,
+  text: BusinessText | undefined,
   known: () => ReadonlySet<string>,
 ) {
+  const words = draft.texts[index] ?? "";
+  if (words.trim() === "") return false;
   if (draft.examples[index] === true) return true;
-  const details = detailKeysOf(plainText(draft.texts[index] ?? ""), price);
+  if (text?.saidBy !== undefined) {
+    const isStarter = fieldValue(words, text.rich) === text.starter;
+    if (text.saidBy.samplesAreExamples === true || !isStarter) return true;
+  }
+  const details = detailKeysOf(plainText(words), text?.price === true);
   return details.some((key) => !known().has(key));
 }
 
@@ -295,7 +308,7 @@ export function draftExamples(
   return draft.texts.map(
     (_, index) =>
       isAsDrafted(draft, index, words[index] ?? "") &&
-      holdsExample(draft, index, texts[index]?.price === true, known),
+      holdsExample(draft, index, texts[index], known),
   );
 }
 
@@ -307,7 +320,7 @@ export function draftExamples(
  *
  * A text kept as `draft` wrote it that holds an example is marked as one, which Site Check lists
  * until the person checks it; one the person changed in review is their own. A testimonial drafted
- * is always an example (#1228, WN-3).
+ * is always an example, with the samples left in it (#1228, WN-3).
  */
 export function keepBusinessWords(
   session: Pick<EditorSession, "edit">,
@@ -327,9 +340,9 @@ export function keepBusinessWords(
       const node = findNode(content, (each) => each.props.id === text.nodeId);
       if (node === undefined) return;
       setTextField(node, text, value);
-      if (node.type === TESTIMONIAL_EXAMPLE.type) markTestimonial(node.props);
+      if (text.saidBy?.samplesAreExamples === true) markSaid(node.props, text.saidBy.fields);
       if (draft === undefined || !isAsDrafted(draft, index, word)) return;
-      if (holdsExample(draft, index, text.price, facts)) markExamples(node.props, [markOf(text)]);
+      if (holdsExample(draft, index, text, facts)) markExamples(node.props, [markOf(text)]);
     });
   });
 }

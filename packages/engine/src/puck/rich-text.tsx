@@ -5,11 +5,9 @@ import type { TextMarkRole } from "@webforge/model";
 import { LinkIcon, UnlinkIcon } from "lucide-react";
 import type { RewriteHow } from "../canvas-engine.js";
 import { useEditorState } from "./editor-state.js";
-import { MarkdownPaste } from "./markdown-paste.js";
-import { StoredText } from "./parse-rich-text.js";
-import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
+import { RICH_TEXT_EXTENSIONS, RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { type PickLink, pickLinkInto } from "./text-keys.js";
-import { markRoles, type TextMarkName, ThemeColor, ThemeHighlight } from "./text-marks.js";
+import { markRoles, type TextMarkName } from "./text-marks.js";
 import { type Rewrite, rewriteSelection } from "./text-rewrite.js";
 import {
   inLink,
@@ -240,16 +238,8 @@ export function richTextField(
     contentEditable: inline,
     options: RICH_TEXT_OPTIONS,
     renderInlineMenu: toolbar,
-    // Markdown pasted as the formatting it stands for (6.10b, BS9-4).
     tiptap: {
-      extensions: [
-        editorName(label),
-        StoredText,
-        ThemeHighlight,
-        ThemeColor,
-        MarkdownPaste,
-        ...extensions,
-      ],
+      extensions: [editorName(label), ...RICH_TEXT_EXTENSIONS, ...extensions],
     },
   };
 }
