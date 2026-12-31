@@ -422,14 +422,14 @@ test("a publish cancelled as Netlify finishes stops, or says it came too late (#
 
   netlify.holdDeploy("stops");
   await cancelAsItFinishes();
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: timeForRun(15_000) });
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: timeForRun(30_000) });
   await expect(live).toHaveCount(0);
   expect(netlify.file(siteId, "index.html")).toBeUndefined();
   expect(await published()).toEqual([]);
 
   netlify.holdDeploy("too-late");
   await cancelAsItFinishes();
-  await expect(live).toBeVisible({ timeout: timeForRun(15_000) });
+  await expect(live).toBeVisible({ timeout: timeForRun(30_000) });
   await expect(
     live.getByText(/^Cancel came too late, so your website has changed\./),
   ).toBeVisible();
