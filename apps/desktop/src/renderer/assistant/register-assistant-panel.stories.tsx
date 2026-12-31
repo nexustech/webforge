@@ -143,7 +143,10 @@ export const AskedAgainForCode: Story = {
   tags: ["short-window"],
   play: async () => {
     const consent = await screen.findByRole("dialog", { name: "Turn On the Assistant?" });
-    expect(within(consent).getByText(/the code of sections and elements/)).toBeVisible();
+    // Once it has faded in.
+    await waitFor(() =>
+      expect(within(consent).getByText(/the code of sections and elements/)).toBeVisible(),
+    );
   },
 };
 
