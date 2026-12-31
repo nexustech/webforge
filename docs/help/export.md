@@ -4,7 +4,7 @@ id: export
 title: Export
 summary: Save your website as files, or one ZIP file, to put on any web host.
 related: [publish, site-check, preview, site-settings, saving-and-backups]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 
 # Export
@@ -21,7 +21,9 @@ Click **Export** in the title bar, choose **File › Export Site…**, or press 
 4. Choose how to save it:
    - **Save as:** _A folder_, or _A ZIP file_. A ZIP file is one file, easy to email or upload.
    - **Make the files smaller:** leaves out spacing and comments, so pages load a little faster but are harder for a person to read.
-5. Choose where to save it. You can keep working while {appName} builds your site.
+5. Choose where to save it. You can keep working while {appName} builds your site, and **Cancel** in its notice stops it. If {appName} can't cancel, it says so and carries on: press **Cancel** again.
+
+{appName} remembers these choices for next time. If it can't read them, it says so and starts from the usual ones, for that export only.
 
 When it's done, {appName} shows where it saved your site, with the folder's full path, and how many pages and files it made. It also lists anything **worth a look**, such as a broken link or a form with nowhere to send, and says how many things [Site Check](site-check.md) still lists to fix: click **Show in Site Check** to see them. For a folder, click **Open in Browser** to see your site, or **Show the Folder** to open the folder; for a ZIP file, **Show ZIP File** shows where it was saved. If your computer can't open it, {appName} says so: open the folder you exported to yourself. **Done**, the last button, closes it, and so does Enter.
 

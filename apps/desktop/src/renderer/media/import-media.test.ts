@@ -307,6 +307,28 @@ describe("importDrop (R13b)", () => {
     expect(result).toMatchObject({ status: "imported", items: [{}, {}, {}] });
   });
 
+  it("keeps what came in when a later request can't be made at all (#3138)", async () => {
+    const files = dropped("a.jpg", "b.jpg");
+    const media = {
+      importFiles: vi
+        .fn(async (): Promise<never> => Promise.reject(new Error("IPC failed")))
+        .mockImplementationOnce(
+          async () =>
+            ({
+              result: imported([{ ...prices, id: "a.jpg" as MediaId }]),
+              withoutPath: [],
+            }) as never,
+        ),
+      import: vi.fn(async () => imported()),
+    };
+    await expect(importDrop(files, media)).resolves.toEqual({
+      status: "partly",
+      items: [{ ...prices, id: "a.jpg" }],
+      rejected: [],
+      reason: "unknown",
+    });
+  });
+
   it("keeps what came in when a later request fails, and says why the rest didn't (#1745)", async () => {
     const files = dropped("a.jpg", "b.jpg", "c.jpg");
     const media = {

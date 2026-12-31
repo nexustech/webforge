@@ -28,6 +28,14 @@ describe("openExported: Preview from disk and Show the Folder (#1171, #1971)", (
     expect(log).not.toHaveBeenCalled();
   });
 
+  it("says to export again when main knows of no export of this site (#3138)", async () => {
+    const { shown } = watch();
+    openExported(async () => "none" as const, "session-1");
+    await vi.waitFor(() =>
+      expect(shown).toHaveBeenCalledWith(expect.stringContaining("Export it again to open it.")),
+    );
+  });
+
   it("says nothing once it's opened", async () => {
     const { shown } = watch();
     const open = vi.fn(async () => "opened" as const);

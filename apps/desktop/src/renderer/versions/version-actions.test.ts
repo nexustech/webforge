@@ -22,7 +22,7 @@ vi.mock("@webforge/editor-ui", async (original) => ({
 const workingNotice = vi.hoisted(() =>
   vi.fn((_message: string, _options?: { after?: number }) => () => undefined),
 );
-vi.mock("./working-notice.js", () => ({ workingNotice }));
+vi.mock("../editor/working-notice.js", () => ({ workingNotice }));
 
 const SESSION_ID = "5d1c6e2a-3b4f-4c5d-8e9f-0a1b2c3d4e5f";
 const HOSTILE = '<p>Hi<script>alert(1)</script><img src="x" onerror="alert(1)"></p>';

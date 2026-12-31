@@ -64,6 +64,8 @@ const exportRequestSchema = z.strictObject({
   choices: exportChoicesSchema,
   /** *Minify output* and *Include developer files*, as this export applies them. */
   output: z.strictObject({ minify: z.boolean(), developerFiles: z.boolean() }),
+  /** The site's last choices couldn't be read: `choices` don't take their place (#3138). */
+  forget: z.literal(true).exactOptional(),
 });
 
 /** What the renderer sends to export the site. */

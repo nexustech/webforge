@@ -67,6 +67,11 @@ type ProgressOptions<Progress, Result> = {
   readonly cancelling: string;
   /** Asks the work to stop; it still answers, with its own outcome. */
   readonly cancel: () => Promise<unknown>;
+  /**
+   * Whether the work, having reached `progress`, is past what a cancel can stop: a cancel that
+   * failed then isn't offered again, as what it was to stop is done (a publish that is live).
+   */
+  readonly pastCancel?: (progress: Progress) => boolean;
   /** Runs the work, telling `onProgress` each stage it reaches. */
   readonly run: (onProgress: (progress: Progress) => void) => Promise<Result>;
   /** The outcome when `run` throws, which is reported under `failureKey`. */
@@ -85,29 +90,43 @@ let delayedToasts = 0;
 
 /**
  * Runs a build with its progress as a loading toast whose Cancel button stops it (3.1): pressed,
- * the toast says it's stopping until the work answers, and later progress leaves it be. The
- * outcome comes back with the toast's id, for the caller to replace or dismiss.
+ * the toast says it's stopping until the work answers, and later progress leaves it be. A cancel
+ * that fails is said, and the toast goes back to how far the work has come, with its Cancel
+ * (#3138). The outcome comes back with the toast's id, for the caller to replace or dismiss.
  */
 export async function runWithProgress<Progress, Result>(
   options: ProgressOptions<Progress, Result>,
 ): Promise<{ readonly result: Result; readonly progress: string | number }> {
   // Once it's cancelling or done, progress no longer changes the toast.
   let quiet = false;
+  let done = false;
   const cancelButton = {
     label: options.cancelLabel,
-    onClick: (event: { preventDefault(): void }) => {
+    onClick: async (event: { preventDefault(): void }) => {
       // The toast stays until the work answers; it says it's stopping meanwhile.
       event.preventDefault();
       quiet = true;
       toast.loading(options.cancelling, { id: progress, description: null, action: null });
-      options.cancel().catch((error: unknown) => {
+      try {
+        await options.cancel();
+      } catch (error) {
         reportFailure(`${options.failureKey}.cancel`, error);
-      });
+        // Done meanwhile: its outcome is what's said.
+        if (done) return;
+        quiet = false;
+        const past = reachedYet !== undefined && options.pastCancel?.(reachedYet) === true;
+        toast.loading(options.working, {
+          id: progress,
+          description: reachedYet === undefined ? null : options.describe(reachedYet),
+          action: past ? null : cancelButton,
+        });
+        if (!past) toast.error(t("build.cancelFailed"));
+      }
     },
   };
   // Its Cancel is quiet: a long task's only button needn't stand out (#1014).
   let shown = options.after === undefined;
-  // The stage reached before a delayed toast shows, which it shows with.
+  // The last stage reached: what a delayed toast shows with, and one whose cancel failed again.
   let reachedYet: Progress | undefined;
   delayedToasts += 1;
   const progress: string | number = shown
@@ -141,6 +160,7 @@ export async function runWithProgress<Progress, Result>(
     return { result: options.failed, progress };
   } finally {
     quiet = true;
+    done = true;
     clearTimeout(timer);
   }
 }
@@ -181,7 +201,8 @@ type FollowedOperation<Progress, Result> = {
  * Runs `request` as an operation of its own (A14) whose first step may be a system dialog: once
  * main tells its first progress, and not before, `show` puts up the notice, so none covers the
  * dialog, and none shows if nothing follows it. `first` is that progress, if any came, and
- * `stopped` whether the notice's Cancel was pressed.
+ * `stopped` whether the notice's Cancel was pressed, and main took it: one that failed stops
+ * nothing (#3138).
  */
 export async function followOperation<Progress, Result>({
   listen,
@@ -206,9 +227,14 @@ export async function followOperation<Progress, Result>({
     if (first === undefined) return { result: await answer, stopped: false };
     let stopped = false;
     const result = await show({
-      cancel: () => {
+      cancel: async () => {
         stopped = true;
-        return cancel(operationId);
+        try {
+          return await cancel(operationId);
+        } catch (error) {
+          stopped = false;
+          throw error;
+        }
       },
       run: (onProgress) => {
         reached = onProgress;

@@ -28,6 +28,8 @@ import type {
   PublishApi,
   SavedSignInRef,
 } from "../../shared/ipc/publish.js";
+import { callMain } from "../call-main.js";
+import { reportFailure } from "../log.js";
 import "../shell/form-messages.js";
 
 /** Control panels whose usual settings the form fills in (research 08: host presets). */
@@ -533,11 +535,26 @@ export function FileTransferDestinationForm({
     return { keyFile, plainFtpWarned, hostKey, keepable: keepableFor(values, hostKey) };
   };
 
+  /** Test connection, as {@link connect} runs it: a call that fails is a test that failed (#3138). */
+  const runTest = async (
+    values: FileTransferValues,
+    hostKey: string | undefined,
+  ): Promise<ConnectionResult | undefined> => {
+    try {
+      return await connect(values, hostKey);
+    } catch (error) {
+      reportFailure("publish.testConnection", error);
+      const result = { ok: false, code: "failed" } as const;
+      setTest({ status: "done", at: connectionOf(values), result });
+      return result;
+    }
+  };
+
   /**
-   * Test connection with `values`, and the SFTP host key trusted for it, if any: what it found, or
+   * Connects with `values`, and the SFTP host key trusted for it, if any: what it found, or
    * nothing while a host key waits to be trusted.
    */
-  const runTest = async (
+  const connect = async (
     values: FileTransferValues,
     hostKey: string | undefined,
   ): Promise<ConnectionResult | undefined> => {
@@ -577,7 +594,9 @@ export function FileTransferDestinationForm({
   };
 
   const chooseKey = async () => {
-    const chosen = await publish.chooseKeyFile();
+    const chosen = (await callMain(() => publish.chooseKeyFile(), {
+      context: "publish.chooseKeyFile",
+    })) ?? { status: "failed" as const, reason: "unreadable" as const };
     if (chosen.status === "cancelled") return;
     if (chosen.status === "chosen") {
       setKeyFile(chosen);

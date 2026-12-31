@@ -1,10 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { t } from "@webforge/i18n";
+import { DEFAULT_EXPORT_CHOICES } from "@webforge/model";
 import { useState } from "react";
 import { expect, screen, within } from "storybook/test";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { ExportDialogs } from "./ExportDialogs.js";
 import { createExportDialogs, type ExportReport } from "./export-dialogs.js";
+
+const ACTIONS = {
+  onOpen: () => undefined,
+  onShowFolder: () => undefined,
+  onSiteCheck: () => undefined,
+};
 
 /** The report `report` shows, as the export opens it once it's done. */
 function Showing({ report }: { readonly report: ExportReport }) {
@@ -13,16 +20,7 @@ function Showing({ report }: { readonly report: ExportReport }) {
     made.showReport(report);
     return made;
   });
-  return (
-    <ExportDialogs
-      dialogs={dialogs}
-      actions={{
-        onOpen: () => undefined,
-        onShowFolder: () => undefined,
-        onSiteCheck: () => undefined,
-      }}
-    />
-  );
+  return <ExportDialogs dialogs={dialogs} actions={ACTIONS} />;
 }
 
 // Site Exported (3.3, 07): where the site went, what's worth a look, and Done, the primary, last
@@ -98,5 +96,19 @@ export const ManyToLookAt: Story = {
       more: 3,
       toFix: 15,
     },
+  },
+};
+
+/** Export Site's options when the last export's couldn't be read (#3138), in Advanced mode. */
+export const ChoicesUnread: Story = {
+  tags: ["short-window"],
+  args: { report: REPORT },
+  render: function Options() {
+    const [dialogs] = useState(() => {
+      const made = createExportDialogs();
+      void made.chooseOptions(DEFAULT_EXPORT_CHOICES, true, true);
+      return made;
+    });
+    return <ExportDialogs dialogs={dialogs} actions={ACTIONS} />;
   },
 };

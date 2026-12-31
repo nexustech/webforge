@@ -7,7 +7,7 @@ import type { ComponentsApi } from "../../../shared/ipc/components.js";
 import { ComponentImportDialog } from "../../component-import/ComponentImportDialog.js";
 import { createComponentImport } from "../../component-import/component-import.js";
 import { sessionWith } from "../fixtures.js";
-import { button, type CallEntry } from "./call-judge.test-helper.js";
+import { button, type CallEntry, twice } from "./call-judge.test-helper.js";
 
 // Add from a File…'s calls (#2165): the system's file dialog, then the check of the file picked.
 
@@ -57,7 +57,7 @@ const draw: CallEntry["draw"] = (give) => {
 
 const press = () => button("Add from a File…");
 
-export const componentEntries = {
+export const componentsEntries = {
   // The system's file dialog is what shows while it's open.
   chooseFile: [{ name: "Add from a File…, in the Add panel", draw, press }],
   check: [
@@ -67,11 +67,9 @@ export const componentEntries = {
       press,
       long: { stoppedBy: () => button("Cancel") },
       excused: [
-        {
-          when: "pressed twice",
-          what: "main is asked 2 times",
-          why: "The dialog covers the button, and a second press picks a file again, whose check takes over",
-        },
+        twice(
+          "The dialog covers the button, and a second press picks a file again, whose check takes over",
+        ),
       ],
     },
   ],

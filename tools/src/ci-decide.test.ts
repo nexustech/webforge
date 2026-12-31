@@ -170,6 +170,26 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     expect(run.legs).toEqual(windows);
   });
 
+  it("runs no end-to-end test, story or benchmark for test helpers alone, .tsx ones too", () => {
+    const files = [
+      "apps/desktop/src/renderer/testing/calls/publish-entries.test-helper.tsx",
+      "apps/desktop/src/main/fake-ipc.test-helper.ts",
+      "packages/site-components/src/example.test-helper.tsx",
+      "packages/model/src/site.test.tsx",
+    ];
+    const run = decide("pull_request", { files });
+    expect(run.outputs).toMatchObject({ run: "true", e2e: "false", "all-browsers": "false" });
+    expect(run.outputs).toMatchObject({ storybook: "false", bench: "false" });
+    expect(run.packages).not.toContain(MACOS);
+    // Near misses: product code named much the same.
+    const near = ["packages/model/src/test-helper.ts", "packages/model/src/a.test-helperXts"];
+    for (const file of near) {
+      expect(decide("pull_request", { files: [file] }).outputs, file).toMatchObject({
+        e2e: "true",
+      });
+    }
+  });
+
   it("runs nothing for docs", () => {
     expect(decide("pull_request", { files: ["docs/a.md"] }).outputs).toMatchObject({
       run: "false",

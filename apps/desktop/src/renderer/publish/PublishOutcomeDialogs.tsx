@@ -15,6 +15,9 @@ import { BuildReportList } from "../editor/BuildReportList.js";
 import { SiteCheckToFixNote } from "../site-check/index.js";
 import type { LivePublish } from "./publish-flow.js";
 
+/** What's said of who can see a site published to Netlify. */
+type Visitors = "protected" | "unchecked";
+
 /** The dialog a publish has open: *Your site is live*, or whether to replace another site. */
 type Shown =
   | {
@@ -22,8 +25,11 @@ type Shown =
       readonly live: LivePublish;
       /** How many things Site Check listed to fix as it went live (#1171). */
       readonly toFix: number;
-      /** Its visitors get Netlify's log-in page, as checked once it went live (4.4b). */
-      readonly protected?: true;
+      /**
+       * Whether its visitors can see it, as checked once it went live (4.4b): they get Netlify's
+       * log-in page, or it couldn't be checked (#3138). None while there's nothing to say.
+       */
+      readonly visitors?: Visitors;
     }
   | {
       readonly kind: "replace";
@@ -39,10 +45,10 @@ export type PublishOutcomes = {
   /** *Your site is live*, with how many things Site Check lists to fix (#1171). */
   showLive(live: LivePublish, toFix?: number): void;
   /**
-   * Says on *Your site is live* that publish `operationId`'s Netlify site keeps visitors out, if
-   * it's still the one shown (4.4b, ADR 0006 decision 6).
+   * Says on *Your site is live* that publish `operationId`'s Netlify site keeps visitors out, or
+   * that this couldn't be checked, if it's still the one shown (4.4b, ADR 0006 decision 6).
    */
-  markProtected(operationId: string): void;
+  markVisitors(operationId: string, visitors: Visitors): void;
   /** Closes what's shown: whether to replace, answered no, or *Your site is live*. */
   close(): void;
 };
@@ -70,10 +76,10 @@ export function createPublishOutcomes(): PublishOutcomes {
         });
       }),
     showLive: (live, toFix = 0) => state.setState({ shown: { kind: "live", live, toFix } }),
-    markProtected: (operationId) => {
+    markVisitors: (operationId, visitors) => {
       const { shown } = state.getState();
       if (shown?.kind === "live" && shown.live.operationId === operationId) {
-        state.setState({ shown: { ...shown, protected: true } });
+        state.setState({ shown: { ...shown, visitors } });
       }
     },
     close: () => {
@@ -108,6 +114,7 @@ export function PublishOutcomeDialogs({
   const { shown } = useStore(state);
   const close = () => state.setState({ shown: null });
   const live = shown?.kind === "live" ? shown.live : undefined;
+  const visitors = shown?.kind === "live" ? shown.visitors : undefined;
   const replace = shown?.kind === "replace" ? shown : undefined;
   return (
     <>
@@ -118,10 +125,13 @@ export function PublishOutcomeDialogs({
             <DialogDescription className="break-all">
               {live === undefined || live.url === ""
                 ? t("publish.live.noAddress")
-                : t("publish.live.at", { url: live.url })}
+                : // Never "Visitors can see it" over a line that says they can't, or may not.
+                  t(visitors === undefined ? "publish.live.at" : "publish.live.address", {
+                    url: live.url,
+                  })}
             </DialogDescription>
           </DialogHeader>
-          {shown?.kind === "live" && shown.protected === true && (
+          {visitors === "protected" && (
             <div
               role="alert"
               className="space-y-1 rounded-md border border-warning bg-warning/10 p-3 text-sm"
@@ -134,6 +144,9 @@ export function PublishOutcomeDialogs({
             // Past the list's least height this scrolls, never lying over the buttons. The room at its
             // edges keeps the focus ring whole.
             <div className="-mx-4 -my-1.5 flex min-h-0 flex-col gap-2 overflow-y-auto px-4 py-1.5 text-sm">
+              {visitors === "unchecked" && (
+                <p role="alert">{t("publish.live.visitorsUnchecked")}</p>
+              )}
               {(live.check === "different" || live.check === "unreachable") && (
                 <p>{t(`publish.live.check.${live.check}`)}</p>
               )}

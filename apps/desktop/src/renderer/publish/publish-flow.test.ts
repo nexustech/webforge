@@ -24,6 +24,8 @@ vi.mock("@webforge/editor-ui", () => ({ toast, QUIET_ACTION_TOAST: "toast-quiet-
 
 beforeEach(() => vi.clearAllMocks());
 
+type ToastAction = { onClick(event: { preventDefault(): void }): void };
+
 /** The owner trusts all of the site's code, or has none to be asked about (#649). */
 const GO: CodeDecision = { go: true, keeps: () => true, allowListConfirmed: true };
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
@@ -114,7 +116,10 @@ function flowOf({
     showLive: vi.fn(),
     showDestinations: vi.fn(),
   } satisfies PublishFlow;
-  return { flow, api, order };
+  /** Tells how far publish `operationId` has come, as main does. */
+  const tell = (operationId: string, progress: PublishProgress) =>
+    progressListener?.(operationId, progress);
+  return { flow, api, order, tell };
 }
 
 describe("publishTo (4.5, F-PB-2)", () => {
@@ -239,6 +244,38 @@ describe("publishTo (4.5, F-PB-2)", () => {
     release({ status: "cancelled" });
     await publishing;
   });
+
+  it.each([
+    ["uploading", { stage: "uploading", done: 3, total: 12 }, true],
+    ["verifying, as it's live by then", { stage: "verifying" }, false],
+  ] as const)(
+    "offers Cancel again after one that failed: %s (#3138)",
+    async (_, reached, offered) => {
+      setFailureLog(async () => undefined);
+      const { flow, api, tell } = flowOf();
+      api.cancel.mockRejectedValue(new Error("IPC failed"));
+      let release: (result: PublishResult) => void = () => undefined;
+      api.publish.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
+      const publishing = publishTo(flow, destination);
+      await vi.waitFor(() => expect(api.publish).toHaveBeenCalled());
+      const [, shown] = toast.loading.mock.calls[0] as [string, { action: ToastAction }];
+      shown.action.onClick({ preventDefault: () => undefined });
+      tell(api.publish.mock.calls[0]?.[2] ?? "", reached);
+      await vi.waitFor(() =>
+        expect(toast.loading).toHaveBeenLastCalledWith(
+          expect.any(String),
+          expect.objectContaining({
+            description: publishProgressText(reached),
+            action: offered ? expect.objectContaining({ label: "Cancel" }) : null,
+          }),
+        ),
+      );
+      expect(toast.error).toHaveBeenCalledTimes(offered ? 1 : 0);
+      release(LIVE);
+      await publishing;
+      setFailureLog(undefined);
+    },
+  );
 
   it("says what went wrong, and what to do", async () => {
     const { flow } = flowOf({ results: [{ status: "failed", reason: "unauthorized" }] });

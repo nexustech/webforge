@@ -406,6 +406,7 @@ export const siteCheck = {
     "The file comes from someone else's website. Make sure its licence lets you share it with your site.",
   "siteCheck.bundle.confirm": "Download and Bundle",
   "siteCheck.bundle.cancel": "Cancel",
+  "siteCheck.bundle.working": "Downloading the file…",
   "siteCheck.bundle.failed.not-https":
     "Only a file from an https:// address can be kept with your site. Use the file's https:// address, if it has one.",
   "siteCheck.bundle.failed.local":
