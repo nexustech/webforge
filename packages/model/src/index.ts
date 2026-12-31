@@ -389,6 +389,7 @@ export {
   DESKTOP_FROM,
   isResponsiveValue,
   resolveResponsive,
+  withoutEmptyOverrides,
 } from "./responsive.js";
 export type { RichTextLink } from "./rich-text-links.js";
 export {
@@ -514,6 +515,7 @@ export {
   mapSiteElements,
   type NotDrawn,
   nodesDownTo,
+  nodesShownOn,
   pageElements,
   pageWithCopy,
   shownSharedSections,

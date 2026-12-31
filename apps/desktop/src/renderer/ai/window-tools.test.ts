@@ -12,6 +12,7 @@ function handlers() {
     requestMedia: vi.fn(async () => DONE),
     mediaStatus: vi.fn(() => DONE),
     pictureColours: vi.fn(async () => DONE),
+    componentGuide: vi.fn(async () => DONE),
   } satisfies WindowToolHandlers;
 }
 

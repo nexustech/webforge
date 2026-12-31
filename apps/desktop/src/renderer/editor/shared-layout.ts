@@ -9,14 +9,7 @@ import type {
   PageId,
   SiteDoc,
 } from "@webforge/model";
-import {
-  collectionById,
-  collectionItems,
-  collectionOf,
-  eachNode,
-  expandSharedCopies,
-  findNode,
-} from "@webforge/model";
+import { collectionById, collectionItems, collectionOf, findNode } from "@webforge/model";
 import { updateField } from "./apply-patch.js";
 
 /** The shared Header or Footer (F-ED-7, C5). */
@@ -99,16 +92,6 @@ export function canvasLayout(site: SiteDoc, pageId: PageId): LayoutDoc {
     byDesign.set(design, drawn);
   }
   return drawn;
-}
-
-/**
- * Every element page `pageId` shows, as the canvas draws it: the Header, the page with its copies of
- * shared sections, a post's design and the Footer.
- */
-export function nodesShownOn(site: SiteDoc, pageId: PageId): NodeDoc[] {
-  const { header, footer } = canvasLayout(site, pageId);
-  const content = expandSharedCopies(site.pages[pageId]?.doc.content ?? [], site.sharedSections);
-  return Array.from(eachNode([...header, ...content, ...footer]), ({ node }) => node);
 }
 
 /**

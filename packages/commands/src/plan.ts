@@ -1,8 +1,15 @@
-import { type PageId, pageEntryOf, type SiteDoc } from "@webforge/model";
+import { type PageId, pageEntryOf, type SiteDoc, type StoredComponent } from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ThemeContrast } from "@webforge/themes";
 import { z } from "zod";
-import type { ChangeKind, CommandTarget, Confirmation, Refusal } from "./types.js";
+import type {
+  ChangeKind,
+  CodeProblem,
+  CommandHost,
+  CommandTarget,
+  Confirmation,
+  Refusal,
+} from "./types.js";
 
 /** What a command will do: one undo step, and the confirmation it waits for, if any (D7). */
 export type Plan = {
@@ -25,6 +32,13 @@ export type Plan = {
   readonly clearedAlt?: readonly ClearedAlt[];
   /** The fields flagged as examples whose text came back as it was, so weren't marked (#3081). */
   readonly lateFlags?: readonly LateFlag[];
+  /** What else the app is told once it has run, in sentences: of a component it wrote (#2169). */
+  readonly notes?: readonly string[];
+  /** The component it wrote, and which of its starting words the app said it made up (#2169). */
+  readonly madeUp?: {
+    readonly component: Pick<StoredComponent, "type" | "source">;
+    readonly names: readonly string[];
+  };
   /** A theme change's pairs of colours left hard to read, and the shades that read (AS-6). */
   readonly contrast?: ThemeContrast;
   /**
@@ -53,10 +67,15 @@ function lateFlagsNote(late: readonly LateFlag[]): string {
 }
 
 /** What the app should tell the person, or ask them, once `plan` has run: none for most. */
-export function noteOf({ clearedAlt = [], lateFlags = [] }: Plan): string | undefined {
+export function noteOf({
+  clearedAlt = [],
+  lateFlags = [],
+  notes: more = [],
+}: Plan): string | undefined {
   const notes = [
     ...(clearedAlt.length === 0 ? [] : [clearedAltNote(clearedAlt)]),
     ...(lateFlags.length === 0 ? [] : [lateFlagsNote(lateFlags)]),
+    ...more,
   ];
   return notes.length === 0 ? undefined : notes.join(" ");
 }
@@ -104,12 +123,20 @@ export type PlanContext = ReadContext & {
    * command run by itself, which `site` is that for.
    */
   readonly before?: SiteDoc;
+  /** The host's record of made-up starting words ({@link CommandHost.madeUp}); none knows of none. */
+  readonly madeUp?: CommandHost["madeUp"]["of"];
   /** The details the person told the app that asks (#3075), by their keys. */
   readonly told?: ReadonlySet<string>;
 };
 
+/** What every failure has. */
+type Failed = { readonly status: Refusal; readonly message: string };
+
 /** Why a command can't be planned, or a query has nothing to give: the one way either fails (#1990). */
-export type Failure = { readonly status: Refusal; readonly message: string };
+export type Failure = Failed & {
+  /** What the check found wrong with the code it was given (#2169): only a refusal for that has it. */
+  readonly problems?: readonly CodeProblem[];
+};
 
 /** A {@link Failure} whose status is passed on: a plan's step failed. */
 export const fail = (status: Refusal, message: string): Failure => ({ status, message });
@@ -139,7 +166,7 @@ export type QueryFailure = Invalid | ReturnType<typeof notFound> | Refused;
 export const invalidInput = (error: z.ZodError): Invalid => invalid(z.prettifyError(error));
 
 /** Whether a planning step failed. */
-export const failed = (value: object): value is Failure => "status" in value;
+export const failed = (value: object): value is Failed => "status" in value;
 
 /**
  * What a plan does, for its one question (D7): counted and named. Each command adds what it does

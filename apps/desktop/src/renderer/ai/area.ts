@@ -21,6 +21,7 @@ import { COMMAND_IDS } from "../shell/command-ids.js";
 import { siteSession } from "../storage/index.js";
 import { readPixels } from "../theme/index.js";
 import { createAppTools, openPreviewFor } from "./app-tools.js";
+import { componentChecker } from "./check-component.js";
 import { answerRequest, commandHost } from "./command-host.js";
 import { MediaRequestDialog } from "./MediaRequestDialog.js";
 import { createMediaRequests, type MediaAsk } from "./media-request.js";
@@ -70,12 +71,10 @@ export const aiRequestsArea: Area<WindowContext> = {
     });
     // A page an AI app renames keeps its old address once the site has been published (#925), as
     // the Pages panel's rename does: the same record of the last publish.
-    const host = commandHost(
-      session,
-      preferences,
-      siteWide,
-      () => publishedYear.getState() !== undefined,
-    );
+    const host = commandHost(session, preferences, siteWide, {
+      published: () => publishedYear.getState() !== undefined,
+      checkComponent: componentChecker(api.components, siteSession),
+    });
     const commandApi = createCommandApi(host);
     // The assistant's held changes (6.9e): a draft of the site, never the site itself.
     const stages = createStages(host);
@@ -143,6 +142,10 @@ export const aiRequestsArea: Area<WindowContext> = {
       ...appTools,
       requestMedia: mediaRequests.requestMedia,
       mediaStatus: mediaRequests.mediaStatus,
+      componentGuide: async () => {
+        const { componentGuide } = await import("./component-tools.js");
+        return { status: "done", data: componentGuide };
+      },
     };
 
     // For the opening of the site this page was loaded for (#663).
@@ -154,7 +157,9 @@ export const aiRequestsArea: Area<WindowContext> = {
       // the rest of a held reply reads and changes its draft.
       const own = answerWindowTool(windowTools, request);
       if (own !== undefined) return own;
-      if (request.stage !== undefined) return stages.answer({ ...request, stage: request.stage });
+      if (request.stage !== undefined) {
+        return stages.answer({ ...request, stage: request.stage }, cancel.signal);
+      }
       // A question for the person waits for its answer: main lifts its time limit (5.34). One a
       // paired app asks offers to let it work without asking on this site, as AI apps' box does,
       // until it's unticked (UA-9). One not saved says so; the change itself is allowed.

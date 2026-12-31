@@ -3,6 +3,7 @@ import {
   createRecentlyUsed,
   hasPicture,
   type NodeDoc,
+  nodesShownOn,
   type OwnDrawing,
   type OwnDrawingsByKey,
   ownDrawingKey,
@@ -29,7 +30,7 @@ import { drawingOf, hasDied, UNTRUSTED } from "../../shared/own-drawing-answers.
 import { reportFailure } from "../log.js";
 
 import type { EditorSession } from "./editor-session.js";
-import { canvasLayout, nodesShownOn } from "./shared-layout.js";
+import { canvasLayout } from "./shared-layout.js";
 import { classesOfHtml, cssCandidates, type DrawnClasses } from "./site-css.js";
 
 /** The most kept of what was drawn, in characters with the values it's kept by, for a page shown again. */

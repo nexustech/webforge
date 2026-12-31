@@ -1,5 +1,6 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { z } from "zod";
+import { CODE_TOOLS } from "../../shared/ipc/ai.js";
 import type { HeldChange, ReplyLink, ReplyStep } from "../../shared/ipc/assistant.js";
 import { pause } from "../pause.js";
 
@@ -140,6 +141,8 @@ export async function callTool(
       ? {
           label: answer.label.slice(0, LABEL_MAX),
           ...(answer.target === undefined ? {} : { target: answer.target }),
+          // Its code waits for the person to keep it, which the panel says (#2169).
+          ...(CODE_TOOLS.includes(name) && answer.id !== undefined ? { component: answer.id } : {}),
         }
       : undefined;
   const step =
@@ -167,12 +170,15 @@ const HREF_MAX = 2000;
 /** A web address in a string, up to where an address can't go on: linear, whatever the text. */
 const ADDRESS = /https?:\/\/[^\s"'<>()]+/gi;
 
+/** What every SVG drawing in a component's code names itself by (#2169): a name, never opened. */
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
 /** The web addresses `input`'s strings hold, by host as a browser reads it (S18). */
 export function linksIn(input: unknown, into: Map<string, ReplyLink>): void {
   if (typeof input === "string") {
     for (const [href] of input.matchAll(ADDRESS)) {
       if (into.size >= LINKS_MAX) return;
-      if (href.length > HREF_MAX) continue;
+      if (href.length > HREF_MAX || href === SVG_NAMESPACE) continue;
       try {
         into.set(href, { host: new URL(href).host, href });
       } catch {

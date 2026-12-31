@@ -1,5 +1,12 @@
 import type { HistoryManager } from "@webforge/history";
-import type { EditorMode, MediaId, PageId, SiteDoc } from "@webforge/model";
+import type {
+  ComponentDraft,
+  EditorMode,
+  MediaId,
+  PageId,
+  SiteDoc,
+  StoredComponent,
+} from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ThemeContrast } from "@webforge/themes";
 // AbortSignal, as the renderer and Node both have it.
@@ -99,7 +106,53 @@ export type CommandHost = {
     signal: AbortSignal,
     options?: ConfirmOptions,
   ) => Promise<boolean>;
+  /**
+   * Sends the text being typed on the canvas, as its own step (#2159): before a component joins the
+   * site or changes, which draws the canvas anew.
+   */
+  readonly sendHeldText: () => Promise<void>;
+  /**
+   * Checks the code of one of the site's own components, sealed off (ADR 0028 points 2 and 8).
+   * `signal` aborts when nobody waits for it any more: the check ends, and the next doesn't wait.
+   */
+  readonly checkComponent: (source: string, signal: AbortSignal) => Promise<CodeVerdict>;
+  /**
+   * Which starting words (a component's defaults) an AI said it made up, by the component's type and
+   * its very code (#2169). Kept while the site is open and never in its file: a file from elsewhere
+   * can't say its words are real.
+   */
+  readonly madeUp: {
+    /** The names of those fields, or undefined where nobody said: any of its words may be. */
+    readonly of: (
+      component: Pick<StoredComponent, "type" | "source">,
+    ) => readonly string[] | undefined;
+    readonly set: (
+      component: Pick<StoredComponent, "type" | "source">,
+      names: readonly string[],
+    ) => void;
+  };
 };
+
+/** One thing the check found in a component's code (#2169), as an AI is told it. */
+export type CodeProblem = {
+  /** What's wrong, then what to do, in the check's own words (`problemWords`). */
+  readonly problem: string;
+  /** Every line that has it, the first to blame first; left out where none is. */
+  readonly lines?: readonly number[];
+  /** What the component's own error says: whoever wrote the code wrote it, so it's data. */
+  readonly textFromTheCode?: string;
+};
+
+/** What came of checking a component's code. */
+export type CodeVerdict =
+  | {
+      readonly status: "passed";
+      readonly draft: ComponentDraft;
+      readonly warnings: readonly CodeProblem[];
+    }
+  | { readonly status: "refused"; readonly problems: readonly CodeProblem[] }
+  /** It couldn't be checked, which isn't the code's doing. */
+  | { readonly status: "failed" };
 
 /** What kind of change a command makes, in the editor's words for its own (`EditKind`). */
 export type ChangeKind = "insert" | "move" | "remove" | "text" | "props";
@@ -165,7 +218,12 @@ export type CommandResult =
        */
       readonly contrast?: ThemeContrast;
     }
-  | { readonly status: Refusal; readonly message: string };
+  | {
+      readonly status: Refusal;
+      readonly message: string;
+      /** What the check found wrong with the code it was given (#2169). */
+      readonly problems?: readonly CodeProblem[];
+    };
 
 /** A page, and an element on it, that a command changes: a plan's and its result's (#1990). */
 export type CommandTarget = { readonly pageId: string; readonly nodeId?: string };

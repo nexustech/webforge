@@ -6,6 +6,7 @@ import { testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it, vi } from "vitest";
 import { createCommandApi } from "./api.js";
+import { madeUpRecord } from "./made-up.js";
 import type { CommandHost } from "./types.js";
 
 describe("security review ai-1: AI apps repointing money and data destinations", () => {
@@ -60,6 +61,9 @@ describe("security review ai-1: AI apps repointing money and data destinations",
         published: () => false,
         catalogue: () => CATALOGUE,
         confirm,
+        sendHeldText: async () => undefined,
+        checkComponent: vi.fn<CommandHost["checkComponent"]>(async () => ({ status: "failed" })),
+        madeUp: madeUpRecord(),
       };
       const api = createCommandApi(host);
       const location = { kind: "page" as const, pageId: history.document.getState().homePageId };

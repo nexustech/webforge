@@ -31,6 +31,7 @@ type StopReason =
   | "tool-cap"
   | "model-call-cap"
   | "max-tokens"
+  | "code-too-long"
   | "limit-reached";
 
 /** One exchange, shaped like ADR 0026 §7's `ConversationTurn`, with its tool calls as they came. */

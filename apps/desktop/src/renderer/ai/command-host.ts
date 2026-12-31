@@ -35,15 +35,22 @@ function shownPictures(
  * window's site-wide question (D7), which an AI app's change to more than one page asks; and
  * whether the site has been published, so a page an AI app renames keeps its old address (#925).
  * Its catalogue is the session's list of components as data, asked on each call (#2158).
+ * `checkComponent` is the check of code an app wrote (#2169).
  */
 export function commandHost(
-  session: Pick<EditorSession, "history" | "edit" | "held" | "ui" | "catalogue">,
+  session: Pick<
+    EditorSession,
+    "history" | "edit" | "held" | "ui" | "catalogue" | "sendHeldText" | "madeUp"
+  >,
   preferences: Pick<PreferencesStore, "getState">,
   siteWide: Pick<
     SiteWideConfirm,
     "confirmSiteWide" | "current" | "busy" | "answer" | "beforeUnaskedChange"
   >,
-  published: () => boolean = () => false,
+  {
+    published = () => false,
+    checkComponent,
+  }: Pick<CommandHost, "checkComponent"> & Partial<Pick<CommandHost, "published">>,
 ): CommandHost {
   return {
     history: session.history,
@@ -66,6 +73,9 @@ export function commandHost(
     mode: () => preferences.getState().mode,
     published,
     catalogue: session.catalogue,
+    sendHeldText: session.sendHeldText,
+    checkComponent,
+    madeUp: session.madeUp,
     confirm(confirmation, signal, options) {
       const { pictures, ...asked } = confirmation;
       const action: SiteWideAction = {

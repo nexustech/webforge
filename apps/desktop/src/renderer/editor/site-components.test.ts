@@ -13,6 +13,7 @@ import {
   storedComponentType,
 } from "@webforge/model";
 import { teamComponent, testComponent, testNode, testSite } from "@webforge/model/testing";
+import { componentReach, fieldsLosing } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { sessionWith } from "../testing/fixtures.js";
@@ -20,8 +21,6 @@ import type { EditorSession } from "./editor-session.js";
 import {
   addComponent,
   changeComponent,
-  componentReach,
-  fieldsLosing,
   keepComponent,
   removeComponent,
 } from "./site-components.js";

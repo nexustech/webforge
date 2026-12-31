@@ -1,5 +1,5 @@
 import type { NodeDoc, SiteDoc } from "@webforge/model";
-import type { CatalogueComponent } from "@webforge/site-components/catalogue-data";
+import { type CatalogueComponent, componentOfType } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { APP_PARSE } from "./app-errors.js";
 import {
@@ -11,7 +11,13 @@ import {
   storedValues,
   values,
 } from "./command-checks.js";
-import { examplesInput, givenBy, markNewTestimonials, markWritten } from "./examples.js";
+import {
+  examplesInput,
+  givenBy,
+  markNewTestimonials,
+  markWritten,
+  placedWith,
+} from "./examples.js";
 import type { Location } from "./locations.js";
 import { type Failure, failed, invalid, type Plan, type PlanContext } from "./plan.js";
 
@@ -136,10 +142,14 @@ export function builtNode(
     props[slot] = children;
   }
   const node: NodeDoc = { type, props };
+  const made = component.stored === true ? componentOfType(site, type) : undefined;
   // What it wrote that holds an example is marked as one (#1228, WN-3).
   markWritten(
     node,
-    { component, values: stored.values, flagged: examples },
+    {
+      component,
+      ...placedWith(component, stored.values, examples, made && context.madeUp?.(made)),
+    },
     givenBy(site, context),
   );
   if (depth === 0) markNewTestimonials(node);

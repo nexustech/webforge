@@ -9,12 +9,12 @@ import {
 } from "@webforge/model";
 import { emitter } from "@webforge/model/emitter";
 import { shownComponentName } from "@webforge/site-components";
+import { componentOf } from "@webforge/site-components/catalogue-data";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { TrustApi } from "../../shared/ipc/trust.js";
 import { reportFailure } from "../log.js";
 import type { EditorSession } from "./editor-session.js";
 import { createGenerations } from "./generations.js";
-import { componentOf } from "./site-components.js";
 
 /**
  * The code trust step (#649, S1 and S6): a site's own code runs for its visitors, and in Preview in

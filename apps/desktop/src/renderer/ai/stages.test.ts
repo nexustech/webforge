@@ -1,6 +1,6 @@
+import { madeUpRecord } from "@webforge/commands";
 import { createHistoryManager } from "@webforge/history";
 import { createSite, type SiteDoc } from "@webforge/model";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
 import { createStages } from "./stages.js";
@@ -40,7 +40,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
 
     // A step builds on an earlier one: a Heading in the Hero the reply added.
@@ -115,7 +116,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     await stages.answer({
       kind: "command",
@@ -141,7 +143,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     expect(stages.site(STAGE)).toBeUndefined();
     await stages.answer({
@@ -163,7 +166,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "content",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     const added = await stages.answer({
       kind: "command",
@@ -189,7 +193,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     const marks = async (told?: string[]) => {
       const { id } = done(

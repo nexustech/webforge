@@ -2,9 +2,11 @@ import {
   clearEditedExamples,
   clearExample,
   detailKeysOf,
+  exampleFields,
   findNode,
   isExample,
   itemExampleKey,
+  itemExampleOf,
   itemFieldsOfKind,
   listItemValues,
   markExamples,
@@ -199,6 +201,86 @@ export function markWritten(node: NodeDoc, written: Written, given: Given): void
     }
   }
   markExamples(node.props, marked);
+}
+
+/** A component's fields and starting words, as those of one of the site's own are read (#2169). */
+type Starting = Pick<CatalogueComponent, "fields" | "defaults">;
+
+/** The fields of `component` with starting words: a text's, or those in a list's items. */
+const startingTexts = ({ fields, defaults }: Starting): readonly string[] =>
+  Object.entries(fields).flatMap(([name, field]) =>
+    Object.hasOwn(defaults, name) &&
+    (TEXTS.has(field.kind) || itemFieldsOfKind(field, TEXTS).length > 0)
+      ? [name]
+      : [],
+  );
+
+/** The fields whose starting words `next` has as `before` had them. */
+export const startingUnchanged = (before: Starting, next: Starting): readonly string[] =>
+  startingTexts(next).filter((name) => sameJson(before.defaults[name], next.defaults[name]));
+
+/**
+ * What an app wrote by placing one of the site's own components with `values`: those, and the
+ * starting words it left, which are as made up as any it could write (#2169). `known` are the ones
+ * said to be made up; without it nobody said, so each one is taken for it. None of Webforge's own
+ * components' starting words are the app's.
+ */
+export function placedWith(
+  component: CatalogueComponent,
+  values: Values,
+  examples: readonly string[] = [],
+  known: readonly string[] | undefined,
+): Pick<Written, "values" | "flagged"> {
+  const left =
+    component.stored === true
+      ? startingTexts(component).filter((name) => !Object.hasOwn(values, name))
+      : [];
+  return {
+    values: {
+      ...Object.fromEntries(left.map((name) => [name, component.defaults[name]])),
+      ...values,
+    },
+    flagged: [...examples, ...left.filter((name) => known === undefined || known.includes(name))],
+  };
+}
+
+/**
+ * `node`, a use of one of the site's own components, now `component`, with the starting words it
+ * shows for want of its own judged as written (#2169): one of `names`, or with a detail that wasn't
+ * `given`, becomes its own words, marked as an example, as a new one's are. Else as it was.
+ */
+export function markStarting(
+  node: NodeDoc,
+  component: Starting,
+  names: readonly string[],
+  given: Given,
+): NodeDoc {
+  const shown = startingTexts(component).filter((name) => node.props[name] === undefined);
+  if (shown.length === 0) return node;
+  const values = Object.fromEntries(shown.map((name) => [name, component.defaults[name]]));
+  const judged: NodeDoc = { ...node, props: { ...node.props, ...values } };
+  markWritten(judged, { component, values, flagged: names }, given);
+  const marks = exampleFields(judged.props);
+  const plain = shown.filter(
+    (name) => !marks.some((mark) => (itemExampleOf(mark)?.list ?? mark) === name),
+  );
+  if (plain.length === shown.length) return node;
+  for (const name of plain) delete judged.props[name];
+  return judged;
+}
+
+/**
+ * Marks as examples `names`, the starting words an AI said it made up, on `node`: one of the site's
+ * own components, `component`, that the person has just placed with them (#2169).
+ */
+export function markMadeUp(node: NodeDoc, component: Starting, names: readonly string[]): void {
+  const values = Object.fromEntries(
+    startingTexts(component)
+      .filter((name) => names.includes(name))
+      .map((name) => [name, node.props[name]]),
+  );
+  // Only what the AI said: its details were compared with what it was given when it wrote them.
+  markWritten(node, { component, values, flagged: names }, () => true);
 }
 
 /**

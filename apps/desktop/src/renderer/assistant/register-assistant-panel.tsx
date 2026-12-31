@@ -1,8 +1,11 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { exampleFields, findNode, pageIdSchema } from "@webforge/model";
+import { componentReach, shownComponentName } from "@webforge/site-components/catalogue-data";
 import { SparklesIcon } from "lucide-react";
+import { useStore } from "zustand";
 import { ASSISTANT_CONSENT_VERSION, type AssistantApi } from "../../shared/ipc/assistant.js";
+import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { showElement } from "../editor/show-element.js";
 import { useDocument } from "../editor/use-document.js";
@@ -19,6 +22,8 @@ export type AssistantPanelOptions = {
   readonly panels: Pick<PanelRegistry, "register" | "show">;
   readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select">;
   readonly api: AssistantApi;
+  /** The site's own components whose code isn't trusted on this computer (#2169). */
+  readonly untrustedComponents: CodeTrust["untrustedComponents"];
   /** The site open in the window, as main names it. */
   readonly sessionId: string;
   /** Opens the assistant's settings (*Settings › Assistant*). */
@@ -52,6 +57,18 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
   );
   function Panel() {
     const siteName = useDocument(session, (site) => site.settings.general.name);
+    const untrusted = useStore(options.untrustedComponents);
+    // As one text, so the panel is drawn again only when it's another; no name has a line break.
+    const toKeep = useDocument(session, (site) =>
+      [...untrusted]
+        .flatMap((id) => {
+          const component = site.components[id];
+          return component === undefined || componentReach(site, component).uses === 0
+            ? []
+            : [`${component.type} ${shownComponentName(component.descriptor)}`];
+        })
+        .join("\n"),
+    );
     return (
       <AssistantPanel
         model={model}
@@ -88,6 +105,12 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
           const node = findNode(content, (each) => each.props.id === nodeId);
           return node !== undefined && exampleFields(node.props).length > 0;
         }}
+        toKeep={(types) =>
+          toKeep.split("\n").flatMap((each) => {
+            const type = types.find((one) => each.startsWith(`${one} `));
+            return type === undefined ? [] : [each.slice(type.length + 1)];
+          })
+        }
         onOpenLink={(href, replyId) =>
           void model.openLink(replyId, href).then((status) => {
             // Opened in the browser, which says so itself; otherwise a word why not.
