@@ -161,9 +161,7 @@ export function FormatBar({ labelId, ...bar }: BarProps & { readonly labelId: st
           size="icon-sm"
           aria-label={t("canvas.richText.removeLink")}
           tooltip={t("canvas.richText.removeLink")}
-          unavailable={
-            off ?? (state?.inLink === true ? false : reason("editPanel.richText.noLink"))
-          }
+          unavailable={off ?? (state?.inLink === true ? false : reason("canvas.richText.noLink"))}
           onClick={() => editor?.removeLink()}
         >
           <UnlinkIcon aria-hidden />

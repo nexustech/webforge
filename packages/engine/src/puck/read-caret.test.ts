@@ -146,6 +146,33 @@ describe("the caret read before it's used", () => {
     expect(tiptap.view.posAtDOM(document.getSelection()?.focusNode ?? box, 0)).toBe(place);
   });
 
+  it("stays where it was moved to after a second focus, when the first one's timer runs", async () => {
+    const { box, tiptap } = editing();
+    await vi.runAllTimersAsync();
+    box.blur();
+    await vi.runAllTimersAsync();
+    box.focus();
+    box.blur();
+    vi.advanceTimersByTime(5);
+    box.focus();
+    const place = moveCaret(tiptap, "Second");
+    vi.advanceTimersByTime(15);
+    expect(tiptap.state.selection.from).toBe(place);
+    expect(tiptap.view.posAtDOM(document.getSelection()?.focusNode ?? box, 0)).toBe(place);
+  });
+
+  it("keeps a format chosen with nothing selected for the words typed next", () => {
+    const { editor, box, tiptap } = editing();
+    moveCaret(tiptap, "words");
+    press(document);
+    editor.toggle("bold");
+    // Typing: its key reads the caret, then the browser's words go in.
+    box.dispatchEvent(key({ key: "n" }));
+    expect(tiptap.state.storedMarks?.map(({ type }) => type.name)).toEqual(["bold"]);
+    tiptap.view.dispatch(tiptap.state.tr.insertText("new "));
+    expect(tiptap.getHTML()).toBe("<p>First <strong>new </strong>words</p><p>Second words</p>");
+  });
+
   it("is left alone while an input method composes, by its keys and by the focus", () => {
     const { box, tiptap } = editing();
     box.blur();

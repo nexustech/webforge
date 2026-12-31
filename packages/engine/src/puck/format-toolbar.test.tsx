@@ -8,7 +8,7 @@ import { applyChromeStyles } from "./chrome.js";
 import { TIP_ATTRIBUTE, WHY_ATTRIBUTE } from "./frame-tooltips.js";
 import { createFormatToolbar } from "./rich-text.js";
 
-// Why Link… and Rewrite… are off, in the toolbar over text being edited on the canvas (#2801).
+// Why Link…, Remove link and Rewrite… are off, in the toolbar over text being edited on the canvas (#2801).
 
 // The smallest schema rich text has: paragraphs of text, and links for Link… to find.
 const Doc = Node.create({ name: "doc", topNode: true, content: "block+" });
@@ -65,6 +65,7 @@ function editorWith(content: string): Editor {
 }
 
 const link = () => document.querySelector<HTMLButtonElement>('[title="Link…"]');
+const unlink = () => document.querySelector<HTMLButtonElement>('[title="Remove link"]');
 const rewrite = () => document.querySelector<HTMLSelectElement>('[aria-label="Rewrite…"]');
 /** Why `control` says it's off, as its tooltip finds it: on it or on an element round it. */
 const whyOf = (control: Element | null) =>
@@ -123,12 +124,20 @@ describe("the format toolbar's controls for selected text (#2801)", () => {
     editor.commands.setTextSelection(12);
     await draw(editor);
     expect(whyOf(link())).toBe(reason("canvas.richText.noText"));
+    // Remove link too, in its place whether it's on or off: what's after it never moves (#3079).
+    const remove = unlink();
+    expect(remove?.disabled).toBe(true);
+    expect(whyOf(remove)).toBe(reason("canvas.richText.noLink"));
 
     await act(async () => editor.commands.setTextSelection(3));
     expect(link()?.disabled).toBe(false);
     expect(whyOf(link())).toBeNull();
+    expect(unlink()).toBe(remove);
+    expect(remove?.disabled).toBe(false);
+    expect(whyOf(remove)).toBeNull();
 
     await act(async () => editor.commands.setTextSelection(12));
+    expect(unlink()).toBe(remove);
     expect(link()?.disabled).toBe(true);
     expect(whyOf(link())).toBe(reason("canvas.richText.noText"));
   });
@@ -149,7 +158,7 @@ describe("the format toolbar's controls for selected text (#2801)", () => {
 
   it("is off with no reason while there's no editor yet: nothing is wrong with the selection", async () => {
     await draw(null);
-    for (const control of [link(), rewrite()]) {
+    for (const control of [link(), unlink(), rewrite()]) {
       expect(control?.disabled).toBe(true);
       expect(whyOf(control)).toBeNull();
     }

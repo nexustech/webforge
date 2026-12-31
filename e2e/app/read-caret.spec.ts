@@ -141,6 +141,35 @@ for (const { where, open } of SIDES) {
       await expect(text.locator("strong")).toHaveText(["First words here", "Second words here"]);
     });
 
+    test("a button after Remove link works as the caret goes into a link and out of it", async () => {
+      const { text, tools } = await open();
+      const linked = text.locator("p").first();
+      const plain = text.locator("p").last();
+      await selectText(linked);
+      await page.keyboard.press("ControlOrMeta+k");
+      const dialog = page.getByRole("dialog", { name: "Link", exact: true });
+      await dialog.getByRole("radio", { name: "Web address" }).click();
+      await dialog.getByRole("textbox", { name: "Web address" }).fill("example.com");
+      await dialog.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(text.locator("a")).toHaveText("First words here");
+      await expect(text).toBeFocused();
+
+      await holdNotices(text);
+      const list = tools.getByRole("button", { name: "Bulleted list", exact: true });
+      for (const [from, to, words] of [
+        [plain, linked, ["First words here"]],
+        [linked, plain, ["First words here", "Second words here"]],
+      ] as const) {
+        await selectText(from);
+        // Any key has the editor read where the selection is, so it's the next move that's missed.
+        await page.keyboard.press("Shift");
+        await selectText(to);
+        await list.click();
+        await expect(text.locator("li")).toHaveText([...words]);
+      }
+    });
+
     test("an input method's words arrive whole, at the caret", async () => {
       const { text } = await open();
       await placeCaret(text, "start");
