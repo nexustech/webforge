@@ -147,7 +147,12 @@ describe("createSiteReaders (#2751)", () => {
       inlineSiteReaders().withReader((reader) => versionOf(reader, at, version));
 
     expect(await read("gone")).toEqual({ status: "failed", reason: "not-found" });
+    const error = vi.spyOn(log, "error");
     expect(await read(id)).toEqual({ status: "failed", reason: "corrupt" });
+    // By its code alone: what reading it threw may name what's in the site.
+    expect(error).toHaveBeenLastCalledWith("Webforge could not read a version of a site", {
+      code: "SiteFormatError invalid",
+    });
     expect(await read(id, join(dir, "gone.wforge"))).toEqual({
       status: "failed",
       reason: "unknown",
