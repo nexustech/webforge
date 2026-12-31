@@ -155,6 +155,84 @@ describe("runWithProgress (#668)", () => {
     });
   });
 
+  /** Presses Cancel in the last toast that has one. */
+  const pressCancel = () => {
+    const shown = toast.loading.mock.calls
+      .map(([, given]) => (given as { action?: { onClick(event: object): void } | null }).action)
+      .findLast((action) => action != null);
+    shown?.onClick({ preventDefault: () => undefined });
+  };
+
+  it("says a cancel failed, and goes back to the work with its Cancel (#3138)", async () => {
+    const logged = vi.fn(async () => undefined);
+    setFailureLog(logged);
+    const running = work<string>();
+    const cancel = vi.fn(async () => null).mockRejectedValueOnce(new Error("IPC failed"));
+    const outcome = runWithProgress({ ...options(running, "failed"), cancel });
+
+    running.stage("images");
+    pressCancel();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        "Webforge couldn't cancel that, so it's still going. Try Cancel again.",
+      ),
+    );
+    expect(toast.loading).toHaveBeenLastCalledWith("Working…", {
+      id: "progress",
+      description: "At images",
+      action: expect.objectContaining({ label: "Cancel" }),
+    });
+    expect(logged).toHaveBeenCalledWith("build.cancel", "Error");
+    // Its progress shows again, and Cancel can be tried again.
+    running.stage("pages");
+    expect(toast.loading).toHaveBeenLastCalledWith(
+      "Working…",
+      expect.objectContaining({ description: "At pages" }),
+    );
+    pressCancel();
+    expect(cancel).toHaveBeenCalledTimes(2);
+    expect(toast.loading).toHaveBeenLastCalledWith("Stopping…", expect.anything());
+    running.answer("cancelled");
+    await outcome;
+    setFailureLog(undefined);
+  });
+
+  it("says nothing of a cancel that fails once the work has ended, or is past stopping (#3138)", async () => {
+    setFailureLog(async () => undefined);
+    for (const ended of [true, false]) {
+      vi.clearAllMocks();
+      const running = work<string>();
+      let refuse: (error: Error) => void = () => undefined;
+      const outcome = runWithProgress({
+        ...options(running, "failed"),
+        cancel: () => new Promise((_, reject) => (refuse = reject)),
+        pastCancel: (stage) => stage === "checking",
+      });
+      running.stage("pages");
+      pressCancel();
+      if (ended) {
+        running.answer("done");
+        await outcome;
+      } else running.stage("checking");
+      const before = toast.loading.mock.calls.length;
+      refuse(new Error("IPC failed"));
+      await new Promise((settled) => setTimeout(settled, 0));
+
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(toast.loading).toHaveBeenCalledTimes(ended ? before : before + 1);
+      if (!ended) {
+        expect(toast.loading).toHaveBeenLastCalledWith("Working…", {
+          id: "progress",
+          description: "At checking",
+          action: null,
+        });
+        running.answer("done");
+        await outcome;
+      }
+    }
+    setFailureLog(undefined);
+  });
+
   it("with a delay, shows the toast only once the work has gone on that long (#1745)", async () => {
     vi.useFakeTimers();
     try {

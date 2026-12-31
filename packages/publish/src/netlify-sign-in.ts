@@ -33,7 +33,7 @@ export type NetlifySignInOptions = Omit<NetlifyRequestOptions, "token"> & {
  * the user does not approve within `timeoutMs` (default 5 minutes).
  */
 export async function signInToNetlify(options: NetlifySignInOptions): Promise<string> {
-  const request = netlifyRequester(options);
+  const { request } = netlifyRequester(options);
   const { signal } = options;
   const ticket = await request(
     "POST",

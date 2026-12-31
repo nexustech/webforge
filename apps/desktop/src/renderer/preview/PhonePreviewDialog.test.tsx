@@ -21,4 +21,14 @@ describe("PhonePreviewDialog (3.2)", () => {
     act(() => state.setState({ status: "offline" }, true));
     expect(screen.queryByRole("button", { name: "Stop Phone Preview" })).toBeNull();
   });
+
+  it("reads out why there's no address, and nothing while there may be one (#3138)", () => {
+    const state = createStore<PhoneState>(() => ({ status: "starting" }));
+    render(<PhonePreviewDialog state={state} onStop={vi.fn()} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    for (const status of ["offline", "failed"] as const) {
+      act(() => state.setState({ status }, true));
+      expect(screen.getByRole("alert").textContent).not.toBe("");
+    }
+  });
 });

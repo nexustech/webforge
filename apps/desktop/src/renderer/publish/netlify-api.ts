@@ -25,12 +25,8 @@ export function netlifyThrough(
         if (signingIn === id) signingIn = undefined;
       }
     },
-    cancelSignIn: () => {
-      if (signingIn !== undefined) {
-        void netlify
-          .cancelSignIn(signingIn)
-          .catch((error: unknown) => reportFailure("publish.netlify.cancel", error));
-      }
+    cancelSignIn: async () => {
+      if (signingIn !== undefined) await netlify.cancelSignIn(signingIn);
     },
     // Nothing to wait for: main lets the sign-in go, or drops it after 30 minutes anyway.
     forgetSignIn: (handle) => {

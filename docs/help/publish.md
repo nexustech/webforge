@@ -49,7 +49,7 @@ If a destination can't be saved, the form says why beside **Save**, and what to 
 
 [Netlify](https://www.netlify.com) hosts websites for you, and has a free plan. Choose **Netlify**, then **Next**, the first time you publish, or click **Add Destination** and choose **Netlify…**, then:
 
-1. **Sign in to Netlify.** Make a _personal access token_ on Netlify (in **User settings › Applications › Personal access tokens**), paste it into **Personal access token** (its eye button shows what you pasted), and click **Connect** (it waits for a token, and says so). Where it's offered, **Sign In with Netlify** opens Netlify in your browser instead: approve {appName} there, then come back.
+1. **Sign in to Netlify.** Make a _personal access token_ on Netlify (in **User settings › Applications › Personal access tokens**), paste it into **Personal access token** (its eye button shows what you pasted), and click **Connect** (it waits for a token, and says so). Where it's offered, **Sign In with Netlify** opens Netlify in your browser instead: approve {appName} there, then come back. **Cancel Sign-In** stops waiting; if it can't, it says so, and you can press it again. An account can have any number of sites: all of them are listed.
 2. **Choose the Netlify site** to publish to, or **A new site**. A new site's name becomes part of its address, such as `rosas-bakery.netlify.app`. Leave it empty and Netlify makes one up.
 3. **Name** it if you like, then click **Save**. If Site Settings has no web address yet, {appName} fills in the Netlify site's.
 
@@ -59,10 +59,14 @@ Once your site has a Netlify destination, [forms](forms.md) can send their messa
 
 ### When visitors have to sign in
 
-Netlify can show visitors its sign-in page instead of your site. {appName} warns you when it does: for the site you choose, and on **Your Site Is Live** after publishing to Netlify. It's usually because the site is still **private**: Netlify may keep a new site private, and {appName} reminds you of this when you choose **A new site**. If your site is for everyone:
+Netlify can show visitors its sign-in page instead of your site. {appName} warns you when it does: for the site you choose, and on **Your Site Is Live** after publishing to Netlify. It's usually because the site is still **private**: Netlify may keep a new site private, and {appName} reminds you of this when you choose **A new site**. If it can't check after publishing, it says so: open your site in a private browser window to make sure. If your site is for everyone:
 
 - **A private site:** open it on Netlify and choose **Make public**. Netlify offers this once the site has been published.
 - **Visitor access or password protection:** turn it off in the site's settings on Netlify.
+
+### If Netlify doesn't answer
+
+{appName} waits up to 30 seconds for Netlify, then says so. If you were making a new site, Netlify may have made it already: look for it in the list of sites before you try again. The same goes if the connection drops while it's being made. {appName} reads the list again first, and **Save** won't make another new site until it has. If the list can't be read, click **Try Again** under it. If Netlify asks {appName} to wait, try again in a few minutes.
 
 ## Publishing
 
@@ -70,12 +74,12 @@ Netlify can show visitors its sign-in page instead of your site. {appName} warns
 
 If anything on your site is set to **Don't publish**, the dialog says how many items won't be on your website. Click **Show** to select the first on its page; **Show** on its [Not published](editing-on-the-page.md#not-published) badge puts it back. When you republish an earlier version, the line counts that version's, without **Show**.
 
-If something on your site can't be shown, such as a [section made for your site](elements.md#a-section-or-element-made-for-your-site) with a mistake in its code, the dialog says how many items will be left out of your website. It looks at every page, so the line can take a moment to appear. Click **Show in Site Check** to see each one and why. You can publish without them.
+If something on your site can't be shown, such as a [section made for your site](elements.md#a-section-or-element-made-for-your-site) with a mistake in its code, the dialog says how many items will be left out of your website. It looks at every page, so the line can take a moment to appear. Click **Show in Site Check** to see each one and why. You can publish without them. If {appName} can't check this, the dialog says so: close it and open it again.
 
 Click **Publish** beside a destination. With more than one, the destination you last published to has the coloured **Publish**, and Enter as the dialog opens publishes there; before your first publish, the first one ready to publish to has it. {appName}:
 
 1. Runs [Site Check](site-check.md). If anything is _Must fix_, nothing is sent: Site Check opens to show what to fix first.
-2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working.
+2. Builds your site, compares it with what's on your host, and sends only new and changed files. A notice shows how far it's got; **Cancel** stops it before the next file, and your live site keeps working. If {appName} can't cancel, it says so and carries on: press **Cancel** again.
 3. Removes files your site no longer has. It only ever removes files it published itself, so anything else on your host is left alone.
 
 An item this version of {appName} can't show is left out of your website, as it is from an [export](export.md): see [An item that can't be shown](elements.md#an-item-that-cant-be-shown). So is a [section or element made for your site](elements.md#a-section-or-element-made-for-your-site) that can't be shown. Once your site is live, {appName} lists what was left out, with its page and why. When you republish an earlier version that Netlify still has, Netlify puts it back as it was, so there's no list.

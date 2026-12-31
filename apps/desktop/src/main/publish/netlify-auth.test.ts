@@ -67,6 +67,21 @@ describe("createNetlifySignIns (ADR 0006 decision 4, 4.2)", () => {
     expect(signIns.token(handle)).toBe(TOKEN);
   });
 
+  it("gives up on a Netlify that never answers, for every call of its clients (#3138)", async () => {
+    const signIns = createNetlifySignIns({
+      clientId: undefined,
+      callLimitMs: 20,
+      openExternal: async () => undefined,
+      fetch: (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    });
+
+    await expect(signIns.signInWithToken(TOKEN)).rejects.toMatchObject({ code: "timeout" });
+    await expect(signIns.clientWith(TOKEN).listSites()).rejects.toMatchObject({ code: "timeout" });
+  });
+
   it("drops a sign-in whose site isn't chosen within 30 minutes", async () => {
     const { signIns, clock } = setup(undefined);
     const handle = await signIns.signInWithToken(TOKEN);

@@ -2,11 +2,12 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Dialog, DialogContent } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import type { FileTransferDestination, FileTransferTrust } from "@webforge/model";
 import { type ReactNode, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublishApi } from "../../shared/ipc/publish.js";
-import { watchLogs } from "../testing/log-watch.test-helper.js";
+import { failureContexts, watchLogs } from "../testing/log-watch.test-helper.js";
 import { FileTransferDestinationForm, valuesOf } from "./FileTransferDestinationForm.js";
 
 afterEach(cleanup);
@@ -676,4 +677,30 @@ describe("the file-transfer form's lists, each value labelled by its key (#2586)
       ).toEqual([words]);
     },
   );
+});
+
+describe("the file-transfer form when main can't be asked (#3138)", () => {
+  const gone = async () => Promise.reject(new Error("IPC failed"));
+
+  it("says a test of the connection failed, and logs it", async () => {
+    const { fill, testConnection } = setUp(undefined, fakePublish({ testConnection: gone }));
+    const { logged, stop } = failureContexts();
+    await fill("Host", "ftp.example.com");
+    await fill("User name", "rosa");
+    await fill("Password", "test-only");
+    await testConnection();
+    expect(await screen.findByText(t("publish.test.failed"))).toBeTruthy();
+    expect(logged).toEqual(["publish.testConnection"]);
+    stop();
+  });
+
+  it("says a key file couldn't be read", async () => {
+    const { user } = setUp(
+      { protocol: "sftp", host: "sftp.example.com", user: "rosa", folder: "/site", signIn: "key" },
+      fakePublish({ chooseKeyFile: gone }),
+      { hostKey: HOST_KEY },
+    );
+    await user.click(screen.getByRole("button", { name: /Key File/ }));
+    expect(await screen.findByText(t("publish.keyFile.unreadable"))).toBeTruthy();
+  });
 });

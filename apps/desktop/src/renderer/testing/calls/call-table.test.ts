@@ -1,46 +1,59 @@
 // @vitest-environment happy-dom
 import { isTestOrStory, type SourceFile, sourcesMatching } from "@webforge/test-utils/sources";
 import { describe, expect, it } from "vitest";
-import { answersByStatus } from "../../../shared/ipc/contract-kit.test-helper.js";
+import { answersByKind } from "../../../shared/ipc/contract-kit.test-helper.js";
 import type { IpcEntry } from "../../../shared/ipc-api.js";
 import { internalChannels, ipcDomains, windowChannels } from "../../../shared/ipc-contract.js";
-import { judge } from "./call-judge.test-helper.js";
-import { CALLS, type CallRow, INTERNAL_CALLS, WINDOW_CALLS } from "./call-table.test-helper.js";
+import type { CallRow } from "./call-row.test-helper.js";
+import { CALLS, INTERNAL_CALLS, WINDOW_CALLS } from "./call-table.test-helper.js";
 
-// Every call to main says when it fails (#3100): each covered call made to go wrong, from each place
-// its row names, and the rows that say a call needn't be held to what they say.
+// Every call to main says when it fails (#3100): how many are tried so far, each by its domain's own
+// test (`<domain>.test.tsx`), and the rows that say a call needn't be held to what they say.
 
 /**
  * How many calls somebody waits for that no entry covers. It only goes down, as #3038's parts 2 and
  * 3 write entries: a new call is covered as it's added. When two pull requests each change it, count
  * the rows again after merging (this test says how many there are); never add the two changes up.
  */
-const NOT_COVERED_YET = 105;
+const NOT_COVERED_YET = 69;
 
 type Call = {
   readonly domain: string;
   readonly method: string;
   readonly contract: IpcEntry;
   readonly row: CallRow;
+  /** How its domain's test file tries its entries. */
+  readonly triedBy: string;
 };
 
-/** The calls of `domains`, each with its row in `table`. */
+type Domains = Readonly<Record<string, Readonly<Record<string, IpcEntry>>>>;
+type Table = Readonly<Record<string, Readonly<Record<string, CallRow>>>>;
+
+/** The calls of `domains`, named `channels` in the contract, each with its row in `table`. */
 const callsOf = (
-  domains: Readonly<Record<string, Readonly<Record<string, IpcEntry>>>>,
-  table: Readonly<Record<string, Readonly<Record<string, CallRow>>>>,
+  channels: string,
+  domains: Domains,
+  table: Table,
+  rows: (domain: string) => string,
 ): readonly Call[] =>
-  Object.entries(domains).flatMap(([domain, channels]) =>
-    Object.entries(channels).map(([method, contract]) => {
+  Object.entries(domains).flatMap(([domain, contracts]) =>
+    Object.entries(contracts).map(([method, contract]) => {
       const row = table[domain]?.[method];
       if (row === undefined) throw new Error(`${domain}.${method} has no row`);
-      return { domain, method, contract, row };
+      const triedBy = `describeCalls("${domain}", ${channels}.${domain}, ${rows(domain)});`;
+      return { domain, method, contract, row, triedBy };
     }),
   );
 
 const calls: readonly Call[] = [
-  ...callsOf(ipcDomains, CALLS),
-  ...callsOf(internalChannels, INTERNAL_CALLS),
-  ...callsOf(windowChannels, WINDOW_CALLS),
+  ...callsOf("ipcDomains", ipcDomains, CALLS, (domain) => `${domain}Rows`),
+  ...callsOf(
+    "internalChannels",
+    internalChannels,
+    INTERNAL_CALLS,
+    (domain) => `${domain}InternalRows`,
+  ),
+  ...callsOf("windowChannels", windowChannels, WINDOW_CALLS, (domain) => `${domain}WindowRows`),
 ];
 
 const covered = calls.flatMap(({ row, ...call }) =>
@@ -50,13 +63,19 @@ const notCovered = calls.filter(({ row }) => row === "not covered yet");
 const waitedFor = covered.length + notCovered.length;
 
 describe(`every call says when it goes wrong: ${covered.length} of the ${waitedFor} someone waits for (#3100)`, () => {
-  for (const { domain, method, contract, entries } of covered) {
-    for (const entry of entries) {
-      it(`${domain}.${method}: ${entry.name}`, async () => {
-        expect(await judge(entry, method, contract)).toEqual([]);
-      });
-    }
-  }
+  it("tries each domain that has entries, in a test file of its own", () => {
+    const tests = new Map(
+      sourcesMatching(import.meta.dirname, "describeCalls(", ["*.test.tsx"], { fixed: true }).map(
+        ({ path, text }) => [path, text],
+      ),
+    );
+    const untried = covered.flatMap(({ domain, method, triedBy }) =>
+      tests.get(`${domain}.test.tsx`)?.includes(triedBy)
+        ? []
+        : [`${domain}.${method}: ${domain}.test.tsx has no ${triedBy}`],
+    );
+    expect(untried).toEqual([]);
+  });
 
   // Still to do, in every run's summary, so the check never looks finished before it is.
   for (const domain of Object.keys(ipcDomains)) {
@@ -72,6 +91,9 @@ describe(`every call says when it goes wrong: ${covered.length} of the ${waitedF
     expect(notCovered).toHaveLength(NOT_COVERED_YET);
   });
 });
+
+/** The kinds of answer that say it failed. */
+const FAILURES = new Set(["failed", "not ok", "false"]);
 
 /** Each reason `row` gives: why it needn't be covered, or what its entries excuse. */
 const reasonsOf = (row: Exclude<CallRow, string>): readonly string[] => {
@@ -139,7 +161,7 @@ describe("a row that says a call needn't be covered (#3100)", () => {
       typeof row === "object" &&
       "nobodyWaits" in row &&
       row.failureHeardBy === undefined &&
-      answersByStatus(contract.response).some(({ status }) => status === "failed")
+      answersByKind(contract.response).some(({ kind }) => FAILURES.has(kind))
         ? `${domain}.${method}`
         : [],
     );
