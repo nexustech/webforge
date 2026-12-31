@@ -165,30 +165,27 @@ type Call = <T = void>(
 ) => Promise<T>;
 
 /**
- * Makes the requests of one connection. ssh2 never answers a request made once its connection has
- * closed, so from `close` on, every one fails: those under way and any made later (#3177).
- * `answered` is called each time the host answers one, a refusal included.
+ * Makes the requests of one connection. ssh2 fails those under way as it closes, but never answers
+ * one made after that, so from `close` on each fails here (#3177). `answered` is called each time
+ * the host answers one, a refusal included.
  */
 function requestsOver(answered: () => void): { readonly call: Call; close(): void } {
-  const underWay = new Set<(error: Error) => void>();
-  let closed: Error | undefined;
+  let closed = false;
   const call: Call = (operation) =>
     new Promise((resolve, reject) => {
-      if (closed !== undefined) return reject(closed);
+      if (closed) {
+        reject(Object.assign(new Error("The connection closed"), { code: "ECONNRESET" }));
+        return;
+      }
       operation((error, value) => {
-        underWay.delete(reject);
         // A status is the host's own answer; ssh2's failures have none.
         if (!error || typeof statusOf(error) === "number") answered();
         if (error) reject(error);
         else resolve(value as NonNullable<typeof value>);
       });
-      // After it, as ssh2 throws at once for a request the host doesn't offer.
-      underWay.add(reject);
     });
   const close = () => {
-    closed = Object.assign(new Error("The connection closed"), { code: "ECONNRESET" });
-    for (const fail of underWay) fail(closed);
-    underWay.clear();
+    closed = true;
   };
   return { call, close };
 }
