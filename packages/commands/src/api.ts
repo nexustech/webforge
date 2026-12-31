@@ -223,7 +223,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
       };
       const before = newest();
       host.run(label, plan.recipe, plan.kind, plan.removesPages);
-      if (plan.madeUp !== undefined) host.madeUp.set(plan.madeUp.component, plan.madeUp.names);
+      if (plan.madeUp !== undefined) host.madeUp.set(plan.madeUp.component, plan.madeUp.words);
       // The step it ran as: an AI app's run has no coalesce key, so it's always an entry of its own.
       // One that changed nothing added none, and the newest is someone else's: no step is named.
       const after = newest();

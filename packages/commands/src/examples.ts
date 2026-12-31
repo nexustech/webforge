@@ -28,6 +28,7 @@ import {
 } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import type { PlanContext } from "./plan.js";
+import type { StartingWords } from "./types.js";
 
 /**
  * What a command that writes text takes besides it (#1228, WN-3): the fields whose new text holds
@@ -227,28 +228,49 @@ const startingTexts = ({ fields, defaults }: Starting): readonly string[] =>
 export const startingUnchanged = (before: Starting, next: Starting): readonly string[] =>
   startingTexts(next).filter((name) => sameJson(before.defaults[name], next.defaults[name]));
 
+/** The texts of each item of a list's `value`, in the item fields `fields`: its id left out. */
+function textsByItem(value: unknown, fields: readonly string[]): readonly string[] {
+  const items = new Map<number, unknown[]>();
+  for (const { index, field, value: text } of listItemValues(value, fields)) {
+    items.set(index, [...(items.get(index) ?? []), [field, text]]);
+  }
+  return [...items.values()].map((texts) => JSON.stringify(texts));
+}
+
+/** Whether `values` gives in `name` the very words `component` starts with: a list's, or some of its items'. */
+function repeatsStarting(component: CatalogueComponent, values: Values, name: string): boolean {
+  const inItems = textsInItems(component, name);
+  if (inItems.length === 0) return unchanged({ component, values }, name, {});
+  const starting = new Set(textsByItem(heldIn(component, name, {}), inItems));
+  return textsByItem(values[name], inItems).every((texts) => starting.has(texts));
+}
+
 /**
  * What an app wrote by placing one of the site's own components with `values`: those, and the
- * starting words it left, which are as made up as any it could write (#2169). `known` are the ones
- * said to be made up; without it nobody said, so each one is taken for it. None of Webforge's own
- * components' starting words are the app's.
+ * starting words it left, which are as made up as any it could write (#2169). `known` is what's
+ * known of them; without it nobody said, so each one is taken for made up, as one not known is. Its
+ * starting words sent back in `values` are the same words, so they're judged as if it left them.
+ * None of Webforge's own components' starting words are the app's.
  */
 export function placedWith(
   component: CatalogueComponent,
   values: Values,
   examples: readonly string[] = [],
-  known: readonly string[] | undefined,
+  known: StartingWords | undefined,
 ): Pick<Written, "values" | "flagged"> {
-  const left =
-    component.stored === true
-      ? startingTexts(component).filter((name) => !Object.hasOwn(values, name))
-      : [];
+  const starting = component.stored === true ? startingTexts(component) : [];
+  const left = starting.filter((name) => !Object.hasOwn(values, name));
+  const shown = starting.filter(
+    (name) => left.includes(name) || repeatsStarting(component, values, name),
+  );
+  const mayBeMadeUp = (name: string) =>
+    known === undefined || known.madeUp.includes(name) || known.notKnown.includes(name);
   return {
     values: {
       ...Object.fromEntries(left.map((name) => [name, component.defaults[name]])),
       ...values,
     },
-    flagged: [...examples, ...left.filter((name) => known === undefined || known.includes(name))],
+    flagged: [...examples, ...shown.filter(mayBeMadeUp)],
   };
 }
 

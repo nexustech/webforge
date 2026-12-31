@@ -236,15 +236,17 @@ describe("connectEngine", () => {
     const { session, engine, doc } = setup();
     const card = testComponent("pricecard0000000", {
       place: "section",
-      defaults: { text: "The best cut in town" },
+      fields: { text: { kind: "text", label: "Text" }, by: { kind: "text", label: "By" } },
+      defaults: { text: "The best cut in town", by: "Us" },
     });
     session.edit("insert", "Added a component", (draft) => {
       draft.components[card.id] = card;
     });
-    session.madeUp.set(card, ["text"]);
+    // Nobody can say of the second: it may be the person's.
+    session.madeUp.set(card, { madeUp: ["text"], notKnown: ["by"] });
     const steps = session.history.entries().length;
     const page = structuredClone(doc());
-    page.content.push({ type: card.type, props: { id: "card", text: "The best cut in town" } });
+    page.content.push({ type: card.type, props: { ...card.descriptor.defaults, id: "card" } });
     engine.edit({
       kind: "insert",
       nodeId: "card",

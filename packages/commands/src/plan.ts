@@ -9,6 +9,7 @@ import type {
   CommandTarget,
   Confirmation,
   Refusal,
+  StartingWords,
 } from "./types.js";
 
 /** What a command will do: one undo step, and the confirmation it waits for, if any (D7). */
@@ -34,10 +35,10 @@ export type Plan = {
   readonly lateFlags?: readonly LateFlag[];
   /** What else the app is told once it has run, in sentences: of a component it wrote (#2169). */
   readonly notes?: readonly string[];
-  /** The component it wrote, and which of its starting words the app said it made up (#2169). */
+  /** The component it wrote, and what's known of its starting words (#2169). */
   readonly madeUp?: {
     readonly component: Pick<StoredComponent, "type" | "source">;
-    readonly names: readonly string[];
+    readonly words: StartingWords;
   };
   /** A theme change's pairs of colours left hard to read, and the shades that read (AS-6). */
   readonly contrast?: ThemeContrast;

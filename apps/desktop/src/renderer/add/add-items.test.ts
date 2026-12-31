@@ -289,16 +289,19 @@ describe("addComponent", () => {
       fields: { text: { kind: "text", label: "Text" }, by: { kind: "text", label: "By" } },
       defaults: { text: "The best cut in town", by: "Us" },
     });
-    const placed = (names?: readonly string[]) => {
+    const placed = (madeUp?: readonly string[], notKnown: readonly string[] = []) => {
       const site = starterSite();
       site.components[card.id] = card;
       const session = sessionWith(site);
-      if (names !== undefined) session.madeUp.set(card, names);
+      if (madeUp !== undefined) session.madeUp.set(card, { madeUp, notKnown });
       expect(addComponent(session, card.type)).toBe(true);
       expect(session.history.entries()).toHaveLength(1);
       return currentPage(session)?.doc.content.find((node) => node.type === card.type)?.props;
     };
     expect(placed(["text"])?.examples).toEqual({ text: true });
+    // One an AI changed that left words nobody can say of: they may be the person's (#2169).
+    expect(placed(["text"], ["by"])?.examples).toEqual({ text: true });
+    expect(placed([], ["text", "by"])).not.toHaveProperty("examples");
     // The person's own, or one from before the app opened: nothing to tell.
     expect(placed()).not.toHaveProperty("examples");
   });

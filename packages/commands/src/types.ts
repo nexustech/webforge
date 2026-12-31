@@ -60,6 +60,17 @@ type ConfirmOptions = {
   readonly offerUnasked?: (() => void) | undefined;
 };
 
+/** The fields of one of the site's own components whose starting words may be an AI's (#2169). */
+export type StartingWords = {
+  /** Those an AI made up: marked as examples whoever places the component. */
+  readonly madeUp: readonly string[];
+  /**
+   * Those a change left as they were, with nobody to say whose they are: marked when an AI places
+   * the component, never when the person does, as they may well have written them.
+   */
+  readonly notKnown: readonly string[];
+};
+
 /**
  * What the commands run against (F-AI-1): the open site's history, and the editor around it. The
  * renderer gives it; tests give their own.
@@ -117,18 +128,16 @@ export type CommandHost = {
    */
   readonly checkComponent: (source: string, signal: AbortSignal) => Promise<CodeVerdict>;
   /**
-   * Which starting words (a component's defaults) an AI said it made up, by the component's type and
-   * its very code (#2169). Kept while the site is open and never in its file: a file from elsewhere
+   * What's known of the starting words (a component's defaults) an AI wrote or left, by the
+   * component's type and its very code (#2169). Kept while the site is open and never in its file: a file from elsewhere
    * can't say its words are real.
    */
   readonly madeUp: {
-    /** The names of those fields, or undefined where nobody said: any of its words may be. */
-    readonly of: (
-      component: Pick<StoredComponent, "type" | "source">,
-    ) => readonly string[] | undefined;
+    /** Undefined where nobody said anything: any of its words may be made up. */
+    readonly of: (component: Pick<StoredComponent, "type" | "source">) => StartingWords | undefined;
     readonly set: (
       component: Pick<StoredComponent, "type" | "source">,
-      names: readonly string[],
+      words: StartingWords,
     ) => void;
   };
 };

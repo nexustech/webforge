@@ -84,7 +84,7 @@ export const aiRequestsArea: Area<WindowContext> = {
         (stage === undefined ? undefined : stages.site(stage)) ??
         session.history.document.getState(),
       // What a build leaves out is what the panel and a publish say it is (#2163).
-      catalogue: use(OwnDrawings).catalogue,
+      drawings: use(OwnDrawings),
       allowListConfirmed: () => codeTrust.allowListConfirmed.getState(),
       onNetlify: () => onNetlify.getState(),
       ignored: () => [...siteCheckIgnored.now.getState()],

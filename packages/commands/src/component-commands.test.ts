@@ -465,6 +465,32 @@ describe("the starting words an AI made up (#1228, #2169)", () => {
     expect(props?.examples).toMatchObject({ price: true });
   });
 
+  it("are marked when the AI sends them back as it places the component", async () => {
+    const { place } = await reviewsMade(["reviews", "title"]);
+    // As it wrote them, whatever their ids, and fewer of them.
+    const [first, second] = [
+      { id: "x", words: "Always friendly", by: "Bob" },
+      { id: "y", words: "The best bread in town", by: "Ann" },
+    ];
+    const props = await place({ title: "What people say", reviews: [first, second] });
+    const reviews = props?.reviews as { id: string }[];
+    expect(props?.examples).toMatchObject({
+      title: true,
+      ...Object.fromEntries(
+        reviews.flatMap(({ id }) => [
+          [`reviews.${id}.words`, true],
+          [`reviews.${id}.by`, true],
+        ]),
+      ),
+    });
+    // Others are its own to say of.
+    const own = await place({
+      title: "Kind words",
+      reviews: [{ id: "z", words: "Great", by: "Bob" }],
+    });
+    expect(own?.examples).toEqual({ price: true });
+  });
+
   it("aren't marked where it gives the words the person told it", async () => {
     const { place } = await reviewsMade(["reviews", "price"]);
     const props = await place({ price: "£30" }, {}, { told: ["amount:30.00"] });
@@ -494,7 +520,7 @@ describe("the starting words an AI made up (#1228, #2169)", () => {
       [PRICE],
       placed(PRICE, "card", { price: "£25" }),
     );
-    host.madeUp.set(PRICE, []);
+    host.madeUp.set(PRICE, { madeUp: [], notKnown: [] });
     await api.run(
       "changeComponent",
       { type: PRICE.type, source: NEW_SOURCE, examples: ["title"] },
@@ -506,26 +532,41 @@ describe("the starting words an AI made up (#1228, #2169)", () => {
       price: "£25",
     });
     const [changed] = own();
-    expect(changed === undefined ? undefined : host.madeUp.of(changed)).toEqual(["title"]);
+    expect(changed === undefined ? undefined : host.madeUp.of(changed)).toEqual({
+      madeUp: ["title"],
+      notKnown: [],
+    });
   });
 
   it("are known by their details too, said or not, so the person's click marks them", async () => {
     const { host, own } = await reviewsMade(["reviews"]);
     const [made] = own();
-    expect(made === undefined ? undefined : host.madeUp.of(made)).toEqual(["reviews", "price"]);
+    expect(made === undefined ? undefined : host.madeUp.of(made)).toEqual({
+      madeUp: ["reviews", "price"],
+      notKnown: [],
+    });
   });
 
   it("are left alone on a use where the change kept them, whoever wrote them", async () => {
-    const { api, node, host, own } = writing(
-      passes(draftOf(PRICE, NEW_SOURCE)),
+    const { api, node, host, own, location } = writing(
+      async (source) => passes(draftOf(PRICE, source)),
       [PRICE],
       placed(PRICE, "card"),
     );
-    await api.run("changeComponent", { type: PRICE.type, source: NEW_SOURCE }, app);
+    const change = { type: PRICE.type, source: NEW_SOURCE };
+    await api.run("changeComponent", change, app);
     expect(node("card")?.props).toEqual({ id: "card" });
-    // Nobody said of either: a new one an AI places has both marked.
-    const [changed] = own();
-    expect(changed === undefined ? undefined : host.madeUp.of(changed)).toEqual(["title", "price"]);
+    // Nobody said of either, so they may be the person's: known apart from what's made up.
+    const known = () => own().map((each) => host.madeUp.of(each));
+    expect(known()).toEqual([{ madeUp: [], notKnown: ["title", "price"] }]);
+    // A new one an AI places has both marked.
+    const result = await api.run("addNode", { location, type: PRICE.type, values: {} }, app);
+    if (!("id" in result) || result.id === undefined) throw new Error("not placed");
+    expect(node(result.id)?.props.examples).toEqual({ title: true, price: true });
+    // Until an AI says of one, however often it's changed.
+    const again = { ...change, source: `${NEW_SOURCE} // 2`, examples: ["title"] };
+    await api.run("changeComponent", again, app);
+    expect(known()).toEqual([{ madeUp: ["title"], notKnown: ["price"] }]);
   });
 
   it("are marked on one the person places, only those the AI said", () => {
@@ -541,12 +582,14 @@ describe("the starting words an AI made up (#1228, #2169)", () => {
 
   it("are kept by the component's very code, a draft's own over the site's", () => {
     const site = madeUpRecord();
-    site.set(PRICE, ["title"]);
+    const title = { madeUp: ["title"], notKnown: [] };
+    const none = { madeUp: [], notKnown: [] };
+    site.set(PRICE, title);
     const draft = madeUpRecord(site);
-    expect(draft.of(PRICE)).toEqual(["title"]);
-    draft.set(PRICE, []);
-    expect(draft.of(PRICE)).toEqual([]);
-    expect(site.of(PRICE)).toEqual(["title"]);
+    expect(draft.of(PRICE)).toEqual(title);
+    draft.set(PRICE, none);
+    expect(draft.of(PRICE)).toEqual(none);
+    expect(site.of(PRICE)).toEqual(title);
     expect(site.of({ ...PRICE, source: NEW_SOURCE })).toBeUndefined();
   });
 });

@@ -132,7 +132,10 @@ export const CODE_COMMANDS = {
         recipe,
         madeUp: {
           component,
-          names: madeUpIn(component, input.examples ?? [], givenBy(site, context)),
+          words: {
+            madeUp: madeUpIn(component, input.examples ?? [], givenBy(site, context)),
+            notKnown: [],
+          },
         },
         notes: [
           `Its type is "${component.type}": place it with addNode, with values for the facts you were given. The person keeps its code ${keptWith()}, once it's on a page and selected. Until then the page shows a placeholder and it's left off the website: tell them so.`,
@@ -179,13 +182,14 @@ export const CODE_COMMANDS = {
       });
       if (changed === undefined || changed === "unchanged") return NOT_KEPT;
       const known = context.madeUp?.(old);
-      // Whatever starting words it keeps are as they were: made up, or not known (#2169).
+      // Whatever starting words it keeps are as they were: made up, not known, or neither (#2169).
       const madeUp = [
         ...madeUpIn(changed.component, names, given).filter((name) => !unchanged.includes(name)),
-        ...unchanged.filter(
-          (name) => known === undefined || known.includes(name) || names.includes(name),
-        ),
+        ...unchanged.filter((name) => known?.madeUp.includes(name) || names.includes(name)),
       ];
+      const notKnown = unchanged.filter(
+        (name) => !madeUp.includes(name) && (known === undefined || known.notKnown.includes(name)),
+      );
       const name = shownComponentName(changed.component.descriptor);
       const losing = fieldsLosing(site, old, draft.descriptor);
       const { uses, pages } = componentReach(site, old);
@@ -196,7 +200,7 @@ export const CODE_COMMANDS = {
         kind: "props",
         id: old.type,
         recipe: changed.recipe,
-        madeUp: { component: changed.component, names: madeUp },
+        madeUp: { component: changed.component, words: { madeUp, notKnown } },
         ...(pages <= 1
           ? {}
           : {

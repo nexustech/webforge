@@ -205,7 +205,7 @@ The [assistant](assistant.md), or an [AI app](ai-apps.md), can write a section o
 - {appName} checks the code first, as it checks a file's. If the check finds mistakes, the AI is told what they are and can try again, up to three times.
 - It joins the Add panel under **Made for your site**, and the AI can place it on a page. Making it is one step in [Undo History](undo-and-history.md).
 - **Its code isn't kept until you say so.** A box stands where it would be. Click the box, then **Keep the Code…** in the Edit panel. Until you do, it's left off your website: {appName} asks about it before you preview, export or publish.
-- Its starting words are the AI's. Those that are examples for you to replace, such as a made-up review, are marked when it's placed, and [Site Check](site-check.md) lists them.
+- Its starting words are the AI's. Those that are examples for you to replace, such as a made-up review, are marked when it's placed. [Site Check](site-check.md) lists them once you've kept its code.
 
 An AI can change the code of one your site has, whoever made it. It changes on every page that has it, and {appName} asks you first if that's more than one, naming anything that would lose some of what you wrote. The rest of what's in it stays. You're asked to keep the new code, even if you'd kept the old, and **Undo** brings the old one back.
 
