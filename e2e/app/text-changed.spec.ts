@@ -9,7 +9,7 @@ import {
 } from "@webforge/test-utils/model-server";
 import { changeHomePage } from "./ai-bridge.js";
 import { editRichText } from "./canvas-click.js";
-import { selectText } from "./caret.js";
+import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
@@ -171,6 +171,22 @@ test.describe("Rewrite, with a model that answers", () => {
       .poll(async () => (await saved("sells"))?.text)
       .toBe("<p>We bake:</p><ul><li><p>Rye bread</p></li><li><p>Cream cakes</p></li></ul>");
     await expect(steps()).toHaveCount(3);
+
+    // Two line breaks in a row, typed in a bullet: one bullet still, with its blank line.
+    await placeCaret(textOf("sells"), "end");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.press("Shift+Enter");
+    await page.keyboard.type("Fresh daily");
+    await rewrite("sells", "We bake:\n\nRye bread\n\nIced cakes\n\nFresh each day");
+    await expect(warning()).toHaveCount(0);
+    await use();
+    await expect
+      .poll(async () => (await saved("sells"))?.text)
+      .toBe(
+        "<p>We bake:</p><ul><li><p>Rye bread</p></li><li><p>Iced cakes<br><br>Fresh each day</p></li></ul>",
+      );
+    // What was typed is a step, and its rewrite the next.
+    await expect(steps()).toHaveCount(5);
 
     // A sentence for the bullets: they'd go, and the dialog says so.
     await rewrite("sells", "We bake rye bread and cream cakes.");
