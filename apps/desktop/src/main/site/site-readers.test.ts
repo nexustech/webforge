@@ -339,7 +339,8 @@ describe("createSiteReaders (#2751)", () => {
         return { status: "failed" };
       }) as StorageWriter["ask"],
       stop: async () => {
-        // Not before the thread has gone: Windows won't delete a file it still has open.
+        // A thread takes a moment to end. Not before it has: Windows won't delete a file it has open.
+        await turns();
         expect(existsSync(left)).toBe(true);
         running = false;
       },
@@ -359,6 +360,35 @@ describe("createSiteReaders (#2751)", () => {
       }),
     ).rejects.toThrow("couldn't be built");
   });
+
+  it.each(["failed", "stopped"])(
+    "names no new site when its build %s, though the person would have kept working (#2751)",
+    async (how) => {
+      const zip = await zipAt(join(tempDir(), "site.zip"), "Bakery");
+      const held = heldThread("build-read-site");
+      const readers = createSiteReaders(() => held.thread);
+      const session = sessionForTest();
+      await session.create(join(dir, "open.wforge"));
+      const beforeOpen = vi.fn(async () => "stay" as const);
+      const making = readers.withReader(async (reader) => {
+        const read = await reader.readZip(zip);
+        if (read.status !== "read") throw new Error(read.status);
+        return session.create(join(dir, "new.wforge"), {
+          build: (_writer, at) => read.build(at, "Bakery"),
+          beforeOpen,
+        });
+      });
+      await held.reached;
+
+      if (how === "stopped") await readers.closing();
+      else await held.stop();
+
+      expect(await making).toEqual({ status: "failed", reason: "not-made" });
+      expect(beforeOpen).not.toHaveBeenCalled();
+      expect(session.current()?.fileName).toBe("open.wforge");
+      await session.close();
+    },
+  );
 
   it("waits for a thread stuck on the disk only so long, as Webforge quits", async () => {
     const waits: number[] = [];

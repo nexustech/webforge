@@ -645,7 +645,7 @@ export const site = {
   "site.notice.savedNotOpened.title": "Your new site is saved as “{file}” in {folder}.",
   "site.notice.savedNotOpened.titleNoFolder": "Your new site is saved as “{file}”.",
   "site.notice.savedNotOpened.description":
-    "It isn't open, as you kept working on this one. To open it, choose File › Open Site…",
+    "It isn't open, as you chose to keep working on this one. To open it, choose File › Open Site…",
   "site.keptCopy.savedDescription": "Open it in the older version of {appName}.",
   "site.keptCopy.saveFailed": "The copy couldn't be saved. Try another folder.",
   "site.keptCopy.saveOverOpenSite":

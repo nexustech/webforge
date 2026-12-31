@@ -53,7 +53,7 @@ describe("openSiteWith", () => {
 
       expect(said).toHaveBeenCalledExactlyOnceWith(title, {
         description:
-          "It isn't open, as you kept working on this one. To open it, choose File › Open Site…",
+          "It isn't open, as you chose to keep working on this one. To open it, choose File › Open Site…",
       });
       expect(restart).not.toHaveBeenCalled();
     },
