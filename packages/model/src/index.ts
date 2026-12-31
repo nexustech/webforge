@@ -148,6 +148,7 @@ export {
   UNSAFE_KEYS,
 } from "./documents.js";
 export { type EditorMode, editorModeSchema } from "./editor-mode.js";
+export { isEmptyValue } from "./empty-value.js";
 export { escapeHtml, escapeHtmlText, escapeRegExp, unescapeHtml } from "./escape.js";
 export {
   clearEditedExamples,
@@ -589,6 +590,7 @@ export {
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
+  PICTURE_STRIP_CLASS,
   RING_CLASS,
   RING_INSIDE_CLASS,
   ROUND_HOVERED_VARIANT,

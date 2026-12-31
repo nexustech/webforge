@@ -1,14 +1,20 @@
 import { plural, t } from "@webforge/i18n";
 import {
   type Breakpoint,
+  COMPONENT_LABEL_MAX,
   type ComponentDraft,
   type ComponentId,
+  clearEditedExamples,
   eachElement,
+  isEmptyValue,
   isKeyOf,
+  isRecord,
   isResponsiveValue,
   mapSiteElements,
   type NodeDoc,
   newId,
+  oneLine,
+  plainText,
   restoreSite,
   type SiteDoc,
   type StoredComponent,
@@ -49,13 +55,13 @@ type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHel
 export const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
   isKeyOf(site.components, id) ? site.components[id] : undefined;
 
-/** How {@link addComponent} adds one. */
-type AddOptions = {
-  /** Kept from the start, as one the person added from a file is (C7); not, when left out (C12). */
+/** How {@link addComponent} adds one, and {@link changeComponent} changes one. */
+type StepOptions = {
+  /** Kept, as one the person took from a file is (C7). Left out, a new one isn't (C12), and another stays as it was. */
   readonly kept?: boolean;
   /** Read just before the step: `false` for a site it no longer belongs in, which stays as it is. */
   readonly fits?: (site: SiteDoc) => boolean;
-  /** Its step's label, when it isn't "Added “Price card”". */
+  /** Its step's label, when it isn't "Added “Price card”" or "Changed “Price card”". */
   readonly label?: string;
   /** Says the step in a notice, with Undo. */
   readonly announce?: boolean;
@@ -64,12 +70,12 @@ type AddOptions = {
 /**
  * Adds `draft` as one of the site's own components in one step ("Added “Price card”"). Its id, and
  * so its type, are new. Returns its id, or nothing for a draft no file could hold, or that doesn't
- * fit ({@link AddOptions}).
+ * fit ({@link StepOptions}).
  */
 export async function addComponent(
   session: ComponentSession,
   draft: ComponentDraft,
-  { kept = false, fits, label, announce = false }: AddOptions = {},
+  { kept = false, fits, label, announce = false }: StepOptions = {},
 ): Promise<ComponentId | undefined> {
   await session.sendHeldText();
   if (fits?.(session.history.document.getState()) === false) return undefined;
@@ -124,8 +130,8 @@ export function componentReach(
 /** A component's fields, as its list of components has them, or a list field's item fields. */
 type Fields = ReturnType<typeof storedDataOf>["fields"];
 
-/** Field `name` of `fields`, if it has it as its own (never `constructor` and the like). */
-const fieldIn = (fields: Fields, name: string) =>
+/** What `fields`, or an element's values, has as its own at `name` (never `constructor` and the like). */
+const fieldIn = <T>(fields: Readonly<Record<string, T>>, name: string): T | undefined =>
   Object.hasOwn(fields, name) ? fields[name] : undefined;
 
 /**
@@ -178,8 +184,8 @@ function fitting(field: Fields[string], value: unknown): unknown {
 function itemsFor(items: readonly unknown[], before: Fields, after: Fields): readonly unknown[] {
   let changed = false;
   const next = items.map((item) => {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) return item;
-    const values = valuesFor(item as Record<string, unknown>, before, after, { strict: true });
+    if (!isRecord(item)) return item;
+    const values = valuesFor(item, before, after, { strict: true });
     if (values !== item) changed = true;
     return values;
   });
@@ -215,34 +221,106 @@ function valuesFor(
 
 /** `node` with what fits the fields `after` of the component it uses, which were `before`. */
 function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
-  const props = valuesFor(node.props, before, after);
-  return props === node.props ? node : { ...node, props: props as NodeDoc["props"] };
+  const values = valuesFor(node.props, before, after);
+  if (values === node.props) return node;
+  const props = { ...values } as NodeDoc["props"];
+  // An example's mark goes with the text it was on (#1228).
+  for (const name of Object.keys(before)) {
+    clearEditedExamples(props, name, fieldIn(node.props, name), fieldIn(props, name));
+  }
+  return { ...node, props };
 }
 
 /**
- * Gives component `id` a new source and descriptor together (ADR 0028 point 4), in one step
- * ("Changed “Price card”"). Each use of it, anywhere in the site, loses the values the new
- * descriptor can't hold, in the same step. Its place stays: a section's uses are where sections
- * go, an element's where elements go, so a change of place is a new component. Returns whether it
- * changed: not for a component the site lacks, a change of place, or a change no file could hold.
+ * Whether `value`, held by `field`, is nothing a person would miss: rich text is empty when there's
+ * nothing in it to read, as it's drawn (`placedValue`): one that's been emptied is `<p></p>`.
+ */
+const holdsNothing = (field: Fields[string], value: unknown): boolean =>
+  isEmptyValue(value) ||
+  (field.kind === "richtext" && typeof value === "string" && plainText(value) === "");
+
+/**
+ * `value`, held by `field`, a list's with only what's filled in in its items: each has a value for a
+ * field left empty, and one pasted from an older copy may have some no field names, which nothing
+ * shows.
+ */
+const filledIn = (field: Fields[string], value: unknown): unknown =>
+  field.kind === "list" && Array.isArray(value)
+    ? value.map((item: unknown) =>
+        isRecord(item)
+          ? Object.fromEntries(
+              Object.entries(item).filter(([name, part]) => {
+                const itemField = fieldIn(field.fields, name);
+                return name === "id" || (itemField !== undefined && !holdsNothing(itemField, part));
+              }),
+            )
+          : item,
+      )
+    : value;
+
+/**
+ * The labels of the fields of `site`'s own component `component` that hold something, in any use of
+ * it, that `descriptor` in its place would keep only some of, or none: each once, in the fields'
+ * order.
+ */
+export function fieldsLosing(
+  site: SiteDoc,
+  component: StoredComponent,
+  descriptor: StoredComponent["descriptor"],
+): readonly string[] {
+  const before = storedDataOf(component).fields;
+  const after = storedDataOf({ ...component, descriptor }).fields;
+  const losing = new Set<string>();
+  eachElement(site, (node) => {
+    if (node.type !== component.type) return;
+    for (const [name, field] of Object.entries(before)) {
+      const value = filledIn(field, fieldIn(node.props, name));
+      if (holdsNothing(field, value)) continue;
+      if (valueFor(value, field, fieldIn(after, name)) !== value) losing.add(name);
+    }
+  });
+  const labels = Object.entries(component.descriptor.fields).flatMap(([name, { label }]) =>
+    losing.has(name) ? [oneLine(label, COMPONENT_LABEL_MAX)] : [],
+  );
+  return [...new Set(labels)];
+}
+
+/**
+ * Gives component `id` a new source, descriptor and contract number together (ADR 0028 point 4), in
+ * one step ("Changed “Price card”"). Each use of it, anywhere in the site, loses the values the new
+ * descriptor can't hold ({@link fieldsLosing}), in the same step. Its place stays: a section's uses
+ * are where sections go, an element's where elements go, so a change of place is a new component.
+ * Returns whether it changed: not for a component the site lacks, a change of place, a change no
+ * file could hold, or one that doesn't fit ({@link StepOptions}).
  */
 export async function changeComponent(
   session: ComponentSession,
   id: ComponentId,
-  change: Pick<StoredComponent, "source" | "descriptor">,
+  change: ComponentDraft,
+  { kept, fits, label, announce = false }: StepOptions = {},
 ): Promise<boolean> {
   await session.sendHeldText();
   const site = session.history.document.getState();
+  if (fits?.(site) === false) return false;
   const old = componentOf(site, id);
   if (old === undefined) return false;
   if (change.descriptor.place !== old.descriptor.place) return false;
   // Nothing to change: no step (as keepComponent).
-  if (change.source === old.source && sameJson(change.descriptor, old.descriptor)) return true;
-  // Only these two: whatever else the object carries (an id, `kept`) is never taken from it.
+  if (
+    change.source === old.source &&
+    change.contract === old.contract &&
+    (kept ?? old.kept) === old.kept &&
+    sameJson(change.descriptor, old.descriptor)
+  ) {
+    return true;
+  }
+  // Only these: whatever else the object carries (an id, `kept`) is never taken from it.
   const next = storableComponent({
     ...old,
     source: change.source,
     descriptor: change.descriptor,
+    contract: change.contract,
+    kept: kept ?? old.kept,
   });
   if (next === undefined) return false;
   const before = storedDataOf(old).fields;
@@ -252,12 +330,13 @@ export async function changeComponent(
   );
   session.edit(
     "props",
-    t("history.changedComponent", { name: shownComponentName(next.descriptor) }),
+    label ?? t("history.changedComponent", { name: shownComponentName(next.descriptor) }),
     (doc) => {
       // The elements as a whole, the one component by itself: a step holds only what changed.
       restoreSite(doc, cleaned);
       doc.components[id] = next;
     },
+    { announce },
   );
   return true;
 }

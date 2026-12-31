@@ -38,7 +38,7 @@ const PLACES: readonly (readonly [RegExp, LabelPlace])[] = [
   [/^siteText\.(navigation|menu|footerNavigation|footerLinks)$/, "menu"],
   [/^siteText\.redirect\./, "moved"],
   [
-    /^siteText\.(lightbox|imageOf|close|previousImage|nextImage|openLarger|galleryImage|openLargerPicture)/,
+    /^siteText\.(lightbox|imageOf|close|previousImage|nextImage|openLarger|gallery|openLargerPicture)/,
     "pictures",
   ],
   [/^siteText\.(rated|testimonials)$/, "testimonials"],

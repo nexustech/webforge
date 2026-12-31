@@ -363,6 +363,8 @@ const SHAPES: Readonly<Record<number, string>> = {
   29: "62d0947f25d8a0ad",
   // A new app or product is a kind of business (#1634): the components part is as it was.
   30: "62d0947f25d8a0ad",
+  // A Gallery's Row (#1667): the components part is as it was.
+  31: "62d0947f25d8a0ad",
 };
 
 /** A short hash of `text` (FNV-1a, 32 bits, twice over): enough to tell two shapes apart. */

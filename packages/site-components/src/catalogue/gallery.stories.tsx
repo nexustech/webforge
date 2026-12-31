@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { runBehaviours } from "../stories/run-behaviours.js";
 import { SiteNodes } from "../stories/site-nodes.js";
 
 const meta = {
@@ -21,7 +22,11 @@ const CAPTIONS = [
  * A Gallery of six images in `variant`'s layout, captions under the first three, with `settings`
  * (#1531: across, shape, gap) where given.
  */
-const gallery = (variant: string, settings: Record<string, string> = {}) => [
+const gallery = (
+  variant: string,
+  settings: Readonly<Record<string, unknown>> = {},
+  count = CAPTIONS.length,
+) => [
   {
     type: "Gallery",
     props: {
@@ -29,7 +34,7 @@ const gallery = (variant: string, settings: Record<string, string> = {}) => [
       title: "Our work",
       variant,
       ...settings,
-      images: CAPTIONS.map((alt, index) => ({
+      images: CAPTIONS.slice(0, count).map((alt, index) => ({
         type: "GalleryImage",
         props: {
           id: `image-${index + 1}`,
@@ -81,3 +86,40 @@ export const GridMediumSpace: Story = { args: { nodes: gallery("grid", { gap: "m
 
 /** One shape for every image (#1531): wide, 16:9, each cut around its focal point. */
 export const GridWideShape: Story = { args: { nodes: gallery("grid", { shape: "wide" }) } };
+
+// Row (#1667): the pictures in one line that scrolls sideways, a quarter of the next in view. Its
+// previous and next buttons come with its script, which some of these run as a published page does.
+
+/** Row, four across, with its previous and next buttons. */
+export const Row: Story = {
+  args: { nodes: gallery("row") },
+  play: () => runBehaviours("carousel"),
+};
+
+/** Row, two across, before its script runs, or with none: no buttons, and it still scrolls. */
+export const RowTwoAcross: Story = { args: { nodes: gallery("row", { across: "2" }) } };
+
+/** Row, six across: all six fit on a wide page, so none shows in part and there are no buttons. */
+export const RowSixAcross: Story = {
+  args: { nodes: gallery("row", { across: "6" }) },
+  play: () => runBehaviours("carousel"),
+};
+
+/** Two pictures in a row of four: each keeps its share, as in Grid. */
+export const RowTwoImages: Story = { args: { nodes: gallery("row", {}, 2) } };
+
+/** Row with no space between the images: they touch, each with its own corners, as in Grid. */
+export const RowNoSpace: Story = { args: { nodes: gallery("row", { gap: "none" }) } };
+
+/** Row where text runs from right to left: the first picture and previous on the right. */
+export const RowRightToLeft: Story = {
+  args: { nodes: gallery("row", { advanced: { attributes: { dir: "rtl" } } }) },
+  play: () => runBehaviours("carousel"),
+};
+
+/** Text under the title (#1667), in any layout. */
+export const WithText: Story = {
+  args: {
+    nodes: gallery("grid", { showText: true, text: "<p>A few of our favourites this year.</p>" }),
+  },
+};

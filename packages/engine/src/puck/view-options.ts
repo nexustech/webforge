@@ -8,6 +8,7 @@ import {
   ROOT_DROP_ZONE,
   shownElementOf,
 } from "./puck-dom.js";
+import { type Box, clipped, shownBox, shownRoom, startInPage } from "./shown-box.js";
 import { paddingBoxOf } from "./spacing-handles.js";
 import { ensureStyle } from "./styles.js";
 import { OPTION_ATTRIBUTES } from "./view-attributes.js";
@@ -59,6 +60,7 @@ const VIEW_CSS = `
 }
 .wf-view-name {
   position: absolute;
+  left: 0;
   height: ${NAME_HEIGHT}px;
   padding: 1px 4px;
   box-sizing: border-box;
@@ -106,6 +108,33 @@ function sidesOf(
 ): readonly [number, number, number, number] {
   const side = (name: string) => px(style.getPropertyValue(`${prefix}-${name}${suffix}`));
   return [side("top"), side("right"), side("bottom"), side("left")];
+}
+
+/**
+ * The part of `band` inside `room`, both in the document's coordinates, or none: a side it cuts is
+ * narrower by as much, down to nothing, so the band's inner edge stays where it is.
+ */
+function bandIn(band: Band, room: Box): Band | undefined {
+  const { left, top, width, height } = band;
+  const part = clipped({ left, top, right: left + width, bottom: top + height }, room);
+  if (part === undefined) return undefined;
+  const [across, down] = [part.right - part.left, part.bottom - part.top];
+  if (across === width && down === height) return band;
+  const cut = (side: number, by: number, most: number) =>
+    Math.min(most, Math.max(0, side - Math.max(0, by)));
+  const [topSide, rightSide, bottomSide, leftSide] = band.sides;
+  return {
+    left: part.left,
+    top: part.top,
+    width: across,
+    height: down,
+    sides: [
+      cut(topSide, part.top - top, down),
+      cut(rightSide, left + width - part.right, across),
+      cut(bottomSide, top + height - part.bottom, down),
+      cut(leftSide, part.left - left, across),
+    ],
+  };
 }
 
 /** `element`'s margin and padding bands, in its document's coordinates. */
@@ -189,10 +218,30 @@ function showSpacingOnHover(document: Document, view: Window, layer: HTMLElement
       padding.remove();
       return;
     }
+    // Only what the boxes scrolling around it show (#1667): its margin past them isn't seen either.
+    const inView = shownRoom(shown);
+    const room =
+      inView === undefined || shownBox(shown) === null
+        ? undefined
+        : {
+            left: inView.left + view.scrollX,
+            top: inView.top + view.scrollY,
+            right: inView.right + view.scrollX,
+            bottom: inView.bottom + view.scrollY,
+          };
     // A Medium Section's padding is its column's (#643).
-    place(margin, bandsOf(shown, view).margin);
-    place(padding, bandsOf(paddingBoxOf(shown), view).padding);
-    layer.append(margin, padding);
+    for (const [element, band] of [
+      [margin, bandsOf(shown, view).margin],
+      [padding, bandsOf(paddingBoxOf(shown), view).padding],
+    ] as const) {
+      const part = room === undefined ? undefined : bandIn(band, room);
+      if (part === undefined) {
+        element.remove();
+        continue;
+      }
+      place(element, part);
+      layer.append(element);
+    }
   };
   const onMove = (event: Event) => {
     const target = event.target;
@@ -213,22 +262,24 @@ function showSpacingOnHover(document: Document, view: Window, layer: HTMLElement
   document.addEventListener("pointermove", onMove);
   document.documentElement.addEventListener("pointerleave", onLeave);
   // The canvas moving the element under a still pointer: scrolled, or resized (another device).
-  view.addEventListener("scroll", show);
+  // On the way down, as the scroll of a box in the page (a Gallery's Row, #1667) doesn't bubble.
+  view.addEventListener("scroll", show, { capture: true, passive: true });
   view.addEventListener("resize", show);
   const stopWatching = watchPage(document, layer, show);
   return () => {
     stopWatching();
     document.removeEventListener("pointermove", onMove);
     document.documentElement.removeEventListener("pointerleave", onLeave);
-    view.removeEventListener("scroll", show);
+    view.removeEventListener("scroll", show, { capture: true });
     view.removeEventListener("resize", show);
   };
 }
 
 /**
  * Names every element in `layer`, above its top-left corner (just inside it at the top of the
- * page), but the selected one: its own bar names it. Kept in place as the page changes. Returns a
- * function that stops.
+ * page), but the selected one: its own bar names it. Kept in place as the page changes and as a box
+ * in it scrolls, naming only what that box shows, and inside the page's right edge (#1667). Returns
+ * a function that stops.
  */
 function showElementNames(
   document: Document,
@@ -247,30 +298,42 @@ function showElementNames(
       const selected = document
         .querySelector('.wf-outline[data-state="selected"]')
         ?.getAttribute("data-wf-id");
-      const labels: HTMLElement[] = [];
+      const labels: { readonly label: HTMLElement; readonly left: number }[] = [];
       for (const element of document.querySelectorAll<HTMLElement>(ELEMENT)) {
         const id = element.getAttribute(COMPONENT_ATTRIBUTE) ?? "";
         const name = nameOf(id);
-        const box = element.getBoundingClientRect();
-        if (name === undefined || id === selected || box.width === 0) continue;
+        if (name === undefined || id === selected) continue;
+        const box = shownBox(element);
+        if (box === null || box.width === 0) continue;
         const label = document.createElement("span");
         label.className = "wf-view-name";
         label.textContent = name;
         const top = box.top + view.scrollY;
-        label.style.left = `${box.left + view.scrollX}px`;
         label.style.top = `${top >= above ? top - above : top}px`;
-        labels.push(label);
+        labels.push({ label, left: box.left });
       }
       for (const label of layer.querySelectorAll(".wf-view-name")) label.remove();
-      layer.append(...labels);
+      layer.append(...labels.map(({ label }) => label));
+      // Measured where they fit, at the page's left, all before any is moved.
+      const widths = labels.map(({ label }) => label.getBoundingClientRect().width);
+      labels.forEach(({ label, left }, index) => {
+        const start = startInPage(document, left, widths[index] ?? 0);
+        label.style.left = `${start + view.scrollX}px`;
+      });
     });
+  };
+  // The page's own scroll takes the names with it.
+  const onScroll = (event: Event) => {
+    if (event.target !== document) draw();
   };
   draw();
   const stopWatching = watchPage(document, layer, draw);
+  document.addEventListener("scroll", onScroll, { capture: true, passive: true });
   view.addEventListener("resize", draw);
   return () => {
     cancelAnimationFrame(pending);
     stopWatching();
+    document.removeEventListener("scroll", onScroll, { capture: true });
     view.removeEventListener("resize", draw);
   };
 }

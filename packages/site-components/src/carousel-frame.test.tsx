@@ -53,6 +53,19 @@ describe("the carousel's frame (#1646)", () => {
     expect(document.querySelector("button")?.hasAttribute("data-wf-carousel-play")).toBe(true);
   });
 
+  it("takes the strip's space and corners from the classes it's given (#1667)", () => {
+    const own = frame().document.querySelector("[data-wf-carousel-track]")?.className ?? "";
+    const given =
+      frame({ strip: "wf-picture-strip gap-8" }).document.querySelector("[data-wf-carousel-track]")
+        ?.className ?? "";
+    expect(own.split(" ")).toEqual(expect.arrayContaining(["gap-4", "rounded-box"]));
+    expect(given.split(" ")).toEqual(expect.arrayContaining(["wf-picture-strip", "gap-8"]));
+    expect(given.split(" ")).not.toContain("gap-4");
+    expect(given.split(" ")).not.toContain("rounded-box");
+    // It scrolls and settles as any other.
+    expect(given).toContain("snap-x snap-mandatory");
+  });
+
   it.each([
     ["above", "data-wf-carousel-previous"],
     ["under", "data-wf-carousel-track"],

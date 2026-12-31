@@ -13,7 +13,7 @@ import {
   textValue,
 } from "@webforge/site-components";
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CanvasEngine, ElementRequest } from "../canvas-engine.js";
 import { createPuckEngine } from "./puck-engine.js";
 
@@ -138,6 +138,28 @@ describe("selection tools (1.30, F-ED-25, F-ED-27)", () => {
     expect(await perform("selectNextSibling")).toBe(true);
     expect(selected).toBe("empty");
     expect(await perform("selectChild")).toBe(false);
+  });
+
+  it("brings the element walked to into view, not the one walked from (#1667)", async () => {
+    await select("box");
+    const shown: (string | null)[] = [];
+    const into = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
+      this: Element,
+    ) {
+      shown.push(this.getAttribute("data-puck-component"));
+    });
+
+    for (const step of [
+      "selectChild",
+      "selectNextSibling",
+      "selectNext",
+      "selectParent",
+    ] as const) {
+      await perform(step);
+    }
+
+    into.mockRestore();
+    expect(shown).toEqual(["first", "picture", "last", "box"]);
   });
 
   it("adds with a Ctrl/Cmd-click, takes the shown one out, and gives the bar's actions way (1.31)", async () => {

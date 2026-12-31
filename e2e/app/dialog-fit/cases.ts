@@ -23,6 +23,7 @@ import {
 } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
+import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import { askModelServer, assistantAsNew } from "../model-server.js";
 import { ownComponent, storedOwn } from "../own-components.js";
@@ -124,12 +125,31 @@ const nativeMenus = process.platform === "darwin";
 /** How long the check of a file may take: a compiler and a hidden view start for it (#2166). */
 const CHECK_MS = timeForRun(30_000);
 
-/** A section's code (#2165) with a form, and more that won't be on the website. */
-const LOSES = ownComponent(
-  `return <div className="modal p-4">{title}<progress /><form><input /></form></div>;`,
-  "",
-  "Price card",
-);
+/** {@link LOSES}' name: as long as one can be, as its fields' labels are. */
+const LOSES_NAME =
+  "Prices, seasonal offers and what is in every box from the bakery, the tea room and all of our stores";
+
+/** What {@link LOSES} and {@link LOSES_MORE} draw: a form, and more that won't be on the website. */
+const LOSES_RENDER = `return <div className="modal p-4">{title}<progress /><form><input /></form></div>;`;
+
+/** A section's code (#2165) with a form, and four more fields a new one holds something in. */
+const LOSES = ownComponent(LOSES_RENDER, "", LOSES_NAME, {
+  place: "section",
+  fields: Object.fromEntries(
+    ["title", "one", "two", "three", "four"].map((name, at) => [
+      name,
+      { kind: "text" as const, label: `${LOSES_NAME.slice(0, -2)} ${at}` },
+    ]),
+  ),
+  defaults: { title: "Our prices", one: "Bread", two: "Cakes", three: "Pies", four: "Tea" },
+});
+
+/** A newer {@link LOSES}, with none of the four: what a use of it holds in them goes. */
+const LOSES_MORE = ownComponent(LOSES_RENDER, "", LOSES_NAME, {
+  place: "section",
+  fields: { title: { kind: "text", label: "Title" } },
+  defaults: { title: "Our prices" },
+});
 
 /**
  * A section made for the site whose code hasn't been kept on this computer, in every round's site:
@@ -140,6 +160,9 @@ export const KEPT_ELSEWHERE = storedOwn(
   "Opening times, bank holidays and seasonal closures for the bakery, the tea room and all of our shops",
   "return <div>{title}</div>;",
 );
+
+/** Has main keep code again, once a case has held that. */
+let trustAgain: (() => Promise<void>) | undefined;
 
 /** `source` as a file called `name`, removed once the round is done. */
 function codeFile(name: string, source: string): string {
@@ -1357,10 +1380,48 @@ export const CASES: readonly FitCase[] = [
       await add.click({ timeout: CHECK_MS });
       // Its own group's: once it's been placed, Recently used lists it too.
       const group = panel.getByRole("list", { name: "Made for your site" });
-      await group.getByRole("button", { name: "Price card", exact: true }).click();
-      await group.getByRole("button", { name: "Actions for “Price card”" }).click();
+      await group.getByRole("button", { name: LOSES_NAME, exact: true }).click();
+      await group.getByRole("button", { name: `Actions for “${LOSES_NAME}”` }).click();
       await page.getByRole("menuitem", { name: "Delete" }).click();
-      return shown(page.getByRole("alertdialog", { name: /^Delete “Price card”/ }));
+      return shown(page.getByRole("alertdialog", { name: `Delete “${LOSES_NAME}”` }));
+    },
+  },
+  // A newer file of the one the case before left on the Home page, which holds something in four
+  // fields it has no place for: the most the dialog says, then its code being kept, then not kept.
+  {
+    name: "Add from a File: one that replaces another",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      await addFromFile(app, page, "newer.tsx", LOSES_MORE);
+      const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
+      await expect(dialog.getByText(/^The new one has no place for/)).toBeAttached({
+        timeout: CHECK_MS,
+      });
+      return dialog;
+    },
+    changes: [
+      {
+        name: "the code being kept",
+        run: async (dialog, { app }) => {
+          const answer = { status: "failed", reason: "unknown" };
+          trustAgain = await answerInMain(app, "trust:trust-code", { held: true, answer });
+          await dialog.getByRole("button", { name: "Keep the Code and Replace" }).click();
+          await expect(dialog.getByText(/^Replacing “/)).toBeVisible();
+        },
+      },
+      {
+        name: "the code not being kept",
+        run: async (dialog) => {
+          await trustAgain?.();
+          await expect(dialog.getByRole("alert")).toBeVisible();
+        },
+      },
+    ],
+    // Once: the next round in this worker, which may drive no changes, has another app.
+    after: async () => {
+      const again = trustAgain;
+      trustAgain = undefined;
+      await again?.();
     },
   },
   // The Columns toolbar, at the breadcrumb line's end (UI5b, #1458): one line, its words never

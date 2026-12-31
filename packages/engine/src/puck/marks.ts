@@ -1,6 +1,7 @@
 import type { DropMark } from "../canvas-engine.js";
 import { CHROME_COLOURS } from "./chrome-colours.js";
 import { COMPONENT, componentSelector, elementOf } from "./puck-dom.js";
+import { shownBox, startInPage } from "./shown-box.js";
 import { ensureStyle } from "./styles.js";
 
 /**
@@ -58,15 +59,19 @@ function addMark(doc: Document, kind: MarkKind, className: string): HTMLElement 
   return mark;
 }
 
-/** The box element `nodeId` draws on the page, or its wrapper's where it draws none. */
+/**
+ * What shows of the box element `nodeId` draws on the page, or its wrapper's where it draws none:
+ * nothing for one a box round it has scrolled out of view (a Gallery's Row, #1667).
+ */
 function boxOf(doc: Document, nodeId: string): DOMRect | undefined {
   const element = elementOf(doc, nodeId) ?? doc.querySelector(componentSelector(nodeId));
-  return element?.getBoundingClientRect();
+  return element === null ? undefined : (shownBox(element) ?? undefined);
 }
 
 /**
  * A chip naming `name` at (`left`, `top`) in the viewport, `zoom` being the canvas's scale: above
- * that point, or just below it where there is no room above (the top of the page).
+ * that point, or just below it where there is no room above (the top of the page), and inside the
+ * page's right edge, or it would give the page a sideways scroll (#1667).
  */
 function addChip(
   doc: Document,
@@ -81,13 +86,18 @@ function addChip(
   chip.textContent = name;
   const above = CHIP_HEIGHT / zoom;
   const pageTop = top + (view?.scrollY ?? 0);
-  chip.style.left = `${left + (view?.scrollX ?? 0)}px`;
+  const start = startInPage(doc, left, chip.getBoundingClientRect().width);
+  chip.style.left = `${start + (view?.scrollX ?? 0)}px`;
   chip.style.top = `${pageTop >= above ? pageTop - above : pageTop}px`;
 }
 
+/** What stops each canvas document's outline chip following the boxes in the page that scroll. */
+const stopFollowing = new WeakMap<Document, () => void>();
+
 /**
  * Names the outlined element `nodeId` in a chip above its top-left corner, as its bar names a
- * hovered one (SP-10); `null`, or no name, takes the chip away. `zoom` gives the canvas's scale,
+ * hovered one (SP-10); `null`, or no name, takes the chip away. It follows its element as a box
+ * around it scrolls: choosing a picture in Layers brings it into its Gallery's Row (#1667). `zoom` gives the canvas's scale,
  * which reads the layout: asked only for a chip it draws, so taking one away reads none (#1406).
  */
 export function showOutlineChip(
@@ -97,11 +107,22 @@ export function showOutlineChip(
   zoom: () => number,
 ): void {
   if (doc === undefined) return;
+  stopFollowing.get(doc)?.();
+  stopFollowing.delete(doc);
   clear(doc, "outline");
   if (nodeId === null || name === undefined) return;
-  const box = boxOf(doc, nodeId);
-  if (box === undefined) return;
-  addChip(doc, "outline", name, box.left, box.top, zoom());
+  const draw = () => {
+    clear(doc, "outline");
+    const box = boxOf(doc, nodeId);
+    if (box !== undefined) addChip(doc, "outline", name, box.left, box.top, zoom());
+  };
+  draw();
+  // The page's own scroll takes the chip with it.
+  const onScroll = (event: Event) => {
+    if (event.target !== doc) draw();
+  };
+  doc.addEventListener("scroll", onScroll, { capture: true, passive: true });
+  stopFollowing.set(doc, () => doc.removeEventListener("scroll", onScroll, { capture: true }));
 }
 
 /**

@@ -51,6 +51,109 @@ afterEach(() => {
 });
 
 describe("applyViewOptions (F-ED-25)", () => {
+  describe("over a Gallery's Row, a box that scrolls sideways (#1667)", () => {
+    /** The page, 600 px wide, with a row from 100 to 500 and an element 200 px wide at each of `lefts`. */
+    function row(...lefts: readonly number[]) {
+      Object.defineProperty(document.documentElement, "clientWidth", {
+        value: 600,
+        configurable: true,
+      });
+      const strip = document.createElement("div");
+      strip.style.overflowX = "auto";
+      strip.getBoundingClientRect = () => new DOMRect(100, 50, 400, 200);
+      Object.defineProperty(strip, "clientWidth", { value: 400 });
+      Object.defineProperty(strip, "clientHeight", { value: 200 });
+      const inners = lefts.map((_, index) => element(`p${index + 1}`, 60));
+      const put = (by: number) => {
+        inners.forEach((inner, index) => {
+          const box = new DOMRect((lefts[index] ?? 0) - by, 60, 200, 40);
+          inner.getBoundingClientRect = () => box;
+          if (inner.parentElement !== null) inner.parentElement.getBoundingClientRect = () => box;
+        });
+      };
+      put(0);
+      strip.append(...inners.map((inner) => inner.parentElement ?? inner));
+      document.body.append(strip);
+      const scrollBy = (by: number) => {
+        put(by);
+        strip.dispatchEvent(new Event("scroll"));
+      };
+      return { inners, scrollBy };
+    }
+    const names = () =>
+      [...document.querySelectorAll<HTMLElement>(".wf-view-name")].map((label) => [
+        label.textContent,
+        label.style.left,
+      ]);
+
+    it("names only what shows, where it shows, as the row scrolls", () => {
+      const { scrollBy } = row(100, 320, 540);
+      apply(document, { ...NONE, elementNames: true }, (id) => id);
+      expect(names()).toEqual([
+        ["p1", "100px"],
+        ["p2", "320px"],
+      ]);
+      scrollBy(220);
+      expect(names()).toEqual([
+        ["p2", "100px"],
+        ["p3", "320px"],
+      ]);
+      // The page's own scroll takes them with it: nothing to draw again.
+      const frames = vi.fn();
+      vi.stubGlobal("requestAnimationFrame", frames);
+      document.dispatchEvent(new Event("scroll"));
+      expect(frames).not.toHaveBeenCalled();
+    });
+
+    it("keeps a name wider than what shows of its element inside the page's right edge", () => {
+      row(480);
+      const wide = (left: number) => new DOMRect(left, 0, 150, 16);
+      const create = document.createElement.bind(document);
+      const made = vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+        const label = create(tag);
+        // Measured where it fits, so it never widens the page, even for a moment.
+        if (tag === "span") {
+          label.getBoundingClientRect = () => {
+            expect(label.style.left).toBe("");
+            return wide(0);
+          };
+        }
+        return label;
+      });
+      apply(document, { ...NONE, elementNames: true }, (id) => id);
+      made.mockRestore();
+      expect(names()).toEqual([["p1", "450px"]]);
+    });
+
+    it("cuts the spacing bands at the row's edges, and draws none out of view", () => {
+      const { inners, scrollBy } = row(400);
+      const [inner] = inners;
+      if (inner === undefined) throw new Error("no element");
+      inner.style.margin = "0px 30px";
+      apply(document, { ...NONE, spacingOnHover: true }, () => undefined);
+      inner.dispatchEvent(new Event("pointermove", { bubbles: true }));
+      const band = (name: string) => {
+        const found = document.querySelector<HTMLElement>(`.wf-view-${name}`);
+        if (found === null) return "none";
+        const side = (at: string) => found.style.getPropertyValue(`border-${at}-width`);
+        return `${found.style.left} ${found.style.width} ${side("left")} ${side("right")}`;
+      };
+      // From 400 to 600, of which the row shows 100 px: neither band's right side.
+      expect(band("margin")).toBe("370px 130px 30px 0px");
+      expect(band("padding")).toBe("400px 100px 6px 0px");
+      // Scrolled until its left part is cut: 4 px of the 6 on the left are gone.
+      scrollBy(304);
+      expect(band("padding")).toBe("100px 196px 2px 6px");
+      expect(band("margin")).toBe("100px 226px 0px 30px");
+      // Out of view, though its margin would still reach the row.
+      scrollBy(510);
+      expect(band("margin")).toBe("none");
+      expect(band("padding")).toBe("none");
+      scrollBy(0);
+      expect(band("margin")).toBe("370px 130px 30px 0px");
+    });
+  });
+
   it("marks the document for each option that is on, and takes it all away again", () => {
     const stop = applyViewOptions(
       document,

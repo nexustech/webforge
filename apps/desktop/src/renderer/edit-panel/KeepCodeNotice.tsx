@@ -3,6 +3,7 @@ import { t } from "@webforge/i18n";
 import type { ComponentId } from "@webforge/model";
 import { useStore } from "zustand";
 import type { CodeTrust } from "../editor/code-trust.js";
+import { EditNotice } from "./EditNotice.js";
 
 /**
  * Under the Edit panel's heading, for the site's own component `id` while its code isn't trusted on
@@ -18,7 +19,7 @@ export function KeepCodeNotice({
   const untrusted = useStore(trust.untrustedComponents, (ids) => ids.has(id));
   if (!untrusted) return null;
   return (
-    <div className="mx-3 mt-2 flex flex-col items-start gap-2 rounded-md border border-border bg-tabs p-2 text-xs">
+    <EditNotice>
       <p className="m-0">{t("componentImport.keep.notice")}</p>
       <Button
         type="button"
@@ -28,6 +29,6 @@ export function KeepCodeNotice({
       >
         {t("componentImport.keep.command")}
       </Button>
-    </div>
+    </EditNotice>
   );
 }
