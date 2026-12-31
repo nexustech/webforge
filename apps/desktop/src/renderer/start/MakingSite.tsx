@@ -1,4 +1,4 @@
-import { BusyButton, cn, useShownAfterDelay } from "@webforge/editor-ui";
+import { BusyButton, cn, ErrorText, useShownAfterDelay } from "@webforge/editor-ui";
 import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { type ComponentProps, useEffect, useRef } from "react";
 import type { SiteOpeningWait } from "./open-site.js";
@@ -34,24 +34,12 @@ export function MakingStatus({ making, refused }: MakingProps) {
   const waiting = making === "main" && !slow ? undefined : making;
   const words = "m-0 flex min-h-7 min-w-0 flex-1 items-center text-xs";
   if (making === undefined && refused !== undefined) {
-    return (
-      <p role="alert" className={cn(words, "text-destructive-text")}>
-        {refused.message}
-      </p>
-    );
+    return <ErrorText role="alert" className={words} message={refused.message} />;
   }
   return (
     // There from the start, so a screen reader hears the words as they come.
     <p role="status" className={waiting === undefined ? "sr-only" : cn(words, "text-foreground")}>
-      {waiting === undefined
-        ? null
-        : t(
-            waiting === "file"
-              ? "newSite.making.save"
-              : waiting === "unsaved"
-                ? "newSite.making.unsaved"
-                : "newSite.making",
-          )}
+      {waiting === "main" ? t("newSite.making") : heldBy(waiting)}
     </p>
   );
 }

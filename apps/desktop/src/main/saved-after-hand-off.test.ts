@@ -30,8 +30,8 @@ function siteFile(dir: string, name: string): string {
 
 /**
  * The app's own session, queue, site switch and hand-off, around a window that shows the site it
- * loaded for, as the editor's does, and starts over when it's told to. Its Save dialog waits for
- * `save`; `flush` says whether the open site's changes could be saved.
+ * loaded for, as the editor's does, and starts over when it's told to. Its Save and Open dialogs
+ * wait for `save`; `flush` says whether the open site's changes could be saved.
  */
 function setUp(dir: string, open: string) {
   const session = sessionForTest();
@@ -43,13 +43,13 @@ function setUp(dir: string, open: string) {
     siteSwitch.page.loading();
   };
   let save: (path: string | undefined) => void = () => undefined;
-  const chooseNewProjectPath = vi.fn(
+  const choosePath = vi.fn(
     () =>
       new Promise<string | undefined>((resolve) => {
         save = resolve;
       }),
   );
-  const dialogUp = () => vi.waitFor(() => expect(chooseNewProjectPath).toHaveBeenCalled());
+  const dialogUp = () => vi.waitFor(() => expect(choosePath).toHaveBeenCalled());
   const askUnsaved = vi.fn(async (): Promise<UnsavedChoice> => "stay");
   const requestFlush = vi.fn(async (): Promise<"saved" | "not-saved"> => "saved");
   const failed = vi.fn(async () => false);
@@ -74,8 +74,8 @@ function setUp(dir: string, open: string) {
     failed,
   });
   const dialogs = {
-    chooseNewProjectPath,
-    chooseProjectToOpen: async () => undefined,
+    chooseNewProjectPath: choosePath,
+    chooseProjectToOpen: choosePath,
     chooseSiteZipToSave: async () => undefined,
     chooseSiteZipToOpen: async () => join(dir, "Rosa.zip"),
     chooseKeptCopyToSave: async () => undefined,
@@ -112,7 +112,7 @@ function setUp(dir: string, open: string) {
       load();
     },
     dialogUp,
-    /** Answers the Save dialog, once it's up. */
+    /** Answers the dialog, once it's up. */
     answerSave: async (path: string | undefined) => {
       await dialogUp();
       save(path);
@@ -121,14 +121,14 @@ function setUp(dir: string, open: string) {
 }
 
 describe("a site saved from a dialog that outlived the page that asked (#3162)", () => {
-  const routes = ["New Site", "Open Site from ZIP", "Open as New Site"] as const;
+  const routes = ["New Site", "Open a Site", "Open Site from ZIP", "Open as New Site"] as const;
 
   const apps: Pick<ReturnType<typeof setUp>, "session">[] = [];
   afterEach(async () => {
     for (const { session } of apps.splice(0)) await session.close();
   });
 
-  /** Asks for a new site by `route`, up to its Save dialog, with the first site open. */
+  /** Asks for another site by `route`, up to its Save or Open dialog, with the first site open. */
   async function asked(route: (typeof routes)[number]) {
     const dir = tempDir();
     const bakery = siteFile(dir, "Bakery");
@@ -143,6 +143,10 @@ describe("a site saved from a dialog that outlived the page that asked (#3162)",
       if (route === "New Site") {
         return app.invoke(projectChannels.create, { name: "Cafe", theme: "bistro" });
       }
+      if (route === "Open a Site") {
+        siteFile(dir, "Cafe");
+        return app.invoke(projectChannels.open);
+      }
       if (route === "Open Site from ZIP") return app.invoke(projectChannels.openZip);
       const listed = await app.invoke(versionsChannels.list, sessionId);
       const id = listed.status === "ok" ? listed.versions[0]?.id : undefined;
@@ -153,7 +157,7 @@ describe("a site saved from a dialog that outlived the page that asked (#3162)",
     return result;
   }
 
-  it.each(routes)("shows the site made by %s, after another was handed over", async (route) => {
+  it.each(routes)("shows the site %s comes to, after another was handed over", async (route) => {
     const { session, handOff, window, dialogUp, answerSave, answer, florist, made } =
       await asked(route);
     await dialogUp();

@@ -302,10 +302,13 @@ describe("handOffWindow (#985)", () => {
     );
   });
 
-  it("offers only Close for a site saved by a newer version, which no other file fixes (#1733)", async () => {
+  it.each([
+    ["saved by a newer version, which no other file fixes (#1733)", "newer-format"],
+    ["that couldn't be made, where no file was chosen to open (#3162)", "not-made"],
+  ] as const)("offers only Close for a site %s", async (_, reason) => {
     const { parts, deps } = window({ open: false });
 
-    await expect(parts.failed({ status: "failed", reason: "newer-format" })).resolves.toBe(false);
+    await expect(parts.failed({ status: "failed", reason })).resolves.toBe(false);
 
     expect(deps.dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({ buttons: ["Close"], defaultId: 0, cancelId: 0 }),
