@@ -638,6 +638,8 @@ test.describe("an AI app's timeouts, short enough to wait out (#3084)", () => {
     app,
     folder,
   }) => {
+    // It waits most of the usual minute on purpose, whatever the runner's speed.
+    test.setTimeout(120_000);
     const { address } = await pairAnotherApp(app, "Test client");
     const client = await connect(address);
     try {
