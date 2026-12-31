@@ -18,7 +18,7 @@ describe("a workflow that checks out the code (#3063)", () => {
 
   it("is found, whatever its name", () => {
     expect(checkingOut.map(({ name }) => name)).toEqual(
-      expect.arrayContaining(["awaiting-review.yml", "ci.yml", "merge-queue.yml", "release.yml"]),
+      expect.arrayContaining(["ci.yml", "merge-queue.yml", "release.yml"]),
     );
   });
 

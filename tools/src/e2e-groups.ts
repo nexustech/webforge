@@ -59,7 +59,7 @@ export const SUITE_MINUTES: Readonly<Record<System, number>> = {
  * dialog-fit's rounds, a spec file each (#2739), and the one Windows runs on a pull request (#3030):
  * the smallest window, where the least fits.
  */
-const FIT_ROUNDS = /^app\/dialog-fit\//;
+export const isFitRound = (spec: string): boolean => spec.startsWith("app/dialog-fit/");
 export const FIT_ROUND = "app/dialog-fit/960-dark.spec.ts";
 
 /** A spec's path, as Playwright and the durations file name it: `app/add.spec.ts`. */
@@ -93,18 +93,21 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 /** Where the durations live, from the repository's root. */
 export const DURATIONS_FILE = "e2e/app-durations.json";
 
-/** The app's specs in `e2eDir`, as {@link SPEC} names them, sorted. */
-export function appSpecs(e2eDir: string): string[] {
-  return readdirSync(join(e2eDir, "app"), { recursive: true, encoding: "utf8" })
-    .map((file) => `app/${file.replaceAll("\\", "/")}`)
+/** The specs in `folder` of `e2eDir`, by their path from it (`app/add.spec.ts`), sorted. */
+export function specsIn(e2eDir: string, folder: "app" | "export"): string[] {
+  return readdirSync(join(e2eDir, folder), { recursive: true, encoding: "utf8" })
+    .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
     .filter((file) => file.endsWith(".spec.ts"))
     .toSorted();
 }
 
+/** The app's specs in `e2eDir`, as {@link SPEC} names them, sorted. */
+export const appSpecs = (e2eDir: string): string[] => specsIn(e2eDir, "app");
+
 /** `specs` with {@link FIT_ROUND} the only round of dialog-fit. Throws when it isn't there. */
 export function oneFitRound(specs: readonly string[]): string[] {
   if (!specs.includes(FIT_ROUND)) throw new Error(`${FIT_ROUND} isn't on disk.`);
-  return specs.filter((spec) => spec === FIT_ROUND || !FIT_ROUNDS.test(spec));
+  return specs.filter((spec) => spec === FIT_ROUND || !isFitRound(spec));
 }
 
 /** A group of specs, and the seconds they're expected to take. */

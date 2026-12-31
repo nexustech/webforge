@@ -46,16 +46,22 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
       patch = "",
       fullCi = true,
       fails = false,
+      specs = "",
+      os = "linux",
+      status = "modified",
     } = {},
   ) {
     const gh = join(folder, "gh");
     writeFileSync(join(folder, "files"), files.map((file) => `modified\t${file}\n`).join(""));
     writeFileSync(join(folder, "patch"), patch);
-    // The nightly run's call asks how many commits `main` has had: one. A lockfile's lines are
+    const listed = files.map((filename) => ({ status, filename }));
+    writeFileSync(join(folder, "files.json"), JSON.stringify(listed));
+    // The test files are asked for with a filter of their own (#3037), which the real jq runs, as
+    // GitHub's CLI would. The nightly run's call asks how many commits `main` has had: one. A lockfile's lines are
     // asked for with a filter that names `.patch`.
     writeFileSync(
       gh,
-      `#!/bin/bash\ncase "$*" in *commits*) echo 1 ;; *.patch*) cat "${join(folder, "patch")}" ;; *) cat "${join(folder, "files")}" ;; esac\n`,
+      `#!/bin/bash\ncase "$*" in *commits*) echo 1 ;; *.patch*) cat "${join(folder, "patch")}" ;; *@json*) jq -r "\${!#}" "${join(folder, "files.json")}" ;; *) cat "${join(folder, "files")}" ;; esac\n`,
     );
     chmodSync(gh, 0o755);
     const output = join(folder, "output");
@@ -69,6 +75,8 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
         PR: "7",
         HEAD_REF: branch,
         ONLY: only,
+        SPECS: specs,
+        CHOSEN_OS: os,
         FULL_CI: String(fullCi),
         LIGHT: String(light),
         CODE_ONLY: String(codeOnly),
@@ -219,6 +227,82 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     expect(outputs).toEqual({ ...said, "all-browsers": "true" });
     expect(run).toMatchObject({ legs: macos, packages: [MACOS] });
     expect(run.browsers["macos export-firefox-webkit"]).toBe("firefox webkit");
+  });
+
+  describe("the chosen test files (#3037)", () => {
+    const [app, site] = ["e2e/app/add.spec.ts", "e2e/export/links.spec.ts"];
+    const legsOf = (outputs: Record<string, string | undefined>) =>
+      (
+        JSON.parse(outputs["chosen-matrix"] ?? '{"include":[]}') as {
+          include: { os: string; part: string; browsers: string }[];
+        }
+      ).include.map(({ os, part, browsers }) => `${os} ${part}: ${browsers}`);
+    const chosenOf = ({ outputs }: ReturnType<typeof decide>) =>
+      outputs["e2e-chosen"] === "true" ? (JSON.parse(outputs.chosen ?? "") as string[]) : undefined;
+
+    it("are a pull request's own, repeated on Linux and run on macOS, beside its other jobs", () => {
+      const run = decide("pull_request", { files: [app, "packages/model/src/site.ts", site] });
+      expect(chosenOf(run)).toEqual([app, site]);
+      expect(legsOf(run.outputs)).toEqual([
+        "ubuntu-latest chosen: chromium",
+        "macos-latest chosen: chromium firefox webkit",
+      ]);
+      expect(run.outputs).toMatchObject({ run: "true", e2e: "true" });
+      expect(run.legs).toEqual(windows);
+      expect(run.said).not.toContain("::notice");
+    });
+
+    it("install no other browser for the app's files alone", () => {
+      expect(legsOf(decide("pull_request", { files: [app] }).outputs)).toEqual([
+        "ubuntu-latest chosen: chromium",
+        "macos-latest chosen: chromium",
+      ]);
+    });
+
+    it("are none for a file taken away, another kind of test, or a helper, which is said", () => {
+      expect(chosenOf(decide("pull_request", { files: [app], status: "removed" }))).toBeUndefined();
+      const others = ["e2e/visual/stories.spec.ts", "e2e/packaged/a.spec.ts", "e2e/app/launch.ts"];
+      const run = decide("pull_request", { files: others });
+      expect(chosenOf(run)).toBeUndefined();
+      expect(run.said).toContain("::notice title=A shared test helper changed::");
+    });
+
+    it("are left out of the queue's light run, and of a full one", () => {
+      expect(chosenOf(decide("pull_request", { files: [app], light: true }))).toBeUndefined();
+      const branch = "release-please--branches--main--components--webforge";
+      expect(chosenOf(decide("pull_request", { files: [app], branch }))).toBeUndefined();
+      expect(chosenOf(decide("schedule", { files: [app] }))).toBeUndefined();
+    });
+
+    it("run on Linux alone while macOS is switched off", () => {
+      const { outputs } = decide("pull_request", { files: [app], fullCi: false });
+      expect(legsOf(outputs)).toEqual(["ubuntu-latest chosen: chromium"]);
+    });
+
+    it.each([
+      ["a space", "e2e/app/a b.spec.ts"],
+      ["quotes", `e2e/app/a"$(id)'b.spec.ts`],
+      ["a line end", "e2e/app/a\ne2e-chosen=false\nb.spec.ts"],
+    ])("keep a name with %s whole, for the script to refuse", (_, name) => {
+      expect(chosenOf(decide("pull_request", { files: [name] }))).toEqual([name]);
+    });
+
+    it("are alone when named from Run workflow, on the system asked for", () => {
+      const specs = "app/add.spec.ts  export/links.spec.ts ";
+      const run = decide("workflow_dispatch", { only: "e2e", specs, os: "windows" });
+      expect(chosenOf(run)).toEqual(["app/add.spec.ts", "export/links.spec.ts"]);
+      expect(legsOf(run.outputs)).toEqual(["windows-latest chosen: chromium firefox webkit"]);
+      const { chosen: _, "chosen-matrix": __, ...others } = run.outputs;
+      expect(others).toEqual({ run: "false", "e2e-chosen": "true" });
+    });
+
+    it("are refused from Run workflow with no name, or on a system switched off", () => {
+      const only = "e2e";
+      const none = decide("workflow_dispatch", { only, specs: " ", fails: true });
+      expect(none.said).toContain("No test file is named");
+      const off = { only, specs: "app/add.spec.ts", os: "macos", fullCi: false, fails: true };
+      expect(decide("workflow_dispatch", off).said).toContain("switched off");
+    });
   });
 
   it("refuses macOS's jobs while macOS is switched off", () => {

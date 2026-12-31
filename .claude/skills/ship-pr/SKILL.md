@@ -13,10 +13,11 @@ One rule runs through all of it: **read a check's result in one call, and act on
 
 ## 1. Local checks, before it is ready
 
-Each of these but `pnpm visual:github` is a heavy run and takes its turn by itself. `pnpm machine-busy` shows who is running.
+Each of these but `pnpm visual:github` and `pnpm e2e:github` is a heavy run and takes its turn by itself. `pnpm machine-busy` shows who is running.
 
 - `pnpm check:quick`, before the PR is opened, and again after a fix while it is a draft (the author's review's fixes only when the machine is free: step 4).
-- The E2E specs the change touches: `pnpm e2e app/<name>.spec.ts`, with `WEBFORGE_EXPORTED_SITE_DIR` set to a folder of your own **outside the repository**.
+- The E2E specs the change touches: `pnpm e2e app/<name>.spec.ts`, with `WEBFORGE_EXPORTED_SITE_DIR` set to a folder of your own **outside the repository**. When the machine is busy, `pnpm e2e:github app/<name>.spec.ts` in the background runs them on GitHub, on the pushed branch (#3037).
+- **A test file you added or changed** runs up to 10 times on Linux with the app slowed 3 times once the PR is ready, and once on macOS. Try it that way first: `pnpm e2e:github app/<name>.spec.ts --repeat 10 --slowed 3`, and `--os macos`.
 - When stories were added or changed, redraw them and commit the screenshots:
   - **A few stories:** here, with `pnpm visual:docker --update -- --grep X`.
   - **Many (30 or more), or you can't tell which:** `pnpm visual:github`, in the background, on the pushed branch. GitHub draws them, and the shared computer stays free (#2951). Do it before the PR is opened or while it's a draft: on a ready PR, the push it needs starts a full CI run and the screenshots' push starts another.

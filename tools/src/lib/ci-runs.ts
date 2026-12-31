@@ -1,6 +1,6 @@
 // Reading CI's runs, jobs and logs through GitHub's CLI within a budget of API calls (#1903), for
 // the scripts that read CI's logs: `ci-openings.ts`, `e2e-durations.ts` (#2133),
-// `report-nightly-failures.ts` and `visual-github.ts` (#2951).
+// `report-nightly-failures.ts` and `lib/branch-run.ts` (#2951, #3037).
 //
 // The account's API calls, 5,000 an hour, are shared by every session on the machine. A script
 // counts every call against its budget ({@link counted}), a retry and each page included, checks

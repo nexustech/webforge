@@ -4,6 +4,7 @@ import {
   budgetVerdict,
   checkWork,
   expectMedianWithin,
+  expectWorkWithin,
   median,
   overBudgetWarning,
   timeForRun,
@@ -15,6 +16,17 @@ import {
 //   median catches a wait added to every opening, while one stalled opening doesn't move it.
 // - An opening's CPU budget (#1466): over it, an opening is judged again against a budget
 //   calibrated then, and the line says both.
+
+// They hold their budgets in a run that slows the app too (#3037), as no app is launched. Put back
+// after each, for the next file this worker runs.
+const slowdown = process.env.WEBFORGE_E2E_CPU_SLOWDOWN;
+test.beforeEach(() => {
+  delete process.env.WEBFORGE_E2E_CPU_SLOWDOWN;
+});
+test.afterEach(() => {
+  if (slowdown !== undefined) process.env.WEBFORGE_E2E_CPU_SLOWDOWN = slowdown;
+  else delete process.env.WEBFORGE_E2E_CPU_SLOWDOWN;
+});
 
 /** Six openings as a Windows runner's usual job made them (#561). */
 const USUAL = [1237, 1351, 1288, 1460, 1108, 1575];
@@ -136,6 +148,22 @@ test("gives a time limit as it is on CI, and times the local factor off it (#169
   expect(timeWith("true", undefined, 240_000)).toBe(240_000);
   expect(timeWith(undefined, undefined, 240_000)).toBe(720_000);
   expect(timeWith(undefined, "2", 10_000)).toBe(20_000);
+});
+
+test("holds no budget while the app is slowed on purpose, and waits longer (#3037)", async () => {
+  const waited = USUAL.map((wallMs) => wallMs + 5_000);
+  const openings = () => expectMedianWithin(waited, 6_000, "Opening");
+  const opening = () => expectWorkWithin(work(5.22), budget(4.4, 0.163), "Opening");
+  expect(openings).toThrow(/median took/);
+  await expect(opening()).rejects.toThrow(/cost 5.22 CPU-s/);
+  const limit = timeForRun(300);
+  process.env.WEBFORGE_E2E_CPU_SLOWDOWN = "3";
+  expect(openings).not.toThrow();
+  await opening();
+  expect(timeForRun(300)).toBe(3 * limit);
+  // A slip in its value slows nothing, so it lets nothing off.
+  process.env.WEBFORGE_E2E_CPU_SLOWDOWN = "3x";
+  expect(openings).toThrow(/median took/);
 });
 
 // The performance suite's figures (#2386): over budget, a figure fails its test on Windows and

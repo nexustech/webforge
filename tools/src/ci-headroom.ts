@@ -49,6 +49,8 @@ export type JobLimit = {
    * what's measured, as it's the limit met first. The app's build, under a minute, is in its time.
    */
   readonly suite?: string;
+  /** Only some pull requests have it, so the runs read may not. */
+  readonly sometimes?: true;
 };
 
 /** How many parts a job named "… 2/6)" is split into. */
@@ -70,6 +72,13 @@ export const JOB_LIMITS: Readonly<Record<string, JobLimit>> = {
     minutes: (name) => (name.includes("macos-latest") ? 40 : 35),
     tests: true,
     suite: "Electron E2E tests",
+  },
+  // Its own time limits (tools/src/e2e-chosen.ts) are well under the job's.
+  "e2e-chosen": {
+    name: "Chosen E2E",
+    minutes: (name) => (name.includes("macos-latest") ? 40 : 35),
+    tests: true,
+    sometimes: true,
   },
   "export-browsers": {
     name: "Exported site",
@@ -184,7 +193,7 @@ export function slowestTimes(runs: readonly RunJobs[]): {
     }
   }
   const missing = Object.values(JOB_LIMITS).filter(
-    (limit) => ![...names].some((name) => limitOf(name) === limit),
+    (limit) => !limit.sometimes && ![...names].some((name) => limitOf(name) === limit),
   );
   return {
     slowest: [...slowest.values()].toSorted((a, b) => b.minutes / b.limit - a.minutes / a.limit),
