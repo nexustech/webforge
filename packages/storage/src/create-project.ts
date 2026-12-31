@@ -22,8 +22,15 @@ import {
   UPSERT_META,
 } from "./meta.js";
 import { APPLICATION_ID, FORMAT_VERSION, SCHEMA } from "./schema.js";
-import type { CreateStepTimer, NewAsset, NewVersion, StoredBlob } from "./store-types.js";
-import { broughtInVersionRow, INSERT_VERSION } from "./version-rows.js";
+import { siteFormatOf } from "./store-rows.js";
+import type {
+  CreateStepTimer,
+  NewAsset,
+  NewVersion,
+  StoredBlob,
+  VersionManifest,
+} from "./store-types.js";
+import { INSERT_VERSION, versionRow } from "./version-rows.js";
 
 /** Each step run as it is, untimed. */
 export const untimed: CreateStepTimer = (_step, run) => run();
@@ -207,13 +214,20 @@ function blobStorer(db: Database.Database) {
   };
 }
 
+/** Stores the bytes of each of `site`'s documents, giving what a version's manifest lists. */
+function storeDocuments(db: Database.Database, site: SiteDoc): VersionManifest {
+  const store = blobStorer(db);
+  return siteDocuments(site).map(({ id, kind, content }) => ({
+    id,
+    kind,
+    hash: store(documentBytes(id, content), JSON_MIME),
+  }));
+}
+
 /** Stores the site's documents as `ProjectStore.saveSite` commits them to a new file. */
 function insertDocuments(db: Database.Database, site: SiteDoc): void {
-  const store = blobStorer(db);
   const document = db.prepare(UPSERT_DOCUMENT);
-  for (const { id, kind, content } of siteDocuments(site)) {
-    document.run(id, kind, store(documentBytes(id, content), JSON_MIME));
-  }
+  for (const { id, kind, hash } of storeDocuments(db, site)) document.run(id, kind, hash);
 }
 
 /** Records the person's choices for the site, if it brings any, as `ProjectStore.writeMeta` does. */
@@ -223,19 +237,22 @@ function insertChoices(db: Database.Database, project: NewSiteContent["project"]
   for (const name of PACKAGED_META) record.run(...metaRow(name, project[name]));
 }
 
-/** Stores the versions a site brings (4.7), oldest first, so they list in the order given. */
+/**
+ * Stores the versions a site brings (4.7), each with its own id, name, reason and time: oldest
+ * first, so they list in the order given.
+ */
 function insertVersions(
   db: Database.Database,
   versions: NonNullable<NewSiteContent["versions"]>,
 ): void {
-  const store = blobStorer(db);
   const record = db.prepare(INSERT_VERSION);
   for (const { version, site } of versions.toReversed()) {
-    record.run(
-      ...broughtInVersionRow(version, siteDocuments(site), (id, content) =>
-        store(documentBytes(id, content), JSON_MIME),
-      ),
+    // Sorted by id, as `ProjectStore.readManifest` lists them.
+    const documents = storeDocuments(db, site).toSorted((a, b) =>
+      a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
     );
+    const siteFormat = siteFormatOf(siteDocuments(site));
+    record.run(...versionRow({ ...version, siteFormat, thumbnailHash: undefined }, documents));
   }
 }
 

@@ -62,7 +62,8 @@ describe("createSiteSwitch", () => {
 
     expect(await siteSwitch.switches.saveAgain("go")).toBe("go");
 
-    expect(order).toEqual(["flush"]);
+    // Nor does it wait behind a version being read.
+    expect(order).toEqual(["stop reading versions", "flush"]);
   });
 
   it("asks when that save fails, and keeps the site if the person keeps working (#2751)", async () => {

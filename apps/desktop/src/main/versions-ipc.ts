@@ -10,6 +10,7 @@ import { registerDomain } from "./ipc.js";
 import type { OpenQueue } from "./open-queue.js";
 import type { ProjectDialogs } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
+import { openReadSite } from "./site/open-read-site.js";
 import type { SiteReaders } from "./site/site-readers.js";
 import type { LeaveAnswer } from "./site/site-switch.js";
 import { staleFailure, withSite } from "./with-site.js";
@@ -105,8 +106,7 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
   let versions: Versions | undefined;
   return {
     register(ipc, isTrustedSender) {
-      const { session, dialogs, pictureOf, versionsKept, beforeSwitch, flush } = options;
-      const { queue } = options;
+      const { session, pictureOf, versionsKept, flush } = options;
       const now = options.now ?? Date.now;
       const { slowSaveMs } = options;
       /** When each opening's last version before a change to every page was saved. */
@@ -195,23 +195,9 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
               // A large site's version takes a while: the window says so, and stays usable.
               options.chosen();
               const version = await session.forSession(sessionId).readVersionToOpen(id, reader);
-              if (version.status !== "read") return version;
-              options.asking();
-              const path = await dialogs.chooseNewProjectPath(name);
-              if (path === undefined) return { status: "canceled" };
-              options.chosen();
-              return queue.run<ProjectResult>(
-                async () => {
-                  const left = await beforeSwitch();
-                  if (left === "stay") return { status: "canceled" };
-                  return session.create(path, {
-                    name,
-                    build: (_writer, at) => version.build(at, name),
-                    beforeOpen: () => options.saveAgain(left),
-                  });
-                },
-                () => ({ status: "canceled" }),
-              );
+              return version.status === "read"
+                ? openReadSite(options, { name, build: version.build })
+                : version;
             });
           }),
       });

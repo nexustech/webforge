@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { changedDocuments, createSite, type SiteDoc, type VersionReason } from "@webforge/model";
+import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import {
   type CreateProjectStep,
   ProjectStore,
@@ -11,7 +11,7 @@ import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWriterJobs } from "../../worker/writer-jobs.js";
 import { log } from "../log.js";
-import { newSiteOf, sessionForTest } from "../project-session.test-helper.js";
+import { newSiteOf, sessionForTest, siteFileWithVersion } from "../project-session.test-helper.js";
 import type { StorageWriter } from "../storage-writer.js";
 import { inlineStorageWriter } from "../storage-writer.test-helper.js";
 import { createSiteReaders, type SiteReader } from "./site-readers.js";
@@ -39,15 +39,6 @@ async function zipAt(path: string, name: string): Promise<string> {
   await writeSiteZip(store, path);
   store.close();
   return path;
-}
-
-/** A site at `path` with one version, whose id is given back. */
-function siteWithVersion(path: string, reason: VersionReason = "manual"): string {
-  const store = ProjectStore.create(path, { name: "Bakery" });
-  store.saveSite(siteNamed("Bakery"));
-  const { id } = store.saveVersion("First", reason);
-  store.close();
-  return id;
 }
 
 const nameIn = (path: string) => {
@@ -101,7 +92,7 @@ describe("createSiteReaders (#2751)", () => {
 
   it("builds from the version it read, though it's deleted meanwhile", async () => {
     const path = join(dir, "site.wforge");
-    const id = siteWithVersion(path);
+    const id = siteFileWithVersion(path, siteNamed("Bakery"));
     const made = join(dir, "new.wforge");
 
     await inlineSiteReaders().withReader(async (reader) => {
@@ -333,6 +324,6 @@ describe("createSiteReaders (#2751)", () => {
 
     await readers.closing();
 
-    expect(waits).toEqual([2_000]);
+    expect(waits).toEqual([1_500]);
   });
 });

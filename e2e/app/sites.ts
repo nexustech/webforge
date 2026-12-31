@@ -49,16 +49,23 @@ export async function savedProps(page: Page, id: string): Promise<NodeDoc["props
 }
 
 /**
- * Makes the main process's native save and open dialogs answer with `filePath` instead of
- * showing up. The app looks the dialog functions up at call time, so replacing them works.
+ * Makes the main process's native open dialog answer with `opened`, and its save dialog with `saved`
+ * (the same file unless given), instead of showing up. The app looks the dialog functions up at call time, so replacing them works.
  */
-export async function stubFileDialogs(app: ElectronApplication, filePath: string): Promise<void> {
-  await app.evaluate(({ dialog }, path) => {
-    Object.assign(dialog, {
-      showSaveDialog: async () => ({ canceled: false, filePath: path }),
-      showOpenDialog: async () => ({ canceled: false, filePaths: [path] }),
-    });
-  }, filePath);
+export async function stubFileDialogs(
+  app: ElectronApplication,
+  opened: string,
+  saved = opened,
+): Promise<void> {
+  await app.evaluate(
+    ({ dialog }, paths) => {
+      Object.assign(dialog, {
+        showSaveDialog: async () => ({ canceled: false, filePath: paths.saved }),
+        showOpenDialog: async () => ({ canceled: false, filePaths: [paths.opened] }),
+      });
+    },
+    { opened, saved },
+  );
 }
 
 /**

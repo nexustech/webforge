@@ -526,7 +526,6 @@ describe("the versions IPC calls (4.6)", () => {
     );
     const zip = readSiteZip(zipSync(entries));
     await session.create(join(dir, "From ZIP.wforge"), {
-      name: "Rosa's Bakery",
       build: async (_writer, path) => buildSiteFile(path, zip.name, siteZipContent(zip)),
       beforeOpen: async () => "go",
     });

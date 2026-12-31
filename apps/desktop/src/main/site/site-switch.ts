@@ -1,7 +1,7 @@
 import { type ProjectEvent, projectEvents } from "../../shared/ipc/project.js";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
 import type { FlushAnswer } from "../flush-on-close.js";
-import { createOpenQueue } from "../open-queue.js";
+import { createOpenQueue, type OpenQueue } from "../open-queue.js";
 import type { RecentSites } from "../recent-sites.js";
 import type { UnsavedChoice } from "../unsaved-question.js";
 import type { PageEvents } from "../window-pages.js";
@@ -29,7 +29,7 @@ export type SiteSwitchOptions = {
   readonly currentPath: () => string | undefined;
   /**
    * What reads a site's ZIP or a version to open as a new site (#2751). As another site takes the
-   * open one's place, any version being read is stopped before the save that would wait behind it.
+   * open one's place, any version being read is stopped before each save that would wait behind it.
    */
   readonly readers: Pick<SiteReaders, "withReader" | "stopReadingVersions">;
   /** Asks the renderer to save its last changes (`app:flush`). */
@@ -54,6 +54,34 @@ export type SiteSwitchOptions = {
    */
   readonly pageReplaced: (result: ProjectResult) => void;
 };
+
+/** What replacing the open site with one that's made takes: {@link replaceOpenSite}. */
+export type SiteReplacing = {
+  /** Main's one switch of site at a time (#1778). */
+  readonly queue: OpenQueue;
+  /** Saves the open site, and asks if it can't be (#3018). */
+  readonly beforeSwitch: () => Promise<LeaveAnswer>;
+  /** Saves it again once the new site's file is made (#2751), given what `beforeSwitch` answered. */
+  readonly saveAgain: (left: LeaveAnswer) => Promise<LeaveAnswer>;
+};
+
+/**
+ * Takes its turn, saves the open site, and has `make` make the new one, which calls `beforeOpen`
+ * once its file is made and before it takes the open one's place (`ProjectSession.create`).
+ * `canceled` when the person keeps working, or a later switch takes its turn.
+ */
+export function replaceOpenSite(
+  { queue, beforeSwitch, saveAgain }: SiteReplacing,
+  make: (beforeOpen: () => Promise<LeaveAnswer>) => Promise<ProjectResult>,
+): Promise<ProjectResult> {
+  return queue.run<ProjectResult>(
+    async () => {
+      const left = await beforeSwitch();
+      return left === "stay" ? { status: "canceled" } : make(() => saveAgain(left));
+    },
+    () => ({ status: "canceled" }),
+  );
+}
 
 /**
  * What happens to the open site before another replaces it or the window closes (1.8): the
@@ -96,6 +124,8 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
   };
   /** Saves the open site's last changes, and asks if they can't be. */
   const saveOrAsk = async (): Promise<LeaveAnswer> => {
+    // The save would wait behind a version being read, and could run out of time (#2751).
+    options.readers.stopReadingVersions();
     if ((await options.requestFlush()) === "not-saved") {
       // The window's notice that a site is opening hides under the question (#1788), and shows
       // again only if one still is.
@@ -118,7 +148,6 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
    */
   const leaveSite = async (): Promise<LeaveAnswer> => {
     if (options.currentPath() === undefined) return "go";
-    options.readers.stopReadingVersions();
     const answer = await saveOrAsk();
     if (answer === "go") await takePicture();
     return answer;

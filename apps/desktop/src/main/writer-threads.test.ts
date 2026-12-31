@@ -1,20 +1,13 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { fakeWriterThread } from "./fake-writer-thread.test-helper.js";
 import type { WriterThread } from "./storage-writer.js";
 import { createWriterThreads } from "./writer-threads.js";
 
 /** A thread that crashes at its first message, as one out of memory does. */
 function crashingThread(): WriterThread {
-  const listeners = new Map<string, (value: never) => void>();
-  const thread: WriterThread = {
-    postMessage: () => listeners.get("exit")?.(7 as never),
-    on: (event: string, listener: (value: never) => void) => {
-      listeners.set(event, listener);
-      return thread;
-    },
-    terminate: async () => 0,
-  };
-  return thread;
+  const { thread, emit } = fakeWriterThread();
+  return { ...thread, postMessage: () => emit("exit", 7) };
 }
 
 describe("createWriterThreads (#2751)", () => {

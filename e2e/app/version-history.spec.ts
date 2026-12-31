@@ -8,7 +8,7 @@ import { waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 import { CANVAS_AREA, CANVAS_FRAME } from "./selectors.js";
-import { saveVersion } from "./sites.js";
+import { saveVersion, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
 
 // Version History (F-SITE-4, 4.6): Save Version…, the version saved before a confirmed change to
@@ -335,9 +335,7 @@ test("opens a version as a new site, as it was, the open one's file untouched (P
 }) => {
   const copy = join(folder, "Copy.wforge");
   await saveVersion(page, "Before the change");
-  await app.evaluate(({ dialog }, filePath) => {
-    Object.assign(dialog, { showSaveDialog: async () => ({ canceled: false, filePath }) });
-  }, copy);
+  await stubFileDialogs(app, copy);
   await left().getByRole("tab", { name: "Version History" }).click();
   const version = versions().getByRole("listitem").filter({ hasText: "Before the change" });
   const reloaded = page.waitForEvent("load", { timeout: OPEN_WAIT });

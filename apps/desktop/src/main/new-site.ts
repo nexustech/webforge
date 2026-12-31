@@ -1,4 +1,5 @@
-import { join } from "node:path";
+import { basename, extname, join } from "node:path";
+import { t } from "@webforge/i18n/main";
 import { DEFAULT_THEME, type SiteDoc } from "@webforge/model";
 import type { ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/templates";
@@ -20,13 +21,12 @@ import { timeStep, timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 
 /**
- * A new site to make: its name, and what has a thread build its whole file at the site's path, off
+ * A new site to make: what has a thread build its whole file at the site's path, off
  * the main thread, which main then only opens (#2614, #2751, ADR 0029). New Site builds with the
  * storage writer it's given; a site's ZIP and a version with the thread that read them
  * (`site-readers.ts`).
  */
 export type NewSiteToMake = {
-  readonly name: string;
   readonly build: (writer: NewSiteWriter, path: string) => Promise<void>;
   /**
    * Once the file is made and before it takes the open site's place: saves what the person typed
@@ -105,10 +105,12 @@ export async function newSiteStore(
   stores: Pick<SessionStores, "openStore" | "createStore">,
   writer: StorageWriter,
   path: string,
-  name: string,
   newSite?: NewSiteToMake,
 ): Promise<ProjectStore> {
-  if (newSite === undefined) return stores.createStore(path, name);
+  if (newSite === undefined) {
+    const name = basename(path, extname(path)).trim() || t("site.untitledName");
+    return stores.createStore(path, name);
+  }
   await newSite.build(newSiteWriter(writer), path);
   return timeStep("check the new file", () => stores.openStore(path));
 }

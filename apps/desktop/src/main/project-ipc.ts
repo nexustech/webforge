@@ -16,9 +16,10 @@ import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
+import { openReadSite } from "./site/open-read-site.js";
 import { samePath } from "./site/site-paths.js";
 import type { SiteReaders } from "./site/site-readers.js";
-import type { LeaveAnswer } from "./site/site-switch.js";
+import { type LeaveAnswer, replaceOpenSite } from "./site/site-switch.js";
 import { recordUsage, type UsageEvent } from "./usage/usage.js";
 import { staleCanceled, staleFailure, withSite } from "./with-site.js";
 
@@ -155,7 +156,6 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         recovery,
         recent,
         beforeSwitch,
-        saveAgain,
         readers,
         queue,
         forPage,
@@ -228,21 +228,18 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
               return { status: "canceled" };
             }
             deps.chosen();
-            return queue.run(async () => {
-              const left = await beforeSwitch();
-              if (left === "stay") return canceled();
+            return replaceOpenSite(deps, async (beforeOpen) => {
               about = undefined;
               const result = await session.create(path, {
-                name: request.name,
                 build: (writer, at) => makeNewSite(writer, at, request, template, country()),
-                beforeOpen: () => saveAgain(left),
+                beforeOpen,
               });
               if (result.status === "opened" && request.about !== undefined) {
                 about = { sessionId: result.project.sessionId, text: request.about };
               }
               if (result.status === "opened") recordUsage(siteStarted(request));
               return result;
-            }, canceled);
+            });
           }),
         // Every template is stored in plain English (`new-site.test.ts`).
         newSiteLanguage: () => newSiteLanguage("en", country()),
@@ -349,21 +346,9 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             return readers.withReader(async (reader) => {
               const site = await reader.readZip(zipPath);
               if (site.status !== "read") return site;
-              // Where to save it is the person's to choose: nothing shows under that dialog.
-              deps.asking();
-              const path = await dialogs.chooseNewProjectPath(site.name);
-              if (path === undefined) return canceled();
-              deps.chosen();
-              return queue.run(async () => {
-                const left = await beforeSwitch();
-                if (left === "stay") return canceled();
+              return openReadSite(deps, site, () => {
                 about = undefined;
-                return session.create(path, {
-                  name: site.name,
-                  build: (_writer, at) => site.build(at, site.name),
-                  beforeOpen: () => saveAgain(left),
-                });
-              }, canceled);
+              });
             });
           }),
         listRecent: () => recent.list(session.currentPath()),

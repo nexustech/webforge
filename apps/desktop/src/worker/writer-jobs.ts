@@ -303,14 +303,12 @@ export function createWriterJobs(
     readVersion(id: number, sitePath: string, version: string): WriterOutcomeOf<"read-version"> {
       let store: ProjectStore | undefined;
       try {
+        // Checked whole, as every opening is, though main has it open: it's read as the disk has it.
         store = ProjectStore.open(sitePath, { readOnly: true });
         const found = readVersionSite(store, version);
         if (found.status === "not-found") return { status: "not-found" };
         if (found.status === "unreadable") {
-          return {
-            status: "unreadable",
-            ...(found.error === undefined ? {} : { code: errorCode(found.error) }),
-          };
+          return { status: "unreadable", code: errorCode(found.error) };
         }
         read.set(id, packageContent(sitePackageOf(store, found.site)));
         return { status: "read", token: id };

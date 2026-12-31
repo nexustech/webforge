@@ -1,5 +1,5 @@
-import type { SiteDoc } from "@webforge/model";
-import { buildSiteFile, type CreateStepTimer } from "@webforge/storage";
+import type { SiteDoc, VersionReason } from "@webforge/model";
+import { buildSiteFile, type CreateStepTimer, ProjectStore } from "@webforge/storage";
 import type { NewSiteToMake } from "./new-site.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectDeps } from "./project-ipc.js";
@@ -38,11 +38,25 @@ export function newSiteOf(
   { timed, ...options }: { timed?: CreateStepTimer } & Partial<NewSiteToMake> = {},
 ): NewSiteToMake {
   return {
-    name,
     build: async (_writer, path) => buildSiteFile(path, name, { assets: [], site }, timed),
     beforeOpen: async () => "go",
     ...options,
   };
+}
+
+/** A site's file at `path`, holding `site` and a version of it named "First", whose id is given back. */
+export function siteFileWithVersion(
+  path: string,
+  site: SiteDoc,
+  reason: VersionReason = "manual",
+): string {
+  const store = ProjectStore.create(path, { name: site.settings.general.name });
+  try {
+    store.saveSite(site);
+    return store.saveVersion("First", reason).id;
+  } finally {
+    store.close();
+  }
 }
 
 /** The open site, as a call for its opening reaches it (R6, #663). */

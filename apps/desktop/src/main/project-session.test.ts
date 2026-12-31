@@ -135,7 +135,6 @@ describe("ProjectSession", () => {
     let hash = "";
 
     const result = await session.create(join(dir, "bakery.wforge"), {
-      name: "Rosa's Bakery",
       build: async (writer, at) => {
         // The whole file, built by the storage writer at the site's path, before it opens (#2614).
         const prepared = await writer.prepare("hero.jpg", photo);
@@ -174,7 +173,6 @@ describe("ProjectSession", () => {
     const error = vi.spyOn(log, "error");
     try {
       const result = await hurried.create(join(dir, "bakery.wforge"), {
-        name: "Rosa's Bakery",
         build: (built, at) =>
           makeNewSite(
             built,
@@ -264,7 +262,6 @@ describe("ProjectSession", () => {
     renamed.settings.general = { ...renamed.settings.general, name: "Typed meanwhile" };
 
     const result = await session.create(open, {
-      name: "New",
       build: async () => {
         // What's typed while the site is closed to be replaced: refused for now, so autosave keeps
         // it and tries again (`no-site`), never as another site's, which it would drop (#2751).

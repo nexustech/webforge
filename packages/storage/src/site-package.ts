@@ -1,4 +1,4 @@
-import { type SiteDoc, SiteFormatError, siteDocSchema, siteDocuments } from "@webforge/model";
+import { type SiteDoc, SiteFormatError, siteDocuments } from "@webforge/model";
 import { z } from "zod";
 import { reachableBlobs } from "./blob-reach.js";
 import type { NewSiteContent } from "./create-project.js";
@@ -114,21 +114,18 @@ export type VersionSite =
       readonly status: "unreadable";
       readonly reason: "invalid" | SiteFormatError["code"];
       /** What reading it threw, for the caller's log, by its code only. */
-      readonly error?: unknown;
+      readonly error: unknown;
     };
 
 /**
- * Version `id`'s site in `store`, migrated to this Webforge's site format and checked: to preview,
- * restore or republish it on main, or to open it as a new site in a thread (#2751).
+ * Version `id`'s site in `store`, migrated to this Webforge's site format and checked: to preview or
+ * restore it on main, or to open it as a new site in a thread (#2751).
  */
 export function readVersionSite(store: ProjectStore, id: string): VersionSite {
   try {
     const read = store.readVersionSite(id);
     if (read === undefined) return { status: "not-found" };
-    const checked = siteDocSchema.safeParse(read);
-    return checked.success
-      ? { status: "ok", site: checked.data }
-      : { status: "unreadable", reason: "invalid" };
+    return { status: "ok", site: read };
   } catch (error) {
     if (error instanceof SiteFormatError || error instanceof ProjectFileError) {
       return {

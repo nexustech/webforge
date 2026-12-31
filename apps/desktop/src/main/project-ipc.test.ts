@@ -118,9 +118,8 @@ describe("projectFeature", () => {
 
     await expect(invoke(projectChannels.create, bakery)).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
-    // Named as typed, whatever the file is called, and built by the storage writer (2.14a, #2614).
+    // Built by the storage writer (2.14a, #2614).
     expect(session.create).toHaveBeenCalledWith("/sites/Bakery.wforge", {
-      name: "Rosa's Bakery",
       build: expect.any(Function),
       beforeOpen: expect.any(Function),
     });
@@ -713,6 +712,16 @@ describe("a site's ZIP (4.7)", () => {
     await expect(invokeRaw(projectChannels.saveZip)).rejects.toThrow(IPC_FAILED);
   });
 
+  it("forgets the quick start's paragraph once a ZIP's site takes the open one's place (QS-7)", async () => {
+    const zip = await siteZip("Rosa's Bakery");
+    const { invoke } = setUp({ chooseSiteZipToOpen: async () => zip });
+    await invoke(projectChannels.create, { ...bakery, about: "Sourdough." });
+
+    await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
+
+    await expect(invoke(projectChannels.takeBusinessAbout, project.sessionId)).resolves.toBeNull();
+  });
+
   it("opens a site's ZIP as a new site, named as it was, where the person chooses", async () => {
     const zip = await siteZip("Rosa's Bakery");
     const at = join(tempDir(), "new.wforge");
@@ -737,13 +746,13 @@ describe("a site's ZIP (4.7)", () => {
     expect(chosen).toHaveBeenCalledTimes(2);
     expect(beforeSwitch).toHaveBeenCalled();
     expect(session.create).toHaveBeenCalledWith(at, {
-      name: "Rosa's Bakery",
       build: expect.any(Function),
       beforeOpen: expect.any(Function),
     });
 
     // What it built is the site, with its version, in the new file.
     const target = ProjectStore.open(at);
+    expect(target.info.name).toBe("Rosa's Bakery");
     expect(target.readSite().settings.general.name).toBe("Rosa's Bakery");
     // In the language it was saved with, on a computer in the UK too: only New Site's follows it.
     expect(target.readSite().settings.general.language).toBe("en");

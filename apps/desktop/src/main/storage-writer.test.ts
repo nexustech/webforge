@@ -12,39 +12,20 @@ import { scaledTestTimeout, shortLimit, tempDirFactory } from "@webforge/test-ut
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { MAX_MEDIA_BYTES } from "../shared/ipc/media.js";
 import type { CleanUpOutcome, PrepareOutcome } from "../shared/storage-writer-protocol.js";
+import { fakeWriterThread } from "./fake-writer-thread.test-helper.js";
 import { log } from "./log.js";
 import { makeNewSite, shippedTemplateReader } from "./new-site.js";
 import type { ProjectSession } from "./project-session.js";
-import { scoped, sessionForTest } from "./project-session.test-helper.js";
+import { scoped, sessionForTest, siteFileWithVersion } from "./project-session.test-helper.js";
 import { createSiteReaders } from "./site/site-readers.js";
 import type { SiteStore } from "./site/site-store.js";
-import { createStorageWriter, type StorageWriter, type WriterThread } from "./storage-writer.js";
+import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
 // Timeouts (#1052): the real writer thread starts on TypeScript's sources and writes 50 and 120 MB
 // files, seconds alone and far longer on a busy disk, so those tests set their own timeouts.
 
 const tempDir = tempDirFactory("webforge-storage-writer-");
-
-/** A thread that answers only when the test says, recording what it was sent. */
-function fakeThread() {
-  const listeners = new Map<string, (value: unknown) => void>();
-  const sent: { message: unknown; transfer: readonly ArrayBuffer[] | undefined }[] = [];
-  const thread: WriterThread = {
-    postMessage: (message, transfer) => {
-      sent.push({ message, transfer });
-    },
-    on: (event: string, listener: (value: never) => void) => {
-      listeners.set(event, listener as (value: unknown) => void);
-      return thread;
-    },
-    terminate: vi.fn(async () => {
-      listeners.get("exit")?.(1);
-      return 1;
-    }),
-  };
-  return { thread, sent, emit: (event: string, value: unknown) => listeners.get(event)?.(value) };
-}
 
 const bytes = (...values: number[]) => ({ data: new Uint8Array(values) });
 
@@ -64,7 +45,7 @@ const target = { sitePath: "site.wforge", mediaId: "photo", originalName: "a.jpg
 
 describe("createStorageWriter", () => {
   it("starts its thread for the first import, and gives each step its own answer", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const start = vi.fn(() => fake.thread);
     const writer = createStorageWriter(start);
 
@@ -92,7 +73,7 @@ describe("createStorageWriter", () => {
   });
 
   it("fails a step whose answer doesn't parse, or is another step's, rather than leaving it waiting", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     const storing = writer.ask("prepare", { fileName: "b.jpg", source: bytes(2) });
@@ -106,7 +87,7 @@ describe("createStorageWriter", () => {
   });
 
   it("moves bytes with a buffer of their own to the thread, and copies a view of a larger one", () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
 
     void writer.ask("prepare", { fileName: "a.jpg", source: { data: new Uint8Array([1, 2, 3]) } });
@@ -120,7 +101,7 @@ describe("createStorageWriter", () => {
   });
 
   it("copies pasted and downloaded bytes to the thread, which the caller may still use (#664)", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const data = new Uint8Array([1, 2, 3]);
 
@@ -180,7 +161,7 @@ describe("createStorageWriter", () => {
   });
 
   it("builds a New Site file in one step, with its images by their tokens, in order (#2614)", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const first = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     const second = writer.ask("prepare", { fileName: "b.jpg", source: bytes(2) });
@@ -227,7 +208,7 @@ describe("createStorageWriter", () => {
   });
 
   it("tells the thread to forget an import that goes no further", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const writer = createStorageWriter(() => fake.thread);
     const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
     fake.emit("message", preparedAnswer(1));
@@ -240,8 +221,8 @@ describe("createStorageWriter", () => {
   });
 
   it("fails what a thread was doing when it ends, and starts another for the next import", async () => {
-    const threads = [fakeThread(), fakeThread()];
-    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeThread()).thread);
+    const threads = [fakeWriterThread(), fakeWriterThread()];
+    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeWriterThread()).thread);
     const writer = createStorageWriter(start);
 
     const lost = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
@@ -255,7 +236,7 @@ describe("createStorageWriter", () => {
   });
 
   it("stops its thread, failing what it was doing", async () => {
-    const fake = fakeThread();
+    const fake = fakeWriterThread();
     const onCrash = vi.fn();
     const writer = createStorageWriter(() => fake.thread, onCrash);
     const preparing = writer.ask("prepare", { fileName: "a.jpg", source: bytes(1) });
@@ -269,8 +250,8 @@ describe("createStorageWriter", () => {
   });
 
   it("tells a thread's crash for its report once: an uncaught error, or an exit it didn't ask for (R3)", () => {
-    const threads = [fakeThread(), fakeThread(), fakeThread()];
-    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeThread()).thread);
+    const threads = [fakeWriterThread(), fakeWriterThread(), fakeWriterThread()];
+    const start = vi.fn(() => (threads[start.mock.calls.length - 1] ?? fakeWriterThread()).thread);
     const onCrash = vi.fn();
     const writer = createStorageWriter(start, onCrash);
     const error = new RangeError("out of memory");
@@ -518,7 +499,6 @@ describe("the storage writer thread (R13b)", () => {
       try {
         await staysFree(async () => {
           const made = await session.create(sitePath, {
-            name: "Rosa's Bakery",
             build: (into, at) =>
               makeNewSite(
                 into,
@@ -548,15 +528,6 @@ describe("the storage writer thread (R13b)", () => {
   /** One site, for these tests: `testSite` makes new ids each time. */
   const bakery = testSite();
 
-  /** A site at `path` with a version of it, named "First", whose id is given back. */
-  function siteWithVersion(path: string): string {
-    const store = ProjectStore.create(path, { name: "Bakery" });
-    store.saveSite(bakery);
-    const { id } = store.saveVersion("First", "manual");
-    store.close();
-    return id;
-  }
-
   // The same for a site's ZIP and a version (#2751), each held as it's read and as it's built.
   it.each([
     ["a site's ZIP", "read-site-zip"],
@@ -568,7 +539,7 @@ describe("the storage writer thread (R13b)", () => {
     async (what, step) => {
       const dir = tempDir();
       const open = join(dir, "Bakery.wforge");
-      const id = siteWithVersion(open);
+      const id = siteFileWithVersion(open, bakery);
       const zip = join(dir, "Bakery.zip");
       const store = ProjectStore.open(open);
       await writeSiteZip(store, zip);
@@ -584,7 +555,6 @@ describe("the storage writer thread (R13b)", () => {
               : reader.readZip(zip));
             if (read.status !== "read") throw new Error(read.status);
             const made = await session.create(join(dir, "New.wforge"), {
-              name: "New",
               build: (_writer, at) => read.build(at, "New"),
               beforeOpen: async () => "go",
             });
@@ -609,7 +579,7 @@ describe("the storage writer thread (R13b)", () => {
     "saves what was typed while a version is read, once Webforge closes and stops the read (#2751)",
     async () => {
       const open = join(tempDir(), "Bakery.wforge");
-      const id = siteWithVersion(open);
+      const id = siteFileWithVersion(open, bakery);
       const session = sessionForTest();
       await session.open(open);
       const readers = createSiteReaders(() => createStorageWriter(stalledThread("read-version")));

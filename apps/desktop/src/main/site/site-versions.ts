@@ -211,9 +211,7 @@ export function readVersionSite(site: SiteStore, id: string): Promise<ReadVersio
     (store) => {
       const read = readVersionSiteIn(store, id);
       if (read.status !== "unreadable") return read;
-      if (read.error !== undefined) {
-        logFailure("Webforge could not read a version of a site", read.error);
-      }
+      logFailure("Webforge could not read a version of a site", read.error);
       return { status: "unreadable", reason: read.reason };
     },
     failed,

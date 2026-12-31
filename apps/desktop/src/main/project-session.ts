@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { basename, extname } from "node:path";
-import { t } from "@webforge/i18n/main";
 import {
   type SiteDoc,
   type SiteDocumentChange,
@@ -288,9 +286,9 @@ export class ProjectSession {
    * Creates a site at `path` (adding `.wforge` if missing), named after the file, and opens it.
    * An existing file at `path` is replaced; the save dialog has already asked the user.
    *
-   * New Site (2.14a), a site's ZIP and a version opened as a new site give `newSite`: the site's
-   * name, and `build`, which has a thread build the whole file, pages, theme and Media, off the main
-   * thread, before it opens (#2614, #2751). The file is made under a temporary name it is moved from
+   * New Site (2.14a), a site's ZIP and a version opened as a new site give `newSite`: its `build`
+   * has a thread build the whole file, named as they say, with its pages, theme and Media, off the
+   * main thread, before it opens (#2614, #2751). The file is made under a temporary name it is moved from
    * only once whole: one that fails leaves a file at `path` as it was, and the open site stays open
    * (#1870). One made whole that then won't open is removed, unless it replaced another, and the
    * failure says so ({@link beforeMaking}, #3162).
@@ -311,9 +309,7 @@ export class ProjectSession {
       await this.close();
     }
     const notMade = beforeMaking(target);
-    const name =
-      newSite?.name ?? (basename(target, extname(target)).trim() || t("site.untitledName"));
-    const made = await newSiteStore(this.#stores, this.#writer, target, name, newSite).then(
+    const made = await newSiteStore(this.#stores, this.#writer, target, newSite).then(
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );

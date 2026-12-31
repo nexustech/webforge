@@ -69,7 +69,6 @@ import type {
   CreateProjectOptions,
   DocumentChange,
   NewAsset,
-  NewVersion,
   OpenProjectOptions,
   ProjectInfo,
   SaveVersionOptions,
@@ -355,7 +354,7 @@ export class ProjectStore {
     const id = randomUUID();
     // Read back as listed, which says whether the live site came from it now.
     return this.#write(() => {
-      this.#insertVersion(
+      const row = versionRow(
         {
           id,
           name,
@@ -369,17 +368,9 @@ export class ProjectStore {
         },
         documents,
       );
+      this.#prepare(INSERT_VERSION).run(...row);
       return this.#readVersionInfo(id);
     });
-  }
-
-  #insertVersion(
-    version: NewVersion &
-      Pick<VersionInfo, "siteFormat" | "thumbnailHash"> &
-      Partial<Pick<VersionInfo, "publishedTo">>,
-    documents: VersionManifest,
-  ): void {
-    this.#prepare(INSERT_VERSION).run(...versionRow(version, documents));
   }
 
   /**

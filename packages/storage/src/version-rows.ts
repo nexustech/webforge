@@ -1,6 +1,5 @@
 import { versionPublishSchema } from "@webforge/model";
 import { FORMAT_VERSION } from "./schema.js";
-import { siteFormatOf } from "./store-rows.js";
 import { kindOf, type NewVersion, type VersionInfo, type VersionManifest } from "./store-types.js";
 
 // How a version's row is written (#2751): by `ProjectStore`, which saves versions of the open site,
@@ -42,23 +41,4 @@ export function versionRow(
     // Only a version Webforge saved can be kept: the person's own are kept anyway.
     version.kept === true && kind === "auto" ? 1 : 0,
   ] as const;
-}
-
-/**
- * {@link INSERT_VERSION}'s parameters for a version brought in from another site (4.7), with its
- * own id, name, reason and time: `store` stores each of its `documents` and gives its blob's hash.
- */
-export function broughtInVersionRow(
-  version: NewVersion,
-  documents: readonly { readonly id: string; readonly kind: string; readonly content: unknown }[],
-  store: (id: string, content: unknown) => string,
-) {
-  // Sorted by id, as `ProjectStore.readManifest` lists them.
-  const manifest = [...documents]
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    .map(({ id, kind, content }) => ({ id, kind, hash: store(id, content) }));
-  return versionRow(
-    { ...version, siteFormat: siteFormatOf(documents), thumbnailHash: undefined },
-    manifest,
-  );
 }

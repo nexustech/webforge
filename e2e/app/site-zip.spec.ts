@@ -116,15 +116,7 @@ test("saves a copy of the site as a ZIP and opens it again as a new site", async
   expect(existsSync(zip)).toBe(true);
 
   // Opened from the ZIP the open dialog gives, as a new site where the save dialog says.
-  await app.evaluate(
-    ({ dialog }, paths) => {
-      Object.assign(dialog, {
-        showOpenDialog: async () => ({ canceled: false, filePaths: [paths.zip] }),
-        showSaveDialog: async () => ({ canceled: false, filePath: paths.copy }),
-      });
-    },
-    { zip, copy },
-  );
+  await stubFileDialogs(app, zip, copy);
   await chooseFromMenu(app, page, "File", "Open Site from ZIP");
   await expect
     .poll(() => current(page), { timeout: OPEN_WAIT })
@@ -161,15 +153,7 @@ test("saves what's changed in the open site while the one from the ZIP is made (
   } finally {
     store.close();
   }
-  await app.evaluate(
-    ({ dialog }, paths) => {
-      Object.assign(dialog, {
-        showOpenDialog: async () => ({ canceled: false, filePaths: [paths.zip] }),
-        showSaveDialog: async () => ({ canceled: false, filePath: paths.copy }),
-      });
-    },
-    { zip, copy: join(folder, "Copy.wforge") },
-  );
+  await stubFileDialogs(app, zip, join(folder, "Copy.wforge"));
   const letGo = await holdBuild(app);
   await chooseFromMenu(app, page, "File", "Open Site from ZIP");
   await expect(page.getByText(/Opening your site/).first()).toBeVisible();

@@ -11,8 +11,12 @@ import { siteBuilt } from "./site-built.js";
 // each opening, so main's thread waits on neither, however large the site or slow the disk. What
 // was read stays in the thread; it goes with it.
 
-/** How long an opening waits for its thread to end: one stuck on the disk ends when that does. */
-const STOP_WAIT_MS = 2_000;
+/**
+ * How long an opening waits for its thread to end: one stuck on the disk ends when that does. Less
+ * than quitting gives a feature to close (2 s, `app-lifecycle.ts`), so `closing` can still remove
+ * what the thread left.
+ */
+const STOP_WAIT_MS = 1_500;
 
 /** Why a site's ZIP can't be opened, as the open dialog's failure says it. */
 const SITE_ZIP_FAILURES = {
@@ -59,7 +63,7 @@ type Opening = {
   readonly thread: Pick<StorageWriter, "ask" | "stop">;
   /** Reading a version, or waiting to, so holding back any save that comes after. */
   readingVersion: boolean;
-  /** The site whose file it's building now. */
+  /** The site whose file it was asked to build, which quitting removes if it's unfinished. */
   building: string | undefined;
   /** Settled once the thread has ended, or has had its time to. */
   stopped: Promise<void> | undefined;
@@ -122,8 +126,6 @@ export function createSiteReaders(
             "The new site couldn't be built from what was read",
           );
         } finally {
-          // Left as it is once stopped: `closing` removes what the build leaves.
-          if (opening.stopped === undefined) opening.building = undefined;
           // What was read, up to 2 GiB, goes now, not once the person has answered a question.
           void stop(opening);
         }

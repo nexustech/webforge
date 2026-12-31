@@ -19,13 +19,13 @@ import { startApp } from "./app.js";
 import type { AppElectron, AppParts } from "./app-parts.js";
 import { fakeIpc } from "./fake-ipc.test-helper.js";
 import { fakeWorker } from "./fake-worker.test-helper.js";
+import { fakeWriterThread } from "./fake-writer-thread.test-helper.js";
 import { FONT_SCHEME } from "./fonts.js";
 import { hiddenWindows } from "./hidden-windows.js";
 import { registerDomain } from "./ipc.js";
 import { ProjectSession } from "./project-session.js";
 import type { RecoveryDialogs } from "./recovery.js";
 import { startupTimes } from "./startup-timing.js";
-import type { WriterThread } from "./storage-writer.js";
 
 type Listener = (...args: unknown[]) => unknown;
 
@@ -512,30 +512,17 @@ describe("startApp", () => {
     expect(fake.app.releaseSingleInstanceLock).toHaveBeenCalledTimes(1);
   });
 
-  /** Threads that never answer, as on a stalled disk: what each was asked, and whether it ended. */
+  /** Threads that never answer, as on a stalled disk: gives the one asked for a job of `type`. */
   function stalledThreads(parts: AppParts) {
-    const threads: { asked: string[]; readonly terminate: ReturnType<typeof vi.fn> }[] = [];
+    const threads: ReturnType<typeof fakeWriterThread>[] = [];
     vi.mocked(parts.startStorageWriter).mockImplementation(() => {
-      const listeners = emitter();
-      const record = {
-        asked: [] as string[],
-        terminate: vi.fn(async () => {
-          listeners.emit("exit", 1);
-          return 1;
-        }),
-      };
-      threads.push(record);
-      const thread: WriterThread = {
-        postMessage: (message) => record.asked.push((message as { type: string }).type),
-        on: (event: string, listener: (value: never) => void) => {
-          listeners.on(event, listener as Listener);
-          return thread;
-        },
-        terminate: record.terminate,
-      };
-      return thread;
+      const fake = fakeWriterThread();
+      threads.push(fake);
+      return fake.thread;
     });
-    return (type: string) => threads.find(({ asked }) => asked.includes(type));
+    const isOf = (type: string) => (each: { readonly message: unknown }) =>
+      (each.message as { readonly type: string }).type === type;
+    return (type: string) => threads.find(({ sent }) => sent.some(isOf(type)));
   }
 
   it("stops a version being read before its closing window saves the last changes (#2751)", async () => {
