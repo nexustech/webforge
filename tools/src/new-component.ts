@@ -324,7 +324,10 @@ export type NewComponentSteps = {
   readonly format: ((files: readonly string[], root: string) => boolean) | false;
   /** Regenerates `catalogue-data.json` from the catalogue with the new family; whether it could. */
   readonly catalogueData: ((root: string) => boolean) | false;
-  /** Then brings the help pages' index up to date with both (#3004); whether it could. */
+  /**
+   * Then brings the help pages' index up to date with both (#3004); whether it could. Not run
+   * without the catalogue's data, which it would be made from as it was.
+   */
   readonly helpIndex: ((root: string) => boolean) | false;
   /** Today, `2026-11-14`, for the help page's `updated`. */
   readonly today: string;
@@ -416,11 +419,12 @@ export function newComponent(
   // which help-check and a site-components test read, with the family in it, and from that and its
   // page the help index.
   const formatted = format !== false && format(code, root);
+  const dataMade = catalogueData !== false && catalogueData(root);
   return {
     written: [...code, page],
     formatted,
-    catalogueData: catalogueData !== false && catalogueData(root),
-    helpIndexed: helpIndex !== false && helpIndex(root),
+    catalogueData: dataMade,
+    helpIndexed: dataMade && helpIndex !== false && helpIndex(root),
   };
 }
 
@@ -453,7 +457,9 @@ export function main(
     for (const path of result.written) process.stdout.write(`wrote ${path}\n`);
     if (!result.formatted) process.stderr.write("formatting failed: run pnpm format\n");
     if (!result.catalogueData) process.stderr.write("its data failed: run pnpm catalogue-data\n");
-    if (!result.helpIndexed) process.stderr.write("the help index failed: run pnpm help-index\n");
+    if (!result.helpIndexed) {
+      process.stderr.write("the help index wasn't made: run pnpm help-index\n");
+    }
     if (result.formatted && result.catalogueData && result.helpIndexed) {
       process.stdout.write(
         "Next: fill it in (docs/components.md) and word its help page's heading, then pnpm check:quick.\n" +

@@ -85,6 +85,21 @@ function scriptsFrom(built: string, files: readonly string[]): ReadonlyMap<strin
   return found;
 }
 
+/** The scripts a built `page` loads at once: its entry, and what that preloads. */
+const firstScripts = (page: string) =>
+  [
+    ...page.matchAll(
+      /<(?:script[^>]*\bsrc|link[^>]*\brel="modulepreload"[^>]*\bhref)="\.\/([^"]+\.js)"/g,
+    ),
+  ].flatMap(([, file]) => (file === undefined ? [] : [file]));
+
+/** The modules in `scripts`' code whose paths match `pattern`. */
+const modulesLike = (pattern: RegExp, scripts: Iterable<string>) =>
+  [...scripts]
+    .flatMap(modulesOf)
+    .map(({ path }) => path)
+    .filter((path) => pattern.test(path));
+
 /** A `/** … *\/` note of the code's, unless it's a licence, which the build keeps (#3004). */
 const notesIn = (code: string) =>
   [...code.matchAll(/^\s*\/\*\*(?!\/)[\s\S]*?\*\//gm)]
@@ -345,11 +360,7 @@ test("the start screen draws without the editor's code, then loads it while idle
   // (#945), is never among them. Within its budget, and without the component catalogue's data.
   const built = join(desktopDir, "out/renderer");
   const html = readFileSync(join(built, "index.html"), "utf8");
-  const firstLoad = [
-    ...html.matchAll(
-      /<(?:script[^>]*\bsrc|link[^>]*\brel="modulepreload"[^>]*\bhref)="\.\/([^"]+\.js)"/g,
-    ),
-  ].flatMap(([, file]) => (file === undefined ? [] : [file]));
+  const firstLoad = firstScripts(html);
   const builds = firstLoad.map((file) => readFileSync(join(built, file), "utf8"));
   const bytes = builds.reduce((sum, build) => sum + Buffer.byteLength(build), 0);
   const modules = builds.flatMap(modulesOf);
@@ -372,21 +383,32 @@ test("the start screen draws without the editor's code, then loads it while idle
       `${size}, over START_FIRST_LOAD_MOST. If the start screen needs all of it, raise the limit and say so in the pull request. Since it was last set:\n${growth}\nBy package, roughly:\n${byPackage}`,
     )
     .toBeLessThanOrEqual(START_FIRST_LOAD_MOST);
+  // The Help window has both, so the two checks after this can find them: with the bundler's path
+  // comments gone, or the pages moved, they'd pass by finding nothing (anti-pattern 40).
+  const helpScripts = scriptsFrom(
+    built,
+    firstScripts(readFileSync(join(built, "help.html"), "utf8")),
+  );
+  for (const pattern of [HELP_PAGES, MARKDOWN_READER]) {
+    expect
+      .soft(
+        modulesLike(pattern, helpScripts.values()).length,
+        `Nothing in the Help window's build matches ${pattern}, so the checks after this find nothing`,
+      )
+      .toBeGreaterThan(0);
+  }
   // The editor's code too: its first element selected would wait while every page was read.
   const editors = scriptsFrom(built, firstLoad);
   expect(editors.size).toBeGreaterThan(firstLoad.length);
   expect
     .soft(
-      [...editors.values()]
-        .flatMap(modulesOf)
-        .map(({ path }) => path)
-        .filter((path) => HELP_PAGES.test(path)),
+      modulesLike(HELP_PAGES, editors.values()),
       "Help pages, or what reads them, in the editor's window: use `bundledHelpIndex`",
     )
     .toEqual([]);
   expect
     .soft(
-      modules.map(({ path }) => path).filter((path) => MARKDOWN_READER.test(path)),
+      modulesLike(MARKDOWN_READER, builds),
       "What reads Markdown, in the start screen's first load, which shows none",
     )
     .toEqual([]);

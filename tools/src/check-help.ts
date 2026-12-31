@@ -238,14 +238,24 @@ export function checkHelp(
   return [...checkHelpPages({ ...sources, appName }), ...checkHelpWords(sources.files, exceptions)];
 }
 
+/** The index in the file at `path`; none if there's no file, or it can't be read as JSON. */
+function writtenIndex(path: string): unknown {
+  if (!existsSync(path)) return undefined;
+  const text = readFileSync(path, "utf8");
+  try {
+    return JSON.parse(text);
+  } catch {
+    // A merge left its conflict markers in it, say: `pnpm help-index` writes it again.
+    return undefined;
+  }
+}
+
 /**
  * Whether the pages' index under `root` is what `pnpm help-index` would write now (#3004), as a
  * line if not. Only for pages `checkHelp` found nothing wrong with: no index is made of others.
  */
 function checkHelpIndex(root: string): readonly string[] {
-  const path = join(root, HELP_INDEX_PATHS.index);
-  const written: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
-  return isDeepStrictEqual(written, helpIndexIn(root))
+  return isDeepStrictEqual(writtenIndex(join(root, HELP_INDEX_PATHS.index)), helpIndexIn(root))
     ? []
     : [`${HELP_INDEX_PATHS.index} is out of date: run pnpm help-index and commit it`];
 }

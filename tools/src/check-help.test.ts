@@ -177,6 +177,20 @@ describe("the pages' index (#3004)", () => {
     expect(error).toHaveBeenCalledWith(stale);
   });
 
+  it("is out of date, not a crash, with a merge's conflict markers in it", () => {
+    const error = quiet();
+    const root = repository(PAGES, [], LINKS);
+    writeHelpIndex(root);
+    const index = join(root, HELP_INDEX_PATHS.index);
+    const written = readFileSync(index, "utf8");
+    writeFileSync(index, `<<<<<<< HEAD\n${written}=======\n${written}>>>>>>> main\n`);
+    main(root, []);
+    expect(error).toHaveBeenCalledWith(
+      "  apps/desktop/src/renderer/help/help-index.json is out of date: run pnpm help-index and commit it",
+    );
+    expect(process.exitCode).toBe(1);
+  });
+
   it("has the pages in the contents' order, with the headings a ? and an element's help open", () => {
     const explained = { "export.md": `${front("export", "components: [Options]\n")}## Options` };
     const root = repository({ ...PAGES, ...explained }, ["Options"], LINKS);

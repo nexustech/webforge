@@ -380,6 +380,14 @@ describe("newComponent", () => {
     expect(steps).toEqual([`format ${done.written.length - 1}`, "catalogue data", "help index"]);
   });
 
+  it("makes no help index from the old data when the catalogue's data failed", () => {
+    const helpIndex = vi.fn(() => true);
+    const steps = { ...NO_STEPS, format: () => true, catalogueData: () => false, helpIndex };
+    const result = newComponent(request(), repository(), steps);
+    expect(helpIndex).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ catalogueData: false, helpIndexed: false });
+  });
+
   it("refuses a name that isn't a component type", () => {
     expect(() => newComponent(request({ type: "price" }), repository(), NO_STEPS)).toThrow(
       '"price" isn\'t a component type: use PascalCase, such as PriceList',
@@ -532,7 +540,7 @@ describe("pnpm new-component", () => {
     expect(printed(errors)).toContain("--category must be a group the Add panel has: text");
     expect(printed(errors)).toContain("formatting failed: run pnpm format");
     expect(printed(errors)).toContain("its data failed: run pnpm catalogue-data");
-    expect(printed(errors)).toContain("the help index failed: run pnpm help-index");
+    expect(printed(errors)).toContain("the help index wasn't made: run pnpm help-index");
     expect(process.exitCode).toBe(1);
   });
 });
