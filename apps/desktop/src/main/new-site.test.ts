@@ -466,6 +466,16 @@ describe("makeNewSite (2.14a)", () => {
     expect(made().readSite().settings.general.language).toBe("en-GB");
   });
 
+  it.each(["fr", "en", "en-IE"] as const)(
+    "makes the site in the language the person chose, %s, whatever the computer's country (#3150)",
+    async (language) => {
+      const request = { name: "Bakery", theme: "light", template: "cafe", language } as const;
+      await makeNewSite(writer(), sitePath, request, shipped, "GB");
+
+      expect(made().readSite().settings.general.language).toBe(language);
+    },
+  );
+
   it("leaves a template's language that names its region as it is (#3092)", async () => {
     const [folder] = templates as [TemplateFolder];
     // One Site Settings doesn't offer, so only its having a region keeps it.

@@ -14,8 +14,10 @@ afterEach(cleanup);
 const SESSION = "1c2d3e4f-5a6b-4c7d-8e9f-a0b1c2d3e4f5";
 const ABOUT = "Sourdough and rye, baked in Leeds since 1990.";
 
-function setUp(options: FakeAssistantOptions = {}, about: string | null = ABOUT) {
-  const session = createEditorSession(() => siteLibrary, starterSite({ name: "Rise Bakery" }));
+function setUp(options: FakeAssistantOptions = {}, about: string | null = ABOUT, language = "en") {
+  const site = starterSite({ name: "Rise Bakery" });
+  site.settings.general.language = language;
+  const session = createEditorSession(() => siteLibrary, site);
   const asked: DraftRequest[] = [];
   const api = createFakeAssistant({
     delayMs: 0,
@@ -106,6 +108,26 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
     await user.click(within(dialog).getByRole("button", { name: "Keep the Template's Words" }));
     expect(session.history.entries()).toEqual([]);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks for words in the site's language, which stays when there's no draft (#3150)", async () => {
+    const asked: DraftRequest[] = [];
+    const { session, user } = setUp(
+      {
+        draft: (request) => {
+          asked.push(request);
+          return { status: "limit-reached" };
+        },
+      },
+      ABOUT,
+      "fr",
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Words for Your Pages" });
+    await within(dialog).findByRole("alert");
+    await user.click(within(dialog).getByRole("button", { name: "Keep the Template's Words" }));
+
+    expect(asked[0]).toMatchObject({ kind: "business", language: "fr" });
+    expect(session.history.document.getState().settings.general.language).toBe("fr");
   });
 
   it("shows nothing without a paragraph, or while the assistant is off", async () => {

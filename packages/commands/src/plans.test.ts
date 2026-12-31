@@ -66,6 +66,19 @@ describe("a plan (4.12a, AIB-6)", () => {
     expect(history.document.getState()).toEqual(before);
   });
 
+  it("names a step's settings in one paragraph, as the rest of its question is (#3151)", async () => {
+    const { host, confirm } = setup();
+    const input = { general: { language: "fr" }, search: { includeSitemap: false } };
+    await createCommandApi(host).run(
+      "plan",
+      { title: "In French", commands: [{ name: "updateSettings", input }] },
+      app,
+    );
+    expect(confirm.mock.calls[0]?.[0].description).toContain(
+      "Language: from English to French. Include a sitemap for search engines: from yes to no.",
+    );
+  });
+
   it("says once where its picture swaps cleared alt text: ten swaps, a short note (#1371)", async () => {
     const picture = (id: string) =>
       testImage(id, {

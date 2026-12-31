@@ -25,7 +25,7 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
-import { askModelServer, assistantAsNew } from "../model-server.js";
+import { askModelServer, assistantAsNew, turnOnAssistant } from "../model-server.js";
 import { ownComponent, storedOwn } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
@@ -457,6 +457,42 @@ export const CASES: readonly FitCase[] = [
         }),
       ),
     ],
+  },
+  {
+    // Its first step asks two more things while the assistant is on (QS-7, #3150).
+    name: "Start a Site, the assistant on",
+    kind: "dialog",
+    windows: BOTH,
+    open: async ({ app, page }) => {
+      // Never asked: the site isn't made.
+      await turnOnAssistant(page, { baseUrl: "http://127.0.0.1:1234/v1" });
+      await chooseFromMenu(app, page, "File", "Start a Site…");
+      return shown(page.getByRole("dialog", { name: "Start a site" }));
+    },
+    changes: [
+      {
+        name: "a language chosen, with its longest note",
+        run: async (target) => {
+          const language = target.getByRole("combobox", { name: "Site language" });
+          await language.selectOption({ label: "Arabic" });
+          await expect(language).toHaveAccessibleDescription(/The layout stays left to right\.$/);
+          // But for less than a pixel of its 32: a scroll stops on a whole pixel of the screen, which
+          // at 125% leaves 0.15 px of the note outside. Not scrolled to, all of it is.
+          await expect(
+            target.getByText(/The layout stays left to right\.$/),
+            "the note brought into view",
+          ).toBeInViewport({ ratio: 0.97 });
+        },
+      },
+      {
+        name: "the business described",
+        run: (target) =>
+          target
+            .getByRole("textbox", { name: "Tell us about your business" })
+            .fill("A family bakery in Leeds. Warm and calm."),
+      },
+    ],
+    after: ({ page }) => assistantAsNew(page),
   },
   {
     name: "New Site",
@@ -1044,6 +1080,45 @@ export const CASES: readonly FitCase[] = [
       await expect(
         question.getByRole("button", { name: "Allow, and Don't Ask Again on This Site" }),
       ).toBeVisible();
+      return question;
+    },
+  },
+  {
+    // Every setting it names (#3151), long: it scrolls, its buttons in view.
+    name: "Confirm: an AI app's change to many settings",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      // Not waited for, as above.
+      void askAiBridge(app, {
+        kind: "command",
+        name: "updateSettings",
+        input: {
+          general: {
+            name: "Rosa's Bakery and Tea Room",
+            description: "Bread and cakes for the whole of Leeds. ".repeat(7).trim(),
+            language: "fr",
+            styleBrief: "Warm and calm, like the shop: cream and soft browns. ".repeat(30).trim(),
+          },
+          contact: {
+            address: "The Old Mill, 1 High Street, Leeds",
+            openingHours: [{ days: ["tue", "wed", "thu"], opens: "07:00", closes: "15:00" }],
+            openingHoursNote: "Closed on bank holidays and for the first two weeks of August",
+            geo: { latitude: 53.8, longitude: -1.55 },
+          },
+          search: { includeSitemap: false },
+        },
+        app: "Claude",
+        appId: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",
+      }).catch(() => undefined);
+      const question = await shown(
+        page.getByRole("alertdialog", { name: /^Allow Claude to Change Site Settings: / }),
+      );
+      await expect(question).toContainText("Language: from English (United Kingdom) to French.");
+      for (const name of ["Allow", "Cancel"]) {
+        await expect(question.getByRole("button", { name, exact: true })).toBeInViewport({
+          ratio: 1,
+        });
+      }
       return question;
     },
   },
