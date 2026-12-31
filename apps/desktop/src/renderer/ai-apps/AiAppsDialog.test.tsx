@@ -447,9 +447,7 @@ describe("AI apps (4.9)", () => {
       await waitFor(() => expect(button.getAttribute("aria-disabled")).toBe("true"));
       const described = (button.getAttribute("aria-describedby") ?? "").split(" ");
       expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(why);
-      await waitFor(() => expect(button.getAttribute("aria-busy")).toBe("true"), {
-        timeout: 3000,
-      });
+      await waitFor(() => expect(button.getAttribute("aria-busy")).toBe("true"));
     };
     const added = mcp.add.getMockImplementation();
     const adding = Promise.withResolvers<void>();

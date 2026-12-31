@@ -3,8 +3,6 @@ import type { Diagnostics } from "../../../shared/diagnostics.js";
 import { assistantPanelArea } from "../../assistant/area.js";
 import { reportProblemArea } from "../../shell/area.js";
 import { COMMAND_IDS } from "../../shell/command-ids.js";
-// Loaded now, as the window loads it the first time it opens: the check's clock doesn't wait for it.
-import "../../shell/Diagnostics.js";
 import { shellArea } from "../../shell/shell-area.js";
 import { siteCheckArea } from "../../site-check/area.js";
 import { showCrashNotice } from "../../start/startup-notices.js";
@@ -24,6 +22,9 @@ import {
   type,
 } from "./call-judge.test-helper.js";
 import { windowStarting } from "./start.test-helper.js";
+
+// Loaded now, as the window loads it the first time it opens: the check's clock doesn't wait for it.
+await import("../../shell/Diagnostics.js");
 
 // The app's own calls (#3162): the Help menu's dialogs and folders, and a guide on another website.
 

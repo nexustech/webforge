@@ -343,8 +343,9 @@ export function createCommandRegistry({
       const result = command.run();
       if (result instanceof Promise) {
         result.catch((error: unknown) => {
-          // said: here, for a command that doesn't say its own failure (#3162). One that does, or
-          // that the person called off, resolves. Never the error's words, which may hold a path.
+          // For a command that doesn't say its own failure (#3162). One that does, or that the
+          // person called off, resolves. Never the error's words, which may hold a path.
+          // said: app.commandFailed
           reportFailure(`command.${id}`, error);
           toast.error(t("app.commandFailed"));
         });
