@@ -120,8 +120,9 @@ export interface Publisher<D> {
    * answer for is `cancelled` and `unsure` (#3144). On FTP and SFTP it stops at once until the last
    * file has landed, `partWay` once the first has started, as the files already sent stay; after
    * that it's too late, and the publish finishes (#3177).
-   * `movedOn` is called as a file's bytes go and as each old file is removed, however often that
-   * is: one large file sent slowly hasn't stopped (#2850).
+   * `movedOn` is called as a file's bytes go, as each old file is removed and, on FTP and SFTP, at
+   * each answer of the host, however often that is: one large file sent slowly hasn't stopped
+   * (#2850).
    */
   publish(
     build: BuildOutput,

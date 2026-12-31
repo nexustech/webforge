@@ -133,7 +133,7 @@ It also found two things about Netlify sites:
   - Until the last file has landed, it closes the connection at once and ends as `cancelled`.
   - After that the new site is live, so it's too late: the rules, the removals and the last manifest are finished, and it ends as `published`. With nothing to send, it's too late from the first change on the host; with nothing to change, it never is.
   - A host that then answers nothing for 10 seconds, Netlify's figure, fails as `timeout`: each answer starts them again. Any other failure keeps its own reason, and is never called cancelled.
-  - Closing the connection fails every request on it, those made later included. ssh2 never answers one made after it closed, so `sftp.ts` fails those itself.
+  - Closing the connection fails every request on it, those made later included. ssh2 never answers one made after it closed, and its `readFile` makes one as it fails, so `sftp.ts` fails them all itself, those under way too.
   - `partWay` says that a cancel or a failure came once the site's files had begun to change. Main adds it when the worker itself stops while files are being sent.
   - A missing or damaged manifest counts as a first publish: everything is uploaded and nothing removed.
 - **The manifest names its site (version 2, 4.3, architecture review 2 A8).**
