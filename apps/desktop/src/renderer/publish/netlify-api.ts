@@ -32,6 +32,7 @@ export function netlifyThrough(
     forgetSignIn: (handle) => {
       void netlify
         .forgetSignIn(handle)
+        // silent: main drops the sign-in after 30 minutes anyway.
         .catch((error: unknown) => reportFailure("publish.netlify.forget", error));
     },
     signInWithToken: (token) => netlify.signInWithToken(token),

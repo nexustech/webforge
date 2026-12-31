@@ -34,6 +34,9 @@ export const Templates: Story = {};
 /** No templates yet: only Blank. */
 export const NoTemplates: Story = { args: { templates: [] } };
 
+/** The templates couldn't be listed (#3138): said in their place, with Blank still there. */
+export const TemplatesFailed: Story = { args: { templates: [], templatesFailed: true } };
+
 /** The dialog's control labelled `name`, in its portal on the page. */
 function control(canvasElement: HTMLElement, selector: string, name: string): HTMLElement {
   const found = [...canvasElement.ownerDocument.querySelectorAll<HTMLElement>(selector)].find(

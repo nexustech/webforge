@@ -45,6 +45,17 @@ export const Picker: Story = {
   },
 };
 
+/** The picker when the computer's fonts couldn't be read (#3138): the bundled ones, and that said. */
+export const PickerListFailed: Story = {
+  args: {
+    fonts: () => ({ ...FONTS, list: () => Promise.reject(new Error("The fonts can't be read")) }),
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button"));
+    await within(document.body).findByText(t("fonts.picker.listFailed"));
+  },
+};
+
 /** *Browse all fonts* listed: the fonts there are to download, under To download. */
 export const Browsed: Story = {
   play: async ({ canvasElement }) => {

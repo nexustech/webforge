@@ -81,6 +81,7 @@ export function registerWhileAway(deps: WhileAwayDeps): WhileAway {
         shown.setState({ changes });
       }
     } catch (error) {
+      // said: ai.away.failed
       reportFailure("ai.away.undoAll", error);
       deps.notify(t("ai.away.failed"));
     } finally {

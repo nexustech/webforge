@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
+import type { WebforgeApi } from "../../shared/webforge-api.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
 import { fakePreloadApi } from "../testing/preload.js";
@@ -20,14 +23,14 @@ beforeAll(async () => {
 const findEditor = () => screen.findByRole("textbox", { name: "Stylesheet (custom.css)" });
 
 /** The panel as the area registers it, in `level` mode. */
-function setUp(level: "simple" | "advanced") {
+function setUp(level: "simple" | "advanced", canvas: Partial<WebforgeApi["canvas"]> = {}) {
   const session = sessionWith();
   const { panels, commands } = registriesForTest();
   const preferences = preferencesForTest({
     preferences: { editorLevel: level },
   });
   const show = vi.spyOn(panels, "show");
-  const api = fakePreloadApi();
+  const api = fakePreloadApi({ canvas });
   const remove = registerStylesheetPanel({
     session,
     panels,
@@ -141,4 +144,32 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
     expect(reopened.textContent).toBe("");
     expect(reopened.contains(document.activeElement)).toBe(false);
   });
+
+  it.each([
+    [COMMAND_IDS.stylesheetTarget, "stylesheet.target.failed"],
+    [COMMAND_IDS.stylesheetMoveLook, "stylesheet.move.failed"],
+  ] as const)(
+    "says so when the canvas's styles couldn't be read: %s (#3138)",
+    async (id, words) => {
+      const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+      const fails = () => Promise.reject(new Error("gone"));
+      const { session, commands } = setUp("advanced", { classCss: fails, itemHtml: fails });
+      const home = session.history.document.getState().homePageId;
+      const [first] = session.history.document.getState().pages[home]?.doc.content ?? [];
+      if (first === undefined) throw new Error("Nothing on the home page");
+      act(() => {
+        // A look of its own, which is what moves.
+        session.edit("props", "Edited look", (draft) => {
+          const node = draft.pages[home]?.doc.content[0];
+          if (node !== undefined) node.props.lookCorners = "large";
+        });
+        session.select(first.props.id);
+      });
+
+      commands.run(id);
+
+      await vi.waitFor(() => expect(said).toHaveBeenCalledWith(t(words)));
+      said.mockRestore();
+    },
+  );
 });

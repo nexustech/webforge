@@ -58,6 +58,7 @@ function ClassPreview({
   readonly theme: ThemeTokens;
   readonly canvas: () => CanvasApi;
 }) {
+  // said: editPanel.classes.previewNone (untrue of a failure, which #3162 puts right)
   const css = useLoaded([canvas, theme, name], () => cssOf(canvas, theme, [name]), {
     context: "classes.preview",
   });
@@ -136,6 +137,7 @@ export function ClassesField({
     const names = classesOf(stored);
     if (names.length === 0) return;
     let live = true;
+    // silent: no class is marked as unknown, and each still works.
     void callMain(() => cssOf(canvas, theme, names), { context: "classes.check" }).then((css) => {
       if (!live || css === undefined) return;
       setUnknown({ value: stored, names: names.filter((_, index) => css[index] === null) });

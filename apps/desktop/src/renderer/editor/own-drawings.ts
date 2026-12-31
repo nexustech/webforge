@@ -401,6 +401,7 @@ export function createOwnDrawings({
         const drawing = drawingOf(result);
         return drawing === undefined ? undefined : { drawing, isDead: hasDied(result) };
       } catch (error) {
+        // silent: it is drawn again once, after a minute, and the canvas keeps what it shows.
         reportFailure("canvas.ownComponents", error);
         return undefined;
       }

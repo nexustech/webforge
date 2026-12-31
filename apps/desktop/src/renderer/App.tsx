@@ -116,6 +116,7 @@ export function App({
   // Spelling is checked in the site's language, including after Site Settings changes it (1.22).
   useEffect(() => {
     api.app.setSpellCheckLanguage(siteLanguage).catch((error: unknown) => {
+      // silent: spelling goes on in the language it was checked in; nobody asked for this.
       reportFailure("spellcheck.language", error);
     });
   }, [api, siteLanguage]);

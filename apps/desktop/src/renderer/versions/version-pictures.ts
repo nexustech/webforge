@@ -33,7 +33,7 @@ export function versionPictures<T>(
     drawing = true;
     try {
       for (let version = waiting.shift(); version !== undefined && !stopped; ) {
-        // One that fails is reported where it's drawn; the rest are still asked for.
+        // silent: that version is listed without its picture; the rest are still asked for.
         await draw(version).catch((error: unknown) => reportFailure("versions.picture", error));
         version = waiting.shift();
       }

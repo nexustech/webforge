@@ -49,6 +49,7 @@ export function useLoaded<T>(
   // Read as the load starts: what it calls isn't what it's keyed on. Logged however it ends; said
   // only if it's still wanted (below).
   const start = useEffectEvent(() => ({
+    // said: useLoaded() says `failed` itself, or gives its caller `failed` to show.
     answer: callMain(async () => ({ value: await load() }), { context: options.context }),
     failed: options.failed,
   }));

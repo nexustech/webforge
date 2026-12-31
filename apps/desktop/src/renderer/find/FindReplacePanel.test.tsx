@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import type { NodeDoc } from "@webforge/model";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -153,6 +155,24 @@ describe("Find and Replace, as the area registers it", () => {
       "Replaced “Smith” with “Smyth” in 1 place",
     ]);
     expect(screen.getByRole("status").textContent).toBe("Nothing found.");
+  });
+
+  it("says so when Replace All failed, and changes nothing (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const { session } = setUp();
+    vi.spyOn(session, "edit").mockImplementationOnce(() => {
+      throw new Error("It can't be changed");
+    });
+    type("Find", "Smith");
+    type("Replace with", "Smyth");
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Replace All" }));
+    });
+
+    await vi.waitFor(() => expect(said).toHaveBeenCalledWith(t("action.failed")));
+    expect(session.history.entries()).toEqual([]);
+    said.mockRestore();
   });
 });
 

@@ -1,4 +1,4 @@
-import { EmptyState } from "@webforge/editor-ui";
+import { EmptyState, ErrorText } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
 import type { ReactNode } from "react";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
@@ -40,6 +40,8 @@ export type TurnView = {
   readonly message: string;
   /** The reply's text so far. */
   readonly reply: string;
+  /** It couldn't be read again once it was done, so what came as it loaded may be missing (#3138). */
+  readonly partMissing?: boolean | undefined;
   readonly state: "replying" | "done" | "failed";
   readonly stop?: StopReason | undefined;
   /** An `AssistantErrorCode`, worded here: never the provider's own text. */
@@ -134,6 +136,9 @@ function Turn({
         ) : (
           <ReplyText text={turn.reply} onOpenLink={(href) => onOpenLink(href, turn.replyId)} />
         )}
+        {turn.partMissing === true ? (
+          <ErrorText role="alert" message={t("assistant.reply.partMissing")} />
+        ) : null}
         {turn.tools.length === 0 ? null : <ToolSummary tools={turn.tools} />}
         {asked?.(turn)}
         {turn.state === "done" && turn.stop !== undefined && turn.stop !== "end" ? (

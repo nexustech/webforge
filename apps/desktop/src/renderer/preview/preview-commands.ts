@@ -237,13 +237,14 @@ export function registerPreviewCommands(
   });
   /** Tells an AI app waiting for the preview's address that no open follows (logged only). */
   const cancelNext = () =>
+    // silent: nobody at this computer waits for it, only an AI app, which stops by itself.
     void callMain(() => api.cancelNext(sessionId()), { context: "preview.cancel" });
   const follow = () => {
     if (following !== undefined) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let changedSince = false;
     const send = () => {
-      // Logged only: the next change sends the site again, and nobody is waiting on this one.
+      // silent: the next change sends the site again, and nobody is waiting on this one.
       void callMain(() => api.update(sessionId(), content()), { context: "preview.update" });
       timer = setTimeout(() => {
         timer = undefined;
@@ -268,7 +269,7 @@ export function registerPreviewCommands(
       if (ui.pageId === before.pageId) return;
       // The change that added the page goes first, so main knows a build with it is coming (#2881).
       sendWaiting();
-      // Logged only: the preview stays open at the page it shows, and the person can go on.
+      // silent: the preview stays open at the page it shows, and the person can go on.
       void callMain(() => api.show(page()), { context: "preview.show" });
     });
     following = () => {
@@ -299,6 +300,7 @@ export function registerPreviewCommands(
     // The notice, once there may be one: what the outcome replaces.
     let notice: string | number | undefined;
     const save = (operationId: string) =>
+      // said: preview.save.drawFailed
       callMain(
         () =>
           api.savePage(
@@ -406,7 +408,7 @@ export function registerPreviewCommands(
           const set = phoneRuns.setter();
           const run = ++latestRun;
           set.replace({ status: "starting" });
-          // Logged only: the phone's dialog shows that it failed.
+          // said: preview.phone.failed (in the phone's dialog)
           void callMain(() => api.phone(sessionId(), content(), page()), {
             context: "preview.phone",
           }).then((address) => {

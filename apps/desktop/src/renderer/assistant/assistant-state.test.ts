@@ -602,6 +602,28 @@ describe("a call main couldn't answer (#3085)", () => {
     panel.dispose();
   });
 
+  it("says part of a reply may be missing when it couldn't be read again (#3138)", async () => {
+    // Loaded part-way through the reply, so it's read again once done.
+    const half = { ...earlierTurn("Hi", "Hel"), state: "replying" as const };
+    const api = createFakeAssistant({ delayMs: 0, conversation: [half] });
+    const panel = await ready(api);
+    vi.spyOn(api, "conversation").mockRejectedValueOnce(new Error("IPC failed"));
+    api.emit({
+      session: "site-1",
+      type: "reply-done",
+      replyId: half.replyId,
+      stop: "end",
+      costUsd: 0,
+      month: { spentUsd: 0, limitUsd: 5 },
+      steps: [],
+      links: [],
+    });
+    await vi.waitFor(() =>
+      expect(panel.state.getState().turns).toMatchObject([{ reply: "Hel", partMissing: true }]),
+    );
+    panel.dispose();
+  });
+
   it("takes away only the turns there when New Conversation was pressed", async () => {
     const api = createFakeAssistant({ delayMs: 0, conversation: [earlierTurn("Hi", "Hello.")] });
     const panel = await ready(api);

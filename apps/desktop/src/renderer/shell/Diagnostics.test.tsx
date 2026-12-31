@@ -210,6 +210,21 @@ describe("Help › Diagnostics… (5.41, BD-2)", () => {
     expect(after.queryByText("Sites exported: 1")).toBeNull();
   });
 
+  it("says so when the counts couldn't be cleared, and goes on showing them (#3138)", async () => {
+    const { api, open, user } = setUp();
+    vi.mocked(api.clearDiagnostics).mockRejectedValueOnce(new Error("locked"));
+    const dialog = await open();
+    await dialog.findByText("Sites exported: 1");
+
+    await user.click(dialog.getByRole("button", { name: "Clear…" }));
+    const ask = within(await screen.findByRole("alertdialog"));
+    await user.click(ask.getByRole("button", { name: "Clear" }));
+
+    const after = within(screen.getByRole("dialog", { name: "Diagnostics" }));
+    expect(await after.findByText(t("diagnostics.status.clear-failed"))).toBeDefined();
+    expect(after.getByText("Sites exported: 1")).toBeDefined();
+  });
+
   it("shows nothing of the last opening's Clear… when opened again, then the summary read (#2009)", async () => {
     const { api, open, user } = setUp();
     const cleared = "9b8a7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d";

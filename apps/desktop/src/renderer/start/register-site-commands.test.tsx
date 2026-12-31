@@ -193,6 +193,32 @@ describe("New Site and the quick start's late answers (#2581)", () => {
   });
 });
 
+describe("templates that couldn't be listed (#3138)", () => {
+  const list = () => Promise.reject(new Error("gone"));
+  const failed = () => document.body.textContent?.includes(t("newSite.templatesFailed"));
+
+  it("is said in New Site, where Blank can still be made", async () => {
+    const { run } = setUp({ list });
+    await run(COMMAND_IDS.newSite);
+    expect(dialogTitle()).toBe(t("newSite.title"));
+    expect(failed()).toBe(true);
+    expect(document.body.textContent).toContain(t("newSite.blank"));
+  });
+
+  it("is said in Start a Site, and in New Site opened from there", async () => {
+    const { run, settle } = setUp({ list });
+    await run(COMMAND_IDS.quickStart);
+    expect(dialogTitle()).toBe(t("quickStart.title"));
+    screen.getByRole("button", { name: new RegExp(`${t("quickStart.step.look")}$`) }).click();
+    await settle();
+    expect(failed()).toBe(true);
+    screen.getByRole("button", { name: t("quickStart.chooseTemplate") }).click();
+    await settle();
+    expect(dialogTitle()).toBe(t("newSite.title"));
+    expect(failed()).toBe(true);
+  });
+});
+
 describe("the quick start's choice of language (#3150)", () => {
   const status = () => Promise.resolve({ ...FAKE_STATUS, enabled: true });
   const choice = () =>

@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
   type OwnDrawingsByKey,
@@ -148,17 +148,17 @@ async function publishThrough(
   }
 }
 
+/** The one notice that a cancelled publish to `destinationId` may be live. */
+const cancelUnsureId = (destinationId: string) => `publish.run.cancelUnsure.${destinationId}`;
+
 /**
- * Says, in place of notice `id`, that a cancelled publish may be live (#3144). It's all the person
- * hears of it, so it stays until they close it.
+ * Says that a cancelled publish to `destinationId` may be live (#3144). It's all the person hears
+ * of it, so it stays until they close it or a publish there is live.
  */
-export function sayCancelUnsure(id?: string | number): void {
+export function sayCancelUnsure(destinationId: string): void {
   toast.error(t("publish.run.cancelUnsure"), {
-    ...(id === undefined ? {} : { id }),
-    description: null,
-    action: null,
-    duration: Number.POSITIVE_INFINITY,
-    closeButton: true,
+    id: cancelUnsureId(destinationId),
+    ...UNTIL_CLOSED,
   });
 }
 
@@ -204,15 +204,17 @@ async function publishChecked(
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);
+        // What's live there is known now, whatever a cancelled publish before it did.
+        toast.dismiss(cancelUnsureId(destination.id));
         const { status: _published, leftOut, ...live } = result;
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);
         return;
       }
       case "cancelled":
+        toast.dismiss(progress);
         // Not closed as if nothing had changed: the website may have (#3144).
-        if (result.unsure === true) sayCancelUnsure(progress);
-        else toast.dismiss(progress);
+        if (result.unsure === true) sayCancelUnsure(destination.id);
         return;
       case "must-fix":
         if (versionId !== undefined) {

@@ -4,6 +4,7 @@ import { FilesIcon } from "lucide-react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { ChosenPostFiles } from "../../shared/ipc/posts.js";
+import { callMain } from "../call-main.js";
 import type { AskFirst } from "../editor/ask-first.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument, useUi } from "../editor/use-document.js";
@@ -63,7 +64,10 @@ export function pagesPanelActions(
 ): PagesPanelActions {
   return {
     importPosts: (collectionId) => {
-      void importChosenPosts(session, collectionId, imports);
+      void callMain(() => importChosenPosts(session, collectionId, imports), {
+        context: "blog.import",
+        failed: t("action.failed"),
+      });
     },
     show: (pageId) => session.showPage(pageId),
     add: (name) => {

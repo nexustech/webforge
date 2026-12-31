@@ -4,6 +4,7 @@ import { appChannels, type LicencesResult, noticesFileSchema } from "../shared/i
 import type { CallsFeature } from "./app-feature.js";
 import { registerDomain } from "./ipc.js";
 import { logFailure } from "./log.js";
+import { openedPath } from "./opened-path.js";
 
 /** Where the app's licences are: its build's notices, and Chromium's own. */
 export type LicenceFiles = {
@@ -84,13 +85,7 @@ export function licencesFeature(deps: LicenceDeps): CallsFeature {
             if (result.status === "failed") listed = undefined;
             return result;
           },
-          openChromiumLicences: async () => {
-            try {
-              return (await openPath(files.chromium)) === "";
-            } catch {
-              return false;
-            }
-          },
+          openChromiumLicences: () => openedPath(openPath, files.chromium),
         },
       );
     },

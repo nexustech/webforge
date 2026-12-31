@@ -38,6 +38,7 @@ export function KeyForm({ opened, label, api }: KeyFormProps) {
     const sent = key;
     setSaid(undefined);
     setOnItsWay(sent);
+    // said: assistant.provider.saveKey.failed
     const result = await callMain(() => api.setKey(sent), { context: "assistant.key" });
     const status = result?.status ?? "failed";
     setOnItsWay("");

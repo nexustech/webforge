@@ -40,9 +40,13 @@ export type DraftApi = Pick<
   "status" | "onEvent" | "siteConsent" | "setSiteConsent" | "draft" | "cancelDraft"
 >;
 
-/** The assistant's status as main says it, kept up to date; null until it has come. */
+/**
+ * The assistant's status as main says it, kept up to date: null until it has come, and whether it
+ * `isUnread`, as the call failed.
+ */
 export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">) {
   const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [isUnread, setIsUnread] = useState(false);
   useEffect(() => {
     let live = true;
     // Started in the chain, so a stand-in whose call isn't a promise can't throw here.
@@ -52,7 +56,12 @@ export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">
         (next) => {
           if (live) setStatus(next);
         },
-        (error: unknown) => reportFailure("assistant.status", error),
+        (error: unknown) => {
+          // said: assistant.business.readFailed where a draft was to start by itself. Elsewhere the
+          // writing help is left out.
+          reportFailure("assistant.status", error);
+          if (live) setIsUnread(true);
+        },
       );
     const stop = api.onEvent((event) => {
       if (event.type === "status") setStatus(event.status);
@@ -62,7 +71,7 @@ export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">
       stop();
     };
   }, [api]);
-  return status;
+  return { status, isUnread };
 }
 
 /** `request`'s draft from main, by its id, or `failed` if the call itself failed. */
@@ -75,6 +84,7 @@ async function draftOrFailure(
   try {
     return await api.draft(sessionId, request, draftId);
   } catch (error) {
+    // said: assistant.error.failed
     reportFailure("assistant.draft", error);
     return { status: "failed" };
   }
@@ -118,6 +128,7 @@ function cancelWriting(writing: { current: Writing | null }) {
   const under = writing.current;
   if (under === null) return;
   writing.current = null;
+  // silent: the person has gone on; the draft is dropped when it comes.
   const failed = (error: unknown) => reportFailure("assistant.cancelDraft", error);
   // Sent now, not in a later task: a draft asked for straight after reaches main behind it, so
   // the site is free for it (#2660).
@@ -186,6 +197,7 @@ export function useDraft(
     if (away === null || away.kind === "this-computer") return write(asked);
     setState({ step: "writing" });
     const consent = await api.siteConsent(sessionId).catch((error: unknown) => {
+      // silent: the site's question is asked again, and its answer kept.
       reportFailure("assistant.siteConsent", error);
       return { asked: false, allowed: false };
     });
@@ -224,6 +236,7 @@ export function useDraft(
       .then(
         () => true,
         (error: unknown) => {
+          // said: assistant.error.failed
           reportFailure("assistant.siteConsent", error);
           return false;
         },

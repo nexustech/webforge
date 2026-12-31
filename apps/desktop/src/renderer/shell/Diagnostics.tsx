@@ -44,7 +44,7 @@ const SECTIONS = [
 const sectionOf = (field: DiagnosticCount) => field.split(".")[0] as (typeof SECTIONS)[number];
 
 /** What became of the person's last action. */
-type DiagnosticsStatus = "saved" | "save-failed" | "folder-failed" | "cleared";
+type DiagnosticsStatus = "saved" | "save-failed" | "folder-failed" | "cleared" | "clear-failed";
 
 /**
  * One count as the window says it: its words, and the name it's by, if any, in the app's words
@@ -261,6 +261,7 @@ export function DiagnosticsWindow({ open, onOpenChange, opened, api }: Diagnosti
   // included, starts with nothing said, and reads again.
   const [status, setStatus] = useOpeningState<DiagnosticsStatus | null>(opened);
   const [cleared, setCleared] = useOpeningState<Loaded<Diagnostics | null>>(opened);
+  // said: diagnostics.unavailable
   const read = useLoaded(opened === null ? undefined : [opened], () => api.getDiagnostics(), {
     context: "diagnostics.read",
   });
@@ -295,7 +296,11 @@ export function DiagnosticsWindow({ open, onOpenChange, opened, api }: Diagnosti
             setCleared({ status: "ready", value: cleared });
             setStatus("cleared");
           },
-          (error: unknown) => reportFailure("diagnostics.clear", error),
+          (error: unknown) => {
+            // said: diagnostics.status.clear-failed
+            reportFailure("diagnostics.clear", error);
+            setStatus("clear-failed");
+          },
         );
       }}
     />

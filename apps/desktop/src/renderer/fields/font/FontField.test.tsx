@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FieldRendererProps } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { FONT_CATALOGUE } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FontsApi } from "../../../shared/ipc/fonts.js";
@@ -132,6 +133,43 @@ describe("the font field (2.3a)", () => {
 
     await vi.waitFor(() => expect(failures).toHaveBeenCalledWith("fonts.list", expect.any(String)));
     expect(String(failures.mock.calls)).not.toContain("rosa");
+  });
+
+  it("says in the picker that the computer's fonts couldn't be read, until they are (#3138)", async () => {
+    const fonts = fakeFonts();
+    const list = vi.spyOn(fonts, "list").mockRejectedValue(new Error("locked"));
+    const { user } = setUp(undefined, fonts);
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("fonts.picker.listFailed"));
+    // The bundled ones are still there to choose from.
+    expect(screen.getAllByRole("option").length).toBeGreaterThan(1);
+
+    await user.keyboard("{Escape}");
+    list.mockRestore();
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
+  it("says so too when they could be read as the field was drawn, not as the picker opened (#3138)", async () => {
+    const fonts = fakeFonts();
+    const list = vi.spyOn(fonts, "list");
+    const { user } = setUp(undefined, fonts);
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+    list.mockRejectedValue(new Error("locked"));
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(t("fonts.picker.listFailed"));
+  });
+
+  it("keeps the latest list when an earlier read fails late (#3138)", async () => {
+    const fonts = fakeFonts();
+    const first = Promise.withResolvers<never>();
+    const list = vi.spyOn(fonts, "list").mockReturnValueOnce(first.promise);
+    const { user } = setUp(undefined, fonts);
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    first.reject(new Error("locked"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says why a font didn't download, and changes nothing", async () => {

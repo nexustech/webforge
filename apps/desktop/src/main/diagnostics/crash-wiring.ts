@@ -6,6 +6,7 @@ import { appChannels } from "../../shared/ipc/app.js";
 import { COMPONENT_COMPILER } from "../component-compiler.js";
 import { sealedContents } from "../hidden-windows.js";
 import { registerDomain } from "../ipc.js";
+import { openedPath } from "../opened-path.js";
 import { installCrashHandlers } from "./crash-handlers.js";
 import { createCrashReports } from "./crash-reports.js";
 
@@ -43,10 +44,11 @@ export function startCrashReports(primary: boolean) {
     sealedContents.is,
   );
 
-  const openFolder = async () => {
-    mkdirSync(reports.dir, { recursive: true });
-    await shell.openPath(reports.dir);
-  };
+  const openFolder = () =>
+    openedPath(async (dir) => {
+      mkdirSync(dir, { recursive: true });
+      return shell.openPath(dir);
+    }, reports.dir);
 
   return {
     /**
@@ -65,9 +67,7 @@ export function startCrashReports(primary: boolean) {
           reportError: appChannels.reportError,
         },
         {
-          openCrashReports: async () => {
-            await openFolder();
-          },
+          openCrashReports: openFolder,
           // The window's notice after a crash (#1733): told only once it has shown, so a window
           // that starts over before then leaves it for the next.
           hasCrashNotice: () => reports.hasUnseen(),

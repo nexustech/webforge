@@ -22,6 +22,7 @@ export const settingsArea: ShellArea<StartContext> = {
       .then((answer) => {
         automatic = answer;
       })
+      // silent: Settings › Updates leaves out whether they come by themselves.
       .catch((error: unknown) => reportFailure("settings.updatesAutomatic", error));
     return disposers(
       // Settings… and Site Settings…, and the dialog they open (#2008: drawn by the window).

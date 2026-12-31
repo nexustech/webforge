@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConversationView, type TurnView } from "./ConversationView.js";
 
@@ -34,6 +35,11 @@ describe("ConversationView (6.9c)", () => {
     expect(log.getByText("This reply cost $0.0042")).toBeDefined();
     expect(log.getByText("card")).toBeDefined();
     expect(screen.getByRole("log").getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("says when a reply's end couldn't be read, and only then (#3138)", () => {
+    shown([turn(), turn({ replyId: "r2", partMissing: true })]);
+    expect(screen.getAllByText(t("assistant.reply.partMissing"))).toHaveLength(1);
   });
 
   it("says it is replying before any text, with nothing after it until it ends", () => {
