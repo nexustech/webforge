@@ -6,7 +6,7 @@ import { disposers } from "../editor/disposers.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import { type HelpTopic, helpLinkOf } from "./HelpButton.js";
-import { bundledHelpLibrary, type HelpLibrary } from "./help-library.js";
+import { bundledHelpIndex, type HelpIndex } from "./help-index.js";
 
 /**
  * `search` cut to what a Help target holds ({@link HELP_SEARCH_MOST}), between characters as a
@@ -49,7 +49,7 @@ export const openHelpAt = (help: Pick<HelpApi, "open">, topic: HelpTopic): void 
 export function registerHelpCommands(
   commands: Pick<CommandRegistry, "register">,
   help: Pick<HelpApi, "open">,
-  library: HelpLibrary = bundledHelpLibrary(),
+  index: Pick<HelpIndex, "ordered"> = bundledHelpIndex(),
 ): () => void {
   const open = (target: HelpTarget) => openHelpWith(help, target);
   return disposers(
@@ -59,7 +59,7 @@ export function registerHelpCommands(
       menu: "help",
       run: () => open({}),
     }),
-    ...library.ordered.map((page) =>
+    ...index.ordered.map((page) =>
       commands.register({
         id: `help.page.${page.id}`,
         label: page.title,

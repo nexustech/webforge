@@ -17,14 +17,13 @@
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
-import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { optionIn } from "@webforge/tools/lib/args";
 import { componentKinds } from "@webforge/tools/lib/component-kinds";
 import { lucideNames } from "@webforge/tools/lib/lucide";
 import { type Names, namesOf } from "@webforge/tools/lib/names";
-import { formatWritten } from "@webforge/tools/lib/run";
+import { formatWritten, runPnpm } from "@webforge/tools/lib/run";
 import { addEntry, addImportLine } from "@webforge/tools/lib/text-edits";
 
 /** Where a component goes: see `ComponentPlace` in site-components. */
@@ -336,14 +335,9 @@ export type NewComponentResult = {
   readonly catalogueData: boolean;
 };
 
-/** Runs `pnpm <args>` in the repository at `root`; false if it failed. */
-function pnpm(args: readonly string[], root: string): boolean {
-  return spawnSync("pnpm", args, { cwd: root, stdio: "ignore", shell: true }).status === 0;
-}
-
 const STEPS: NewComponentSteps = {
   format: formatWritten,
-  catalogueData: (root) => pnpm(["catalogue-data"], root),
+  catalogueData: (root) => runPnpm(["catalogue-data"], root),
   today: new Date().toISOString().slice(0, 10),
 };
 

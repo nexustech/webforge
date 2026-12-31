@@ -15,17 +15,20 @@
 // such as picture for Image, unless `HELP_WORD_EXCEPTIONS` lets that phrase through and says why.
 // And it fails when the help page what-you-get.md or the README doesn't say, word for word, the
 // three sentences the start screen's welcome shows (`OFFER`, UC-5, #1526): they're worded once.
+// It fails while the pages' index (`help-index.json`, #3004) is out of date: `pnpm help-index`.
 // Last, it fails when themes.md leaves out a theme setting, a theme or a font pairing
 // (`check-theme-help.ts`, #2109, #2113).
 //
 // `ts-imports.ts` lets Node run it: the theme's description is in a package whose relative imports
 // name built files.
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { checkHelpPages, helpComponentsOf } from "@webforge/help/pages";
 import { AVOIDED_WORDS } from "@webforge/i18n/avoided-words";
 import { OFFER_KEYS, OFFER_PAGE } from "@webforge/i18n/offer";
+import { HELP_INDEX_PATHS, helpIndexIn } from "./build-help-index.js";
 import { checkThemeHelp, THEME_PAGE } from "./check-theme-help.js";
 
 /** Where the pages, the catalogue and the strings are, from the repository root. */
@@ -255,13 +258,27 @@ export function checkHelp(
   return [...pages, ...checkHelpWords(files, exceptions)];
 }
 
+/**
+ * Whether the pages' index under `root` is what `pnpm help-index` would write now (#3004), as a
+ * line if not. Only for pages `checkHelp` found nothing wrong with: no index is made of others.
+ */
+export function checkHelpIndex(root: string): readonly string[] {
+  const path = join(root, HELP_INDEX_PATHS.index);
+  const written: unknown = existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : undefined;
+  return isDeepStrictEqual(written, helpIndexIn(root))
+    ? []
+    : [`${HELP_INDEX_PATHS.index} is out of date: run pnpm help-index and commit it`];
+}
+
 /** Checks the help pages under `root` and says what it found; sets a failing exit code if any. */
 export function main(
   root = process.cwd(),
   exceptions: readonly HelpWordException[] = HELP_WORD_EXCEPTIONS,
 ): void {
+  const pages = checkHelp(root, exceptions);
   const problems = [
-    ...checkHelp(root, exceptions),
+    ...pages,
+    ...(pages.length > 0 ? [] : checkHelpIndex(root)),
     ...checkOfferWording(root),
     ...checkThemeHelp(readFileSync(join(root, HELP_PATHS.pages, THEME_PAGE), "utf8")),
   ];

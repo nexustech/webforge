@@ -3,7 +3,15 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { type ElectronApplication, expect, type Page, test } from "@playwright/test";
 import { crashReportFiles, mainLogPath } from "../app-output.js";
-import { OPEN_WAIT } from "./budget.js";
+import { OPEN_WAIT, reportOverBudget } from "./budget.js";
+import {
+  growthLines,
+  kindAt,
+  modulesOf,
+  packageAt,
+  weighBy,
+  weightLines,
+} from "./bundle-packages.js";
 import {
   APP_START_TIMEOUT_MS,
   desktopDir,
@@ -21,17 +29,46 @@ import { CANVAS_FRAME } from "./selectors.js";
 const STARTER_HEADING = "Welcome";
 
 /**
- * The most the start screen's first load may come to (#896, #2008): the scripts its built page loads
- * at once, its entry and what that preloads, in bytes: 3,160,877 on 27 Dec 2026, with 5% to grow. It
- * was 3,009,124 on 11 Dec. Over half of the last 26 KB is the title bar's, which the start screen draws
- * at once: it folds and fits itself to its room (#2475), and brings the toolbars' fitting with it. The
- * rest is mostly English strings (Export's, the canvas's, a carousel's). 3,316,680 on 31 Dec, when
- * the words for failures that said nothing (#3138) added 4 KB and this went up by 40 KB. Something large the start
- * screen needs only now and then loads when it's used, as Diagnostics' dialog does
- * (`React.lazy`, `shell/diagnostics-command.tsx`). A pull request that does need more raises this
- * in its own diff, saying why, so the raise is reviewed.
+ * The most the start screen's first load may come to (#896, #2008, #3004): the scripts its built page
+ * loads at once, its entry and what that preloads, in bytes. 2,511,307 on
+ * 31 Dec 2026, so about 240,000 of room:
+ * some ten days at the pace of late December, 22,000 a day. The checks beside it, by name, catch
+ * something large: the help pages, `marked` and the component catalogue.
+ *
+ * The Monday look back reads the size (`docs/weekly-look-back.md`) and sets this again. A pull request
+ * that meets it in between, with code the start screen needs, raises it in its own diff, saying why,
+ * and doesn't rearrange code to fit. Something large it needs only now and then loads when it's
+ * used, as Diagnostics' dialog does (`React.lazy`, `shell/diagnostics-command.tsx`).
+ *
+ * Its history: 3,009,124 on 11 Dec 2026; 3,160,877 on 27 Dec; 3,316,680 on 31 Dec, and 3,320,729 with
+ * the words for failures that said nothing (#3138); then a quarter less, without the code's notes
+ * and the help pages (#3004).
  */
-const START_FIRST_LOAD_MOST = 3_360_000;
+const START_FIRST_LOAD_MOST = 2_750_000;
+
+/** From this size a run says how near the limit is, and passes: a second chance before it's met. */
+const START_FIRST_LOAD_NOTED = START_FIRST_LOAD_MOST - 70_000;
+
+/**
+ * The first load by kind of code when the limit was last set, for a failure to say which grew
+ * (#3004). Set again with it, from what the test prints.
+ */
+const START_FIRST_LOAD_WAS: Readonly<Record<string, number>> = {
+  "our own code": 923_310,
+  "react-dom": 537_376,
+  "other dependencies": 513_002,
+  "English strings": 348_122,
+  zod: 189_497,
+};
+
+/** What the start screen has an index of in its place (#3004): the help pages, and their reader. */
+const HELP_PAGES = /(?:^|\/)docs\/help\/|\bnode_modules\/marked\//;
+
+/** A `/** … *\/` note of the code's, unless it's a licence, which the build keeps (#3004). */
+const notesIn = (code: string) =>
+  [...code.matchAll(/^\s*\/\*\*(?!\/)[\s\S]*?\*\//gm)]
+    .map(([note]) => note)
+    .filter((note) => !/@license|@preserve/.test(note));
 
 /**
  * A word that marks the component catalogue's data and the editor's code that reads it (#2008):
@@ -294,10 +331,37 @@ test("the start screen draws without the editor's code, then loads it while idle
   ].flatMap(([, file]) => (file === undefined ? [] : [file]));
   const builds = firstLoad.map((file) => readFileSync(join(built, file), "utf8"));
   const bytes = builds.reduce((sum, build) => sum + Buffer.byteLength(build), 0);
-  // Soft, so a first load over its budget says too whether the catalogue is why.
+  const modules = builds.flatMap(modulesOf);
+  const size = `The start screen's first load: ${firstLoad.length} files, ${bytes} bytes`;
+  const kinds = weighBy(modules, kindAt);
+  console.log(`${size}\n${weightLines(kinds)}`);
+  const byPackage = weightLines(weighBy(modules, packageAt));
+  if (bytes >= START_FIRST_LOAD_NOTED && bytes <= START_FIRST_LOAD_MOST) {
+    reportOverBudget(
+      `${size}, under its limit of ${START_FIRST_LOAD_MOST}, which the Monday look back sets again\n${growthLines(kinds, START_FIRST_LOAD_WAS)}`,
+      "Near its limit",
+    );
+  }
+  // Soft, so a first load over its budget says too whether something named below is why.
   expect
-    .soft(bytes, `The start screen's first load: ${firstLoad.join(", ")}`)
+    .soft(
+      bytes,
+      `${size}, over START_FIRST_LOAD_MOST. If the start screen needs all of it, raise the limit and say so in the pull request. Since it was last set:\n${growthLines(kinds, START_FIRST_LOAD_WAS)}\nBy package, roughly:\n${byPackage}`,
+    )
     .toBeLessThanOrEqual(START_FIRST_LOAD_MOST);
+  expect
+    .soft(
+      modules.map(({ path }) => path).filter((path) => HELP_PAGES.test(path)),
+      "Help pages, or what reads them, in the start screen's first load: use `bundledHelpIndex`",
+    )
+    .toEqual([]);
+  expect
+    .soft(
+      builds.flatMap(notesIn).slice(0, 3),
+      "The code's notes are in the window's build: see COMMENTS in electron.vite.config.ts",
+    )
+    .toEqual([]);
+  expect.soft(builds.join("\n"), "The licences' comments stay").toContain("@license");
   expect(firstLoad.filter((_file, index) => CATALOGUE_MARKER.test(builds[index] ?? ""))).toEqual(
     [],
   );
@@ -348,4 +412,46 @@ test("Try again, never the start-up screen, when the editor's code doesn't load 
   await failEditorCode(app, false);
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(homePage(page)).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
+});
+
+test("a first load over its limit says which kind of code grew (#3004)", () => {
+  const code = [
+    "import x;",
+    "// \\0rolldown/runtime.js",
+    "run();",
+    "// ../../node_modules/.pnpm/zod@4/node_modules/zod/v4/core.js",
+    "zod",
+    "// ../../node_modules/.pnpm/cmdk@1/node_modules/cmdk/index.mjs",
+    "é",
+    "// ../../packages/i18n/src/en/site.ts",
+    "words",
+    "// src/renderer/App.tsx",
+    "app",
+  ].join("\n");
+  const modules = modulesOf(code);
+  expect(modules.reduce((sum, { bytes }) => sum + bytes, 0)).toBe(Buffer.byteLength(code));
+  expect([...weighBy(modules, packageAt).keys()]).toEqual([
+    "(no path)",
+    "zod",
+    "cmdk",
+    "@webforge/i18n",
+    "apps/desktop",
+  ]);
+  expect([...weighBy(modules, kindAt).keys()]).toEqual([
+    "our own code",
+    "zod",
+    "other dependencies",
+    "English strings",
+  ]);
+  const now = new Map([
+    ["zod", 90],
+    ["English strings", 1500],
+    ["new", 5],
+  ]);
+  expect(growthLines(now, { zod: 100, "English strings": 1000, gone: 7 }).split("\n")).toEqual([
+    "     +500 English strings: 1500, from 1000",
+    "       +5 new: 5, from 0",
+    "       -7 gone: 0, from 7",
+    "      -10 zod: 90, from 100",
+  ]);
 });

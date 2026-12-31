@@ -31,6 +31,10 @@ const REPO = join(import.meta.dirname, "../..");
 // The repository's files each kind of scaffold reads and changes. Each test copies only those it
 // needs: on a slow runner every file copied and then read for the first time costs time (#403).
 
+/** The steps after the files are written, left out, or all working. */
+const NO_STEPS = { format: false, helpIndex: false } as const;
+const STEPS_WORK = { format: () => true, helpIndex: () => true };
+
 /** An area's: the list of areas, the strings' index, and Help's contents and **?** topics. */
 const AREA = [
   "apps/desktop/src/renderer/areas.ts",
@@ -208,12 +212,16 @@ describe("scaffold", () => {
   it("writes an area, its panel and commands, each listed, with their strings", () => {
     const root = copyOfRepo([...PANEL, ...COMMANDS]);
 
-    const area = scaffold(planFor("area", "Bookings", { root }), root, false);
-    const panel = scaffold(planFor("panel", "Bookings", { root, folder: "bookings" }), root, false);
+    const area = scaffold(planFor("area", "Bookings", { root }), root, NO_STEPS);
+    const panel = scaffold(
+      planFor("panel", "Bookings", { root, folder: "bookings" }),
+      root,
+      NO_STEPS,
+    );
     const commands = scaffold(
       planFor("commands", "ShowBookings", { root, folder: "bookings" }),
       root,
-      false,
+      NO_STEPS,
     );
 
     expect(area.written).toEqual([
@@ -292,12 +300,12 @@ describe("scaffold", () => {
     const first = scaffold(
       planFor("commands", "OpenOrders", { root, folder: "orders" }),
       root,
-      false,
+      NO_STEPS,
     );
     const second = scaffold(
       planFor("commands", "CloseOrders", { root, folder: "orders" }),
       root,
-      false,
+      NO_STEPS,
     );
 
     const strings = read(root, "packages/i18n/src/en/help.ts");
@@ -316,7 +324,7 @@ describe("scaffold", () => {
     const result = scaffold(
       planFor("commands", "JumpHome", { root, folder: "site", scope: "window" }),
       root,
-      false,
+      NO_STEPS,
     );
 
     expect(result.changed).toEqual(
@@ -347,7 +355,11 @@ describe("scaffold", () => {
   it("puts an area's strings where the area keeps them, never in a file beside them", () => {
     const root = copyOfRepo([...PANEL, ...LAYERS]);
 
-    const result = scaffold(planFor("panel", "Outline", { root, folder: "layers" }), root, false);
+    const result = scaffold(
+      planFor("panel", "Outline", { root, folder: "layers" }),
+      root,
+      NO_STEPS,
+    );
 
     expect(result.changed).toContain("packages/i18n/src/en/panels.ts");
     expect(result.written).not.toContain("packages/i18n/src/en/layers.ts");
@@ -360,7 +372,7 @@ describe("scaffold", () => {
   it("writes a kind of field in all nine places", () => {
     const root = copyOfRepo(FIELD_KIND);
 
-    const result = scaffold(planFor("field-kind", "Rating", { root }), root, false);
+    const result = scaffold(planFor("field-kind", "Rating", { root }), root, NO_STEPS);
 
     expect(result.written).toContain(
       "apps/desktop/src/renderer/fields/rating/RatingField.stories.tsx",
@@ -408,7 +420,11 @@ describe("scaffold", () => {
   it("writes an IPC domain from the contract to main's handler", () => {
     const root = copyOfRepo(IPC_DOMAIN);
 
-    const result = scaffold(planFor("ipc-domain", "Calendar", { root, reach: APP }), root, false);
+    const result = scaffold(
+      planFor("ipc-domain", "Calendar", { root, reach: APP }),
+      root,
+      NO_STEPS,
+    );
 
     expect(result.written).toEqual([
       "apps/desktop/src/shared/ipc/calendar.ts",
@@ -470,7 +486,7 @@ describe("scaffold", () => {
   it("writes a site's IPC domain, whose calls name the opening and refuse a replaced one", () => {
     const root = copyOfRepo(IPC_DOMAIN);
 
-    scaffold(planFor("ipc-domain", "Calendar", { root, reach: { site: true } }), root, false);
+    scaffold(planFor("ipc-domain", "Calendar", { root, reach: { site: true } }), root, NO_STEPS);
 
     const contract = read(root, "apps/desktop/src/shared/ipc/calendar.ts");
     expect(contract).toContain("request: z.tuple([sessionIdSchema]),");
@@ -492,11 +508,34 @@ describe("scaffold", () => {
     );
   });
 
+  it("brings the help index up to date after a plan that touches help, and only then (#3004)", () => {
+    const root = copyOfRepo([...AREA, ...FIELD_KIND]);
+    const steps = { format: () => true, helpIndex: vi.fn(() => false) };
+
+    // Run once the page is there to be read.
+    steps.helpIndex.mockImplementationOnce(() => existsSync(join(root, "docs/help/bookings.md")));
+    expect(scaffold(planFor("area", "Bookings", { root }), root, steps).helpIndexed).toBe(true);
+    expect(steps.helpIndex).toHaveBeenCalledExactlyOnceWith(root);
+
+    expect(scaffold(planFor("field-kind", "Rating", { root }), root, steps).helpIndexed).toBe(true);
+    expect(steps.helpIndex).toHaveBeenCalledTimes(1);
+  });
+
+  it("says to run pnpm help-index when that failed", () => {
+    const root = copyOfRepo(AREA);
+    const said = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    main(["area", "Bookings"], { root, steps: { ...STEPS_WORK, helpIndex: () => false } });
+
+    expect(said).toHaveBeenCalledWith("the help index failed: run pnpm help-index\n");
+    expect(process.exitCode).toBe(1);
+  });
+
   it("formats what it wrote and changed, and says whether that worked", () => {
     const root = copyOfRepo(AREA);
     const format = vi.fn(() => true);
 
-    const result = scaffold(planFor("area", "Bookings", { root }), root, format);
+    const result = scaffold(planFor("area", "Bookings", { root }), root, { ...NO_STEPS, format });
 
     expect(result.formatted).toBe(true);
     expect(format).toHaveBeenCalledWith(
@@ -508,9 +547,9 @@ describe("scaffold", () => {
   it("refuses what is there already, writing nothing", () => {
     const root = copyOfRepo(AREA);
     const plan = planFor("area", "Bookings", { root });
-    scaffold(plan, root, false);
+    scaffold(plan, root, NO_STEPS);
 
-    expect(() => scaffold(plan, root, false)).toThrow(/exists already/);
+    expect(() => scaffold(plan, root, NO_STEPS)).toThrow(/exists already/);
   });
 
   it("writes nothing when a file can't take what it adds", () => {
@@ -518,7 +557,7 @@ describe("scaffold", () => {
     const list = join(root, "apps/desktop/src/renderer/areas.ts");
     writeFileSync(list, "export const SOMETHING_ELSE = [];\n");
 
-    expect(() => scaffold(planFor("area", "Bookings", { root }), root, false)).toThrow(
+    expect(() => scaffold(planFor("area", "Bookings", { root }), root, NO_STEPS)).toThrow(
       /areas\.ts: can't find "export const EDITOR_AREAS"/,
     );
     expect(existsSync(join(root, "apps/desktop/src/renderer/bookings"))).toBe(false);
@@ -600,7 +639,7 @@ describe("scaffold's refusals", () => {
   it("puts a panel in the name's own folder when no area is given (#322's pnpm scaffold panel Notes)", () => {
     const root = copyOfRepo(PANEL);
 
-    const result = scaffold(planFor("panel", "Notes", { root }), root, false);
+    const result = scaffold(planFor("panel", "Notes", { root }), root, NO_STEPS);
 
     expect(result.written).toEqual(
       expect.arrayContaining([
@@ -619,9 +658,9 @@ describe("scaffold's refusals", () => {
 
   it("gives a panel its area's help page, whatever the panel is called (#1047's review)", () => {
     const root = copyOfRepo(PANEL);
-    scaffold(planFor("area", "Bookings", { root }), root, false);
+    scaffold(planFor("area", "Bookings", { root }), root, NO_STEPS);
 
-    const notes = scaffold(planFor("panel", "Notes", { root, folder: "bookings" }), root, false);
+    const notes = scaffold(planFor("panel", "Notes", { root, folder: "bookings" }), root, NO_STEPS);
 
     expect(notes.written.filter((path) => path.startsWith("docs/"))).toEqual([]);
     expect(JSON.parse(read(root, "apps/desktop/src/renderer/help/help-links.json"))).toMatchObject({
@@ -631,7 +670,7 @@ describe("scaffold's refusals", () => {
 
   it("refuses strings the app has already", () => {
     const root = copyOfRepo(PANEL);
-    scaffold(planFor("panel", "Bookings", { root, folder: "bookings" }), root, false);
+    scaffold(planFor("panel", "Bookings", { root, folder: "bookings" }), root, NO_STEPS);
 
     expect(() => planFor("panel", "Bookings", { root, folder: "other" })).toThrow(
       /The strings have bookings\.panelTitle, bookings\.panelEmpty already/,
@@ -658,9 +697,9 @@ describe("pnpm scaffold", () => {
     vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     const sessions = () => read(root, "apps/desktop/src/shared/ipc-sessions.test.ts");
 
-    main(["ipc-domain", "Calendar"], { root, format: false });
-    main(["ipc-domain", "Calendar", "--app", "the calendar's own"], { root, format: false });
-    main(["ipc-domain", "Diary", "--site"], { root, format: false });
+    main(["ipc-domain", "Calendar"], { root, steps: NO_STEPS });
+    main(["ipc-domain", "Calendar", "--app", "the calendar's own"], { root, steps: NO_STEPS });
+    main(["ipc-domain", "Diary", "--site"], { root, steps: NO_STEPS });
 
     expect(String(errors.mock.calls[0]?.[0])).toContain("--site, or --app");
     expect(sessions()).toContain(`"calendar:status": "the calendar's own",`);
@@ -671,7 +710,7 @@ describe("pnpm scaffold", () => {
     const root = copyOfRepo(PANEL);
     const output = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-    main(["panel", "Bookings", "--area", "bookings", "--window"], { root, format: () => true });
+    main(["panel", "Bookings", "--area", "bookings", "--window"], { root, steps: STEPS_WORK });
 
     const printed = output.mock.calls.map(([text]) => String(text)).join("");
     expect(printed).toContain("wrote apps/desktop/src/renderer/bookings/BookingsPanel.tsx");
@@ -688,8 +727,8 @@ describe("pnpm scaffold", () => {
     const errors = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-    main(["area", "Site"], { root, format: false });
-    main(["area", "Bookings"], { root, format: false });
+    main(["area", "Site"], { root, steps: NO_STEPS });
+    main(["area", "Bookings"], { root, steps: NO_STEPS });
 
     const printed = errors.mock.calls.map(([text]) => String(text)).join("");
     expect(printed).toContain("renderer/site exists already");

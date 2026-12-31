@@ -4,6 +4,14 @@ import { dirname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
 import { reportOverBudget } from "./budget.js";
+import {
+  MODULE_PATH,
+  modulesOf,
+  packageAt,
+  UNNAMED,
+  weighBy,
+  weightLines,
+} from "./bundle-packages.js";
 import { desktopDir, mainBuildScripts } from "./launch.js";
 import { reactDevelopmentFiles } from "./react-build.js";
 
@@ -126,27 +134,6 @@ const EDITOR_STRING = /"theme\.studio\.[\w.-]+"/;
 /** A static import's target, relative (a chunk) or bare (a package), at the start of a line. */
 const STATIC_IMPORT = /^import\s(?:[^;]*?\sfrom\s*)?"([^"]+)"/gm;
 
-/** A module of the bundle, by the path the bundler's own comment gives it. */
-const MODULE_PATH = /^\/\/ (\S+\/\S+)$/gm;
-
-/** In {@link StaticGraph.packages}, what has no path comment before it, and {@link RUNTIME}. */
-const UNNAMED = "(no path)";
-
-/** The bundler's own helpers, the one path that is no file's. */
-const RUNTIME = "\\0rolldown/runtime.js";
-
-/**
- * The package the module at `path` is in: an npm one, Webforge's own, or the app itself. Any other
- * path is its own name, so it isn't in {@link ALLOWED_AT_START} and fails.
- */
-function packageAt(path: string): string {
-  const [, npm] = /.*\bnode_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(path) ?? [];
-  if (npm !== undefined) return npm;
-  const [, own] = /^(?:\.\.\/)+packages\/([^/]+)\//.exec(path) ?? [];
-  if (own !== undefined) return `@webforge/${own}`;
-  return path.startsWith("src/") ? "apps/desktop" : path === RUNTIME ? UNNAMED : path;
-}
-
 /** Which of {@link AT_FIRST_USE} are in `code`, each by its module's comment. */
 const atFirstUseIn = (code: string) => {
   const modules = [...code.matchAll(MODULE_PATH)].map(([, path = ""]) => `/${path}`);
@@ -172,9 +159,8 @@ type StaticGraph = {
 function staticGraph(): StaticGraph {
   const root = join(desktopDir, "out/main");
   const files = new Set<string>();
-  const packages = new Map<string, number>();
-  const weigh = (name: string, text: string) =>
-    packages.set(name, (packages.get(name) ?? 0) + Buffer.byteLength(text));
+  const modules: { path: string; bytes: number }[] = [];
+  const outside: string[] = [];
   let componentString: string | undefined;
   let editorString: string | undefined;
   const waiting = ["index.js"];
@@ -186,17 +172,12 @@ function staticGraph(): StaticGraph {
     editorString ??= EDITOR_STRING.exec(code)?.[0];
     for (const [, target = ""] of code.matchAll(STATIC_IMPORT)) {
       if (target.startsWith(".")) waiting.push(normalize(join(dirname(file), target)));
-      else if (!target.startsWith("node:")) weigh(packageOf(target), "");
+      else if (!target.startsWith("node:")) outside.push(packageOf(target));
     }
-    let name = UNNAMED;
-    let from = 0;
-    for (const { 1: path = "", index } of code.matchAll(MODULE_PATH)) {
-      weigh(name, code.slice(from, index));
-      name = packageAt(path);
-      from = index;
-    }
-    weigh(name, code.slice(from));
+    modules.push(...modulesOf(code));
   }
+  const packages = weighBy(modules, packageAt);
+  for (const name of outside) packages.set(name, packages.get(name) ?? 0);
   return { files, packages, componentString, editorString };
 }
 
@@ -211,10 +192,7 @@ test("main's start-up loads only the packages it may, within its limit (#892, #2
   const bytes = [...packages.values()].reduce((sum, weight) => sum + weight, 0);
   const size = `Main's static graph: ${files.size} files, ${bytes} bytes`;
   console.log(size);
-  const byPackage = [...packages]
-    .sort(([, a], [, b]) => b - a)
-    .map(([name, weight]) => `${String(weight).padStart(9)} ${name}`)
-    .join("\n");
+  const byPackage = weightLines(packages);
 
   // First: with the path comments gone, the two checks after it name the wrong thing.
   expect
