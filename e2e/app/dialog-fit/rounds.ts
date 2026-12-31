@@ -50,9 +50,10 @@ export const ROUNDS: readonly Round[] = [
     height: 600,
     zoom: 1,
     theme: "dark",
-    // Tab round each dialog at a person's pace (8) once, here: its tooltips' waits make it about
-    // 30 s a round, and the Tab order doesn't change with the window's size or colours.
-    rules: [2, 3, 4, 5, 6, 8, 9, 10],
+    // The keyboard's rules once, here, as neither its ends (7) nor the Tab order (8) change with the
+    // window's size or colours. This is the round every pull request runs on Windows too (#3030).
+    // Tab round each dialog at a person's pace (8) takes about 30 s, for its tooltips' waits.
+    rules: [2, 3, 4, 5, 6, 7, 8, 9, 10],
     changes: true,
   },
   // Appearance changes colours, not layout: Light skips the changes of state, which Dark covers.
@@ -73,8 +74,7 @@ export const ROUNDS: readonly Round[] = [
     height: 768,
     zoom: 1,
     theme: "dark",
-    // The keyboard's ends (7) once, here: they don't change with the window's size or colours.
-    rules: [2, 3, 4, 5, 6, 7, 9, 10],
+    rules: [2, 3, 4, 5, 6, 9, 10],
     changes: true,
   },
   {

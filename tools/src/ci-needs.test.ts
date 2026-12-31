@@ -21,7 +21,7 @@ describe("what ci.yml's jobs wait for (#2860)", () => {
     expect(needsOf(jobs.get("report-nightly"))).toEqual(["passed"]);
   });
 
-  it("has Firefox and WebKit wait for the exported site alone, not the app's tests", () => {
+  it("has the browsers wait for the exported site alone, not the app's tests", () => {
     expect(needsOf(jobs.get("export-browsers"))).toEqual(["changes", "e2e-linux-export"]);
     expect(jobs.get("e2e-linux-export")).toContain("\n        part: [export]\n");
   });

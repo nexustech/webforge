@@ -241,8 +241,8 @@ export const FIXTURE_SITE: FixtureSite = {
 
 /** Exports `site` into `dir`, and its themed copy into its own folder, from the app. */
 async function exportFromApp(site: SiteSnapshot, dir: string): Promise<void> {
-  // Loaded only when the build runs, not when a spec imports this module for its folder: the
-  // Firefox and WebKit job runs the specs in Playwright's container without the setup
+  // Loaded only when the build runs, not when a spec imports this module for its folder: Linux's
+  // exported-site jobs run the specs in Playwright's container without the setup
   // (`--no-deps`), with no Electron to launch and no SQLite built for the store (#1983).
   const [{ launchDesktopApp }, { stubFileDialogs }, { ProjectStore }] = await Promise.all([
     import("../../app/launch.js"),

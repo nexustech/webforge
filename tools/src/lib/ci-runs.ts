@@ -210,20 +210,67 @@ export async function listRuns(
     );
 }
 
-/** Every job of CI run `run`, a page of {@link JOBS_PAGE} at a time. */
-export async function jobsOf(spent: Counted, run: string): Promise<Job[]> {
-  const jobs: Job[] = [];
+/** The pages of CI run `run`'s job list, each job's `fields`, read by `read`, one at a time. */
+async function jobPages<T>(
+  spent: Counted,
+  run: string,
+  fields: string,
+  read: (page: string) => { readonly total: number; readonly jobs: readonly T[] },
+): Promise<T[]> {
+  const jobs: T[] = [];
   for (let page = 1; ; page++) {
-    const read = readJobsPage(
+    const { total, jobs: found } = read(
       await spent.call([
         "api",
         `repos/{owner}/{repo}/actions/runs/${run}/jobs?per_page=${JOBS_PAGE}&filter=all&page=${page}`,
         "--jq",
-        "{total: .total_count, jobs: [.jobs[] | {id, name, conclusion}]}",
+        `{total: .total_count, jobs: [.jobs[] | {${fields}}]}`,
       ]),
     );
-    jobs.push(...read.jobs);
-    if (read.jobs.length < JOBS_PAGE || jobs.length >= read.total) return jobs;
+    jobs.push(...found);
+    if (found.length < JOBS_PAGE || jobs.length >= total) return jobs;
+  }
+}
+
+/** Every job of CI run `run`, a page of {@link JOBS_PAGE} at a time. */
+export const jobsOf = (spent: Counted, run: string): Promise<Job[]> =>
+  jobPages(spent, run, "id, name, conclusion", readJobsPage);
+
+const ranSchema = z.object({
+  name: z.string(),
+  conclusion: z.string().nullable(),
+  started_at: z.string().nullable(),
+  completed_at: z.string().nullable(),
+});
+const timedJobSchema = ranSchema.extend({ id: z.number(), steps: z.array(ranSchema) });
+
+/** A run's job with when it and its steps ran, as {@link timedJobsOf} reads it. */
+export type TimedJob = z.infer<typeof timedJobSchema>;
+
+/** Every job of CI run `run`, as {@link jobsOf}, with when it and its steps ran. */
+export const timedJobsOf = (spent: Counted, run: string): Promise<TimedJob[]> => {
+  const times = "name, conclusion, started_at, completed_at";
+  return jobPages(spent, run, `id, ${times}, steps: [.steps[] | {${times}}]`, (page) =>
+    z.object({ total: z.number(), jobs: z.array(timedJobSchema) }).parse(JSON.parse(page)),
+  );
+};
+
+/**
+ * `run`'s jobs by `read` ({@link jobsOf} or {@link timedJobsOf}), or none when GitHub won't list
+ * them (a 502 after the retries), said through `print`. A spent budget throws, as for a log.
+ */
+export async function jobsOrNone<T>(
+  read: (spent: Counted, run: string) => Promise<T[]>,
+  spent: Counted,
+  run: Run,
+  print: (line: string) => void,
+): Promise<T[]> {
+  try {
+    return await read(spent, String(run.databaseId));
+  } catch (error) {
+    if (error instanceof BudgetSpent) throw error;
+    print(`Run ${run.databaseId}'s jobs couldn't be listed: it isn't counted.`);
+    return [];
   }
 }
 
