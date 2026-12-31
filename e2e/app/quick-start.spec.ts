@@ -9,6 +9,7 @@ import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { editor, sideTab } from "./editor.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
+import { answerInMain } from "./main-answers.js";
 import { chooseFromMenu } from "./menus.js";
 import { draftedTexts, heldAnswer, turnOnAssistant } from "./model-server.js";
 import { closeSite, type RendererWindow, readSite, stubFileDialogs } from "./sites.js";
@@ -553,14 +554,19 @@ test("stays open on a second click of Use on This Site and Try Again, and still 
     answers: [first.answer, priced, words, words, words, again.answer],
   });
   try {
-    // A server, not a model on this computer: each site is asked about first.
+    // A server's sites are each asked about first, but main has no question for one on this
+    // computer: it says this site hasn't been asked, until the question shows.
     await turnOnAssistant(page, server, "server");
+    const mainAnswersAgain = await answerInMain(app, "assistant:site-consent", {
+      answer: { asked: false, allowed: false },
+    });
     const draft = await wordsForOnePage(page);
     const firstPart = draft.getByText(/part 1 of 4/);
 
     // The answer is kept before the dialog changes: the second click comes once it has.
     const allow = draft.getByRole("button", { name: "Use on This Site" });
     await expect(allow).toBeVisible({ timeout: OPEN_WAIT });
+    await mainAnswersAgain();
     const allowed = await boxOf(allow);
     await allow.click();
     await expect(firstPart).toBeVisible();

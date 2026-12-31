@@ -187,14 +187,17 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
               {texts.slice(0, words.length).map((text, index) => (
                 <li key={keyOf(text)}>
                   <span className="flex items-center gap-2">
-                    <label htmlFor={`${id}-${index}`} className="text-xs font-semibold">
+                    {/* As tall as the badge, its edges too: the row stays as the badge goes. */}
+                    <label
+                      htmlFor={`${id}-${index}`}
+                      className="border-y border-transparent text-xs font-semibold"
+                    >
                       {text.role}
                     </label>
                     {props.examples?.[index] === true ? (
                       <span
                         id={`${id}-${index}-example`}
-                        // No taller than the label, edges and all: the row stays as it goes.
-                        className="-my-px rounded-sm border border-border px-1.5 text-xs font-semibold"
+                        className="rounded-sm border border-border px-1.5 text-xs font-semibold"
                       >
                         {t("assistant.business.example")}
                       </span>
