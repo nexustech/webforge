@@ -261,6 +261,8 @@ export const publish = {
   "publish.run.working": "Publishing…",
   "publish.run.cancel": "Cancel",
   "publish.run.cancelling": "Cancelling…",
+  // Publish clicked again before the last one, or its Cancel, has ended (#3138).
+  "publish.run.busy": "The last publish hasn't finished yet. Wait for it, then publish again.",
   // Cancelled as Netlify was making it live, and Netlify couldn't be asked whether it did (#3144).
   "publish.run.cancelUnsure":
     "{appName} couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",

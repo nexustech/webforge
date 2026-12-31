@@ -77,7 +77,7 @@ export const JOB_LIMITS: Readonly<Record<string, JobLimit>> = {
     tests: true,
     suite: "The exported site's tests",
   },
-  // A full run's six parts have longer than a pull request's three.
+  // A full run's six parts have longer than a pull request's four.
   visual: {
     name: "Storybook",
     minutes: (name) => (partsOf(name) === 6 ? 60 : 30),

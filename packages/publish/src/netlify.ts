@@ -453,9 +453,6 @@ export async function netlifySiteAccess(
 /** The states of a deploy that will never go live: one cancelled is an `error`, as a failed one. */
 const STOPPED_STATES: ReadonlySet<string> = new Set(["error", "canceled", "cancelled", "rejected"]);
 
-/** How much of what a cancel may take goes on asking for it: the rest reads what came of it. */
-const CANCEL_ASK_SHARE = 0.4;
-
 /** Aborts `ms` after `signal` does: how long what's left to answer has once the person cancels. */
 function endsAfter(signal: AbortSignal, ms: number): AbortSignal {
   const late = new AbortController();
@@ -496,9 +493,8 @@ export function netlifyPublisher(options: NetlifyOptions): Publisher<NetlifyDest
    * otherwise throws `cancelled`, `unsure` when Netlify hasn't settled it, or said, before `late`.
    */
   const stopDeploy = async (id: string, late: AbortSignal) => {
-    // Refused or not answered, the deploy itself says: time is left to read it.
-    const asking = AbortSignal.any([late, AbortSignal.timeout(cancelLimitMs * CANCEL_ASK_SHARE)]);
-    await client.cancelDeploy(id, asking).catch(() => undefined);
+    // Not waited for: refused, or never answered, the deploy itself says what came of it.
+    void client.cancelDeploy(id, late).catch(() => undefined);
     try {
       for (;;) {
         const deploy = await client.getDeploy(id, late);

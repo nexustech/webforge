@@ -44,6 +44,7 @@ export function createVersionList(list: () => Promise<ListVersionsResult>): Vers
               }
             : { status: "failed" };
       } catch (error) {
+        // said: versionHistory.loadFailed
         reportFailure("versions.list", error);
         next = { status: "failed" };
       }

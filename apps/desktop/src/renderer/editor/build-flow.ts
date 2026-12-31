@@ -110,6 +110,7 @@ export async function runWithProgress<Progress, Result>(
       try {
         await options.cancel();
       } catch (error) {
+        // said: build.cancelFailed
         reportFailure(`${options.failureKey}.cancel`, error);
         // Done meanwhile: its outcome is what's said.
         if (done) return;
@@ -156,6 +157,7 @@ export async function runWithProgress<Progress, Result>(
   try {
     return { result: await options.run(show), progress };
   } catch (error) {
+    // said: runWithProgress() gives its caller `failed`, the outcome it then says.
     reportFailure(options.failureKey, error);
     return { result: options.failed, progress };
   } finally {

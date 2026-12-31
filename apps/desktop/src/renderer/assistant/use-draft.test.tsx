@@ -75,6 +75,18 @@ describe("a draft's Cancel (#2660)", () => {
     await vi.waitFor(() => expect(api.cancelDraft).toHaveBeenCalledWith(SESSION, idOf(0)));
   });
 
+  it("asks for no later part once its host has gone (#3155)", async () => {
+    const { api, hook, answers } = setUp();
+    const next = vi.fn(() => ({ request: REWRITE }));
+    await act(() => {
+      void hook.result.current.askFor({ request: REWRITE, next });
+    });
+    hook.unmount();
+    await act(async () => answers[0]?.({ status: "ok", texts: ["Baked daily."], costUsd: 0 }));
+    expect(next).not.toHaveBeenCalled();
+    expect(api.draft).toHaveBeenCalledTimes(1);
+  });
+
   it("cancels its earlier draft when it asks for another, each by its own id", async () => {
     const { api, hook, idOf } = setUp();
     await act(() => {

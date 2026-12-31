@@ -233,7 +233,11 @@ export function createAssistantPanel(
         const kept = turns.find((each) => each.replyId === replyId);
         if (kept !== undefined) turn(replyId, (each) => ({ ...each, reply: kept.reply }));
       })
-      .catch((error: unknown) => reportFailure("assistant.reread", error));
+      .catch((error: unknown) => {
+        // said: assistant.reply.partMissing
+        reportFailure("assistant.reread", error);
+        turn(replyId, (each) => ({ ...each, partMissing: true }));
+      });
   };
   const turn = (replyId: string, change: (turn: PanelTurn) => PanelTurn) =>
     state.setState(({ turns }) => ({
@@ -423,6 +427,7 @@ export function createAssistantPanel(
       return false;
     } catch (error) {
       // Main couldn't take it: said as any failure, logged without content.
+      // said: assistant.error.failed
       reportFailure("assistant.send", error);
       state.setState({ refused: "failed" });
       return false;
@@ -453,6 +458,7 @@ export function createAssistantPanel(
   const unsubscribe = api.onEvent(onEvent);
   const load = async () => {
     state.setState({ loadFailed: false });
+    // said: assistant.loadFailed
     const loaded = await callMain(
       async () => {
         const [status, site, turns] = await Promise.all([
@@ -561,6 +567,7 @@ export function createAssistantPanel(
       try {
         return (await api.openLink(session, replyId, href)).status;
       } catch (error) {
+        // said: assistant.link.failed
         reportFailure("assistant.link", error);
         return "failed";
       }
@@ -599,6 +606,7 @@ export function createAssistantPanel(
     answer: async (replyId, callId, answer) => {
       if (state.getState().answering !== undefined) return false;
       state.setState({ answering: callId, answerFailed: undefined });
+      // said: assistant.question.failed
       const result = await callMain(() => api.answer(session, replyId, callId, answer), {
         context: "assistant.answer",
       });

@@ -8,6 +8,9 @@ export const assistant = {
   "assistant.empty":
     "Ask the assistant to change your site, for example “Make the Hero's title shorter”.",
   "assistant.replying": "Replying…",
+  // Under a reply whose end couldn't be read once it was done (#3138).
+  "assistant.reply.partMissing":
+    "Part of this reply may be missing. Ask the assistant to repeat it.",
   // A link in a reply (product/14 §6.4): its address is always shown, and it opens only when clicked.
   "assistant.link.open": "Open {address} in your browser",
   "assistant.image": "[Image not shown: {alt}]",
@@ -413,9 +416,49 @@ export const assistant = {
   "assistant.write.history.description": "Wrote the description of “{page}”",
   // The quick start's business step (QS-7, #873): the home and About pages' words.
   "assistant.business.title": "Words for Your Pages",
+  // Said as a site opens, when it can't be known whether anything was told (#3138).
+  "assistant.business.readFailed":
+    "If you told {appName} about your business, the assistant couldn't use it to write your pages' words. Ask it for them in the assistant.",
   "assistant.business.about":
     "The assistant wrote your home and About pages' words from what you said about your business. Check each one and change what you like: nothing changes until you use them.",
+  "assistant.business.aboutWriting":
+    "The assistant writes your home and About pages' words from what you said about your business. Nothing changes on your site until you use them.",
   "assistant.business.writing": "Writing your pages' words…",
+  // The words come in parts (#3155), up to four or so: the first, then each later one, with those
+  // written shown under it to read.
+  "assistant.business.writingFirst": "Writing your pages' words: part {part} of {parts}…",
+  "assistant.business.writingRest":
+    "Writing part {part} of {parts}… You can read the words so far, and change them once the writing ends.",
+  "assistant.business.stop": "Stop Writing",
+  "assistant.business.stopped": "You stopped the writing.",
+  // After why it ended part-way, above the words written.
+  "assistant.business.someWritten":
+    "You can use the words written so far. The rest of the texts keep the template's words, listed after them.",
+  // Why a later part failed, where the assistant's own message says to try again: the button here is
+  // Write the Rest.
+  "assistant.business.failed.offline-lmstudio":
+    "LM Studio at {host} didn't answer. Check that its server is started, with “Serve on Local Network” on if it runs on another computer, and that its computer is awake, then click Write the Rest.",
+  "assistant.business.failed.offline-ollama":
+    "Ollama at {host} didn't answer. Check that Ollama is running and that its computer is awake, then click Write the Rest.",
+  "assistant.business.failed.offline-server":
+    "The server at {host} didn't answer. Check that it's running and that its computer is awake, then click Write the Rest.",
+  "assistant.business.failed.no-credit":
+    "Your OpenRouter account has run out of credit. Add credit on OpenRouter, then click Write the Rest.",
+  "assistant.business.failed.no-credit-server":
+    "The server says your account has run out of credit. Add credit with the server's provider, then click Write the Rest.",
+  "assistant.business.failed.rate-limited":
+    "Too many messages at once. Wait a minute, then click Write the Rest.",
+  "assistant.business.failed.model-unavailable":
+    "The model you chose isn't available now. Wait a while, then click Write the Rest.",
+  "assistant.business.failed.provider-error":
+    "The assistant's provider couldn't answer. Click Write the Rest to ask again.",
+  "assistant.business.failed.failed": "Something went wrong. Click Write the Rest to ask again.",
+  // Closing with words of the assistant's not used, none of them changed.
+  "assistant.business.discard.title": "Discard the assistant's words?",
+  "assistant.business.discard.description":
+    "You haven't used the words written so far. Closing this throws them away.",
+  "assistant.business.left": "Still the template's words",
+  "assistant.business.rest": "Write the Rest",
   "assistant.business.use": "Use These",
   // A drafted text that holds an example for a fact the person didn't give (#1228, WN-3).
   "assistant.business.example": "Example",
@@ -431,4 +474,5 @@ export const assistant = {
     "{count} texts hold examples for details you didn't give: check them before you publish.",
   "assistant.business.keep": "Keep the Template's Words",
   "assistant.business.history": "Wrote the home and About pages' words",
+  "assistant.business.historySome": "Wrote some of the home and About pages' words",
 } as const;

@@ -164,6 +164,7 @@ export async function copySelected(
       ...(whole ? { sharedSectionId: copy.shared.id } : {}),
     });
   } catch (error) {
+    // said: site.clipboard.copyFailed
     reportFailure(cut !== undefined ? "clipboard.cut" : "clipboard.copy", error);
     result = { status: "failed", reason: "unknown" };
   }
@@ -398,12 +399,14 @@ export async function pasteElements(
   try {
     result = await clipboard.read();
   } catch (error) {
+    // said: site.clipboard.pasteFailed
     reportFailure("clipboard.paste", error);
     result = { status: "failed", reason: "unknown" };
   }
   // Text typed meanwhile that the canvas holds back is recorded first, so it's known of.
   await session
     .sendHeldText()
+    // silent: the paste goes on, and what was typed is still on the canvas.
     .catch((error: unknown) => reportFailure("clipboard.sendHeldText", error));
   const now = placeOf(session);
   const { pages, layout, sharedSections } = session.history.document.getState();

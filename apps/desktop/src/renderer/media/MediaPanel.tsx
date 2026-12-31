@@ -164,8 +164,8 @@ export function MediaPanel({
     const result = await addWithProgress({
       cancel: () => {
         stop.abort();
-        // The files after the one being added stop all the same, so a call that fails is only
-        // logged: "it's still going" wouldn't be so.
+        // silent: the files after the one being added stop all the same, so "it's still going"
+        // wouldn't be so.
         return callMain(() => media.cancelImport(operationId), { context: "media.import.cancel" });
       },
       run: (onProgress) =>

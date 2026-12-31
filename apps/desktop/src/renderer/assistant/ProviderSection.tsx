@@ -88,6 +88,7 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
     latest.current = mine;
     setSaid(undefined);
     setWaiting(mine);
+    // said: assistant.signIn.failed
     const result = await callMain(() => api.signIn(mode), { context: "assistant.signIn" });
     latest.current = undefined;
     setWaiting(undefined);
@@ -103,6 +104,7 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
     if (code.trim() === "") return;
     setSaid(undefined);
     setFinishing(waiting);
+    // said: assistant.signIn.failed
     const result = await callMain(() => api.finishSignIn(code.trim()), {
       context: "assistant.signIn",
     });

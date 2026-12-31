@@ -107,7 +107,7 @@ describe("Publish's controller (#2007)", () => {
     expect(failures).toEqual(["publish.netlify"]);
   });
 
-  it("starts one publish at a time: a second, while the first runs, isn't started", async () => {
+  it("starts one publish at a time: a second, while the first runs, isn't started, and says why", async () => {
     const { api, controller } = setUp();
     let finish: (result: PublishResult) => void = () => undefined;
     vi.mocked(api.publish.publish).mockImplementation(
@@ -121,6 +121,9 @@ describe("Publish's controller (#2007)", () => {
     expect(controller.state.getState().open).toBe(false);
     controller.publish(ROSAS);
     await vi.waitFor(() => expect(api.publish.publish).toHaveBeenCalledOnce());
+    // Said in a notice (#3138).
+    const said = toast.getHistory().map((each) => ("title" in each ? each.title : undefined));
+    expect(said).toContain(t("publish.run.busy"));
 
     // Once it's finished, another starts.
     finish(LIVE);

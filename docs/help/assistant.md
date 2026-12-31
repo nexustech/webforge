@@ -74,13 +74,16 @@ A model on this computer or your local network can take a few minutes to start, 
 
 While the assistant is on, **Start a Site…**'s first step asks you to **Tell us about your business**: a few sentences on what you offer, who for, and what makes you different.
 
-Under it, **Site language** is the language the assistant writes in, and your site's **Language** in [Site Settings](site-settings.md#general). Leave it alone for the English your computer uses. Choose another, such as French, and the assistant writes many of your pages' words in it once your site opens. The template's other words stay in English until you change them. If you don't tell it about your business, your site starts with the template's English words. Arabic, Hebrew, Persian and Urdu are written from right to left, but the layout of your site stays left to right.
+Under it, **Site language** is the language the assistant writes in, and your site's **Language** in [Site Settings](site-settings.md#general). Leave it alone for the English your computer uses. Choose another, such as French, and the assistant writes your home and About pages in it once your site opens. The rest stays in English until you change it: the other pages, the menu, the header, the footer, and the descriptions of your images. If you don't tell it about your business, your site starts with the template's English words. Arabic, Hebrew, Persian and Urdu are written from right to left, but the layout of your site stays left to right.
 
 1. Once your new site opens, the assistant writes the words of its home page and About page from what you said, in place of the template's. The site's question comes first, as {appName} asks it for every site.
-2. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
-3. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**. A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Keep the Template's Words** ends the wait.
+2. If there are many words, they come in parts. You can read each part as it comes, and change the words once the writing ends. To end it early, click **Stop Writing**.
+3. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
+4. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**. A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Keep the Template's Words** ends the wait.
 
-What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_. The assistant is told your business's name, its kind, what you said, and the template's words on those two pages: nothing else of the site. What you said is kept with your site as its **Style brief**, which the assistant and AI apps read before they style it: change or clear it in [Site Settings](site-settings.md#general). It's never published.
+If you stop the writing, or a part of it fails, the words already written stay. The others are listed under **Still the template's words**. Click **Write the Rest** to have only those written, or **Use These** to use what you have. If you press **Esc** or click the X of **Words for Your Pages** instead, {appName} asks before the words are thrown away. **Keep the Template's Words** doesn't ask.
+
+What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_, or _Wrote some of the home and About pages' words_ if some weren't written. The assistant is told your business's name, its kind, what you said, the template's words on those two pages and, for a later part, the words written so far, with any changes you've made to them: nothing else of the site. What you said is kept with your site as its **Style brief**, which the assistant and AI apps read before they style it: change or clear it in [Site Settings](site-settings.md#general). It's never published.
 
 ### Examples, never made-up facts
 
@@ -167,6 +170,8 @@ If {appName} can't do what you clicked in the panel, it says so there, and what 
 - **Stop** or **New Conversation** didn't work: click it again.
 - **Apply Changes** or **Discard** didn't work: the changes still wait on their card, and nothing on your site has changed. If the assistant is still working on the site, wait a moment first.
 - **Your answer to a question** wasn't sent: send it again. If the assistant isn't waiting for it any more, {appName} says that instead: send it as a new message.
+- **Part of a reply** may be missing, if it was still being written as you opened the panel: the panel says so under it. Ask the assistant to repeat it.
+- **What you told {appName} about your business** in Start a Site couldn't be used as your site opened: a message says so. Tell the assistant yourself, and ask it for your pages' words.
 
 Only the last reply's problem has buttons. While the assistant is still replying, use **Stop**.
 

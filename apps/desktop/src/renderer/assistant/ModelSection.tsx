@@ -49,6 +49,7 @@ export function ModelSection({ opened, status, api, onStatus }: ModelSectionProp
   // The list again whenever the provider, the sign-in, the key or what it may offer changes, never
   // the old provider's list in the meantime: main takes any id, so picking from it would save a
   // model the new provider doesn't have.
+  // said: assistant.error.failed
   const listed = useLoaded(
     ready ? [api, provider, allowing, tries] : undefined,
     () => api.models(),

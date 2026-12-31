@@ -12,8 +12,8 @@ import type { EditorSession } from "../editor/editor-session.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { inDesign } from "../editor/shared-layout.js";
 import { showElement } from "../editor/show-element.js";
+import { showSettings } from "../editor/show-settings.js";
 import type { PageSettingsOpener } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import {
@@ -132,9 +132,7 @@ export function showSpot(spot: TextSpot, { session, panels, settings, pageSettin
       return;
     case "settings": {
       const section = spot.field.startsWith("general.") ? "general" : "contact";
-      settings.show("site", section).catch((error: unknown) => {
-        reportFailure("findReplace.settings", error);
-      });
+      showSettings(settings, "site", section, "findReplace.settings");
       return;
     }
   }

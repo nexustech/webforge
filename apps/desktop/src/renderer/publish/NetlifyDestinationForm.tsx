@@ -202,7 +202,7 @@ export function NetlifyDestinationForm({
     return () => {
       closed.current = true;
       const { account: made, netlify: calls } = last.current;
-      // Only logged: the form has gone, and main stops waiting after 5 minutes anyway.
+      // silent: the form has gone, and main stops waiting after 5 minutes anyway.
       void callMain(() => calls.cancelSignIn(), { context: "publish.netlify.cancel" });
       if (made !== undefined && "handle" in made) calls.forgetSignIn(made.handle);
     };
@@ -223,6 +223,7 @@ export function NetlifyDestinationForm({
     account === undefined
       ? undefined
       : { key: [account, listSites, unsureSites, retry], load: () => listSites(account) };
+  // said: publish.netlify.sites.failed
   const read = useLoaded(listing?.key, listing?.load ?? unasked, {
     context: "publish.netlify.sites",
   });
@@ -242,6 +243,7 @@ export function NetlifyDestinationForm({
   const signIn = async (via: "browser" | "token", token = "") => {
     setSigning({ status: "waiting", via });
     // A call that fails is logged, and the form says it failed (#1971).
+    // said: publish.netlify.failed.failed
     const result = (await callMain(
       () => (via === "browser" ? netlify.signIn() : netlify.signInWithToken(token)),
       { context: "publish.netlify.signIn" },
@@ -275,6 +277,7 @@ export function NetlifyDestinationForm({
     try {
       await netlify.cancelSignIn();
     } catch (error) {
+      // said: publish.netlify.cancelSignIn.failed
       reportFailure("publish.netlify.cancel", error);
       setSigning((now) => (now === waiting ? { ...waiting, notCancelled: true } : now));
     }
@@ -621,7 +624,7 @@ function VisitorAccess({
   readonly account: NetlifyAccount;
   readonly siteId: string;
 }) {
-  // A call that fails is logged, and says nothing here (#2009).
+  // silent: a warning in advance only (#2009); a publish checks again, and says it.
   const checked = useLoaded([check, account, siteId], () => check(account, siteId), {
     context: "publish.netlify.checkAccess",
   });

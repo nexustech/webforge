@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { LOADING_DELAY_MS, optionalLabel } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, optionalLabel, toast } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
@@ -178,7 +178,8 @@ describe("the Version History panel (4.6)", () => {
     });
   });
 
-  it("logs, by its code, an action that failed, and is ready for the next (#990)", async () => {
+  it("says an action failed, logs it by its code, and is ready for the next (#990, #3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
     const failures = vi.fn(async () => undefined);
     setFailureLog(failures);
     const { actions } = draw();
@@ -194,6 +195,8 @@ describe("the Version History panel (4.6)", () => {
       expect(failures).toHaveBeenCalledWith("versions.action", expect.any(String)),
     );
     expect(String(failures.mock.calls)).not.toContain("disk full");
+    expect(said).toHaveBeenCalledExactlyOnceWith(t("action.failed"));
+    said.mockRestore();
   });
 
   it("deletes a version only once the person agrees", async () => {

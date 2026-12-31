@@ -143,6 +143,7 @@ export function createAutosave(options: AutosaveOptions): Autosave {
     try {
       result = await options.commit(changes);
     } catch (error) {
+      // said: storage.saveFailed
       reportFailure("autosave.commit", error);
       result = { status: "failed", reason: "unknown" };
     }
