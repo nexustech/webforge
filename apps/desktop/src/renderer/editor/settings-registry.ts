@@ -1,7 +1,6 @@
 import { type FormPart, type FormSpec, type FormValues, formPart } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
-import { callMain } from "../call-main.js";
 
 /** Where a part of Settings is listed (LF-12): the app's own, or the open site's. */
 export type SettingsHeading = "app" | "site";
@@ -53,19 +52,6 @@ export type SettingsRegistry = {
   /** The dialog's host: told of each {@link show}. Returns a function that stops it. */
   onShow(listener: (request: SettingsShowRequest) => void): () => void;
 };
-
-/**
- * Opens Settings at `group` of the part `part`, for a result clicked in a panel, and says so if it
- * fails, logged by `context` (#3138).
- */
-export function showSettings(
-  settings: Pick<SettingsRegistry, "show">,
-  part: string,
-  group: string,
-  context: string,
-): void {
-  void callMain(() => settings.show(part, group), { context, failed: t("action.failed") });
-}
 
 /** Creates an empty registry. */
 export function createSettingsRegistry(): SettingsRegistry {

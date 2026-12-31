@@ -9,9 +9,10 @@ import {
 } from "@webforge/model";
 import { type ComponentLibrary, componentLabel } from "@webforge/site-components";
 import type { EditorSession } from "../editor/editor-session.js";
-import { type SettingsRegistry, showSettings } from "../editor/settings-registry.js";
+import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { inDesign } from "../editor/shared-layout.js";
 import { showElement } from "../editor/show-element.js";
+import { showSettings } from "../editor/show-settings.js";
 import type { PageSettingsOpener } from "../editor/window-services.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PanelRegistry } from "../shell/panels.js";
