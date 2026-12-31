@@ -18,7 +18,7 @@ import {
  * The bridge, its window's sent messages, and its calls, registered as the app registers them
  * (#1981): typed from the app's page, with `invokeRaw` and `invokeFrom` for the refusals.
  */
-function bridge(options: { window?: AiWindow | undefined } = {}) {
+function bridge(options: { window?: AiWindow | undefined; ownLimits?: true } = {}) {
   const fake = fakeIpc();
   const sent: unknown[][] = [];
   const crashed = { value: false };
@@ -40,12 +40,14 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
             ? undefined
             : "stale-session",
     },
-    timeouts: {
-      queryMs: 1_000,
-      commandMs: 2_000,
-      answerWithinMs: ANSWER_WITHIN_MS,
-      keepMs: 30 * 60_000,
-    },
+    timeouts: options.ownLimits
+      ? {}
+      : {
+          queryMs: 1_000,
+          commandMs: 2_000,
+          answerWithinMs: ANSWER_WITHIN_MS,
+          keepMs: 30 * 60_000,
+        },
   });
   ai.register(fake.ipc, trustedSender);
   const { invoke, invokeRaw, invokeFrom } = fake;
@@ -436,6 +438,20 @@ describe("the limits an AI app's request meets (#1252, #3084)", () => {
     for (const value of [undefined, "", "soon", "0", String(ANSWER_WITHIN_MS), "75001"]) {
       expect(commandTimeoutMs(false, launched(value))).toBe(75_000);
     }
+  });
+});
+
+describe("a command the window never answers (#3084)", () => {
+  it("waits the app's own limit, not a second less", async () => {
+    vi.useFakeTimers();
+    const { ai, invoke } = bridge({ ownLimits: true });
+    await invoke(aiInternalChannels.listening, SESSION, true);
+    const answered = vi.fn();
+    void ai.ask(addHero).then(answered);
+    await vi.advanceTimersByTimeAsync(COMMAND_TIMEOUT_MS - 1);
+    expect(answered).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answered).toHaveBeenCalledWith(expect.objectContaining({ status: "busy" }));
   });
 });
 
