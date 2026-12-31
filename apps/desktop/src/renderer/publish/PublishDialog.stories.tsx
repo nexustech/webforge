@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { takingClicks } from "@webforge/editor-ui/stories";
-import { screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { ListedDestination } from "../../shared/ipc/publish.js";
 import { HelpProvider } from "../help/index.js";
 import { type NetlifyPublishApi, PublishDialog, type PublishDialogApi } from "./PublishDialog.js";
@@ -59,7 +59,7 @@ const publishWith = (listed: ListedDestination[]): PublishDialogApi => ({
 const NETLIFY: NetlifyPublishApi = {
   canSignIn: false,
   signIn: async () => ({ status: "failed", reason: "not-set-up" }),
-  cancelSignIn: () => undefined,
+  cancelSignIn: async () => undefined,
   forgetSignIn: () => undefined,
   signInWithToken: async () => ({ status: "failed", reason: "unauthorized" }),
   sites: async () => ({ status: "listed", sites: [] }),
@@ -113,14 +113,14 @@ export const WithUnpublished: Story = {
 
 /** Items the website is published without (#2937): how many, and Site Check, which says why. */
 export const WithLeftOut: Story = {
-  args: { leftOut: { count: 2, checking: false, show: () => undefined } },
+  args: { leftOut: { count: 2, checking: false, unchecked: false, show: () => undefined } },
 };
 
 /** Both: elements set to Don't Publish over the destinations, and items left out under them. */
 export const WithUnpublishedAndLeftOut: Story = {
   args: {
     unpublished: { count: 3, show: () => undefined },
-    leftOut: { count: 1, checking: false, show: () => undefined },
+    leftOut: { count: 1, checking: false, unchecked: false, show: () => undefined },
   },
 };
 
@@ -133,14 +133,33 @@ const saysItIsChecking = async () => {
 
 /** What the site's own components draw still being found out, once that takes a while (#2937). */
 export const CheckingWhatIsLeftOut: Story = {
-  args: { leftOut: { count: 0, checking: true, show: () => undefined } },
+  args: { leftOut: { count: 0, checking: true, unchecked: false, show: () => undefined } },
   play: saysItIsChecking,
 };
 
 /** One known already, while the pages not opened yet are still being checked. */
 export const CheckingWithLeftOut: Story = {
-  args: { leftOut: { count: 1, checking: true, show: () => undefined } },
+  args: { leftOut: { count: 1, checking: true, unchecked: false, show: () => undefined } },
   play: saysItIsChecking,
+};
+
+/** What's left out couldn't be checked (#3138): said, as no line would read as nothing left out. */
+export const LeftOutUnchecked: Story = {
+  args: { leftOut: { count: 0, checking: false, unchecked: true, show: () => undefined } },
+};
+
+/** That under every other line, in the smallest window: the dialog fits it, and doesn't scroll. */
+export const LeftOutUncheckedWithEveryLine: Story = {
+  tags: ["short-window"],
+  args: {
+    unpublished: { count: 3, show: () => undefined },
+    leftOut: { count: 1, checking: false, unchecked: true, show: () => undefined },
+  },
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await screen.findByRole("alert");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+  },
 };
 
 /** Republishing a saved version (4.6b) with elements set to Don't Publish: no Show (#1512). */

@@ -37,7 +37,11 @@ function listed(site: Site): NetlifySite | undefined {
 function failed(error: unknown, event: string): { status: "failed"; reason: NetlifyFailure } {
   const code = error instanceof PublishError ? error.code : undefined;
   const reason: NetlifyFailure =
-    code === "unauthorized" || code === "timeout" || code === "cancelled" || code === "network"
+    code === "unauthorized" ||
+    code === "timeout" ||
+    code === "cancelled" ||
+    code === "network" ||
+    code === "rate-limited"
       ? code
       : "failed";
   if (reason === "failed") logFailure(event, error);
@@ -159,6 +163,7 @@ export function netlifyCalls(deps: NetlifyCallsDeps): NetlifyCalls {
           code:
             code === "unauthorized" ||
             code === "not-found" ||
+            code === "rate-limited" ||
             code === "network" ||
             code === "timeout"
               ? code

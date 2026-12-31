@@ -79,10 +79,9 @@ describe.skipIf(token === "" || siteId === "")("Netlify live check", () => {
     expect(await servedPage(`${second.url}/about.html`, v2["about.html"])).toBe(v2["about.html"]);
 
     const client = netlifyClient({ token });
-    const deploys = await client.listDeploys(siteId);
-    const firstDeploy = deploys.find((d) => d.state === "ready" && d.id !== deploys[0]?.id);
-    expect(firstDeploy).toBeDefined();
-    await client.restoreDeploy(siteId, firstDeploy?.id ?? "");
+    // Still there, and ready, though another has been made since.
+    expect(await client.getDeploy(first.version ?? "")).toMatchObject({ state: "ready" });
+    await client.restoreDeploy(siteId, first.version ?? "");
     expect(await servedPage(`${second.url}/about.html`, v1["about.html"])).toBe(v1["about.html"]);
     console.log("Restore: the first deploy is live again.");
 

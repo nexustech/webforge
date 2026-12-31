@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatFacts, formatList, listParts } from "./list.js";
+import { formatFacts, formatList, formatNames, listParts } from "./list.js";
 
 describe("lists as the catalogue's language joins them (#1754)", () => {
   it("joins two or more with no comma before the last, as British English does", () => {
@@ -14,6 +14,14 @@ describe("lists as the catalogue's language joins them (#1754)", () => {
     expect(formatList(["“Home”", "“About”"], { more: 3 })).toBe("“Home”, “About” and 3 more");
     expect(formatList(["“Home”"], { more: 1 })).toBe("“Home” and 1 more");
     expect(formatList(["“Home”"], { more: 0 })).toBe("“Home”");
+  });
+
+  it("puts each name in quotation marks, and counts those past the most it says", () => {
+    const names = ["Home", "About", "Contact"];
+    expect(formatNames(names)).toBe("“Home”, “About” and “Contact”");
+    expect(formatNames(names, { max: 3 })).toBe("“Home”, “About” and “Contact”");
+    expect(formatNames(names, { max: 1 })).toBe("“Home” and 2 more");
+    expect(formatNames([], { max: 1 })).toBe("");
   });
 
   it("gives the items of a list that isn't text in order, with the words between them", () => {

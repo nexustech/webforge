@@ -58,7 +58,7 @@ function fakeNetlify() {
       status: "failed",
       reason: "not-set-up",
     })),
-    cancelSignIn: vi.fn(),
+    cancelSignIn: vi.fn(async () => undefined),
     forgetSignIn: vi.fn(),
     signInWithToken: vi.fn<NetlifyPublishApi["signInWithToken"]>(async () => ({
       status: "signed-in",
@@ -147,6 +147,7 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     setUp([], undefined, undefined, undefined, undefined, {
       count: 2,
       checking: true,
+      unchecked: false,
       show: vi.fn(),
     });
     const dialog = await screen.findByRole("dialog");
@@ -155,6 +156,20 @@ describe("the Publish dialog's destinations (4.4a, F-PB-1)", () => {
     expect(await within(dialog).findByText("Checking what can be shown…")).toBeTruthy();
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(document.activeElement?.textContent).not.toBe("Show in Site Check");
+  });
+
+  it("says what's left out couldn't be checked, over the count known so far (#3138)", async () => {
+    setUp([], undefined, undefined, undefined, undefined, {
+      count: 2,
+      checking: false,
+      unchecked: true,
+      show: vi.fn(),
+    });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("2 items will be left out of your website.")).toBeTruthy();
+    expect(within(dialog).getByRole("alert").textContent).toBe(
+      "Webforge couldn't finish checking what will be left out of your website. Close Publish and open it again to check.",
+    );
   });
 
   it("lists each destination by name, where it is, and whether its password is here", async () => {
@@ -799,6 +814,36 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
       },
       { handle: "8d2c1f0e-1111-4222-8333-444455556666" },
     );
+  });
+
+  it("makes no second site from a form opened while the first was being made (#3138)", async () => {
+    const creating = Promise.withResolvers<Awaited<ReturnType<NetlifyPublishApi["createSite"]>>>();
+    const netlify = fakeNetlify();
+    netlify.createSite.mockReturnValueOnce(creating.promise);
+    const { user } = setUpNetlify([], netlify);
+    const dialog = await addNetlify(user);
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    // Opened again, its sites read, and only then does Netlify give up on the first.
+    await user.click(await screen.findByRole("radio", { name: "Netlify" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.type(await screen.findByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+    expect(netlify.sites).toHaveBeenCalledTimes(2);
+    const reading = Promise.withResolvers<Awaited<ReturnType<NetlifyPublishApi["sites"]>>>();
+    netlify.sites.mockReturnValueOnce(reading.promise);
+    await act(async () => creating.resolve({ status: "failed", reason: "timeout" }));
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(3));
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(netlify.createSite).toHaveBeenCalledOnce();
+    // It was made: it's in the list now, to choose.
+    await act(async () => reading.resolve({ status: "listed", sites: [SITE, MADE] }));
+    await user.selectOptions(screen.getByLabelText("Netlify site"), MADE.id);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(netlify.save).toHaveBeenCalledOnce());
+    expect(netlify.createSite).toHaveBeenCalledOnce();
   });
 
   it("uses the site a refused Save made, signed in again in a new form after Back (#2523)", async () => {

@@ -23,6 +23,8 @@ type Check = {
   readonly inclusive?: boolean;
   readonly format?: string;
   readonly pattern?: RegExp;
+  readonly prefix?: string;
+  readonly protocol?: RegExp;
 };
 
 const defOf = (schema: z.ZodType): Def => (schema as unknown as { _zod: { def: Def } })._zod.def;
@@ -50,6 +52,8 @@ const CANDIDATES = [
   "0".repeat(32),
   "00000000-0000-4000-8000-000000000001",
   "index.html",
+  "text/css",
+  `SHA256:${"a".repeat(43)}`,
   "data:image/jpeg;base64,AAAA",
   "data:image/png;base64,AAAA",
 ];
@@ -87,13 +91,22 @@ function stringFor(def: Def): string | undefined {
     time: "10:00:00",
   };
   if (format !== undefined && format !== "regex" && formats[format] !== undefined) {
+    // An address over HTTP, for a schema that takes only that (the preview's, on a phone).
+    const protocol =
+      def.protocol instanceof RegExp ? def.protocol : checks.find((c) => c.protocol)?.protocol;
+    if (format === "url" && protocol?.test("https") === false) {
+      return "http://example.com/";
+    }
     return formats[format];
   }
   const min = limit(checks, "min_length", "minimum") ?? 0;
   const max = limit(checks, "max_length", "maximum") ?? Number.POSITIVE_INFINITY;
   const pattern = checks.find((check) => check.format === "regex")?.pattern;
   const fits = (text: string) =>
-    text.length >= min && text.length <= max && (pattern === undefined || pattern.test(text));
+    text.length >= min &&
+    text.length <= max &&
+    (pattern === undefined || pattern.test(text)) &&
+    checks.every(({ prefix }) => prefix === undefined || text.startsWith(prefix));
   const tried = [...CANDIDATES, "a".repeat(Math.max(min, 1))];
   return tried.find(fits);
 }
@@ -234,24 +247,83 @@ export function sampleOf(schema: z.ZodType): Sample {
   return { ok: false, where: `${issue?.path.join(".") ?? ""}: ${issue?.message ?? ""}` };
 }
 
+/** One answer main may give a call, by its kind. */
+export type KindOfAnswer = { readonly kind: string; readonly answer: unknown };
+
+/** A failure's field that says why: `reason`, or a connection test's `code`. */
+const WHY = ["reason", "code"] as const;
+
 /**
- * One answer for each `status` that `response` allows, a union's or an object's of its own (#3100):
- * what main may answer a call with, besides throwing. None for a response without a `status`.
+ * The kind of answer `answer` is (#3100, #3138): its `status`; `ok` or `not ok` by its `ok`; or the
+ * answer itself, for a word or a yes or no. Undefined for one that says none of them, such as a list.
  */
-export function answersByStatus(
+export function kindOfAnswer(answer: unknown): string | undefined {
+  if (typeof answer === "string" || typeof answer === "boolean") return String(answer);
+  if (typeof answer !== "object" || answer === null) return undefined;
+  if ("status" in answer && typeof answer.status === "string") return answer.status;
+  if ("ok" in answer && typeof answer.ok === "boolean") return answer.ok ? "ok" : "not ok";
+  return undefined;
+}
+
+/**
+ * One answer of each kind ({@link kindOfAnswer}) that `response` allows (#3100): what main may
+ * answer a call with, besides throwing. A failure is made with the first reason it allows, and once
+ * more for each of `reasons` (`failed: not-saved`). None for a response whose answers are all of
+ * one kind, as `null` is. It throws for an answer it can't make, so none goes untried unseen.
+ */
+export function answersByKind(
   response: z.ZodType,
-): readonly { readonly status: string; readonly answer: unknown }[] {
+  reasons: readonly string[] = [],
+): readonly KindOfAnswer[] {
+  const answers = kindsOf(response);
+  const named = reasons.map((reason): KindOfAnswer => {
+    for (const { kind, answer } of answers) {
+      if (typeof answer !== "object" || answer === null) continue;
+      for (const field of WHY) {
+        const given = { ...answer, [field]: reason };
+        if (field in answer && response.safeParse(given).success) {
+          return { kind: `${kind}: ${reason}`, answer: given };
+        }
+      }
+    }
+    throw new Error(`No answer can be made with the reason ${reason}`);
+  });
+  return [...answers, ...named];
+}
+
+function kindsOf(response: z.ZodType): readonly KindOfAnswer[] {
   const def = defOf(response);
-  if (def.type === "union") return (def.options as z.ZodType[]).flatMap(answersByStatus);
-  const status = (def.shape as Record<string, z.ZodType> | undefined)?.status;
-  if (def.type !== "object" || status === undefined) return [];
-  const { values, entries } = defOf(status);
-  const statuses = (values ?? Object.values((entries ?? {}) as object)) as readonly unknown[];
-  const made = sampleOf(response);
-  if (!made.ok) throw new Error(`No answer can be made for ${statuses.join(", ")}: ${made.where}`);
-  return statuses
-    .filter((each) => typeof each === "string")
-    .map((each) => ({ status: each, answer: { ...(made.value as object), status: each } }));
+  switch (def.type) {
+    case "union":
+      return (def.options as z.ZodType[]).flatMap(kindsOf);
+    case "boolean":
+      return [true, false].map((answer) => ({ kind: String(answer), answer }));
+    case "enum":
+      return Object.values(def.entries as object).map((answer) => ({
+        kind: String(answer),
+        answer,
+      }));
+    case "object": {
+      const { status, ok } = def.shape as Record<string, z.ZodType>;
+      const says = status ?? ok;
+      if (says === undefined) return [];
+      const field = status === undefined ? "ok" : "status";
+      const { type, values, entries } = defOf(says);
+      const all = (values ??
+        (type === "boolean"
+          ? [true, false]
+          : Object.values((entries ?? {}) as object))) as readonly unknown[];
+      const made = sampleOf(response);
+      if (!made.ok) throw new Error(`No answer can be made for ${all.join(", ")}: ${made.where}`);
+      return all.flatMap((each) => {
+        const answer = { ...(made.value as object), [field]: each };
+        const kind = kindOfAnswer(answer);
+        return kind === undefined ? [] : { kind, answer };
+      });
+    }
+    default:
+      return [];
+  }
 }
 
 /** What {@link overLimit} made: `value` with one string or list over its cap, or where it couldn't. */
