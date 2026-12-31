@@ -601,6 +601,17 @@ describe("ProjectSession site documents", () => {
     expect(asked).toEqual([]);
   });
 
+  it("opens a whole file whose home page isn't one, and says it can't be read (#3162)", async () => {
+    const path = join(dir, "site.wforge");
+    const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
+    store.saveSite(site);
+    store.commit([{ type: "put", id: pageDocumentId(site.homePageId), kind: "page", content: {} }]);
+    store.close();
+
+    expect((await session.open(path)).status).toBe("opened");
+    expect(await session.readSite()).toEqual({ status: "failed", reason: "invalid" });
+  });
+
   it("tells a damaged file from documents that make no site, whose file is whole (#3162)", async () => {
     const path = join(dir, "site.wforge");
     await session.create(path);
