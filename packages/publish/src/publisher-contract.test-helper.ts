@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { shortLimit } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
 import type { BuildOutput, PublishEvent, Publisher } from "./publisher.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
@@ -248,12 +249,16 @@ export function describePublisherContract<D extends FolderDestination>(
     });
 
     it("gives up on a host that stops answering after such a cancel (#3177)", async () => {
-      const started = performance.now();
-      const { error } = await cancelledAtRemoval(() => under().server().silence(), 300);
+      let silentSince = 0;
+      const { error } = await cancelledAtRemoval(() => {
+        silentSince = performance.now();
+        under().server().silence();
+      }, 300);
 
       expect(error).toMatchObject({ name: "PublishError", code: "timeout", partWay: true });
-      // By its own limit, not the 10 seconds an FTP request may take in these tests.
-      expect(performance.now() - started).toBeLessThan(8_000);
+      expect(performance.now() - silentSince).toBeLessThan(
+        shortLimit(8_000, "ends before the 10 seconds a request to the host may take here"),
+      );
       const sent = await publish(NEXT);
       expect(sent.at(-1)).toMatchObject({ type: "published", removed: 2 });
     });
