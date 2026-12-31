@@ -2,7 +2,7 @@ import { madeUpRecord } from "@webforge/commands";
 import { createHistoryManager } from "@webforge/history";
 import { createSite, type SiteDoc } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
 import { createStages } from "./stages.js";
 
@@ -186,6 +186,37 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       stage: STAGE,
     });
     expect(edited.status).toBe("not-found");
+  });
+
+  it("ends the check of a held reply's code when its asker gives up (#2169)", async () => {
+    const { history } = site();
+    const { source } = testComponent("card000000000000", { label: "Price card" });
+    let given: AbortSignal | undefined;
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      checkComponent: (_source, signal) => {
+        given = signal;
+        return new Promise(() => undefined);
+      },
+      madeUp: madeUpRecord(),
+    });
+    const stop = new AbortController();
+    const asked = stages.answer(
+      {
+        kind: "command",
+        name: "createComponent",
+        input: { source },
+        app: "Assistant",
+        stage: STAGE,
+      },
+      stop.signal,
+    );
+    await vi.waitFor(() => expect(given).toBeDefined());
+    stop.abort();
+    expect(given?.aborted).toBe(true);
+    expect(await asked).toMatchObject({ status: "refused" });
   });
 
   it("makes a component and places it in the draft alone, by its own type (#2169)", async () => {

@@ -409,10 +409,11 @@ describe("what happens while the code is checked (#2169)", () => {
     const asked = api.run("changeComponent", input, { ...app, signal: stop.signal });
     await vi.waitFor(() => expect(host.checkComponent).toHaveBeenCalled());
     stop.abort();
+    // At once, not at its one-minute limit, which would end it too.
+    expect(signal()?.aborted).toBe(true);
     const result = await asked;
     expect(result).toMatchObject({ status: "refused" });
     expect(result).not.toHaveProperty("problems");
-    expect(signal()?.aborted).toBe(true);
     settle();
     await Promise.resolve();
     expect(own()).toEqual([PRICE]);
