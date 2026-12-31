@@ -2454,6 +2454,26 @@ describe("moving a linked copy (#2797)", () => {
   });
 });
 
+describe("a linked copy whose shared section is gone (#2169)", () => {
+  it("says what's in it can't be changed, not to change it at a section that isn't there", async () => {
+    const { history, host } = setup(true, (doc) => {
+      doc.pages[doc.homePageId]?.doc.content.push({
+        type: SHARED_COPY_TYPE,
+        props: { id: "copy", sharedSectionId: "gone" },
+      });
+    });
+    const answer = await createCommandApi(host).run(
+      "updateFields",
+      { location: home(history), nodeId: "copy", values: { text: "Hello" } },
+      app,
+    );
+    expect(answer).toEqual({
+      status: "refused",
+      message: "This version can't show this item, so nothing in it can be changed.",
+    });
+  });
+});
+
 describe("an item this version can't show (#2797)", () => {
   // A type of its own, and one every object has.
   it.each(["LeakedTypeName", "constructor"])(

@@ -1,5 +1,13 @@
 import { createHistoryManager, syncDraft } from "@webforge/history";
-import type { CollectionId, LayoutDoc, NodeDoc, PageId, SiteDoc } from "@webforge/model";
+import {
+  type CollectionId,
+  eachNode,
+  type LayoutDoc,
+  type NodeDoc,
+  nodesShownOn,
+  type PageId,
+  type SiteDoc,
+} from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import {
@@ -137,6 +145,19 @@ describe("canvasLayout (6.10a)", () => {
     const site = siteWithPost({ hideHeader: true, hideFooter: true });
 
     expect(canvasLayout(site, POST)).toEqual({ header: [title], footer: [back] });
+  });
+
+  it.each([
+    { hideHeader: false, hideFooter: false },
+    { hideHeader: true, hideFooter: false },
+    { hideHeader: true, hideFooter: true },
+  ])("is what the model counts as shown on a post (#2169): %o", (settings) => {
+    const site = siteWithPost(settings);
+    const { header, footer } = canvasLayout(site, POST);
+    const content = site.pages[POST]?.doc.content ?? [];
+    const drawn = Array.from(eachNode([...header, ...content, ...footer]), ({ node }) => node);
+
+    expect(nodesShownOn(site, POST)).toEqual(drawn);
   });
 });
 

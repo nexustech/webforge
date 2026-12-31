@@ -283,9 +283,9 @@ describe("a plan (4.12a, AIB-6)", () => {
 
 describe("each command's part of a plan's summary (#981)", () => {
   it("is its own, so a command without one can't be a step", () => {
-    for (const [name, command] of Object.entries(COMMANDS)) {
-      if (name !== "plan") expect(command).toHaveProperty("summarize");
-    }
+    // Code is checked before it's planned, which a plan has no time for (#2169).
+    const none = Object.entries(COMMANDS).filter(([, command]) => !("summarize" in command));
+    expect(none.map(([name]) => name).sort()).toEqual(["changeComponent", "createComponent"]);
     // One written without it doesn't compile: define.test.ts.
   });
 });

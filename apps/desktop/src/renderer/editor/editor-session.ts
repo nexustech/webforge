@@ -1,3 +1,4 @@
+import { type CommandHost, madeUpRecord } from "@webforge/commands";
 import type {
   CanvasEngine,
   EngineEditKind,
@@ -23,9 +24,10 @@ import { type ComponentLibrary, catalogueOf } from "@webforge/site-components";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import { createStore } from "zustand/vanilla";
 import { localDay } from "../../shared/local-day.js";
-import { applyPatch, clearEditedIn, markedPlaceOf } from "./apply-patch.js";
+import { applyPatch, clearEditedIn, markedPlaceOf, placeOf } from "./apply-patch.js";
 import { disposers } from "./disposers.js";
 import { labelFor } from "./labels.js";
+import { markMadeUpWords } from "./made-up-words.js";
 import { datePages } from "./page-updated.js";
 import {
   createSelectionStore,
@@ -118,6 +120,11 @@ export type EditorSession = {
   readonly library: ComponentLibrary;
   /** {@link library}'s components as data (`catalogueOf`), for what reads the catalogue (#2158). */
   catalogue(): Catalogue;
+  /**
+   * The starting words an AI said it made up in the site's own components it wrote (#2169), while
+   * the site is open: whoever places one, those words are examples to check.
+   */
+  readonly madeUp: CommandHost["madeUp"];
   /** Changes the document as one labelled undo step and tells {@link onEntryAdded} listeners. */
   edit(kind: EditKind, label: string, recipe: Recipe<SiteDoc>, options?: EditOptions): void;
   /** Starts a gesture. A gesture still open from before is committed first. */
@@ -293,6 +300,7 @@ export function createEditorSession(
       return components.getState();
     },
     catalogue: () => catalogueOf(components.getState()),
+    madeUp: madeUpRecord(),
     edit(kind, label, recipe, options) {
       commitGesture();
       const { apply, announce, ...runOptions } = options ?? {};
@@ -557,6 +565,11 @@ export function connectEngine(engine: CanvasEngine, session: EditorSession): Eng
           // After it's written: a whole tree copied from the canvas brings the mark back with it.
           if (marked !== undefined && edit.nodeId !== null && edit.field !== null) {
             clearEditedIn(draft, marked, edit.nodeId, edit.field);
+          }
+          // One dropped from the Add panel shows its starting words, as a click there does (#2169).
+          if (edit.kind === "insert" && edit.nodeId !== null) {
+            const placed = placeOf(draft, pageId, edit.nodeId)?.node;
+            if (placed !== undefined) markMadeUpWords(session, placed);
           }
         },
         {

@@ -3,6 +3,7 @@ import {
   createRecentlyUsed,
   hasPicture,
   type NodeDoc,
+  nodesShownOn,
   type OwnDrawing,
   type OwnDrawingsByKey,
   ownDrawingKey,
@@ -29,7 +30,7 @@ import { drawingOf, hasDied, UNTRUSTED } from "../../shared/own-drawing-answers.
 import { reportFailure } from "../log.js";
 
 import type { EditorSession } from "./editor-session.js";
-import { canvasLayout, nodesShownOn } from "./shared-layout.js";
+import { canvasLayout } from "./shared-layout.js";
 import { classesOfHtml, cssCandidates, type DrawnClasses } from "./site-css.js";
 
 /** The most kept of what was drawn, in characters with the values it's kept by, for a page shown again. */
@@ -97,6 +98,11 @@ export type OwnDrawings = DrawnClasses & {
    * the site's components, its Media and the drawings are.
    */
   catalogue(): Catalogue;
+  /**
+   * {@link catalogue} as `site` has it, the open site or a draft of it: a held reply's own components
+   * are its draft's (#2169). One it made or changed isn't drawn yet, so nothing is known of it.
+   */
+  catalogueOf(site: SiteDoc): Catalogue;
   /**
    * {@link catalogue} for the check before a publish starts, the one it can stop. That goes by no `code`
    * problem main told of an earlier one, which may be a time-out: main tries it again, and its own
@@ -565,6 +571,9 @@ export function createOwnDrawings({
     };
     return catalogueWith(Object.values(components), drawingsOf);
   };
+  /** The catalogue of `site` by all that's known: what main told of a publish first. */
+  const catalogueKnown = (site: SiteDoc) =>
+    catalogueBy(site, (one) => toldByMain.get(one.key) ?? sureOf(one));
   const catalogue = () => {
     const site = session.history.document.getState();
     const { components, media } = site;
@@ -574,11 +583,12 @@ export function createOwnDrawings({
       last.media !== media ||
       last.count !== count.getState()
     ) {
-      const drawn = catalogueBy(site, (one) => toldByMain.get(one.key) ?? sureOf(one));
-      last = { components, media, count: count.getState(), catalogue: drawn };
+      last = { components, media, count: count.getState(), catalogue: catalogueKnown(site) };
     }
     return last.catalogue;
   };
+  const catalogueOf: OwnDrawings["catalogueOf"] = (site) =>
+    site === session.history.document.getState() ? catalogue() : catalogueKnown(site);
   const catalogueForPublish = () => {
     const site = session.history.document.getState();
     if (Object.keys(site.components).length === 0) return session.catalogue();
@@ -616,6 +626,7 @@ export function createOwnDrawings({
     connect,
     drawnOn,
     catalogue,
+    catalogueOf,
     catalogueForPublish,
     told,
     unstyled,

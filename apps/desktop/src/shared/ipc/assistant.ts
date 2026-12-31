@@ -9,8 +9,11 @@ import { sessionIdSchema } from "./project.js";
  * assistant, and its panel. A change to it needs a note to the panel's stream.
  */
 
-/** The version of the app's consent wording (ADR 0026 §4): a change to the facts raises it. */
-export const ASSISTANT_CONSENT_VERSION = 1;
+/**
+ * The version of the app's consent wording (ADR 0026 §4): a change to the facts raises it. 2: the
+ * code of the site's own sections and elements is sent too (#2171).
+ */
+export const ASSISTANT_CONSENT_VERSION = 2;
 
 /** The monthly limit's bounds, and its default, in US dollars (AIA-8). */
 const MONTHLY_LIMIT_MIN_USD = 1;
@@ -323,6 +326,8 @@ const stepSchema = z.strictObject({
       nodeId: z.string().min(1).max(100).optional(),
     })
     .optional(),
+  /** The type of the site's own component it made or changed the code of (#2169). */
+  component: z.string().min(1).max(100).optional(),
 });
 
 /** See {@link stepSchema}. */
@@ -356,6 +361,8 @@ const stopSchema = z.enum([
   "tool-cap",
   "model-call-cap",
   "max-tokens",
+  // The same, part way through a component's code (#2169): nothing of it was used.
+  "code-too-long",
   "limit-reached",
 ]);
 

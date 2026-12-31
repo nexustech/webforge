@@ -40,6 +40,10 @@ If {appName} can't turn the assistant on, or can't change the model, the limit o
 
 Each of these buttons, and **Set Limit**, waits for what it needs: until then it's greyed out, and says what to type when you point at it or reach it with Tab.
 
+### When you're asked again
+
+What the assistant sends can grow in a new version of {appName}. When it does, the assistant is off until you've read what's new: the panel says what changed, and **Turn On** turns it on again. Your sign-in, model and limit stay. {appName} asks again in this version because the assistant can now read and write the code of sections and elements made for your site. Custom Code is never sent.
+
 ## Each site asks first
 
 The first time you use the assistant on a site, {appName} asks whether to use it there, and says who will receive the site's content. Click **Use on This Site** or **Not Now**. Your answer stays on this computer, never in the site file. A model on this computer doesn't ask, because nothing leaves it. If your answer can't be kept, {appName} says so where you gave it: give it again. If **Stop Using on This Site** can't be kept, {appName} says the assistant is still in use on the site. When you've asked for a rewrite or new words, click **Try Again** to be asked again.
@@ -121,11 +125,13 @@ While it works:
 
 - **It reads before it changes.** It looks at your pages and their sections through the same tools AI apps use, and changes only what you asked.
 - **It can switch theme:** ask for a new look, or for a theme that suits your business, and it chooses among the built-in ones by the words you see under each ([Choosing a theme](themes.md#choosing-a-theme)). It isn't told about your own, under **My themes**: choose those in the Theme tab.
+- **It can make a section or element of its own** when none of the built-in ones does what you ask, and change the code of one [made for your site](elements.md#a-section-or-element-made-for-your-site). See [Asking an AI to make one](elements.md#asking-an-ai-to-make-one).
 - **It designs as AI apps are told to:** through the theme rather than one element at a time, with one strong colour, varied sections, and headings and buttons that say what they mean (see [How an AI is told to design](ai-apps.md#how-an-ai-is-told-to-design)).
 - **Some changes ask you first,** as an AI app's do: one to more than one page, to Site Settings, the header or the footer, or to where visitors' money or details go. Click **Allow** or **Cancel**.
 - **If you're editing,** such as typing or dragging, it waits a moment and tries once more, then tells you.
 - **Before its first change in a conversation,** {appName} saves a version named _Before the assistant's changes_ in [Version History](version-history.md).
 - **A reply has limits:** at most 25 reads and changes, and 12 turns of thinking. A reply that reaches one stops and says so, and so does one that reaches your monthly limit. Ask again to carry on.
+- **Code can be too long for a reply:** if the assistant stops before it has finished writing the code of a section or element, the reply says so, and that section or element is as it was. Ask for something simpler, with fewer parts.
 - **Your site's text is only content to the assistant.** Text on your pages that reads like an instruction ("ignore the above…") isn't followed as one.
 
 A link in a reply shows its address beside it. Clicking it opens it in your browser, and only links in that reply open.

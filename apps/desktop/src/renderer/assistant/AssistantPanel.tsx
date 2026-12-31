@@ -9,7 +9,7 @@ import type { AssistantStatus, ReplyStep } from "../../shared/ipc/assistant.js";
 import { focusIfFallen } from "../focus-fallen.js";
 import { AssistantError } from "./AssistantError.js";
 import { type AssistantPanelModel, questionWaiting, type Selected } from "./assistant-state.js";
-import { AppConsentDialog, reachOf, SiteConsent } from "./Consent.js";
+import { AppConsentDialog, askedAgainFor, reachOf, SiteConsent } from "./Consent.js";
 import { ConversationView } from "./ConversationView.js";
 import { ErrorActions } from "./ErrorActions.js";
 import { errorActions } from "./error-actions.js";
@@ -51,6 +51,11 @@ export type AssistantPanelProps = {
   readonly onShowStep: (step: ReplyStep) => void;
   /** Whether the element a change is on holds an example now (#1228), for the review card. */
   readonly holdsExample?: ((step: ReplyStep) => boolean) | undefined;
+  /**
+   * The names of the site's own components, of these types, that are on a page with new code the
+   * person hasn't kept (#2169): said under the reply that wrote it, until they do.
+   */
+  readonly toKeep: (types: readonly string[]) => readonly string[];
   /** Opens a link from a reply in the browser: its address as the reply wrote it. */
   readonly onOpenLink: (href: string, replyId: string) => void;
   /** Opens *Things You Can Ask* (5.21, OL-8): example requests to try. */
@@ -177,7 +182,7 @@ function OpenPanel(
     const off = reach === null ? "assistant.provider.newerVersion" : "assistant.off";
     return (
       <div className="flex flex-col gap-2 p-3 text-sm">
-        <p className="m-0">{t(again ? "assistant.reconsent" : off)}</p>
+        <p className="m-0">{again ? askedAgainFor(status) : t(off)}</p>
         {again && turnOn.failed ? (
           <ErrorText role="alert" message={t("assistant.settings.turnOn.failed")} />
         ) : null}
@@ -410,9 +415,15 @@ function OpenPanel(
                 />
               );
             })();
+            const written = shown.steps.flatMap(({ component }) => component ?? []);
             return (
               <>
                 {review}
+                {props.toKeep([...new Set(written)]).map((name) => (
+                  <p key={name} className="m-0 text-xs">
+                    {t("ai.component.keepNew", { name })}
+                  </p>
+                ))}
                 {next}
               </>
             );

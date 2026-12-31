@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { takingClicks } from "@webforge/editor-ui/stories";
+import type { ComponentId, StoredComponent } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { configure, expect, getConfig, screen, waitFor, within } from "storybook/test";
+import { createStore } from "zustand/vanilla";
+import type { EditorSession } from "../editor/editor-session.js";
 import {
   createFakeAssistant,
   earlierTurn,
@@ -40,12 +44,27 @@ type Story = StoryObj<typeof meta>;
 /** The stand-in the story on show was drawn with, for a play that sends what main would. */
 let drawnWith: ReturnType<typeof createFakeAssistant> | undefined;
 
+/**
+ * One of the site's own components on the home page, its code not kept: as the reply left it, with
+ * its step's `component`.
+ */
+const withNewCode = (session: EditorSession) => {
+  const card = testComponent("pricecard0000000", { label: "Price card", place: "section" });
+  session.history.run("AI (Assistant): Changed “Price card”", (site) => {
+    site.components[card.id] = card;
+    site.pages[site.homePageId]?.doc.content.push({ type: card.type, props: { id: "card" } });
+  });
+  return card;
+};
+
 /** The panel on the stand-in, with `message` sent first when given, its reply with `more`. */
 const story = (
   options: FakeAssistantOptions,
   message?: string,
   more: Partial<FakeReply> = {},
   height?: number,
+  /** Changes the site as the reply's step did, for one of its own components. */
+  changed?: (session: EditorSession) => StoredComponent,
 ): Story =>
   panelStory(
     (panels, session) => {
@@ -53,13 +72,20 @@ const story = (
       session.history.run("AI (Assistant): Edited Hero text", (site) => {
         site.settings.general.name = "Rosie's Bakery";
       });
+      const card = changed?.(session);
       const entryId = session.history.entries().at(-1)?.id ?? "";
       const api = createFakeAssistant({
         delayMs: 0,
         reply: {
           text: "I've rewritten the Hero's heading to say you open on Saturdays.",
           steps: [
-            { entryId, label: "AI (Assistant): Edited Hero text", target: { pageId: "home" } },
+            card === undefined
+              ? { entryId, label: "AI (Assistant): Edited Hero text", target: { pageId: "home" } }
+              : {
+                  entryId,
+                  label: `AI (Assistant): Changed “${card.descriptor.label}”`,
+                  component: card.type,
+                },
           ],
           costUsd: 0.12,
           ...more,
@@ -72,6 +98,9 @@ const story = (
         panels,
         session,
         api,
+        untrustedComponents: createStore<ReadonlySet<ComponentId>>(
+          () => new Set(card === undefined ? [] : [card.id]),
+        ),
         sessionId: "story",
         openSettings: () => undefined,
         openCredits: () => undefined,
@@ -105,6 +134,46 @@ export const TurnOnFailed: Story = {
     expect((await canvas.findByRole("alert")).textContent).toMatch(/couldn't turn the assistant/);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(canvas.getByRole("button", { name: "Turn On" })).toBeVisible();
+  },
+};
+
+/** Asked again, as the assistant now reads and writes the site's own code (#2171). */
+export const AskedAgainForCode: Story = {
+  ...story({ status: { ...FAKE_STATUS, enabled: false, consentVersion: 1 } }),
+  tags: ["short-window"],
+  play: async () => {
+    const consent = await screen.findByRole("dialog", { name: "Turn On the Assistant?" });
+    // Once it has faded in.
+    await waitFor(() =>
+      expect(within(consent).getByText(/the code of sections and elements/)).toBeVisible(),
+    );
+  },
+};
+
+/** The same, once its question is closed: what's new is said over the panel's Turn On. */
+export const AskedAgainForCodeClosed: Story = {
+  ...story({ status: { ...FAKE_STATUS, enabled: false, consentVersion: 1 } }),
+  play: async ({ canvas, userEvent }) => {
+    const consent = await screen.findByRole("dialog", { name: "Turn On the Assistant?" });
+    await userEvent.click(
+      await takingClicks(within(consent).findByRole("button", { name: "Cancel" })),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(canvas.getByText(/can now read and write the code/)).toBeVisible();
+  },
+};
+
+/** A reply that changed a section made for the site (#2169): its new code is still to keep. */
+export const NewCodeToKeep: Story = {
+  ...story(
+    {},
+    "Make the price card's border thicker",
+    { text: "The price card has a thicker border now, once you keep its new code." },
+    undefined,
+    withNewCode,
+  ),
+  play: async ({ canvas }) => {
+    expect(await canvas.findByText(/Keep the new code in “Price card”/)).toBeVisible();
   },
 };
 

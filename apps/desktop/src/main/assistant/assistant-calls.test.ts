@@ -1,4 +1,8 @@
 import { getEventListeners } from "node:events";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { CallToolRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it, vi } from "vitest";
 import { callTool, type ToolClient } from "./assistant-calls.js";
 
@@ -24,6 +28,31 @@ function busyThenDone(whenAsked: () => void = () => undefined) {
   };
   return { tools, callTool };
 }
+
+it("waits for a change the person takes minutes to answer (#2169)", async () => {
+  const info = { name: "test", version: "1.0.0" };
+  const server = new Server(info, { capabilities: { tools: {} } });
+  let answer = () => {};
+  server.setRequestHandler(
+    CallToolRequestSchema,
+    () => new Promise((resolve) => (answer = () => resolve(resultOf(DONE)))),
+  );
+  const client = new Client(info);
+  const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverSide);
+  await client.connect(clientSide);
+  vi.useFakeTimers();
+  try {
+    const { signal } = new AbortController();
+    const calling = callTool({ tools: client, signal }, "changeComponent", "{}");
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    answer();
+    expect((await calling).state).toBe("done");
+  } finally {
+    vi.useRealTimers();
+    await client.close();
+  }
+});
 
 const ARGS = JSON.stringify({ nodeId: "hero" });
 

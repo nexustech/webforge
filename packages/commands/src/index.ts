@@ -13,8 +13,12 @@ export type { CommandApi } from "./api.js";
 export { createCommandApi } from "./api.js";
 export { APP_PARSE } from "./app-errors.js";
 export { CATALOGUE_RESOURCE, catalogueResourceText } from "./catalogue.js";
+export { markMadeUp } from "./examples.js";
 export { fieldInLabel } from "./field-label.js";
+export { madeUpRecord } from "./made-up.js";
 export type {
+  CodeProblem,
+  CodeVerdict,
   CommandHost,
   ConfirmPicture,
 } from "./types.js";

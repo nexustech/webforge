@@ -1,7 +1,8 @@
+import { madeUpRecord } from "@webforge/commands";
 import { createHistoryManager } from "@webforge/history";
 import { createSite, type SiteDoc } from "@webforge/model";
-import { CATALOGUE } from "@webforge/site-components/catalogue-data";
-import { describe, expect, it } from "vitest";
+import { testComponent } from "@webforge/model/testing";
+import { describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
 import { createStages } from "./stages.js";
 
@@ -40,7 +41,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
 
     // A step builds on an earlier one: a Heading in the Hero the reply added.
@@ -115,7 +117,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     await stages.answer({
       kind: "command",
@@ -141,7 +144,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     expect(stages.site(STAGE)).toBeUndefined();
     await stages.answer({
@@ -163,7 +167,8 @@ describe("the assistant's held changes in the window (6.9e)", () => {
       history,
       mode: () => "content",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     const added = await stages.answer({
       kind: "command",
@@ -183,13 +188,94 @@ describe("the assistant's held changes in the window (6.9e)", () => {
     expect(edited.status).toBe("not-found");
   });
 
+  it("ends the check of a held reply's code when its asker gives up (#2169)", async () => {
+    const { history } = site();
+    const { source } = testComponent("card000000000000", { label: "Price card" });
+    let given: AbortSignal | undefined;
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      checkComponent: (_source, signal) => {
+        given = signal;
+        return new Promise(() => undefined);
+      },
+      madeUp: madeUpRecord(),
+    });
+    const stop = new AbortController();
+    const asked = stages.answer(
+      {
+        kind: "command",
+        name: "createComponent",
+        input: { source },
+        app: "Assistant",
+        stage: STAGE,
+      },
+      stop.signal,
+    );
+    await vi.waitFor(() => expect(given).toBeDefined());
+    stop.abort();
+    expect(given?.aborted).toBe(true);
+    expect(await asked).toMatchObject({ status: "refused" });
+  });
+
+  it("makes a component and places it in the draft alone, by its own type (#2169)", async () => {
+    const { history, home } = site();
+    const before = history.document.getState();
+    const { source, contract, descriptor } = testComponent("card000000000000", {
+      label: "Price card",
+      place: "section",
+      defaults: { text: "£30 a cut" },
+    });
+    const madeUp = madeUpRecord();
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      checkComponent: async () => ({
+        status: "passed",
+        draft: { source, contract, descriptor },
+        warnings: [],
+      }),
+      madeUp,
+    });
+    const ask = async (name: string, input: object) =>
+      done(await stages.answer({ kind: "command", name, input, app: "Assistant", stage: STAGE }));
+    const made = await ask("createComponent", { source });
+    const { id: type } = made as { id?: string };
+    expect(type).toMatch(/^custom:/);
+    expect(made).not.toHaveProperty("entryId");
+    const { id } = (await ask("addNode", { location: home, type, values: {} })) as { id?: string };
+    const [, node] = stages.site(STAGE)?.pages[home.pageId]?.doc.content ?? [];
+    expect(node).toMatchObject({
+      type,
+      props: { id, text: "£30 a cut", examples: { text: true } },
+    });
+
+    // Another reply's draft hasn't got it, nor the site, nor what the session knows is made up.
+    expect(history.document.getState()).toBe(before);
+    const [draftOwn] = Object.values(stages.site(STAGE)?.components ?? {});
+    if (draftOwn === undefined) throw new Error("not in the draft");
+    expect(madeUp.of(draftOwn)).toBeUndefined();
+    expect(
+      await stages.answer({
+        kind: "command",
+        name: "addNode",
+        input: { location: home, type, values: {} },
+        app: "Assistant",
+        stage: NEXT,
+      }),
+    ).not.toMatchObject({ status: "done" });
+  });
+
   it("judges a held change by what the person told the assistant (#3075)", async () => {
     const { history, home } = site();
     const stages = createStages({
       history,
       mode: () => "design",
       published: () => false,
-      catalogue: () => CATALOGUE,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
     });
     const marks = async (told?: string[]) => {
       const { id } = done(

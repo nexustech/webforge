@@ -1,5 +1,6 @@
 import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { z } from "zod";
+import { CODE_TOOLS } from "../../shared/ipc/ai.js";
 import type { HeldChange, ReplyLink, ReplyStep } from "../../shared/ipc/assistant.js";
 import { pause } from "../pause.js";
 
@@ -11,6 +12,13 @@ import { pause } from "../pause.js";
 
 /** How long a tool call the person's editing held up waits before it's asked once more (§6.2). */
 const BUSY_RETRY_MS = 2_000;
+
+/**
+ * How long the MCP client waits for a tool: the longest a timer takes, for its own minute would end
+ * a change the person is still being asked about, and a component's check comes out of the same
+ * minute (#2169). The window's bridge has the limits (`ai-ipc.ts`), and Stop closes a question.
+ */
+const TOOL_WAIT_MS = 2 ** 31 - 1;
 
 /** The longest step label the panel takes. */
 const LABEL_MAX = 300;
@@ -114,7 +122,11 @@ export async function callTool(
     try {
       // Not stopped part way: the window runs a command however its asker gives up, so the call
       // finishes and its change is kept in the reply's steps (#1046's review).
-      const text = textOf(await options.tools.callTool({ name, arguments: input }));
+      const text = textOf(
+        await options.tools.callTool({ name, arguments: input }, undefined, {
+          timeout: TOOL_WAIT_MS,
+        }),
+      );
       let answer: z.infer<typeof answerSchema> | undefined;
       try {
         const parsed = answerSchema.safeParse(JSON.parse(text));
@@ -140,6 +152,8 @@ export async function callTool(
       ? {
           label: answer.label.slice(0, LABEL_MAX),
           ...(answer.target === undefined ? {} : { target: answer.target }),
+          // Its code waits for the person to keep it, which the panel says (#2169).
+          ...(CODE_TOOLS.includes(name) && answer.id !== undefined ? { component: answer.id } : {}),
         }
       : undefined;
   const step =
@@ -167,12 +181,15 @@ const HREF_MAX = 2000;
 /** A web address in a string, up to where an address can't go on: linear, whatever the text. */
 const ADDRESS = /https?:\/\/[^\s"'<>()]+/gi;
 
+/** What every SVG drawing in a component's code names itself by (#2169): a name, never opened. */
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
 /** The web addresses `input`'s strings hold, by host as a browser reads it (S18). */
 export function linksIn(input: unknown, into: Map<string, ReplyLink>): void {
   if (typeof input === "string") {
     for (const [href] of input.matchAll(ADDRESS)) {
       if (into.size >= LINKS_MAX) return;
-      if (href.length > HREF_MAX) continue;
+      if (href.length > HREF_MAX || href === SVG_NAMESPACE) continue;
       try {
         into.set(href, { host: new URL(href).host, href });
       } catch {

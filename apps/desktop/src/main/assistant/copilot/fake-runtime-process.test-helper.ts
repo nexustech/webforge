@@ -252,6 +252,11 @@ function createSession(params: SessionParams, { send, ask, plan }: Wire) {
         name,
         input,
       }));
+      // As it writes each call: its name first, then its input a piece at a time.
+      for (const { toolCallId, name, input } of calls) {
+        event("assistant.tool_call_delta", { toolCallId, toolName: name, inputDelta: "" });
+        event("assistant.tool_call_delta", { toolCallId, inputDelta: JSON.stringify(input) });
+      }
       event("assistant.usage", {
         model: params.model,
         finishReason: turn.finish ?? (calls.length > 0 ? "tool_calls" : "stop"),

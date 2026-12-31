@@ -1,4 +1,5 @@
-import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
+import { TEXT_FROM_THE_CODE } from "@webforge/model";
+import { type AiRequest, type AiResponse, CODE_TOOLS } from "../../shared/ipc/ai.js";
 import { createPerMinute } from "../../shared/per-minute.js";
 import type { AiBridge } from "./ai-ipc.js";
 
@@ -7,6 +8,19 @@ export const PER_MINUTE = { query: 120, command: 30 } as const;
 
 /** How long an app's commands wait after the person declines one, doubling up to the most. */
 export const DECLINED_BACK_OFF_MS = { first: 15_000, most: 5 * 60_000 } as const;
+
+/**
+ * How many times in a row an app's code may be refused by the check (#2169), and how long after the
+ * last the count is forgotten: each try costs the person time, and tokens.
+ */
+export const CODE_TRIES = { most: 3, forgottenMs: 10 * 60_000 } as const;
+
+const STOP_TRYING =
+  "Don't send it again: tell the person you couldn't make this one, and what was in the way.";
+const NO_MORE_TRIES: AiResponse = {
+  status: "refused",
+  message: `This wasn't checked, and nothing changed: your code was refused ${CODE_TRIES.most} times in a row. ${STOP_TRYING}`,
+};
 
 const TOO_FAST: AiResponse = {
   status: "busy",
@@ -35,6 +49,8 @@ export type AppLimits = {
     before?: () => Promise<void>,
     answer?: (request: AiRequest, late: (response: AiResponse) => void) => Promise<AiResponse>,
   ): Promise<AiResponse>;
+  /** A new reply of the assistant's, `appId`: its tries at code start again. */
+  startOver(appId: string): void;
   /** Forgets app `appId`: it was removed. */
   forget(appId: string): void;
 };
@@ -44,7 +60,8 @@ export type AppLimits = {
  * commands, and after the person declines a command, none for {@link DECLINED_BACK_OFF_MS},
  * doubling with each further decline. Only the person's own decline: a question that closed
  * unanswered, as the app gave up or its site closed, is none (5.34, UA-1). The bridge lets each
- * app have one command in flight.
+ * app have one command in flight. A component's code gets {@link CODE_TRIES} (#2169): only the
+ * check's own refusals count, over both tools that take code, and one that passes starts again.
  */
 export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.now): AppLimits {
   // Each app's requests of the last minute, by kind.
@@ -52,15 +69,39 @@ export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.n
     query: createPerMinute(PER_MINUTE.query, now),
     command: createPerMinute(PER_MINUTE.command, now),
   };
-  type State = { backOffUntil: number; backOffMs: number };
+  type State = {
+    backOffUntil: number;
+    backOffMs: number;
+    refusedCode: number;
+    refusedAt: number;
+  };
   const apps = new Map<string, State>();
   const stateOf = (appId: string): State => {
     let state = apps.get(appId);
     if (state === undefined) {
-      state = { backOffUntil: 0, backOffMs: DECLINED_BACK_OFF_MS.first };
+      state = {
+        backOffUntil: 0,
+        backOffMs: DECLINED_BACK_OFF_MS.first,
+        refusedCode: 0,
+        refusedAt: 0,
+      };
       apps.set(appId, state);
     }
     return state;
+  };
+  /** The answer to a component's code, counted: the last try's says to stop. */
+  const judged = (state: State, response: AiResponse): AiResponse => {
+    // It passed the check, whatever the person makes of it.
+    if (["done", "waiting", "declined"].includes(response.status)) state.refusedCode = 0;
+    if (response.status !== "refused" || response.problems === undefined) return response;
+    state.refusedCode += 1;
+    state.refusedAt = now();
+    return state.refusedCode < CODE_TRIES.most
+      ? response
+      : {
+          ...response,
+          message: `Nothing changed. That was the last of ${CODE_TRIES.most} tries. ${STOP_TRYING} ${TEXT_FROM_THE_CODE}`,
+        };
   };
   return {
     async ask(appId, request, before, answer = (asked) => ask(asked)) {
@@ -69,6 +110,11 @@ export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.n
       // Too many first, then the back-off: a request refused by either isn't counted.
       if (recent[request.kind].full(appId)) return TOO_FAST;
       if (request.kind === "command" && at < state.backOffUntil) return BACKING_OFF;
+      const isCode = request.kind === "command" && CODE_TOOLS.includes(request.name);
+      if (isCode) {
+        if (at - state.refusedAt >= CODE_TRIES.forgottenMs) state.refusedCode = 0;
+        if (state.refusedCode >= CODE_TRIES.most) return NO_MORE_TRIES;
+      }
       recent[request.kind].count(appId);
       await before?.();
       // What the person made of a command: answered `waiting`, it's heard when they answer (#1364).
@@ -83,7 +129,10 @@ export function createAppLimits(ask: AiBridge["ask"], now: () => number = Date.n
       };
       const response = await answer(request, heard);
       heard(response);
-      return response;
+      return isCode ? judged(state, response) : response;
+    },
+    startOver(appId) {
+      stateOf(appId).refusedCode = 0;
     },
     forget(appId) {
       apps.delete(appId);

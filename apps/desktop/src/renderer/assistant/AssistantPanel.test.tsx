@@ -2,8 +2,10 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { testComponent } from "@webforge/model/testing";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ASSISTANT_CONSENT_VERSION } from "../../shared/ipc/assistant.js";
 import { openedDialog } from "../shell/opened-dialog.test-helper.js";
 import { shown } from "../testing/assistant-panel.test-helper.js";
 import {
@@ -13,6 +15,7 @@ import {
   NEWER_VERSION_STATUS,
   serverStatus,
 } from "../testing/fake-assistant.js";
+import { sessionWith } from "../testing/fixtures.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { measuredScrollers } from "../testing/scroller.test-helper.js";
 import { atFoot } from "./keep-foot.js";
@@ -165,6 +168,77 @@ describe("the assistant's panel (6.9c)", () => {
     expect(consent.getByText(/server at ai.example.org/)).toBeDefined();
     await moved.user.click(consent.getByRole("button", { name: "Turn On" }));
     expect(enable).toHaveBeenCalledWith(true, FAKE_STATUS.consentVersion);
+  });
+
+  it("asks again, saying why, once it reads and writes the site's code (#2171)", async () => {
+    const NEW = /can now read and write the code of sections and elements made for your site/;
+    const older = { enabled: false, consentVersion: ASSISTANT_CONSENT_VERSION - 1 };
+    const { api, user } = shown({ status: { ...FAKE_STATUS, ...older } });
+    const enable = vi.spyOn(api, "setEnabled");
+    const consent = await openedDialog("Turn On the Assistant?");
+    expect(consent.getByText(/the code of sections and elements/)).toBeDefined();
+    expect(screen.getByText(NEW)).toBeDefined();
+    await user.click(consent.getByRole("button", { name: "Turn On" }));
+    expect(enable).toHaveBeenCalledWith(true, ASSISTANT_CONSENT_VERSION);
+    cleanup();
+
+    // Somewhere new as well: that's what it says, and the consent names both.
+    shown({ status: { ...serverStatus("ai.example.org"), ...older } });
+    const both = await openedDialog("Turn On the Assistant?");
+    expect(both.getByText(/server at ai.example.org/)).toBeDefined();
+    expect(both.getByText(/the code of sections and elements/)).toBeDefined();
+    expect(screen.queryByText(NEW)).toBeNull();
+    expect(screen.getByText(/somewhere new/)).toBeDefined();
+  });
+
+  describe("new code to keep, under the reply that wrote it (#2169)", () => {
+    const KEEP =
+      "Keep the new code in “Price card” before you publish, or it's left off your website.";
+    const card = testComponent("pricecard0000000", { label: "Price card", place: "section" });
+    /** A reply that changed `card`, which the site has on its home page if `used`. */
+    async function changed(used: boolean) {
+      const session = sessionWith();
+      session.history.run("Changed", (site) => {
+        site.components[card.id] = card;
+        if (used) {
+          site.pages[site.homePageId]?.doc.content.push({ type: card.type, props: { id: "card" } });
+        }
+      });
+      const made = shown(
+        {
+          reply: {
+            text: "Done.",
+            steps: [{ entryId: "e1", label: "Changed", component: card.type }],
+            costUsd: null,
+          },
+        },
+        undefined,
+        session,
+      );
+      act(() => made.untrustedComponents.setState(new Set([card.id]), true));
+      await made.user.type(
+        await screen.findByRole("textbox", { name: "Message the assistant" }),
+        "Change it{Enter}",
+      );
+      await screen.findByText("Done.");
+      // Once the reply has ended, which is when what's to keep is said.
+      await screen.findByRole("button", { name: "Keep" });
+      return made;
+    }
+
+    it("is said until the person keeps it, whatever they do with the reply's changes", async () => {
+      const { user, untrustedComponents } = await changed(true);
+      expect(await screen.findByText(KEEP)).toBeDefined();
+      await user.click(screen.getByRole("button", { name: "Keep" }));
+      expect(screen.getByText(KEEP)).toBeDefined();
+      act(() => untrustedComponents.setState(new Set(), true));
+      expect(screen.queryByText(KEEP)).toBeNull();
+    });
+
+    it("isn't said of one that's on no page", async () => {
+      await changed(false);
+      expect(screen.queryByText(KEEP)).toBeNull();
+    });
   });
 
   describe("a Turn On main couldn't do (#2754)", () => {

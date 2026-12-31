@@ -20,7 +20,10 @@ describe("the app's consent (product/14 §5.3, AIA-6)", () => {
 
     const said = points().map((point) => point.textContent);
     expect(said).toHaveLength(7);
-    expect(said[0]).toMatch(/Images and files aren't sent/);
+    // As the product owner approved it, word for word (#2171).
+    expect(said[0]).toBe(
+      "When you send the assistant a message, Webforge sends it to an AI model with the parts of your site it needs to answer: the text and settings of the page and sections involved, the code of sections and elements made for your site, and your business details when you ask about them. Images, files and Custom Code aren't sent.",
+    );
     expect(said[1]).toBe("OpenRouter and Anthropic receive it.");
     expect(said[2]).toMatch(/don't keep your requests or train on them/);
     expect(said[3]).toMatch(/Your own OpenRouter account pays/);
