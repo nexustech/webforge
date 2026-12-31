@@ -141,7 +141,8 @@ export function syncNativeMenus(
     const key = JSON.stringify(menus);
     if (key === sent) return;
     sent = key;
-    // Refused (main's check), the menu bar would stay as it was: reported, never silent (#432).
+    // silent: refused by main's check, the menu bar stays as it was, and the command box has every
+    // command. Always logged (#432).
     void app.setNativeMenus(menus).catch((error: unknown) => reportFailure("menus.native", error));
   };
   const schedule = () => {

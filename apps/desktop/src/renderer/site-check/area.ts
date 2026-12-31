@@ -37,6 +37,7 @@ export const siteCheckArea: Area<WindowContext> = {
         // Not remembered, the change is logged, and Site Check puts the list back and says so
         // (`putBack`), unless a later change holding it is saved instead (#2077).
         save: async (ignored: readonly string[]) => {
+          // said: siteCheck.ignore.failed
           const result = await callMain(
             async () => {
               const answer = await api.project.setUiState(siteSession(), {

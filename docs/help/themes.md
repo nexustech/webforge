@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-29
+updated: 2026-12-31
 ---
 
 # Themes, colours and fonts
@@ -185,6 +185,6 @@ Each **Font pairing** sets your headings and your text in two fonts chosen to go
 
 ### Every font
 
-Fifty fonts come with {appName} and work without the internet. **Browse All Fonts** lists many more, which download when you choose one and then work offline too. Only fonts that are free to use on websites are offered. Your website carries its own copy of its fonts, so it never loads them from elsewhere.
+Fifty fonts come with {appName} and work without the internet. **Browse All Fonts** lists many more, which download when you choose one and then work offline too. Only fonts that are free to use on websites are offered. Your website carries its own copy of its fonts, so it never loads them from elsewhere. If {appName} can't list the fonts you've downloaded, the font picker says so: close it and open it again.
 
 You can't add font files of your own yet.

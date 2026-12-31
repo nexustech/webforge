@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Saving, copies and backups
@@ -101,7 +101,7 @@ If something goes wrong, tell us: choose **Help › Report a Problem…**. {appN
 
 1. Write what happened: what you did, what you expected, and what happened instead. Under it, {appName} shows what's sent with your message: its version and your computer's system, such as _Windows 10.0.26300 (x64)_. Nothing of your site goes with it.
 2. To show the problem, click **Take a Screenshot of This Window**. It shows {appName}'s window only, without the dialog, and it's taken only when you click. Click **Save Screenshot…** to save it as a file, then attach it to your report.
-3. Click **Open a GitHub Issue**: your browser opens our report form with your message, the version and your system filled in, for you to send. Or click **Copy My Message** to paste it into a message of your own. A very long message is cut short to fit the form: {appName} says so, and you paste the rest in from **Copy My Message**.
+3. Click **Open a GitHub Issue**: your browser opens our report form with your message, the version and your system filled in, for you to send. Or click **Copy My Message** to paste it into a message of your own. A very long message is cut short to fit the form: {appName} says so, and you paste the rest in from **Copy My Message**. If your message can't be copied, {appName} says that too: click it again.
 
 A GitHub issue is public: anyone can read it, and you need a GitHub account to send one. Leave out personal details, such as a customer's name or address, and don't attach a screenshot that shows them.
 
@@ -129,4 +129,4 @@ To see it, choose **Help › Diagnostics…**. It shows everything the summary h
 
 - **Save Report…** saves one file, the summary and your newest crash reports, wherever you choose. Attach it to your report or email.
 - **Open the Folder** opens the folder that holds the summary and the crash reports.
-- **Clear…** asks first, then removes everything the summary holds and starts again with a new install number. Crash reports stay in their folder.
+- **Clear…** asks first, then removes everything the summary holds and starts again with a new install number. Crash reports stay in their folder. If the summary can't be cleared, {appName} says so: try again.

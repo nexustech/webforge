@@ -11,6 +11,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   Field,
   Form,
   type FormState,
@@ -73,6 +74,8 @@ export type QuickStartDialogProps = {
   readonly open: boolean;
   /** The templates the app ships, as main lists them. */
   readonly templates: readonly TemplateSummary[];
+  /** They couldn't be listed: said where they'd be chosen (#3138). */
+  readonly templatesFailed?: boolean;
   readonly onCreate: (request: NewSiteRequest) => void;
   /** Opens a template's finished example site instead (PG-3). */
   readonly onTryExample: (template: TemplateSummary) => void;
@@ -140,6 +143,7 @@ export function QuickStartDialog({ open, ...body }: QuickStartDialogProps) {
 
 function QuickStartBody({
   templates,
+  templatesFailed = false,
   onCreate,
   onTryExample,
   onChooseTemplate,
@@ -226,6 +230,7 @@ function QuickStartBody({
           <LookStep
             answers={answers}
             templates={templates}
+            templatesFailed={templatesFailed}
             onTemplate={(template) => setAnswers((now) => withTemplate(now, template))}
             onTheme={(theme) => change({ theme })}
             onTryExample={onTryExample}
@@ -446,12 +451,14 @@ function SiteLanguageField({
 function LookStep({
   answers,
   templates,
+  templatesFailed,
   onTemplate,
   onTheme,
   onTryExample,
 }: {
   readonly answers: QuickStartAnswers;
   readonly templates: readonly TemplateSummary[];
+  readonly templatesFailed: boolean;
   readonly onTemplate: (template: TemplateSummary | null) => void;
   readonly onTheme: (theme: string) => void;
   readonly onTryExample: (template: TemplateSummary) => void;
@@ -488,6 +495,7 @@ function LookStep({
               </Button>
             </div>
           )}
+          {templatesFailed ? <EmptyState>{t("newSite.templatesFailed")}</EmptyState> : null}
           <div className={TEMPLATE_GRID}>
             {shown.map((template) => (
               <StartingPointCard

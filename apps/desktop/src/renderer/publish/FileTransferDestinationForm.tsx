@@ -543,6 +543,7 @@ export function FileTransferDestinationForm({
     try {
       return await connect(values, hostKey);
     } catch (error) {
+      // said: publish.test.failed
       reportFailure("publish.testConnection", error);
       const result = { ok: false, code: "failed" } as const;
       setTest({ status: "done", at: connectionOf(values), result });
@@ -594,6 +595,7 @@ export function FileTransferDestinationForm({
   };
 
   const chooseKey = async () => {
+    // said: publish.keyFile.unreadable
     const chosen = (await callMain(() => publish.chooseKeyFile(), {
       context: "publish.chooseKeyFile",
     })) ?? { status: "failed" as const, reason: "unreadable" as const };

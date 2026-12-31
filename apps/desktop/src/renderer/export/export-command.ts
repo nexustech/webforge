@@ -185,6 +185,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
           if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "export", gate)) return;
           // A site whose choices can't be read exports from the defaults, and keeps nothing of this
           // export: they'd take the place of the person's own for good (#3138).
+          // said: export.choicesUnread
           const read = await callMain(() => flow.choices(), { context: "export.choices" });
           const keep = read !== undefined;
           let last = read ?? DEFAULT_EXPORT_CHOICES;
@@ -197,6 +198,7 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
               const remembered = { ...last, askWebAddress: false };
               last = remembered;
               if (keep) {
+                // silent: this export goes on, and the question is asked again next time.
                 await callMain(() => flow.saveChoices(remembered), { context: "export.choices" });
               }
             }

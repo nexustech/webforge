@@ -543,10 +543,13 @@ test("stays open on a second click of Use on This Site and Try Again, and still 
     timeout: APP_START_TIMEOUT_MS,
   });
   await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
-  // One example: a price nobody gave, in the first text of the first part.
-  const words = (body: unknown) => draftedTexts(body, () => "Fresh bread, every day.");
+  // One example: a price nobody gave, in the first text of the first part. The café's testimonials
+  // are left empty, as whatever is written in one is an example (#1533), and stays one.
+  const wordsAs = (role: string) =>
+    role.includes("Testimonial ·") ? "" : "Fresh bread, every day.";
+  const words = (body: unknown) => draftedTexts(body, (_, role) => wordsAs(role));
   const priced = (body: unknown) =>
-    draftedTexts(body, (nth) => (nth === 1 ? "Loaves from £3.50" : "Fresh bread, every day."));
+    draftedTexts(body, (nth, role) => (nth === 1 ? "Loaves from £3.50" : wordsAs(role)));
   const first = heldAnswer({ text: "not a list" });
   const again = heldAnswer({ text: "not a list" });
   const server = await startModelServer({

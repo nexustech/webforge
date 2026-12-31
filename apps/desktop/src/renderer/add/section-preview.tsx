@@ -395,7 +395,7 @@ function createPreviews(
           return kept.drawing;
         }
         const drawing = drawNode(source, library, node, theme, context).catch((error: unknown) => {
-          // No preview: the Add panel shows the section's name alone.
+          // silent: no preview, so the Add panel shows the section's name alone, enough to add it by.
           reportFailure("add.preview", error);
           return undefined;
         });

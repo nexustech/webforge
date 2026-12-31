@@ -600,4 +600,9 @@ export const shell = {
   "confirm.dontAskAgain": "Don't ask me again",
   "confirm.askFirstOff":
     "{appName} won't ask before changes like this. Turn it back on in Settings › Interface.",
+  // Said of something clicked that failed, where nothing else would show and no message of its own
+  // says more (#3138).
+  "action.failed": "That didn't work. Try again.",
+  "preferences.saveFailed":
+    "{appName} couldn't save your last change to its settings, so it may be gone next time you open {appName}. Change it again.",
 } as const;

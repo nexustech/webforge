@@ -18,6 +18,12 @@ import { LoadingSpinner } from "./loading.js";
 export const QUIET_ACTION_TOAST = "toast-quiet-action";
 
 /**
+ * A toast's options when it's the only word the person gets of something, which they may have looked
+ * away from: it stays until they close it. Others go after 4 seconds.
+ */
+export const UNTIL_CLOSED = { duration: Number.POSITIVE_INFINITY, closeButton: true } as const;
+
+/**
  * Whether `target` is in the toasts (#1528): a modal dialog lets the focus in (the focus scope's
  * patch), and a key or a click there is the toast's, never the dialog's behind it.
  */

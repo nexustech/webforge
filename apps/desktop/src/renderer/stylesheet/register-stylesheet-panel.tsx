@@ -5,9 +5,9 @@ import { FileCode2Icon } from "lucide-react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { CanvasApi } from "../../shared/ipc/canvas.js";
+import { callMain } from "../call-main.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type ClassCatalogue, useClassCatalogue } from "../fields/index.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
@@ -54,20 +54,23 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
     panels.show(STYLESHEET_PANEL_ID);
   };
   const target = () => {
-    targetSelected(session, options.canvas())
-      .then((done) => {
+    void callMain(
+      async () => {
+        const done = await targetSelected(session, options.canvas());
         if ("refused" in done) {
           toast(done.refused);
           return;
         }
         show();
         caret.setState({ at: done.caret }, true);
-      })
-      .catch((error: unknown) => reportFailure("stylesheet.target", error));
+      },
+      { context: "stylesheet.target", failed: t("stylesheet.target.failed") },
+    );
   };
   const moveLook = () => {
-    moveLookToCss(session, options.canvas())
-      .then((done) => {
+    void callMain(
+      async () => {
+        const done = await moveLookToCss(session, options.canvas());
         if ("refused" in done) {
           toast(done.refused);
           return;
@@ -79,8 +82,9 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
           ...(done.keptColours ? [t("stylesheet.move.keptColours")] : []),
         ];
         if (kept.length > 0) toast(kept.join(" "));
-      })
-      .catch((error: unknown) => reportFailure("stylesheet.moveLook", error));
+      },
+      { context: "stylesheet.moveLook", failed: t("stylesheet.move.failed") },
+    );
   };
 
   /**

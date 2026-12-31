@@ -45,6 +45,7 @@ export type LicencesDialogProps = {
 export function LicencesDialog({ open, onOpenChange, licences }: LicencesDialogProps) {
   const [query, setQuery] = useState("");
   const searchId = useId();
+  // said: licences.failed
   const read = useLoaded(open ? [licences] : undefined, () => licences.listLicences(), {
     context: "licences.list",
   });

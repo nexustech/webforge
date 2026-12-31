@@ -175,6 +175,18 @@ describe("Help › Report a Problem (5.23, OL-10)", () => {
     expect(preferences.getState().preferences.reportDraft).toBe("");
   });
 
+  it("says so when the message couldn't be copied (#3138)", async () => {
+    const { copyText, open, user } = setUp("The menu froze");
+    copyText.mockRejectedValueOnce(new Error("busy"));
+    const dialog = await open();
+    await dialog.findByText(/Sent with it/);
+
+    await user.click(dialog.getByRole("button", { name: "Copy My Message" }));
+
+    expect(await dialog.findByText(t("help.report.status.copy-failed"))).toBeDefined();
+    expect(dialog.queryByText(t("help.report.status.copied"))).toBeNull();
+  });
+
   it("takes a screenshot only when asked, shows it, saves it, and forgets it on close", async () => {
     const { api, open, user } = setUp("It froze");
     const dialog = await open();

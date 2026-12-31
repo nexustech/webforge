@@ -377,6 +377,7 @@ export function createDestinationsController(
     try {
       await run(set);
     } catch (error) {
+      // said: publish.destinations.failed.unknown
       reportFailure(context, error);
       refuse(set, failureMessage("unknown"));
     } finally {
@@ -412,6 +413,7 @@ export function createDestinationsController(
       try {
         created = await netlify.createSite(account, asked);
       } catch (error) {
+        // said: publish.netlify.failed.failed
         reportFailure("publish.netlify.save", error);
         created = { status: "failed", reason: "failed" };
       }
@@ -649,6 +651,7 @@ export function createDestinationsController(
         set((all) => ({ tests: { ...all.tests, [destination.id]: result } }));
       };
       run().catch((error: unknown) => {
+        // said: publish.test.failed
         reportFailure("publish.test", error);
         set((all) => ({
           tests: { ...all.tests, [destination.id]: { ok: false, code: "failed" } },

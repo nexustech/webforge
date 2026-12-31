@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useId, useState } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { WebforgeApi } from "../../../shared/webforge-api.js";
-import { reportFailure } from "../../log.js";
+import { callMain } from "../../call-main.js";
 import type { EditorSession } from "../editor-session.js";
 import {
   type ClassGroup,
@@ -81,9 +81,13 @@ function PartCopy({
       label={t("itemCss.copy")}
       copiedLabel={t("itemCss.copied")}
       onClick={() => {
-        copyText(text)
-          .then(() => setCopied(true))
-          .catch((error: unknown) => reportFailure("itemCss.copy", error));
+        void callMain(
+          async () => {
+            await copyText(text);
+            setCopied(true);
+          },
+          { context: "itemCss.copy", failed: t("site.clipboard.copyFailed") },
+        );
       }}
     />
   );

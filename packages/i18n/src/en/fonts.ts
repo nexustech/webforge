@@ -48,6 +48,8 @@ export const fonts = {
   "fonts.picker.title": "Choose a Font",
   "fonts.picker.description": "Double-click a font, or press Enter, to use it.",
   "fonts.picker.none": "No font matches.",
+  "fonts.picker.listFailed":
+    "The fonts you've downloaded couldn't be listed. Close this and open it again.",
   "fonts.picker.tile": "Aa",
   "fonts.picker.sampleLabel": "Sample text",
   "fonts.picker.sample": "The quick brown fox jumps over the lazy dog",

@@ -1,3 +1,5 @@
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import {
   type CollectionId,
   insertPage,
@@ -316,6 +318,17 @@ describe("showSpot", () => {
       ["site", "general"],
       ["site", "contact"],
     ]);
+  });
+
+  it("says so when Site Settings couldn't be opened (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const { actions } = setUp();
+    vi.mocked(actions.settings.show).mockRejectedValueOnce(new Error("gone"));
+
+    showSpot({ kind: "settings", field: "general.name" }, actions);
+
+    await vi.waitFor(() => expect(said).toHaveBeenCalledWith(t("action.failed")));
+    said.mockRestore();
   });
 });
 

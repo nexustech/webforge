@@ -91,6 +91,15 @@ export const TooLong: Story = {
   },
 };
 
+/** A quotation, a list in one, and one in another, each with a line at its side (#3143). */
+export const Quotations: Story = {
+  args: {
+    text:
+      "<p>Sam came by.</p><blockquote><p>Best bread in town, and the best cakes too.</p></blockquote>" +
+      "<blockquote><p>To bring:</p><ul><li><p>Flour</p></li></ul><blockquote><p>And a bowl.</p></blockquote></blockquote>",
+  },
+};
+
 /** Off: greyed out, bar and all. */
 export const Off: Story = { args: { off: true } };
 

@@ -112,6 +112,9 @@ export const Timings: Story = {
 /** Just saved, to attach to a report. */
 export const Saved: Story = { args: { status: "saved" } };
 
+/** They couldn't be cleared (#3138). */
+export const ClearFailed: Story = { args: { status: "clear-failed" } };
+
 /** Clear…'s question: the diagnostics can't be brought back, so its button is red (#1445). */
 export const Clearing: Story = {
   play: async () => {

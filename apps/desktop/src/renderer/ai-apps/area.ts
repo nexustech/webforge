@@ -28,6 +28,7 @@ export const aiAppsArea: ShellArea = {
           action: { label: t("aiApps.command"), onClick: () => request.open() },
         });
       })
+      // silent: only a notice that the address moved; AI apps reads it again, and says so there.
       .catch((error: unknown) => reportFailure("aiApps.status", error));
     const removeDialog = registerCommandDialog(
       { commands, windowDialogs },

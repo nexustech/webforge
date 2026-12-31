@@ -65,6 +65,7 @@ export function installSaveTriggers({
     do {
       await beforeSave().catch((error: unknown) => {
         textSent = false;
+        // said: onFlushRequest() answers "not-saved", and main asks the person what to do.
         reportFailure("autosave.sendHeldText", error);
       });
       await autosave.flush();
