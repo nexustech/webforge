@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
@@ -311,6 +312,64 @@ describe("ProjectSession", () => {
       expect(temporary()).toEqual([]);
     },
   );
+
+  it.each([
+    ["removes a new site's file that's damaged, its opening failing as it does", false],
+    ["leaves the file, and names it, when the opening that failed changed it", true],
+  ])("%s (#3162)", async (_, touched) => {
+    const made = join(dir, "Bakery.wforge");
+    if (touched) {
+      // As a sync program setting its time does, or SQLite writing to it.
+      const { open } = ProjectStore;
+      vi.spyOn(ProjectStore, "open").mockImplementation((path, options) => {
+        if (path === made) utimesSync(made, new Date(), new Date("2020-01-01T00:00:00Z"));
+        return open.call(ProjectStore, path, options);
+      });
+    }
+
+    const result = await session.create(made, {
+      name: "New",
+      build: async (_writer, at) => {
+        // A whole site but for its last page, which SQLite's own check finds as it opens.
+        const temp = join(dir, "building");
+        const store = ProjectStore.create(temp, { name: "New" });
+        store.saveSite(site);
+        store.close();
+        const whole = readFileSync(temp);
+        writeFileSync(temp, whole.fill(0xff, whole.length - 4096));
+        expect(() => ProjectStore.open(temp)).toThrow(ProjectFileError);
+        const file = fileIdentity(temp);
+        renameSync(temp, at);
+        return file;
+      },
+    });
+
+    expect(result).toEqual({
+      status: "failed",
+      reason: "not-made",
+      ...(touched ? { made: { fileName: "Bakery.wforge", folder: basename(dir) } } : {}),
+    });
+    expect(readdirSync(dir)).toEqual(touched ? ["Bakery.wforge"] : []);
+  });
+
+  it("removes New Site's own file when it won't open, as it hands on which it is (#3162)", async () => {
+    const made = join(dir, "Bakery.wforge");
+    const { open } = ProjectStore;
+    vi.spyOn(ProjectStore, "open").mockImplementation((path, options) => {
+      if (path === made) throw new Error("It won't open");
+      return open.call(ProjectStore, path, options);
+    });
+
+    const request = { name: "Rosa's Bakery", theme: "light" } as const;
+    const result = await session.create(made, {
+      name: request.name,
+      build: (writer, at) =>
+        makeNewSite(writer, at, request, shippedTemplateReader(TEMPLATES_DIR), "US"),
+    });
+
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
+    expect(readdirSync(dir)).toEqual([]);
+  });
 
   it("leaves the file there, and names it, when the new site's was swapped for it before it opened (#3162)", async () => {
     const made = join(dir, "Bakery.wforge");

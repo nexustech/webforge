@@ -116,9 +116,17 @@ describe("My themes (2.23)", () => {
     expect(api.list).toHaveBeenCalledOnce();
 
     // The list opened meanwhile reads it again: it's that read that's waited for.
+    const reads: (() => void)[] = [];
+    api.list.mockImplementation(
+      () => new Promise((resolve) => reads.push(() => resolve([own(1, "Bakery")]))),
+    );
     const other = createOwnThemes(() => api, { notify: () => undefined });
     const waits = other.ready().then(() => other.store.getState().read);
-    void other.refresh();
+    const later = other.refresh();
+    reads[0]?.();
+    await new Promise((resolve) => setTimeout(resolve));
+    reads[1]?.();
+    await later;
     expect(await waits).toBe("done");
   });
 
