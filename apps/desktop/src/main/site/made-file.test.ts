@@ -1,9 +1,14 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileIdentity } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { beforeMaking } from "./made-file.js";
+
+vi.mock("node:fs", async (importOriginal) => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, statSync: vi.fn(fs.statSync) };
+});
 
 const tempDir = tempDirFactory("webforge-made-file-");
 
@@ -66,3 +71,22 @@ it("keeps a new file that replaced the person's, and names it and its folder", (
   });
   expect(existsSync(path)).toBe(true);
 });
+
+it.each(["before the making", "once it has failed"])(
+  "keeps a new file, and names it, when its path couldn't be looked at %s",
+  (when) => {
+    const path = join(tempDir(), "Bakery.wforge");
+    const cannotLook = () =>
+      vi.mocked(statSync).mockImplementationOnce(() => {
+        throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+      });
+    if (when === "before the making") cannotLook();
+    const making = beforeMaking(path);
+    writeFileSync(path, "made");
+    making.placed(when === "before the making" ? fileIdentity(path) : undefined);
+    if (when === "once it has failed") cannotLook();
+
+    expect(making.failed()).toMatchObject({ made: { fileName: "Bakery.wforge" } });
+    expect(existsSync(path)).toBe(true);
+  },
+);

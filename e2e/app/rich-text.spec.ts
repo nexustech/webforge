@@ -222,7 +222,7 @@ test("links text and removes links in Content mode, which keeps text and links e
   // The caret into the link, from the keyboard: in Content mode dnd-kit marks each element
   // `aria-disabled`, so a test's click inside one waits for it to be enabled (1.26 removes that).
   // The dialog hands the focus back and Tiptap restores the selection a frame later; keys pressed
-  // before that can lose the caret's move. Move it again until Remove link, which shows while the
+  // before that can lose the caret's move. Move it again until Remove link, which is on while the
   // caret is in the link, can be clicked. A click can remove the link and still outlast its wait
   // on a slow runner (#2065): the next try then finds the link gone, and stops.
   await expect(editor()).toBeFocused();

@@ -502,9 +502,7 @@ test.describe(() => {
     ),
   });
 
-  // Quarantined (#3094): Backspace took a letter from near the answer's start instead of its end,
-  // once on Windows and once on Linux, its cause unknown.
-  test.fixme("shortens an answer longer than the field takes, a letter at a time", async () => {
+  test("shortens an answer longer than the field takes, a letter at a time", async () => {
     await clickTitle(items().first(), "beside");
     await field("Answer").click();
     await placeCaret(field("Answer"), "end");
