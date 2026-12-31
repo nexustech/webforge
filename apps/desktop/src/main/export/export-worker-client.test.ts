@@ -179,6 +179,34 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
     });
   });
 
+  it.each([
+    { kind: "file-transfer", reached: "uploading", partWay: true },
+    { kind: "file-transfer", reached: "preparing", partWay: false },
+    // Shown only once every file is there.
+    { kind: "netlify", reached: "uploading", partWay: false },
+  ])(
+    "says whether a publish whose worker stopped may be part-way: $kind, $reached (#3177)",
+    async ({ kind, reached, partWay }) => {
+      const { runner, latest, sent } = runnerOf();
+      const publishing = runner.publish(
+        { ...publishJob, destination: { kind } } as typeof publishJob,
+        options(),
+      );
+      await sent();
+      const progress =
+        reached === "uploading" ? { stage: reached, done: 1, total: 3 } : { stage: reached };
+      latest().send({ message: "progress", id: latest().lastJob(), progress });
+      latest().exit(9);
+
+      await expect(publishing).resolves.toEqual({
+        type: "failed",
+        code: "failed",
+        detail: "worker-exit-9",
+        ...(partWay ? { partWay } : {}),
+      });
+    },
+  );
+
   it("fails a publish whose worker answers something else, by code only", async () => {
     const { runner, latest, sent } = runnerOf();
     const publishing = runner.publish(publishJob, { readMedia: async () => undefined });

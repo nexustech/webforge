@@ -770,6 +770,51 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(store.listVersions()).toEqual([]);
   });
 
+  it("says that a cancelled one stopped part-way, and whether there's a version to go back to (#3177)", async () => {
+    const stopped: PublishOutcome = { type: "cancelled", partWay: true };
+    const first = handlers({ saved: publishable(), outcome: async () => stopped });
+    // One was saved by hand, but never published.
+    expect(await first.publish()).toEqual({ status: "cancelled", partWay: true });
+    first.store.recordPublish(first.versionId, {
+      destinationId: destination.id,
+      publishedAt: "2026-10-30T09:00:00.000Z",
+      check: "live",
+    });
+    expect(await first.publish()).toEqual({ status: "cancelled", partWay: true, canGoBack: true });
+    // Nothing more to say of one that changed nothing.
+    const early = handlers({ outcome: async () => ({ type: "cancelled" }) });
+    expect(await early.publish()).toEqual({ status: "cancelled" });
+  });
+
+  it("says that a failed one stopped part-way (#3177)", async () => {
+    const outcome: PublishOutcome = { type: "failed", code: "network", detail: "network" };
+    const partWay = handlers({ outcome: async () => ({ ...outcome, partWay: true }) });
+    expect(await partWay.publish()).toEqual({
+      status: "failed",
+      reason: "network",
+      partWay: true,
+    });
+  });
+
+  it("saves the version that was sent, not the site as it's been edited since, for a late cancel (#3177)", async () => {
+    const live = Promise.withResolvers<PublishOutcome>();
+    const { invoke, publish, runner, store } = handlers({ outcome: () => live.promise });
+    const sent = store.readManifest();
+    const publishing = publish();
+    await vi.waitFor(() => expect(runner.publish).toHaveBeenCalled());
+    store.saveSite(
+      publishable((site) => {
+        site.settings.general.name = "Edited meanwhile";
+      }),
+    );
+    expect(store.readManifest()).not.toEqual(sent);
+    await invoke(publishChannels.cancel, OPERATION);
+    live.resolve(LIVE);
+
+    expect(await publishing).toMatchObject({ status: "published", tooLate: true });
+    expect(store.readVersionManifest(store.listVersions()[0]?.id ?? "")).toEqual(sent);
+  });
+
   it("still says the site is live when its version couldn't be saved", async () => {
     const { store, publish } = handlers({ saveFails: true });
     expect(await publish()).toMatchObject({ status: "published", versionSaved: false });
@@ -868,6 +913,23 @@ describe("Republish a version (4.6b, ADR 0018 §3)", () => {
     });
     expect(await republish()).toMatchObject({ status: "published" });
     expect(runner.publish).toHaveBeenCalledOnce();
+  });
+
+  it("records it on the version when its cancel came too late, saving no other (#3177)", async () => {
+    const live = Promise.withResolvers<PublishOutcome>();
+    const { invoke, republish, runner, store, versionId } = handlers({
+      saved: before(),
+      outcome: () => live.promise,
+    });
+    const publishing = republish();
+    await vi.waitFor(() => expect(runner.publish).toHaveBeenCalled());
+    await invoke(publishChannels.cancel, OPERATION);
+    live.resolve(LIVE);
+
+    expect(await publishing).toMatchObject({ status: "published", tooLate: true });
+    const versions = store.listVersions();
+    expect(versions.map(({ id }) => id)).toEqual([versionId]);
+    expect(versions[0]?.publishedTo).toMatchObject({ destinationId: destination.id });
   });
 
   it("records nothing on the version when the republish fails or is cancelled", async () => {
