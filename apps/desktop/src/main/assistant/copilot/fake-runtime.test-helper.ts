@@ -24,13 +24,14 @@ export function fakeRuntime(dir: string, plan: RuntimePlan = {}) {
     program,
     `import(${JSON.stringify(source)}).then((fake) => fake.runFakeRuntime(${JSON.stringify(dir)}));`,
   );
-  const notes = (): RuntimeNote[] =>
-    existsSync(join(dir, NOTES_FILE))
-      ? readFileSync(join(dir, NOTES_FILE), "utf8")
-          .trimEnd()
-          .split("\n")
-          .map((line) => JSON.parse(line))
-      : [];
+  const notes = (): RuntimeNote[] => {
+    const file = join(dir, NOTES_FILE);
+    if (!existsSync(file)) return [];
+    // Whole lines only (#3189): the file is made before its first line is written, and what follows
+    // the last line's end is still being written.
+    const lines = readFileSync(file, "utf8").split("\n").slice(0, -1);
+    return lines.map((line) => JSON.parse(line));
+  };
   /** Each time it was started, oldest first. */
   const starts = () => notes().flatMap((note) => ("pid" in note ? [note] : []));
   const running = () => starts().filter(({ pid }) => isRunning(pid));
