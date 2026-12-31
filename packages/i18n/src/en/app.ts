@@ -12,6 +12,8 @@ export const app = {
   "app.startFailed.reload": "Try Again",
   // Beside a list that couldn't be read (#3162): reads it again.
   "app.readAgain": "Try Again",
+  // A menu item or button that failed, where nothing says why (#3162).
+  "app.commandFailed": "{appName} couldn't do that. Try again.",
   // The native menu bar (macOS), and development's own menu.
   "app.menu.view": "View",
   "app.menu.developer": "Developer",

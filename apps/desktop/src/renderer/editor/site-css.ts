@@ -66,8 +66,9 @@ export const SITE_CSS_RETRY_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000,
 
 /**
  * Whether the canvas's styles have failed for good: before any were shown (#2595), which
- * `CanvasCover` says, or since (#3162), which a notice does (`tellStylesOutdated`); and Try again. The canvas areas provide one for the window; each canvas
- * connected to it ({@link connectSiteCss}) sets it and answers its `retry`.
+ * `CanvasCover` says, or since (#3162), which a notice does (`tellStylesOutdated`); and Try again.
+ * The canvas areas provide one for the window; each canvas connected to it ({@link connectSiteCss})
+ * sets it and answers its `retry`.
  */
 export type SiteCssStatus = {
   /** `true` once the compiles have stopped with nothing shown; `false` once styles are shown. */
