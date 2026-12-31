@@ -2,9 +2,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { NodeDoc } from "@webforge/model";
-import { testNode } from "@webforge/model/testing";
 import { blackPng, sampleSite } from "@webforge/test-utils";
-import { exportThroughPipeline, type FixtureSite, siteDir } from "./site.js";
+import { exportThroughPipeline, type FixtureSite, nodesOf, siteDir } from "./site.js";
 
 /** The one photo every picture of the page shows: larger than any file made from it. */
 export const PHOTO = { width: 3000, height: 2000 } as const;
@@ -62,14 +61,14 @@ export const PLACES: readonly Place[] = [
   narrower("Gallery natural, Wide, first"),
   narrower("Gallery large, Wide, first"),
   narrower("Gallery large, Wide, second"),
+  narrower("Gallery row, four, Wide, first"),
+  narrower("Gallery row, two, Full, first"),
 ];
 
 /** The photo, placed as the picture named `alt`. */
 const photo = (alt: string) => ({ mediaId: "photo", alt });
 
-let ids = 0;
-const node = (type: string, props: Readonly<Record<string, unknown>>) =>
-  testNode(type, `picture-${++ids}`, props);
+const node = nodesOf("picture");
 
 const section = (contentWidth: string, ...content: NodeDoc[]) =>
   node("Section", { contentWidth, content });
@@ -153,6 +152,8 @@ const CONTENT: readonly NodeDoc[] = [
   }),
   gallery("Gallery natural, Wide", { variant: "masonry", across: "3", contentWidth: "wide" }),
   gallery("Gallery large, Wide", { variant: "featured", across: "3", contentWidth: "wide" }),
+  gallery("Gallery row, four, Wide", { variant: "row", across: "4", contentWidth: "wide" }),
+  gallery("Gallery row, two, Full", { variant: "row", across: "2", contentWidth: "full" }),
   gallery("Gallery large, Full", { variant: "featured", across: "2", contentWidth: "full" }),
 ];
 

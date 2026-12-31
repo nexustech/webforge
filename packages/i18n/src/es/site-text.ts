@@ -79,6 +79,7 @@ export const es = {
   "siteText.nextImage": "Imagen siguiente",
   "siteText.openLarger": "Abrir más grande: {name}",
   "siteText.galleryImage": "imagen",
+  "siteText.gallery": "Galería",
   "siteText.noPosts": "Todavía no hay entradas.",
   "siteText.allPosts": "Todas las entradas",
   "siteText.newerPosts": "Entradas más recientes",

@@ -45,6 +45,9 @@ const gallery = (title: string, variant: string): NodeDoc =>
 /** The Galleries whose pictures touch, by title. */
 export const TOUCHING = ["Grid", "Natural"] as const;
 
+/** The Gallery whose strip would cut a ring drawn round a picture, so each is inside it (#1667). */
+const IN_A_ROW = "Row";
+
 /** Controls whose ring something could hide (#3087): words on a fill, neighbours, a chosen Shadow. */
 export const RINGS_SITE: FixtureSite = {
   title: "export a page of controls whose ring something could hide (#3087)",
@@ -75,6 +78,7 @@ export const RINGS_SITE: FixtureSite = {
               content: [
                 gallery(TOUCHING[0], "grid"),
                 gallery(TOUCHING[1], "masonry"),
+                gallery(IN_A_ROW, "row"),
                 OWN,
                 testNode("Section", "code", {
                   content: [

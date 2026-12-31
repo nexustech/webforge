@@ -56,7 +56,11 @@ const PAGES: readonly { site: FixtureSite; path: string; least: Least }[] = [
     least: { "a picture that opens larger": 2 },
   },
   { site: OWN_COMPONENT_SITE, path: "moving/index.html", least: { "a carousel's control": 2 } },
-  { site: RINGS_SITE, path: "index.html", least: { "a link": TOUCHING.length * PICTURES } },
+  {
+    site: RINGS_SITE,
+    path: "index.html",
+    least: { "a link": TOUCHING.length * PICTURES, "a picture that opens larger": PICTURES },
+  },
 ];
 
 for (const { site, path, least } of PAGES) {

@@ -163,15 +163,17 @@ export function performOnSelected(
 }
 
 /**
- * Does `action` to the element selected in Puck (`puck`), on the canvas document `doc`: editing or
+ * Does `action` to the element selected in Puck (`getPuck`), on the canvas document `doc`: editing or
  * clearing its text on the canvas (F-ED-27), or one of Puck's own actions. Walking through a long
- * page from the keyboard keeps the selection in view. False if there was nothing to do.
+ * page, or a Gallery's Row, from the keyboard keeps the selection in view. False if there was
+ * nothing to do.
  */
 export function performOnCanvas(
-  puck: PuckApi,
+  getPuck: () => PuckApi,
   doc: Document | undefined,
   action: CanvasAction,
 ): boolean {
+  const puck = getPuck();
   if (action === "editText" || action === "clearText") {
     const id = puck.selectedItem?.props.id;
     return (
@@ -184,9 +186,10 @@ export function performOnCanvas(
     return false;
   }
   if (action.startsWith("select")) {
-    const id = puck.selectedItem?.props.id;
+    // Puck as it is now: `puck` still has the element walked from (#1667).
+    const id = getPuck().selectedItem?.props.id;
     const element = id === undefined ? null : doc?.querySelector(componentSelector(id));
-    element?.scrollIntoView?.({ block: "nearest" });
+    element?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
   }
   return true;
 }

@@ -13,6 +13,7 @@ import {
   PICTURE_ROW_CLASS,
   PICTURE_ROWS_CLASS,
   PICTURE_ROWS_RIGHT_CLASS,
+  PICTURE_STRIP_CLASS,
   TURNED_CARD_CLASS,
 } from "@webforge/model";
 import {
@@ -159,6 +160,28 @@ describe("compileCss", () => {
       expect(without).not.toContain("--wf-picture-side");
       expect(without).not.toContain("--wf-turn");
       expect(without).not.toContain(ONE_PLAN_CLASS);
+    },
+    scaledTestTimeout(120_000),
+  );
+
+  it(
+    "counts a row's pictures in Puck's wrappers, those a visitor would see, only where a Gallery has one (#1667)",
+    async () => {
+      const compiled = async (candidates: string[]) => {
+        const outcome = await compileCss(
+          { type: "compile-css", theme: DEFAULT_THEME, candidates, families: [] },
+          loadNodeResources,
+        );
+        return outcome.type === "css" ? outcome.css.replace(/\s+/g, "") : "";
+      };
+      const css = await compiled([PICTURE_STRIP_CLASS]);
+      expect(css).toContain(`.${PICTURE_STRIP_CLASS}`);
+      for (const count of [3, 7]) {
+        expect(css).toContain(
+          `:has(>:nth-child(${count}of${CANVAS_SHOWN_CARD.replace(/\s/g, "")})){--wf-count:${count};}`,
+        );
+      }
+      expect(await compiled(["text-body"])).not.toContain("--wf-count");
     },
     scaledTestTimeout(120_000),
   );

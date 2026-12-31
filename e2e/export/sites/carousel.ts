@@ -1,14 +1,11 @@
 import type { NodeDoc } from "@webforge/model";
-import { testNode } from "@webforge/model/testing";
 import { blackPng } from "@webforge/test-utils";
-import { exportPages, type FixtureSite, siteDir } from "./site.js";
+import { exportPages, type FixtureSite, nodesOf, siteDir } from "./site.js";
 
 /** The pictures, one a slide, so a page's loaded ones can be told apart. */
 const PICTURES = 10;
 
-let ids = 0;
-const node = (type: string, props: Readonly<Record<string, unknown>>) =>
-  testNode(type, `carousel-${++ids}`, props);
+const node = nodesOf("carousel");
 
 /** A logo wide for its height, 4:1, and drawn at its full height in any section (#2981). */
 const WIDE_LOGO = "wide-logo";

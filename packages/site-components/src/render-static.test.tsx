@@ -2,6 +2,7 @@ import { siteTextFor } from "@webforge/i18n/site-text";
 import {
   expandSharedCopies,
   type NodeDoc,
+  RING_INSIDE_CLASS,
   SHARED_COPY_TYPE,
   type SharedSectionId,
 } from "@webforge/model";
@@ -1653,6 +1654,102 @@ describe("renderNodesToHtml", () => {
           }),
         },
       ).match(/<img[^>]*>/g) ?? [];
+
+    describe("in a Row (#1667)", () => {
+      /** A Row of `count` images found, after `props`. */
+      const row = (count: number, props: Record<string, unknown> = {}, on = context) =>
+        renderNodesToHtml(
+          [
+            {
+              type: "Gallery",
+              props: {
+                id: "gallery",
+                title: "Our work",
+                variant: "row",
+                images: Array.from({ length: count }, (_, at) => ({
+                  type: "GalleryImage",
+                  props: { id: `g${at}`, image: { mediaId: "hero" }, caption: "" },
+                })),
+                ...props,
+              },
+            },
+          ],
+          siteLibrary,
+          { ...on, image: () => ({ ...heroImage, width: 640, height: 640 }) },
+        );
+      const sizes = (html: string) => /<img[^>]* sizes="([^"]*)"/.exec(html)?.[1];
+
+      it("is a carousel moving one image at a time, the images its strip's own children", () => {
+        const html = row(5, { gap: "medium", shape: "portrait", across: "5" });
+        expect(html).toContain('data-wf-carousel-step="item"');
+        expect(html).toMatch(
+          /<div [^>]*class="[^"]*wf-picture-strip \[--wf-across:2\] md:\[--wf-across:3\] lg:\[--wf-across:5\] \[--wf-gap:8\] gap-8 \[&amp;_img\]:aspect-3\/4[^"]*"[^>]*><div class="site-gallery-slide"><figure class="site-gallery-image/,
+        );
+        // The script names the slide, not the figure, whose caption is its name (#1156).
+        expect(html.match(/<div class="site-gallery-slide"><figure /g)).toHaveLength(5);
+        expect(row(5, { variant: "grid" })).not.toContain("site-gallery-slide");
+        expect(html).toContain('aria-label="Our work"');
+        // Without a title it's still named.
+        expect(row(5, { title: "" })).toContain('aria-label="Gallery"');
+      });
+
+      it("asks for narrower files only where a part of the next one shows", () => {
+        // Four go across a wide page, three a tablet, two a phone: with four, only the wide page
+        // shows them all.
+        expect(sizes(row(4))).toBe(
+          "(min-width: 1024px) min(288px, 25vw), (min-width: 768px) 31vw, 44vw",
+        );
+        expect(sizes(row(5))).toBe(
+          "(min-width: 1024px) min(271px, 24vw), (min-width: 768px) 31vw, 44vw",
+        );
+        // One hidden isn't written, so it isn't counted.
+        const images = Array.from({ length: 5 }, (_, at) => ({
+          type: "GalleryImage",
+          props: {
+            id: `g${at}`,
+            image: { mediaId: "hero" },
+            ...(at === 0 ? { hidden: true } : {}),
+          },
+        }));
+        expect(sizes(row(5, { images }))).toBe(sizes(row(4)));
+      });
+
+      it("draws a link's ring inside its image, where the strip can't cut it", () => {
+        const ring = /<a [^>]*class="([^"]*)"/;
+        expect(ring.exec(row(3))?.[1]).toContain(RING_INSIDE_CLASS);
+        expect(ring.exec(row(3, { variant: "grid" }))?.[1]).not.toContain(RING_INSIDE_CLASS);
+      });
+
+      it("scrolls in the slot's own element on the canvas, settling on no image", () => {
+        const html = row(5, {}, { ...context, emptyImage: () => "" });
+        const strip = /<div class="([^"]*wf-picture-strip[^"]*)"/.exec(html)?.[1] ?? "";
+        expect(strip.split(" ")).toEqual(expect.arrayContaining(["flex", "overflow-x-auto"]));
+        expect(strip).not.toContain("snap-");
+      });
+
+      it("loads the carousel's script, only in a Row, and the lightbox where an image opens larger", () => {
+        const scripts = (values: Record<string, unknown>) => {
+          const { behaviours } = siteLibrary.components.Gallery ?? {};
+          return typeof behaviours === "function" ? behaviours(values as never) : behaviours;
+        };
+        const images = (link?: unknown) => [
+          { type: "GalleryImage", props: { id: "a", image: { mediaId: "hero" }, link } },
+        ];
+        expect(scripts({ variant: "grid", images: images() })).toEqual(["lightbox"]);
+        expect(scripts({ variant: "row", images: images() })).toEqual(["lightbox", "carousel"]);
+        expect(
+          scripts({ variant: "row", images: images({ kind: "url", href: "https://example.com" }) }),
+        ).toEqual(["carousel"]);
+      });
+    });
+
+    it("shows its text under the title only when asked (#1667)", () => {
+      const text = "<p>From the last year.</p>";
+      expect(galleryHtml({ text })).not.toContain("From the last year.");
+      const shown = galleryHtml({ text, showText: true });
+      expect(shown.indexOf("From the last year.")).toBeGreaterThan(shown.indexOf("Our work"));
+      expect(shown.indexOf("From the last year.")).toBeLessThan(shown.indexOf("<figure"));
+    });
 
     it("asks for images as wide as it shows them, by how many go across (#1531, #2811)", () => {
       // A share of the section's content width, and never more than that share of the window.

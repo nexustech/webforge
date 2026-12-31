@@ -246,6 +246,7 @@ export const REACHING_CLASSES: ReadonlySet<string> = new Set([
   "toast",
   "toggle",
   "vc",
+  "wf-picture-strip",
   "wf-wall",
 ]);
 

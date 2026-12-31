@@ -79,6 +79,7 @@ export const de = {
   "siteText.nextImage": "Nächstes Bild",
   "siteText.openLarger": "Größer öffnen: {name}",
   "siteText.galleryImage": "Bild",
+  "siteText.gallery": "Galerie",
   "siteText.noPosts": "Noch keine Beiträge.",
   "siteText.allPosts": "Alle Beiträge",
   "siteText.newerPosts": "Neuere Beiträge",
