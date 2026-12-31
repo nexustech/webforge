@@ -177,12 +177,12 @@ test("leaves nothing over the start screen, and no draft, when the site closes u
   try {
     await expect(draft.getByRole("alert")).toBeVisible({ timeout: OPEN_WAIT });
     await draft.getByRole("textbox").first().fill("Rise and shine");
-    const { asked } = await answerUnsaved(app, "Close Without Saving");
     await open.click();
     await expect(settings).toBeVisible();
 
     if (process.platform === "darwin") {
       // Only the system's menu bar can be reached over a dialog.
+      const { asked } = await answerUnsaved(app, "Close Without Saving");
       await closeSite(app, page);
       await expect(page.getByRole("dialog")).toHaveCount(0);
       expect(await asked()).toEqual([]);
@@ -191,7 +191,8 @@ test("leaves nothing over the start screen, and no draft, when the site closes u
       await expect(draft).toHaveCount(0);
       return;
     }
-    // The site itself is saved, so nothing is asked, as with the draft alone.
+    // The site itself is saved, so nothing is asked, as with the draft alone: a box left unanswered
+    // here would keep the app open.
     const closed = app.untilClosed();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
     await closed;

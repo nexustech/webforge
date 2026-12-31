@@ -613,6 +613,20 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         await kept.expectRestAsked(4);
       });
 
+      it("asks no site question while the assistant is off, though it never heard so", async () => {
+        const site = { asked: false, allowed: false };
+        const kept = await refusedPartWay("model-unavailable", {
+          status: LOCAL,
+          siteConsent: site,
+        });
+        vi.spyOn(kept.api, "status").mockResolvedValue({ ...AWAY, enabled: false });
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await vi.waitFor(() => expect(kept.alert()).toContain(t("assistant.error.consent-needed")));
+        expect(kept.inside.queryByRole("button", { name: "Use on This Site" })).toBeNull();
+        kept.expectKept();
+      });
+
       it("keeps everything when the status can't be read after the settings close", async () => {
         const kept = await refusedPartWay("model-unavailable", { status: LOCAL });
         vi.spyOn(kept.api, "status").mockRejectedValue(new Error("gone"));

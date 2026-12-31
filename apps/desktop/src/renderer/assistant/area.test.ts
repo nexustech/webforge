@@ -1,7 +1,9 @@
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WindowContext } from "../editor/areas.js";
+import { AssistantSettingsRequest } from "../editor/window-services.js";
 import { setFailureLog } from "../log.js";
+import { createDialogRequest } from "../shell/dialog-request.js";
 import { fakePreloadApi } from "../testing/preload.js";
 import { assistantPanelArea } from "./area.js";
 
@@ -12,10 +14,14 @@ vi.mock("@webforge/editor-ui", async (original) => ({
 }));
 vi.mock("../storage/index.js", () => ({ siteSession: () => "opening-1" }));
 // The panel, as the area sets it up: what it's given is what this tests.
-const panel = vi.hoisted(() => ({ openCredits: undefined as (() => void) | undefined }));
+const panel = vi.hoisted(() => ({
+  openCredits: undefined as (() => void) | undefined,
+  openSettings: undefined as (() => void) | undefined,
+}));
 vi.mock("./register-assistant-panel.js", () => ({
-  registerAssistantPanel: (options: { openCredits: () => void }) => {
+  registerAssistantPanel: (options: { openCredits: () => void; openSettings: () => void }) => {
     panel.openCredits = options.openCredits;
+    panel.openSettings = options.openSettings;
     return { remove: () => undefined, tryExample: () => undefined };
   },
 }));
@@ -39,6 +45,14 @@ function openCreditsWith(openGuide: () => Promise<boolean>) {
   if (open === undefined) throw new Error("no panel");
   return { open, api };
 }
+
+it("opens the assistant's settings from the panel with what the draft opens them with (#3181)", () => {
+  const request = createDialogRequest();
+  const use = (service: unknown) => (service === AssistantSettingsRequest ? request : {});
+  assistantPanelArea.register({ api: fakePreloadApi(), use } as unknown as WindowContext);
+  panel.openSettings?.();
+  expect(request.current()).not.toBeNull();
+});
 
 describe("the assistant's Add Credit (#2077)", () => {
   it("opens OpenRouter's page for credit, and says nothing", async () => {
