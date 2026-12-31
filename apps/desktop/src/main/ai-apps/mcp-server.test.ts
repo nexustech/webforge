@@ -22,8 +22,12 @@ import { createMcpServer, type McpApp } from "./mcp-server.js";
 
 const INFO = { name: "Webforge", version: "1.0.0" };
 const CLAUDE: McpApp = { id: "6f1c1b8e-6a43-4f53-9a0b-4a4f8f3c2d11", name: "Claude" };
-/** The tools the in-app assistant has (AIA-9): the command layer's, and Site Check. */
-const ASSISTANT_TOOL_NAMES = [...AI_TOOLS.map((tool) => tool.name), "runSiteCheck"];
+/** The tools the in-app assistant has (AIA-9): the command layer's, Site Check, and the guide (#2169). */
+const ASSISTANT_TOOL_NAMES = [
+  ...AI_TOOLS.map((tool) => tool.name),
+  "runSiteCheck",
+  "componentGuide",
+];
 
 const ask = vi.fn(
   async (): Promise<AiResponse> => ({ status: "done", data: { name: "Rosa's Bakery" } }),

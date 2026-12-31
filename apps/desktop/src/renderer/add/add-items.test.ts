@@ -283,6 +283,26 @@ describe("addComponent", () => {
     expect(header().map((node) => node.type)).toEqual(before);
   });
 
+  it("marks what an AI made up in a component's starting words, placed by a click (#2169)", () => {
+    const card = testComponent("pricecard0000000", {
+      place: "section",
+      fields: { text: { kind: "text", label: "Text" }, by: { kind: "text", label: "By" } },
+      defaults: { text: "The best cut in town", by: "Us" },
+    });
+    const placed = (names?: readonly string[]) => {
+      const site = starterSite();
+      site.components[card.id] = card;
+      const session = sessionWith(site);
+      if (names !== undefined) session.madeUp.set(card, names);
+      expect(addComponent(session, card.type)).toBe(true);
+      expect(session.history.entries()).toHaveLength(1);
+      return currentPage(session)?.doc.content.find((node) => node.type === card.type)?.props;
+    };
+    expect(placed(["text"])?.examples).toEqual({ text: true });
+    // The person's own, or one from before the app opened: nothing to tell.
+    expect(placed()).not.toHaveProperty("examples");
+  });
+
   it("puts Contact buttons after the Footer on every page, once (6.16d)", () => {
     const session = sessionWith();
     const footer = () => session.history.document.getState().layout.footer;

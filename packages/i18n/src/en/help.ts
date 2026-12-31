@@ -142,6 +142,12 @@ export const help = {
   "diagnostics.name.tool.theme": "Reading the theme",
   "diagnostics.name.tool.themeSettings": "Reading what the theme's settings do",
   "diagnostics.name.tool.themeChoices": "Looking at the themes and font pairings",
+  "diagnostics.name.tool.componentCode":
+    "Reading the code of a section or element made for the site",
+  "diagnostics.name.tool.componentGuide": "Reading how a section or element is written",
+  "diagnostics.name.tool.createComponent": "Making a section or element for the site",
+  "diagnostics.name.tool.changeComponent":
+    "Changing the code of a section or element made for the site",
   "diagnostics.name.tool.addNode": "Adding a section or element",
   "diagnostics.name.tool.updateFields": "Changing an element's options",
   "diagnostics.name.tool.editText": "Editing text",

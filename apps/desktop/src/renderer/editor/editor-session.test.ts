@@ -7,6 +7,7 @@ import {
   type SharedSectionId,
   type SiteDoc,
 } from "@webforge/model";
+import { testComponent } from "@webforge/model/testing";
 import { type ComponentLibrary, siteLibrary, starterPage } from "@webforge/site-components";
 import { extraLibrary } from "@webforge/site-components/testing";
 import { createFakeEngine } from "@webforge/test-utils/renderer";
@@ -229,6 +230,34 @@ describe("connectEngine", () => {
     });
     const kept = doc().content.find((node) => node.props.id === "faq");
     expect(kept?.props.examples).toEqual({ "items.b.answer": true });
+  });
+
+  it("marks what an AI made up in a component dropped on the canvas, in the same step (#2169)", () => {
+    const { session, engine, doc } = setup();
+    const card = testComponent("pricecard0000000", {
+      place: "section",
+      defaults: { text: "The best cut in town" },
+    });
+    session.edit("insert", "Added a component", (draft) => {
+      draft.components[card.id] = card;
+    });
+    session.madeUp.set(card, ["text"]);
+    const steps = session.history.entries().length;
+    const page = structuredClone(doc());
+    page.content.push({ type: card.type, props: { id: "card", text: "The best cut in town" } });
+    engine.edit({
+      kind: "insert",
+      nodeId: "card",
+      componentType: card.type,
+      field: null,
+      page,
+      selection: "card",
+    });
+    const placed = () => doc().content.find((node) => node.props.id === "card");
+    expect(placed()?.props.examples).toEqual({ text: true });
+    expect(session.history.entries()).toHaveLength(steps + 1);
+    session.history.undo();
+    expect(placed()).toBeUndefined();
   });
 
   it("shows a page without the Header it hides, and keeps that Header for the other pages", () => {

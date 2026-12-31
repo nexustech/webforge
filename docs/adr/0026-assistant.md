@@ -133,6 +133,7 @@ Main runs it:
 - **The yes is keyed by site.** A site sent to someone else doesn't carry the yes, and a site someone sends you doesn't arrive with it.
 - **_Stop using on this site_** forgets that site's yes. **_Turn off_** deletes the key, and keeps the yeses, which name no secret.
 - **The app's yes is for the reach it was given for** (#992's review): this computer, OpenRouter, or a named server by its host, as the wording names who receives what. A consent for a local model said only that nothing leaves the computer, so a switch to OpenRouter or a server, or to another server's host, needs the person's yes again: `status.enabled` is false, with `consentReach` saying what the consent covered, and the panel shows the consent again. Any consent covers a model on this computer.
+- **The wording's version is 2 since the assistant can read and write a component's code** (#2171, 31 Dec 2026). A yes to version 1 left out the code of sections and elements made for the site, so it's asked for again: `status.enabled` is false until then. The panel says why, unless the provider has changed as well, when it says that. AI apps, which have no such yes, have the same fact in the AI Apps dialog. Neither can read Custom Code or Settings' code.
 - **Main refuses `assistant:send` without both yeses** (`consent-needed`), so a panel bug can't send a site's content unasked.
 
 ### 5. Cost and the monthly limit
@@ -215,7 +216,12 @@ type AssistantSettings = Partial<{
 }>;
 
 /** What the person had selected when they sent the message (§6). */
-type MessageContext = { pageId?: string; nodeId?: string };
+type MessageContext = {
+  pageId?: string;
+  nodeId?: string;
+  /** Where the canvas is, as the tools take it: a page, a shared section or a post (PR 2844). */
+  location?: Location;
+};
 
 type SignInResult = {
   status:
@@ -336,11 +342,23 @@ type ConversationTurn = {
   message: string; // what the person sent
   reply: string; // the reply's text so far: whole once it has ended
   state: "replying" | "done" | "failed";
-  stop?: "end" | "stopped" | "tool-cap" | "model-call-cap" | "max-tokens" | "limit-reached";
+  /** `code-too-long`: cut by the model's own limit while it wrote a component's code (#2169). */
+  stop?:
+    | "end"
+    | "stopped"
+    | "tool-cap"
+    | "model-call-cap"
+    | "max-tokens"
+    | "code-too-long"
+    | "limit-reached";
   error?: AssistantErrorCode;
   costUsd: number | null;
   steps: ReplyStep[];
   links: ReplyLink[];
+  /** The changes it holds, with _Review before applying_ on, until applied or discarded. */
+  held?: HeldChange[];
+  /** What the person might ask next (5.17), after a reply that changed the site. */
+  suggestions?: string[];
   /** The safety version this reply saved before its first change (S20): its `safety-version` event's. */
   safetyVersion?: { versionId: string; label: string };
   /** The questions it asked the person (5.16), each with their answer once given. */
@@ -480,6 +498,15 @@ The panel's stories and tests use it.
 - **The _Network_ bullet** gains: "and, when the assistant is on and the person sends it a message, that message and the site context it needs, to the provider they chose (OpenRouter, a server on this computer, or one they named), with nothing sent in the background".
 - **A new _Assistant_ bullet** carries §2–§6 in short.
 - **The _AI apps_ bullet's "Webforge itself sends nothing"** stays: it's still true of AI apps.
+
+### 9. A component's code (#2169, 31 Dec 2026)
+
+The assistant has four more of 4.9's tools: `componentGuide`, `componentCode`, `createComponent` and `changeComponent`. What they do is [ADR 0028](0028-custom-components.md)'s amendment. For a reply:
+
+- **Its answers may be 8,192 tokens long, not 4,096, once it has asked for the guide or a component's code,** as a component is sent whole. If the model refuses that length (400, 402 or 422), it's asked once more with the usual one, which stays for the rest of the reply.
+- **One cut while it wrote code ends as `code-too-long`.** Nothing of it reached the site.
+- **A step names the component it made or changed,** so the panel can say its code is still to be kept.
+- **Each reply has its three tries afresh** (`CODE_TRIES`).
 
 ## Consequences
 

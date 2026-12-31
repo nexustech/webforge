@@ -4,7 +4,7 @@ id: ai-apps
 title: AI apps
 summary: Let an AI app on this computer, such as Claude, read and change the site you have open.
 related: [undo-and-history, version-history, site-check, what-you-get]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # AI apps
@@ -110,11 +110,12 @@ An app works on the site you have open in {appName}, and only that one. It can:
 - change the theme, all of it or one part, such as the line height of your headings. The app is told what every setting does and the values it can have, and which of the theme's colours the change leaves hard to read, as [Site Check](site-check.md) finds them, with a shade of each that reads, where there is one. It can also check a change to the theme first, without making it;
 - see what's in [Media](media.md), and place your images in elements. It can see which image is your logo, and an image's main colours, which {appName} works out on your computer, to match the theme to your logo. It never sees the image itself;
 - set or clear your **Logo** and **Site icon** in [Site Settings](site-settings.md), choosing among the images in Media. It always asks first, and the question names the image before and after by its file name and shows the new one small;
+- make a section or element for your site when none of the built-in ones does what you ask, and read and change the code of one [made for your site](elements.md#a-section-or-element-made-for-your-site). See [Asking an AI to make one](elements.md#asking-an-ai-to-make-one). Not in Content mode;
 - read your site's **Style brief** (see [Site Settings](site-settings.md#general)) before it styles your site, and take your wishes there into account. It can propose a new one, but always asks first, showing the brief before and after, even while it works without asking. Not in Content mode;
 - ask you to add images or files (see [Images](#images));
 - run [Site Check](site-check.md), and open the [Preview](preview.md) in your browser. The app is told the page's address, which works on this computer only, so it can look at its work: how the page looks at desktop and phone widths, and whether its images show. It sees the Preview only when it opens it in your browser, so you see it too.
 
-It can't change publishing, forms, analytics, Custom Code or search engines' verification codes: those stay yours. It never adds an image or file itself.
+It can't change publishing, forms, analytics, Custom Code or search engines' verification codes: those stay yours. It can't read your Custom Code either. It never adds an image or file itself.
 
 ### Examples, never made-up facts
 
