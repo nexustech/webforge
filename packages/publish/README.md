@@ -15,6 +15,7 @@ Import the package through its entries, never its internal files. The publishers
 - **`@webforge/publish/error`** (#2884): `PublishError` alone, for main's start-up, which loads `light` only at the first Netlify call.
 - **`@webforge/publish/codes`** (#988): `PUBLISH_ERROR_CODES` and `PublishErrorCode`, with no imports, for the app's shared code that runs in the renderer too.
 - **`@webforge/publish/ports`** (#1492): a port a browser or Node's `fetch` reaches, never one they refuse (`REFUSED_PORTS`, `usablePort`, `listenOnUsablePort`, `onUsablePort`), with nothing else of publishing.
+- **`@webforge/publish/time-limit`** (#3177): `startTimeLimit(ms, over)`, a limit that can start again and that a computer's sleep doesn't use up, with no imports, for a publish and for main's workers.
 
 ## Live Netlify check
 

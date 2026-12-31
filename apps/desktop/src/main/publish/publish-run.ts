@@ -74,6 +74,8 @@ type Read = {
   readonly projectId: string;
   /** Where the version republished last went live, if it did. */
   readonly publishedTo: VersionPublish | undefined;
+  /** Whether any saved version has been published: one to go back to (#3177). */
+  readonly canGoBack: boolean;
 };
 
 /** How many publishes' addresses Open remembers. */
@@ -150,13 +152,15 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                     release = deps.holdManifest(manifest);
                   });
                   if ("reason" in built) return built;
+                  const versions = store.listVersions();
                   return {
                     ...built,
                     // Where the version republished last went live, if it did (4.6b).
                     publishedTo:
                       versionId === undefined
                         ? undefined
-                        : store.listVersions().find(({ id }) => id === versionId)?.publishedTo,
+                        : versions.find(({ id }) => id === versionId)?.publishedTo,
+                    canGoBack: versions.some(({ publishedTo }) => publishedTo !== undefined),
                     destination: store
                       .readMeta("publishDestinations")
                       .find(({ id }) => id === destinationId),
@@ -238,9 +242,20 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 throw new Error("a publish asked for drawings it was given");
               }
               if (outcome.type === "cancelled") {
-                return { ...cancelled, ...(outcome.unsure === true ? { unsure: true } : {}) };
+                return {
+                  ...cancelled,
+                  ...(outcome.unsure === true ? { unsure: true } : {}),
+                  ...(outcome.partWay === true
+                    ? { partWay: true, ...(read.canGoBack ? { canGoBack: true } : {}) }
+                    : {}),
+                };
               }
-              if (outcome.type === "failed") return failedRunResult(outcome);
+              if (outcome.type === "failed") {
+                return {
+                  ...failedRunResult(outcome),
+                  ...(outcome.partWay === true ? { partWay: true } : {}),
+                };
+              }
 
               // 4. Live: when, kept apart from the versions, so the year Site Check says the site
               // shows (F-CM-8) survives deleting one. Then the version it built, from the manifest

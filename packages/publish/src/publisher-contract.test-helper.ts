@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { shortLimit } from "@webforge/test-utils/vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import type { BuildOutput, PublishEvent, Publisher } from "./publisher.js";
 import { MANIFEST_FILE } from "./remote-folder.js";
 
@@ -13,14 +14,23 @@ type FolderDestination = { readonly folder: string; readonly port?: number };
 
 /** A publisher under test, read once its server has started (`beforeAll`). */
 export type PublisherUnderTest<D extends FolderDestination> = {
-  /** The publisher signing in with `password`. */
-  readonly publisher: (password: string) => Publisher<D>;
+  /** The publisher signing in with `password`; `quietMs` as its options have it. */
+  readonly publisher: (password: string, quietMs?: number) => Publisher<D>;
   /** The test server's site folder, as a destination names it. */
   readonly destination: () => D;
   /** Where the test server keeps the site's files on disk. */
   readonly siteFolder: () => string;
   /** The password the test server takes. */
   readonly password: string;
+  /**
+   * The test server, for a test to drop its connections, have them answer nothing more, or hold a
+   * request by its name until what's given for it settles.
+   */
+  readonly server: () => {
+    drop(): void;
+    silence(): void;
+    hold(next?: (request: string) => Promise<unknown> | undefined): void;
+  };
 };
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -149,10 +159,206 @@ export function describePublisherContract<D extends FolderDestination>(
         })(),
       );
 
-      expect(error).toMatchObject({ name: "PublishError", code: "cancelled" });
+      expect(error).toMatchObject({ name: "PublishError", code: "cancelled", partWay: false });
       // The pages are the published ones: the home page goes last and was never reached.
       expect(onHost("index.html")).toBe("<p>Home</p>");
       expect(onHost("about.html")).toBe("<p>About</p>");
+    });
+
+    /** Every file on the host but the manifest, which has the time in it, and half-sent ones. */
+    const everyFile = () =>
+      Object.fromEntries(
+        readdirSync(under().siteFolder(), { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile() && entry.name !== MANIFEST_FILE)
+          .filter(({ name }) => !name.endsWith(".webforge-upload"))
+          .map(({ parentPath, name }) => join(parentPath, name))
+          .sort()
+          .map((path) => [path, readFileSync(path, "utf8")]),
+      );
+    /** What replaces {@link SITE}: files changed, one added and two dropped. */
+    const NEXT = {
+      "index.html": "<p>Home, next</p>",
+      "offers.html": "<p>Offers</p>",
+      "assets/css/site.css": "body { color: red }",
+    };
+    const EARLIER = { ...SITE, "assets/old.css": "old {}" };
+
+    // FTP's library doesn't always say that it was the network.
+    const DROPPED = expect.stringMatching(/^(network|failed)$/);
+
+    it.each([
+      { how: "Cancel", code: "cancelled" },
+      { how: "a dropped connection", code: DROPPED },
+    ])(
+      "puts every file of the earlier version back after $how at any file (#3177)",
+      async ({ how, code }) => {
+        const { publisher, destination, password, server } = under();
+        await publish(EARLIER);
+        const before = everyFile();
+        // After the first of the three files, then after the second.
+        for (const sent of [1, 2]) {
+          const controller = new AbortController();
+          const stopped = publisher(password).publish(
+            build(NEXT),
+            destination(),
+            controller.signal,
+          );
+
+          const { error } = await run(
+            (async function* () {
+              for await (const event of stopped) {
+                yield event;
+                if (event.type !== "uploading" || event.done !== sent) continue;
+                if (how === "Cancel") controller.abort();
+                else server().drop();
+              }
+            })(),
+          );
+
+          expect(error).toMatchObject({ name: "PublishError", code, partWay: true });
+          expect(everyFile()).not.toEqual(before);
+          await publish(EARLIER);
+          expect(everyFile()).toEqual(before);
+        }
+      },
+    );
+
+    /** Has the server hold requests as `next` says, until the test ends. */
+    const hold = (next: (request: string) => Promise<unknown> | undefined) => {
+      const { server } = under();
+      server().hold(next);
+      onTestFinished(() => server().hold());
+    };
+    /** The request that renames a file into its place: OpenSSH's, plain SFTP's, or FTP's. */
+    const renames = (request: string) => /^(EXTENDED|RENAME|RNTO)$/.test(request);
+    const never = new Promise<never>(() => undefined);
+    // The renames of NEXT over EARLIER: the list, the three files, the list for the removals, and
+    // the list as it ends.
+    const IN_TIME = 3;
+    const LATE = 5;
+
+    it.each([
+      { stop: "a cancel, the host silent,", rename: IN_TIME, cancel: true, code: "cancelled" },
+      {
+        stop: "a cancel as it drops",
+        rename: IN_TIME,
+        cancel: true,
+        drop: true,
+        code: "cancelled",
+      },
+      { stop: "a dropped connection", rename: IN_TIME, drop: true, code: DROPPED },
+      { stop: "a late cancel, the host silent,", rename: LATE, cancel: true, code: "timeout" },
+      {
+        stop: "a late cancel as it drops",
+        rename: LATE,
+        cancel: true,
+        drop: true,
+        code: DROPPED,
+      },
+    ])(
+      "ends at $stop in rename $rename, and is then put right (#3177)",
+      async ({ rename, cancel, drop, code }) => {
+        await publish(EARLIER);
+        const before = everyFile();
+        const { publisher, destination, password, server } = under();
+        const controller = new AbortController();
+        let renamed = 0;
+        hold((request) => {
+          if (!renames(request)) return undefined;
+          renamed += 1;
+          if (renamed !== rename) return undefined;
+          if (cancel) controller.abort();
+          if (drop) server().drop();
+          return never;
+        });
+
+        const { error } = await run(
+          publisher(password, 300).publish(build(NEXT), destination(), controller.signal),
+        );
+
+        expect(error).toMatchObject({ name: "PublishError", code, partWay: true });
+        server().hold();
+        await publish(EARLIER);
+        expect(everyFile()).toEqual(before);
+      },
+    );
+
+    it("ends when the connection drops as it looks for an .htaccess it needn't have (#3177)", async () => {
+      await publish(EARLIER);
+      const { publisher, destination, password, server } = under();
+      let renamed = 0;
+      hold((request) => {
+        if (renames(request)) renamed += 1;
+        // The first file opened, or asked for, once the list and the three files are there.
+        if (renamed !== 4 || !/^(OPEN|RETR)$/.test(request)) return undefined;
+        server().drop();
+        return never;
+      });
+
+      const { error } = await run(
+        publisher(password).publish(build(NEXT), destination(), new AbortController().signal),
+      );
+
+      expect(error).toMatchObject({ name: "PublishError", code: DROPPED, partWay: true });
+    });
+
+    /** Publishes {@link NEXT} over {@link EARLIER}, calling `then` as the first old file goes. */
+    const cancelledAtRemoval = async (then: () => void, quietMs?: number) => {
+      await publish(EARLIER);
+      const { publisher, destination, password, siteFolder } = under();
+      const controller = new AbortController();
+      const movedOn = () => {
+        if (controller.signal.aborted || existsSync(join(siteFolder(), "about.html"))) return;
+        controller.abort();
+        then();
+      };
+      const outcome = await run(
+        publisher(password, quietMs).publish(
+          build(NEXT),
+          destination(),
+          controller.signal,
+          movedOn,
+        ),
+      );
+      expect(controller.signal.aborted).toBe(true);
+      return outcome;
+    };
+
+    it("finishes when it's cancelled after the last file, leaving nothing over (#3177)", async () => {
+      const { events, error } = await cancelledAtRemoval(() => undefined);
+
+      expect(error).toBeUndefined();
+      expect(events.at(-1)).toMatchObject({ type: "published", uploaded: 3, removed: 2 });
+      const late = everyFile();
+      expect(Object.keys(late).some((path) => /about\.html|old\.css/.test(path))).toBe(false);
+      expect(Object.keys(JSON.parse(onHost(MANIFEST_FILE)).files).sort()).toEqual(
+        Object.keys(NEXT).sort(),
+      );
+    });
+
+    it("gives up on a host that stops answering after such a cancel (#3177)", async () => {
+      let silentSince = 0;
+      const { error } = await cancelledAtRemoval(() => {
+        silentSince = performance.now();
+        under().server().silence();
+      }, 300);
+
+      expect(error).toMatchObject({ name: "PublishError", code: "timeout", partWay: true });
+      expect(performance.now() - silentSince).toBeLessThan(
+        shortLimit(8_000, "ends before the 10 seconds a request to the host may take here"),
+      );
+      const sent = await publish(NEXT);
+      expect(sent.at(-1)).toMatchObject({ type: "published", removed: 2 });
+    });
+
+    it("waits, after such a cancel, for a host that's slow but answers (#3177)", async () => {
+      // Every answer comes in time, though a file takes several.
+      const { events, error } = await cancelledAtRemoval(() => {
+        hold(() => new Promise((resolve) => setTimeout(resolve, 250)));
+      }, 400);
+
+      expect(error).toBeUndefined();
+      expect(events.at(-1)).toMatchObject({ type: "published", removed: 2 });
     });
 
     it("tells a wrong password, a missing folder and an unreachable host apart", async () => {

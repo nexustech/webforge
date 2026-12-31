@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readableKeyPair, startSftpServer } from "@webforge/test-utils/sftp";
@@ -22,19 +22,25 @@ const build = (files: Record<string, string>): BuildOutput => ({
 });
 
 let server: Awaited<ReturnType<typeof startSftpServer>>;
+/** One whose rename replaces a file, as OpenSSH's does, which most hosts run. */
+let openSsh: typeof server;
 beforeAll(async () => {
-  server = await startSftpServer({ user: "baker", password: "test-only-password" });
+  const signIn = { user: "baker", password: "test-only-password" };
+  [server, openSsh] = await Promise.all([
+    startSftpServer(signIn),
+    startSftpServer({ ...signIn, posixRename: true }),
+  ]);
 });
 afterAll(async () => {
-  await server?.stop();
+  await Promise.all([server?.stop(), openSsh?.stop()]);
 });
 
-const destination = (): SftpDestination => ({
+const destination = (at = server): SftpDestination => ({
   host: "127.0.0.1",
-  port: server.port,
+  port: at.port,
   user: "baker",
   folder: "/site",
-  hostKey: hostKeyFingerprint(server.hostPublicKey),
+  hostKey: hostKeyFingerprint(at.hostPublicKey),
   url: "https://bakery.example/",
   site: { projectId: "rosas-bakery", destinationId: "live" },
 });
@@ -72,12 +78,19 @@ const site = {
   "assets/css/site.css": "body {}",
 };
 
-describePublisherContract<SftpDestination>("sftpPublisher", () => ({
-  publisher: (password) => sftpPublisher({ ...options, password }),
-  destination,
-  siteFolder: () => server.site,
-  password: "test-only-password",
-}));
+for (const [host, serverOf] of [
+  ["a plain SFTP server", () => server],
+  ["OpenSSH's rename", () => openSsh],
+] as const) {
+  describePublisherContract<SftpDestination>(`sftpPublisher, with ${host}`, () => ({
+    publisher: (password, quietMs) =>
+      sftpPublisher({ ...options, password, ...(quietMs === undefined ? {} : { quietMs }) }),
+    destination: () => destination(serverOf()),
+    siteFolder: () => serverOf().site,
+    server: serverOf,
+    password: "test-only-password",
+  }));
+}
 
 // Each test talks to a real SSH server over the network stack, several publishes in some: more
 // than a unit test's time, on a loaded CI runner especially.
@@ -92,11 +105,13 @@ describe("sftpPublisher (0.3)", () => {
     // Not a whole number of pieces, and an empty file beside it.
     const large = randomBytes(1_000_000);
     const movedOn = vi.fn();
-    let before = 0;
+    /** The calls there had been as each file started. */
+    const startedAt: Record<string, number> = {};
     for await (const event of sftpPublisher(options).publish(
       {
         files: new Map<string, Uint8Array>([
           ["large.pdf", large],
+          ["last.txt", bytes("last")],
           ["empty.txt", new Uint8Array()],
         ]),
       },
@@ -104,15 +119,80 @@ describe("sftpPublisher (0.3)", () => {
       AbortSignal.timeout(30_000),
       movedOn,
     )) {
-      if (event.type === "uploading" && event.path === "large.pdf") {
-        before = movedOn.mock.calls.length;
-      }
+      if (event.type === "uploading") startedAt[event.path] = movedOn.mock.calls.length;
     }
 
-    expect(movedOn.mock.calls.length - before).toBeGreaterThanOrEqual(4);
+    /** The calls while `path` went, until the next file started. */
+    const during = (path: string) => {
+      const from = startedAt[path] ?? Number.NaN;
+      return Math.min(...Object.values(startedAt).filter((at) => at > from)) - from;
+    };
+    // All that an empty file takes, and its four pieces.
+    expect(during("large.pdf") - during("empty.txt")).toBe(4);
     expect(readFileSync(join(server.site, "large.pdf")).equals(large)).toBe(true);
     expect(readFileSync(join(server.site, "empty.txt"))).toHaveLength(0);
   });
+
+  it("ends when the host closes the session in a rename, its connection still open (#3177)", async () => {
+    openSsh.hold((request) => {
+      if (request !== "EXTENDED") return undefined;
+      openSsh.endSessions();
+      return new Promise(() => undefined);
+    });
+    try {
+      const publishing = sftpPublisher(options).publish(
+        build({ "index.html": `<p>${randomBytes(8).toString("hex")}</p>` }),
+        destination(openSsh),
+        AbortSignal.timeout(30_000),
+      );
+      expect(await failure(publishing)).toMatchObject({ code: "network" });
+    } finally {
+      openSsh.hold();
+    }
+  });
+
+  // The requests of one file's read after it's opened: its size, then its bytes.
+  it.each(["FSTAT", "READ"])(
+    "ends when the connection drops in the %s of a file it reads (#3177)",
+    async (reading) => {
+      const htaccess = join(server.site, ".htaccess");
+      writeFileSync(htaccess, "Options -Indexes\n");
+      const publishing = (signal: AbortSignal, text: string) =>
+        failure(
+          sftpPublisher(options).publish(build({ "index.html": text }), destination(), signal),
+        );
+      const never = new Promise<never>(() => undefined);
+      expect(await publishing(AbortSignal.timeout(30_000), "first")).toBeUndefined();
+      try {
+        // The list, the first file it reads, with a cancel in time.
+        const controller = new AbortController();
+        server.hold((request) => {
+          if (request !== reading) return undefined;
+          controller.abort();
+          server.drop();
+          return never;
+        });
+        const cancelled = await publishing(controller.signal, "second");
+        expect(cancelled).toMatchObject({ code: "cancelled", partWay: false });
+
+        // .htaccess, the one it reads once the list and the page are renamed into place. It doesn't
+        // ask for the rules, so what fails here is passed over.
+        let renamed = 0;
+        server.hold((request) => {
+          if (request === "RENAME") renamed += 1;
+          if (renamed !== 2 || request !== reading) return undefined;
+          server.drop();
+          return never;
+        });
+        const dropped = await publishing(AbortSignal.timeout(30_000), "third");
+        expect(renamed).toBe(2);
+        expect(dropped).toMatchObject({ code: "network", partWay: true });
+      } finally {
+        server.hold();
+        rmSync(htaccess);
+      }
+    },
+  );
 
   it("refuses a host whose key isn't the trusted one, before the password is sent", async () => {
     const impostor = {

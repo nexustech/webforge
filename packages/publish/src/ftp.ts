@@ -12,7 +12,12 @@ import {
   type Publisher,
   type TestResult,
 } from "./publisher.js";
-import { publishToFolder, type RemoteFolder, uploadPathFor } from "./remote-folder.js";
+import {
+  type FolderConnection,
+  publishOver,
+  type RemoteFolder,
+  uploadPathFor,
+} from "./remote-folder.js";
 
 /**
  * An FTP or FTPS destination, as the app puts it together from the site's settings (no password)
@@ -46,17 +51,21 @@ export type FtpOptions = {
   readonly tls?: ConnectionOptions;
   /** How long a request may take before the connection counts as lost. */
   readonly timeoutMs?: number;
+  /** How long the host may do nothing once a cancel came too late (#3177), when a test says. */
+  readonly quietMs?: number;
 };
 
-/** FTP reply codes that mean the sign-in was refused, or the folder or file is missing. */
+/** FTP reply codes for a sign-in refused, and a folder or file that is missing. */
 const NOT_LOGGED_IN = 530;
 const UNAVAILABLE = 550;
+/** The host has no room for the file (RFC 959). */
+const NO_SPACE = 452;
 
 /** The kind of an FTP failure, from its reply code; `undefined` for a socket or TLS one. */
 export function ftpErrorCode(error: unknown): PublishErrorCode | undefined {
   if (error instanceof FTPError) {
     if (error.code === NOT_LOGGED_IN) return "unauthorized";
-    if (error.code === UNAVAILABLE) return "rejected";
+    if (error.code === UNAVAILABLE || error.code === NO_SPACE) return "rejected";
     // 421 and 4xx data-connection failures: the host closed or couldn't open the connection.
     return error.code >= 400 && error.code < 500 ? "network" : "rejected";
   }
@@ -186,8 +195,7 @@ function remoteFolder(client: Client, root: string): RemoteFolder {
 /**
  * Publishes to a host over FTPS or FTP (08, B5): only what changed, by the manifest it keeps
  * there, assets first and `index.html` last. The password is given here, never through the
- * destination. Cancelling closes the connection: a file being sent goes to its hidden upload
- * file, so the live one stays whole.
+ * destination. {@link publishOver} says what cancelling does.
  */
 export function ftpPublisher(options: FtpOptions): Publisher<FtpDestination> {
   return {
@@ -209,31 +217,22 @@ export function ftpPublisher(options: FtpOptions): Publisher<FtpDestination> {
       }
     },
 
-    async *publish(build: BuildOutput, dest, signal, movedOn) {
+    publish(build: BuildOutput, dest, signal, movedOn) {
       let client: Client | undefined;
-      const close = () => client?.close();
-      signal.addEventListener("abort", close, { once: true });
-      try {
-        const signedIn = await connect(dest, options, (connecting) => {
-          client = connecting;
-        });
-        if (movedOn !== undefined) tellTransfers(signedIn, movedOn);
-        const publishing = {
-          site: dest.site,
-          url: dest.url ?? "",
-          ...(dest.replaceOtherSite === undefined
-            ? {}
-            : { replaceOtherSite: dest.replaceOtherSite }),
-          ...(dest.redirectRules === true ? { redirectRules: true } : {}),
-        };
-        const folder = remoteFolder(signedIn, dest.folder);
-        yield* publishToFolder(folder, build, signal, publishing, movedOn);
-      } catch (error) {
-        throw fileTransferError(error, signal, ftpErrorCode);
-      } finally {
-        signal.removeEventListener("abort", close);
-        close();
-      }
+      const connection: FolderConnection = {
+        open: async (moved) => {
+          const signedIn = await connect(dest, options, (connecting) => {
+            client = connecting;
+          });
+          tellTransfers(signedIn, moved);
+          // The control connection carries only the host's replies: each is an answer (#3177).
+          signedIn.ftp.socket.on("data", moved);
+          return remoteFolder(signedIn, dest.folder);
+        },
+        close: () => client?.close(),
+        errorCode: ftpErrorCode,
+      };
+      return publishOver(connection, build, dest, signal, movedOn, options.quietMs);
     },
   };
 }

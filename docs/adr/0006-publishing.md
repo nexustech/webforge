@@ -121,14 +121,20 @@ It also found two things about Netlify sites:
   - write the new manifest;
   - work through a small `RemoteFolder` (read, write, remove).
 
-  `ftpPublisher` (FTPS and FTP, `basic-ftp`) and `sftpPublisher` (`ssh2`) only give it a folder, so the logic is tested once, in memory.
+  `ftpPublisher` (FTPS and FTP, `basic-ftp`) and `sftpPublisher` (`ssh2`) only give it a folder, so the logic is tested once, in memory. `publishOver` runs it over their connection, for what stopping means.
 - **No half-written files.** Each file goes to a hidden `.<name>.webforge-upload` beside its place, then replaces it:
   - FTP renames over the file, or removes it first on a server that won't;
   - SFTP uses OpenSSH's `posix-rename`, or removes the file and renames it on a plain SFTP v3 server.
-- **Cancelling.**
-  - Cancelling closes the connection and stops before the next file. A file cut off mid-transfer is only its upload file, and the home page goes last, so the live site keeps working.
-  - Before the first upload, the manifest lists the files the host never had, with a digest that matches nothing. If a publish stops part-way and the site drops one of them before the next, that publish still removes it, and one that may have been cut off is sent again.
-  - Once every upload is done, the manifest lists the new files plus those still to be removed, so a publish cancelled during clean-up still removes them next time.
+- **Stopping, by Cancel or a lost connection** (#3177). Whatever is published next, an earlier version included, puts right what one stop left, wherever it came.
+  - Before a file is sent or removed, the manifest gives it a digest that matches nothing. So the next publish sends it again, or removes it if the site dropped it. That costs one more small write of the manifest than before at most, however many files there are.
+  - A host whose rename won't replace a file has no manifest for a moment. If a publish stops just then, the next one reads the manifest left under its upload name. It believes only its site and which files it lists, as it may be left from an older stop. On such a host, two stops in a row, each in one of those moments, can still lose the list. The next publish then counts as a first one: it sends every file, but no longer knows which old ones to remove, or whose site was there.
+  - A file cut off mid-transfer is only its upload file, and the home page goes last, so the live site keeps working.
+- **Cancelling** (#3177).
+  - Until the last file has landed, it closes the connection at once and ends as `cancelled`.
+  - After that the new site is live, so it's too late: the rules, the removals and the last manifest are finished, and it ends as `published`. With nothing to send, it's too late from the first change on the host; with nothing to change, it never is.
+  - A host that then answers nothing for 10 seconds, Netlify's figure, fails as `timeout`: each answer starts them again. Any other failure keeps its own reason, and is never called cancelled.
+  - Closing the connection fails every request on it, those made later included. ssh2 never answers one made after it closed, and its `readFile` makes one as it fails, so `sftp.ts` fails them all itself, those under way too.
+  - `partWay` says that a cancel or a failure came once the site's files had begun to change. Main adds it when the worker itself stops while files are being sent.
   - A missing or damaged manifest counts as a first publish: everything is uploaded and nothing removed.
 - **The manifest names its site (version 2, 4.3, architecture review 2 A8).**
   - Version 2 records the project and the destination that published (`site: {projectId, destinationId}`) and when (`publishedAt`).
@@ -165,7 +171,7 @@ It also found two things about Netlify sites:
   - a small FTP server of the tests' own (`ftp-server.test-helper.ts`, on Node's `net` and `tls`: the commands `basic-ftp` sends, with `AUTH TLS` and `PROT P`) for FTP and FTPS, with a self-signed certificate `openssl` makes when the tests load (the repository keeps no keys; without `openssl` the tests run over plain FTP and the certificate test skips). Not `ftp-srv`: it is unmaintained, and its `ip` dependency has an unpatched high advisory;
   - `ssh2`'s `Server` over a temporary folder for SFTP.
 
-  They cover a second publish sending only the changed file, removals that leave other people's files alone, cancel mid-publish, a wrong password, a missing folder, an unreachable host, and an untrusted certificate or host key.
+  They cover a second publish sending only the changed file, removals that leave other people's files alone, cancel mid-publish, the earlier version put back after a stop at any file, a cancel after the last file, a host that stops answering, a wrong password, a missing folder, an unreachable host, and an untrusted certificate or host key.
 - **Against real servers (4.3).** CI's _File transfer servers_ job (Linux) starts pure-ftpd over FTPS and OpenSSH's SFTP (`atmoz/sftp`) in containers, pinned by digest, and runs `servers.live.test.ts` against them. It publishes twice, the second time only the changed file, with the server's own certificate trusted, and over SFTP with a password and with a private key and its passphrase. It also checks that an untrusted certificate, a wrong password or passphrase and a changed host key are refused. Without the servers the tests skip. Real cPanel or Plesk hosts are still checked by hand.
 - **`safeStorage` round trip:** `e2e/app/credentials.spec.ts` encrypts a test secret in one run and decrypts it in the next, on Windows (DPAPI) and macOS (Keychain), in CI.
 
@@ -190,7 +196,7 @@ It also found two things about Netlify sites:
   - `unchecked`: no `https:` address (an FTP destination without its web address), no home page, or cancelled.
 
   The check never throws. The publish is done whatever it finds, and 4.5 words each result.
-- **Cancelling:** while uploading, it ends the run as the publisher's own cancel does, with the previous site usable and nothing checked. While checking, it ends only the check (`unchecked`). On Netlify, a cancel that came too late still ends in `published`: main records it as any other, and _Your Site Is Live_ says so (`tooLate`, #3144). So does one on any host while the live site is checked. On FTP and SFTP, one before that ends as `cancelled`, even with the last file sent and the new site live.
+- **Cancelling:** while uploading, it ends the run as the publisher's own cancel does, with the previous site usable and nothing checked. While checking, it ends only the check (`unchecked`). On Netlify, a cancel that came too late still ends in `published`: main records it as any other, and _Your Site Is Live_ says so (`tooLate`, #3144). So does one on any host while the live site is checked. On FTP and SFTP it's too late once the last file has landed (decision 7, #3177).
 - **Tests:**
   - `run.test.ts` puts the Netlify, FTPS and SFTP publishers through the run on the tests' own servers: Netlify's API check, and the address answered from what the FTP and SFTP servers hold. Each publish is checked as `live`. A publish cancelled at its first upload leaves the old home page, and the stylesheet it names, in place.
   - `verify.test.ts` covers a page rewritten as Netlify and hosts do, an answer that never comes, and one that runs on.
