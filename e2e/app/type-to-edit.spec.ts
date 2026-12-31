@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { clickOnCanvas } from "./canvas-click.js";
 import { editor } from "./editor.js";
+import { inputMethod } from "./input-method.js";
 import { CANVAS_FRAME } from "./selectors.js";
 import { expect, test } from "./test.js";
 
@@ -156,16 +157,10 @@ test("starts editing with an input method's composition, as with a letter", asyn
   await selectHeroAwayFromText();
   // As Japanese input does: the first key reports "Process", then the composition goes on in
   // what has the focus, and is committed.
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Input.dispatchKeyEvent", {
-    type: "rawKeyDown",
-    key: "Process",
-    code: "KeyN",
-    windowsVirtualKeyCode: 229,
-  });
-  await cdp.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
-  await cdp.send("Input.insertText", { text: "日本" });
-  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Process", code: "KeyN" });
+  const method = await inputMethod(page);
+  await method.key();
+  await method.compose("に");
+  await method.commit("日本");
   await expect(heroHeading()).toHaveText("Fresh ideas, made by hand日本");
 });
 

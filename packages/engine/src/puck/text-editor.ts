@@ -4,6 +4,7 @@ import type { Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { DisabledReasonText } from "@webforge/i18n";
 import type { TextMarkRole } from "@webforge/model";
+import { readCaret } from "./read-caret.js";
 import { RICH_TEXT_EXTENSIONS, RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { createTextKeys, type PickLink, pickLinkInto } from "./text-keys.js";
 import { markRoles, type TextMarkName } from "./text-marks.js";
@@ -223,7 +224,13 @@ export function createTextEditor({
           handleDOMEvents: {
             // Tab leaves the field, in a list too, where the editor would indent it (UI rules §3):
             // the editor doesn't see the key, and the browser moves the focus.
-            keydown: (_view, event) => event.key === "Tab",
+            // This runs before `ReadCaret`, so a key acted on here reads the caret itself (#3079):
+            // once the focus has gone, on to a format button, the editor reads it no more.
+            keydown: (view, event) => {
+              if (event.key !== "Tab") return false;
+              readCaret(view);
+              return true;
+            },
           },
         },
       });
