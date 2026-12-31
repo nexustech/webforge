@@ -159,7 +159,12 @@ export type NetlifyDestinationFormProps = {
   /** Saves it; a promise holds the form's Save until it settles (#2522). */
   readonly onSave: (saved: NetlifySaved) => FormSaveReturn;
   /** Why the last Save was refused, said by the form's buttons (#1737). */
-  readonly refused?: { readonly message: string; readonly readSites?: true } | undefined;
+  readonly refused?: { readonly message: string } | undefined;
+  /**
+   * How many new sites may have been made though Netlify didn't say so (#3138), in this form or one
+   * since left: each one more reads the sites again.
+   */
+  readonly unsureSites?: number;
   /** Back to Publish's list, which asks first when a value changed (#1456). */
   readonly onBack: () => void;
 };
@@ -176,6 +181,7 @@ export function NetlifyDestinationForm({
   netlify,
   onSave,
   refused,
+  unsureSites = 0,
   onBack,
 }: NetlifyDestinationFormProps) {
   const [account, setAccount] = useState<NetlifyAccount | undefined>(
@@ -207,16 +213,16 @@ export function NetlifyDestinationForm({
   // logged (#2009). The key and the load come from the one sign-in: without it there's no key, so
   // nothing is asked.
   const { sites: listSites } = netlify;
-  // Read again when a new site may have been made though Netlify didn't answer (#3138). The last
-  // such refusal is kept: a later one of another kind mustn't read them once more.
-  const [again, setAgain] = useState(refused?.readSites === true ? refused : undefined);
-  if (refused?.readSites === true && refused !== again) setAgain(refused);
-  // How many times Try Again was pressed.
-  const [tries, setTries] = useState(0);
+  // Read again when a new site may have been made though Netlify didn't say so (#3138), and by Try
+  // Again: its last press, and the read it was for.
+  const [retry, setRetry] = useState<{
+    readonly account: NetlifyAccount | undefined;
+    readonly unsureSites: number;
+  }>();
   const listing =
     account === undefined
       ? undefined
-      : { key: [account, listSites, again, tries], load: () => listSites(account) };
+      : { key: [account, listSites, unsureSites, retry], load: () => listSites(account) };
   const read = useLoaded(listing?.key, listing?.load ?? unasked, {
     context: "publish.netlify.sites",
   });
@@ -276,7 +282,11 @@ export function NetlifyDestinationForm({
 
   const siteOf = (id: string) => listed?.find((site) => site.id === id);
   const status = (
-    <SiteStatus sites={sites} tried={tries > 0} onTryAgain={() => setTries((count) => count + 1)} />
+    <SiteStatus
+      sites={sites}
+      tried={retry?.account === account && retry?.unsureSites === unsureSites}
+      onTryAgain={() => setRetry({ account, unsureSites })}
+    />
   );
 
   const spec: FormSpec<NetlifyValues, NetlifySaved> = {
@@ -291,7 +301,9 @@ export function NetlifyDestinationForm({
       current === undefined &&
       (sites?.status === "loading"
         ? reason("publish.netlify.newSite.reading")
-        : reason("publish.netlify.newSite.unread")),
+        : signInRefused(sites)
+          ? reason("publish.netlify.newSite.signInAgain")
+          : reason("publish.netlify.newSite.unread")),
     after: (values) => ({
       token: (
         <>
@@ -533,10 +545,16 @@ function listedIn(sites: Sites): readonly NetlifySite[] | undefined {
     : undefined;
 }
 
+/** Whether the sites couldn't be read as Netlify no longer takes the sign-in: only another can. */
+const signInRefused = (sites: Sites) =>
+  sites?.status === "ready" &&
+  sites.value.status === "failed" &&
+  (sites.value.reason === "signed-out" || sites.value.reason === "unauthorized");
+
 /**
  * How reading the sites goes: under way, or why it failed (main's reason, or a call that failed),
- * with *Try Again*. Once pressed, the button stays while they're read, busy with that, so the focus
- * isn't lost and nothing moves.
+ * beside *Try Again*, which only signing in again takes the place of. Once pressed, the button
+ * stays where it is while they're read, off, so the focus isn't lost.
  */
 function SiteStatus({
   sites,
@@ -544,7 +562,7 @@ function SiteStatus({
   onTryAgain,
 }: {
   readonly sites: Sites;
-  /** Whether Try Again was pressed. */
+  /** Whether this read is Try Again's. */
   readonly tried: boolean;
   readonly onTryAgain: () => void;
 }) {
@@ -560,30 +578,33 @@ function SiteStatus({
   useEffect(() => {
     if (failed !== undefined) said.current?.scrollIntoView({ block: "nearest" });
   }, [failed]);
+  const loading = (
+    <Loading busy={reading} className="items-start">
+      {t("publish.netlify.loadingSites")}
+    </Loading>
+  );
+  if (failed === undefined && !(reading && tried)) return loading;
   return (
-    <>
-      <Loading busy={reading} className="items-start">
-        {t("publish.netlify.loadingSites")}
-      </Loading>
-      {(failed !== undefined || (reading && tried)) && (
-        <div ref={said} className="flex flex-col items-start gap-2">
-          {failed !== undefined && (
-            <p role="alert" className="text-sm text-destructive-text">
-              {netlifyFailureMessage(failed)}
-            </p>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            unavailable={reading && reason("publish.netlify.newSite.reading")}
-            onClick={onTryAgain}
-          >
-            {t("publish.netlify.sites.tryAgain")}
-          </Button>
-        </div>
+    <div ref={said} className="flex items-center gap-3">
+      {!signInRefused(sites) && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="shrink-0"
+          unavailable={reading && reason("publish.netlify.newSite.reading")}
+          onClick={onTryAgain}
+        >
+          {t("publish.netlify.sites.tryAgain")}
+        </Button>
       )}
-    </>
+      {loading}
+      {failed !== undefined && (
+        <p role="alert" className="text-sm text-destructive-text">
+          {failed === "timeout" ? t("publish.netlify.sites.failed") : netlifyFailureMessage(failed)}
+        </p>
+      )}
+    </div>
   );
 }
 

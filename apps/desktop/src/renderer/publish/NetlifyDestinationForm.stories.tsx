@@ -126,7 +126,7 @@ export const SignInNotCancelled: Story = {
 export const NewSiteTimedOut: Story = {
   args: {
     ...Editing.args,
-    refused: { message: t("publish.netlify.createTimedOut"), readSites: true },
+    refused: { message: t("publish.netlify.createTimedOut") },
   },
 };
 
@@ -140,7 +140,7 @@ function TimingOut({
 }: ComponentProps<typeof NetlifyDestinationForm> & {
   readonly second: NetlifyDestinationApi["sites"];
 }) {
-  const [refused, setRefused] = useState<typeof props.refused>();
+  const [refused, setRefused] = useState<{ readonly message: string }>();
   const [timing] = useState<NetlifyDestinationApi>(() => {
     let reads = 0;
     return {
@@ -156,7 +156,8 @@ function TimingOut({
       {...props}
       netlify={timing}
       refused={refused}
-      onSave={() => setRefused({ message: t("publish.netlify.createTimedOut"), readSites: true })}
+      unsureSites={refused === undefined ? 0 : 1}
+      onSave={() => setRefused({ message: t("publish.netlify.createTimedOut") })}
     />
   );
 }

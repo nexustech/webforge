@@ -250,6 +250,7 @@ export function PublishDialog({
   const removing = useStore(destinations.state, (state) => state.removing);
   const tests = useStore(destinations.state, (state) => state.tests);
   const refused = useStore(destinations.state, (state) => state.refused);
+  const unsureSites = useStore(destinations.state, (state) => state.unsureSites);
   const saved = useStore(destinations.state, (state) => state.saved);
 
   /** Draws `next`'s form in place of the list, the focus to come back to `from` after it. */
@@ -386,6 +387,7 @@ export function PublishDialog({
                   })}
               netlify={netlify}
               refused={refused}
+              unsureSites={unsureSites}
               onSave={destinations.saveNetlify}
               onBack={destinations.leave}
             />

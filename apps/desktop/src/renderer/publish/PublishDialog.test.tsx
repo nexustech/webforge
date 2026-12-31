@@ -816,6 +816,36 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
     );
   });
 
+  it("makes no second site from a form opened while the first was being made (#3138)", async () => {
+    const creating = Promise.withResolvers<Awaited<ReturnType<NetlifyPublishApi["createSite"]>>>();
+    const netlify = fakeNetlify();
+    netlify.createSite.mockReturnValueOnce(creating.promise);
+    const { user } = setUpNetlify([], netlify);
+    const dialog = await addNetlify(user);
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    // Opened again, its sites read, and only then does Netlify give up on the first.
+    await user.click(await screen.findByRole("radio", { name: "Netlify" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.type(await screen.findByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+    expect(netlify.sites).toHaveBeenCalledTimes(2);
+    const reading = Promise.withResolvers<Awaited<ReturnType<NetlifyPublishApi["sites"]>>>();
+    netlify.sites.mockReturnValueOnce(reading.promise);
+    await act(async () => creating.resolve({ status: "failed", reason: "timeout" }));
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(3));
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(netlify.createSite).toHaveBeenCalledOnce();
+    // It was made: it's in the list now, to choose.
+    await act(async () => reading.resolve({ status: "listed", sites: [SITE, MADE] }));
+    await user.selectOptions(screen.getByLabelText("Netlify site"), MADE.id);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(netlify.save).toHaveBeenCalledOnce());
+    expect(netlify.createSite).toHaveBeenCalledOnce();
+  });
+
   it("uses the site a refused Save made, signed in again in a new form after Back (#2523)", async () => {
     const netlify = fakeNetlify();
     const handles = ["first-handle", "second-handle"] as const;

@@ -589,18 +589,87 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       expect(onSaved).toHaveBeenCalled();
     });
 
-    it("says a new site may be there when Netlify didn't answer, for its form to look (#3138)", async () => {
-      const netlify = fakeNetlifySaves();
-      netlify.createSite.mockResolvedValueOnce({ status: "failed", reason: "timeout" });
-      const { controller, state } = await setUp([], { netlify });
-      controller.edit({ kind: "netlify", listed: undefined });
-      void controller.saveNetlify(NEW_SITE);
-      await settle();
-      expect(state().refused).toEqual({
-        message: t("publish.netlify.createTimedOut"),
-        readSites: true,
-      });
-      expect(netlify.save).not.toHaveBeenCalled();
+    /** How asking for a new site can fail, with what's said, and whether it may be there. */
+    const FAILS = [
+      ["timeout", "publish.netlify.createTimedOut", true],
+      ["network", "publish.netlify.createUnsure", true],
+      ["failed", "publish.netlify.createUnsure", true],
+      ["throws", "publish.netlify.createUnsure", true],
+      ["rate-limited", "publish.netlify.failed.rate-limited", false],
+      ["signed-out", "publish.netlify.failed.signed-out", false],
+      ["unauthorized", "publish.netlify.failed.unauthorized", false],
+    ] as const;
+    type Fail = (typeof FAILS)[number][0];
+    const end = (creating: PromiseWithResolvers<NetlifyCreated>, fail: Fail) => {
+      if (fail === "throws") creating.reject(new Error("gone"));
+      else creating.resolve({ status: "failed", reason: fail });
+    };
+
+    it.each(FAILS)(
+      "says why a new site failed (%s), and has its form look when it may be there (#3138)",
+      async (fail, said, mayBeMade) => {
+        const logs = watchLogs();
+        const netlify = fakeNetlifySaves();
+        const creating = Promise.withResolvers<NetlifyCreated>();
+        netlify.createSite.mockReturnValueOnce(creating.promise);
+        const { controller, state } = await setUp([], { netlify });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        end(creating, fail);
+        await settle();
+        expect(state().refused).toEqual({ message: t(said) });
+        expect(state().unsureSites).toBe(mayBeMade ? 1 : 0);
+        expect(netlify.save).not.toHaveBeenCalled();
+        logs.stop();
+      },
+    );
+
+    it.each(FAILS)(
+      "has the form shown look when one left fails to make a site that may be there: %s (#3138)",
+      async (fail, said, mayBeMade) => {
+        const logs = watchLogs();
+        const netlify = fakeNetlifySaves();
+        const creating = Promise.withResolvers<NetlifyCreated>();
+        netlify.createSite.mockReturnValueOnce(creating.promise);
+        const { controller, notify, state } = await setUp([], { netlify });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        controller.leave();
+        controller.edit({ kind: "netlify", listed: undefined });
+        end(creating, fail);
+        await settle();
+        expect(state().unsureSites).toBe(mayBeMade ? 1 : 0);
+        expect(notify).toHaveBeenCalledExactlyOnceWith(t(said));
+        expect(state().refused).toBeUndefined();
+        logs.stop();
+      },
+    );
+
+    it("says a site may be there though Publish has closed, but not once the site has (#3138)", async () => {
+      for (const [ending, fail, times] of [
+        ["close", "timeout", 1],
+        // Certainly not made: dropped, as any other refusal is.
+        ["close", "rate-limited", 0],
+        ["dispose", "timeout", 0],
+      ] as const) {
+        const netlify = fakeNetlifySaves();
+        const creating = Promise.withResolvers<NetlifyCreated>();
+        netlify.createSite.mockReturnValueOnce(creating.promise);
+        const { controller, notify } = await setUp([], { netlify });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        // Joined by a second form, left too: said once.
+        controller.leave();
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        controller.close();
+        controller.reset();
+        if (ending === "dispose") controller.dispose();
+        end(creating, fail);
+        await settle();
+        expect(notify).toHaveBeenCalledTimes(times);
+        expect(netlify.createSite).toHaveBeenCalledOnce();
+      }
     });
 
     it("makes a new site once: a second Save, or one after a failed save, uses it (#826 review)", async () => {
@@ -719,7 +788,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       controller.leave();
       creating.resolve({ status: "failed", reason: "network" });
       await settle();
-      expect(notify).toHaveBeenCalledExactlyOnceWith(t("publish.netlify.failed.network"));
+      expect(notify).toHaveBeenCalledExactlyOnceWith(t("publish.netlify.createUnsure"));
       expect(state().refused).toBeUndefined();
     });
 
@@ -795,7 +864,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       controller.edit({ kind: "netlify", listed: undefined });
       void controller.saveNetlify(NEW_SITE);
       await settle();
-      expect(state().refused).toEqual({ message: t("publish.netlify.failed.network") });
+      expect(state().refused).toEqual({ message: t("publish.netlify.createUnsure") });
       expect(netlify.save).not.toHaveBeenCalled();
     });
 
@@ -954,19 +1023,40 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       });
 
       it("that couldn't be made after all leaves this form to make its own, saying nothing in it", async () => {
-        const logs = watchLogs();
-        for (const fails of ["answers", "throws"] as const) {
+        for (const [fail, , mayBeMade] of FAILS) {
+          if (mayBeMade) continue;
           const { controller, creating, netlify, state } = await leftWhileMaking();
           const refusals: unknown[] = [];
           controller.state.subscribe(({ refused }) => refusals.push(refused));
           void controller.saveNetlify(AGAIN);
-          if (fails === "answers") creating.resolve({ status: "failed", reason: "network" });
-          else creating.reject(new Error("gone"));
+          end(creating, fail);
           await settle();
           expect(netlify.createSite).toHaveBeenCalledTimes(2);
           expect(netlify.save).toHaveBeenCalledOnce();
           expect(refusals.every((refused) => refused === undefined)).toBe(true);
           expect(state().editing).toBeUndefined();
+        }
+      });
+
+      it("that may be there after all stops this form making a second, for it to look (#3138)", async () => {
+        const logs = watchLogs();
+        for (const [fail, said, mayBeMade] of FAILS) {
+          if (!mayBeMade) continue;
+          const { controller, creating, netlify, state } = await leftWhileMaking();
+          void controller.saveNetlify(AGAIN);
+          await settle();
+          end(creating, fail);
+          await settle();
+          expect(netlify.createSite).toHaveBeenCalledOnce();
+          expect(netlify.save).not.toHaveBeenCalled();
+          expect(state().refused).toEqual({ message: t(said) });
+          expect(state().unsureSites).toBe(1);
+
+          // Looked for, and pressed again: this form's own.
+          void controller.saveNetlify(AGAIN);
+          await settle();
+          expect(netlify.createSite).toHaveBeenCalledTimes(2);
+          expect(netlify.save).toHaveBeenCalledOnce();
         }
         logs.stop();
       });
@@ -975,7 +1065,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         const { controller, creating, netlify } = await leftWhileMaking();
         void controller.saveNetlify(AGAIN);
         controller.leave();
-        creating.resolve({ status: "failed", reason: "network" });
+        creating.resolve({ status: "failed", reason: "rate-limited" });
         await settle();
         expect(netlify.createSite).toHaveBeenCalledOnce();
         expect(netlify.save).not.toHaveBeenCalled();

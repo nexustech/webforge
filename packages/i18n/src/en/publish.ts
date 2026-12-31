@@ -183,6 +183,7 @@ export const publish = {
   "publish.netlify.connected": "Signed in to Netlify.",
   "publish.netlify.loadingSites": "Getting your Netlify sites…",
   "publish.netlify.sites.tryAgain": "Try Again",
+  "publish.netlify.sites.failed": "Your Netlify sites couldn't be read. Try again.",
   "publish.netlify.site": "Netlify site",
   "publish.netlify.site.help": "One of your Netlify account's sites, or a new one.",
   "publish.netlify.site.choose": "Choose a site…",
@@ -193,6 +194,8 @@ export const publish = {
     "Part of its address: name.netlify.app. Left empty, Netlify makes one up.",
   "publish.netlify.newSite.reading": "Getting your Netlify sites: wait until they're listed.",
   "publish.netlify.newSite.unread": "Your Netlify sites couldn't be read: choose Try Again first.",
+  "publish.netlify.newSite.signInAgain":
+    "Netlify no longer takes this sign-in: sign in to Netlify again first.",
   "publish.netlify.newSite.private":
     "Netlify may keep a new site private, so visitors get its sign-in page, until you make it public. After your first publish, open the site on Netlify and choose Make public.",
   "publish.netlify.protected.title": "Visitors have to sign in to see this site",
@@ -215,6 +218,9 @@ export const publish = {
   // A new site asked for, and no answer: it may be there, so trying again could make a second.
   "publish.netlify.createTimedOut":
     "Netlify didn't answer in time, and may have made the site already. Look for it under Netlify site before you try again.",
+  // No clear answer, and it may be there too: the line dropped, or Netlify's own error.
+  "publish.netlify.createUnsure":
+    "{appName} didn't hear whether Netlify made the site. Look for it under Netlify site before you try again.",
   "publish.netlify.failed.signed-out": "The sign-in has run out. Sign in to Netlify again.",
   "publish.netlify.failed.failed": "Netlify didn't answer as expected. Try again.",
   "publish.netlify.error.signIn": "Sign in to Netlify, or paste a token and choose Connect.",

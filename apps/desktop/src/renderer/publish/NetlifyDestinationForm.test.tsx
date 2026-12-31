@@ -30,6 +30,17 @@ function InPublish({ form }: { readonly form: (back: () => void) => ReactNode })
   );
 }
 
+/** The form in Publish, drawn again with other `props`. */
+function Form(
+  props: Pick<NetlifyDestinationFormProps, "netlify"> & Partial<NetlifyDestinationFormProps>,
+) {
+  return (
+    <InPublish
+      form={(back) => <NetlifyDestinationForm onSave={() => undefined} onBack={back} {...props} />}
+    />
+  );
+}
+
 const HANDLE = "8d2c1f0e-1111-4222-8333-444455556666";
 const SAVED = "c0ffee00-1111-4222-8333-444455556666";
 const SHOP: NetlifySite = {
@@ -205,17 +216,8 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
 
   it("reads the sites again when a new one may have been made (#3138)", async () => {
     const netlify = fakeNetlify();
-    const form = (refused?: NetlifyDestinationFormProps["refused"]) => (
-      <InPublish
-        form={(back) => (
-          <NetlifyDestinationForm
-            netlify={netlify}
-            refused={refused}
-            onSave={() => undefined}
-            onBack={back}
-          />
-        )}
-      />
+    const form = (props: Pick<NetlifyDestinationFormProps, "refused" | "unsureSites"> = {}) => (
+      <Form netlify={netlify} {...props} />
     );
     const { rerender } = render(form());
     const user = userEvent.setup({ delay: null });
@@ -223,13 +225,13 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     await user.click(screen.getByRole("button", { name: "Connect" }));
     await screen.findByLabelText("Netlify site");
     expect(netlify.sites).toHaveBeenCalledTimes(1);
-    rerender(form({ message: "Not saved." }));
+    rerender(form({ refused: { message: "Not saved." } }));
     expect(netlify.sites).toHaveBeenCalledTimes(1);
-    rerender(form({ message: "It may be there.", readSites: true }));
+    rerender(form({ refused: { message: "It may be there." }, unsureSites: 1 }));
     await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(2));
     await screen.findByLabelText("Netlify site");
     // Refused for something else next: the picker stays, with nothing read.
-    rerender(form({ message: "Another has that name." }));
+    rerender(form({ refused: { message: "Another has that name." }, unsureSites: 1 }));
     expect(screen.getByLabelText("Netlify site")).toBeTruthy();
     expect(netlify.sites).toHaveBeenCalledTimes(2);
   });
@@ -247,17 +249,8 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
         .mockResolvedValueOnce({ status: "listed", sites: [SHOP] }),
     });
     const onSave = vi.fn();
-    const form = (refused?: NetlifyDestinationFormProps["refused"]) => (
-      <InPublish
-        form={(back) => (
-          <NetlifyDestinationForm
-            netlify={netlify}
-            refused={refused}
-            onSave={onSave}
-            onBack={back}
-          />
-        )}
-      />
+    const form = (props: Pick<NetlifyDestinationFormProps, "refused" | "unsureSites"> = {}) => (
+      <Form netlify={netlify} onSave={onSave} {...props} />
     );
     const { rerender } = render(form());
     const user = userEvent.setup({ delay: null });
@@ -281,13 +274,13 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
       expect(screen.getByText("Look for it under Netlify site.")).toBeTruthy();
     };
     // Under way.
-    rerender(form({ message: "Look for it under Netlify site.", readSites: true }));
+    rerender(form({ refused: { message: "Look for it under Netlify site." }, unsureSites: 1 }));
     await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(2));
     await kept("Getting your Netlify sites: wait until they're listed.");
     // Failed: said, and brought into view, and Try Again reads them again.
     const scrolled = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
     await act(async () => answer({ status: "failed", reason: "timeout" }));
-    expect(screen.getByText("Netlify didn't answer in time. Try again.")).toBeTruthy();
+    expect(screen.getByText("Your Netlify sites couldn't be read. Try again.")).toBeTruthy();
     expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest" });
     expect(
       (scrolled.mock.instances[0] as unknown as HTMLElement).contains(
@@ -309,30 +302,63 @@ describe("a Netlify publish destination (4.4b, F-PB-1)", () => {
     expect(onSave).toHaveBeenCalledTimes(2);
   });
 
+  it.each(["signed-out", "unauthorized"] as const)(
+    "asks to sign in again, not to try again, once the sign-in isn't taken: %s (#3138)",
+    async (why) => {
+      const netlify = fakeNetlify({
+        sites: vi
+          .fn<NetlifyDestinationApi["sites"]>(async () => ({ status: "failed", reason: why }))
+          .mockResolvedValueOnce({ status: "listed", sites: [SHOP] }),
+      });
+      const { rerender } = render(<Form netlify={netlify} />);
+      const user = userEvent.setup({ delay: null });
+      await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+      await user.click(screen.getByRole("button", { name: "Connect" }));
+      await user.selectOptions(await screen.findByLabelText("Netlify site"), "new");
+      rerender(<Form netlify={netlify} unsureSites={1} />);
+      await waitFor(() =>
+        expect(describedText(screen.getByRole("button", { name: "Save" }))).toContain(
+          "Netlify no longer takes this sign-in: sign in to Netlify again first.",
+        ),
+      );
+      expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    },
+  );
+
+  it("offers Try Again only for the read it was pressed for (#3138)", async () => {
+    const listed = { status: "listed", sites: [SHOP] } as const;
+    const netlify = fakeNetlify({
+      sites: vi
+        .fn<NetlifyDestinationApi["sites"]>(() => new Promise(() => undefined))
+        .mockResolvedValueOnce({ status: "failed", reason: "timeout" })
+        .mockResolvedValueOnce(listed),
+    });
+    const { rerender } = render(<Form netlify={netlify} />);
+    const user = userEvent.setup({ delay: null });
+    await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    await user.click(await screen.findByRole("button", { name: "Try Again" }));
+    await screen.findByLabelText("Netlify site");
+    rerender(<Form netlify={netlify} unsureSites={1} />);
+    await waitFor(() => expect(netlify.sites).toHaveBeenCalledTimes(3));
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+  });
+
   it("saves to a site there already while the sites can't be read again (#3138)", async () => {
     const sites = vi
       .fn<NetlifyDestinationApi["sites"]>(async () => ({ status: "failed", reason: "timeout" }))
       .mockResolvedValueOnce({ status: "listed", sites: [SHOP] });
     const netlify = fakeNetlify({ sites });
     const onSave = vi.fn();
-    const form = (refused?: NetlifyDestinationFormProps["refused"]) => (
-      <InPublish
-        form={(back) => (
-          <NetlifyDestinationForm
-            netlify={netlify}
-            refused={refused}
-            onSave={onSave}
-            onBack={back}
-          />
-        )}
-      />
+    const form = (props: Pick<NetlifyDestinationFormProps, "refused" | "unsureSites"> = {}) => (
+      <Form netlify={netlify} onSave={onSave} {...props} />
     );
     const { rerender } = render(form());
     const user = userEvent.setup({ delay: null });
     await user.type(screen.getByLabelText("Personal access token"), "nfp_token");
     await user.click(screen.getByRole("button", { name: "Connect" }));
     await screen.findByLabelText("Netlify site");
-    rerender(form({ message: "It may be there.", readSites: true }));
+    rerender(form({ refused: { message: "It may be there." }, unsureSites: 1 }));
     await screen.findByRole("button", { name: "Try Again" });
     await user.selectOptions(screen.getByLabelText("Netlify site"), SHOP.id);
     await user.click(screen.getByRole("button", { name: "Save" }));
