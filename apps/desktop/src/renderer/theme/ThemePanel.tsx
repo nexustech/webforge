@@ -17,6 +17,7 @@ import type { OwnThemes } from "../editor/own-themes.js";
 import { useDocument } from "../editor/use-document.js";
 import { themeFieldRenderers } from "../fields/index.js";
 import { SavingFirstNote } from "../shell/SavingFirstNote.js";
+import { OwnThemesUnread } from "./OwnThemesUnread.js";
 import { useOwnThemeList } from "./own-themes-list.js";
 import type { StudioState } from "./studio/studio-state.js";
 import { colourPreview, ImageColours, OneOffColours, OwnColours } from "./ThemeColourTools.js";
@@ -136,6 +137,7 @@ export function ThemePanel({
             {t("theme.studio.open")}
           </Button>
         </div>
+        <OwnThemesUnread ownThemes={ownThemes} className="px-3 pt-2" />
         <div className="min-h-0 flex-1">
           <EditPanel
             heading={t("theme.heading", {

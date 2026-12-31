@@ -44,6 +44,7 @@ import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
 import { type SessionStoreOptions, type SessionStores, sessionStores } from "./session-stores.js";
+import { beforeMaking } from "./site/made-file.js";
 import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
 import { samePath, withProjectExtension } from "./site/site-paths.js";
@@ -292,7 +293,8 @@ export class ProjectSession {
    * (#2614). A site's ZIP and a version opened as a new site give `fill`, which writes into a
    * staged file on main. Either way the file is made under a temporary name it is moved from only
    * once whole: one that fails leaves a file at `path` as it was, and the open site stays open
-   * (#1870).
+   * (#1870). One made whole that then won't open is removed, unless it replaced another, and the
+   * failure says so ({@link beforeMaking}, #3162).
    */
   async create(path: string, newSite?: NewSiteFill): Promise<ProjectResult> {
     const target = withProjectExtension(path);
@@ -305,6 +307,7 @@ export class ProjectSession {
     if (replaced !== undefined) {
       await this.close();
     }
+    const notMade = beforeMaking(target);
     const name =
       newSite?.name ?? (basename(target, extname(target)).trim() || t("site.untitledName"));
     const made = await newSiteStore(this.#stores, this.#writer, target, name, newSite).then(
@@ -317,14 +320,16 @@ export class ProjectSession {
         return made.store;
       }),
     );
-    if (result.status === "failed" && replaced !== undefined) {
+    if (result.status !== "failed") return result;
+    const failed = notMade();
+    if (replaced !== undefined) {
       await this.#replaceWith(
         replaced.path,
         () => this.#stores.openStore(replaced.path),
         replaced.sessionId,
       );
     }
-    return result;
+    return failed;
   }
 
   /** Opens the site at `path`. */
@@ -427,6 +432,21 @@ export class ProjectSession {
   }
 
   /**
+   * Closes the opening `sessionId`, whose contents couldn't be read (#3162): never a site opened in
+   * its place while this waited its turn. Its file is left as it is: a clean-up deletes what no
+   * document names, and nobody can tell what a damaged one names.
+   */
+  closeUnread(sessionId: string): Promise<void> {
+    return this.#gate.run(
+      "exclusive",
+      async () => {
+        if (this.#sessionId === sessionId) await this.#closeNow({ cleanUp: false });
+      },
+      { waitMs: CLOSE_WAIT_MS },
+    );
+  }
+
+  /**
    * Closes the open site's store. Let in while the storage writer still writes (its time was up),
    * it stops the writer first: the import fails, and garbage collection removes its bytes.
    *
@@ -438,7 +458,7 @@ export class ProjectSession {
    * once the editor can show one) is left as it is. A failure is logged and the site still closes;
    * the next close tries again.
    */
-  async #closeNow(): Promise<void> {
+  async #closeNow({ cleanUp = true }: { readonly cleanUp?: boolean } = {}): Promise<void> {
     if (this.#writing !== undefined) {
       await this.#writer.stop();
     }
@@ -453,7 +473,7 @@ export class ProjectSession {
     this.#sessionId = undefined;
     this.#reach.reset();
     this.#edited = false;
-    if (store !== undefined && path !== undefined && !store.info.readOnly) {
+    if (cleanUp && store !== undefined && path !== undefined && !store.info.readOnly) {
       await cleanUpOnClose(this.#writer, path, edited, this.#cleanUpWaitMs);
     }
   }
@@ -497,7 +517,12 @@ export class ProjectSession {
         logFailure("Webforge could not read the site", error);
         return {
           status: "failed",
-          reason: error instanceof SiteFormatError ? error.code : "invalid",
+          reason:
+            error instanceof SiteFormatError
+              ? error.code
+              : error.code === "corrupt"
+                ? "damaged"
+                : "invalid",
         };
       }
       throw error;

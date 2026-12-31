@@ -133,42 +133,44 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
 
   /**
    * Renames or keeps `version` (#1484, #1494), then lists the versions again, where the change
-   * shows: no notice. A read-only site says so as its other changes do.
+   * shows: no notice. Why it couldn't, for the caller to say; a read-only site says so as its
+   * other changes do.
    */
-  const change = async (version: VersionSummary, update: VersionUpdate): Promise<boolean> => {
+  const change = async (
+    version: VersionSummary,
+    update: VersionUpdate,
+  ): Promise<string | undefined> => {
+    // said: versionHistory.updateFailed
     const result = await callMain(() => versions.update(sessionId(), version.id, update), {
       context: "versions.update",
-      failed: t("versionHistory.updateFailed"),
     });
-    if (result === undefined) return false;
+    if (result === undefined) return t("versionHistory.updateFailed");
     void list.refresh();
-    if (result.status !== "failed") return true;
-    toast.error(
-      result.reason === "read-only"
-        ? refusal("versionHistory.readOnly.change")
-        : t("versionHistory.updateFailed"),
-    );
-    return false;
+    // Deleted meanwhile, by an AI app or Clean Up: it leaves the list, so it's said why (#3162).
+    if (result.status === "not-found") return t("versionHistory.unreadable.gone");
+    if (result.status !== "failed") return undefined;
+    return result.reason === "read-only"
+      ? refusal("versionHistory.readOnly.change")
+      : t("versionHistory.updateFailed");
   };
 
   return {
     async save(name) {
       const failure = await saveFor(name, "manual");
       if (failure !== undefined) {
-        toast.error(
+        return (
           unsavedMessage(failure, "save") ??
-            (failure === "read-only"
-              ? refusal("versionHistory.readOnly")
-              : t("versionHistory.saveFailed")),
+          (failure === "read-only"
+            ? refusal("versionHistory.readOnly")
+            : t("versionHistory.saveFailed"))
         );
-        return false;
       }
       // It worked, and where the version is now (#1740).
       toast.success(t("versionHistory.saved", { name: fitted(name) }), {
         description: t("versionHistory.savedNext"),
         action: { label: t("versionHistory.savedOpen"), onClick: deps.showHistory },
       });
-      return true;
+      return undefined;
     },
 
     async addPicture(id, pageId) {
@@ -256,12 +258,14 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       // while that is the name it has.
       const typed = name.trim();
       const next = typed === savedName(version) ? "" : typed;
-      if (next === (version.renamed ?? "")) return true;
+      if (next === (version.renamed ?? "")) return undefined;
       return change(version, { name: next });
     },
 
-    keep(version, kept) {
-      return change(version, { kept });
+    async keep(version, kept) {
+      const failure = await change(version, { kept });
+      if (failure !== undefined) toast.error(failure);
+      return failure === undefined;
     },
 
     async remove(version) {
@@ -289,7 +293,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       // As every other open (#1788): it waits for one already going, says nothing while its Save
       // dialog is up, says it's opening once a file is chosen, and starts the window over after.
       let failed: ProjectFailureReason | undefined;
-      const message = await openSiteWith(
+      const outcome = await openSiteWith(
         async () => {
           const result = await versions.openAsNewSite(sessionId(), version.id, name);
           if (result.status === "failed") failed = result.reason;
@@ -298,9 +302,9 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
         restart,
         { choosing: true },
       );
-      if (message === undefined) return;
+      if (outcome.status !== "failed") return;
       // A version deleted meanwhile is said as Version History says it.
-      toast.error(failed === "not-found" ? t("versionHistory.openFailed.gone") : message);
+      toast.error(failed === "not-found" ? t("versionHistory.openFailed.gone") : outcome.message);
     },
 
     async cleanUp() {

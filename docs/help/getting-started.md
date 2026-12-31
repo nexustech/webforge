@@ -40,7 +40,7 @@ On the right, **Recent sites** lists the sites you've opened, newest first.
 - The **×** takes a site off the list. It doesn't delete the site's file.
 - If the list of recent sites can't be read, a message at the bottom of the window says so, and the list stays empty. Open your site with **Open a Site…** instead.
 
-If a file can't be opened, such as one that isn't a site, a message above the list says why and what to choose instead, with **Choose Another File…**. A site you double-clicked that can't be opened says the same in a message of its own, with **Choose Another File…** and **Close**; a site saved by a newer version of {appName} has **Close** only, as updating {appName} is what opens it.
+If a file can't be opened, such as one that isn't a site, a message above the list says why and what to choose instead, with **Choose Another File…**. If your site's file opens but what's in it can't be read, the start screen says so in the same way. A site you double-clicked that can't be opened says the same in a message of its own, with **Choose Another File…** and **Close**; a site saved by a newer version of {appName} has **Close** only, as updating {appName} is what opens it.
 
 The **Help** tab lists the help pages to start with (this one, _What you get with {appName}_, _Moving from another website builder_, _The editor_ and _Keyboard shortcuts_), then the keyboard shortcuts and the example site.
 
@@ -93,6 +93,8 @@ To see no more tips, turn off **Show tips** in [Settings](settings.md#interface)
 - **Start from scratch** gives you a _Blank site_ with Home, About and Contact pages.
 - Under **Templates**, filter by **Business type**, sort, and click **Details** for a larger look.
 - Choosing a template also chooses its theme. You can change the theme straight after, or at any time.
+- After you click **Create**, the window stays open until your site is made. If you close the Save window without choosing a place, or your site can't be made, everything you typed and chose is still there: click **Create** again. **Start a Site…** does the same.
+- If your site was saved but couldn't be opened, {appName} says where its file is. Open it with **Open a Site…**.
 - If the templates can't be listed, **New Site** and **Start a Site** say so. Close the window and open it again, or start with a blank site.
 
 See [Templates](templates.md) for the list.

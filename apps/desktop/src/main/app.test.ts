@@ -8,7 +8,7 @@ import { type AiRequest, aiInternalChannels } from "../shared/ipc/ai.js";
 import { appChannels } from "../shared/ipc/app.js";
 import { MEDIA_SCHEME } from "../shared/ipc/media.js";
 import { prefsChannels } from "../shared/ipc/prefs.js";
-import type { ProjectSummary } from "../shared/ipc/project.js";
+import { type ProjectSummary, projectChannels } from "../shared/ipc/project.js";
 import { updatesChannels } from "../shared/ipc/updates.js";
 import { allChannels } from "../shared/ipc-contract.js";
 import type { AiBridge } from "./ai-apps/ai-ipc.js";
@@ -538,6 +538,32 @@ describe("startApp", () => {
 
     fake.appEvents.emit("second-instance", {}, ["webforge", "Missing.wforge"], fake.parts.dir);
 
+    await vi.waitFor(() =>
+      expect(fake.dialog.showMessageBox).toHaveBeenCalledWith(
+        fake.windows[0],
+        expect.objectContaining({ type: "warning" }),
+      ),
+    );
+  });
+
+  it("tells the person when a site their page asked for can't be opened, once that page has gone (#3162)", async () => {
+    const fake = fakeElectron();
+    let choose: (chosen: { canceled: boolean; filePaths: never[] }) => void = () => undefined;
+    fake.dialog.showOpenDialog.mockReturnValueOnce(
+      new Promise((resolve) => {
+        choose = resolve;
+      }),
+    );
+    await fake.start();
+    const asked = fake.invoke(projectChannels.open);
+    await vi.waitFor(() => expect(fake.dialog.showOpenDialog).toHaveBeenCalledOnce());
+
+    // Another site's page replaces it, as a hand-off's does, with the Open dialog still up.
+    const reload = { url: APP_URL, isMainFrame: true, isSameDocument: false };
+    fake.windows[0]?.webContents.emit("did-start-navigation", reload);
+    choose({ canceled: false, filePaths: [join(fake.parts.dir, "Missing.wforge")] as never[] });
+
+    expect(await asked).toMatchObject({ status: "failed" });
     await vi.waitFor(() =>
       expect(fake.dialog.showMessageBox).toHaveBeenCalledWith(
         fake.windows[0],

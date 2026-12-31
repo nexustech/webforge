@@ -89,9 +89,9 @@ export function registerOpenRecent({
           // The site open now: shown, but opening it again would only start the window over.
           ...availability(site.open ? reason("command.openRecent.isOpen") : undefined),
           run: () =>
-            openSiteWith(() => project.openRecent(site.id), startOver).then((message) => {
-              if (message === undefined) return;
-              toast.error(message);
+            openSiteWith(() => project.openRecent(site.id), startOver).then((outcome) => {
+              if (outcome.status !== "failed") return;
+              toast.error(outcome.message);
               // A site whose file has gone has left the list.
               void recentSites.relist();
             }),

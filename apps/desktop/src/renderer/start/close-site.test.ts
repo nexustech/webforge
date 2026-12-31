@@ -4,10 +4,11 @@ import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { registerCloseSiteCommand } from "./close-site.js";
+import { mainForTest } from "./say-while-slow.test-helper.js";
 
 vi.mock("@webforge/editor-ui", async (original) => ({
   ...(await original<typeof import("@webforge/editor-ui")>()),
-  toast: { error: vi.fn() },
+  toast: { error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock("../log.js", () => ({ reportFailure: vi.fn() }));
 
@@ -22,7 +23,7 @@ describe("File › Close Site (#1016)", () => {
     const restart = vi.fn(() => {
       order.push("restarted");
     });
-    registerCloseSiteCommand(registry, close, restart);
+    registerCloseSiteCommand(registry, close, mainForTest(), restart);
 
     expect(registry.get(COMMAND_IDS.closeSite)).toMatchObject({
       label: "Close Site",
@@ -40,6 +41,7 @@ describe("File › Close Site (#1016)", () => {
       async () => {
         throw new Error("refused");
       },
+      mainForTest(),
       restart,
     );
 
@@ -57,7 +59,7 @@ describe("File › Close Site (#1016)", () => {
     const registry = createCommandRegistry();
     const close = vi.fn(async () => "kept" as const);
     const restart = vi.fn();
-    registerCloseSiteCommand(registry, close, restart);
+    registerCloseSiteCommand(registry, close, mainForTest(), restart);
 
     await registry.run(COMMAND_IDS.closeSite);
     await vi.waitFor(() => expect(registry.get(COMMAND_IDS.closeSite)?.enabled).toBe(true));

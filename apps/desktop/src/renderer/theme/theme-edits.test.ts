@@ -486,6 +486,7 @@ function naming(...taken: string[]) {
   const names = {
     taken: () => list.map((each) => each.name),
     nameOf: (id: string) => list.find((each) => each.id === id)?.name,
+    ready: async () => undefined,
   };
   return { ...themeAsksForTest({ names }), list };
 }

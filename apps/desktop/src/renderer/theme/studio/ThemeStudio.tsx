@@ -324,6 +324,7 @@ export function ThemeStudio({
               <StudioThemes
                 theme={theme}
                 own={own}
+                ownThemes={ownThemes}
                 onChoose={(chosen) => void switchPreset(session, asks, chosen)}
                 onNew={async () => {
                   const created = await ownThemes.askNew();
@@ -331,16 +332,14 @@ export function ThemeStudio({
                     await createOwnTheme(session, asks, created.base, created.name);
                   }
                 }}
-                onRename={async (mine) => {
-                  const name = await ownThemes.askName({
+                onRename={(mine) =>
+                  void ownThemes.askName({
                     title: t("theme.own.renameTitle"),
                     initial: mine.own.name,
                     confirm: t("theme.own.renameButton"),
-                  });
-                  if (name !== undefined) {
-                    renameOwnTheme(session, mine, name, (kept) => ownThemes.keep(kept));
-                  }
-                }}
+                    save: (name) => renameOwnTheme(session, mine, name, ownThemes.rename),
+                  })
+                }
                 onDelete={async (mine) => {
                   const inUse = theme.own?.id === mine.own.id;
                   if (await ownThemes.confirmDelete(mine.own.name, inUse)) {

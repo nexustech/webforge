@@ -1,4 +1,4 @@
-import { t } from "@webforge/i18n";
+import { type DisabledReasonText, t } from "@webforge/i18n";
 import { XIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
@@ -50,6 +50,8 @@ type Unsaved = {
   readonly changed: () => boolean;
   /** Asks "Discard your changes?" when some part has them, running `then` on Discard. */
   readonly ask: (then: () => void) => void;
+  /** Why the dialog can't be left now, if it can't: see {@link Dialog}'s `held`. */
+  readonly held: false | DisabledReasonText;
 };
 
 const UnsavedContext = createContext<Unsaved | null>(null);
@@ -112,12 +114,19 @@ function questionFor(changed: ReadonlyMap<symbol, DiscardQuestion | undefined>) 
  * ({@link useUnsavedChanges}) asks before Esc or its X throws them away. That needs `open` and
  * `onOpenChange` given: a dialog left to open and close itself (`defaultOpen`, a `DialogTrigger`)
  * would close anyway, its changes lost.
+ *
+ * `held` keeps it open while main answers what it asked for (#3162), and says why: Esc, a click
+ * outside, its X and its Cancel do nothing, and nothing is asked, so what it holds is still there if
+ * the answer is no. Its own fields and buttons are its caller's to turn off.
  */
 export function Dialog({
+  held = false,
   onOpenChange,
   children,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Root>) {
+}: ComponentProps<typeof DialogPrimitive.Root> & {
+  readonly held?: false | DisabledReasonText;
+}) {
   // The parts with changes. A ref, not state: read as the dialog would close, it holds the latest
   // reports, not the last render's.
   const changed = useRef(new Map<symbol, DiscardQuestion | undefined>());
@@ -135,6 +144,7 @@ export function Dialog({
   const discarded = useRef(false);
   const unsaved = useMemo<Unsaved>(
     () => ({
+      held,
       report: (key, next, question) => {
         if (next) changed.current.set(key, question);
         else changed.current.delete(key);
@@ -149,7 +159,7 @@ export function Dialog({
         setAsking({ kind: "step", onDiscard: then });
       },
     }),
-    [],
+    [held],
   );
   return (
     <UnsavedContext.Provider value={unsaved}>
@@ -157,6 +167,7 @@ export function Dialog({
         data-slot="dialog"
         {...props}
         onOpenChange={(next) => {
+          if (!next && held !== false) return;
           if (!next && unsaved.changed()) {
             setQuestion(questionFor(changed.current));
             setAsking({ kind: "close" });
@@ -236,9 +247,10 @@ export function DialogCancel({
 }: Omit<ButtonProps, "variant" | "type" | "unavailable"> & {
   readonly onClick: () => void;
 }) {
+  const held = useContext(UnsavedContext)?.held ?? false;
   return (
-    // Marked as the way out, for the footer rule's check (#1444).
-    <Button type="button" variant="secondary" data-way-out="" {...props}>
+    // Marked as the way out, for the footer rule's check (#1444). Off only while the dialog is held.
+    <Button type="button" variant="secondary" data-way-out="" unavailable={held} {...props}>
       {children ?? t("ui.form.cancel")}
     </Button>
   );
@@ -290,6 +302,7 @@ export function DialogContent({
     onCloseAutoFocus,
   });
   const unsaved = useContext(UnsavedContext);
+  const held = unsaved === null || unsaved.held === false ? undefined : unsaved.held;
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay data-slot="dialog-overlay" className={dialogStyles.overlay} />
@@ -315,18 +328,21 @@ export function DialogContent({
           onInteractOutside?.(event);
           // With changes, the largest target on screen doesn't throw them away (#1439).
           if (unsaved?.changed() === true) event.preventDefault();
+          // Nor does one held, whatever it holds (#3162).
+          if (held !== undefined) event.preventDefault();
         }}
       >
         {children}
         {showClose && (
           // Named, with its key, on pointing and on the keyboard's focus (UI rules §8.4, #1743).
-          <WithTooltip tooltip={withKeys(t("ui.close"), "Escape")}>
+          <WithTooltip tooltip={held ?? withKeys(t("ui.close"), "Escape")}>
             <DialogPrimitive.Close
               // A way out, as Cancel and Close are: a form's field left for it shows no problem as
               // the dialog goes (#1756).
               data-way-out=""
-              className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring [&_svg]:size-4"
+              className="absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:focus-ring aria-disabled:cursor-default aria-disabled:text-disabled [&_svg]:size-4"
               aria-label={t("ui.close")}
+              aria-disabled={held !== undefined}
               // A dialog with nothing to focus before the X gives it the first focus, which
               // isn't the person reaching it: no tooltip then, as Radix opens one on any focus
               // whose default goes on. Pointing at it, or Tab, still shows it (#1731).

@@ -149,9 +149,9 @@ describe("your own themes (2.23, PH2-17)", () => {
     await createOwnTheme(session, themeAsksForTest(), DEFAULT_THEME, "Shop");
     const own = theme().own;
     if (own === undefined) throw new Error("no own theme");
-    const keep = vi.fn();
+    const keep = vi.fn(async () => "Not renamed");
 
-    renameOwnTheme(session, { ...theme(), own }, "Corner shop", keep);
+    await renameOwnTheme(session, { ...theme(), own }, "Corner shop", keep);
     expect(theme().own?.name).toBe("Corner shop");
     expect(labels()).toEqual(["Created theme “Shop”", "Renamed theme to “Corner shop”"]);
     // The window keeps the site's theme as it changes (register-own-themes).
@@ -162,7 +162,7 @@ describe("your own themes (2.23, PH2-17)", () => {
       ...DEFAULT_THEME,
       own: { id: themeIdSchema.parse("theme0000000000b"), name: "B" },
     };
-    renameOwnTheme(session, other, "Bakery", keep);
+    expect(await renameOwnTheme(session, other, "Bakery", keep)).toBe("Not renamed");
     expect(labels()).toHaveLength(2);
     expect(keep).toHaveBeenLastCalledWith(
       expect.objectContaining({ own: { id: other.own.id, name: "Bakery" } }),

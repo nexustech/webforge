@@ -1,4 +1,4 @@
-import { FormDialog, type FormSpec } from "@webforge/editor-ui";
+import { FormDialog, type FormSaveReturn, type FormSpec } from "@webforge/editor-ui";
 import { reason } from "@webforge/i18n";
 import { z } from "zod";
 import "./form-messages.js";
@@ -44,9 +44,12 @@ export type NameDialogProps = {
   };
   /**
    * Called with the trimmed name, never an empty one unless {@link empty} allows it, and the
-   * switch's value (false without one).
+   * switch's value (false without one). A save that waits on main returns its promise, and why it
+   * failed goes in `refused` (`useSavedByMain`, #3162).
    */
-  readonly onSubmit: (value: string, option: boolean) => void;
+  readonly onSubmit: (value: string, option: boolean) => FormSaveReturn;
+  /** Why the last name wasn't saved, beside the buttons: `FormDialog`'s. */
+  readonly refused?: { readonly message: string } | undefined;
   readonly onCancel: () => void;
 };
 
@@ -70,6 +73,7 @@ export function NameDialog({
   problem,
   option,
   onSubmit,
+  refused,
   onCancel,
 }: NameDialogProps) {
   const schema = z.object({
@@ -132,6 +136,7 @@ export function NameDialog({
       spec={spec}
       initial={{ name: initialValue, option: option?.initial ?? false }}
       onSave={(values) => onSubmit(values.name, values.option)}
+      refused={refused}
       onCancel={onCancel}
     />
   );

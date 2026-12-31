@@ -63,6 +63,7 @@ const quiet = {
   saved: () => undefined,
   beforeSwitch: async () => "go",
   chosen: () => undefined,
+  forPage: (work) => work(),
   flush: async () => "saved",
   slowSaveMs: 0,
 } satisfies Partial<VersionsOptions>;

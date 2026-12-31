@@ -348,6 +348,12 @@ describe("createWebforgeApi app events", () => {
 
   it("says when main asks the person something again, and nothing malformed (#1788)", () => {
     const { api, listeners } = withEvents();
+    const unsaved = vi.fn();
+    const stopUnsaved = api.project.onAskingUnsaved(unsaved);
+    listeners.get("project:asking-unsaved")?.();
+    expect(unsaved).toHaveBeenCalledOnce();
+    stopUnsaved();
+    expect(listeners.has("project:asking-unsaved")).toBe(false);
     const asking = vi.fn();
     const stop = api.project.onAsking(asking);
 

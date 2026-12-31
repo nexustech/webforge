@@ -17,7 +17,7 @@ const actions = {
   preview: nothing,
   restore: nothing,
   republish: () => undefined,
-  rename: nothing,
+  rename: async () => undefined,
   keep: nothing,
   remove: nothing,
   openAsNewSite: async () => undefined,

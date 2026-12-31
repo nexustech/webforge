@@ -274,3 +274,11 @@ export const DetailsStyleBriefTooLong: Story = {
     await waitFor(() => expect(brief).toHaveFocus());
   },
 };
+
+/** No site was made (#3162): said beside the buttons, with every answer still there. */
+export const Refused: Story = {
+  args: { refused: { message: t("site.notMade") }, initialStep: "look" },
+};
+
+/** While the person is asked about the open site's unsaved changes (#3162): held, saying so. */
+export const WaitingForAnswer: Story = { args: { making: "unsaved", initialStep: "look" } };

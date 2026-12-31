@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { t } from "@webforge/i18n";
 import { describedText } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -112,5 +113,34 @@ describe("NameDialog (2.21)", () => {
     const input = field() as HTMLInputElement;
     expect(document.activeElement).toBe(input);
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, "Our team".length]);
+  });
+});
+
+describe("a name asked for while the last is still closing (#2832)", () => {
+  menusFadeOut("dialog-content");
+
+  const dialog = (open: boolean, initialValue: string) => (
+    <NameDialog
+      open={open}
+      title="Rename"
+      label="Page name"
+      initialValue={initialValue}
+      confirm="Rename"
+      maxLength={20}
+      onSubmit={vi.fn()}
+      onCancel={vi.fn()}
+    />
+  );
+  const value = () => screen.getByRole<HTMLInputElement>("textbox", { hidden: true }).value;
+
+  it("starts on the new one's name, and fades out on what was typed", async () => {
+    const { rerender } = render(dialog(true, "About"));
+    await userEvent.type(screen.getByRole("textbox"), " us");
+    rerender(dialog(false, "About"));
+    expect(value()).toBe("About us");
+
+    rerender(dialog(true, "Contact"));
+    expect(value()).toBe("Contact");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 });
