@@ -70,6 +70,16 @@ describe("the jobs a run needs", () => {
     }
   });
 
+  it("and what is said of a queue's run are read from outputs `changes` has (#3168)", () => {
+    const names = [...read("tools/src/ci-passed.ts").matchAll(/\bon\("([\w-]+)"\)/g)].map(
+      (m) => m[1],
+    );
+    expect(names).toContain("code-only");
+    for (const name of [...names, "light-why"]) {
+      expect(jobs.get("changes")).toContain(`\n      ${name}: \${{ steps.`);
+    }
+  });
+
   it("are the ones `CI passed` waits for", () => {
     expect(needsOf(jobs.get("passed")).toSorted()).toEqual(Object.keys(EXPECTED).toSorted());
   });
