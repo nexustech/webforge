@@ -20,6 +20,7 @@ function setUp(
     html: `<p>${text}</p>`,
   }),
   layout: Partial<SiteSnapshot["layout"]> = {},
+  shown = card,
 ) {
   const { snapshot } = siteContent("Bakery");
   const [home] = snapshot.pages;
@@ -27,7 +28,7 @@ function setUp(
   const site: SiteSnapshot = {
     ...snapshot,
     layout: { ...snapshot.layout, ...layout },
-    components: { [card.id]: card, [badge.id]: badge },
+    components: { [card.id]: shown, [badge.id]: badge },
     pages: [{ ...home, doc: { ...home.doc, content } }],
   };
   let asked = 0;
@@ -243,6 +244,15 @@ describe("what a site's own components draw for a build (C5, #2163)", () => {
       setUp([own(card, "a", "Cakes")], (_text, asked) => ({ status: "drawn", html: `${asked}` }));
     expect(await never().run()).toEqual({ status: "not-drawn", problem: cakes });
     expect(await never().run({ goesOn: true })).toMatchObject({ status: "drawn" });
+  });
+
+  it.each([
+    ["\u202E Price\ncard", "Price card"],
+    ["\u200B", "Untitled section"],
+  ])("names one as it's shown everywhere: %j", async (label, item) => {
+    const named = { ...card, descriptor: { ...card.descriptor, label, place: "section" as const } };
+    const { run } = setUp([own(named, "a", "Cakes")], () => failed("start"), {}, named);
+    expect(await run()).toEqual({ status: "not-drawn", problem: { ...cakes, item } });
   });
 
   it("goes on without it in a preview, and asks for that component no more", async () => {

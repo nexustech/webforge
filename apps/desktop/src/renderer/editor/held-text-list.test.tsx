@@ -18,7 +18,7 @@ import type { VersionSummary, VersionsApi } from "../../shared/ipc/versions.js";
 import { createVersionActions } from "../versions/index.js";
 import { connectEngine, createEditorSession, type EditorSession } from "./editor-session.js";
 import { canvasLayout } from "./shared-layout.js";
-import { addComponent, removeComponent } from "./site-components.js";
+import { addComponent, changeComponent, removeComponent } from "./site-components.js";
 
 // What the person is told, which these leave out.
 vi.mock("@webforge/editor-ui", async (original) => ({
@@ -316,6 +316,25 @@ describe("a change that brings another list while text is held (C1, #2159)", () 
     expect(labels(session)).toEqual([
       t("history.editedText", { item: "Text" }),
       t("history.addedComponent", { name: "Price card" }),
+    ]);
+    expect(JSON.stringify(doc(session))).toContain("Tell visitors what you do. Indeed.");
+  });
+
+  it("changes one of the site's own components after the text being typed, as its own step", async () => {
+    const site = plainSite();
+    site.components = { [CARD.id]: CARD };
+    const session = await drawn(site);
+
+    await typeHeld(session, "t", "Tell visitors what you do.");
+    await act(async () => {
+      expect(await changeComponent(session, CARD.id, { ...CARD, source: "changed()" })).toBe(true);
+    });
+    await settle();
+
+    expect(doc(session).components[CARD.id]?.source).toBe("changed()");
+    expect(labels(session)).toEqual([
+      t("history.editedText", { item: "Text" }),
+      t("history.changedComponent", { name: "Price card" }),
     ]);
     expect(JSON.stringify(doc(session))).toContain("Tell visitors what you do. Indeed.");
   });

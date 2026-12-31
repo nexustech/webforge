@@ -94,6 +94,21 @@ export const Adding: Story = {
   },
 };
 
+/** One taking another's place, once that has taken long enough to say so. */
+export const Replacing: Story = {
+  args: {
+    state: {
+      ...passed,
+      busy: true,
+      replaces: { id: card.id, name: "Price card", pages: 3, losing: [] },
+    },
+  },
+  play: async () => {
+    const timeout = LOADING_DELAY_MS + 2_000;
+    await screen.findByText("Replacing “Price card”…", {}, { timeout });
+  },
+};
+
 /** It couldn't be added, which changed nothing. */
 export const NotAdded: Story = { args: { state: { ...passed, failed: "add" } } };
 
@@ -128,9 +143,51 @@ export const NotChecked: Story = {
   args: { state: { step: "unchecked", picked: { name: "price-card.tsx", source: "" } } },
 };
 
-/** The site has another by its name. */
-export const SameName: Story = {
-  args: { state: { step: "sameName", id: card.id, name: "Price card", place: "section" } },
+/** A newer file of one the site has: which it replaces, and what goes, over something to look at. */
+export const Replaces: Story = {
+  args: {
+    state: {
+      ...passed,
+      warnings: [componentProblem("form", { line: 48 }), componentProblem("dead-button")],
+      replaces: { id: card.id, name: "Price card", pages: 3, losing: ["Small print", "Prices"] },
+    },
+  },
+};
+
+/** One that takes something with it, and nothing else to look at. */
+export const ReplacesAndLoses: Story = {
+  args: {
+    state: {
+      ...passed,
+      replaces: { id: card.id, name: "Price card", pages: 3, losing: ["Small print", "Prices"] },
+    },
+  },
+};
+
+/** The same as _Replaces_ with everything at its longest: the names, what goes and what to look at, which scrolls. */
+export const ReplacesTheMost: Story = {
+  args: {
+    state: {
+      ...passed,
+      name: LONGEST_COMPONENT_NAME,
+      warnings: [
+        componentProblem("form", { line: 48 }),
+        componentProblem("handler", { line: 12, name: "onClick" }),
+        componentProblem("dead-button"),
+      ],
+      replaces: {
+        id: card.id,
+        name: LONGEST_COMPONENT_NAME,
+        pages: 120,
+        losing: ["1", "2", "3", "4"].map((at) => `${LONGEST_COMPONENT_NAME.slice(0, -2)} ${at}`),
+      },
+    },
+  },
+};
+
+/** The site has two by its name. */
+export const SeveralNamed: Story = {
+  args: { state: { step: "severalNamed", name: "Price card", place: "section" } },
 };
 
 /** The site has it already, its code kept on this computer. */
