@@ -162,6 +162,17 @@ describe("openSiteWith", () => {
     expect(isSiteOpening()).toBe(false);
   });
 
+  it("leaves it to a form that says so itself, whatever it's waiting for (#3162)", async () => {
+    const { result } = renderHook(() => useSiteOpeningShown());
+    void openSiteWith(() => new Promise(() => undefined), vi.fn(), {
+      choosing: true,
+      saidByForm: true,
+    });
+    act(() => siteChosen());
+    expect(isSiteOpening()).toBe(true);
+    expect(result.current).toBe(false);
+  });
+
   describe("hides its notice whenever main asks the person something again (#1788)", () => {
     /** An open whose answer is given by hand, and whether its notice shows, after each step. */
     function opening(choosing: boolean) {

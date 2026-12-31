@@ -406,6 +406,53 @@ describe("a form that makes a site (#3162)", () => {
     expect(createButton().getAttribute("aria-busy")).toBe("true");
   });
 
+  it("isn't replaced by another command, begun before Create or while its site is made", async () => {
+    const lists: PromiseWithResolvers<TemplateSummary[]>[] = [];
+    const list = () => {
+      const listing = Promise.withResolvers<TemplateSummary[]>();
+      lists.push(listing);
+      return listing.promise;
+    };
+    const all = setUp({ list });
+    const asked = Promise.withResolvers<ProjectResult>();
+    all.project.create.mockReturnValue(asked.promise);
+    const answerList = async () => {
+      lists.at(-1)?.resolve([trades]);
+      await all.settle();
+    };
+    await all.run(COMMAND_IDS.newSite);
+    await answerList();
+    // Start a Site, still reading its templates as Create is pressed here.
+    await all.run(COMMAND_IDS.quickStart);
+    await click(createButton());
+    await answerList();
+    expect(dialogTitle()).toBe(t("newSite.title"));
+
+    // One run meanwhile isn't kept for later either.
+    await all.run(COMMAND_IDS.quickStart);
+    asked.resolve({ status: "canceled" });
+    await all.settle();
+    await answerList();
+    expect(dialogTitle()).toBe(t("newSite.title"));
+  });
+
+  it("is free again after a cancel, when Create was pressed twice at once", async () => {
+    const all = setUp();
+    const asked = Promise.withResolvers<ProjectResult>();
+    all.project.create.mockReturnValue(asked.promise);
+    await all.run(COMMAND_IDS.newSite);
+    const form = createButton().closest("form") as HTMLFormElement;
+    // Both before the form is drawn held.
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    asked.resolve({ status: "canceled" });
+    await all.settle();
+    expect(all.project.create).toHaveBeenCalledOnce();
+    expect(createButton().getAttribute("aria-disabled")).not.toBe("true");
+  });
+
   it("says a late failure in a notice when an error closed the form meanwhile", async () => {
     const { answer, windowDialogs, settle } = await pressCreate(COMMAND_IDS.newSite);
     act(() =>

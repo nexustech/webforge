@@ -1,7 +1,16 @@
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WindowContext } from "../editor/areas.js";
+import { COMMAND_IDS } from "../shell/command-ids.js";
+import { createCommandRegistry } from "../shell/commands.js";
+import { registerCloseSiteCommand } from "./close-site.js";
+import { connectKeptCopy } from "./kept-copy.js";
+import { registerSaveSiteZipCommand } from "./save-site-zip.js";
 import { sayWhileSlow } from "./say-while-slow.js";
 import { mainForTest } from "./say-while-slow.test-helper.js";
+
+vi.mock("../storage/index.js", () => ({ siteSession: () => "opening-1" }));
 
 const shown = vi.spyOn(toast, "loading").mockReturnValue("notice");
 const gone = vi.spyOn(toast, "dismiss").mockReturnValue("notice");
@@ -62,5 +71,63 @@ describe("sayWhileSlow (#3162)", () => {
     await expect(done).rejects.toThrow("full");
     expect(gone).toHaveBeenCalledOnce();
     expect(main.listening()).toBe(0);
+  });
+});
+
+describe("the site commands that can be slow (#3162)", () => {
+  const never = () => new Promise<never>(() => undefined);
+
+  it.each([
+    [
+      COMMAND_IDS.closeSite,
+      t("site.close.working"),
+      false,
+      (commands, main) => registerCloseSiteCommand(commands, never, main, vi.fn()),
+    ],
+    [
+      COMMAND_IDS.saveSiteZip,
+      t("site.zip.working"),
+      true,
+      (commands, main) => registerSaveSiteZipCommand(commands, never, main),
+    ],
+    [
+      COMMAND_IDS.saveKeptCopy,
+      t("site.keptCopy.working"),
+      true,
+      (commands, main) =>
+        connectKeptCopy({
+          commands,
+          api: {
+            project: {
+              ...main,
+              keptCopy: async () => ({ status: "kept", first: null, last: null }),
+              saveKeptCopy: never,
+            },
+            app: { onCopyKept: () => () => undefined },
+          },
+        } as unknown as WindowContext),
+    ],
+  ] satisfies [
+    string,
+    string,
+    boolean,
+    (
+      commands: ReturnType<typeof createCommandRegistry>,
+      main: ReturnType<typeof mainForTest>,
+    ) => unknown,
+  ][])("%s says what's going on once it's slow", async (id, words, asksFirst, register) => {
+    const commands = createCommandRegistry();
+    const main = mainForTest();
+    register(commands, main);
+    await vi.advanceTimersByTimeAsync(0);
+    void commands.run(id);
+    await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    // Main's Save dialog is up until a file is chosen in it.
+    expect(shown).toHaveBeenCalledTimes(asksFirst ? 0 : 1);
+    if (asksFirst) {
+      main.chosen();
+      await vi.advanceTimersByTimeAsync(LOADING_DELAY_MS);
+    }
+    expect(shown).toHaveBeenCalledExactlyOnceWith(words);
   });
 });
