@@ -12,6 +12,7 @@ import { type Rewrite, rewriteSelection } from "./text-rewrite.js";
 import {
   inLink,
   markRole,
+  noLinkHere,
   noTextSelected,
   removeLink,
   setMarkRole,
@@ -52,6 +53,35 @@ function LinkControl({
         onClick={async (event) => {
           event.stopPropagation();
           if (editor !== null) await pickLinkInto(editor, pick);
+        }}
+      />
+    </span>
+  );
+}
+
+/**
+ * The button that takes away the link at the caret. With none there it's off, and its tooltip says
+ * so, but it stays in its place: the toolbar is drawn again as the mouse goes down on it (#3079),
+ * and a button that moved from under the pointer would get no click.
+ */
+function RemoveLinkControl({
+  editor,
+  state,
+}: {
+  editor: ToolbarProps["editor"];
+  state: ToolbarState;
+}) {
+  const why = noLinkHere(state);
+  return (
+    <span data-wf-why={why} style={{ display: "contents" }}>
+      <RichTextMenu.Control
+        icon={<UnlinkIcon size={16} />}
+        title={t("canvas.richText.removeLink")}
+        // biome-ignore lint/plugin/no-bare-disabled: its reason is on the span; none for the moment before the editor is ready.
+        disabled={editor === null || why !== undefined}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (editor !== null) removeLink(editor);
         }}
       />
     </span>
@@ -174,16 +204,7 @@ export function createFormatToolbar(
         {pick === null ? null : (
           <RichTextMenu.Group>
             <LinkControl editor={editor} state={state} pick={pick} />
-            {editor !== null && inLink(state) ? (
-              <RichTextMenu.Control
-                icon={<UnlinkIcon size={16} />}
-                title={t("canvas.richText.removeLink")}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  removeLink(editor);
-                }}
-              />
-            ) : null}
+            <RemoveLinkControl editor={editor} state={state} />
           </RichTextMenu.Group>
         )}
         <RichTextMenu.Group>

@@ -76,6 +76,8 @@ export const canvas = {
   // Why Link… and Rewrite… are off with only the caret in the text (#2801).
   "canvas.richText.noText": "No text selected: select some words first.",
   "canvas.richText.removeLink": "Remove link",
+  // Why Remove link is off, here and in the Edit panel's format bar.
+  "canvas.richText.noLink": "No link here: click in one first.",
   // The assistant's Rewrite menu (G25a, #873): it goes back to this label once one is chosen.
   "canvas.richText.rewrite": "Rewrite…",
   "canvas.richText.rewrite.friendlier": "Friendlier",
@@ -325,8 +327,6 @@ export const canvas = {
   "editPanel.box.pxHelpAlone": "In px, 0 to {max}",
   // A rich text field's format bar (#2853), for screen readers: "Description formatting".
   "editPanel.richText.bar": "Formatting",
-  // Why Remove link is off.
-  "editPanel.richText.noLink": "No link here: click in one first.",
   // Under it, once most of the longest text there may be is used; its formatting counts.
   "editPanel.richText.used":
     "{percent}% of the room for this text is used, counting its formatting.",

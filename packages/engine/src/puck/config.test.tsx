@@ -88,11 +88,13 @@ describe("toPuckConfig", () => {
         contentEditable: true,
         options: RICH_TEXT_OPTIONS,
         renderInlineMenu: FormatToolbar,
-        // The editor's name (#465), how it reads a stored text (#3056), quotations (#3143), the theme's highlight and text colour (2.25, ST-3), and
+        // The editor's name (#465), the caret read before it's used (#3079), how it reads a stored
+        // text (#3056), quotations (#3143), the theme's highlight and text colour (2.25, ST-3), and
         // Markdown pasted as its formatting (6.10b, BS9-4).
         tiptap: {
           extensions: [
             expect.objectContaining({ name: "webforgeEditorName" }),
+            expect.objectContaining({ name: "webforgeReadCaret" }),
             expect.objectContaining({ name: "webforgeStoredText" }),
             expect.objectContaining({ name: "blockquote" }),
             expect.objectContaining({ name: "themeHighlight" }),
