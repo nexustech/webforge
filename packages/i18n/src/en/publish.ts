@@ -266,6 +266,15 @@ export const publish = {
   // Cancelled as Netlify was making it live, and Netlify couldn't be asked whether it did (#3144).
   "publish.run.cancelUnsure":
     "{appName} couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
+  // Stopped on a web host with files sent already (#3177). The product owner agreed the first.
+  "publish.run.partWay":
+    "Publishing stopped part-way, so some of your changes may already be on your website. Publish again to finish, or open Version History and republish the version you want.",
+  "publish.run.partWay.first":
+    "Publishing stopped part-way, so some of your changes may already be on your website. Publish again to finish.",
+  "publish.run.partWay.republish":
+    "Republishing stopped part-way, so your website may be a mix of two versions. Open Version History and republish the version you want.",
+  // Under what went wrong, for a publish that failed part-way.
+  "publish.run.partWay.detail": "Your website may already have some of the changes.",
   "publish.progress.preparing": "Comparing with what's on your host",
   "publish.progress.uploading": "Sending file {done} of {total}",
   "publish.progress.finishing": "Waiting for Netlify to finish",

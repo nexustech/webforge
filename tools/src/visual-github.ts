@@ -34,19 +34,28 @@ import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs as parseNodeArgs } from "node:util";
 import {
-  BUDGET,
-  type Counted,
-  counted,
-  failedTests,
-  readLog,
-  retryable,
-} from "@webforge/tools/lib/ci-runs";
-import { commitSha, ghAsync } from "@webforge/tools/lib/gh";
-import { type Git, git, remoteCommit } from "@webforge/tools/lib/git";
+  type BranchIo,
+  cancel,
+  changedFiles,
+  currentBranch,
+  type Ended,
+  failures,
+  head,
+  keepingRun,
+  listed,
+  pushedCommit,
+  pushedHead,
+  readRun,
+  runNumber,
+  Stopped,
+  start,
+  wait,
+} from "@webforge/tools/lib/branch-run";
+import { BUDGET, counted } from "@webforge/tools/lib/ci-runs";
+import { ghAsync } from "@webforge/tools/lib/gh";
+import { git } from "@webforge/tools/lib/git";
 import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
-
-const REPO = "repos/{owner}/{repo}";
 
 /** The last job of a redraw, as ci.yml names it: no other run of ci.yml has it. */
 export const LAST_JOB = "Screenshots drawn";
@@ -66,62 +75,19 @@ const PNG = Buffer.from("89504e470d0a1a0a", "hex");
 /** A Storybook job's name, as ci.yml gives it: its shard, and how many there are. */
 const SHARD_JOB = /^Storybook \(axe and screenshots, (\d+)\/(\d+)\)$/;
 
-/**
- * The API version the run is started with: from this one on, GitHub answers with the run's id,
- * which older versions give only when asked (`return_run_details`, gone in this one).
- */
-export const API_VERSION = "2026-03-10";
-
-/** How often it asks how the jobs go: a call of the 5,000 an hour that every session shares. */
-const POLL_MS = 60_000;
-
-/** How long it waits: a queue as long as the worst seen (26 minutes) and a shard's limit (30). */
-const WAIT_MS = 90 * 60_000;
-
-/** The most failed tests listed for a job. */
-const MAX_TESTS = 20;
-
-/** Why it stopped, in words for whoever ran it. */
-class Stopped extends Error {}
-
-const startedSchema = z.object({ workflow_run_id: z.number().int().positive() });
-
-const runSchema = z.object({
-  status: z.string(),
-  conclusion: z.string().nullable(),
-  head_sha: commitSha,
-  html_url: z.url(),
-});
-type Run = z.infer<typeof runSchema>;
-
-const jobsSchema = z.array(
-  z.object({
-    id: z.number(),
-    name: z.string(),
-    status: z.string(),
-    conclusion: z.string().nullable(),
-    html_url: z.string().nullable(),
-  }),
-);
-type Job = z.infer<typeof jobsSchema>[number];
-
 /** What {@link redraw} works with: the real ones, or a test's. */
-export interface Io {
-  readonly git: Git;
-  readonly gh: Counted;
+export interface Io extends BranchIo {
   /** The checkout the screenshots go into. */
   readonly root: string;
-  readonly log: (line: string) => void;
-  readonly pause: (ms: number) => Promise<unknown>;
-  readonly now: () => number;
 }
+
+/** The command that picks run `id` up. */
+const again = (id: string) => `pnpm visual:github --run ${id}`;
 
 /** Reads the command line: the run to pick up, if one is given. */
 export function parseArgs(argv: readonly string[]): { readonly run?: string } {
   const { values } = parseNodeArgs({ args: [...argv], options: { run: { type: "string" } } });
-  if (values.run === undefined) return {};
-  if (!/^[1-9]\d*$/.test(values.run)) throw new Stopped("--run takes a run's number.");
-  return { run: values.run };
+  return values.run === undefined ? {} : { run: runNumber(values.run) };
 }
 
 /** What the worktree has that isn't committed: screenshots written, ones deleted, other files. */
@@ -130,34 +96,19 @@ function uncommitted(io: Pick<Io, "git">): {
   deleted: string[];
   others: string[];
 } {
-  const status = io.git(["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]);
   const written: string[] = [];
   const deleted: string[] = [];
   const others: string[] = [];
-  for (const entry of status.split("\0").filter((line) => line !== "")) {
-    const path = entry.slice(3);
+  for (const { state, path } of changedFiles(io.git)) {
     if (!SCREENSHOT.test(path)) others.push(path);
-    else (entry.slice(0, 2).includes("D") ? deleted : written).push(path);
+    else (state.includes("D") ? deleted : written).push(path);
   }
   return { written, deleted, others };
 }
 
-/** The first few of `paths`, a line each. */
-function listed(paths: readonly string[]): string {
-  const more = paths.length > 5 ? [`  and ${paths.length - 5} more`] : [];
-  return [...paths.slice(0, 5).map((path) => `  ${path}`), ...more].join("\n");
-}
-
-const head = (io: Pick<Io, "git">) => commitSha.parse(io.git(["rev-parse", "HEAD"]).trim());
-
-/** The commit `branch` is at on GitHub, or undefined when it isn't there. */
-const pushedHead = (io: Pick<Io, "git">, branch: string) =>
-  remoteCommit(io.git, `refs/heads/${branch}`);
-
 /** The branch checked out and its commit, once nothing is missing from what GitHub would draw. */
 function branchToDraw(io: Io, pickingUp: boolean): { branch: string; commit: string } {
-  const branch = io.git(["branch", "--show-current"]).trim();
-  if (branch === "") throw new Stopped("No branch is checked out: GitHub draws a pushed branch.");
+  const branch = currentBranch(io.git);
   const { others, deleted } = uncommitted(io);
   // A run picked up drew what was committed then, whatever has been edited since.
   if (others.length > 0 && !pickingUp) {
@@ -170,22 +121,13 @@ function branchToDraw(io: Io, pickingUp: boolean): { branch: string; commit: str
       `These screenshots' deletion isn't committed, so GitHub would still have them. Commit and push it, or put them back:\n${listed(deleted)}`,
     );
   }
-  const commit = head(io);
-  const pushed = pushedHead(io, branch);
-  if (pushed !== commit) {
-    throw new Stopped(
-      pushed === undefined
-        ? `${branch} isn't on GitHub. Push it first: git push -u origin ${branch}`
-        : `${branch} is at ${pushed.slice(0, 9)} on GitHub and at ${commit.slice(0, 9)} here. Push it (or pull) first.`,
-    );
-  }
-  return { branch, commit };
+  return { branch, commit: pushedCommit(io.git, branch) };
 }
 
 /** Whether `branch` has moved on from `commit`, here or on GitHub, in words. */
 function movedOn(io: Io, branch: string, commit: string): string | undefined {
-  if (head(io) !== commit) return `The checkout has moved on from ${commit.slice(0, 9)}.`;
-  if (pushedHead(io, branch) === commit) return undefined;
+  if (head(io.git) !== commit) return `The checkout has moved on from ${commit.slice(0, 9)}.`;
+  if (pushedHead(io.git, branch) === commit) return undefined;
   return `${branch} has moved on from ${commit.slice(0, 9)} on GitHub.`;
 }
 
@@ -198,95 +140,29 @@ function movedOnSoFar(io: Io, branch: string, commit: string): string | undefine
   }
 }
 
-async function readRun(io: Io, id: string): Promise<Run> {
-  const jq = "{status, conclusion, head_sha, html_url}";
-  return runSchema.parse(
-    JSON.parse(await io.gh.call(["api", `${REPO}/actions/runs/${id}`, "--jq", jq])),
-  );
-}
-
-/** The run's jobs, each by its newest attempt, which is what GitHub gives unless asked for all. */
-async function readJobs(io: Io, id: string): Promise<Job[]> {
-  const path = `${REPO}/actions/runs/${id}/jobs?per_page=100`;
-  const jq = "[.jobs[] | {id, name, status, conclusion, html_url}]";
-  return jobsSchema.parse(JSON.parse(await io.gh.call(["api", path, "--jq", jq])));
-}
-
-/** Starts a redraw of `branch`, and gives its run's id, as GitHub's answer has it. */
-async function start(io: Io, branch: string): Promise<string> {
-  const answer = await io.gh.call([
-    ...["api", "--method", "POST", `${REPO}/actions/workflows/ci.yml/dispatches`],
-    ...["-H", `X-GitHub-Api-Version: ${API_VERSION}`],
-    ...["-f", `ref=${branch}`, "-f", "inputs[only]=screenshots"],
-  ]);
-  return String(startedSchema.parse(JSON.parse(answer)).workflow_run_id);
-}
-
-/** Cancels the run this started: nobody would use what it draws. */
-async function cancel(io: Io, id: string): Promise<void> {
-  try {
-    await io.gh.call(["api", "--method", "POST", `${REPO}/actions/runs/${id}/cancel`]);
-    io.log(`Cancelled run ${id}.`);
-  } catch {
-    io.log(`Run ${id} couldn't be cancelled: it may have ended.`);
-  }
-}
-
 /** Why a run that didn't pass failed: each job, and the tests its log names. */
-async function failure(io: Io, id: string, run: Run, jobs: readonly Job[]): Promise<string> {
-  if (run.conclusion === "cancelled") {
-    return `Run ${id} was cancelled, perhaps by a newer redraw of the branch. Nothing was written.\n${run.html_url}`;
-  }
-  const failed = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion ?? ""));
-  // The last job fails because another did, so it's named only when alone.
-  const others = failed.filter((job) => job.name !== LAST_JOB);
-  const lines: string[] = [];
-  for (const job of others.length > 0 ? others : failed) {
-    lines.push(`${job.name}: ${job.conclusion ?? job.status}  ${job.html_url ?? run.html_url}`);
-    const tests = failedTests((await readLog(io.gh, String(job.id))) ?? "");
-    lines.push(...tests.slice(0, MAX_TESTS).map((test) => `  ${test}`));
-    if (tests.length > MAX_TESTS) lines.push(`  and ${tests.length - MAX_TESTS} more`);
-    if (tests.length === 0) lines.push("  Its log names no failed test: read it for the cause.");
+async function failure(io: Io, id: string, done: Ended): Promise<string> {
+  if (done.run.conclusion === "cancelled") {
+    return `Run ${id} was cancelled, perhaps by a newer redraw of the branch. Nothing was written.\n${done.run.html_url}`;
   }
   return [
     "The redraw isn't finished, so nothing was written. These failed:",
-    ...lines,
+    ...(await failures(io, done, LAST_JOB)),
     "",
     "If the change is at fault, fix it, push, and run this again.",
     "If it isn't, a story that passes on a re-run is a bug: file it first (the ci-failure skill).",
     "Then draw only what failed again:",
     `  gh run rerun ${id} --failed`,
-    `  pnpm visual:github --run ${id}`,
+    `  ${again(id)}`,
   ].join("\n");
 }
 
-/** The run and its jobs once it has ended, else undefined, saying what `seen` hasn't of each job. */
-async function ended(
+/** Waits for run `id` of `commit` to end, unless it draws another, or the branch moves on. */
+async function waitForDrawing(
   io: Io,
   id: string,
-  seen: Map<string, string>,
-): Promise<{ run: Run; jobs: Job[] } | undefined> {
-  const jobs = await readJobs(io, id);
-  for (const job of jobs) {
-    const state = job.conclusion ?? job.status.replaceAll("_", " ");
-    // The jobs a redraw leaves out would only hide the shards.
-    if (state !== "skipped" && seen.get(job.name) !== state) io.log(`  ${job.name}: ${state}`);
-    seen.set(job.name, state);
-  }
-  // Only once its jobs have ended is the run itself worth asking about: its last job may be yet to
-  // come, so the jobs are read again when it has ended.
-  if (jobs.some((job) => job.status !== "completed")) return undefined;
-  const run = await readRun(io, id);
-  return run.status === "completed" ? { run, jobs: await readJobs(io, id) } : undefined;
-}
-
-/** Waits for run `id` of `commit` to end, saying how each job goes. */
-async function wait(
-  io: Io,
-  id: string,
-  on: { branch: string; commit: string; started: boolean },
-): Promise<{ run: Run; jobs: Job[] }> {
-  const until = io.now() + WAIT_MS;
+  on: { readonly branch: string; readonly commit: string; readonly started: boolean },
+): Promise<Ended> {
   const drawn = await readRun(io, id);
   if (drawn.head_sha !== on.commit) {
     if (on.started) await cancel(io, id);
@@ -295,32 +171,16 @@ async function wait(
     );
   }
   io.log(`Drawing ${on.commit.slice(0, 9)} on GitHub: ${drawn.html_url}`);
-  const seen = new Map<string, string>();
-  for (;;) {
-    try {
-      const done = await ended(io, id, seen);
-      if (done !== undefined) return done;
-    } catch (error) {
-      // The run goes on without a connection, so it's asked again at the next look.
-      if (!retryable(error)) throw error;
-      io.log("  GitHub can't be reached just now: asking again in a minute.");
-    }
+  return await wait(io, id, again(id), async () => {
     const moved = movedOnSoFar(io, on.branch, on.commit);
-    if (moved !== undefined) {
-      if (on.started) await cancel(io, id);
-      throw new Stopped(`${moved} Nothing was written: run this again for the new commit.`);
-    }
-    if (io.now() >= until) {
-      throw new Stopped(
-        `Run ${id} hasn't ended after ${WAIT_MS / 60_000} minutes. It goes on without this; to bring it back: pnpm visual:github --run ${id}`,
-      );
-    }
-    await io.pause(POLL_MS);
-  }
+    if (moved === undefined) return;
+    if (on.started) await cancel(io, id);
+    throw new Stopped(`${moved} Nothing was written: run this again for the new commit.`);
+  });
 }
 
 /** The numbers of the run's shards, once each has passed. */
-function shardsOf(id: string, jobs: readonly Job[]): number[] {
+function shardsOf(id: string, jobs: Ended["jobs"]): number[] {
   const passed = jobs
     .filter((job) => job.conclusion === "success")
     .map((job) => SHARD_JOB.exec(job.name))
@@ -425,19 +285,8 @@ export async function redraw(io: Io, options: { readonly run?: string }): Promis
   const started = options.run === undefined;
   const { branch, commit } = branchToDraw(io, !started);
   await warnIfReady(io, branch);
-  const id = options.run ?? (await start(io, branch));
-  if (started) {
-    io.log(`Started run ${id}. If this is stopped: pnpm visual:github --run ${id}`);
-  }
-  try {
-    await finish(io, id, { branch, commit, started });
-  } catch (error) {
-    if (error instanceof Stopped) throw error;
-    // Anything else (no connection, a file that can't be written) leaves the run as it is.
-    throw new Stopped(
-      `${messageOf(error)}\nRun ${id} isn't lost. To bring it back: pnpm visual:github --run ${id}`,
-    );
-  }
+  const id = options.run ?? (await start(io, branch, { only: "screenshots" }, again));
+  await keepingRun(id, again, () => finish(io, id, { branch, commit, started }));
 }
 
 /** Waits for run `id` and brings its files in. */
@@ -447,12 +296,13 @@ async function finish(
   on: { readonly branch: string; readonly commit: string; readonly started: boolean },
 ): Promise<void> {
   const { branch, commit } = on;
-  const { run, jobs } = await wait(io, id, on);
+  const done = await waitForDrawing(io, id, on);
+  const { run, jobs } = done;
   // A cancelled run may have ended before its last job.
   if (run.conclusion !== "cancelled" && !jobs.some((job) => job.name === LAST_JOB)) {
     throw new Stopped(`Run ${id} isn't a redraw of the screenshots (only=screenshots).`);
   }
-  if (run.conclusion !== "success") throw new Stopped(await failure(io, id, run, jobs));
+  if (run.conclusion !== "success") throw new Stopped(await failure(io, id, done));
   const names = shardsOf(id, jobs).map((shard) => `${ARTIFACT}-${shard}`);
 
   const folder = mkdtempSync(join(tmpdir(), "webforge-redraw-"));

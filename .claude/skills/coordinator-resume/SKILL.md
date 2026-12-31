@@ -16,10 +16,10 @@ If another session is reviewing or arming the streams' PRs, tell it what you're 
 
 ### 2. Start the review watcher
 
-It wakes you when a ready PR has carried `awaiting merge review` for 20 minutes on one head, then every 2 hours while it still does.
+It reads each PR's own CI every 5 minutes, and wakes you when a ready PR has been green with auto-merge off for 20 minutes on one head, then every 2 hours while it still is.
 
 - Copy `scripts/review-wake.py` from this skill's folder to this session's scratchpad (it keeps its state in a file beside itself, which doesn't belong in the repository).
-- Run it in the background: `python -u <scratchpad>/review-wake.py --hours 24`.
+- Run it in the background, from the repository's folder: `python -u <scratchpad>/review-wake.py --hours 24`. It runs `tools/src/awaiting-review.ts` there, and exits with 1 when three looks in a row fail.
 - **Whenever it exits:** deal with the PRs it names, then start it again. It also exits after 24 hours with nothing found.
 
 ### 3. Start the load monitor
@@ -32,10 +32,10 @@ The weekly look back reports the machine's load from it.
 ### 4. Find what is waiting
 
 ```
-gh pr list --base main --json number,title,isDraft,headRefOid,autoMergeRequest,labels,statusCheckRollup
+gh pr list --base main --json number,title,isDraft,headRefOid,autoMergeRequest,statusCheckRollup
 ```
 
-- **Ready, green, auto-merge off:** each needs a review, a re-check, or arming. Run `merge-review` on it. The pinned issue **Stuck pull requests** lists the same.
+- **Ready, green, auto-merge off:** each needs a review, a re-check, or arming. Run `merge-review` on it. The pinned issue **Stuck pull requests** lists the same, hourly; a red Merge queue run whose report job failed means the list has a gap, and its log says why (#3036).
 - **Armed:** check each has someone watching for its merge, and that none is CLEAN and green but unmerged (re-arm it: `--disable-auto`, then `--auto --squash`).
 - **Merged while you were away:** check none skipped its review, that each finishing PR's issue has its `Actual days` comment, archive each item's session whose clean-up is done, and start the session of any item a merge unblocks, or tell the session already planning it to build (_While running_). A merge doesn't wake an idle session.
 

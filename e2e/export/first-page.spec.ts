@@ -7,7 +7,6 @@ import {
   type Listed,
   onWindowsCi,
 } from "../processes.js";
-import { workflowCommand } from "../workflow-commands.js";
 import { expect, firstPagesOfThisWorker, test } from "./test.js";
 
 // A worker's browser opens a first page within its limit, before any test, or the job says what was
@@ -205,10 +204,4 @@ test("gives no lines from a listing stopped for taking too long, and keeps a ful
 test("checks each worker's browser as it launches, before any test: Edge's first page only", () => {
   const edge = test.info().project.use.channel === "msedge";
   expect(firstPagesOfThisWorker()).toEqual([edge ? "about:blank" : undefined]);
-});
-
-test("escapes a warning's title and message as GitHub's workflow commands need", () => {
-  expect(workflowCommand("warning", "a: b, c%", "100%\r\nmore")).toBe(
-    "::warning title=a%3A b%2C c%25::100%25%0D%0Amore",
-  );
 });

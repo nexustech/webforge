@@ -42,16 +42,16 @@ const MESSAGES: Record<PublishErrorCode, string> = {
  * A {@link PublishError} for a failed FTP, FTPS or SFTP request, by its kind only: the host's
  * reply can echo the user name or a path, so it is never part of the message. `classify` names
  * the protocol's own codes; `signal` turns anything after a cancel into `cancelled`, since
- * cancelling closes the connection mid-request.
+ * cancelling closes the connection mid-request, or while it's being made.
  */
 export function fileTransferError(
   error: unknown,
   signal: AbortSignal | undefined,
   classify: (error: unknown) => PublishErrorCode | undefined,
 ): PublishError {
-  if (error instanceof PublishError) return error;
-  const code: PublishErrorCode =
-    signal?.aborted === true ? "cancelled" : (classify(error) ?? systemCode(error));
+  const cancelled = signal?.aborted === true;
+  if (error instanceof PublishError && !cancelled) return error;
+  const code: PublishErrorCode = cancelled ? "cancelled" : (classify(error) ?? systemCode(error));
   return new PublishError(code, MESSAGES[code], { cause: error });
 }
 
