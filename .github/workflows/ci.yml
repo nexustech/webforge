@@ -485,7 +485,7 @@ jobs:
             if [ "$names" != "[]" ]; then
               if [ "$FULL_CI" = true ]; then chosen "$names" ubuntu-latest macos-latest; else chosen "$names" ubuntu-latest; fi
             fi
-            helpers=$(grep -E '^e2e/(app|export)/.*\.ts$' <<< "$files" | grep -Ev '\.spec\.ts$' || true)
+            helpers=$(grep -E '^e2e/((app|export)/.*|[^/]+)\.ts$' <<< "$files" | grep -Ev '\.spec\.ts$' || true)
             if [ -n "$helpers" ]; then
               echo "::notice title=A shared test helper changed::The tests that use it had their usual run alone. To repeat some: pnpm e2e:github <files> --repeat 5 --slowed 3"
             fi

@@ -26,23 +26,35 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def waiting() -> dict[str, str] | None:
+def gh(*args: str) -> list | None:
+    """What `gh` lists, or None when it couldn't, saying why."""
     out = subprocess.run(
-        ["gh", "pr", "list", "-R", "nexustech/webforge", "--base", "main", "--limit", "50",
-         "--json", "number,headRefName,headRefOid,isDraft,autoMergeRequest,statusCheckRollup"],
-        capture_output=True, text=True, encoding="utf-8",
+        ["gh", *args, "-R", "nexustech/webforge"], capture_output=True, text=True, encoding="utf-8"
     )
     if out.returncode != 0:
         print(f"{now():%H:%M} gh failed: {out.stderr.strip()[:200]}", flush=True)
         return None
+    return json.loads(out.stdout)
+
+
+def waiting() -> dict[str, str] | None:
+    prs = gh("pr", "list", "--base", "main", "--limit", "50",
+             "--json", "number,headRefName,headRefOid,isDraft,autoMergeRequest")
+    if prs is None:
+        return None
     waits = {}
-    for p in json.loads(out.stdout):
+    for p in prs:
         if p["isDraft"] or p.get("autoMergeRequest") is not None:
             continue
         if p["headRefName"].startswith(RELEASE_BRANCH):
             continue
-        ci = [c for c in p["statusCheckRollup"] or [] if c.get("name") == "CI passed"]
-        if ci and max(ci, key=lambda c: c.get("startedAt") or "").get("conclusion") == "SUCCESS":
+        # The PR's own runs, as tools/src/awaiting-review.ts reads them: one started by hand on the
+        # same commit has a "CI passed" too, and a red one would hide the PR.
+        runs = gh("run", "list", "--workflow", "ci.yml", "--commit", p["headRefOid"],
+                  "--event", "pull_request", "--json", "conclusion,createdAt")
+        if runs is None:
+            return None
+        if runs and max(runs, key=lambda r: r["createdAt"])["conclusion"] == "success":
             waits[str(p["number"])] = p["headRefOid"]
     return waits
 

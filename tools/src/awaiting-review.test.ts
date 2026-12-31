@@ -182,6 +182,10 @@ describe("the hourly report that runs it (#3036)", () => {
       expect(id, step.split("\n")[0]).toBeDefined();
       expect(last).toContain(`steps.${id}.outcome`);
     }
+    // Each pull request the report can't read is a gap too: the ways it goes on past one.
+    const write = stepOf(report, "Write the report") ?? "";
+    expect(write.match(/^ +gap$/gm)).toHaveLength(3);
+    expect(last).toContain("steps.report.outputs.gap == 'true' && 'failure'");
     // The report itself is written before it, and never carries on past its own failure.
     expect(stepOf(report, "Write the report")).not.toContain("continue-on-error");
     expect(steps.at(-2)).toMatch(/^Write the report\n/);

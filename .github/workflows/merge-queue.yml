@@ -189,6 +189,7 @@ jobs:
         run: node tools/src/merge-queue.ts --report-section "$RUNNER_TEMP/re-armed.md"
 
       - name: Write the report
+        id: report
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -199,6 +200,8 @@ jobs:
           set -euo pipefail
           TITLE="Stuck pull requests"
           now=$(date -u +%s)
+          # A pull request GitHub couldn't be read for: the report goes out, then the job fails.
+          gap() { echo "gap=true" >> "$GITHUB_OUTPUT"; }
           # The latest pull-request CI run on commit `$1`, as "id state created", as the queue's job
           # reads it (ci-of.ts, #1878): created is when GitHub started the run, which is when the
           # commit was pushed ("-" with no run). awaiting-review.ts reads "CI passed" by the commit
@@ -293,12 +296,14 @@ jobs:
             [ -n "$number" ] && [ "$auto" = true ] || continue
             if ! found=$(ci_of "$head"); then
               echo "Couldn't read #$number's CI for the PR in flight." >&2
+              gap
               continue
             fi
             read -r _ state _ <<< "$found"
             [[ "$state" =~ ^(RUNNING|WAITING|HELD|NONE)$ ]] || continue
             if ! behind=$(gh api "repos/$GH_REPO/compare/main...$head" --jq .behind_by); then
               echo "Couldn't compare #$number with main for the PR in flight." >&2
+              gap
               continue
             fi
             [ "$behind" -eq 0 ] || continue
@@ -319,6 +324,7 @@ jobs:
               if [ -n "$row" ]; then rows+="$row"$'\n'; fi
             else
               rows+="| [#$number]($url) $title | ? | GitHub couldn't be read for it this hour | |"$'\n'
+              gap
             fi
           done <<< "$prs"
           {
@@ -383,6 +389,7 @@ jobs:
       # A step above that failed goes on, so that the report goes out, and for nine days nobody saw
       # that one did (#3036). Its own log has GitHub's whole reason.
       - name: Fail if a part of the report couldn't be read
+        if: ${{ !cancelled() }}
         env:
           CHECKOUT: ${{ steps.checkout.outcome }}
           PNPM: ${{ steps.pnpm.outcome }}
@@ -390,11 +397,13 @@ jobs:
           INSTALL: ${{ steps.install.outcome }}
           GREEN: ${{ steps.green.outcome }}
           RE_ARMED: ${{ steps.re-armed.outcome }}
+          # Its own reads that failed, each of which its log and the report name.
+          REPORT: ${{ steps.report.outputs.gap == 'true' && 'failure' || steps.report.outcome }}
         run: |
           failed=false
           check() {
             if [ "$1" = failure ]; then
-              echo "::error title=The hourly report has a gap::The step \"$2\" failed. Its log says why."
+              echo "::error title=The hourly report has a gap::The step \"$2\" couldn't read it all. Its log says why."
               failed=true
             fi
           }
@@ -404,4 +413,5 @@ jobs:
           check "$INSTALL" "Install the tools' dependencies"
           check "$GREEN" "List the green pull requests with auto-merge off"
           check "$RE_ARMED" "List the pull requests the queue re-armed"
+          check "$REPORT" "Write the report"
           if [ "$failed" = true ]; then exit 1; fi

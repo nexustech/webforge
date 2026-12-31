@@ -61,7 +61,7 @@ const jobsSchema = z.array(
     html_url: z.string().nullable(),
   }),
 );
-export type BranchJob = z.infer<typeof jobsSchema>[number];
+type BranchJob = z.infer<typeof jobsSchema>[number];
 
 /** A run that has ended, and its jobs. */
 export interface Ended {

@@ -159,6 +159,9 @@ test("holds no budget while the app is slowed on purpose, and every one otherwis
   process.env.WEBFORGE_E2E_CPU_SLOWDOWN = "3";
   expect(openings).not.toThrow();
   await opening();
+  // A slip in its value slows nothing, so it lets nothing off.
+  process.env.WEBFORGE_E2E_CPU_SLOWDOWN = "3x";
+  expect(openings).toThrow(/median took/);
 });
 
 // The performance suite's figures (#2386): over budget, a figure fails its test on Windows and

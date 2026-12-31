@@ -34,7 +34,7 @@ import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
 /** How long a pull request's first round may take, and what its rounds have to fit in, in minutes. */
-export const ROUNDS_MINUTES = 12;
+const ROUNDS_MINUTES = 12;
 /** The most rounds a pull request's files get. */
 export const MOST_ROUNDS = 10;
 /** The fewest rounds worth having: files are left out until this many should fit. */
@@ -42,11 +42,11 @@ const FEWEST_ROUNDS = 3;
 /** The most time all the rounds of a pull request may take, the first included, in minutes. */
 const ALL_ROUNDS_MINUTES = 20;
 /** The most tests a run by hand may ask for, in minutes of their recorded times. */
-export const BY_HAND_MINUTES = 20;
+const BY_HAND_MINUTES = 20;
 /** What a file with no recorded time counts as, in seconds, for each browser that opens it. */
 const UNKNOWN_SECONDS = 12;
 /** How many times slower the app is in a pull request's rounds on Linux. */
-export const SLOWED = 3;
+const SLOWED = 3;
 /** How much longer an app file takes with the app slowed, as measured (run 52623424967). */
 const SLOWED_TAKES = 1.2;
 /** What a run by hand may ask for. ci.yml's inputs offer the same (a test checks they agree). */
@@ -198,7 +198,7 @@ function went(test: z.infer<typeof testSchema>): "passed" | "failed" | "skipped"
 }
 
 /** The tallies of `tests`, those of the same name as one. */
-export function together(tests: readonly Tally[]): Tally[] {
+function together(tests: readonly Tally[]): Tally[] {
   const found = new Map<string, Tally>();
   for (const test of tests) {
     const had = found.get(test.name);
@@ -296,7 +296,7 @@ export interface Asked {
 const pattern = (file: string) => `/e2e/${file.replaceAll(".", "\\.")}$`;
 
 /** The starts of Playwright that run `files` `repeat` times: the app's, then the exported sites'. */
-export function starts(
+function starts(
   files: readonly string[],
   asked: Pick<Asked, "browsers" | "system">,
   { repeat, slowed, round }: { repeat: number; slowed: number; round: string },
