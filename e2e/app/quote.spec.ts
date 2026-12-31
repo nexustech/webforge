@@ -1,9 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Locator, Page } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { blogSite } from "./blog-site.js";
-import { clickOnCanvas } from "./canvas-click.js";
+import { clickOnCanvas, editOnCanvas, editRichText } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { exportFromEditor, stubFileDialogs } from "./sites.js";
@@ -11,15 +10,6 @@ import { expect, test } from "./test.js";
 
 // A Quote on the page (#1533): its words and who said them are typed there, each its own step, and
 // exported as a quotation. And a post imported with one (#3143): it stays one as its text is edited.
-
-/** Types `words` in place of what's in `field`, a text on the canvas. */
-async function retype(page: Page, field: Locator, words: string): Promise<void> {
-  await clickOnCanvas(field);
-  await expect(field).toBeFocused();
-  await selectText(field);
-  await page.keyboard.type(words);
-  await expect(field).toHaveText(words);
-}
 
 test("adds a Quote, typed on the page, an undo step each, and exports it as one (#1533)", async ({
   app,
@@ -32,9 +22,11 @@ test("adds a Quote, typed on the page, an undo step each, and exports it as one 
   const words = quote.locator(`blockquote ${RICH_TEXT}`);
   await expect(quote.locator("blockquote")).toHaveText("Add your quote here.");
 
-  await retype(page, words, "Best bread in town.");
-  const name = quote.locator("figcaption").getByText("Add their name");
-  await clickOnCanvas(name);
+  await editRichText(words);
+  await selectText(words);
+  await page.keyboard.type("Best bread in town.");
+  await expect(words).toHaveText("Best bread in town.");
+  await editOnCanvas(quote.locator("figcaption").getByText("Add their name"));
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("Sam");
   // Where it's from, empty: no room for it here either, so the page is as tall as the site's.

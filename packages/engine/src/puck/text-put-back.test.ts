@@ -2,7 +2,8 @@
 import type { Editor } from "@tiptap/core";
 import { AllSelection, TextSelection } from "@tiptap/pm/state";
 import { afterEach, describe, expect, it } from "vitest";
-import { createTextEditor, type TextEditor } from "./text-editor.js";
+import type { TextEditor } from "./text-editor.js";
+import { panelEditor, placeIn } from "./text-editor.test-helper.js";
 import { putBack, selectedWords } from "./text-put-back.js";
 
 // How a rewrite goes back into rich text (#3111), in the editor the app uses, with all its text
@@ -17,27 +18,13 @@ afterEach(() => {
 
 function editorOf(text: string): Editor {
   made?.destroy();
-  const element = document.body.appendChild(document.createElement("div"));
-  const pickLink = async () => undefined;
-  made = createTextEditor({ element, text, maxLength: 20_000, onChange: () => {}, pickLink });
-  const box = element.querySelector<HTMLElement & { editor?: Editor }>(".ProseMirror");
-  if (box?.editor === undefined) throw new Error("no editor");
-  return box.editor;
+  const { editor, tiptap } = panelEditor(text);
+  made = editor;
+  return tiptap;
 }
 
 /** Where `words` start in `editor`'s text. */
 const placeOf = ({ state }: Editor, words: string) => placeIn(state.doc, words);
-
-/** Where `words` start in `doc`. */
-function placeIn(doc: Editor["state"]["doc"], words: string): number {
-  let place = -1;
-  doc.descendants((node, at) => {
-    const start = node.isText ? (node.text ?? "").indexOf(words) : -1;
-    if (start >= 0 && place < 0) place = at + start;
-  });
-  if (place < 0) throw new Error(`no "${words}"`);
-  return place;
-}
 
 /** Which of its list's items holds the sub-bullet at `place`, from the first. */
 function holdersPlace(doc: Editor["state"]["doc"], place: number): number {

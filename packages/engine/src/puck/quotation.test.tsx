@@ -6,7 +6,9 @@ import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { CanvasEngine, EngineEdit } from "../canvas-engine.js";
 import { createPuckEngine } from "./puck-engine.js";
-import { createTextEditor, type TextEditor } from "./text-editor.js";
+import { settle } from "./settle.test-helper.js";
+import type { TextEditor } from "./text-editor.js";
+import { panelEditor, paste, placeIn, tiptapIn } from "./text-editor.test-helper.js";
 import { splitAtSelection } from "./text-keys.js";
 
 // Quotations in a text (#3143): an imported post's stay quotations when the text is edited, on the
@@ -24,26 +26,15 @@ const POSTS = {
 };
 const quotationsIn = (html: string) => html.split("<blockquote>").length - 1;
 
-type Box = HTMLElement & { readonly editor?: Editor };
-const editorIn = (host: HTMLElement): Editor => {
-  const editor = host.querySelector<Box>(".ProseMirror")?.editor;
-  if (editor === undefined) throw new Error("no editor");
-  return editor;
-};
-
 let panel: TextEditor | undefined;
 let engine: CanvasEngine | undefined;
-const settle = () =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 60));
-  });
 afterEach(async () => {
   panel?.destroy();
   panel = undefined;
   if (engine !== undefined) {
     engine.destroy();
     engine = undefined;
-    await settle();
+    await settle(60);
   }
   document.body.replaceChildren();
 });
@@ -51,16 +42,9 @@ afterEach(async () => {
 /** The Edit panel's editor of `text`, and what it sends. */
 function inPanel(text: string) {
   panel?.destroy();
-  const element = document.body.appendChild(document.createElement("div"));
-  const sent: string[] = [];
-  panel = createTextEditor({
-    element,
-    text,
-    maxLength: 20_000,
-    onChange: (html) => sent.push(html),
-    pickLink: async () => undefined,
-  });
-  return { field: panel, editor: editorIn(element), sent };
+  const { editor: field, tiptap: editor, sent } = panelEditor(text);
+  panel = field;
+  return { field, editor, sent };
 }
 
 const library: ComponentLibrary = {
@@ -89,31 +73,26 @@ async function onCanvas(text: string) {
     made.mount(host, { library, theme: { ...DEFAULT_THEME, preset: "test" } });
     made.loadPage(pageOf(text), { header: [], footer: [] });
   });
-  await settle();
+  await settle(60);
   await act(async () => made.select("text"));
-  await settle();
-  await act(async () => void editorIn(host).commands.focus());
-  await settle();
+  await settle(60);
+  await act(async () => void tiptapIn(host).tiptap.commands.focus());
+  await settle(60);
   return {
-    editor: () => editorIn(host),
+    editor: () => tiptapIn(host).tiptap,
     sent: () => edits.map((edit) => edit.page?.content[0]?.props.body),
     /** The text from outside, as an Undo gives it. */
     give: async (body: string) => {
       await act(async () => made.applyChange({ page: pageOf(body) }));
-      await settle();
+      await settle(60);
     },
   };
 }
 
 /** Puts the caret at the start of `words`, or at their end. */
 function caretAt(editor: Editor, words: string, end = false): void {
-  let place = -1;
-  editor.state.doc.descendants((node, at) => {
-    const start = node.isText ? (node.text ?? "").indexOf(words) : -1;
-    if (start >= 0) place = at + start + (end ? words.length : 0);
-  });
-  if (place < 0) throw new Error(`no "${words}"`);
-  editor.commands.setTextSelection(place);
+  const start = placeIn(editor.state.doc, words);
+  editor.commands.setTextSelection(end ? start + words.length : start);
 }
 
 function press(editor: Editor, key: string, more: KeyboardEventInit = {}): void {
@@ -141,7 +120,7 @@ describe("a quotation in a text (#3143)", () => {
       await act(async () => {
         canvas.editor().commands.insertContentAt(canvas.editor().state.doc.content.size - 1, "!");
       });
-      await settle();
+      await settle(60);
       expect(canvas.sent().at(-1)).toBe(sent.at(-1));
     },
   );
@@ -215,7 +194,7 @@ describe("a quotation in a text (#3143)", () => {
     await act(async () => {
       canvas.editor().chain().focus().selectAll().toggleBulletList().run();
     });
-    await settle();
+    await settle(60);
     expect(canvas.sent()).toHaveLength(1);
     await canvas.give(QUOTED);
     expect([canvas.editor().getHTML(), canvas.sent().length]).toEqual([QUOTED, 1]);
@@ -224,11 +203,7 @@ describe("a quotation in a text (#3143)", () => {
   it("is kept from Markdown pasted as text, as a draft of a post has one", () => {
     const { editor } = inPanel("<p></p>");
     editor.commands.setTextSelection(1);
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", "Before\n\n> Best **bread**");
-    editor.view.dom.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
-    );
+    paste(editor, "Before\n\n> Best **bread**");
     expect(editor.getHTML()).toBe(
       "<p>Before</p><blockquote><p>Best <strong>bread</strong></p></blockquote>",
     );

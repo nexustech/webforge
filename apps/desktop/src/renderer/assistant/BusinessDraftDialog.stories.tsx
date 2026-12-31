@@ -20,16 +20,7 @@ const text = (
   role: string,
   sample: string,
   rich = false,
-): BusinessText => ({
-  pageId,
-  nodeId,
-  field: "text",
-  rich,
-  price: false,
-  saidBy: undefined,
-  role,
-  sample,
-});
+): BusinessText => ({ pageId, nodeId, field: "text", rich, price: false, role, sample });
 
 const TEXTS: readonly BusinessText[] = [
   text(HOME, "hero-title", "Home · Hero · Title", "Fresh coffee, slow mornings"),

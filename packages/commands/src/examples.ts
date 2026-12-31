@@ -2,7 +2,7 @@ import {
   clearEditedExamples,
   clearExample,
   detailKeysOf,
-  findNode,
+  eachNode,
   isExample,
   itemExampleKey,
   itemFieldsOfKind,
@@ -19,6 +19,7 @@ import {
 import {
   type Catalogue,
   type CatalogueComponent,
+  kindIn,
   ratingOf,
   withCleanText,
 } from "@webforge/site-components/catalogue-data";
@@ -213,11 +214,10 @@ export function markWritten(node: NodeDoc, written: Written, given: Given): void
  * never published as a real one (#1228).
  */
 export function markNewTestimonials(node: NodeDoc, catalogue: Catalogue): void {
-  findNode([node], (each) => {
-    const said = Object.hasOwn(catalogue, each.type) ? catalogue[each.type]?.saidBy : undefined;
+  for (const { node: each } of eachNode([node])) {
+    const said = kindIn(catalogue, each.type)?.saidBy;
     if (said?.samplesAreExamples === true) markSaid(each.props, said.fields);
-    return false;
-  });
+  }
 }
 
 /**

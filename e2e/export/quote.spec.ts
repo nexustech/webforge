@@ -24,9 +24,9 @@ const lineOf = (element: Locator) =>
 test("draws a quotation in a text with a Quote's line, in the text's colour (#3143)", async ({
   page,
 }) => {
-  const [quote, onBrand] = ["#line figure", "#on-brand figure"].map((each) => page.locator(each));
+  const quote = page.locator("#line figure");
+  const onBrand = page.locator("#on-brand figure");
   const said = page.locator("blockquote").filter({ hasText: "In a text" });
-  if (quote === undefined || onBrand === undefined) throw new Error("No Quotes");
   const line = await lineOf(quote);
   expect(line).toMatchObject({ width: "4px", other: "0px", asText: false });
   expect(line.indent).toBeGreaterThan(16);

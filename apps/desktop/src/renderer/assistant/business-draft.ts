@@ -33,7 +33,7 @@ export type BusinessText = TextFieldRef & {
   /** Whether it's a price by what it's for (#3069): a plan's, a dish's. */
   readonly price: boolean;
   /** What its element says somebody said, if this text is part of it (#1533): a review's words. */
-  readonly saidBy: SaidBy | undefined;
+  readonly saidBy?: SaidBy | undefined;
   /** The page, the element and the field, for the model and the review. */
   readonly role: string;
   readonly sample: string;

@@ -1,5 +1,4 @@
 import { Blockquote } from "@tiptap/extension-blockquote";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
 
 /**
  * `html`, pasted, with each quotation's words as ordinary text. Email programs and older web editors
@@ -34,10 +33,5 @@ function withoutQuotations(html: string): string {
 export const Quotation = Blockquote.extend({
   addInputRules: () => [],
   addKeyboardShortcuts: () => ({}),
-  addProseMirrorPlugins: () => [
-    new Plugin({
-      key: new PluginKey("webforgeQuotation"),
-      props: { transformPastedHTML: withoutQuotations },
-    }),
-  ],
+  transformPastedHTML: withoutQuotations,
 });

@@ -1,4 +1,10 @@
-import { clearEditedExamples, clearExample, findNode, type NodeDoc } from "@webforge/model";
+import {
+  clearEditedExamples,
+  clearExample,
+  eachNode,
+  findNode,
+  type NodeDoc,
+} from "@webforge/model";
 import { teamComponent, testNode } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it } from "vitest";
@@ -249,13 +255,9 @@ describe("a Quote an AI writes (#1533)", () => {
     ).toMatchObject({ status: "done" });
     expect(await add("Testimonials", {})).toMatchObject({ status: "done" });
 
-    const marked: (readonly string[])[] = [];
-    findNode(content(history), ({ type, props }) => {
-      if (type === "Quote" || type === "Testimonial") {
-        marked.push([type, ...Object.keys(props.examples ?? {})]);
-      }
-      return false;
-    });
+    const marked = [...eachNode(content(history))]
+      .filter(({ node }) => node.type === "Quote" || node.type === "Testimonial")
+      .map(({ node }) => [node.type, ...Object.keys(node.props.examples ?? {})]);
     const sample = ["Testimonial", "quote", "name", "role"];
     expect(marked).toEqual([["Quote", "quote"], ["Quote"], sample, sample, sample]);
   });

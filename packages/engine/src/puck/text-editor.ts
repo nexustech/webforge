@@ -4,12 +4,9 @@ import type { Node } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import type { DisabledReasonText } from "@webforge/i18n";
 import type { TextMarkRole } from "@webforge/model";
-import { MarkdownPaste } from "./markdown-paste.js";
-import { StoredText } from "./parse-rich-text.js";
-import { Quotation } from "./quotation.js";
-import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
+import { RICH_TEXT_EXTENSIONS, RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { createTextKeys, type PickLink, pickLinkInto } from "./text-keys.js";
-import { markRoles, type TextMarkName, ThemeColor, ThemeHighlight } from "./text-marks.js";
+import { markRoles, type TextMarkName } from "./text-marks.js";
 import { inLink, markRole, noTextSelected, removeLink, setMarkRole } from "./text-tools.js";
 
 /** What a button of the format toolbar turns on and off in the selected text. */
@@ -135,11 +132,7 @@ export function createTextEditor({
     content: text,
     extensions: [
       PuckRichText.configure(RICH_TEXT_OPTIONS),
-      StoredText,
-      Quotation,
-      ThemeHighlight,
-      ThemeColor,
-      MarkdownPaste,
+      ...RICH_TEXT_EXTENSIONS,
       createTextKeys({ pickLink: () => pickLink }),
       lengthLimit(
         maxLength,

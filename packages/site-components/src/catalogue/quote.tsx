@@ -35,11 +35,11 @@ function QuoteFigure({
   readonly name: ReactNode;
   readonly source: ReactNode;
 }) {
-  const line = useMarkColour()("border-primary");
+  const mark = useMarkColour();
   const [by, from] = [name, source].map((text) => (isEmptyText(text) ? undefined : text));
   return (
     <figure
-      className={`inline-block max-w-full align-top wrap-anywhere${style === "line" ? ` border-s-4 ps-6 ${line}` : ""}`}
+      className={`inline-block max-w-full align-top wrap-anywhere${style === "line" ? ` border-s-4 ps-6 ${mark("border-primary")}` : ""}`}
     >
       {style === "mark" ? <QuoteMark className="mb-4 inline-block" /> : null}
       <blockquote className={RUNNING_TEXT_CLASSES}>{quote}</blockquote>
