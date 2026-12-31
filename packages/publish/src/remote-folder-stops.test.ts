@@ -195,7 +195,7 @@ describe("what stopping a publish over a connection means (#3177)", () => {
 
   /**
    * Publishes `version` over EARLIER on a connection that closing makes every request fail, calling
-   * `before` ahead of each change (`write index.html`, `remove gone.html`) and `onEvent` at each
+   * `before` ahead of each request (`write index.html`, `remove gone.html`) and `onEvent` at each
    * event: what it ended with, and the site then.
    */
   async function publishing({
@@ -217,13 +217,13 @@ describe("what stopping a publish over a connection means (#3177)", () => {
     });
     closed.catch(() => undefined);
     const close = vi.fn(() => fail(new Error("The connection closed")));
-    const request = async <T>(change: string | undefined, act: () => Promise<T>): Promise<T> => {
-      if (change !== undefined) await Promise.race([closed, before(change, controller)]);
+    const request = async <T>(what: string, act: () => Promise<T>): Promise<T> => {
+      await Promise.race([closed, before(what, controller)]);
       return Promise.race([closed, act()]);
     };
     const connection = {
       open: async (movedOn: () => void): Promise<RemoteFolder> => ({
-        read: (path) => request(undefined, () => host.folder.read(path)),
+        read: (path) => request(`read ${path}`, () => host.folder.read(path)),
         write: async (path, data) => {
           await request(`write ${path}`, () => host.folder.write(path, data));
           movedOn();
@@ -283,7 +283,39 @@ describe("what stopping a publish over a connection means (#3177)", () => {
     }
   });
 
-  it.each(["write .htaccess", "remove gone.html", "remove assets/old.webp"])(
+  it("is still cancelled by one that comes as the last file lands", async () => {
+    const host = hostOf();
+    await publish(host.folder, EARLIER);
+    const controller = new AbortController();
+    const folder: RemoteFolder = {
+      ...host.folder,
+      write: async (path, data) => {
+        await host.folder.write(path, data);
+        // The connection is closed by it, so nothing after this could be finished.
+        if (path === "index.html") controller.abort();
+      },
+    };
+    const howFar = { changing: false, landed: false };
+    const run = publishToFolder(
+      folder,
+      outputOf(next),
+      controller.signal,
+      destination,
+      undefined,
+      howFar,
+    );
+
+    await expect(
+      (async () => {
+        for await (const _ of run) {
+          // Each event, until it's cancelled.
+        }
+      })(),
+    ).rejects.toMatchObject({ code: "cancelled" });
+    expect(howFar).toEqual({ changing: true, landed: false });
+  });
+
+  it.each(["read .htaccess", "write .htaccess", "remove gone.html", "remove assets/old.webp"])(
     "finishes when it's cancelled after the last file, at %s",
     async (change) => {
       const whole = await publishing({});

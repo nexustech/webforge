@@ -13,10 +13,10 @@ import {
   writeSync,
 } from "node:fs";
 import { rm } from "node:fs/promises";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, normalize, sep } from "node:path";
-import ssh2, { type Attributes, type Connection, type SFTPWrapper } from "ssh2";
+import ssh2, { type Attributes, type SFTPWrapper } from "ssh2";
 
 // A local SFTP server for tests (4.3, 4.5, #1977), at @webforge/test-utils/sftp: publish's tests
 // and the E2E suite share this one. ssh2 is CommonJS: its default export holds `Server` and `utils`
@@ -180,12 +180,8 @@ export async function startSftpServer(options: {
   const root = mkdtempSync(join(tmpdir(), "webforge-sftp-"));
   mkdirSync(join(root, "site"));
   const keys = readableKeyPair();
-  const clients = new Set<Connection>();
-  const sessions = new Set<SFTPWrapper>();
-  const server = new Server({ hostKeys: [keys.private] }, (client) => {
-    clients.add(client);
+  const ssh = new Server({ hostKeys: [keys.private] }, (client) => {
     client
-      .on("close", () => clients.delete(client))
       .on("authentication", (context) => {
         if (context.username !== options.user) return context.reject(["password", "publickey"]);
         if (context.method === "password" && context.password === options.password) {
@@ -207,15 +203,17 @@ export async function startSftpServer(options: {
       })
       .on("ready", () => {
         client.on("session", (accept) => {
-          accept().on("sftp", (acceptSftp) => {
-            const sftp = acceptSftp();
-            sessions.add(sftp);
-            sftp.on("close", () => sessions.delete(sftp));
-            serve(sftp, root);
-          });
+          accept().on("sftp", (acceptSftp) => serve(acceptSftp(), root));
         });
       })
       .on("error", () => undefined);
+  });
+  // Its own sockets, for `drop` and `silence`: ssh2 doesn't give a connection's.
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    ssh.injectSocket(socket);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -229,20 +227,14 @@ export async function startSftpServer(options: {
     site: join(root, "site"),
     /** Drops every connection there is, as a lost network does. */
     drop() {
-      for (const client of clients) client.end();
+      for (const socket of sockets) socket.destroy();
     },
-    /** Answers nothing more on the connections there are, which stay open. */
+    /** Hears and answers nothing more on the connections there are, which stay open. */
     silence() {
-      for (const sftp of sessions) {
-        // Its requests are the events in capitals; one nobody listens for is refused, not left.
-        for (const request of sftp.eventNames()) {
-          if (typeof request !== "string" || !/^[A-Z]+$/.test(request)) continue;
-          sftp.removeAllListeners(request);
-          sftp.on(request, () => undefined);
-        }
-      }
+      for (const socket of sockets) socket.pause();
     },
     async stop() {
+      this.drop();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },
