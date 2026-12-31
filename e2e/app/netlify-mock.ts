@@ -8,7 +8,7 @@ import { expect, test as fixture } from "./test.js";
 // Netlify: the same in-memory service `@webforge/publish`'s tests use, answering HTTP. The app
 // reaches it when launched with `WEBFORGE_E2E_NETLIFY_API` set to its `apiBase`, which only an
 // unpackaged app honours. It answers sign-in tickets, sites, the digest deploy, file uploads,
-// deploy polling, a deploy and its restore, and forms; and it serves each site at its own address
+// deploy polling, a deploy, its cancel and its restore, and forms; and it serves each site at its own address
 // below `/served/`, as Netlify serves it to visitors, or sends them to Netlify's login when the
 // test protects it. 4.4b's UI tests can use it too.
 
