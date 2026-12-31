@@ -8,7 +8,7 @@ import { WINDOW_AREAS } from "../areas.js";
 import type { WindowContext } from "../editor/areas.js";
 import { createFirstTips } from "../editor/first-tips.js";
 import { TipPlaces, TourShowing } from "../editor/window-services.js";
-import { bundledHelpLibrary } from "../help/index.js";
+import { bundledHelpIndex } from "../help/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { preferencesForTest, registriesForTest, sessionWith } from "../testing/fixtures.js";
@@ -142,7 +142,7 @@ describe("the tour (5.4a, OB-1…OB-3)", () => {
   });
 
   it("links each step to a help page that exists", () => {
-    const pages = bundledHelpLibrary().pages;
+    const pages = bundledHelpIndex().pages;
     for (const step of TOUR_STEPS) {
       if (step.helpPage !== undefined) expect(pages.has(step.helpPage), step.id).toBe(true);
     }

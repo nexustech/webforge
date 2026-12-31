@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n";
 import { CircleHelpIcon } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
 import type { HelpTarget } from "../../shared/ipc/help.js";
-import { bundledHelpLibrary } from "./help-library.js";
+import { bundledHelpIndex } from "./help-index.js";
 import HELP_LINKS from "./help-links.json";
 
 /**
@@ -46,9 +46,9 @@ export function useHelpAt(topic: HelpTopic): (() => void) | undefined {
 
 /** What a **?** is named by: its heading on the page, or the page's title. */
 function nameOf(target: HelpTarget): string {
-  const page = target.page === undefined ? undefined : bundledHelpLibrary().pages.get(target.page);
+  const page = target.page === undefined ? undefined : bundledHelpIndex().pages.get(target.page);
   const heading = page?.headings.find((each) => each.anchor === target.anchor);
-  return (heading?.text ?? page?.title ?? "").replaceAll("{appName}", t("app.name"));
+  return heading?.text ?? page?.title ?? "";
 }
 
 /**

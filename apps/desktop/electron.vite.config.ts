@@ -89,6 +89,13 @@ function startupScreen(): Plugin {
   };
 }
 
+/**
+ * The comments every bundle of the app keeps, main's, the preloads' and the windows': licences and `__PURE__` annotations, not JSDoc
+ * (#2207, #3004). The code's own documentation is in the source, and nothing reads it as the app
+ * runs: it was a tenth of what the start screen loads.
+ */
+const COMMENTS = { legal: true, annotation: true, jsdoc: false };
+
 const BASE64_SUFFIX = "?base64";
 const BASE64_PREFIX = "\0webforge-base64:";
 
@@ -318,9 +325,7 @@ export default defineConfig(({ command }) => {
             "component-compiler": "src/worker/component-compiler.ts",
             "storage-writer": "src/worker/storage-writer.ts",
           },
-          // Main's bundle keeps licence comments and `__PURE__` annotations, not JSDoc (#2207): the
-          // code's own documentation is in the source, and its size isn't what starts the app.
-          output: { comments: { legal: true, annotation: true, jsdoc: false } },
+          output: { comments: COMMENTS },
         },
       },
     },
@@ -345,7 +350,7 @@ export default defineConfig(({ command }) => {
             "picture-view": "src/picture-view/index.ts",
           },
           // Sandboxed preload scripts cannot be ES modules.
-          output: { format: "cjs" },
+          output: { format: "cjs", comments: COMMENTS },
         },
       },
     },
@@ -371,6 +376,7 @@ export default defineConfig(({ command }) => {
           // Webforge's own modules are left out when nothing they export is used, so the start
           // screen's first bundle holds none of the editor's code (#896).
           treeshake: { moduleSideEffects },
+          output: { comments: COMMENTS },
           // The editor's page, and the Help window's (5.4b), each with the same policy.
           input: {
             index: fileURLToPath(new URL("src/renderer/index.html", import.meta.url)),

@@ -250,6 +250,8 @@ describe("ci.yml's scaffolds", () => {
     "tools/src/scaffold.ts",
     "tools/src/scaffold/ipc-domain.ts",
     "tools/src/new-component.ts",
+    // The help index both make again (#3004).
+    "tools/src/build-help-index.ts",
     "tools/src/try-scaffolds.ts",
     "tools/src/check-quick.ts",
     "tools/src/lib/text-edits.ts",

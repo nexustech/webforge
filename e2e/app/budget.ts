@@ -564,6 +564,25 @@ export function reportOverBudget(description: string, label = "Over budget"): vo
 }
 
 /**
+ * Notes a build's `size` (a line that says its `bytes`) that is near its `limit`, `from` a size a
+ * little under it: a second chance before the limit is met. `detail` says what it's made of.
+ */
+export function noteNearLimit(build: {
+  readonly size: string;
+  readonly bytes: number;
+  readonly from: number;
+  readonly limit: number;
+  readonly detail: string;
+}): void {
+  const { size, bytes, from, limit, detail } = build;
+  if (bytes < from || bytes > limit) return;
+  reportOverBudget(
+    `${size}, under its limit of ${limit}, which the Monday look back sets again\n${detail}`,
+    "Near its limit",
+  );
+}
+
+/**
  * Holds a performance figure to its budget: `measured` must be under `budget`. `what` names it,
  * with its unit ("undo p95 (ms)"), and `detail`, if given, says more about a miss (each opening's
  * steps). The figure is always printed, on one line, and one over its budget is reported
