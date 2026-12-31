@@ -17,10 +17,16 @@ type AssistantWindow = {
         modelId?: string;
         reviewBeforeApplying?: boolean;
       }): Promise<unknown>;
-      setEnabled(enabled: boolean, version: number): Promise<unknown>;
+      setEnabled(enabled: boolean, version: number): Promise<{ readonly enabled: boolean }>;
     };
   };
 };
+
+/**
+ * The version of the consent the person agrees to: `ASSISTANT_CONSENT_VERSION` in
+ * apps/desktop/src/shared/ipc/assistant.ts, copied here as the tests can't import the app.
+ */
+const CONSENT_VERSION = 2;
 
 /** What the stand-in is to the app: LM Studio on this computer, or a server each site is asked about. */
 type StandInKind = "lmstudio" | "server";
@@ -66,11 +72,14 @@ export async function turnOnAssistant(
   kind?: StandInKind,
 ): Promise<void> {
   await askModelServer(page, server, kind);
-  await page.evaluate(() =>
-    (window as unknown as AssistantWindow).webforge.assistant
-      .setEnabled(true, 1)
-      .then(() => undefined),
+  const enabled = await page.evaluate(
+    (version) =>
+      (window as unknown as AssistantWindow).webforge.assistant
+        .setEnabled(true, version)
+        .then((status) => status.enabled),
+    CONSENT_VERSION,
   );
+  if (!enabled) throw new Error("The assistant didn't turn on: is CONSENT_VERSION the app's?");
 }
 
 /** Has the assistant hold its changes for review, as its settings' box does. */
@@ -84,11 +93,11 @@ export async function reviewChangesFirst(page: Page): Promise<void> {
 
 /** Turns the assistant off, which takes its consent back, and has it ask OpenRouter again. */
 export async function assistantAsNew(page: Page): Promise<void> {
-  await page.evaluate(async () => {
+  await page.evaluate(async (version) => {
     const { assistant } = (window as unknown as AssistantWindow).webforge;
-    await assistant.setEnabled(false, 1);
+    await assistant.setEnabled(false, version);
     await assistant.update({ provider: { kind: "openrouter" } });
-  });
+  }, CONSENT_VERSION);
 }
 
 /**
