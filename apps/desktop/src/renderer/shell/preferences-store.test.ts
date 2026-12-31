@@ -150,6 +150,24 @@ describe("createPreferencesStore (R9)", () => {
     dismissed.mockRestore();
   });
 
+  it("says nothing of a mode it has left since, when that answer comes last (#3162)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const answers: ((kept: "kept" | "failed") => void)[] = [];
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      { ...NO_SAVE, mode: () => new Promise((resolve) => answers.push(resolve)) },
+    );
+
+    store.changeMode("content");
+    store.changeMode("design");
+    answers[1]?.("kept");
+    answers[0]?.("failed");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(said).not.toHaveBeenCalled();
+    said.mockRestore();
+  });
+
   it("keeps a change it could not save, and logs only the failure's code (R12)", async () => {
     const failures = vi.fn(async () => null);
     setFailureLog(failures);
