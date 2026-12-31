@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
   type OwnDrawingsByKey,
@@ -157,8 +157,7 @@ export function sayCancelUnsure(id?: string | number): void {
     ...(id === undefined ? {} : { id }),
     description: null,
     action: null,
-    duration: Number.POSITIVE_INFINITY,
-    closeButton: true,
+    ...UNTIL_CLOSED,
   });
 }
 

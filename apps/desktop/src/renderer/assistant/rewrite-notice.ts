@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { type CopyText, copyThroughMain } from "../call-main.js";
 
@@ -8,8 +8,7 @@ import { type CopyText, copyThroughMain } from "../call-main.js";
  */
 export function tellNotUsed(suggestion: string, copyText: CopyText): void {
   const notice = toast(t("assistant.rewrite.textChanged"), {
-    duration: Number.POSITIVE_INFINITY,
-    closeButton: true,
+    ...UNTIL_CLOSED,
     action: {
       label: t("assistant.rewrite.copy"),
       onClick: (event) => {

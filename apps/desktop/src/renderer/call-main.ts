@@ -52,6 +52,7 @@ export async function copyThroughMain(
   copy: () => ReturnType<CopyText>,
   { copied, ...options }: CallMainOptions & { readonly copied: string; readonly failed: string },
 ): Promise<boolean> {
+  // said: copyThroughMain() is always given what to say.
   const done = await callMain(() => copy().then(() => true), options);
   if (done !== true) return false;
   toast.success(copied);
