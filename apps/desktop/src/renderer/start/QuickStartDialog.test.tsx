@@ -73,6 +73,7 @@ async function render(
     readonly read?: (url: string) => Promise<ArrayLike<number>>;
     readonly initialStep?: QuickStartStep;
     readonly askAbout?: boolean;
+    readonly siteLanguage?: string;
     readonly initialAnswers?: QuickStartAnswers;
   } = {},
 ) {
@@ -110,6 +111,22 @@ const field = (label: string) =>
   [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")].find(
     (each) => each.labels?.[0]?.textContent === label,
   );
+/** *Site language*, while it's asked. */
+const languageChoice = () =>
+  [...document.querySelectorAll("select")].find(
+    (each) => each.labels?.[0]?.textContent === t("quickStart.language"),
+  );
+const chooseLanguage = (language: string) =>
+  act(async () => {
+    const select = languageChoice();
+    if (select === undefined) throw new Error("The language isn't asked.");
+    select.value = language;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+/** What's said beside the language chosen, as a screen reader reads it with it. */
+const languageHint = () =>
+  document.getElementById(languageChoice()?.getAttribute("aria-describedby") ?? "none")
+    ?.textContent;
 /** Goes to a step by its button in the list of steps. */
 const goTo = (step: string) =>
   act(async () =>
@@ -549,5 +566,86 @@ describe("the quick start in the usage summary (5.40)", () => {
       { kind: "quickStart", outcome: "cancelled", step: "pages" },
       { kind: "quickStart", outcome: "created", step: "look" },
     ]);
+  });
+});
+
+describe("the site's language (#3150)", () => {
+  const assistantOn = { askAbout: true, siteLanguage: "en-GB" };
+
+  it("is asked only while the assistant is on, and once the computer's is known", async () => {
+    await render({ siteLanguage: "en-GB" });
+    expect(languageChoice()).toBeUndefined();
+    await render({ askAbout: true });
+    expect(languageChoice()).toBeUndefined();
+    await render(assistantOn);
+    expect(languageChoice()?.value).toBe("en-GB");
+  });
+
+  it("changes nothing left alone, or put back to the one it started on", async () => {
+    const { onCreate } = await render(assistantOn);
+    await click(t("quickStart.create"));
+    await chooseLanguage("fr");
+    await chooseLanguage("en-GB");
+    await click(t("quickStart.create"));
+
+    expect(onCreate).toHaveBeenCalledTimes(2);
+    for (const [request] of onCreate.mock.calls) expect(request).not.toHaveProperty("language");
+  });
+
+  it("makes the site in the language chosen, another English too", async () => {
+    const { onCreate } = await render(assistantOn);
+    for (const language of ["fr", "en"]) {
+      await chooseLanguage(language);
+      await click(t("quickStart.create"));
+      expect(onCreate.mock.lastCall?.[0].language).toBe(language);
+    }
+  });
+
+  it("brings what's said beside it into view as it's chosen, and not on coming back to the step", async () => {
+    const seen: string[] = [];
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      seen.push(this.textContent ?? "");
+    });
+    try {
+      await render(assistantOn);
+      await chooseLanguage("fr");
+      expect(seen).toEqual([expect.stringContaining(t("quickStart.languageNoteEmpty"))]);
+      expect(scroll).toHaveBeenLastCalledWith({ block: "nearest" });
+      await render({
+        ...assistantOn,
+        initialAnswers: { ...emptyAnswers(), language: "fr" },
+      });
+      expect(languageHint()).toBe(t("quickStart.languageNoteEmpty"));
+      expect(seen).toHaveLength(1);
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
+  it("says what will be in it, by whether the business is described, and nothing for an English", async () => {
+    await render(assistantOn);
+    expect(languageHint()).toBeUndefined();
+    await chooseLanguage("fr");
+    expect(languageHint()).toBe(t("quickStart.languageNoteEmpty"));
+
+    const about = field(t("quickStart.about"));
+    await act(async () => {
+      if (!(about instanceof HTMLTextAreaElement)) throw new Error("No description to fill in.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        about,
+        "A bakery in Lyon",
+      );
+      about.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(languageHint()).toBe(t("quickStart.languageNote"));
+
+    await chooseLanguage("ar");
+    expect(languageHint()).toBe(
+      `${t("quickStart.languageNote")} ${t("quickStart.languageLeftToRight")}`,
+    );
+    await chooseLanguage("en");
+    expect(languageHint()).toBeUndefined();
   });
 });

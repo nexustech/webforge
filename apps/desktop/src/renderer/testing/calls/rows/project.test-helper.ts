@@ -4,6 +4,10 @@ import type { RowsOf } from "../call-row.test-helper.js";
 /** The rows of `project`'s calls (#3100): see `call-row.test-helper.ts`. */
 export const projectRows: RowsOf<typeof ipcDomains.project> = {
   create: "not covered yet",
+  newSiteLanguage: {
+    nobodyWaits: "work behind the scenes",
+    why: "Start a Site opens without its choice of language, and the site starts as New Site's does",
+  },
   open: "not covered yet",
   saveZip: "not covered yet",
   keptCopy: "not covered yet",

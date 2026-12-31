@@ -10,6 +10,8 @@ export type Plan = {
   readonly action: string;
   /** Changes the page's structure: refused in Content mode (1.26). */
   readonly structural: boolean;
+  /** What Content mode's refusal of it adds: who can make the change, and where (#3151). */
+  readonly contentModeNote?: string;
   /** What kind of change it is, as the editor's own are: a removal offers Undo in a toast (D4). */
   readonly kind: ChangeKind;
   /** Asked first, for a change to more than one page (D7); `{app}` is the app's name. */

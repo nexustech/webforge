@@ -120,8 +120,10 @@ export function createCommandApi(host: CommandHost): CommandApi {
       if (first.structural && host.mode() === "content") {
         return {
           status: "refused",
-          message:
+          message: [
             "Webforge is in Content mode: AI apps can edit text and content, not structure or style.",
+            ...(first.contentModeNote === undefined ? [] : [first.contentModeNote]),
+          ].join(" "),
         };
       }
       const answer = await allowed(first, actor);
