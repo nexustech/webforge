@@ -1,6 +1,7 @@
 import { appChannels } from "../../shared/ipc/app.js";
 import type { CallsFeature } from "../app-feature.js";
 import { registerDomain } from "../ipc.js";
+import { openedPath } from "../opened-path.js";
 import type { UsageSummary } from "../usage/usage-summary.js";
 
 /** What Help › Diagnostics… works with in main (5.41, BD-2); fakes in tests. */
@@ -47,14 +48,7 @@ export function diagnosticsFeature(parts: DiagnosticsParts): CallsFeature {
             await (await parts.summary())?.clear();
             return shown();
           },
-          openDiagnosticsFolder: async () => {
-            // Electron answers an empty string when it opened the folder, and why not otherwise.
-            try {
-              return (await parts.openPath(parts.folder)) === "";
-            } catch {
-              return false;
-            }
-          },
+          openDiagnosticsFolder: () => openedPath(parts.openPath, parts.folder),
           saveDiagnostics: async () => {
             const summary = await parts.summary();
             if (summary === undefined) return "failed";

@@ -114,7 +114,7 @@ let crashed = false;
 const crashNotice = {
   hasCrashNotice: vi.fn(async () => crashed),
   markCrashNoticeSeen: vi.fn(async () => null),
-  openCrashReports: vi.fn(async () => null),
+  openCrashReports: vi.fn(async () => true),
 };
 
 /** Whether the assistant is on, so the quick start asks about the business (QS-7): off, unless a test says otherwise. */

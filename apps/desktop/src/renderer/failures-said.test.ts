@@ -3,21 +3,27 @@ import { isComponentMessageKey } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
 
 /**
- * A failure dropped without a word: `.catch(() => undefined)` or `.catch(() => {})`, or a
- * `void …catch(() => null)` whose value nobody reads.
+ * A failure dropped without a word: a `.catch(…)`, over any number of lines, whose function does
+ * nothing but answer an empty value, whatever it calls the error.
  */
 const SILENT_CATCH =
-  /\.catch\(\s*\(\)\s*=>\s*(?:undefined|\{\s*\})\s*\)|^\s*void\b.*\.catch\(\s*\(\)\s*=>\s*null\s*\)/;
+  /\.catch\(\s*(?:async\s*)?(?:\([^()]*\)|\w+)\s*=>\s*(?:undefined|null|false|void 0|""|\[\s*\]|\(\s*\{\s*\}\s*\)|\{\s*\})\s*,?\s*\)/g;
+
+/** A `failed` that says something: `failed: undefined` is none. */
+const SAYS_FAILED = /\bfailed\b(?!\s*:\s*undefined\b)/;
 
 /**
  * A call that logs a failure and, by itself, tells nobody: every `reportFailure(…)`, and a
- * `callMain` or a `useLoaded` given no `failed`.
+ * `callMain` or a `useLoaded` given no `failed`, or `failed: undefined`.
  */
 const LOGS_ONLY = /(?<![\w.])(reportFailure|callMain|useLoaded)(?:<[^()]*>)?\(/g;
 
-/** `text` with each comment and string blanked out, as long as it was, so brackets can be counted. */
+/**
+ * `text` with each comment and string blanked out, an empty string aside, as long as it was, so
+ * brackets can be counted.
+ */
 function codeOnly(text: string): string {
-  const blank = (part: string) => part.replace(/[^\n]/g, " ");
+  const blank = (part: string) => (part === '""' ? part : part.replace(/[^\n]/g, " "));
   return text.replace(
     /\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g,
     blank,
@@ -46,17 +52,15 @@ function lastArgument(code: string, open: number): string {
 /** The lines of `text`, from 0, where a failure is dropped or only logged. */
 function quietLines(text: string): readonly number[] {
   const code = codeOnly(text);
-  const lines = text.split("\n");
+  const lineAt = (index: number) => code.slice(0, index).split("\n").length - 1;
   const found = new Set<number>();
-  lines.forEach((line, at) => {
-    if (SILENT_CATCH.test(line)) found.add(at);
-  });
+  for (const dropped of code.matchAll(SILENT_CATCH)) found.add(lineAt(dropped.index));
   for (const call of code.matchAll(LOGS_ONLY)) {
     // What declares it, not a call of it.
     if (/\bfunction\s+$/.test(code.slice(0, call.index))) continue;
     const open = call.index + call[0].length - 1;
-    if (call[1] !== "reportFailure" && /\bfailed\b/.test(lastArgument(code, open))) continue;
-    found.add(code.slice(0, call.index).split("\n").length - 1);
+    if (call[1] !== "reportFailure" && SAYS_FAILED.test(lastArgument(code, open))) continue;
+    found.add(lineAt(call.index));
   }
   return [...found].sort((a, b) => a - b);
 }
@@ -115,8 +119,28 @@ describe("a failure that's dropped or only logged says who hears of it (#1971, #
         "d().catch(() => {  });",
         "void f().catch(() => null);",
         "return g().catch(() => null);",
+        "return h().catch(() => fallback);",
       ),
-    ).toEqual([1, 8, 9]);
+    ).toEqual([1, 8, 9, 10]);
+  });
+
+  it("finds a silent catch however it's written", () => {
+    for (const handler of [
+      "(_error) => undefined",
+      "(error: unknown) => {}",
+      "error => null",
+      "async () => {}",
+      "() => false",
+      "() => []",
+      '() => ""',
+      "() => ({})",
+      "() => { /* nothing */ }",
+    ]) {
+      expect(flagged(`a().catch(${handler});`), handler).toEqual([1]);
+    }
+    expect(flagged("a()", "  .catch(", "    () =>", "      undefined,", "  );")).toEqual([2]);
+    expect(flagged("a()", "  // silent: tried again.", "  .catch(() => null);")).toEqual([]);
+    expect(flagged('a().catch(() => "as it was");')).toEqual([]);
   });
 
   it("finds each call that only logs", () => {
@@ -128,8 +152,9 @@ describe("a failure that's dropped or only logged says who hears of it (#1971, #
         'void callMain(() => g(), { context: "g" });',
         'const h = await callMain<string>(() => h(), { context: "h" });',
         'const i = useLoaded([i], () => i(), { context: "i" });',
+        'void callMain(() => j(), { context: "j", failed: undefined });',
       ),
-    ).toEqual([1, 4, 5, 6]);
+    ).toEqual([1, 4, 5, 6, 7]);
   });
 
   it("passes a call given what to say, and isn't misled by its work, a string or a comment", () => {

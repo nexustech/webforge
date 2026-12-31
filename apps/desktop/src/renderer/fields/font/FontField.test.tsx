@@ -160,6 +160,18 @@ describe("the font field (2.3a)", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(t("fonts.picker.listFailed"));
   });
 
+  it("keeps the latest list when an earlier read fails late (#3138)", async () => {
+    const fonts = fakeFonts();
+    const first = Promise.withResolvers<never>();
+    const list = vi.spyOn(fonts, "list").mockReturnValueOnce(first.promise);
+    const { user } = setUp(undefined, fonts);
+    await user.click(screen.getByRole("button", { name: "Headings Inter" }));
+    await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+    first.reject(new Error("locked"));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("says why a font didn't download, and changes nothing", async () => {
     for (const [reason, message] of [
       [

@@ -89,6 +89,25 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
     },
   );
 
+  it("says so too when it couldn't be read whether the assistant is on (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const api = createFakeAssistant({ delayMs: 0 });
+    vi.spyOn(api, "status").mockRejectedValueOnce(new Error("gone"));
+    render(
+      <BusinessDraftHost
+        session={createEditorSession(() => siteLibrary, starterSite())}
+        api={api}
+        takeAbout={async () => ABOUT}
+        sessionId={SESSION}
+      />,
+    );
+    await vi.waitFor(() =>
+      expect(said.mock.calls).toEqual([[t("assistant.business.readFailed"), UNTIL_CLOSED]]),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    said.mockRestore();
+  });
+
   it("lists the texts that hold examples, and marks them as kept (#1228, WN-3)", async () => {
     // The stand-in model: a price nobody gave, unflagged, then a text it flags itself.
     const { session, user } = setUp({

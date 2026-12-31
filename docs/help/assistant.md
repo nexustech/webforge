@@ -167,8 +167,8 @@ If {appName} can't do what you clicked in the panel, it says so there, and what 
 - **Stop** or **New Conversation** didn't work: click it again.
 - **Apply Changes** or **Discard** didn't work: the changes still wait on their card, and nothing on your site has changed. If the assistant is still working on the site, wait a moment first.
 - **Your answer to a question** wasn't sent: send it again. If the assistant isn't waiting for it any more, {appName} says that instead: send it as a new message.
-- **The end of a reply** couldn't be read: the panel says so under it. Ask the assistant to repeat it.
-- **What you told {appName} about your business** in Start a Site couldn't be read as your site opened: a message says so. Tell the assistant yourself, and ask it for your pages' words.
+- **Part of a reply** may be missing, if it was still being written as you opened the panel: the panel says so under it. Ask the assistant to repeat it.
+- **What you told {appName} about your business** in Start a Site couldn't be used as your site opened: a message says so. Tell the assistant yourself, and ask it for your pages' words.
 
 Only the last reply's problem has buttons. While the assistant is still replying, use **Stop**.
 

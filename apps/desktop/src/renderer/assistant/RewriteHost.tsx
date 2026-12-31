@@ -39,7 +39,7 @@ export type RewriteHostProps = {
  * the person uses replaces the selection as one undo step of its own, labelled as the assistant's.
  */
 export function RewriteHost({ session, engine, api, sessionId, copyText }: RewriteHostProps) {
-  const status = useAssistantStatus(api);
+  const { status } = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
   const [asked, setAsked] = useState<Asked | null>(null);

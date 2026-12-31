@@ -38,8 +38,8 @@ describe("ConversationView (6.9c)", () => {
   });
 
   it("says when a reply's end couldn't be read, and only then (#3138)", () => {
-    shown([turn(), turn({ replyId: "r2", endMissing: true })]);
-    expect(screen.getAllByText(t("assistant.reply.cutFailed"))).toHaveLength(1);
+    shown([turn(), turn({ replyId: "r2", partMissing: true })]);
+    expect(screen.getAllByText(t("assistant.reply.partMissing"))).toHaveLength(1);
   });
 
   it("says it is replying before any text, with nothing after it until it ends", () => {

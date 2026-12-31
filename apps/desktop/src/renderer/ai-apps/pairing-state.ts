@@ -303,6 +303,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       const run = async () => {
         const result = await mcp
           .add(adding.name, adding.kind)
+          // said: failed()
           .catch(() => null)
           .finally(() => {
             addInFlight = false;

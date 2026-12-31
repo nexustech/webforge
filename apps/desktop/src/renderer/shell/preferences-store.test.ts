@@ -85,6 +85,40 @@ describe("createPreferencesStore (R9)", () => {
     }
   });
 
+  it("takes that away once a later change is saved, whatever an older one answers (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const gone = vi.spyOn(toast, "dismiss").mockImplementation(() => "");
+    const saves: PromiseWithResolvers<unknown>[] = [];
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      {
+        preferences: () => {
+          const save = Promise.withResolvers<unknown>();
+          saves.push(save);
+          return save.promise;
+        },
+      },
+    );
+    const answered = () => new Promise((resolve) => setTimeout(resolve, 0));
+    for (const theme of ["dark", "light", "dark", "light"] as const) store.change({ theme });
+
+    saves[1]?.reject(new Error("disk full"));
+    await answered();
+    expect(said).toHaveBeenCalledOnce();
+    // Asked before the one that failed: it says nothing of it.
+    saves[0]?.resolve(null);
+    await answered();
+    expect(gone).not.toHaveBeenCalled();
+
+    saves[3]?.resolve(null);
+    await answered();
+    expect(gone).toHaveBeenCalledExactlyOnceWith("preferences.saveFailed");
+    // The last save has this one's change too.
+    saves[2]?.reject(new Error("disk full"));
+    await answered();
+    expect(said).toHaveBeenCalledOnce();
+  });
+
   it("keeps a change it could not save, and logs only the failure's code (R12)", async () => {
     const failures = vi.fn(async () => null);
     setFailureLog(failures);

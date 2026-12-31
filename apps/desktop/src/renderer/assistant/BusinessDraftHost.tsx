@@ -31,7 +31,7 @@ export type BusinessDraftHostProps = {
  * *Use These* keeps them as one undo step; Cancel keeps the template's.
  */
 export function BusinessDraftHost({ session, api, takeAbout, sessionId }: BusinessDraftHostProps) {
-  const status = useAssistantStatus(api);
+  const { status, isUnread } = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
   // The paragraph, or that it couldn't be read (#3138), until that's acted on; then the texts it's
@@ -60,8 +60,9 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   const start = useEffectEvent((read: NonNullable<typeof about>) => {
     setAbout(null);
     // With the assistant off, nothing would have been drafted, so nothing is missed.
-    if (status?.enabled !== true) return;
-    if (read === "unread") {
+    if (status?.enabled === false) return;
+    // Nor can it be drafted without knowing how the assistant is reached.
+    if (read === "unread" || status === null) {
       toast.error(t("assistant.business.readFailed"), UNTIL_CLOSED);
       return;
     }
@@ -73,9 +74,9 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
     setTold(text);
     void draft.ask(businessRequest(site, text, list));
   });
-  // Once main has said whether the assistant is on and how it's reached: the site's question
-  // depends on it.
-  const known = status !== null;
+  // Once main has said whether the assistant is on and how it's reached, which the site's question
+  // depends on, or that couldn't be read.
+  const known = status !== null || isUnread;
   useEffect(() => {
     if (about !== null && known) start(about);
   }, [about, known]);

@@ -173,7 +173,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   };
 
   const outcomes = createPublishOutcomes();
-  // One publish at a time: another waits for none, it's simply not started.
+  // One publish at a time: another isn't started, and its notice says to wait.
   let publishing = false;
   // The version the publish under way republishes, if it does.
   let running: VersionToRepublish | undefined;

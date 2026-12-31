@@ -602,7 +602,7 @@ describe("a call main couldn't answer (#3085)", () => {
     panel.dispose();
   });
 
-  it("says a reply's end is missing when it couldn't be read again (#3138)", async () => {
+  it("says part of a reply may be missing when it couldn't be read again (#3138)", async () => {
     // Loaded part-way through the reply, so it's read again once done.
     const half = { ...earlierTurn("Hi", "Hel"), state: "replying" as const };
     const api = createFakeAssistant({ delayMs: 0, conversation: [half] });
@@ -619,7 +619,7 @@ describe("a call main couldn't answer (#3085)", () => {
       links: [],
     });
     await vi.waitFor(() =>
-      expect(panel.state.getState().turns).toMatchObject([{ reply: "Hel", endMissing: true }]),
+      expect(panel.state.getState().turns).toMatchObject([{ reply: "Hel", partMissing: true }]),
     );
     panel.dispose();
   });

@@ -79,8 +79,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
     reason: RequestedVersionReason,
   ): Promise<SaveVersionFailure | undefined> => {
     session.flush();
-    // Logged only: what's said depends on what was saving (a version, or the site before a restore).
-    // said: versionHistory.saveFailed
+    // said: versionHistory.saveFailed, versionHistory.restore.notSaved by what was saving.
     const result = await callMain(
       () => versions.save(sessionId(), { name: fitted(name), reason }),
       { context: "versions.save" },

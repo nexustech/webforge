@@ -234,9 +234,9 @@ export function createAssistantPanel(
         if (kept !== undefined) turn(replyId, (each) => ({ ...each, reply: kept.reply }));
       })
       .catch((error: unknown) => {
-        // said: assistant.reply.cutFailed
+        // said: assistant.reply.partMissing
         reportFailure("assistant.reread", error);
-        turn(replyId, (each) => ({ ...each, endMissing: true }));
+        turn(replyId, (each) => ({ ...each, partMissing: true }));
       });
   };
   const turn = (replyId: string, change: (turn: PanelTurn) => PanelTurn) =>

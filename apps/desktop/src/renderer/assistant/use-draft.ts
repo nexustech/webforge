@@ -40,9 +40,13 @@ export type DraftApi = Pick<
   "status" | "onEvent" | "siteConsent" | "setSiteConsent" | "draft" | "cancelDraft"
 >;
 
-/** The assistant's status as main says it, kept up to date; null until it has come. */
+/**
+ * The assistant's status as main says it, kept up to date: null until it has come, and whether it
+ * `isUnread`, as the call failed.
+ */
 export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">) {
   const [status, setStatus] = useState<AssistantStatus | null>(null);
+  const [isUnread, setIsUnread] = useState(false);
   useEffect(() => {
     let live = true;
     // Started in the chain, so a stand-in whose call isn't a promise can't throw here.
@@ -52,8 +56,12 @@ export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">
         (next) => {
           if (live) setStatus(next);
         },
-        // silent: a draft asked for goes to main all the same, which says why there is none.
-        (error: unknown) => reportFailure("assistant.status", error),
+        (error: unknown) => {
+          // said: assistant.business.readFailed where a draft was to start by itself. Elsewhere the
+          // writing help is left out.
+          reportFailure("assistant.status", error);
+          if (live) setIsUnread(true);
+        },
       );
     const stop = api.onEvent((event) => {
       if (event.type === "status") setStatus(event.status);
@@ -63,7 +71,7 @@ export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">
       stop();
     };
   }, [api]);
-  return status;
+  return { status, isUnread };
 }
 
 /** `request`'s draft from main, by its id, or `failed` if the call itself failed. */

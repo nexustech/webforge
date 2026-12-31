@@ -400,7 +400,8 @@ export function createItemPreviews(
     if (kept !== undefined) return kept;
     const drawing = drawNode(source, library, node, theme, drawnWith.context, drawnWith.own).catch(
       (error: unknown) => {
-        // silent: the choice is listed by its name alone, without a picture.
+        // silent: the picture is left out: a choice is listed by its name, and the item's own
+        // stays empty.
         reportFailure("style.preview", error);
         return undefined;
       },

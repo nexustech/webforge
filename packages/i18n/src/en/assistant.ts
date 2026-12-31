@@ -9,8 +9,8 @@ export const assistant = {
     "Ask the assistant to change your site, for example “Make the Hero's title shorter”.",
   "assistant.replying": "Replying…",
   // Under a reply whose end couldn't be read once it was done (#3138).
-  "assistant.reply.cutFailed":
-    "The end of this reply couldn't be read. Ask the assistant to repeat it.",
+  "assistant.reply.partMissing":
+    "Part of this reply may be missing. Ask the assistant to repeat it.",
   // A link in a reply (product/14 §6.4): its address is always shown, and it opens only when clicked.
   "assistant.link.open": "Open {address} in your browser",
   "assistant.image": "[Image not shown: {alt}]",
@@ -418,7 +418,7 @@ export const assistant = {
   "assistant.business.title": "Words for Your Pages",
   // Said as a site opens, when it can't be known whether anything was told (#3138).
   "assistant.business.readFailed":
-    "If you told {appName} about your business, the assistant couldn't read it to write your pages' words. Ask it for them in the assistant.",
+    "If you told {appName} about your business, the assistant couldn't use it to write your pages' words. Ask it for them in the assistant.",
   "assistant.business.about":
     "The assistant wrote your home and About pages' words from what you said about your business. Check each one and change what you like: nothing changes until you use them.",
   "assistant.business.writing": "Writing your pages' words…",

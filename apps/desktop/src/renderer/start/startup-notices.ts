@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { StoreApi } from "zustand/vanilla";
 import type { AppApi } from "../../shared/ipc/app.js";
 import type { RecentSite } from "../../shared/ipc/project.js";
-import { callMain } from "../call-main.js";
+import { openThroughMain } from "../call-main.js";
 import type { WindowContext } from "../editor/areas.js";
 import { reportFailure } from "../log.js";
 
@@ -116,16 +116,20 @@ type CrashNoticeApi = Pick<AppApi, "hasCrashNotice" | "markCrashNoticeSeen" | "o
 export function showCrashNotice(
   app: Pick<CrashNoticeApi, "markCrashNoticeSeen" | "openCrashReports">,
 ): void {
-  toast.info(t("storage.crash.message"), {
+  const notice = toast.info(t("storage.crash.message"), {
     id: "crashNotice",
     description: t("storage.crash.detail"),
     ...UNTIL_CLOSED,
     action: {
       label: t("storage.crash.openFolder"),
-      onClick: () => {
-        void callMain(() => app.openCrashReports(), {
+      onClick: (event) => {
+        // Not closed by the click: a folder that didn't open can be tried again.
+        event.preventDefault();
+        void openThroughMain(() => app.openCrashReports(), {
           context: "storage.crashNotice",
           failed: t("diagnostics.status.folder-failed"),
+        }).then((opened) => {
+          if (opened) toast.dismiss(notice);
         });
       },
     },

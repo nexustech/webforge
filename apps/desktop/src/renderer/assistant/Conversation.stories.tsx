@@ -133,7 +133,7 @@ export const LocalServerLongName: Story = panel([UNANSWERED], {
   onLocalNetwork: true,
 });
 
-/** A reply whose end couldn't be read once it was done (#3138): what there is, and that said. */
-export const EndMissing: Story = panel([
-  { ...DONE, reply: "I shortened the title to **Fresh bread", endMissing: true },
+/** A reply that couldn't be read again once it was done (#3138): what there is, and that said. */
+export const PartMissing: Story = panel([
+  { ...DONE, reply: "I shortened the title to **Fresh bread**.", partMissing: true },
 ]);

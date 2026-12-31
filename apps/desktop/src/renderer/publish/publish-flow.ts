@@ -148,15 +148,18 @@ async function publishThrough(
   }
 }
 
-/** The one notice that a cancelled publish may be live, which the next publish takes away. */
-const CANCEL_UNSURE = "publish.run.cancelUnsure";
+/** The one notice that a cancelled publish to `destinationId` may be live. */
+const cancelUnsureId = (destinationId: string) => `publish.run.cancelUnsure.${destinationId}`;
 
 /**
- * Says that a cancelled publish may be live (#3144). It's all the person hears of it, so it stays
- * until they close it or publish again.
+ * Says that a cancelled publish to `destinationId` may be live (#3144). It's all the person hears
+ * of it, so it stays until they close it or a publish there is live.
  */
-export function sayCancelUnsure(): void {
-  toast.error(t(CANCEL_UNSURE), { id: CANCEL_UNSURE, ...UNTIL_CLOSED });
+export function sayCancelUnsure(destinationId: string): void {
+  toast.error(t("publish.run.cancelUnsure"), {
+    id: cancelUnsureId(destinationId),
+    ...UNTIL_CLOSED,
+  });
 }
 
 /**
@@ -169,8 +172,6 @@ async function publishChecked(
   destination: PublishDestination,
   { site, versionId }: Publishing,
 ): Promise<void> {
-  // This publish says what's live from here.
-  toast.dismiss(CANCEL_UNSURE);
   let replaceOtherSite = false;
   for (;;) {
     // The open site as the person sees it; a saved version is in the file already.
@@ -203,6 +204,8 @@ async function publishChecked(
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);
+        // What's live there is known now, whatever a cancelled publish before it did.
+        toast.dismiss(cancelUnsureId(destination.id));
         const { status: _published, leftOut, ...live } = result;
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);
@@ -211,7 +214,7 @@ async function publishChecked(
       case "cancelled":
         toast.dismiss(progress);
         // Not closed as if nothing had changed: the website may have (#3144).
-        if (result.unsure === true) sayCancelUnsure();
+        if (result.unsure === true) sayCancelUnsure(destination.id);
         return;
       case "must-fix":
         if (versionId !== undefined) {

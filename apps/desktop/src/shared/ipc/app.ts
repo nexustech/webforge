@@ -169,11 +169,14 @@ export const appChannels = {
     request: z.tuple([]),
     response: appInfoSchema,
   },
-  /** Shows the local crash-reports folder in Explorer or Finder (Help menu, F-SITE-7). */
+  /**
+   * Shows the local crash-reports folder in Explorer or Finder (Help menu, F-SITE-7), and whether
+   * it opened.
+   */
   openCrashReports: {
     channel: "app:open-crash-reports",
     request: z.tuple([]),
-    response: z.null(),
+    response: z.boolean(),
   },
   /**
    * Whether the app closed unexpectedly since the person was last told (#1733), for the window's

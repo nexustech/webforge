@@ -12,7 +12,7 @@ import { isMessageKey, type MessageKey, plural, reason, refusal, t } from "@webf
 import { type FontRef, fontRefSchema } from "@webforge/model";
 import { FONT_CATALOGUE, previewFileOf } from "@webforge/themes";
 import { CloudDownloadIcon } from "lucide-react";
-import { useEffect, useEffectEvent, useId, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import type { BrowsableFont, FontsApi, InstalledFont } from "../../../shared/ipc/fonts.js";
 import { reportFailure } from "../../log.js";
 import { addFontPreviews, previewFamily } from "./font-previews.js";
@@ -143,22 +143,22 @@ export function FontField({
   const current = parsed.success ? parsed.data : undefined;
   const shown = installed.find((font) => font.family === current?.family);
 
-  const took = (list: readonly InstalledFont[] | undefined) => {
+  // Read as the field shows and as the picker opens: only the latest read's answer counts.
+  const lastRead = useRef(0);
+  const readInstalled = async (from: typeof fonts) => {
+    lastRead.current += 1;
+    const read = lastRead.current;
+    const list = await listInstalled(from);
+    if (read !== lastRead.current) return;
     if (list !== undefined) setInstalled(list);
     setListFailed(list === undefined);
   };
-  const tookAsShown = useEffectEvent(took);
+  const readAsShown = useEffectEvent(readInstalled);
 
   // The computer's fonts as the field shows, so its font is found and shown in itself.
   useEffect(() => {
     addFontPreviews(document);
-    let live = true;
-    void listInstalled(fonts).then((list) => {
-      if (live) tookAsShown(list);
-    });
-    return () => {
-      live = false;
-    };
+    void readAsShown(fonts);
   }, [fonts]);
 
   /** Uses `font`: one change, if it's another font. */
@@ -243,7 +243,7 @@ export function FontField({
           setPicking(true);
           // Again as the picker opens: a font another field downloaded since is listed, and isn't
           // offered for download again (#463 review).
-          void listInstalled(fonts).then(took);
+          void readInstalled(fonts);
         }}
       >
         <span

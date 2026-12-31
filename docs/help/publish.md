@@ -98,7 +98,7 @@ Where your text uses `{year}`, your published site shows the year you published 
 
 - **It stopped in time:** the notice closes, and your website stays as it was.
 - **It was too late:** **Your Site Is Live** opens and says so. To go back, open [Version History](version-history.md#publishing-an-earlier-version) and republish the version you want.
-- **{appName} couldn't tell:** it says so, and the message stays until you close it. Open your website to see whether it has changed.
+- **{appName} couldn't tell:** it says so, and the message stays until you close it, or until you publish to Netlify again and your site is live. Open your website to see whether it has changed.
 
 **On a web host** (FTP, FTPS or SFTP), your files replace the old ones as they're sent. **Cancel** stops at once. The files already sent stay on your website, and the one being sent leaves the old one in place: publish again to send the rest. If the last file had already gone, all of your new website is live.
 
