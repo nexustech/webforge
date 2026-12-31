@@ -2,6 +2,7 @@ import { refusal, t } from "@webforge/i18n";
 import type { ThemeTokens } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { OwnTheme, ThemesApi } from "../../shared/ipc/themes.js";
+import { reportFailure } from "../log.js";
 import { createGenerations } from "./generations.js";
 
 /** What the person asks a name for: what the dialog says, and the name it starts with. */
@@ -10,6 +11,11 @@ type NameQuestion = {
   readonly description?: string;
   readonly initial: string;
   readonly confirm: string;
+  /**
+   * Keeps the name given: the dialog stays until it answers, and with why not if it couldn't
+   * (#3162), so the name isn't lost. Without it, the name is the question's answer.
+   */
+  readonly save?: (name: string) => Promise<string | undefined>;
 };
 
 /** A new theme: what it starts from, and its name. */
@@ -31,6 +37,11 @@ type OwnThemeId = OwnTheme["own"]["id"];
 type OwnThemesState = {
   /** The person's own themes on this computer, most recently kept first. */
   readonly themes: readonly OwnTheme[];
+  /**
+   * Whether `themes` is what this computer has (#3162): not `"yet"`, or its last read `"failed"`,
+   * which the lists say, as an empty one looks as if the person had none.
+   */
+  readonly read: "yet" | "done" | "failed";
   readonly question: OwnThemeQuestion | null;
   /**
    * Themes deleted in this window that the site still uses: not listed, and not kept again when
@@ -50,6 +61,11 @@ type OwnThemeNames = {
   taken(): readonly string[];
   /** The name the person's theme `id` is listed under now; `undefined` if it isn't listed. */
   nameOf(id: string): string | undefined;
+  /**
+   * Has the list read before a theme is named by it, if it isn't (#3162), so a name isn't given
+   * twice. It resolves all the same when it can't be read: two alike are better than a change lost.
+   */
+  ready(): Promise<void>;
 };
 
 /** My themes (2.23, PH2-17): see {@link createOwnThemes}. */
@@ -59,6 +75,8 @@ export type OwnThemes = OwnThemeNames & {
   refresh(): Promise<void>;
   /** Keeps `theme`, the person's own, on this computer: first in the list, by its id. */
   keep(theme: OwnTheme): void;
+  /** Keeps `theme`, renamed, now: why it couldn't be, with the list as it was, or nothing (#3162). */
+  rename(theme: OwnTheme): Promise<string | undefined>;
   /** Sends every keep still waiting now; resolves once they're done (the window closing). */
   flush(): Promise<void>;
   /** Removes the theme with `id` from this computer. */
@@ -95,7 +113,12 @@ export function createOwnThemes(
     readonly delayMs?: number;
   },
 ): OwnThemes {
-  const store = createStore<OwnThemesState>()(() => ({ themes: [], question: null, deleted: [] }));
+  const store = createStore<OwnThemesState>()(() => ({
+    themes: [],
+    read: "yet",
+    question: null,
+    deleted: [],
+  }));
   let settle: ((answer: string | boolean | NewTheme | undefined) => void) | null = null;
   /** Themes changed but not kept yet, by id, with their timers. */
   const waiting = new Map<OwnThemeId, { theme: OwnTheme; timer: ReturnType<typeof setTimeout> }>();
@@ -131,9 +154,12 @@ export function createOwnThemes(
     const set = changes.setter();
     try {
       const listed = await api().list();
-      set({ themes: withWaiting(listed) });
-    } catch {
-      // My themes can't be read now: the list stays as it was.
+      set({ themes: withWaiting(listed), read: "done" });
+    } catch (error) {
+      // said: theme.own.unread
+      reportFailure("themes.list", error);
+      // The list stays as it was.
+      store.setState({ read: "failed" });
     }
   }
 
@@ -148,22 +174,46 @@ export function createOwnThemes(
     waiting.delete(theme.own.id);
     try {
       if ((await api().keep(theme)) === "full") failed(refusal("theme.own.full"));
-    } catch {
+    } catch (error) {
+      // said: theme.own.keepFailed
+      reportFailure("themes.keep", error);
       failed(t("theme.own.keepFailed", { name: theme.own.name }));
     }
   }
+
+  /** Lists `theme` first, in place of the one with its id. */
+  const listFirst = (theme: OwnTheme) => {
+    changes.end();
+    const others = store.getState().themes.filter((each) => each.own.id !== theme.own.id);
+    store.setState({ themes: [theme, ...others] });
+  };
 
   return {
     store,
     refresh,
     keep(theme) {
       if (store.getState().deleted.includes(theme.own.id)) return;
-      changes.end();
-      const others = store.getState().themes.filter((each) => each.own.id !== theme.own.id);
-      store.setState({ themes: [theme, ...others] });
+      listFirst(theme);
       const before = waiting.get(theme.own.id);
       if (before !== undefined) clearTimeout(before.timer);
       waiting.set(theme.own.id, { theme, timer: setTimeout(() => void send(theme), delayMs) });
+    },
+    async rename(theme) {
+      // A change to it still waiting goes first, so it can't put the old name back after.
+      const before = waiting.get(theme.own.id);
+      if (before !== undefined) {
+        clearTimeout(before.timer);
+        await send(before.theme);
+      }
+      try {
+        if ((await api().keep(theme)) === "full") return refusal("theme.own.full");
+      } catch (error) {
+        // said: theme.own.renameFailed
+        reportFailure("themes.keep", error);
+        return t("theme.own.renameFailed");
+      }
+      listFirst(theme);
+      return undefined;
     },
     async flush() {
       const now = [...waiting.values()];
@@ -182,12 +232,19 @@ export function createOwnThemes(
       });
       api()
         .remove(id)
-        .catch(() => failed(t("theme.own.removeFailed")));
+        .catch((error: unknown) => {
+          // said: theme.own.removeFailed
+          reportFailure("themes.remove", error);
+          failed(t("theme.own.removeFailed"));
+        });
     },
     siteThemeIs(id) {
       const { deleted } = store.getState();
       const kept = deleted.filter((each) => each === id);
       if (kept.length !== deleted.length) store.setState({ deleted: kept });
+    },
+    async ready() {
+      if (store.getState().read !== "done") await refresh();
     },
     taken: () => store.getState().themes.map((theme) => theme.own.name),
     nameOf: (id) => store.getState().themes.find((theme) => theme.own.id === id)?.own.name,

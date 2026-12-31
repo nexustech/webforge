@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import type { DisabledReasonText } from "@webforge/i18n";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -512,5 +513,55 @@ describe("the X's tooltip (UI rules §8.4, #1743)", () => {
     expect(dialog()).not.toBeNull();
     await user.keyboard("{Escape}");
     expect(dialog()).toBeNull();
+  });
+});
+
+describe("a dialog held while main answers (#3162)", () => {
+  const held = "Waiting: answer it first." as DisabledReasonText;
+
+  function Held({ hold, onClosed }: { readonly hold: boolean; readonly onClosed: () => void }) {
+    return (
+      <Dialog open held={hold && held} onOpenChange={onClosed}>
+        <DialogContent>
+          <DialogTitle>New Site</DialogTitle>
+          <DialogDescription>A site.</DialogDescription>
+          <NameField />
+          <DialogCancel onClick={onClosed} />
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  it("closes by none of its ways out and asks nothing, changed or not, until it's free", async () => {
+    const onClosed = vi.fn();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const { rerender } = render(<Held hold={true} onClosed={onClosed} />);
+    const leave = async () => {
+      await user.keyboard("{Escape}");
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      fireEvent.pointerDown(document.body);
+      fireEvent.click(document.body);
+    };
+
+    await leave();
+    await user.type(screen.getByRole("textbox", { name: "Name" }), " page");
+    await leave();
+    expect(onClosed).not.toHaveBeenCalled();
+    expect(question()).toBeNull();
+    for (const name of ["Close", "Cancel"]) {
+      expect(screen.getByRole("button", { name }).getAttribute("aria-disabled")).toBe("true");
+    }
+
+    rerender(<Held hold={false} onClosed={onClosed} />);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClosed).toHaveBeenCalledOnce();
+  });
+
+  it("says why on its X", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    render(<Held hold={true} onClosed={vi.fn()} />);
+    await user.hover(screen.getByRole("button", { name: "Close" }));
+    expect((await screen.findByRole("tooltip")).textContent).toContain(held);
   });
 });

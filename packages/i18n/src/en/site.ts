@@ -606,6 +606,12 @@ export const site = {
     "The site file is no longer there, perhaps moved or deleted. Find it, then choose Open a Site… to open it.",
   "site.openFailed.unknown":
     "{appName} couldn't open the site. Try again, or restart {appName} first.",
+  // A new site that couldn't be made (#3162); {file} is its file's name, {folder} the folder's.
+  "site.notMade": "{appName} couldn't make your site. Try again, or save it in another folder.",
+  "site.notMade.saved":
+    "{appName} saved your site as {file} in {folder}, but couldn't open it. Choose Open a Site… to try again.",
+  "site.notMade.savedOnly":
+    "{appName} saved your site as {file}, but couldn't open it. Choose Open a Site… to try again.",
   // A copy of the whole site as a ZIP, for a backup or another computer (4.7, F-SITE-5): not the
   // website, which Export makes.
   "site.zip.fileType": "ZIP file",
@@ -651,6 +657,10 @@ export const site = {
   "site.unsaved.keep": "Keep Working",
   "site.unsaved.close": "Close Without Saving",
   // Why these commands are off while they run (#2187).
+  // Said while each takes more than a second (#3162).
+  "site.close.working": "Closing your site…",
+  "site.keptCopy.working": "Saving the copy…",
+  "site.zip.working": "Saving a copy of your site…",
   "site.close.closing": "Closing the site: wait for it to finish.",
   "site.keptCopy.saving": "Saving the copy: wait for it to finish.",
   "site.zip.saving": "Saving the ZIP file: wait for it to finish.",

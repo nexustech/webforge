@@ -32,13 +32,14 @@ import { SelectedElementToolbar } from "./shell/ElementToolbarRow.js";
 import { ModeToggle } from "./shell/ModeToggle.js";
 import { PanelRegistryProvider } from "./shell/panel-context.js";
 import { createPanelRegistry } from "./shell/panels.js";
-import { createPreferencesStore, usePreferences } from "./shell/preferences-store.js";
+import { usePreferences } from "./shell/preferences-store.js";
 import { RetrySessionContext } from "./shell/RetryingBoundary.js";
 import { ShellLayout } from "./shell/ShellLayout.js";
 import { useShownTheme } from "./shell/shown-theme.js";
 import { TitleBar } from "./shell/TitleBar.js";
 import { ToolRow } from "./shell/ToolRow.js";
 import { createWindowDialogs, WindowDialogs } from "./shell/window-dialogs.js";
+import { windowPreferences } from "./shell/window-preferences.js";
 import { createRecentList } from "./start/recent-list.js";
 import { SiteOpeningNotice } from "./start/SiteOpeningNotice.js";
 import { AutosaveStatus } from "./storage/AutosaveStatus.js";
@@ -88,15 +89,7 @@ export function App({
   const [settings] = useState(createSettingsRegistry);
   const [windowDialogs] = useState(createWindowDialogs);
   // The person's preferences, and Design or Content mode (M3) remembered with the open site (R9).
-  const [preferences] = useState(() =>
-    createPreferencesStore(
-      { preferences: initialPreferences, mode: uiState?.editorMode ?? "design" },
-      {
-        preferences: (change) => api.prefs.set(change),
-        mode: (editorMode) => api.project.setUiState(siteSession(), { editorMode }),
-      },
-    ),
-  );
+  const [preferences] = useState(() => windowPreferences(api, initialPreferences, uiState));
   const mode = usePreferences(preferences, (state) => state.mode);
   // Dark or light, as chosen or as the computer is (#1169), shown in the window.
   const theme = useShownTheme(preferences);

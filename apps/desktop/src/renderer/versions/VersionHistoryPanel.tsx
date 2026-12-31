@@ -20,6 +20,7 @@ import { callMain } from "../call-main.js";
 import { type AskFirst, useAsksFirst } from "../editor/ask-first.js";
 import type { VersionActions, VersionListState } from "../editor/version-history.js";
 import { NameDialog } from "../shell/NameDialog.js";
+import { useSavedByMain } from "../shell/use-saved-by-main.js";
 import { savedName, versionDate, versionName, versionPublished } from "./version-words.js";
 
 /** Props of {@link VersionHistoryPanel}. */
@@ -81,6 +82,7 @@ export function VersionHistoryPanel({
   } | null>(null);
   const closeRename = () =>
     setRenaming((shown) => (shown === null ? null : { ...shown, open: false }));
+  const rename = useSavedByMain(renaming?.open === true, closeRename);
   // What an empty name puts back, said before and once it's empty.
   const saved = renaming === null ? "" : savedName(renaming.version);
   const [busy, setBusy] = useState(false);
@@ -296,10 +298,8 @@ export function VersionHistoryPanel({
               : t("versionHistory.rename.emptyHint", { name: saved })
           }
           empty={t("versionHistory.rename.empty", { name: saved })}
-          onSubmit={(name) => {
-            closeRename();
-            run(() => actions.rename(renaming.version, name));
-          }}
+          onSubmit={(name) => rename.save(() => actions.rename(renaming.version, name))}
+          refused={rename.refused}
           onCancel={closeRename}
         />
       )}

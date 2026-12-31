@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { menusFadeOut } from "@webforge/editor-ui/testing";
 import { isMessageKey, t } from "@webforge/i18n";
 import { THEME_PRESETS } from "@webforge/themes";
 import { act } from "react";
@@ -233,5 +234,24 @@ describe("NewSiteDialog's sort order (#2586)", () => {
       ["name", "Name"],
       ["category", "Business type"],
     ]);
+  });
+});
+
+describe("New Site opened while the last is still closing (#2832)", () => {
+  menusFadeOut("dialog-content");
+
+  it("starts afresh, and fades out as it was", async () => {
+    const draw = (open: boolean) =>
+      act(async () =>
+        root.render(
+          <NewSiteDialog open={open} templates={[bakery]} onCreate={vi.fn()} onCancel={vi.fn()} />,
+        ),
+      );
+    await draw(true);
+    await typeName("Rosa's Bakery");
+    await draw(false);
+    expect(nameField()?.value).toBe("Rosa's Bakery");
+    await draw(true);
+    expect(nameField()?.value).toBe(t("site.untitledName"));
   });
 });

@@ -78,8 +78,12 @@ type Main = {
 };
 
 /** Publish, with `listed` as the site's destinations; the judge's fault goes in `domain`. */
-const publishing =
-  (domain: "publish" | "netlify", listed: ListedDestination[], main: Main = {}): Draw =>
+export const publishing =
+  (
+    domain: "publish" | "netlify" | "clipboard",
+    listed: ListedDestination[],
+    main: Main = {},
+  ): Draw =>
   (give) => {
     const saves = fakeNetlifySaves();
     const api = fakePreloadApi({
@@ -136,6 +140,9 @@ const firstNetlify = async () => {
   await click(control("Netlify"));
   await click(button("Next"));
 };
+
+/** A site just published, for its dialog's own buttons. */
+export const liveSite = { destinations: [host()], published: publishTo("My Host") };
 
 const TEST_ENDS = {
   noStop: "The host has 20 seconds to answer: the form then says so, and can be left meanwhile",

@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n/components";
 import { copyTheme, newId, type ThemeTokens } from "@webforge/model";
 import { sameLook } from "@webforge/themes";
 import type { OwnTheme } from "../../shared/ipc/themes.js";
+import type { OwnThemes } from "../editor/own-themes.js";
 import { confirmed, type ThemeAsks, type ThemeSession, theme, themeTaken } from "./theme-edits.js";
 
 /**
@@ -35,20 +36,20 @@ export async function createOwnTheme(
 /**
  * Renames one of the person's own themes (2.23). The site's theme, if it's that one, is renamed in
  * one step, "Renamed theme to “Shop”", which the window keeps in My themes as it keeps every change
- * to it; another of theirs is renamed in My themes only (`keep`).
+ * to it; another of theirs is renamed in My themes only (`rename`). Answers why it couldn't be.
  */
-export function renameOwnTheme(
+export async function renameOwnTheme(
   session: ThemeSession,
   own: OwnTheme,
   name: string,
-  keep: (theme: OwnTheme) => void,
-): void {
-  if (name === own.own.name) return;
+  rename: OwnThemes["rename"],
+): Promise<string | undefined> {
+  if (name === own.own.name) return undefined;
   if (theme(session).own?.id === own.own.id) {
     session.edit("props", t("theme.history.renamed", { name }), (draft) => {
       if (draft.theme.own !== undefined) draft.theme.own.name = name;
     });
-    return;
+    return undefined;
   }
-  keep({ ...copyTheme(own), own: { ...own.own, name } });
+  return rename({ ...copyTheme(own), own: { ...own.own, name } });
 }

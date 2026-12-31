@@ -1,7 +1,11 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { Toaster, toast } from "@webforge/editor-ui";
 import { vi } from "vitest";
-import { answersByKind, kindOfAnswer } from "../../../shared/ipc/contract-kit.test-helper.js";
+import {
+  answersByKind,
+  kindOfAnswer,
+  kindsAllowed,
+} from "../../../shared/ipc/contract-kit.test-helper.js";
 import type { IpcEntry } from "../../../shared/ipc-api.js";
 
 // The judge of the calls check (#3100): it makes one call to main go wrong in each way it can, from
@@ -44,6 +48,13 @@ export type CallEntry = {
    * alone says nothing went wrong, such as a cancel that may not have been in time (#3144).
    */
   readonly answers?: Readonly<Record<string, unknown>>;
+  /**
+   * Kinds of answer, besides the good run's, that say nothing went wrong either, each with why:
+   * another thing a paste can find, or the person's own choice to stop.
+   */
+  readonly alsoWell?: Readonly<Record<string, string>>;
+  /** How long after the press the call is made, for one that waits for the last of several. */
+  readonly madeAfter?: number;
   /** The control that makes the call. Left out for one made as the place is drawn. */
   readonly press?: () => HTMLElement;
   /** For a select, the value picked in it, in place of a press. */
@@ -280,7 +291,7 @@ async function run(entry: CallEntry, call: string, fault: Fault): Promise<Seen> 
         else fireEvent.change(control, { target: { value: entry.picks } });
       });
     await go();
-    await settle();
+    await settle(entry.madeAfter);
     const newControls = () => [...working()].filter((each) => !before.working.has(each));
     const meanwhile: { said: string[]; controls: string[] } = { said: [], controls: [] };
     const seeMeanwhile = () => {
@@ -305,7 +316,10 @@ async function run(entry: CallEntry, call: string, fault: Fault): Promise<Seen> 
         const { long } = entry;
         if (long !== undefined && "stoppedBy" in long) stoppable = isThere(long.stoppedBy);
       }
-      if (fault.meanwhile === "press") await go();
+      if (fault.meanwhile === "press") {
+        await go();
+        await settle(entry.madeAfter);
+      }
       if (fault.meanwhile === "type" && entry.typedMeanwhile !== undefined) {
         await type(entry.typedMeanwhile.field, entry.typedMeanwhile.text);
       }
@@ -377,8 +391,13 @@ export async function judge(
 
   const held = await run(entry, method, { kind: "held", meanwhile: pressed ? "press" : "wait" });
   add("fails", untold(await run(entry, method, { kind: "fails" }), good, held, pressed));
-  for (const { kind, answer } of answersByKind(contract.response, entry.reasons)) {
-    if (kind === good.kind || CALLED_OFF.has(kind)) continue;
+  const { alsoWell = {} } = entry;
+  const well = new Set([good.kind, ...CALLED_OFF, ...Object.keys(alsoWell)]);
+  const kinds = kindsAllowed(contract.response);
+  for (const kind of Object.keys(alsoWell)) {
+    if (!kinds.has(kind)) add(`answers ${kind}`, ["it's said to go well, and can't be answered"]);
+  }
+  for (const { kind, answer } of answersByKind(contract.response, entry.reasons, well)) {
     const seen = await run(entry, method, { kind: "answers", answer });
     add(`answers ${kind}`, untold(seen, good, held, pressed));
   }

@@ -23,6 +23,7 @@ import {
 import { pngHeader } from "@webforge/model/testing";
 import {
   FORMAT_VERSION,
+  ProjectFileError,
   ProjectStore,
   ReadOnlyProjectError,
   readSiteZip,
@@ -31,7 +32,7 @@ import {
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { projectChannels } from "../shared/ipc/project.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
@@ -176,7 +177,7 @@ describe("ProjectSession", () => {
       });
 
       // The start screen's message for a create that failed, as when main built the file.
-      expect(result).toEqual({ status: "failed", reason: "unknown" });
+      expect(result).toEqual({ status: "failed", reason: "not-made" });
       expect(error).toHaveBeenCalledWith("Webforge could not create or open a site", {
         code: "Error ENOSPC",
       });
@@ -210,7 +211,7 @@ describe("ProjectSession", () => {
       },
     });
 
-    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
     expect(session.current()?.fileName).toBe("good.wforge");
     // Filled under a temporary name, then closed and deleted: nothing is left at either.
     expect(() => filled?.readDocuments()).toThrow();
@@ -236,7 +237,7 @@ describe("ProjectSession", () => {
       },
     });
 
-    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
     expect(session.current()?.fileName).toBe("other.wforge");
     expect(readFileSync(existing)).toEqual(before);
     expect(temporary()).toEqual([]);
@@ -255,7 +256,7 @@ describe("ProjectSession", () => {
       },
     });
 
-    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
     // Closed so its file could be replaced, then opened again, as the same opening, unchanged.
     expect(session.current()).toMatchObject({ fileName: "open.wforge", sessionId });
     expect(await session.readSite()).toEqual({ status: "ok", site });
@@ -395,7 +396,7 @@ describe("ProjectSession", () => {
     const folder = join(dir, "a-folder.wforge");
     mkdirSync(folder);
 
-    expect(await session.create(folder)).toEqual({ status: "failed", reason: "unknown" });
+    expect(await session.create(folder)).toEqual({ status: "failed", reason: "not-made" });
     for (const [message] of vi.mocked(console.error).mock.calls) {
       expect(String(message)).not.toContain(dir);
     }
@@ -474,7 +475,7 @@ describe("ProjectSession sessions (R6, #239)", () => {
       throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
     });
 
-    expect(await session.create(path)).toEqual({ status: "failed", reason: "unknown" });
+    expect(await session.create(path)).toEqual({ status: "failed", reason: "not-made" });
 
     expect(session.current()).toMatchObject({ fileName: "site.wforge", sessionId: opened });
     expect(session.staleReason(opened)).toBeUndefined();
@@ -571,6 +572,23 @@ describe("ProjectSession site documents", () => {
 
     expect(await session.readSite()).toEqual({ status: "failed", reason: "newer-format" });
     expect(await session.commit([])).toEqual({ status: "failed", reason: "invalid" });
+  });
+
+  it("tells a damaged file from documents that make no site, whose file is whole (#3162)", async () => {
+    const path = join(dir, "site.wforge");
+    await session.create(path);
+    await session.commit(changedDocuments(undefined, site));
+    const read = vi.spyOn(ProjectStore.prototype, "readSite");
+    onTestFinished(() => read.mockRestore());
+    for (const [code, reason] of [
+      ["corrupt", "damaged"],
+      ["unexpected-schema", "invalid"],
+    ] as const) {
+      read.mockImplementationOnce(() => {
+        throw new ProjectFileError(code, "no");
+      });
+      expect(await session.readSite()).toEqual({ status: "failed", reason });
+    }
   });
 });
 

@@ -85,6 +85,8 @@ type ThemeNames = {
   taken(): readonly string[];
   /** The name My themes lists the theme `id` under now, if it lists it. */
   nameOf(id: string): string | undefined;
+  /** Has those names read, if they aren't: before a theme is given one (#3162). */
+  ready(): Promise<void>;
 };
 
 /** A question before a change to every page (D7): its title, what it does and its button. */
@@ -251,6 +253,7 @@ export async function changeTheme(
       affectedPages: pages,
     });
   }
+  if (!keepBuiltIn && theme(session).own === undefined) await asks.names.ready();
   // Read after any wait: the theme as it is when the change is made.
   const now = theme(session);
   const next = structuredClone(now);

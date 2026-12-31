@@ -27,6 +27,20 @@ describe("openFailureMessage", () => {
     ],
     ["unknown", "Webforge couldn't open the site. Try again, or restart Webforge first."],
   ])("explains %s", (reason, message) => {
-    expect(openFailureMessage(reason)).toBe(message);
+    expect(openFailureMessage({ reason })).toBe(message);
+  });
+
+  it("says a new site wasn't made, or where its file is when that was saved (#3162)", () => {
+    expect(openFailureMessage({ reason: "not-made" })).toBe(
+      "Webforge couldn't make your site. Try again, or save it in another folder.",
+    );
+    const made = { fileName: "Bakery.wforge", folder: "Documents" };
+    expect(openFailureMessage({ reason: "not-made", made })).toBe(
+      "Webforge saved your site as Bakery.wforge in Documents, but couldn't open it. Choose Open a Site… to try again.",
+    );
+    // Saved on a drive itself, which has no folder to name.
+    expect(openFailureMessage({ reason: "not-made", made: { ...made, folder: "" } })).toBe(
+      "Webforge saved your site as Bakery.wforge, but couldn't open it. Choose Open a Site… to try again.",
+    );
   });
 });

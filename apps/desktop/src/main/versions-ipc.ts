@@ -3,6 +3,7 @@ import type { PreviewPage } from "../shared/ipc/preview.js";
 import type { SiteContent } from "../shared/ipc/site.js";
 import type { RequestedVersionReason, SaveVersionResult } from "../shared/ipc/versions.js";
 import { versionsChannels } from "../shared/ipc/versions.js";
+import type { ProjectResult } from "../shared/ipc-contract.js";
 import type { AppFeature } from "./app-feature.js";
 import { e2eValue } from "./e2e-hooks.js";
 import { type RequestFlush, saveFirst } from "./flush-on-close.js";
@@ -44,6 +45,11 @@ export type VersionsOptions = {
    * the site is opening only from then (#1745, #1788).
    */
   readonly chosen: () => void;
+  /**
+   * Opens the new site for the page that asked, so its answer isn't lost when another site replaces
+   * that page while the Save dialog is up (#3162).
+   */
+  readonly forPage: (work: () => Promise<ProjectResult>) => Promise<ProjectResult>;
   /** Asks the renderer to save its last changes, before a version is saved. */
   readonly flush: RequestFlush;
   /** The time, in milliseconds: `Date.now` unless a test sets it. */
@@ -175,29 +181,33 @@ export function versionsFeature(options: VersionsOptions): AppFeature & Versions
         readSite: (sessionId, id) => session.forSession(sessionId).readVersionSite(id),
         // Open version as new site (P5): the version read first, then a new site where the person
         // chooses, with its pages, Media and choices but no destinations (ADR 0018 §2).
-        openAsNewSite: async (sessionId, id, name) => {
-          // No site open answers as the version not read, below.
-          if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
-          const read = await session.forSession(sessionId).versionPackage(id);
-          if (!("pack" in read)) {
-            return read.status === "failed" && read.reason === "stale-session"
-              ? { status: "canceled" }
-              : { status: "failed", reason: read.status === "not-found" ? "not-found" : "corrupt" };
-          }
-          const path = await dialogs.chooseNewProjectPath(name);
-          if (path === undefined) return { status: "canceled" };
-          options.chosen();
-          return queue.run(
-            async () => {
-              if ((await beforeSwitch()) === "stay") return { status: "canceled" as const };
-              return session.create(path, {
-                name,
-                fill: async ({ store }) => fillFromSitePackage(store, read.pack),
-              });
-            },
-            () => ({ status: "canceled" as const }),
-          );
-        },
+        openAsNewSite: (sessionId, id, name) =>
+          options.forPage(async () => {
+            // No site open answers as the version not read, below.
+            if (session.staleReason(sessionId) === "stale-session") return { status: "canceled" };
+            const read = await session.forSession(sessionId).versionPackage(id);
+            if (!("pack" in read)) {
+              return read.status === "failed" && read.reason === "stale-session"
+                ? { status: "canceled" }
+                : {
+                    status: "failed",
+                    reason: read.status === "not-found" ? "not-found" : "corrupt",
+                  };
+            }
+            const path = await dialogs.chooseNewProjectPath(name);
+            if (path === undefined) return { status: "canceled" };
+            options.chosen();
+            return queue.run(
+              async () => {
+                if ((await beforeSwitch()) === "stay") return { status: "canceled" as const };
+                return session.create(path, {
+                  name,
+                  fill: async ({ store }) => fillFromSitePackage(store, read.pack),
+                });
+              },
+              () => ({ status: "canceled" as const }),
+            );
+          }),
       });
       versions = {
         saveVersionBefore: (sessionId, name) => save(sessionId, name, "before-site-wide"),

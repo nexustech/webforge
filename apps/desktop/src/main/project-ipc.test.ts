@@ -250,6 +250,27 @@ describe("projectFeature", () => {
     await expect(invoke(projectChannels.getCurrent)).resolves.toEqual(project);
   });
 
+  it("closes a site it can't read, however that fails, so it isn't left open unseen (#3162)", async () => {
+    const { invoke, session } = setUp();
+    session.readSite.mockReturnValueOnce({ status: "failed", reason: "damaged" } as never);
+    expect(await invoke(projectChannels.readSite)).toEqual({
+      status: "failed",
+      reason: "damaged",
+    });
+    expect(session.close).toHaveBeenCalledOnce();
+
+    session.readSite.mockImplementationOnce(() => {
+      throw new Error("the drive has gone");
+    });
+    expect(await invoke(projectChannels.readSite)).toEqual({
+      status: "failed",
+      reason: "invalid",
+    });
+    expect(session.close).toHaveBeenCalledTimes(2);
+    await invoke(projectChannels.readSite);
+    expect(session.close).toHaveBeenCalledTimes(2);
+  });
+
   it("reads the site and commits validated change lists", async () => {
     const { invoke, session } = setUp();
     const changes: SiteDocumentChange[] = [{ type: "delete", id: "page:about" }];
@@ -817,6 +838,33 @@ describe("the copy from before an update (#1525)", () => {
     await expect(none.invoke(projectChannels.keptCopy, project.sessionId)).resolves.toEqual({
       status: "none",
     });
+  });
+
+  it("tells the window a copy is being saved once its file is chosen, never before (#3162)", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "kept.wforge"), "kept");
+    const keptCopies = { backups: keptAt(join(dir, "kept.wforge")), version: "0.4.0" };
+    for (const channel of [projectChannels.saveZip, projectChannels.saveKeptCopy]) {
+      const chosen = vi.fn();
+      const choose = async () => {
+        expect(chosen).not.toHaveBeenCalled();
+        return join(dir, "Saved.file");
+      };
+      const { invoke } = setUp(
+        { chooseSiteZipToSave: choose, chooseKeptCopyToSave: choose },
+        { chosen, keptCopies },
+      );
+      await invoke(channel, project.sessionId);
+      expect(chosen).toHaveBeenCalledOnce();
+
+      const canceled = vi.fn();
+      const none = setUp(
+        { chooseSiteZipToSave: async () => undefined },
+        { chosen: canceled, keptCopies },
+      );
+      await none.invoke(channel, project.sessionId);
+      expect(canceled).not.toHaveBeenCalled();
+    }
   });
 
   it("saves the kept file byte for byte where the person chooses, named for the releases", async () => {

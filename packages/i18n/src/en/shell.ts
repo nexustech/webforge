@@ -605,4 +605,7 @@ export const shell = {
   "action.failed": "That didn't work. Try again.",
   "preferences.saveFailed":
     "{appName} couldn't save your last change to its settings, so it may be gone next time you open {appName}. Change it again.",
+  // Design or Content mode, which is kept with the site (#3162).
+  "preferences.modeFailed":
+    "{appName} couldn't remember this mode, so your site may open in the other one next time.",
 } as const;

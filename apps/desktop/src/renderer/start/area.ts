@@ -18,6 +18,7 @@ export const closeSiteArea: Area<WindowContext> = {
     registerCloseSiteCommand(
       commands,
       () => api.project.close(siteSession()),
+      api.project,
       () => window.location.reload(),
     ),
 };
@@ -27,7 +28,7 @@ export const saveSiteZipArea: Area<WindowContext> = {
   id: "saveSiteZip",
   register: ({ api, commands }) =>
     // A copy of the site this page was loaded for (R6, #663).
-    registerSaveSiteZipCommand(commands, () => api.project.saveZip(siteSession())),
+    registerSaveSiteZipCommand(commands, () => api.project.saveZip(siteSession()), api.project),
 };
 
 /**

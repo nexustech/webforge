@@ -21,6 +21,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
   useForm,
+  useOpeningKey,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
 import { formatFacts, plural, reason, t } from "@webforge/i18n";
@@ -38,6 +39,7 @@ import { recipeName } from "../site/index.js";
 import { languageOptions } from "../site-settings/index.js";
 import { readPixels } from "../theme/index.js";
 import { recordUsage } from "../usage.js";
+import { CreateSiteButton, heldBy, type MakingProps, MakingStatus } from "./MakingSite.js";
 import {
   emptyAnswers,
   languageNote,
@@ -70,13 +72,14 @@ import { TEMPLATE_GRID, templateName } from "./template-labels.js";
 export type QuickStartStep = (typeof QUICK_START_STEPS)[number];
 
 /** Props of {@link QuickStartDialog}. */
-export type QuickStartDialogProps = {
+export type QuickStartDialogProps = MakingProps & {
   readonly open: boolean;
   /** The templates the app ships, as main lists them. */
   readonly templates: readonly TemplateSummary[];
   /** They couldn't be listed: said where they'd be chosen (#3138). */
   readonly templatesFailed?: boolean;
-  readonly onCreate: (request: NewSiteRequest) => void;
+  /** Makes the site; `step` is the one it was asked for from. */
+  readonly onCreate: (request: NewSiteRequest, step: QuickStartStep) => void;
   /** Opens a template's finished example site instead (PG-3). */
   readonly onTryExample: (template: TemplateSummary) => void;
   /** Opens New Site instead (QS-4): *Choose a template yourself*. */
@@ -104,7 +107,8 @@ export type QuickStartDialogProps = {
  * The quick start (QS-1, 3.11b): four steps, *Your business*, *A look*, *Pages* and *Colours and
  * details*, whose answers drive the next step's choices; any can be skipped, and Create makes the
  * site from any step, with what's left as the template has it (QS-6). A dialog in New Site's layout
- * (LF-11). Main makes the site, with the person's business in place of the template's (QS-2).
+ * (LF-11). Main makes the site, with the person's business in place of the template's (QS-2); until
+ * it has answered, the dialog is held as it is, as New Site's is (#3162).
  */
 export function QuickStartDialog({ open, ...body }: QuickStartDialogProps) {
   // The step shown, for where the quick start was put away (5.40's usage summary).
@@ -115,21 +119,20 @@ export function QuickStartDialog({ open, ...body }: QuickStartDialogProps) {
   };
   // Each opening, and each brief, starts afresh: one shown while the last is still fading out finds
   // its content there, answers and all. As it closes nothing changes, so it fades out as it was.
-  const { initialAnswers } = body;
-  const [drawn, setDrawn] = useState({ open, initialAnswers, key: 0 });
-  if (drawn.open !== open || (open && drawn.initialAnswers !== initialAnswers)) {
-    setDrawn({ open, initialAnswers, key: open ? drawn.key + 1 : drawn.key });
-  }
+  const opening = useOpeningKey(open, body.initialAnswers);
   return (
     <Dialog
       open={open}
+      held={heldBy(body.making)}
       onOpenChange={(next) => {
         if (!next) cancel();
       }}
     >
-      <DialogContent className="flex [--dialog-height:min(44rem,var(--dialog-max-height))] h-(--dialog-height) flex-col sm:max-w-5xl">
+      <DialogContent
+        key={opening}
+        className="flex [--dialog-height:min(44rem,var(--dialog-max-height))] h-(--dialog-height) flex-col sm:max-w-5xl"
+      >
         <QuickStartBody
-          key={drawn.key}
           {...body}
           onCancel={cancel}
           onShown={(step) => {
@@ -153,6 +156,8 @@ function QuickStartBody({
   initialAnswers,
   askAbout = false,
   siteLanguage,
+  making,
+  refused,
   onShown,
 }: Omit<QuickStartDialogProps, "open"> & {
   /** Told each step as it's shown. */
@@ -191,14 +196,15 @@ function QuickStartBody({
       setStep(QUICK_START_STEPS.length - 1);
       return;
     }
-    recordUsage({ kind: "quickStart", outcome: "created", step: current });
     onCreate(
       quickStartRequest(
         { ...answers, ...styleBrief.values, ...detailsAnswers(details.values) },
         untitled,
       ),
+      current,
     );
   };
+  const held = heldBy(making);
 
   const current = QUICK_START_STEPS[step] ?? "business";
   useEffect(() => onShown(current), [current, onShown]);
@@ -208,6 +214,7 @@ function QuickStartBody({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
+        if (making !== undefined) return;
         if (last) create();
         else setStep(step + 1);
       }}
@@ -216,8 +223,8 @@ function QuickStartBody({
         <DialogTitle>{t("quickStart.title")}</DialogTitle>
         <DialogDescription>{t("quickStart.description")}</DialogDescription>
       </DialogHeader>
-      <StepList step={step} onStep={setStep} />
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-4" inert={making !== undefined}>
+        <StepList step={step} onStep={setStep} />
         {current === "business" ? (
           <BusinessStep
             answers={answers}
@@ -257,23 +264,43 @@ function QuickStartBody({
           />
         )}
       </div>
-      <DialogFooter className="items-center">
-        <Button type="button" variant="link" className="mr-auto" onClick={onChooseTemplate}>
+      <DialogFooter className="items-center sm:items-end">
+        <Button
+          type="button"
+          variant="link"
+          className="mr-auto"
+          unavailable={held}
+          onClick={onChooseTemplate}
+        >
           {t("quickStart.chooseTemplate")}
         </Button>
+        <MakingStatus making={making} refused={refused} />
         {/* Other actions, Cancel, then Back beside the primary, the pair people step with (#1444). */}
         {last ? null : (
-          <Button type="button" variant="outline" onClick={create}>
+          <CreateSiteButton type="button" variant="outline" making={making} onClick={create}>
             {t("quickStart.create")}
-          </Button>
+          </CreateSiteButton>
         )}
         <DialogCancel onClick={onCancel}>{t("quickStart.cancel")}</DialogCancel>
         {step === 0 ? null : (
-          <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>
+          <Button
+            type="button"
+            variant="outline"
+            unavailable={held}
+            onClick={() => setStep(step - 1)}
+          >
             {t("quickStart.back")}
           </Button>
         )}
-        <Button type="submit">{last ? t("quickStart.create") : t("quickStart.next")}</Button>
+        {last ? (
+          <CreateSiteButton type="submit" making={making}>
+            {t("quickStart.create")}
+          </CreateSiteButton>
+        ) : (
+          <Button type="submit" unavailable={held}>
+            {t("quickStart.next")}
+          </Button>
+        )}
       </DialogFooter>
     </form>
   );

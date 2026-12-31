@@ -38,6 +38,7 @@ export function scoped(session: ProjectSession): SessionSite {
  * - **recent:** empty, and remembers nothing.
  * - **beforeSwitch, flush:** the site's changes are saved, so it may go.
  * - **chosen, asking:** do nothing.
+ * - **forPage:** the page that asks is never replaced.
  * - **template:** throws for every template, as no test's site is made from one unless given.
  * - **country:** the United States, so a site keeps its template's `en`.
  * - **keptCopies:** no site has a copy from before an update.
@@ -76,6 +77,7 @@ export function projectDepsForTest(
     chosen: () => undefined,
     asking: () => undefined,
     queue: createOpenQueue(),
+    forPage: (work) => work(),
     ...overrides,
   };
 }
