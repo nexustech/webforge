@@ -190,7 +190,7 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
       const { runner, latest, sent } = runnerOf();
       const publishing = runner.publish(
         { ...publishJob, destination: { kind } } as typeof publishJob,
-        options(),
+        { readMedia: options().readMedia },
       );
       await sent();
       const progress =

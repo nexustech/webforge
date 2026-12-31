@@ -47,6 +47,9 @@ const destination: PublishDestination = {
   },
 };
 
+/** The one notice there's ever of a stopped publish there that may have changed the website. */
+const MAY_HAVE_CHANGED = `publish.run.mayHaveChanged.${destination.id}`;
+
 /** A site Site Check lets publish: it has its web address (X3). */
 const publishable = (): SiteDoc => {
   const site = createSite({
@@ -235,7 +238,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     expect(toast.error).toHaveBeenCalledWith(
       "Webforge couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
       {
-        id: `publish.run.cancelUnsure.${destination.id}`,
+        id: MAY_HAVE_CHANGED,
+        description: null,
         // The only word they get of it: there until they close it.
         duration: Number.POSITIVE_INFINITY,
         closeButton: true,
@@ -246,16 +250,88 @@ describe("publishTo (4.5, F-PB-2)", () => {
   });
 
   it("takes that away only once a publish there is live (#3138)", async () => {
-    const unsure = `publish.run.cancelUnsure.${destination.id}`;
     const { flow } = flowOf({
       results: [{ status: "cancelled" }, { status: "failed", reason: "unknown" }, LIVE, LIVE],
     });
     await publishTo(flow, destination);
     await publishTo(flow, destination);
     await publishTo(flow, { ...destination, id: "another" });
-    expect(toast.dismiss).not.toHaveBeenCalledWith(unsure);
+    expect(toast.dismiss).not.toHaveBeenCalledWith(MAY_HAVE_CHANGED);
     await publishTo(flow, destination);
-    expect(toast.dismiss).toHaveBeenCalledWith(unsure);
+    expect(toast.dismiss).toHaveBeenCalledWith(MAY_HAVE_CHANGED);
+  });
+
+  it("says that a cancelled publish stopped part-way, and how to put it right (#3177)", async () => {
+    const said = async (result: PublishResult, how: "publish" | "republish" = "publish") => {
+      vi.clearAllMocks();
+      const { flow } = flowOf({ results: [result] });
+      await (how === "publish"
+        ? publishTo(flow, destination)
+        : republishTo(flow, destination, { id: "v1", name: "Before the menu" }));
+      expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+      return toast.error.mock.calls;
+    };
+    const stays = {
+      id: MAY_HAVE_CHANGED,
+      description: null,
+      duration: Number.POSITIVE_INFINITY,
+      closeButton: true,
+    };
+
+    // The product owner's words (31 Dec 2026).
+    expect(await said({ status: "cancelled", partWay: true, canGoBack: true })).toEqual([
+      [
+        "Publishing stopped part-way, so some of your changes may already be on your website. Publish again to finish, or open Version History and republish the version you want.",
+        stays,
+      ],
+    ]);
+    expect(await said({ status: "cancelled", partWay: true })).toEqual([
+      [
+        "Publishing stopped part-way, so some of your changes may already be on your website. Publish again to finish.",
+        stays,
+      ],
+    ]);
+    expect(
+      await said({ status: "cancelled", partWay: true, canGoBack: true }, "republish"),
+    ).toEqual([
+      [
+        "Republishing stopped part-way, so your website may be a mix of two versions. Open Version History and republish the version you want.",
+        stays,
+      ],
+    ]);
+    // In time: the website is as it was.
+    expect(await said({ status: "cancelled" })).toEqual([]);
+  });
+
+  it("says that a publish that failed part-way may have changed the website (#3177)", async () => {
+    const { flow } = flowOf({ results: [{ status: "failed", reason: "network", partWay: true }] });
+    await publishTo(flow, destination);
+
+    expect(toast.dismiss).toHaveBeenLastCalledWith("progress");
+    expect(toast.error.mock.calls).toEqual([
+      [
+        "Your host couldn't be reached. Check your internet connection and publish again.",
+        {
+          id: MAY_HAVE_CHANGED,
+          description: "Your website may already have some of the changes.",
+          duration: Number.POSITIVE_INFINITY,
+          closeButton: true,
+        },
+      ],
+    ]);
+  });
+
+  it("never says that nothing was sent of one that failed part-way (#3177)", () => {
+    // Old files removed, with none to send: it never reached sending.
+    const failed = { status: "failed", reason: "failed" } as const;
+    const site = publishable();
+    expect(publishFailure(failed, site, { reached: "preparing" })).toContain("nothing was sent");
+    expect(publishFailure({ ...failed, partWay: true }, site, { reached: "preparing" })).toBe(
+      "Publishing didn't finish. Publish again to send the rest.",
+    );
+    expect(publishFailure({ ...failed, partWay: true }, site, { reached: "uploading" })).toBe(
+      "Publishing stopped while sending your files. Publish again to send the rest.",
+    );
   });
 
   it("shows the site live when the cancel came too late, saying so there (#3144)", async () => {

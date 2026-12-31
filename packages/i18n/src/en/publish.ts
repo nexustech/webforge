@@ -274,7 +274,7 @@ export const publish = {
   "publish.run.partWay.republish":
     "Republishing stopped part-way, so your website may be a mix of two versions. Open Version History and republish the version you want.",
   // Under what went wrong, for a publish that failed part-way.
-  "publish.failed.partWay": "Your website may already have some of the changes.",
+  "publish.run.partWay.detail": "Your website may already have some of the changes.",
   "publish.progress.preparing": "Comparing with what's on your host",
   "publish.progress.uploading": "Sending file {done} of {total}",
   "publish.progress.finishing": "Waiting for Netlify to finish",
