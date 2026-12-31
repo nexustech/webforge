@@ -6,9 +6,9 @@ import { OPEN_WAIT } from "./budget.js";
 import { editor, sideTab } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
-import { draftedTexts, turnOnAssistant } from "./model-server.js";
+import { assistantStatus, draftedTexts, turnOnAssistant } from "./model-server.js";
 import { answerUnsaved } from "./save-status.js";
-import { closeSite, readSite, stubFileDialogs } from "./sites.js";
+import { closeSite, closeWindow, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 import { wordsForOnePage } from "./words-dialog.js";
 
@@ -117,13 +117,7 @@ test("opens the settings on a double-click with nothing in them changed, then wr
     { refused: 401 },
   ]);
   try {
-    const status = () =>
-      page.evaluate(() =>
-        (
-          window as unknown as { webforge: { assistant: { status(): Promise<unknown> } } }
-        ).webforge.assistant.status(),
-      );
-    const before = await status();
+    const status = () => assistantStatus(page);
     /** Double-clicks the button at each end, at both sizes: the settings stay open, unchanged. */
     const doubleClicks = async (says: string) => {
       const unchanged = await status();
@@ -149,7 +143,7 @@ test("opens the settings on a double-click with nothing in them changed, then wr
     await expect(draft.getByRole("alert")).toContainText("This month's limit is reached");
     // Refused before the model was asked.
     expect(server.requests).toHaveLength(1);
-    expect(before).toMatchObject({ enabled: true });
+    expect(await status()).toMatchObject({ enabled: true });
     await doubleClicks("nothing written");
 
     await open.click();
@@ -193,9 +187,7 @@ test("leaves nothing over the start screen, and no draft, when the site closes u
     }
     // The site itself is saved, so nothing is asked, as with the draft alone: a box left unanswered
     // here would keep the app open.
-    const closed = app.untilClosed();
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
-    await closed;
+    await closeWindow(app);
     const again = await relaunch({ site: false });
     await expect(again.page.getByRole("heading", { name: "Get started" })).toBeVisible({
       timeout: APP_START_TIMEOUT_MS,

@@ -27,11 +27,13 @@ export type ModelAnswer = {
 /** The server's refusal, by its HTTP status (401: the key isn't accepted), in place of an answer. */
 type ModelRefusal = { readonly refused: number };
 
+type ModelReply = ModelAnswer | ModelRefusal;
+
 /**
  * An answer made from the message asked: of as many texts as it wants, say, or one that waits, for a
  * test to see what shows meanwhile.
  */
-type AnswerTo = (body: unknown) => ModelAnswer | ModelRefusal | Promise<ModelAnswer | ModelRefusal>;
+type AnswerTo = (body: unknown) => ModelReply | Promise<ModelReply>;
 
 /**
  * An answer through the Responses API: its thoughts, words and calls in the order the model gave
@@ -61,7 +63,7 @@ export type ModelServerOptions = {
    */
   readonly listen: (server: Server, host: string) => Promise<number>;
   /** Its answers, one after another: once they've run out, {@link MODEL_REPLY}. */
-  readonly answers?: readonly (ModelAnswer | ModelRefusal | AnswerTo)[];
+  readonly answers?: readonly (ModelReply | AnswerTo)[];
   /** Its answers to those who ask through the Responses API, as {@link answers} are given. */
   readonly items?: readonly (readonly ModelItem[])[];
 };

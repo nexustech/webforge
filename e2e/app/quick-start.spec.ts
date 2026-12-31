@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { Locator } from "@playwright/test";
 import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { listenOnUsablePort } from "@webforge/publish/ports";
@@ -13,7 +14,7 @@ import { chooseFromMenu } from "./menus.js";
 import { draftedTexts, heldAnswer, turnOnAssistant } from "./model-server.js";
 import { closeSite, type RendererWindow, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
-import { boxOf, buttonsAt, wordsForOnePage } from "./words-dialog.js";
+import { wordsForOnePage } from "./words-dialog.js";
 
 // The quick start (QS-1…QS-4, 3.11b): from the start screen's Start a site, through its four steps,
 // into the editor on a site that is already the person's.
@@ -442,6 +443,31 @@ for (const { ends, failing, step } of [
       await server.close();
     }
   });
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Where `button` is drawn. */
+async function boxOf(button: Locator): Promise<Box> {
+  const box = await button.boundingBox();
+  if (box === null) throw new Error("The button isn't drawn");
+  return box;
+}
+
+/** The names of `dialog`'s buttons that are now where another was, at `was`. */
+async function buttonsAt(dialog: Locator, was: Box): Promise<string[]> {
+  const names: string[] = [];
+  for (const button of await dialog.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    if (box === null) continue;
+    const apart =
+      box.x >= was.x + was.width ||
+      was.x >= box.x + box.width ||
+      box.y >= was.y + was.height ||
+      was.y >= box.y + box.height;
+    if (!apart) names.push(await button.innerText());
+  }
+  return names;
 }
 
 test("keeps the words written on a double-click of Stop Writing, whatever comes next (#3155)", async ({

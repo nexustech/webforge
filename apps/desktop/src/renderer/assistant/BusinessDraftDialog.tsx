@@ -198,7 +198,7 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
         )}
         {some && state.step !== "site" ? (
           <ScrollArea className="min-h-0 flex-1">
-            {hadExamples && !writing ? (
+            {hadExamples ? (
               <p
                 className={cn(
                   "m-0 mb-3 rounded-md border border-border bg-muted p-2 text-sm",

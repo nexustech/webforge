@@ -1,6 +1,7 @@
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useState } from "react";
+import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { reportFailure } from "../log.js";
@@ -44,9 +45,12 @@ export function BusinessDraftHost({
   const [about, setAbout] = useState<{ readonly text: string } | "unread" | null>(null);
   const [progress, setProgress] = useState<BusinessProgress | null>(null);
   const [stopped, setStopped] = useState(false);
-  // The failure the person opened the settings from: only then is a new status their doing. Main
-  // sends one as it counts what a cut request cost, too.
-  const [settingsFrom, setSettingsFrom] = useState<DraftState | null>(null);
+  // The failure the person opened the settings from, with the status then: only one since is their
+  // doing. Main sends one as it counts what a cut request cost, too.
+  const [settingsFrom, setSettingsFrom] = useState<{
+    readonly state: DraftState;
+    readonly status: AssistantStatus | null;
+  } | null>(null);
 
   // Main gives it once, to this opening's editor; a page that loads again gets none.
   useEffect(() => {
@@ -92,7 +96,6 @@ export function BusinessDraftHost({
   }, [about, known]);
 
   if (progress === null) return null;
-  const failed = draft.state.step === "failed" ? draft.state : undefined;
   const close = () => {
     draft.close();
     setProgress(null);
@@ -104,13 +107,14 @@ export function BusinessDraftHost({
       state={draft.state}
       stopped={stopped}
       changedTo={
-        failed !== undefined && failed === settingsFrom && failed.status !== status ? status : null
+        settingsFrom?.state === draft.state && settingsFrom.status !== status ? status : null
       }
       examples={draftExamples(site(), progress.texts, progress.draft, progress.words)}
       onSiteAnswer={draft.answerSite}
       onWord={(index, word) => setProgress(withWord(progress, index, word))}
       onSettings={() => {
-        setSettingsFrom(draft.state);
+        // As first opened: opened again, what stopped it then is still not what's said.
+        if (settingsFrom?.state !== draft.state) setSettingsFrom({ state: draft.state, status });
         onSettings();
       }}
       onStop={() => {

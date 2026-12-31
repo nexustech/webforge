@@ -513,6 +513,13 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         return { ...made, expectKept, expectRestAsked, change, alert };
       }
 
+      /** {@link refusedPartWay} by a model on this computer, on a site not asked yet. */
+      const refusedLocal = () =>
+        refusedPartWay("model-unavailable", {
+          status: LOCAL,
+          siteConsent: { asked: false, allowed: false },
+        });
+
       it("keeps the words, the changes and what's left, and has only the rest written", async () => {
         const kept = await refusedPartWay("limit-reached");
         await kept.press(SETTINGS);
@@ -580,12 +587,24 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         },
       );
 
+      it("still says why it failed when the settings are opened and nothing in them changed", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        const said = kept.alert();
+        await kept.change({ ...FAKE_STATUS, month: { ...FAKE_STATUS.month, spentUsd: 0.02 } });
+        await kept.press(SETTINGS);
+        expect(kept.alert()).toBe(said);
+      });
+
+      it("doesn't go back to the old reason when the settings are opened again", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        await kept.press(SETTINGS);
+        await kept.change({ ...FAKE_STATUS });
+        await kept.press(SETTINGS);
+        expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+      });
+
       it("asks this site's question before another provider writes the rest", async () => {
-        const site = { asked: false, allowed: false };
-        const kept = await refusedPartWay("model-unavailable", {
-          status: LOCAL,
-          siteConsent: site,
-        });
+        const kept = await refusedLocal();
         await kept.change(AWAY);
         await kept.press("Write the Rest");
         const allow = await kept.inside.findByRole("button", { name: "Use on This Site" });
@@ -597,11 +616,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       });
 
       it("keeps the words written when the answer to that question is no", async () => {
-        const site = { asked: false, allowed: false };
-        const kept = await refusedPartWay("model-unavailable", {
-          status: LOCAL,
-          siteConsent: site,
-        });
+        const kept = await refusedLocal();
         await kept.change(AWAY);
         await kept.press("Write the Rest");
         await kept.inside.findByRole("button", { name: "Use on This Site" });
@@ -612,11 +627,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       });
 
       it("asks this site's question even when it never heard the provider had changed", async () => {
-        const site = { asked: false, allowed: false };
-        const kept = await refusedPartWay("model-unavailable", {
-          status: LOCAL,
-          siteConsent: site,
-        });
+        const kept = await refusedLocal();
         vi.spyOn(kept.api, "status").mockResolvedValue(AWAY);
         await kept.press("Write the Rest");
         await kept.answer(3, { status: "consent-needed" });
@@ -625,11 +636,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       });
 
       it("asks no site question while the assistant is off, though it never heard so", async () => {
-        const site = { asked: false, allowed: false };
-        const kept = await refusedPartWay("model-unavailable", {
-          status: LOCAL,
-          siteConsent: site,
-        });
+        const kept = await refusedLocal();
         vi.spyOn(kept.api, "status").mockResolvedValue({ ...AWAY, enabled: false });
         await kept.press("Write the Rest");
         await kept.answer(3, { status: "consent-needed" });
