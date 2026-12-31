@@ -37,7 +37,7 @@ export default defineConfig({
   // run (#3067). On the times of 22 Dec 2026, a group's tests take about 16 minutes on Linux (3 groups), 13 on Windows (4,
   // #2724) and 13 on macOS (5). Some macOS runners run a whole group up to 1.9 times slower
   // (#2224), hence its fifth group and longer limit; SUITE_MINUTES in tools/src/e2e-groups.ts says the same, and
-  // `pnpm e2e-durations` says how close each part comes to it.
+  // `pnpm e2e-durations --check` says how close each part comes to it.
   globalTimeout: process.env.CI ? (process.env.RUNNER_OS === "macOS" ? 30 : 26) * 60_000 : 0,
   // In CI, a run gone quiet is ended in minutes, saying where and what was still running (#2043).
   reporter: process.env.CI
