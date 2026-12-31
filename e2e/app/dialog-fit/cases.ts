@@ -1172,11 +1172,14 @@ export const CASES: readonly FitCase[] = [
     changes: [
       {
         name: "not saved",
-        run: (target, context) =>
-          refused(context, target, "Save Version", "versions:save", {
+        run: async (target, context) => {
+          // Off until it has a name.
+          await target.getByRole("textbox").fill("Before the winter menu");
+          await refused(context, target, "Save Version", "versions:save", {
             status: "failed",
             reason: "not-saved",
-          }),
+          });
+        },
       },
     ],
   },

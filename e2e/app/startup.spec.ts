@@ -11,6 +11,7 @@ import {
   removeWhenFree,
   type WebforgeApp,
 } from "./launch.js";
+import { answerInMain } from "./main-answers.js";
 import { CANVAS_FRAME } from "./selectors.js";
 
 // The start-up screen (#887): drawn in the person's theme while the editor loads, replaced by the
@@ -89,37 +90,6 @@ const startupScreen = (page: Page) =>
 /** The site's home page on the canvas: the editor has started. */
 const homePage = (page: Page) =>
   page.frameLocator(CANVAS_FRAME).locator("h1", { hasText: STARTER_HEADING });
-
-/**
- * How main answers the editor's state (`project:get-ui-state`, one of the reads the editor starts
- * with) from now on: never (start-up takes as long as the test likes), with an error (as for a file
- * that went away), or with none (the site's editor state starts afresh).
- *
- * A call never answered is kept waiting in main (`e2eUnanswered`): Electron rejects a call whose
- * pending answer main has garbage-collected ("reply was never sent"), which drew Try again at
- * whatever moment main collected it (#907).
- */
-async function answerEditorState(
-  electronApp: ElectronApplication,
-  answer: "never" | "error" | "none",
-): Promise<void> {
-  await electronApp.evaluate(
-    ({ ipcMain }, { channel, answer }) => {
-      ipcMain.removeHandler(channel);
-      ipcMain.handle(channel, () => {
-        if (answer === "never") {
-          return new Promise((resolve) => {
-            const global = globalThis as { e2eUnanswered?: unknown[] };
-            global.e2eUnanswered = [...(global.e2eUnanswered ?? []), resolve];
-          });
-        }
-        if (answer === "error") throw new Error("E2E: the editor's state can't be read");
-        return null;
-      });
-    },
-    { channel: "project:get-ui-state", answer },
-  );
-}
 
 /**
  * Puts a stand-in in front of the app's own files (`webforge-app://`): it serves them from the
@@ -245,7 +215,8 @@ test("shows the start-up screen while starting, then Try again if starting fails
   await expect(homePage(page)).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
 
   // A start that hasn't finished: the start-up screen, in the light theme, title bar and all.
-  await answerEditorState(app, "never");
+  // Held in main, never dropped: Electron rejects a call whose answer main has collected (#907).
+  const stateRead = await answerInMain(app, "project:get-ui-state", { held: true });
   await page.reload();
   await expect(startupScreen(page)).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -256,7 +227,8 @@ test("shows the start-up screen while starting, then Try again if starting fails
   );
 
   // A start that fails: what went wrong and Try again, never the start-up screen left up.
-  await answerEditorState(app, "error");
+  // Not the editor's state, which the window starts without (#3162).
+  const siteAsked = await answerInMain(app, "project:get-current", { fails: true });
   await page.reload();
   await expect(page.getByRole("alert")).toContainText(
     "Something went wrong starting Webforge. Your work is saved. Restart Webforge, and if it happens again, report it from Help › Report a Problem.",
@@ -265,7 +237,8 @@ test("shows the start-up screen while starting, then Try again if starting fails
   await expect(startupScreen(page)).toHaveCount(0);
 
   // Once the read works again, Try again starts the editor.
-  await answerEditorState(app, "none");
+  await stateRead();
+  await siteAsked();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(homePage(page)).toBeVisible({ timeout: APP_START_TIMEOUT_MS });
 });
