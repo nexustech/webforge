@@ -1,14 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { QUIET_ACTION_TOAST, Toaster, toast } from "@webforge/editor-ui";
+import { QUIET_ACTION_TOAST, Toaster, toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { noticeStory } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
+import { DEFAULT_PREFERENCES } from "../../shared/ipc/prefs.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { namedNotDrawn } from "../editor/image-file-name.js";
+import { createPreferencesStore } from "../shell/preferences-store.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { exportFailure, progressText } from "./export-command.js";
 
-// What an export and a publish say of the site's own components (C5, #2163). What a cancel says is
-// in ../publish/PublishNotices.stories.tsx.
+// What an export and a publish say of the site's own components (C5, #2163), and what the window
+// says of a failure nothing else shows (#3138). What a cancel says is in
+// ../publish/PublishNotices.stories.tsx.
 const meta = {
   title: "Shell/Build notices",
   component: Toaster,
@@ -64,3 +67,26 @@ export const PublishNotDrawn: Story = noticeStory(() => {
     { duration: Number.POSITIVE_INFINITY },
   );
 }, /in the Header just now/);
+
+/** Publish clicked while the last one is still ending (#3138). */
+export const PublishBusy: Story = noticeStory(() => {
+  toast(t("publish.run.busy"));
+}, /hasn't finished yet/);
+
+/** Something clicked that failed, with no message of its own (#3138). */
+export const ActionFailed: Story = noticeStory(() => {
+  toast.error(t("action.failed"));
+}, /didn't work/);
+
+/** A change to the app's settings that couldn't be saved (#3138): there until it's closed. */
+export const SettingsNotSaved: Story = noticeStory(() => {
+  createPreferencesStore(
+    { preferences: DEFAULT_PREFERENCES },
+    { preferences: () => Promise.reject(new Error("The disk is full")) },
+  ).change({ theme: "dark" });
+}, /couldn't save your last change/);
+
+/** What they told Start a Site about their business couldn't be read (#3138), as the site opens. */
+export const BusinessUnread: Story = noticeStory(() => {
+  toast.error(t("assistant.business.readFailed"), UNTIL_CLOSED);
+}, /told .* about your business/);

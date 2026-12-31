@@ -1,4 +1,4 @@
-import { type EditorLevel, toast } from "@webforge/editor-ui";
+import { type EditorLevel, toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js";
@@ -78,7 +78,10 @@ describe("createPreferencesStore (R9)", () => {
     await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(2));
     // The same notice both times, so a second one takes the first's place.
     for (const call of said.mock.calls) {
-      expect(call).toEqual([t("preferences.saveFailed"), { id: "preferences.saveFailed" }]);
+      expect(call).toEqual([
+        t("preferences.saveFailed"),
+        { id: "preferences.saveFailed", ...UNTIL_CLOSED },
+      ]);
     }
   });
 

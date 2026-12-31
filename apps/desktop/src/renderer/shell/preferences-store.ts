@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
 import { t } from "@webforge/i18n";
 import type { EditorMode } from "@webforge/model";
@@ -59,7 +59,10 @@ export function createPreferencesStore(
         // said: preferences.saveFailed
         reportFailure("preferences.save", error);
         // One notice, however many changes fail: a panel's edge dragged saves its width often.
-        toast.error(t("preferences.saveFailed"), { id: "preferences.saveFailed" });
+        toast.error(t("preferences.saveFailed"), {
+          id: "preferences.saveFailed",
+          ...UNTIL_CLOSED,
+        });
       });
     },
     changeMode(mode) {

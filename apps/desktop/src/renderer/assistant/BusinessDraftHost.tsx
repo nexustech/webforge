@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -80,7 +80,7 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   useEffect(() => {
     if (!missed) return;
     setUnread(false);
-    toast.error(t("assistant.business.readFailed"));
+    toast.error(t("assistant.business.readFailed"), UNTIL_CLOSED);
   }, [missed]);
 
   if (texts === null) return null;

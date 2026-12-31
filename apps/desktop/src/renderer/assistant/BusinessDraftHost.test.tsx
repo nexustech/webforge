@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -82,7 +82,9 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       await vi.waitFor(() => expect(read).toHaveBeenCalled());
       await new Promise((resolve) => setTimeout(resolve, 20));
       // With it off, nothing would have been written.
-      expect(said.mock.calls).toEqual(enabled ? [[t("assistant.business.readFailed")]] : []);
+      expect(said.mock.calls).toEqual(
+        enabled ? [[t("assistant.business.readFailed"), UNTIL_CLOSED]] : [],
+      );
       said.mockRestore();
     },
   );

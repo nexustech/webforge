@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { z } from "zod";
 import type { StoreApi } from "zustand/vanilla";
@@ -119,8 +119,7 @@ export function showCrashNotice(
   toast.info(t("storage.crash.message"), {
     id: "crashNotice",
     description: t("storage.crash.detail"),
-    duration: Number.POSITIVE_INFINITY,
-    closeButton: true,
+    ...UNTIL_CLOSED,
     action: {
       label: t("storage.crash.openFolder"),
       onClick: () => {

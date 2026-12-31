@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { createElement } from "react";
 import { createStore } from "zustand/vanilla";
@@ -54,8 +54,7 @@ export const previewArea: Area<WindowContext> = {
         toast(message, {
           id: LEFT_OUT_TOAST,
           description: leftOut.description,
-          duration: Number.POSITIVE_INFINITY,
-          closeButton: true,
+          ...UNTIL_CLOSED,
           action: { label: t("canvas.show"), onClick: leftOut.show },
         });
       },
