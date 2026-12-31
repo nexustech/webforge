@@ -237,7 +237,8 @@ test.describe("moving", () => {
   });
 
   test("runs one phrase over and over, and leaves one logo standing", async ({ page }) => {
-    const { logos, text } = await open(page, "one.html", { width: 3840 });
+    // Wide enough that forty copies don't cover it at the usual space, so they stand further apart.
+    const { logos, text } = await open(page, "one.html", { width: 7680 });
     await runs(text, -1);
     await expect(text.copies.locator("> *")).toHaveCount(40);
     await put(text, 0.9999);
