@@ -136,7 +136,7 @@ describe("projectFeature", () => {
       await invoke(projectChannels.create, { name: "Bakery", theme: "bistro" });
       const [, newSite] = session.create.mock.lastCall as unknown as [
         string,
-        { build: (writer: NewSiteWriter, path: string) => Promise<void> },
+        { build: (writer: NewSiteWriter, path: string) => Promise<unknown> },
       ];
       const built = vi.fn<NewSiteWriter["build"]>(async () => ({ status: "built", steps: [] }));
       const prepare = async () => ({ status: "failed" }) as const;

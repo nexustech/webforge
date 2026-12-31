@@ -59,7 +59,7 @@ export function storeFailure(error: unknown, event: string): StoreFailure {
 }
 
 /**
- * {@link storeFailure} for a save of the site itself, which also says a file SQLite could open
+ * {@link storeFailure} for a save of the site itself, or of its editor state, which also says a file SQLite could open
  * only to read is `read-only` (#2468): it refuses each write until the file is opened again. Most
  * are write-protected; on Windows, another program holding the file as it was opened does it too.
  * Not for the store's other writes, whose read-only messages say to update the app. A folder that

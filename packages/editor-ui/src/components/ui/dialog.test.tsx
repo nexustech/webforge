@@ -225,6 +225,30 @@ describe("a dialog with unsaved changes (#1439)", () => {
     expect(closing).toHaveBeenCalledOnce();
   });
 
+  it("takes the question away when the dialog closes meanwhile, as its save is done (#3162)", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const dialog = (open: boolean) => (
+      <Dialog open={open} onOpenChange={() => undefined}>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>Your settings.</DialogDescription>
+          <NameField />
+        </DialogContent>
+      </Dialog>
+    );
+    const { rerender } = render(dialog(false));
+    rerender(dialog(true));
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "page");
+    await user.keyboard("{Escape}");
+    expect(question()).not.toBeNull();
+
+    rerender(dialog(false));
+    expect(question()).toBeNull();
+    // Nor is it there the next time.
+    rerender(dialog(true));
+    expect(question()).toBeNull();
+  });
+
   it("counts a change from any part of the dialog, not only the last to report", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     function TwoParts() {

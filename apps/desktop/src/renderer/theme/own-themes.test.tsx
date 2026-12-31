@@ -105,6 +105,31 @@ describe("My themes (2.23)", () => {
     ).toBe("changed");
   });
 
+  it("has two changes made at once wait for one read of the list (#3162)", async () => {
+    const api = fakeApi([own(1, "Bakery")]);
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
+    const listed = () => names(themes.store.getState().themes);
+    const first = themes.ready().then(listed);
+    const second = themes.ready().then(listed);
+    expect(await first).toEqual(["Bakery"]);
+    expect(await second).toEqual(["Bakery"]);
+    expect(api.list).toHaveBeenCalledOnce();
+
+    // The list opened meanwhile reads it again: it's that read that's waited for.
+    const reads: (() => void)[] = [];
+    api.list.mockImplementation(
+      () => new Promise((resolve) => reads.push(() => resolve([own(1, "Bakery")]))),
+    );
+    const other = createOwnThemes(() => api, { notify: () => undefined });
+    const waits = other.ready().then(() => other.store.getState().read);
+    const later = other.refresh();
+    reads[0]?.();
+    await new Promise((resolve) => setTimeout(resolve));
+    reads[1]?.();
+    await later;
+    expect(await waits).toBe("done");
+  });
+
   it("renames a theme once main has kept it: refused, the list is as it was (#3162)", async () => {
     const api = fakeApi([own(1, "Bakery"), own(2, "Shop")]);
     const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
@@ -113,6 +138,10 @@ describe("My themes (2.23)", () => {
 
     api.keep.mockRejectedValueOnce(new Error("disk full"));
     expect(await themes.rename(own(2, "Corner shop"))).toBe(t("theme.own.renameFailed"));
+    expect(listed()).toEqual(["Bakery", "Shop"]);
+
+    api.keep.mockResolvedValueOnce("full");
+    expect(await themes.rename(own(2, "Corner shop"))).toBe(t("theme.own.renameFull"));
     expect(listed()).toEqual(["Bakery", "Shop"]);
 
     // A change still waiting goes first, so its old name can't come after the new one.

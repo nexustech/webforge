@@ -1,19 +1,9 @@
-import { rmSync, statSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { basename, dirname } from "node:path";
-import { errnoOf } from "@webforge/errors";
+import { type FileIdentity, fileIdentity } from "@webforge/storage";
 import type { MadeFile } from "../../shared/ipc/project.js";
 import type { ProjectResult } from "../../shared/ipc-contract.js";
 import { logFailure } from "../log.js";
-
-/** Which file is at `path` now: none, one told apart from any other there, or it can't be told. */
-function fileAt(path: string): string | "none" | "unknown" {
-  try {
-    const { dev, ino, size, mtimeNs } = statSync(path, { bigint: true });
-    return [dev, ino, size, mtimeNs].join(":");
-  } catch (error) {
-    return errnoOf(error) === "ENOENT" ? "none" : "unknown";
-  }
-}
 
 /** What the window is told of the new site saved at `path`: never its whole path. */
 export const madeFile = (path: string): MadeFile => ({
@@ -24,33 +14,45 @@ export const madeFile = (path: string): MadeFile => ({
 /** What there is to say of a new site that couldn't be made, or was and wouldn't open. */
 type NotMade = Extract<ProjectResult, { status: "failed" }>;
 
+/** The making of one new site: {@link beforeMaking}. */
+type Making = {
+  /** Its file is at its path: `file` tells it apart. */
+  readonly placed: (file: FileIdentity) => void;
+  /** It couldn't be made, or opened: removes the file it left, if it may, and says what to say. */
+  readonly failed: () => NotMade;
+};
+
 /**
- * Looks at `path` just before a new site is made there (#3162), and answers what to call once that
- * has failed. A new site's file is moved into place whole, then opened: one that then won't open
- * would stay, and a second try under another name would leave two.
+ * Looks at `path` just before a new site is made there (#3162). A new site's file is moved into
+ * place whole, then opened: one that then won't open would stay, and a second try under another
+ * name would leave two. Once the making has `failed`:
  *
- * - **No file was there:** the new one goes, as this call made it, and the site wasn't made.
- * - **The person chose to replace a file:** theirs has gone already, so the new one stays, and the
- *   failure names it and its folder. One that can't be removed, or told from what was there, stays
- *   the same way.
+ * - **Its file was never put in place:** whatever is there is somebody else's, such as one a synced
+ *   folder has just brought, so it's left alone.
+ * - **No file was there before it:** it goes, but only if the file there is certainly still the one
+ *   put there, as it goes for good.
+ * - **Otherwise** what's there stays, and the failure names it and its folder: the new site in place
+ *   of a file the person chose to replace, or one that can't be told apart, or removed.
  */
-export function beforeMaking(path: string): () => NotMade {
-  const before = fileAt(path);
-  return () => {
-    const now = fileAt(path);
-    if (now === before || now === "none") return { status: "failed", reason: "not-made" };
-    if (before === "none") {
-      try {
-        rmSync(path);
-        return { status: "failed", reason: "not-made" };
-      } catch (error) {
-        logFailure("Webforge could not remove a new site it couldn't open", error);
+export function beforeMaking(path: string): Making {
+  const free = !existsSync(path);
+  let made: { readonly file: FileIdentity } | undefined;
+  return {
+    placed: (file) => {
+      made = { file };
+    },
+    failed: () => {
+      const notMade: NotMade = { status: "failed", reason: "not-made" };
+      if (made === undefined || !existsSync(path)) return notMade;
+      if (free && made.file !== undefined && fileIdentity(path) === made.file) {
+        try {
+          rmSync(path);
+          return notMade;
+        } catch (error) {
+          logFailure("Webforge could not remove a new site it couldn't open", error);
+        }
       }
-    }
-    return {
-      status: "failed",
-      reason: "not-made",
-      made: madeFile(path),
-    };
+      return { ...notMade, made: madeFile(path) };
+    },
   };
 }

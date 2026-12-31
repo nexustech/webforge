@@ -1,4 +1,4 @@
-import { removeUnfinished } from "@webforge/storage";
+import { type FileIdentity, removeUnfinished } from "@webforge/storage";
 import type { ProjectFailureReason, ProjectResult } from "../../shared/ipc-contract.js";
 import type { WriterOutcomeOf } from "../../shared/storage-writer-protocol.js";
 import { log, logFailure } from "../log.js";
@@ -31,8 +31,11 @@ const SITE_ZIP_FAILURES = {
   ProjectFailureReason
 >;
 
-/** Builds the new site's file at `path`, named `name`, from what was read; throws if it can't. */
-export type BuildReadSite = (path: string, name: string) => Promise<void>;
+/**
+ * Builds the new site's file at `path`, named `name`, from what was read, and answers which file it
+ * is (#3162); throws if it can't.
+ */
+export type BuildReadSite = (path: string, name: string) => Promise<FileIdentity>;
 
 /** Nothing read: why, or `canceled` when it was stopped, as Webforge quits, say. */
 type NotRead = Extract<ProjectResult, { status: "failed" | "canceled" }>;
@@ -137,7 +140,7 @@ export function createSiteReaders(
         opening.building = path;
         let failed = false;
         try {
-          siteBuilt(
+          return siteBuilt(
             await thread.ask("build-read-site", { read: token, sitePath: path, name }),
             "The new site couldn't be built from what was read",
           );

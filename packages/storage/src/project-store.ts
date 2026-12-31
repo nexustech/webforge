@@ -143,7 +143,8 @@ export class ProjectStore {
    * a half-created project.
    */
   static create(path: string, options: CreateProjectOptions): ProjectStore {
-    createProjectFile(path, options.name, options.timed);
+    const file = createProjectFile(path, options.name, options.timed);
+    options.placed?.(file);
     const timed = options.timed ?? untimed;
     return timed("check the new file", () => ProjectStore.open(path));
   }

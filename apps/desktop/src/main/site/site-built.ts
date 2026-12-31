@@ -1,3 +1,4 @@
+import type { FileIdentity } from "@webforge/storage";
 import type { BuildSiteOutcome } from "../../shared/storage-writer-protocol.js";
 import { recordSteps } from "../step-timings.js";
 
@@ -19,10 +20,11 @@ class SiteBuildError extends Error {
 
 /**
  * Goes on once a thread has built a new site's file, recording the steps it timed (#1560) under
- * their names. One that failed throws, as `message`, with the thread's error code, so the log says
- * what it said when main built the file.
+ * their names, and answers which file it is (#3162). One that failed throws, as `message`, with the
+ * thread's error code, so the log says what it said when main built the file.
  */
-export function siteBuilt(built: BuildSiteOutcome, message: string): void {
+export function siteBuilt(built: BuildSiteOutcome, message: string): FileIdentity {
   if (built.status !== "built") throw new SiteBuildError(message, built.code);
   recordSteps(built.steps);
+  return built.file;
 }

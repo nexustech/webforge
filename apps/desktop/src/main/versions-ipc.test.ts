@@ -624,7 +624,7 @@ describe("the versions IPC calls (4.6)", () => {
 
     expect(
       await invoke(versionsChannels.openAsNewSite, sessionId, saved.version.id, "Copy"),
-    ).toEqual({ status: "canceled" });
+    ).toMatchObject({ status: "canceled", made: { fileName: expect.stringMatching(/\.wforge$/) } });
 
     expect(saveAgain).toHaveBeenCalledExactlyOnceWith("go");
     expect(session.current()?.sessionId).toBe(sessionId);

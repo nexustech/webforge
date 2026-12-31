@@ -32,9 +32,10 @@ function siteFile(dir: string, name: string): string {
 /**
  * The app's own session, queue, site switch and hand-off, around a window that shows the site it
  * loaded for, as the editor's does, and starts over when it's told to. Its Save and Open dialogs
- * wait for `save`; `flush` says whether the open site's changes could be saved.
+ * wait for `save`; `flush` says whether the open site's changes could be saved. `recent` is the one
+ * site in Recent.
  */
-function setUp(dir: string, open: string) {
+function setUp(dir: string, open: string, recent?: string) {
   const session = sessionForTest();
   const fake = fakeIpc();
   const window = { shows: undefined as string | undefined, loads: 0 };
@@ -87,6 +88,7 @@ function setUp(dir: string, open: string) {
     projectDepsForTest({
       session,
       dialogs,
+      recent: { ...projectDepsForTest({ session, dialogs }).recent, pathOf: async () => recent },
       template: shippedTemplateReader(TEMPLATES_DIR),
       ...siteSwitch.switches,
     }),
@@ -215,6 +217,23 @@ describe("a site saved from a dialog that outlived the page that asked (#3162)",
     expect(await answer).toMatchObject({ status: "failed" });
     expect(failed).toHaveBeenCalledOnce();
     expect(session.currentPath()).toBe(florist);
+  });
+
+  it("shows the recent site chosen while another was being handed over", async () => {
+    const dir = tempDir();
+    const cafe = siteFile(dir, "Cafe");
+    const app = setUp(dir, siteFile(dir, "Bakery"), cafe);
+    apps.push(app);
+    await app.start();
+
+    // Clicked before the window has started over with the site handed to it.
+    const handedOver = app.handOff.open(siteFile(dir, "Florist"));
+    const answer = app.invoke(projectChannels.openRecent, "0".repeat(32));
+    await handedOver;
+    await answer;
+
+    expect(app.session.currentPath()).toBe(cafe);
+    expect(app.window.shows).toBe(app.session.current()?.sessionId);
   });
 
   it.each(["stay", "leave"] as const)(

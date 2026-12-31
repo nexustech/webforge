@@ -2,7 +2,7 @@ import { Button, TourCard } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useStore } from "zustand";
 import type { HelpApi } from "../../shared/ipc/help.js";
-import { bundledHelpLibrary, type HelpLibrary, openHelpWith } from "../help/index.js";
+import { bundledHelpIndex, openHelpWith } from "../help/index.js";
 import { REGION_ATTRIBUTE } from "../shell/regions.js";
 import { NUMBERED_STEPS, TOUR_STEPS } from "./tour-steps.js";
 import type { Tour } from "./tour-store.js";
@@ -12,15 +12,13 @@ export type TourCardsProps = {
   readonly tour: Tour;
   /** Opens a step's help page (*Learn more*). */
   readonly help: Pick<HelpApi, "open">;
-  /** The help pages, for their titles; the bundled ones by default. */
-  readonly library?: HelpLibrary;
 };
 
 /**
  * The tour's cards (OB-1…OB-3): the offer, then each step beside its control, then where help is.
  * None while the tour is closed.
  */
-export function TourCards({ tour, help, library }: TourCardsProps) {
+export function TourCards({ tour, help }: TourCardsProps) {
   const stage = useStore(tour.stage);
   if (stage === "closed") return null;
 
@@ -53,9 +51,7 @@ export function TourCards({ tour, help, library }: TourCardsProps) {
   if (step === undefined) return null;
   const last = stage === TOUR_STEPS.length - 1;
   const page =
-    step.helpPage === undefined
-      ? undefined
-      : (library ?? bundledHelpLibrary()).pages.get(step.helpPage);
+    step.helpPage === undefined ? undefined : bundledHelpIndex().pages.get(step.helpPage);
   const { anchor } = step;
   return (
     <TourCard

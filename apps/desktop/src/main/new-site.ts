@@ -1,7 +1,7 @@
 import { basename, extname, join } from "node:path";
 import { t } from "@webforge/i18n/main";
 import { DEFAULT_THEME, type SiteDoc } from "@webforge/model";
-import type { ProjectStore } from "@webforge/storage";
+import type { FileIdentity, ProjectStore } from "@webforge/storage";
 import { BLANK_TEMPLATE_ID, siteFromTemplate, type TemplateId } from "@webforge/templates";
 import { readTemplate, type TemplateFolder } from "@webforge/templates/node";
 import { themePreset } from "@webforge/themes";
@@ -14,7 +14,7 @@ import type {
   PrepareOutcome,
 } from "../shared/storage-writer-protocol.js";
 import { e2eValue } from "./e2e-hooks.js";
-import type { SessionStores } from "./session-stores.js";
+import type { Placed, SessionStores } from "./session-stores.js";
 import { siteBuilt } from "./site/site-built.js";
 import type { LeaveAnswer } from "./site/site-switch.js";
 import { timeStep, timeStepLater } from "./step-timings.js";
@@ -27,7 +27,8 @@ import type { StorageWriter } from "./storage-writer.js";
  * (`site-readers.ts`).
  */
 export type NewSiteToMake = {
-  readonly build: (writer: NewSiteWriter, path: string) => Promise<void>;
+  /** Makes the file at `path`, whole, and answers which file it is (#3162). */
+  readonly build: (writer: NewSiteWriter, path: string) => Promise<FileIdentity>;
   /**
    * Once the file is made and before it takes the open site's place: saves what the person typed
    * meanwhile, as the window goes on working while the file is built (#2751). `stay` when that
@@ -99,19 +100,21 @@ export function newSiteWriter(writer: Pick<StorageWriter, "ask" | "discard">): N
  * A new site's file at `path`, built off main as `newSite` says, if it says, and opened: "check the
  * new file", the one step on main, a read as every opening's is. A file at `path` is replaced only
  * by a whole new site (#1870): one that fails (a damaged template image, a full disk) or a crash
- * leaves it as it was, and the temporary file goes.
+ * leaves it as it was, and the temporary file goes. `placed` is told which file the new site's is
+ * once it's at `path`, which it then may still not open from (#3162).
  */
 export async function newSiteStore(
   stores: Pick<SessionStores, "openStore" | "createStore">,
   writer: StorageWriter,
   path: string,
-  newSite?: NewSiteToMake,
+  newSite: NewSiteToMake | undefined,
+  placed: Placed,
 ): Promise<ProjectStore> {
   if (newSite === undefined) {
     const name = basename(path, extname(path)).trim() || t("site.untitledName");
-    return stores.createStore(path, name);
+    return stores.createStore(path, name, placed);
   }
-  await newSite.build(newSiteWriter(writer), path);
+  placed(await newSite.build(newSiteWriter(writer), path));
   return timeStep("check the new file", () => stores.openStore(path));
 }
 
@@ -158,7 +161,7 @@ export async function makeNewSite(
   request: NewSiteRequest,
   template: TemplateReader,
   country: string,
-): Promise<void> {
+): Promise<FileIdentity> {
   // The quick start's own colours on the preset (3.11b), or the preset as it is.
   const theme = request.themeTokens ?? themePreset(request.theme) ?? DEFAULT_THEME;
   const folder = template(request.template ?? BLANK_TEMPLATE_ID);
@@ -182,7 +185,7 @@ export async function makeNewSite(
   // A request the thread refused never took its images: let them go. One it took is gone already,
   // and discarding it does nothing.
   if (built.status !== "built") for (const item of items) writer.discard(item.prepared);
-  siteBuilt(built, `Template ${folder.template.id}'s site couldn't be built`);
+  return siteBuilt(built, `Template ${folder.template.id}'s site couldn't be built`);
 }
 
 /**

@@ -223,11 +223,11 @@ export function createWriterJobs(
       }
     };
     try {
-      buildSiteFile(sitePath, name, content, timed);
+      const file = buildSiteFile(sitePath, name, content, timed);
+      return { status: "built", steps, ...(file === undefined ? {} : { file }) };
     } catch (error) {
       return { status: "failed", code: errorCode(error) };
     }
-    return { status: "built", steps };
   };
   /**
    * The sites read and waiting to be built (#2751), by the id of the message that read them. The

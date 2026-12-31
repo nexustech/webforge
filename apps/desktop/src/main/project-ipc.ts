@@ -352,17 +352,18 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             });
           }),
         listRecent: () => recent.list(session.currentPath()),
-        openRecent: async (id) => {
-          const path = await recent.pathOf(id);
-          if (path === undefined) {
-            return { status: "failed", reason: "not-found" };
-          }
-          const result = await open(path);
-          if (result.status === "failed" && result.reason === "not-found") {
-            await recent.remove(id);
-          }
-          return result;
-        },
+        openRecent: (id) =>
+          forPage(async () => {
+            const path = await recent.pathOf(id);
+            if (path === undefined) {
+              return { status: "failed", reason: "not-found" };
+            }
+            const result = await open(path);
+            if (result.status === "failed" && result.reason === "not-found") {
+              await recent.remove(id);
+            }
+            return result;
+          }),
         pinRecent: async (id, pinned) => {
           await recent.setPinned(id, pinned);
         },

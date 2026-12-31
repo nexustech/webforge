@@ -239,6 +239,7 @@ export const REFUSAL_KEYS = [
   "stylesheet.move.inside",
   "stylesheet.move.keptColours",
   "theme.own.full",
+  "theme.own.renameFull",
   "versionHistory.readOnly",
   "versionHistory.readOnly.change",
   "site.keptCopy.saveOverOpenSite",

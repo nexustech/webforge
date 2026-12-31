@@ -227,6 +227,10 @@ const HELP = "docs/help";
 const HELP_README = `${HELP}/README.md`;
 const HELP_LINKS = `${RENDERER}/help/help-links.json`;
 
+/** Whether a plan that touches `files` changes what `pnpm help-index` makes the index from (#3004). */
+export const touchesHelp = (files: readonly string[]): boolean =>
+  files.some((path) => path.startsWith(`${HELP}/`) || path === HELP_LINKS);
+
 /** `links`, the **?** topics' table, with `topic` opening page `page`. */
 export function addHelpTopic(links: string, topic: string, page: string): string {
   if (Object.hasOwn(JSON.parse(links) as object, topic)) {
@@ -281,7 +285,7 @@ export function helpPlan(root: string, names: Names, today: string, topic: strin
       ],
       ...opens,
     },
-    next: [`Write ${page} and its line in ${HELP_README}; ${button}`],
+    next: [`Write ${page} and its line in ${HELP_README}, then run pnpm help-index; ${button}`],
   };
 }
 

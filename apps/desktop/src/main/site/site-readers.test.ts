@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { changedDocuments, createSite, type SiteDoc } from "@webforge/model";
 import {
   type CreateProjectStep,
@@ -379,12 +379,58 @@ describe("createSiteReaders (#2751)", () => {
         });
       });
       await held.reached;
+      // A synced folder brings one of that name meanwhile: it isn't the build's to remove, or to name.
+      writeFileSync(join(dir, "new.wforge"), "from another computer");
 
       if (how === "stopped") await readers.closing();
       else await held.stop();
 
       expect(await making).toEqual({ status: "failed", reason: "not-made" });
       expect(beforeOpen).not.toHaveBeenCalled();
+      expect(session.current()?.fileName).toBe("open.wforge");
+      expect(readFileSync(join(dir, "new.wforge"), "utf8")).toBe("from another computer");
+      await session.close();
+    },
+  );
+
+  it.each([
+    ["a site's ZIP", false],
+    ["a site's ZIP", true],
+    ["a version", false],
+    ["a version", true],
+  ])(
+    "removes the new site from %s when it won't open, unless it replaced a file: %s (#3162)",
+    async (what, replaces) => {
+      const from = join(tempDir(), "open.wforge");
+      const id = siteFileWithVersion(from, siteNamed("Bakery"));
+      const zip = await zipAt(join(tempDir(), "site.zip"), "Bakery");
+      const session = sessionForTest();
+      await session.open(from);
+      const made = join(dir, "new.wforge");
+      if (replaces) writeFileSync(made, "theirs");
+      const { open } = ProjectStore;
+      vi.spyOn(ProjectStore, "open").mockImplementation((path, options) => {
+        if (path === made) throw new Error("It won't open");
+        return open.call(ProjectStore, path, options);
+      });
+
+      const result = await inlineSiteReaders().withReader(async (reader) => {
+        const read = await (what === "a version"
+          ? session.forSession(session.current()?.sessionId ?? "").readVersionToOpen(id, reader)
+          : reader.readZip(zip));
+        if (read.status !== "read") throw new Error(read.status);
+        return session.create(made, {
+          build: (_writer, at) => read.build(at, "New"),
+          beforeOpen: async () => "go",
+        });
+      });
+
+      expect(result).toEqual({
+        status: "failed",
+        reason: "not-made",
+        ...(replaces ? { made: { fileName: "new.wforge", folder: basename(dir) } } : {}),
+      });
+      expect(readdirSync(dir)).toEqual(replaces ? ["new.wforge"] : []);
       expect(session.current()?.fileName).toBe("open.wforge");
       await session.close();
     },

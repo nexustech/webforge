@@ -13,6 +13,7 @@ import {
   UPSERT_DOCUMENT,
 } from "./connection.js";
 import { stampContent } from "./content-check.js";
+import { type FileIdentity, fileIdentity } from "./file-identity.js";
 import { sha256 } from "./hash.js";
 import {
   type MetaValue,
@@ -259,12 +260,17 @@ function insertVersions(
 /**
  * Renames the finished file at `tempPath` over `path`, the one moment a file there is replaced, and
  * on macOS and Linux flushes its folder, so the rename is kept too.
+ *
+ * Answers the file's identity, for whoever may have to remove it: taken before the rename, so no
+ * other file put at `path` since can be taken for it (#3162).
  */
-function moveIntoPlace(tempPath: string, path: string, timed: CreateStepTimer): void {
+function moveIntoPlace(tempPath: string, path: string, timed: CreateStepTimer): FileIdentity {
+  const identity = fileIdentity(tempPath);
   timed("move into place", () => {
     renameSync(tempPath, path);
     flushFolderOf(path);
   });
+  return identity;
 }
 
 /**
@@ -278,25 +284,26 @@ export function createProjectFile(
   path: string,
   name: string,
   timed: CreateStepTimer = untimed,
-): void {
-  makeFile(path, name, timed);
+): FileIdentity {
+  return makeFile(path, name, timed);
 }
 
 /**
  * Makes the new project's file at `path`: empty, or filled with `content`. First deletes what an
  * earlier create of the same site left ({@link removeUnfinished}). One that fails deletes its file.
+ * Answers the made file's identity.
  */
 function makeFile(
   path: string,
   name: string,
   timed: CreateStepTimer,
   content?: NewSiteContent,
-): void {
+): FileIdentity {
   removeUnfinished(path);
   const tempPath = tempPathFor(path);
   try {
     buildProjectFile(tempPath, name, timed, content);
-    moveIntoPlace(tempPath, path, timed);
+    return moveIntoPlace(tempPath, path, timed);
   } catch (error) {
     // With no journal, a failed build can't be rolled back: the whole file goes.
     rmSync(tempPath, { force: true });
@@ -310,13 +317,13 @@ function makeFile(
  * thread runs it, off the main thread, while nothing has the file open. A file at `path` is
  * replaced only by a whole new site: a build that fails, or a crash, leaves it as it was, and the
  * temporary file goes (or, after a crash, goes with the next create of the same site). The made
- * file holds what `ProjectStore`'s own writes would have, row for row.
+ * file holds what `ProjectStore`'s own writes would have, row for row. Answers its identity.
  */
 export function buildSiteFile(
   path: string,
   name: string,
   content: NewSiteContent,
   timed: CreateStepTimer = untimed,
-): void {
-  makeFile(path, name, timed, content);
+): FileIdentity {
+  return makeFile(path, name, timed, content);
 }

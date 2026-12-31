@@ -288,14 +288,15 @@ export class ProjectSession {
    *
    * New Site (2.14a), a site's ZIP and a version opened as a new site give `newSite`: its `build`
    * has a thread build the whole file, named as they say, with its pages, theme and Media, off the
-   * main thread, before it opens (#2614, #2751). The file is made under a temporary name it is moved from
-   * only once whole: one that fails leaves a file at `path` as it was, and the open site stays open
-   * (#1870). One made whole that then won't open is removed, unless it replaced another, and the
-   * failure says so ({@link beforeMaking}, #3162).
+   * main thread, before it opens (#2614, #2751). The file is made under a temporary name it is
+   * moved from only once whole: one that fails leaves a file at `path` as it was, and the open site
+   * stays open (#1870). One put in place that then won't open is removed, unless it replaced
+   * another, and the failure says so ({@link beforeMaking}, #3162).
    *
-   * The open site goes on being edited while the file is built, so what was typed meanwhile is saved
-   * before the new site takes its place (`beforeOpen`): `canceled` when it can't be and the person
-   * kept working, naming the new site's file, which stays. Not when the new site replaces the open one's own file: that site has gone.
+   * The open site goes on being edited while the file is built, so what was typed meanwhile is
+   * saved before the new site takes its place (`beforeOpen`): `canceled` when it can't be and the
+   * person kept working, naming the new site's file, which stays. Not when the new site replaces
+   * the open one's own file: that site has gone.
    */
   async create(path: string, newSite?: NewSiteToMake): Promise<ProjectResult> {
     const target = withProjectExtension(path);
@@ -308,8 +309,14 @@ export class ProjectSession {
     if (replaced !== undefined) {
       await this.close();
     }
-    const notMade = beforeMaking(target);
-    const made = await newSiteStore(this.#stores, this.#writer, target, newSite).then(
+    const making = beforeMaking(target);
+    const made = await newSiteStore(
+      this.#stores,
+      this.#writer,
+      target,
+      newSite,
+      making.placed,
+    ).then(
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );
@@ -331,7 +338,7 @@ export class ProjectSession {
       }),
     );
     if (result.status !== "failed") return result;
-    const failed = notMade();
+    const failed = making.failed();
     if (replaced !== undefined) {
       await this.#replaceWith(
         replaced.path,
