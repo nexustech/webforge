@@ -97,6 +97,8 @@ function setUp(
   return { invoke, invokeRaw, invokeFrom, session };
 }
 
+type Invoke = ReturnType<typeof setUp>["invoke"];
+
 /** A ZIP of a new site called `name`, with a version, written as Save a Copy as ZIP writes it. */
 async function siteZip(name: string): Promise<string> {
   const dir = tempDir();
@@ -408,6 +410,33 @@ describe("projectFeature", () => {
 
     expect(order).toEqual(["before", "create", "before", "open"]);
   });
+
+  it.each([
+    ["New Site", (invoke: Invoke) => invoke(projectChannels.create, bakery)],
+    ["a site's ZIP", (invoke: Invoke) => invoke(projectChannels.openZip)],
+  ])(
+    "has %s save the open site again before it's opened, told how it was left (#2751)",
+    async (_, make) => {
+      const zip = await siteZip("Rosa's Bakery");
+      const saveAgain = vi.fn(async () => "stay" as const);
+      const { invoke, session } = setUp(
+        { chooseSiteZipToOpen: async () => zip },
+        { beforeSwitch: async () => "left-unsaved", saveAgain },
+      );
+      const answers: string[] = [];
+      vi.mocked(session.create as unknown as ProjectSession["create"]).mockImplementation(
+        async (_path, newSite) => {
+          answers.push((await newSite?.beforeOpen()) ?? "");
+          return opened;
+        },
+      );
+
+      await make(invoke);
+
+      expect(saveAgain).toHaveBeenCalledExactlyOnceWith("left-unsaved");
+      expect(answers).toEqual(["stay"]);
+    },
+  );
 
   it("closes the open site once it's saved, and never for an opening that's been replaced (#1016)", async () => {
     const order: string[] = [];

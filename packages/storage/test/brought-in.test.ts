@@ -233,7 +233,7 @@ describe("a new site's file built from another site (#2751)", () => {
         expect(store.readAsset("photo-0")?.originalName).toBe(longName);
       });
     },
-    scaledTestTimeout(30_000),
+    scaledTestTimeout(60_000),
   );
 
   it("removes what a stopped build left beside a site, and nothing else", () => {

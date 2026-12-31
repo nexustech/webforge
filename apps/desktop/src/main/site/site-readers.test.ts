@@ -241,6 +241,39 @@ describe("createSiteReaders (#2751)", () => {
     await session.close();
   });
 
+  it("holds saves back until the thread has let the file go, not only until it's told to stop", async () => {
+    const { thread, reached } = heldThread("read-version");
+    let end: () => void = () => undefined;
+    const ended = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const readers = createSiteReaders(() => ({
+      ask: thread.ask,
+      // Its answers stop at once; the thread itself ends a moment later, its file still open.
+      stop: async () => {
+        await thread.stop();
+        await ended;
+      },
+    }));
+    let released = false;
+    const reading = readers.withReader((reader) =>
+      reader.readVersion("v1", async (read) => {
+        const answer = await read(join(dir, "site.wforge"));
+        released = true;
+        return answer;
+      }),
+    );
+    await reached;
+
+    readers.stopReadingVersions();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(released).toBe(false);
+
+    end();
+    expect(await reading).toEqual({ status: "canceled" });
+    expect(released).toBe(true);
+  });
+
   it("never starts a read stopped while it waited for the gate", async () => {
     const { thread, ask } = heldThread("read-version");
     const readers = createSiteReaders(() => thread);

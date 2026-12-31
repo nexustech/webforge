@@ -340,6 +340,18 @@ describe("ProjectSession", () => {
     left.close();
   });
 
+  it("saves nothing again when the new site replaced the open one's own file (#2751)", async () => {
+    const open = join(dir, "open.wforge");
+    await session.create(open);
+    // The site it would save is gone, as the person asked: nothing left to save, or to ask about.
+    const beforeOpen = vi.fn(async () => "stay" as const);
+
+    const result = await session.create(open, newSiteOf("New", site, { beforeOpen }));
+
+    expect(result).toMatchObject({ status: "opened", project: { name: "New" } });
+    expect(beforeOpen).not.toHaveBeenCalled();
+  });
+
   it("keeps the open site, and the new file whole and unopened, when its last changes can't be saved (#2751)", async () => {
     await session.create(join(dir, "open.wforge"));
     const made = join(dir, "new.wforge");
