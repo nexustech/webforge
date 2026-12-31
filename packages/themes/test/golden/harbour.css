@@ -538,6 +538,14 @@
     }
   }
 }
+@layer components {
+  :is(.text-body, .collapse-content)
+    blockquote:not([class], .wf-own *, .site-custom-code *) {
+    margin-block: calc(var(--spacing) * 4);
+    border-inline-start: 4px solid;
+    padding-inline-start: calc(var(--spacing) * 6);
+  }
+}
 @utility site-faq-item {
   @media (prefers-reduced-motion: reduce) {
     &[open].collapse-arrow > .collapse-title::after {
