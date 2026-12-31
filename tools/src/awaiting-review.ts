@@ -1,41 +1,32 @@
-// Flags the ready pull requests whose CI has passed while their auto-merge is off, so none sits
+// Lists the ready pull requests whose CI has passed while their auto-merge is off, so none sits
 // green unseen (CLAUDE.md, Workflow › CI and merging). A stream sends its PR for its merge review
 // while CI runs, and tells the coordinating session once it's green, which turns auto-merge on.
 // Auto-fix wakes a stream only when its CI fails, so a green PR can sit unseen until someone looks:
 // on 28 Nov 2026 three sat for eight hours.
 //
 // An open, ready PR into `main` from this repository, with auto-merge off, whose latest
-// pull-request CI run on its head has passed, gets the label `awaiting merge review`, and is
-// listed in the pinned issue Stuck pull requests by merge-queue.yml's `report` job. It loses the
-// label once auto-merge is on, it goes back to draft or closes, its base moves off `main`, or a new
-// push starts CI again. It posts no comment on the PR: one could wake the PR's session through
-// Auto-fix for nothing, and the label and the pinned issue are the signal (#2723; product owner,
-// 21 Dec 2026).
+// pull-request CI run on its head has passed, is listed in the pinned issue Stuck pull requests by
+// merge-queue.yml's hourly `report` job. The coordinating session's own watcher
+// (.claude/skills/coordinator-resume/scripts/review-wake.py) reads the same from CI every few
+// minutes. Until 31 Dec 2026 such a PR also got a label, which GitHub had refused for nine days
+// with nobody told, so the label went and what can't be read now fails the job (#3036; product
+// owner, 30 Dec 2026).
 // The release pull request waits for a release on purpose (docs/releasing.md), so it's left out.
 //
-// Usage: node tools/src/awaiting-review.ts [--dry-run] [--section <file>]
-//   --dry-run         only say what would change
+// Usage: node tools/src/awaiting-review.ts [--section <file>]
 //   --section <file>  also write the Stuck pull requests issue's section listing the waiting PRs
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
-// `.github/workflows/awaiting-review.yml` runs it when CI starts or finishes and when auto-merge,
-// draft or closing changes a PR; merge-queue.yml's hourly `report` job runs it as the backstop.
-// It reads numbers, SHAs and dates from GitHub's API and passes them to `gh` as arguments, never
-// through a shell, and never checks out or runs a pull request's code.
+// It only reads, and passes numbers and SHAs from GitHub's API to `gh` as arguments, never through
+// a shell, and never checks out or runs a pull request's code.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
 
 import { writeFileSync } from "node:fs";
 import { parseArgs as parseNodeArgs } from "node:util";
 import { commitSha, type Gh, gh as realGh } from "@webforge/tools/lib/gh";
+import { messageOf } from "@webforge/tools/lib/run";
 import { plainTitle } from "@webforge/tools/lib/titles";
 import { z } from "zod";
-
-/** The label on a ready pull request whose CI has passed while its auto-merge is off. */
-export const LABEL = "awaiting merge review";
-
-const LABEL_COLOUR = "fbca04";
-const LABEL_DESCRIPTION =
-  "CI passed, auto-merge off: its merge review, or auto-merge once reviewed";
 
 /** The release pull request's branch, which release-please names (docs/releasing.md). The merge
  * queue's `report` job leaves it out by the same name (keep the two in step). */
@@ -51,7 +42,6 @@ const pullRequestSchema = z.object({
   headRefName: z.string(),
   headRefOid: commitSha,
   autoMergeRequest: z.object({}).loose().nullable(),
-  labels: z.array(z.object({ name: z.string() })),
 });
 export type PullRequest = z.infer<typeof pullRequestSchema>;
 
@@ -104,45 +94,21 @@ export interface Waiting {
   readonly passedAt: string;
 }
 
-/** What to change: labels to add and take off, and every PR that waits. */
-export interface Plan {
-  readonly add: readonly number[];
-  readonly remove: readonly number[];
-  /** Longest wait first. */
-  readonly waiting: readonly Waiting[];
-}
-
 /**
- * Which pull requests get or lose the label.
- * - `open`: the open pull requests into `main`.
- * - `labelled`: every pull request with the label, by search: open or not, into `main` or not.
- *   It can lag, so an open PR's own labels count instead.
- * - `passed`: when CI passed on each candidate's head (by PR number), for those it has.
+ * The pull requests that wait, longest first: of `open` (those open into `main`), each candidate
+ * that `passed` has, by its number, with when CI passed on its head.
  */
-export function plan(input: {
-  readonly open: readonly PullRequest[];
-  readonly labelled: readonly number[];
-  readonly passed: ReadonlyMap<number, string>;
-}): Plan {
-  const waiting: Waiting[] = [];
-  for (const pr of input.open) {
-    const at = input.passed.get(pr.number);
-    if (at === undefined || !isCandidate(pr)) continue;
-    const { number, title, url } = pr;
-    waiting.push({ number, title, url, passedAt: at });
-  }
-  waiting.sort((a, b) => a.passedAt.localeCompare(b.passedAt) || a.number - b.number);
-  const waits = new Set(waiting.map((pr) => pr.number));
-  const open = new Set(input.open.map((pr) => pr.number));
-  const labelled = new Set(input.labelled.filter((number) => !open.has(number)));
-  for (const pr of input.open) {
-    if (pr.labels.some((label) => label.name === LABEL)) labelled.add(pr.number);
-  }
-  return {
-    add: waiting.filter((pr) => !labelled.has(pr.number)).map((pr) => pr.number),
-    remove: [...labelled].filter((number) => !waits.has(number)).sort((a, b) => a - b),
-    waiting,
-  };
+export function waitingOf(
+  open: readonly PullRequest[],
+  passed: ReadonlyMap<number, string>,
+): Waiting[] {
+  return open
+    .filter(isCandidate)
+    .flatMap(({ number, title, url }) => {
+      const at = passed.get(number);
+      return at === undefined ? [] : [{ number, title, url, passedAt: at }];
+    })
+    .toSorted((a, b) => a.passedAt.localeCompare(b.passedAt) || a.number - b.number);
 }
 
 /** How long since `from`, in whole minutes: "45 min", "3 h 5 min". */
@@ -157,7 +123,7 @@ export function section(waiting: readonly Waiting[], now: Date): string {
   const lines = [
     "### Green, with auto-merge off",
     "",
-    `Ready pull requests into \`main\` whose CI has passed and whose auto-merge is off, labelled \`${LABEL}\`,`,
+    "Ready pull requests into `main` whose CI has passed and whose auto-merge is off,",
     "however briefly: each waits for its merge review, or, reviewed, for its auto-merge, or for",
     "a PR in flight.",
     "",
@@ -175,31 +141,23 @@ export function section(waiting: readonly Waiting[], now: Date): string {
   return `${lines.join("\n")}\n`;
 }
 
-const ISSUE = "repos/{owner}/{repo}/issues";
-
 /** What `gh` prints for `args`, parsed as JSON: an array of `schema`'s. */
 function ghJson<T extends z.ZodType>(schema: T, gh: Gh, args: readonly string[]): z.infer<T>[] {
   return z.array(schema).parse(JSON.parse(gh(args)));
 }
 
 /**
- * Reads the pull requests and their CI, then adds and takes off labels (or, on a dry run, only says
- * so). Gives what it did, line by line, and the issue's {@link section}. A change GitHub refuses
- * for one PR is reported as a warning and the rest go on.
+ * Reads the pull requests and their CI: the ones that wait, line by line, and the issue's
+ * {@link section}. Throws when GitHub can't be read, as a list with a gap would look whole.
  */
-export function flagAwaitingReview(
-  options: { readonly dryRun: boolean; readonly now: Date },
+export function listAwaitingReview(
+  now: Date,
   gh: Gh = realGh,
 ): { readonly lines: readonly string[]; readonly section: string } {
   const open = ghJson(pullRequestSchema, gh, [
     ...["pr", "list", "--base", "main", "--state", "open", "--limit", "200"],
     ...["--json", PR_FIELDS],
   ]);
-  // By search, which can lag a change by a minute; the open PRs' own labels above can't.
-  const labelled = ghJson(z.object({ number: z.number().int().positive() }), gh, [
-    ...["pr", "list", "--state", "all", "--label", LABEL, "--limit", "200"],
-    ...["--json", "number"],
-  ]).map((pr) => pr.number);
   const passed = new Map<number, string>();
   for (const pr of open.filter(isCandidate)) {
     // A pull-request run on the head, as the merge queue reads it (`ci-of.ts`): a "Run workflow"
@@ -212,69 +170,28 @@ export function flagAwaitingReview(
     const at = passedAt(runs);
     if (at !== null) passed.set(pr.number, at);
   }
-  const changes = plan({ open, labelled, passed });
-
-  const lines: string[] = [];
-  /** Runs `args`, or on a dry run says it would; `what` says what it does. */
-  const act = (what: string, args: readonly string[]): boolean => {
-    if (options.dryRun) {
-      lines.push(`Would ${what}.`);
-      return true;
-    }
-    try {
-      gh(args);
-      lines.push(`Done: ${what}.`);
-      return true;
-    } catch (error) {
-      const why = error instanceof Error ? error.message.split("\n")[0] : String(error);
-      lines.push(`::warning::Couldn't ${what}: ${why}`);
-      return false;
-    }
-  };
-  // Creates the label, or leaves it as it is (`--force` only sets its colour and description).
-  const label =
-    changes.add.length === 0 ||
-    act(`make sure the label "${LABEL}" exists`, [
-      ...["label", "create", LABEL, "--color", LABEL_COLOUR],
-      ...["--description", LABEL_DESCRIPTION, "--force"],
-    ]);
-  for (const number of label ? changes.add : []) {
-    act(`label #${number} "${LABEL}"`, [
-      ...["api", "-X", "POST", `${ISSUE}/${number}/labels`],
-      ...["-f", `labels[]=${LABEL}`],
-    ]);
-  }
-  for (const number of changes.remove) {
-    act(`take "${LABEL}" off #${number}`, [
-      "api",
-      "-X",
-      "DELETE",
-      `${ISSUE}/${number}/labels/${encodeURIComponent(LABEL)}`,
-    ]);
-  }
-  for (const pr of changes.waiting) {
-    lines.push(
-      `#${pr.number} is green with auto-merge off: CI passed ${waited(pr.passedAt, options.now)} ago.`,
-    );
-  }
+  const waiting = waitingOf(open, passed);
+  const lines = waiting.map(
+    (pr) =>
+      `#${pr.number} is green with auto-merge off: CI passed ${waited(pr.passedAt, now)} ago.`,
+  );
   if (lines.length === 0) lines.push("No pull request is green with auto-merge off.");
-  return { lines, section: section(changes.waiting, options.now) };
+  return { lines, section: section(waiting, now) };
 }
 
 /** What the command line asks for, or what's wrong. */
 export function parseArgs(
   args: readonly string[],
-): { readonly dryRun: boolean; readonly section?: string } | { readonly error: string } {
+): { readonly section?: string } | { readonly error: string } {
   try {
     const { values } = parseNodeArgs({
       args: [...args],
-      options: { "dry-run": { type: "boolean" }, section: { type: "string" } },
+      options: { section: { type: "string" } },
       strict: true,
     });
-    const dryRun = values["dry-run"] === true;
-    return values.section === undefined ? { dryRun } : { dryRun, section: values.section };
+    return values.section === undefined ? {} : { section: values.section };
   } catch {
-    return { error: "Usage: node tools/src/awaiting-review.ts [--dry-run] [--section <file>]" };
+    return { error: "Usage: node tools/src/awaiting-review.ts [--section <file>]" };
   }
 }
 
@@ -285,11 +202,12 @@ if (import.meta.main) {
     process.exitCode = 2;
   } else {
     try {
-      const result = flagAwaitingReview({ dryRun: args.dryRun, now: new Date() });
+      const result = listAwaitingReview(new Date());
       for (const line of result.lines) console.log(line);
       if (args.section !== undefined) writeFileSync(args.section, result.section);
     } catch (error) {
-      console.error(error instanceof Error ? error.message : error);
+      // All of it: GitHub's own reason comes after the first line.
+      console.error(messageOf(error));
       process.exitCode = 1;
     }
   }

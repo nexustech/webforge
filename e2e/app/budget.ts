@@ -29,7 +29,7 @@ import { appendStepSummary } from "../workflow-commands.js";
  */
 export function cpuSlowdown(): number {
   const rate = Number(process.env.WEBFORGE_E2E_CPU_SLOWDOWN ?? "1");
-  return rate > 1 ? rate : 1;
+  return Math.max(rate, 1);
 }
 
 /** Fails the test over its budget, or, while the app is slowed on purpose, only says so (#3037). */

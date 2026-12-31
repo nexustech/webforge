@@ -27,8 +27,8 @@ name: Merge queue
 # on, and once an hour as a safety net (every 15 minutes until 31 Oct 2026: the schedule made 256
 # of the 440 runs from 28 to 31 Oct; research/stack/09). The hourly run also reports every PR that
 # has waited more than an hour, and whose move it is: the `report` job below (#1523). It also
-# labels `awaiting merge review` the ready PRs whose CI has passed with auto-merge off, and lists
-# them however briefly they've waited: the backstop of awaiting-review.yml, which does it as CI runs.
+# lists the ready PRs whose CI has passed with auto-merge off, however briefly they've waited. When
+# a part of it can't be read, the report still goes out and says so, and then the run fails (#3036).
 on:
   push:
     branches: [main]
@@ -138,46 +138,50 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: read
-      # Reads the open PRs; their labels, and the pinned issue, change through the issues API.
+      # Reads the open PRs. The pinned issue changes through the issues API.
       pull-requests: read
       actions: read
       issues: write
     steps:
-      # The PRs green with auto-merge off, labelled as awaiting-review.yml does as CI runs: this
-      # catches any it missed. It checks out `main` (the branch chosen, on "Run workflow"), never a
-      # pull request's code. If any of these steps fails (GitHub, the registry or a setup), the
-      # report still goes out, and says so.
+      # The PRs green with auto-merge off. It checks out `main` (the branch chosen, on "Run
+      # workflow"), never a pull request's code. If any of these steps fails (GitHub, the registry
+      # or a setup), the report still goes out, and says so; the last step then fails the job.
       - name: Check out main
+        id: checkout
         continue-on-error: true
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
       - name: Set up pnpm
+        id: pnpm
         continue-on-error: true
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
 
       - name: Set up Node
+        id: node
         continue-on-error: true
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version-file: .nvmrc
 
       - name: Install the tools' dependencies
+        id: install
         continue-on-error: true
         run: pnpm install --frozen-lockfile --filter @webforge/tools --prod --ignore-scripts
 
-      - name: Flag the green pull requests with auto-merge off
+      - name: List the green pull requests with auto-merge off
+        id: green
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          DRY_RUN: ${{ inputs.dry-run == true && '--dry-run' || '' }}
-        run: node tools/src/awaiting-review.ts $DRY_RUN --section "$RUNNER_TEMP/awaiting-review.md"
+        run: node tools/src/awaiting-review.ts --section "$RUNNER_TEMP/awaiting-review.md"
 
       # The PRs the queue re-armed in the last 24 hours, and the hidden block that carries them to
       # the next hour's body, read from the issue's body as it is now (#2132).
       - name: List the pull requests the queue re-armed
+        id: re-armed
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -375,3 +379,29 @@ jobs:
             gh issue edit "$issue" --body-file report.md > /dev/null
             echo "Updated #$issue."
           fi
+
+      # A step above that failed goes on, so that the report goes out, and for nine days nobody saw
+      # that one did (#3036). Its own log has GitHub's whole reason.
+      - name: Fail if a part of the report couldn't be read
+        env:
+          CHECKOUT: ${{ steps.checkout.outcome }}
+          PNPM: ${{ steps.pnpm.outcome }}
+          NODE: ${{ steps.node.outcome }}
+          INSTALL: ${{ steps.install.outcome }}
+          GREEN: ${{ steps.green.outcome }}
+          RE_ARMED: ${{ steps.re-armed.outcome }}
+        run: |
+          failed=false
+          check() {
+            if [ "$1" = failure ]; then
+              echo "::error title=The hourly report has a gap::The step \"$2\" failed. Its log says why."
+              failed=true
+            fi
+          }
+          check "$CHECKOUT" "Check out main"
+          check "$PNPM" "Set up pnpm"
+          check "$NODE" "Set up Node"
+          check "$INSTALL" "Install the tools' dependencies"
+          check "$GREEN" "List the green pull requests with auto-merge off"
+          check "$RE_ARMED" "List the pull requests the queue re-armed"
+          if [ "$failed" = true ]; then exit 1; fi

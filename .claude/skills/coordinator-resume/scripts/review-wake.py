@@ -1,9 +1,12 @@
-"""Wakes the coordinating session when a PR has carried `awaiting merge review` for 20 minutes.
+"""Wakes the coordinating session when a ready PR has been green with auto-merge off for 20 minutes.
 
 Run in the background; it exits (which wakes the session) with the PRs to look at, or after
 --hours with nothing found. Each PR is reported once per head, then again every 2 hours while it
-still carries the label (a PR held for the one in flight, say). State is kept beside this file so a
-restart of the watcher doesn't report the same PRs again at once. Product owner, 2026-12-03.
+still waits (a PR held for the one in flight, say). State is kept beside this file so a restart of
+the watcher doesn't report the same PRs again at once. Product owner, 2026-12-03.
+
+It reads each PR's own CI. Until 31 Dec 2026 it went by a label a workflow put on, which GitHub had
+refused for nine days with nobody told (#3036).
 """
 
 import argparse
@@ -15,42 +18,46 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 STATE = Path(__file__).with_name("review-wake-state.json")
-LABEL = "awaiting merge review"
+# The release PR waits for a release on purpose (docs/releasing.md).
+RELEASE_BRANCH = "release-please--"
 
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def labelled() -> dict[str, str] | None:
+def waiting() -> dict[str, str] | None:
     out = subprocess.run(
-        ["gh", "pr", "list", "-R", "nexustech/webforge", "--base", "main", "--label", LABEL,
-         "--json", "number,headRefOid,isDraft,autoMergeRequest"],
-        capture_output=True, text=True,
+        ["gh", "pr", "list", "-R", "nexustech/webforge", "--base", "main", "--limit", "50",
+         "--json", "number,headRefName,headRefOid,isDraft,autoMergeRequest,statusCheckRollup"],
+        capture_output=True, text=True, encoding="utf-8",
     )
     if out.returncode != 0:
         print(f"{now():%H:%M} gh failed: {out.stderr.strip()[:200]}", flush=True)
         return None
-    # A PR with auto-merge on isn't waiting on anyone, whatever its label says: the label can lag
-    # (awaiting-review.yml's pull_request_target runs have failed at startup since 2 Dec).
-    return {
-        str(p["number"]): p["headRefOid"]
-        for p in json.loads(out.stdout)
-        if not p["isDraft"] and p.get("autoMergeRequest") is None
-    }
+    waits = {}
+    for p in json.loads(out.stdout):
+        if p["isDraft"] or p.get("autoMergeRequest") is not None:
+            continue
+        if p["headRefName"].startswith(RELEASE_BRANCH):
+            continue
+        ci = [c for c in p["statusCheckRollup"] or [] if c.get("name") == "CI passed"]
+        if ci and max(ci, key=lambda c: c.get("startedAt") or "").get("conclusion") == "SUCCESS":
+            waits[str(p["number"])] = p["headRefOid"]
+    return waits
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--hours", type=float, default=24)
     ap.add_argument("--every", type=float, default=5, help="minutes between looks")
-    ap.add_argument("--after", type=float, default=20, help="minutes labelled before waking")
+    ap.add_argument("--after", type=float, default=20, help="minutes green before waking")
     ap.add_argument("--remind", type=float, default=120, help="minutes between reminders")
     a = ap.parse_args()
     state: dict = json.loads(STATE.read_text()) if STATE.exists() else {}
     end = now() + timedelta(hours=a.hours)
     while now() < end:
-        seen = labelled()
+        seen = waiting()
         if seen is None:
             # A failed look says nothing: keep what's known, and look again next time.
             time.sleep(a.every * 60)
