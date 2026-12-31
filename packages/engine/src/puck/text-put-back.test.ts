@@ -231,6 +231,12 @@ describe("a rewrite put back where it was (#3111)", () => {
   const steps = (...items: readonly string[]) => `<ol>${items.join("")}</ol>`;
   const step = (words: string, below = "") => `<li><p>${words}</p>${below}</li>`;
 
+  /** The line breaks the sweeps put between a paragraph's two words. */
+  const LINES = ["", "<br>", "<br><br>", "<br> <br><br>"];
+  /** The sweeps' text: a paragraph, two steps with `below` under each, and another paragraph. */
+  const textOf = (below: string, pair: (one: string, two: string) => string) =>
+    `<p>${pair("Aa", "Bb")}</p>${steps(step(pair("Cc", "Dd"), below), step(pair("Ff", "Gg"), below.replace("Ee", "Hh")))}<p>Ii</p>`;
+
   it("warns when a step added takes the sub-bullets of the one before it", () => {
     const mix = steps(step("Mix", under("flour", "water")), step("Bake"));
     expect(part(mix, "Mix", "Mix", "Mix well\n\nRest it")).toMatchObject({
@@ -262,6 +268,111 @@ describe("a rewrite put back where it was (#3111)", () => {
     });
   });
 
+  it("takes formatting off the blank lines between words that lose it, and warns (#3111)", () => {
+    expect(all("<p><strong>Bread<br><br>Fresh</strong><br><br>Daily</p>")).toEqual({
+      sent: "Bread\n\nFresh\n\nDaily",
+      html: "<p>Bread<br><br>Fresh<br><br>Daily</p>",
+      loses: true,
+    });
+    expect(
+      all(
+        '<p><a href="https://a.example">Our menu<br><br>Prices</a> today</p>',
+        "Menu\n\nPrices today",
+      ),
+    ).toMatchObject({ html: "<p>Menu<br><br>Prices today</p>", loses: true });
+    // All of the words have it: so do those put in their place, and the lines between.
+    const bold = "<p><strong>Bread<br><br>Fresh</strong></p>";
+    expect(all(bold)).toEqual(kept(bold, "Bread\n\nFresh"));
+    // On the blank line alone, nobody sees it go.
+    expect(all("<p>Bread<strong><br><br></strong>Fresh</p>")).toEqual(
+      kept("<p>Bread<br><br>Fresh</p>", "Bread\n\nFresh"),
+    );
+  });
+
+  it.each([
+    ["bold", "<strong>", "</strong>"],
+    ["a link", '<a href="https://a.example">', "</a>"],
+    ["a colour", '<span class="text-primary">', "</span>"],
+  ])("never loses %s on words unsaid, nor leaves it with no words", (_mark, open, close) => {
+    type Marked = { readonly words: string; readonly marks: readonly string[] };
+    /** What's from `from` to `to` in `doc`, words and line breaks apart, each with its marks. */
+    const marked = (doc: Editor["state"]["doc"], from: number, to: number) => {
+      const found: { words: Marked[]; breaks: Marked[] } = { words: [], breaks: [] };
+      doc.nodesBetween(from, to, (node, at) => {
+        if (!node.isInline) return;
+        const words = (node.text ?? "").slice(Math.max(0, from - at), to - at).trim();
+        const marks = node.marks.map((mark) => JSON.stringify(mark.toJSON()));
+        if (words !== "") found.words.push({ words, marks });
+        else if (!node.isText) found.breaks.push({ words, marks });
+      });
+      return found;
+    };
+    const marksOf = (each: readonly Marked[]) => new Set(each.flatMap(({ marks }) => marks));
+    const wrong: string[] = [];
+    const seen = { silent: 0, warned: 0 };
+    for (const lines of LINES) {
+      for (const below of ["", under("Ee")]) {
+        for (const over of ["one line", "the blank line", "all of it"]) {
+          const { state } = editorOf(
+            textOf(below, (one, two) => {
+              if (over === "one line") return `${open}${one}${close}${lines}${two}`;
+              if (over === "all of it") return `${open}${one}${lines}${two}${close}`;
+              return `${one}${open}${lines}${close}${two}`;
+            }),
+          );
+          const { doc } = state;
+          // The editor reads each as a mark: one it doesn't know would test nothing.
+          const all = marked(doc, 0, doc.content.size);
+          if (over !== "the blank line") expect(marksOf(all.words).size).toBe(1);
+          else if (lines !== "") expect(marksOf(all.breaks).size).toBe(1);
+          // Each end of the words and of the line breaks: where formatting starts and ends too.
+          const ends: number[] = [];
+          for (let at = 1; at < doc.content.size; at++) {
+            const place = doc.resolve(at);
+            if (place.parent.isTextblock && place.textOffset === 0) ends.push(at);
+          }
+          for (const from of ends) {
+            for (const to of ends.filter((each) => each > from)) {
+              const selection = TextSelection.between(doc.resolve(from), doc.resolve(to));
+              const selected = state.apply(state.tr.setSelection(selection));
+              const words = selectedWords(selected);
+              const [first, last] = [words.paragraphs[0], words.paragraphs.at(-1)];
+              if (first === undefined || last === undefined) continue;
+              for (const answer of [words.text, "new", `${words.text}\n\nnew`]) {
+                const put = putBack(selected, words, answer);
+                if (put === undefined) continue;
+                const { doc: now, mapping } = put.tr;
+                const [start, end] = [mapping.map(first.from, -1), mapping.map(last.to)];
+                const [before, after] = [marked(doc, first.from, last.to), marked(now, start, end)];
+                const [had, has] = [marksOf(before.words), marksOf(after.words)];
+                const lost = [...had].some((mark) => !has.has(mark));
+                const empty = [...marksOf(after.breaks)].some((mark) => !has.has(mark));
+                // What wasn't selected keeps its own.
+                const beside =
+                  JSON.stringify(marked(doc, 0, first.from).words) !==
+                    JSON.stringify(marked(now, 0, start).words) ||
+                  JSON.stringify(marked(doc, last.to, doc.content.size).words) !==
+                    JSON.stringify(marked(now, end, now.content.size).words);
+                seen[put.loses ? "warned" : "silent"]++;
+                const same = answer === words.text && now.textContent !== doc.textContent;
+                if ((lost && !put.loses) || empty || beside || same) {
+                  wrong.push(`${doc.toString()}, ${from} to ${to}, "${answer}": ${now.toString()}`);
+                }
+                // An answer that keeps every line warns only of what has gone.
+                if (answer === words.text && put.loses && !lost) {
+                  wrong.push(`${doc.toString()}, ${from} to ${to}: warned of nothing`);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(wrong.slice(0, 5)).toEqual([]);
+    expect(seen.silent).toBeGreaterThan(500);
+    expect(seen.warned).toBeGreaterThan(500);
+  });
+
   it("changes nothing by an answer that keeps every line, and never moves a sub-bullet unsaid", () => {
     /** Each paragraph's words, with its parent bullet's: what holds it. */
     const holders = (doc: Editor["state"]["doc"]) => {
@@ -280,10 +391,10 @@ describe("a rewrite put back where it was (#3111)", () => {
     const wrong: string[] = [];
     let tried = 0;
     let unsaid = 0;
-    for (const lines of ["", "<br>", "<br><br>", "<br> <br><br>"]) {
+    for (const lines of LINES) {
       for (const below of ["", under("Ee")]) {
-        const html = `<p>Aa${lines}Bb</p><ol><li><p>Cc${lines}Dd</p>${below}</li><li><p>Ff${lines}Gg</p>${below.replace("Ee", "Hh")}</li></ol><p>Ii</p>`;
-        const { state } = editorOf(html);
+        const { state } = editorOf(textOf(below, (one, two) => `${one}${lines}${two}`));
+        const html = `"${lines}", "${below}"`;
         const { doc } = state;
         for (let from = 1; from < doc.content.size; from++) {
           for (let to = from + 1; to < doc.content.size; to++) {

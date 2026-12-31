@@ -151,7 +151,7 @@ test.describe("Rewrite, with a model that answers", () => {
     await expect(dialog().getByRole("button", { name: "Use This" })).toBeVisible();
   }
   const use = () => dialog().getByRole("button", { name: "Use This" }).click();
-  const warning = () => dialog().getByText(/^Some of this text's formatting won't be kept/);
+  const warning = () => dialog().getByText(/^Some of this text's formatting may not be kept/);
 
   test("keeps a text's line break and its bullets, each rewrite one step (#3111)", async () => {
     await rewrite("address", "Find us at 12 Mill Lane,\nLeeds");

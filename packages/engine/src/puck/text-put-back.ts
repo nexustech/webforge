@@ -27,6 +27,7 @@ export type SelectedWords = {
 };
 
 const isBreak = (type: NodeType) => type.name === "hardBreak";
+const hasWords = (node: Node) => node.isText && node.text?.trim() !== "";
 const isList = (type: NodeType) => type.name.endsWith("List");
 
 /** The alignment of `node`, if it has one other than the left. */
@@ -66,7 +67,7 @@ export function selectedWords({ doc, selection }: EditorState): SelectedWords {
   for (const words of paragraphs) {
     doc.nodesBetween(words.from, words.to, (node) => {
       // A space between two bold words needn't be bold for all of them to be.
-      if (!node.isText || node.text?.trim() === "") return;
+      if (!hasWords(node)) return;
       marks = marks?.filter((mark) => mark.isInSet(node.marks)) ?? node.marks;
     });
   }
@@ -101,11 +102,14 @@ function contentOf(paragraph: string, schema: Schema, marks: readonly Mark[]): N
   });
 }
 
-/** The formatting there is from `from` to `to`: each mark, each kind of list and each alignment. */
+/**
+ * The formatting there is from `from` to `to`: each mark on words, each kind of list and each
+ * alignment. A line break's marks aren't seen, so they aren't counted.
+ */
 function formattingOf(doc: Node, from: number, to: number): ReadonlySet<string> {
   const found = new Set<string>();
   doc.nodesBetween(from, to, (node) => {
-    for (const mark of node.marks) found.add(JSON.stringify(mark.toJSON()));
+    if (hasWords(node)) for (const mark of node.marks) found.add(JSON.stringify(mark.toJSON()));
     if (isList(node.type)) found.add(node.type.name);
     const alignment = alignmentOf(node);
     if (alignment !== undefined) found.add(alignment);
@@ -157,10 +161,17 @@ export function putBack(
   for (const [nth, { from, to }] of [...kept.entries()].reverse()) {
     tr.replaceWith(from, to, contentOf(answered[nth] ?? "", schema, marks));
   }
-  const after = tr.mapping.map(end.to);
+  const [start, after] = [tr.mapping.map(first.from, -1), tr.mapping.map(end.to)];
+  // The line breaks between the words stay, but not formatting the words no longer have: a link
+  // with no words would be left there.
+  const left = new Set<Mark>();
+  tr.doc.nodesBetween(start, after, (node) => {
+    if (node.isInline) for (const mark of node.marks) if (!mark.isInSet(marks)) left.add(mark);
+  });
+  for (const mark of left) tr.removeMark(start, after, mark);
   tr.setSelection(TextSelection.near(tr.doc.resolve(after), -1));
 
-  const now = formattingOf(tr.doc, tr.mapping.map(first.from, -1), after);
+  const now = formattingOf(tr.doc, start, after);
   const gone = [...formattingOf(state.doc, first.from, end.to)].some((each) => !now.has(each));
   // With another number of paragraphs, the words of one kind can be in the place of another.
   const moved =

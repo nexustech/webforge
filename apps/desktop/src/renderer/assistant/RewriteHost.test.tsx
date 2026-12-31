@@ -258,7 +258,7 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     expect(draft).not.toHaveBeenCalled();
   });
 
-  it("says formatting won't be kept only of a suggestion that loses some (#3111)", async () => {
+  it("says formatting may not be kept only of a suggestion that loses some (#3111)", async () => {
     const answers = [draftOf("Open daily."), draftOf("Open\n\ndaily.")];
     const { ask, user } = setUp({ draft: () => answers.shift() ?? draftOf("Again.") });
     void ask({ ...REQUEST, losesFormatting: (text) => !text.includes("\n") });

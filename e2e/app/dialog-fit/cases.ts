@@ -536,7 +536,9 @@ function rewriteText(): FitCase {
         .selectOption({ label: "Friendlier" });
       const dialog = await shown(page.getByRole("dialog", { name: "Rewrite Text" }));
       await expect(dialog.getByText("Loaf 40 is warm by seven.")).toBeVisible();
-      await expect(dialog.getByText(/^Some of this text's formatting won't be kept/)).toBeVisible();
+      await expect(
+        dialog.getByText(/^Some of this text's formatting may not be kept/),
+      ).toBeVisible();
       return dialog;
     },
     changes: triedAgain(assistant, failure),
