@@ -23,9 +23,7 @@ export {
 export {
   packageContent,
   readVersionSite,
-  type SitePackage,
   sitePackageOf,
-  type VersionSite,
 } from "./site-package.js";
 export {
   readSiteZip,
@@ -33,7 +31,6 @@ export {
   SITE_ZIP_MAX_BYTES,
   type SiteZip,
   SiteZipError,
-  type SiteZipErrorCode,
   siteZipContent,
   siteZipEntries,
   writeSiteZip,
