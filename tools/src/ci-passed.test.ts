@@ -187,21 +187,21 @@ describe("the merge queue's light runs", () => {
   });
 
   it("say a code-only run was one, each job it left out and the full run it rests on", () => {
-    expect(queueNotice(asDecided(codeOnly), codeOnly, RUNS)).toBe(
+    expect(queueNotice(codeOnly, RUNS)).toBe(
       `A merge queue run, of the code checks, the unit tests and the help check alone: audit, secrets, scaffolds, bench, e2e-linux, e2e-linux-export, e2e, export-browsers, visual, package, file-transfer, perf were left out on purpose, as ${why}. The full run: ${RUNS}/42`,
     );
   });
 
   it("say another was on Linux only", () => {
     const light = rests(decided(["run", "check", "unit", "e2e", "help", "light"]));
-    expect(queueNotice(asDecided(light), light, RUNS)).toBe(
+    expect(queueNotice(light, RUNS)).toBe(
       `A merge queue run, on Linux only: Windows was left out on purpose, as ${why}. The full run: ${RUNS}/42`,
     );
   });
 
   it("are the only ones it speaks of", () => {
     const run = rests(decided(["run", "check", "unit", "e2e", "help"]));
-    expect(queueNotice(asDecided(run), run, RUNS)).toBeUndefined();
+    expect(queueNotice(run, RUNS)).toBeUndefined();
   });
 
   it("find the full run in queue-run.ts's own words", () => {

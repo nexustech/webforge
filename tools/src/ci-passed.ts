@@ -73,19 +73,16 @@ export function wrong(results: Readonly<Record<string, string>>, decided: Decide
  * link to the full run it rests on, among `runs` (the address of the repository's runs). Nothing
  * for any other run.
  */
-export function queueNotice(
-  results: Readonly<Record<string, string>>,
-  decided: Decided,
-  runs: string,
-): string | undefined {
+export function queueNotice(decided: Decided, runs: string): string | undefined {
   if (!light(decided)) return undefined;
   const why = decided.outputs["light-why"] ?? "";
   // `queue-run.ts` words it: "… whose full run <id> passed, Windows included".
   const id = /full run (\d+)/.exec(why)?.[1];
   const link = id === undefined ? "" : ` The full run: ${runs}/${id}`;
-  const skipped = Object.keys(results).filter((name) => results[name] === "skipped");
+  // By what the run needed, not what was skipped: a failed unit test skips Coverage too.
+  const leftOut = Object.keys(EXPECTED).filter((name) => !EXPECTED[name]?.(decided));
   const what = codeOnly(decided)
-    ? `of the code checks, the unit tests and the help check alone: ${skipped.join(", ")} were`
+    ? `of the code checks, the unit tests and the help check alone: ${leftOut.join(", ")} were`
     : "on Linux only: Windows was";
   return `A merge queue run, ${what} left out on purpose, as ${why}.${link}`;
 }
@@ -120,7 +117,7 @@ if (import.meta.main) {
   for (const [name, result] of Object.entries(results)) console.log(`${name}: ${result}`);
   const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_STEP_SUMMARY } = process.env;
   const runs = `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs`;
-  const notice = queueNotice(results, decided, runs);
+  const notice = queueNotice(decided, runs);
   if (notice !== undefined) {
     console.log(`::notice::${notice}`);
     if (GITHUB_STEP_SUMMARY) appendFileSync(GITHUB_STEP_SUMMARY, `${notice}\n`);
