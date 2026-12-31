@@ -60,6 +60,6 @@ gh run view <run> --json headSha,conclusion,jobs
 
 ## 6. Push the fix
 
-- Before the PR is sent for its merge review: batch it with the author's review's fixes.
+- Before the PR is sent for its merge review (a draft runs no CI, so this is a run started by hand): batch it with the author's review's fixes.
 - Once it has been sent, whether or not the review has finished: tell the coordinating session and **wait for its answer** before pushing, an Auto-fix push included.
 - Run `pnpm check:quick` first only when `pnpm machine-busy` says the machine is free; otherwise push and let CI check. Read its exit code in one call and push in the next.
