@@ -334,6 +334,12 @@ describe("the chosen test files (#3037)", () => {
     }
   });
 
+  it("save no browsers of their own, which only their pull request could use", () => {
+    expect(stepOf(jobs.get("e2e-linux"), "Save Playwright browsers")).toContain(
+      " && matrix.part != 'chosen'\n",
+    );
+  });
+
   it("reach a script only as an environment variable's value: anyone can name a file", () => {
     const uses = ci
       .split("\n")

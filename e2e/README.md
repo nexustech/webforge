@@ -67,7 +67,7 @@ $env:WEBFORGE_E2E_CPU_SLOWDOWN=3; pnpm --filter @webforge/e2e exec playwright te
 
 That stays set for the rest of the session: `Remove-Item Env:WEBFORGE_E2E_CPU_SLOWDOWN` turns it off.
 
-On GitHub, without taking this machine: `pnpm e2e:github app/shared-layout.spec.ts --repeat 10 --slowed 3` ([docs/commands.md](../docs/commands.md), #3037). A ready pull request's own new and changed test files are run that way on Linux by themselves, so a new test has to pass with the app 3 times slower, up to 10 times. While the app is slowed, `app/budget.ts` prints each opening's time and holds none to its budget.
+On GitHub, without taking this machine: `pnpm e2e:github app/shared-layout.spec.ts --repeat 10 --slowed 3` ([docs/commands.md](../docs/commands.md), #3037). A ready pull request's own new and changed test files are run that way on Linux by themselves, so a new test has to pass with the app 3 times slower, up to 10 times. While the app is slowed, `app/budget.ts` prints each opening's time and holds none to its budget, and `timeForRun` waits as many times longer.
 
 ```sh
 pnpm e2e:packaged
