@@ -195,15 +195,23 @@ export function slowestTimes(runs: readonly RunJobs[]): {
   };
 }
 
+/** A job's log, with the job's name. */
+export type JobLog = { readonly job: string; readonly log: string };
+
+/** A long test, and the job it took longest in, which says the system. */
+export type SlowTest = LongTest & { readonly job: string };
+
 /** The long tests `logs` name, each once at its longest, those nearest their limits first. */
-export function longTests(logs: readonly string[]): LongTest[] {
-  const found = new Map<string, LongTest>();
-  for (const line of logs.flatMap((log) => log.split("\n"))) {
-    const test = readLongTest(logLineText(line));
-    if (test === undefined) continue;
-    const before = found.get(test.title);
-    if (before === undefined || test.seconds / test.limit > before.seconds / before.limit) {
-      found.set(test.title, test);
+export function longTests(logs: readonly JobLog[]): SlowTest[] {
+  const found = new Map<string, SlowTest>();
+  for (const { job, log } of logs) {
+    for (const line of log.split("\n")) {
+      const test = readLongTest(logLineText(line));
+      if (test === undefined) continue;
+      const before = found.get(test.title);
+      if (before === undefined || test.seconds / test.limit > before.seconds / before.limit) {
+        found.set(test.title, { ...test, job });
+      }
     }
   }
   return [...found.values()].toSorted((a, b) => b.seconds / b.limit - a.seconds / a.limit);
@@ -214,7 +222,7 @@ const percent = (share: number) => `${(share * 100).toFixed(1)}%`;
 /** The report's lines, and what's wrong, each a sentence's end: none when all is well. */
 export function headroomReport(
   runs: readonly RunJobs[],
-  tests: readonly LongTest[],
+  tests: readonly SlowTest[],
 ): { readonly lines: string[]; readonly problems: string[] } {
   const { slowest, unmeasured } = slowestTimes(runs);
   const near = slowest.filter((each) => each.stopped || each.minutes / each.limit >= NAMED);
@@ -233,7 +241,7 @@ export function headroomReport(
       : "Tests that took half of their own limit or more in the latest nights:",
     ...tests.map(
       (test) =>
-        `  ${test.seconds} of ${test.limit} s, ${percent(test.seconds / test.limit)}: ${test.title}`,
+        `  ${test.seconds} of ${test.limit} s, ${percent(test.seconds / test.limit)}, in ${test.job}: ${test.title}`,
     ),
   ];
   const problem = (jobs: readonly unknown[], what: string) =>
@@ -280,7 +288,7 @@ export async function measureHeadroom(
   const logs = await pooled(testJobs, 8, async (job) => {
     const log = await readLog(spent, String(job.id));
     if (log === undefined) print(`${job.name}'s log (job ${job.id}) couldn't be read.`);
-    return log ?? "";
+    return { job: job.name, log: log ?? "" };
   });
   return headroomReport(read, longTests(logs));
 }

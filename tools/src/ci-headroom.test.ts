@@ -187,16 +187,19 @@ describe("headroomReport", () => {
 
 describe("longTests", () => {
   it("reads each from the logs once, at its longest, the nearest its limit first", () => {
-    const log = (...lines: string[]) =>
-      lines.map((line) => `2026-12-30T02:45:19.3595864Z ${line}`).join("\r\n");
+    const log = (job: string, ...lines: string[]) => ({
+      job,
+      log: lines.map((line) => `2026-12-30T02:45:19.3595864Z ${line}`).join("\r\n"),
+    });
     expect(
       longTests([
-        log("Long test: 31 s of its 60 s limit: a", "Long test: 100 s of its 180 s limit: b"),
-        log("Long test: 58.2 s of its 60 s limit: a", "  ✓ 1 [app] › c (45.0s)"),
+        log("L", "Long test: 31 s of its 60 s limit: a", "Long test: 100 s of its 180 s limit: b"),
+        log("M", "Long test: 58.2 s of its 60 s limit: a", "  ✓ 1 [app] › c (45.0s)"),
       ]),
     ).toEqual([
-      { title: "a", seconds: 58.2, limit: 60 },
-      { title: "b", seconds: 100, limit: 180 },
+      // With the job it was slowest in: slow on macOS alone isn't slow everywhere.
+      { title: "a", seconds: 58.2, limit: 60, job: "M" },
+      { title: "b", seconds: 100, limit: 180, job: "L" },
     ]);
   });
 });
@@ -238,7 +241,7 @@ describe("pnpm e2e-durations --check", () => {
     });
     expect(wrote).toBe(false);
     expect(printed[0]).toContain("each one's slowest of 5 runs");
-    expect(printed).toContain("  34 of 60 s, 56.7%: slow");
+    expect(printed).toContain("  34 of 60 s, 56.7%, in Unit tests (ubuntu-latest, 1/3): slow");
     // The jobs that run tests: 5 a night, of three nights.
     const logs = calls.filter((call) => call.includes("/logs"));
     expect(logs).toHaveLength(15);

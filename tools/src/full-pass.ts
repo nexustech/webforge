@@ -19,7 +19,10 @@ import { commitSha, type Gh, gh as realGh } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
 import { z } from "zod";
 
-/** The check every run of ci.yml ends with, but a quick one and a redraw of the screenshots. */
+/**
+ * The check every run of ci.yml ends with, but one of a part alone (`only=quick`, `screenshots` or
+ * `macos`).
+ */
 export const CI_PASSED = "CI passed";
 
 /** The job only a full run has: nightly, "Run workflow" and the release pull request's. */

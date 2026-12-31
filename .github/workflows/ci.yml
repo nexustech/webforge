@@ -24,7 +24,7 @@ name: CI
 #   the release pull request once it's ready. When all of it passes, the commit has had a full
 #   pass, which release.yml needs before it builds (tools/src/full-pass.ts, docs/releasing.md).
 # - `gh workflow run ci.yml --ref <branch> -f only=quick` runs Check and Linux's unit tests alone
-#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 41, and
+#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 57, and
 #   as there no coverage or compiled code. It gives no full pass, nor "CI passed": its last job has
 #   another name, as `main` takes the check by its name on the commit.
 # - `gh workflow run ci.yml --ref <branch> -f only=screenshots` redraws the story screenshots and the
@@ -366,9 +366,13 @@ jobs:
           macos_paths='^apps/desktop/(src/(main|preload|shared|worker|component-view)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|app/dialog-fit/|(app/(launch|test|fits)\.ts|app/(dialog-fit-(checks|link)|small-window)\.spec\.ts|processes\.ts|cdp-app\.ts|app-output\.ts|playwright\.packaged\.config\.ts)$)'
           code=$(grep -Ev '(\.test(-helper)?\.tsx?|\.snap)$|/__snapshots__/' <<< "$files" || true)
           # What moves a dialog, or the window's own buttons, on Windows (#3030): the checks
-          # themselves, the window and its size, and the title bar. dialog-fit runs every round there
-          # for one of these, or a new Electron. tools/src/ci-fit-paths.test.ts checks paths against it.
-          fit_paths='^e2e/app/(dialog-fit/|(dialog-fit-(checks|link)\.spec|fits)\.ts$)|^apps/desktop/src/(main/(main-window|window-options|interface-zoom)|shared/title-bar)\.ts$|^apps/desktop/src/renderer/shell/TitleBar\.tsx$'
+          # themselves and what they measure with, the window and its size, what the title bar's two
+          # rows are made of (#3064), and where a dialog sits. dialog-fit runs every round there for
+          # one of these, or a new Electron. The theme (theme.css, whose sizes many changes sit
+          # beside), the interface's words and a single dialog are left to the night: Linux runs every
+          # round for them. tools/src/ci-fit-paths.test.ts checks paths against it, and that a
+          # component added to either row is here.
+          fit_paths='^e2e/app/(dialog-fit/|(dialog-fit-(checks|link)\.spec|fits|cut-text|menu-reasons)\.ts$)|^apps/desktop/src/(main/(main-window|window-options|interface-zoom)|shared/title-bar|renderer/shell/toolbar-fit)\.ts$|^apps/desktop/src/renderer/(shell/(TitleBar|ToolRow|CanvasToolbar|PhonePreviewCue|OnTag|ModeToggle|AdvancedModeMark|AppMenu|CommandBox|CommandButton)|storage/(AutosaveStatus|SaveStatus)|ai-apps/AiAppsStatus)\.tsx$|^packages/editor-ui/src/components/ui/dialog-styles\.ts$'
           electron=false native=false
           if matches '^(pnpm-lock\.yaml|pnpm-workspace\.yaml|patches/)'; then
             # Electron and the native modules: a lockfile, workspace or patch change counts when a
@@ -1100,10 +1104,11 @@ jobs:
     # 1.9 times slower than the rest, one past the limit (#2224, from 120 parts, 7–9 Dec 2026). So
     # macOS's groups take about 13 minutes, against a 30-minute limit there (playwright.config.ts)
     # and a 40-minute job. Windows' three groups had grown to about 18 minutes at the median, their
-    # slowest runs to 79% of the limit, so it runs four of about 13 (#2724, 22 Dec 2026); `pnpm e2e-durations` says how close each part comes to it. The legs come
-    # from the `changes` job's `legs`, each with its OS's `app-groups`, which the shared steps
-    # read; Linux has its own. macOS's are in full runs only (#2910): nightly, "Run workflow" and
-    # the release pull request. The merge queue's light run skips the job.
+    # slowest runs to 79% of the limit, so it runs four of about 13 (#2724, 22 Dec 2026);
+    # `pnpm e2e-durations --check` says how close each part comes to it. The legs come from the
+    # `changes` job's `legs`, each with its OS's `app-groups`, which the shared steps read; Linux
+    # has its own. macOS's are in full runs only (#2910): nightly, "Run workflow" and the release
+    # pull request. The merge queue's light run skips the job.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
     if: vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.e2e == 'true' && needs.changes.outputs.light != 'true'

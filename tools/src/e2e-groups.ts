@@ -47,7 +47,7 @@ export const GROUPS: Readonly<Record<System, number>> = { linux: 4, windows: 4, 
 /**
  * Playwright's limit on CI for a part's whole run, in minutes, as e2e/playwright.config.ts's
  * `globalTimeout` says (a test checks they agree). macOS's is longer, for its slowest runners
- * (#2224); `pnpm e2e-durations` says how close each part comes to it.
+ * (#2224); `pnpm e2e-durations --check` says how close each part comes to it.
  */
 export const SUITE_MINUTES: Readonly<Record<System, number>> = {
   linux: 26,
