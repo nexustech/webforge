@@ -74,7 +74,8 @@ test("raises the limit met part-way, and has only the rest written, as one step"
     await boxes.first().fill("Rise and shine");
 
     await open.click();
-    await expect(settings).toBeVisible();
+    // Once they've loaded: in the first few milliseconds, faster than a person, Esc is still the draft's.
+    await expect(settings.getByRole("button", { name: "Turn Off" })).toBeVisible();
     // Esc closes the settings alone, and the focus goes back to what opened them.
     await page.keyboard.press("Escape");
     await expect(settings).toHaveCount(0);
