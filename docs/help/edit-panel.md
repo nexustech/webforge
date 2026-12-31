@@ -4,7 +4,7 @@ id: edit-panel
 title: The Edit panel
 summary: Change the selected section or element's content and options, on every device or just one.
 related: [styling, sections, elements, editing-on-the-page]
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 # The Edit panel
@@ -70,7 +70,7 @@ Some options show where their value comes from, such as _Same as the theme's loo
 
 In Advanced mode, the **Advanced** tab adds:
 
-- **CSS classes**, with suggestions as you type and **Browse Classes…** to look through them all by kind. {appName} warns about a class it doesn't know and suggests the nearest one.
+- **CSS classes**, with suggestions as you type and **Browse Classes…** to look through them all by kind. {appName} warns about a class it doesn't know and suggests the nearest one. If the list couldn't be read, it says so and the button says **Try Again**: you can still type a class.
 - **Anchor ID:** a name for linking straight to this item, such as `opening-times`. Links to a section make one for you.
 - **Attributes:** extra HTML attributes such as `data-…`, `aria-…`, `role` or `title`.
 - **The item's CSS:** the HTML and CSS {appName} writes for this item, to read and copy. For CSS of your own, **Open Stylesheet** opens [the Stylesheet panel](stylesheet.md).
