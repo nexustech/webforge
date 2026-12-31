@@ -30,10 +30,9 @@ const STARTER_HEADING = "Welcome";
 
 /**
  * The most the start screen's first load may come to (#896, #2008, #3004): the scripts its built page
- * loads at once, its entry and what that preloads, in bytes. 2,514,969 on
- * 31 Dec 2026, so about 235,000 of room:
- * some ten days at the pace of late December, 22,000 a day. The checks beside it, by name, catch
- * something large: the help pages, `marked` and the component catalogue.
+ * loads at once, its entry and what that preloads, in bytes. 2,514,969 on 31 Dec 2026, so about
+ * 235,000 of room: some ten days at the pace of late December, 22,000 a day. The checks beside it,
+ * by name, catch something large: the help pages, `marked` and the component catalogue.
  *
  * The Monday look back reads the size (`docs/weekly-look-back.md`) and sets this again. A pull request
  * that meets it in between, with code the start screen needs, raises it in its own diff, saying why,
