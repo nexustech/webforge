@@ -723,6 +723,16 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         kept.expectKept();
       });
 
+      it("asks this site's question when it never heard the assistant was on again", async () => {
+        const kept = await refusedLocal();
+        await kept.change({ ...AWAY, enabled: false });
+        vi.spyOn(kept.api, "status").mockResolvedValue(AWAY);
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await kept.user.click(await kept.inside.findByRole("button", { name: "Use on This Site" }));
+        await kept.expectRestAsked(4);
+      });
+
       it("keeps everything when the status can't be read after the settings close", async () => {
         const kept = await refusedPartWay("model-unavailable", { status: LOCAL });
         vi.spyOn(kept.api, "status").mockRejectedValue(new Error("gone"));
