@@ -68,5 +68,7 @@ export function registerAssistantSettings(
           save: () => undefined,
         }),
     }),
+    // `shown` outlives these: registered again, they open nothing by themselves.
+    shown.close,
   ).dispose;
 }

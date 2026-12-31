@@ -507,5 +507,7 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     request.open();
     expect(await screen.findByRole("dialog", { name: "Assistant" })).toBeDefined();
     remove();
+    // What it's opened with outlives it: left open, it would open again by itself.
+    expect(request.current()).toBeNull();
   });
 });
