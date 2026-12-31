@@ -814,10 +814,12 @@ describe("ProjectSession editor mode", () => {
     vi.spyOn(ProjectStore.prototype, "writeMeta").mockImplementation(() => {
       throw Object.assign(new Error("readonly"), { code: "SQLITE_READONLY" });
     });
-    expect(await session.setUiState({ editorMode: "content" })).toEqual({
-      status: "failed",
-      reason: "read-only",
-    });
+    for (const change of [
+      { editorMode: "content" as const },
+      { siteCheckIgnored: ["altText:a"] },
+    ]) {
+      expect(await session.setUiState(change)).toEqual({ status: "failed", reason: "read-only" });
+    }
   });
 
   it("has none without a site, and remembers it with the open site", async () => {
