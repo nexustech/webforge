@@ -151,6 +151,9 @@ export const SettingsChanged: Story = at(LIMIT_REACHED, {
   changedTo: FAKE_STATUS,
 });
 
+/** Not Now to this site's question part-way: the settings, or the rest once they've changed (#3181). */
+export const SiteDeniedPartWay: Story = at({ step: "denied" }, { parts: 2, words: WRITTEN });
+
 /** This new site hasn't been asked yet. */
 export const SiteQuestion: Story = at({
   step: "site",

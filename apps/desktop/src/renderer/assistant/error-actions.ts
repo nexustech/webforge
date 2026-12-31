@@ -1,4 +1,5 @@
 import { t } from "@webforge/i18n";
+import { sameJson } from "@webforge/model";
 import {
   ASSISTANT_ERRORS,
   type AssistantErrorCode,
@@ -58,6 +59,31 @@ export function errorActions(
  */
 export const isForSettings = (code: AssistantErrorCode): boolean =>
   code === "consent-needed" || ACTIONS[known(code)].includes("settings");
+
+/** The errors a status can't tell of, so only a change that may put them right ends them. */
+const UNTOLD: ReadonlySet<AssistantErrorCode> = new Set([
+  "unauthorized",
+  "model-unavailable",
+  "insecure-server",
+]);
+
+/**
+ * Whether the settings changing from `was` to `now` may have put `code` right (#3181): not a change
+ * of the month's limit or of *Review before applying* alone, for one that `now` can't tell of. The
+ * same settings again may have: a key put in place of another leaves the status as it was, but for
+ * this month's spend, which main counts without a word.
+ */
+export function mayPutRight(
+  code: AssistantErrorCode,
+  was: AssistantStatus | null,
+  now: AssistantStatus | null,
+): boolean {
+  if (was === null || now === null || !UNTOLD.has(code)) return true;
+  const { month, reviewBeforeApplying } = was;
+  const elsewhere =
+    month.limitUsd !== now.month.limitUsd || reviewBeforeApplying !== now.reviewBeforeApplying;
+  return !elsewhere || !sameJson(was, { ...now, month, reviewBeforeApplying });
+}
 
 /**
  * What still stops the assistant with the settings as `status` has them, in the order main checks;

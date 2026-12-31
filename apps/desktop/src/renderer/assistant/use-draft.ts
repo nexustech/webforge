@@ -191,14 +191,17 @@ export function useDraft(
     if (!isAsking(asked)) return;
     // Refused for want of a yes it wasn't known to need: main's status may have gone unheard as
     // the settings changed (#3181), so this site's question is asked now if that's what's missing.
-    if (result.status === "consent-needed" && awayReach(known) === null) {
+    if (
+      result.status === "consent-needed" &&
+      (known?.enabled === false || awayReach(known) === null)
+    ) {
       // said: assistant.error.consent-needed
       const now = await callMain(() => api.status(), { context: "assistant.status" });
       if (!isAsking(asked)) return;
       if (now?.enabled === true && awayReach(now) !== null) return start(asked, now);
     }
     const following = result.status === "ok" ? asked.next?.(result) : undefined;
-    if (following === undefined) setState(stateOf(result, status?.provider));
+    if (following === undefined) setState(stateOf(result, known?.provider));
     else await askFor(following);
   };
 
@@ -209,7 +212,8 @@ export function useDraft(
    */
   const start = async (asked: DraftAsk, known = status): Promise<void> => {
     const away = awayReach(known);
-    if (away === null) return write(asked, known);
+    // Off, this site's yes wouldn't be enough: main says what is.
+    if (away === null || known?.enabled === false) return write(asked, known);
     setState({ step: "writing" });
     const consent = await api.siteConsent(sessionId).catch((error: unknown) => {
       // silent: the site's question is asked again, and its answer kept.

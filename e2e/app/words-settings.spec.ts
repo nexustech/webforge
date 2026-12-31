@@ -3,9 +3,11 @@ import type { Locator, Page } from "@playwright/test";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import { type ModelServerOptions, startModelServer } from "@webforge/test-utils/model-server";
 import { OPEN_WAIT } from "./budget.js";
+import { overlapping } from "./canvas-click.js";
+import { boxOf } from "./drag.js";
 import { editor, sideTab } from "./editor.js";
 import { sizeWindow } from "./fits.js";
-import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { APP_START_TIMEOUT_MS, MOTION_TAG, type WebforgeApp, waitForCanvas } from "./launch.js";
 import { assistantStatus, draftedTexts, turnOnAssistant } from "./model-server.js";
 import { answerUnsaved } from "./save-status.js";
 import { closeSite, closeWindow, readSite, stubFileDialogs } from "./sites.js";
@@ -43,12 +45,22 @@ async function draftFrom(
   };
 }
 
+/**
+ * How long each press of a double-click, and the gap between the two, lasts: a person's ordinary
+ * double-click. The gap is what's tested, not a wait for the app: the second press has to come once
+ * the settings have gone (about 150 ms) and within the 500 ms that make it a double-click.
+ */
+const PRESS_MS = 200;
+
+const closeButton = (settings: Locator) =>
+  settings.locator("[data-way-out]").filter({ hasText: "Close" });
+
 /** Sets the month's limit to $10 in the assistant's settings, and closes them. */
 async function raiseLimit(settings: Locator): Promise<void> {
   await settings.getByRole("spinbutton").fill("10");
   await settings.getByRole("button", { name: "Set Limit" }).click();
   await expect(settings.getByText(/\$10/)).toBeVisible();
-  await settings.locator("[data-way-out]").filter({ hasText: "Close" }).click();
+  await closeButton(settings).click();
   await expect(settings).toHaveCount(0);
 }
 
@@ -157,6 +169,51 @@ test("opens the settings on a double-click with nothing in them changed, then wr
     await server.close();
   }
 });
+
+for (const { motion, tag } of [
+  { motion: "reduced motion", tag: [] },
+  // The settings take a moment to go, as people see them.
+  { motion: "motion", tag: [MOTION_TAG] },
+]) {
+  test(`keeps the words when the settings' Close is double-clicked, with ${motion}`, {
+    tag,
+  }, async ({ app, page, folder }) => {
+    const { server, draft, open, settings } = await draftFrom({ app, page, folder }, [
+      (body) => ({ ...drafts(body), costUsd: LIMIT_USD }),
+    ]);
+    try {
+      await sizeWindow(app, page, { width: 960, height: 600 });
+      await expect(draft.getByRole("alert")).toContainText("This month's limit is reached", {
+        timeout: OPEN_WAIT,
+      });
+      const first = draft.getByRole("textbox").first();
+      await first.fill("Rise and shine");
+      const keep = await boxOf(
+        draft.getByRole("button", { name: "Keep the Template's Words" }),
+        "Keep the Template's Words",
+      );
+
+      await open.click();
+      await closeButton(settings).scrollIntoViewIfNeeded();
+      const close = await boxOf(closeButton(settings), "Close");
+      // Where the two overlap, so the second click lands on the draft's button.
+      expect(overlapping(close, keep)).toBe(true);
+      const middle = (from: "x" | "y", size: "width" | "height") =>
+        (Math.max(close[from], keep[from]) +
+          Math.min(close[from] + close[size], keep[from] + keep[size])) /
+        2;
+      await page.mouse.click(middle("x", "width"), middle("y", "height"), {
+        clickCount: 2,
+        delay: PRESS_MS,
+      });
+
+      await expect(settings).toHaveCount(0);
+      await expect(first).toHaveValue("Rise and shine");
+    } finally {
+      await server.close();
+    }
+  });
+}
 
 test("leaves nothing over the start screen, and no draft, when the site closes under the settings", async ({
   app,

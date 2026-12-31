@@ -23,6 +23,7 @@ import { type Loaded, loadedOr } from "../editor/loaded.js";
 import { reportFailure } from "../log.js";
 import { useOpeningState } from "../shell/command-dialog.js";
 import { AppConsentDialog, reachOf } from "./Consent.js";
+import { ignoreSecondClick } from "./double-click.js";
 import { ModelSection } from "./ModelSection.js";
 import { MonthReadout } from "./MonthReadout.js";
 import { ProviderSection } from "./ProviderSection.js";
@@ -174,11 +175,7 @@ export function AssistantSettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-lg"
-        onClickCapture={(event) => {
-          if (event.detail < 2) return;
-          event.preventDefault();
-          event.stopPropagation();
-        }}
+        onClickCapture={ignoreSecondClick}
         onInteractOutside={(event) => {
           if (performance.now() - openedAt.current < DOUBLE_CLICK_MS) event.preventDefault();
         }}

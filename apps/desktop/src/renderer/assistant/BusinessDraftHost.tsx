@@ -8,6 +8,7 @@ import { reportFailure } from "../log.js";
 import { BusinessDraftDialog } from "./BusinessDraftDialog.js";
 import { businessTexts, draftExamples, keepBusinessWords } from "./business-draft.js";
 import { type BusinessProgress, restOf, startProgress, withWord } from "./business-parts.js";
+import { mayPutRight } from "./error-actions.js";
 import { type DraftApi, type DraftState, useAssistantStatus, useDraft } from "./use-draft.js";
 
 /** Props of {@link BusinessDraftHost}. */
@@ -50,6 +51,8 @@ export function BusinessDraftHost({
   const [settingsFrom, setSettingsFrom] = useState<{
     readonly state: DraftState;
     readonly status: AssistantStatus | null;
+    /** Something since may have put it right: what it said is no longer said. */
+    readonly changed: boolean;
   } | null>(null);
 
   // Main gives it once, to this opening's editor; a page that loads again gets none.
@@ -95,6 +98,15 @@ export function BusinessDraftHost({
     if (about !== null && known) start(about);
   }, [about, known]);
 
+  // Each status as it comes: a key replaced can look like a cost counted, and be followed by a
+  // change of the limit alone.
+  if (settingsFrom?.state === draft.state && settingsFrom.status !== status) {
+    const { state, status: was } = settingsFrom;
+    const changed =
+      settingsFrom.changed || state.step !== "failed" || mayPutRight(state.error, was, status);
+    setSettingsFrom({ state, status, changed });
+  }
+
   if (progress === null) return null;
   const close = () => {
     draft.close();
@@ -106,15 +118,15 @@ export function BusinessDraftHost({
       progress={progress}
       state={draft.state}
       stopped={stopped}
-      changedTo={
-        settingsFrom?.state === draft.state && settingsFrom.status !== status ? status : null
-      }
+      changedTo={settingsFrom?.state === draft.state && settingsFrom.changed ? status : null}
       examples={draftExamples(site(), progress.texts, progress.draft, progress.words)}
       onSiteAnswer={draft.answerSite}
       onWord={(index, word) => setProgress(withWord(progress, index, word))}
       onSettings={() => {
         // As first opened: opened again, what stopped it then is still not what's said.
-        if (settingsFrom?.state !== draft.state) setSettingsFrom({ state: draft.state, status });
+        if (settingsFrom?.state !== draft.state) {
+          setSettingsFrom({ state: draft.state, status, changed: false });
+        }
         onSettings();
       }}
       onStop={() => {

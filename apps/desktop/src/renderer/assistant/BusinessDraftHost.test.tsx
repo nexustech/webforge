@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
@@ -624,6 +624,84 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         await kept.inside.findByText(t("assistant.siteDenied"));
         kept.expectKept();
         expect(kept.asked).toHaveLength(2);
+        // Another server is still the site's no; a model on this computer asks nothing.
+        await kept.press(SETTINGS);
+        await kept.change({ ...AWAY });
+        expect(kept.alert()).toContain(t("assistant.siteDenied"));
+        await kept.change(LOCAL);
+        expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+        await kept.press("Write the Rest");
+        await kept.expectRestAsked(3);
+      });
+
+      it("leads on from a no to that question with nothing written", async () => {
+        const { inside, asked, press } = await inParts({
+          siteConsent: { asked: true, allowed: false },
+        });
+        await inside.findByText(t("assistant.siteDenied"));
+        expect(inside.getByRole("button", { name: SETTINGS })).toBeDefined();
+        await press("Try Again");
+        await inside.findByText(t("assistant.siteDenied"));
+        expect(asked).toHaveLength(0);
+      });
+
+      it("throws nothing away on the second click of a double-click on the settings' Close", async () => {
+        const kept = await refusedPartWay("limit-reached");
+        const keep = kept.inside.getByRole("button", { name: "Keep the Template's Words" });
+        for (const name of ["Write the Rest", "Use These", "Keep the Template's Words"]) {
+          fireEvent.click(kept.inside.getByRole("button", { name }), { detail: 2 });
+        }
+        kept.expectKept();
+        expect(kept.asked).toHaveLength(2);
+        expect(labels(kept.session)).toEqual([]);
+        // One click of its own does.
+        fireEvent.click(keep, { detail: 1 });
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
+
+      it("says what stops it, not this site's question, once the settings turned it off", async () => {
+        const kept = await refusedLocal();
+        await kept.press(SETTINGS);
+        await kept.change({ ...AWAY, enabled: false });
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await vi.waitFor(() => expect(kept.alert()).toContain(t("assistant.error.consent-needed")));
+        expect(kept.inside.queryByRole("button", { name: "Use on This Site" })).toBeNull();
+        kept.expectKept();
+      });
+
+      it.each(["unauthorized", "model-unavailable", "insecure-server"] as const)(
+        "still says %s when only the limit or the review was changed, and not once more was",
+        async (error) => {
+          const kept = await refusedPartWay(error);
+          const said = kept.alert();
+          await kept.press(SETTINGS);
+          const month = { ...FAKE_STATUS.month, limitUsd: 10, spentUsd: 0.02 };
+          await kept.change({ ...FAKE_STATUS, month });
+          expect(kept.alert()).toBe(said);
+          const reviewBeforeApplying = !FAKE_STATUS.reviewBeforeApplying;
+          await kept.change({ ...FAKE_STATUS, month, reviewBeforeApplying });
+          expect(kept.alert()).toBe(said);
+          // A key put in place of another: the same status again, but for what main has counted.
+          await kept.change({
+            ...FAKE_STATUS,
+            month: { ...month, spentUsd: 0.03 },
+            reviewBeforeApplying,
+          });
+          expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+          // Which the limit, changed again after it, doesn't take back.
+          await kept.change({ ...FAKE_STATUS, reviewBeforeApplying });
+          expect(kept.alert()).toContain(t("assistant.business.settingsChangedRest"));
+        },
+      );
+
+      it("words a failure for the provider it learned of as it asked", async () => {
+        const kept = await refusedPartWay("model-unavailable", { status: LOCAL });
+        vi.spyOn(kept.api, "status").mockResolvedValue(FAKE_STATUS);
+        await kept.press("Write the Rest");
+        await kept.answer(3, { status: "consent-needed" });
+        await kept.answer(4, { status: "unauthorized" });
+        expect(kept.alert()).toContain(t("assistant.error.unauthorized"));
       });
 
       it("asks this site's question even when it never heard the provider had changed", async () => {

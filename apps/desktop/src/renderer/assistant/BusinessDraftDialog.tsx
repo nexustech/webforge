@@ -18,6 +18,7 @@ import type { AssistantStatus } from "../../shared/ipc/assistant.js";
 import type { BusinessText } from "./business-draft.js";
 import { type BusinessProgress, isWritten } from "./business-parts.js";
 import { SiteConsent } from "./Consent.js";
+import { ignoreSecondClick } from "./double-click.js";
 import { ErrorActions } from "./ErrorActions.js";
 import { errorMessage, isForSettings, laterPartMessage, stoppedBy } from "./error-actions.js";
 import type { DraftState } from "./use-draft.js";
@@ -53,6 +54,17 @@ export type BusinessDraftDialogProps = {
 const keyOf = ({ pageId, nodeId, field, item }: BusinessText) =>
   [pageId, nodeId, field, item?.id, item?.field].join("/");
 
+/** What's said once the settings are `status`: what stops the assistant now, or how to go on (#3181). */
+function afterChange(status: AssistantStatus, partsWritten: number): string {
+  const now = stoppedBy(status);
+  if (now !== undefined) return errorMessage(now, status.provider);
+  return t(
+    partsWritten > 0
+      ? "assistant.business.settingsChangedRest"
+      : "assistant.business.settingsChanged",
+  );
+}
+
 /** What the dialog says of the writing, above the words; undefined once it's all written. */
 function messageFor(
   { parts, partsWritten }: BusinessProgress,
@@ -63,19 +75,16 @@ function messageFor(
   if (stopped) return t("assistant.business.stopped");
   switch (state.step) {
     case "denied":
-      return t("assistant.siteDenied");
+      // Still so wherever requests leave this computer: the answer is the site's.
+      if (changedTo === null || changedTo.reach !== "this-computer") {
+        return t("assistant.siteDenied");
+      }
+      return afterChange(changedTo, partsWritten);
     case "failed": {
       // The button after a later part is Write the Rest, not Try Again.
       const say = partsWritten > 0 ? laterPartMessage : errorMessage;
       if (changedTo === null) return say(state.error, state.provider);
-      // Never what no longer holds (#3181): what stops it now, or that they can go on.
-      const now = stoppedBy(changedTo);
-      if (now !== undefined) return say(now, changedTo.provider);
-      return t(
-        partsWritten > 0
-          ? "assistant.business.settingsChangedRest"
-          : "assistant.business.settingsChanged",
-      );
+      return afterChange(changedTo, partsWritten);
     }
     case "writing": {
       const at = { part: partsWritten + 1, parts: parts.length };
@@ -104,7 +113,8 @@ function messageFor(
  * Site* leave a shorter dialog, so their second click lands outside it, which closes it only once all
  * the words are written: the business's description is given once, so they can't be asked for again.
  *
- * A failure that _Settings › Assistant_ puts right has its button under the message (#3181), as this
+ * A failure that _Settings › Assistant_ puts right, or a no to this site's question, which a model on
+ * this computer doesn't ask, has its button under the message (#3181), as this
  * dialog covers every other way there.
  */
 export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
@@ -118,6 +128,8 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
   // Stopped or failed part-way, with words to use.
   const cutShort = some && !finished && !writing;
   const changed = words.some((word, index) => word !== (draft.texts[index] ?? ""));
+  // What wasn't written can be asked for again, a no to this site's question included.
+  const unanswered = state.step === "failed" || state.step === "denied";
   const left = cutShort ? texts.slice(words.length) : [];
   // How many drafted texts hold an example (#1228), listed above them once they've all come.
   const exampleCount = writing ? 0 : (props.examples?.filter(Boolean).length ?? 0);
@@ -177,7 +189,9 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
                 <p className="m-0">{message}</p>
                 {cutShort ? <p className="m-0">{t("assistant.business.someWritten")}</p> : null}
               </div>
-              {!stopped && state.step === "failed" && isForSettings(state.error) ? (
+              {!stopped &&
+              (state.step === "denied" ||
+                (state.step === "failed" && isForSettings(state.error))) ? (
                 <ErrorActions actions={["settings"]} onSettings={props.onSettings} />
               ) : null}
             </div>
@@ -263,12 +277,13 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
             )}
           </ScrollArea>
         ) : null}
-        <DialogFooter>
-          {cutShort && (stopped || state.step === "failed") ? (
+        {/* The settings' Close is over these buttons: its second click would throw the words away. */}
+        <DialogFooter onClickCapture={ignoreSecondClick}>
+          {cutShort && (stopped || unanswered) ? (
             <Button key="rest" variant="outline" onClick={props.onRest}>
               {t("assistant.business.rest")}
             </Button>
-          ) : finished || state.step === "failed" ? (
+          ) : finished || unanswered ? (
             <Button key="again" variant="outline" onClick={props.onAgain}>
               {t("assistant.rewrite.again")}
             </Button>
