@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DraftRequest } from "../../shared/ipc/assistant.js";
@@ -62,6 +64,28 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
     ]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
+
+  it.each([true, false])(
+    "says what they told it couldn't be read, with the assistant on: %s (#3138)",
+    async (enabled) => {
+      const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+      const api = createFakeAssistant({ delayMs: 0, status: { enabled } });
+      const read = vi.spyOn(api, "status");
+      render(
+        <BusinessDraftHost
+          session={createEditorSession(() => siteLibrary, starterSite())}
+          api={api}
+          takeAbout={() => Promise.reject(new Error("gone"))}
+          sessionId={SESSION}
+        />,
+      );
+      await vi.waitFor(() => expect(read).toHaveBeenCalled());
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      // With it off, nothing would have been written.
+      expect(said.mock.calls).toEqual(enabled ? [[t("assistant.business.readFailed")]] : []);
+      said.mockRestore();
+    },
+  );
 
   it("lists the texts that hold examples, and marks them as kept (#1228, WN-3)", async () => {
     // The stand-in model: a price nobody gave, unflagged, then a text it flags itself.

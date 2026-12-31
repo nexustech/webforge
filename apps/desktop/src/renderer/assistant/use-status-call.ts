@@ -43,6 +43,7 @@ export function useStatusCall({ opened, about = null, onStatus, context }: Statu
     const mine = ++asks.current;
     // Cleared as it's asked again, so a second failure is said, and read out, again.
     setAsked({ state: "asking" });
+    // said: useStatusCall() gives its caller the failure to say.
     const answered = await callMain(call, { context });
     if (answered !== undefined) onStatus(answered);
     const changed = answered !== undefined;

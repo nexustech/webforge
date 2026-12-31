@@ -52,6 +52,7 @@ export function useAssistantStatus(api: Pick<AssistantApi, "status" | "onEvent">
         (next) => {
           if (live) setStatus(next);
         },
+        // silent: a draft asked for goes to main all the same, which says why there is none.
         (error: unknown) => reportFailure("assistant.status", error),
       );
     const stop = api.onEvent((event) => {
@@ -75,6 +76,7 @@ async function draftOrFailure(
   try {
     return await api.draft(sessionId, request, draftId);
   } catch (error) {
+    // said: assistant.error.failed
     reportFailure("assistant.draft", error);
     return { status: "failed" };
   }
@@ -109,6 +111,7 @@ function cancelWriting(writing: { current: Writing | null }) {
   const under = writing.current;
   if (under === null) return;
   writing.current = null;
+  // silent: the person has gone on; the draft is dropped when it comes.
   const failed = (error: unknown) => reportFailure("assistant.cancelDraft", error);
   // Sent now, not in a later task: a draft asked for straight after reaches main behind it, so
   // the site is free for it (#2660).
@@ -167,6 +170,7 @@ export function useDraft(
     if (away === null || away.kind === "this-computer") return write(asked);
     setState({ step: "writing" });
     const consent = await api.siteConsent(sessionId).catch((error: unknown) => {
+      // silent: the site's question is asked again, and its answer kept.
       reportFailure("assistant.siteConsent", error);
       return { asked: false, allowed: false };
     });
@@ -198,6 +202,7 @@ export function useDraft(
       .then(
         () => true,
         (error: unknown) => {
+          // said: assistant.error.failed
           reportFailure("assistant.siteConsent", error);
           return false;
         },

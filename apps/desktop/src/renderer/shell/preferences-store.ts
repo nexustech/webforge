@@ -1,4 +1,6 @@
+import { toast } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
+import { t } from "@webforge/i18n";
 import type { EditorMode } from "@webforge/model";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { createStore } from "zustand/vanilla";
@@ -54,7 +56,10 @@ export function createPreferencesStore(
       const { preferences } = store.getState();
       store.setState({ preferences: applyPreferencesChange(preferences, update) });
       save.preferences(update).catch((error: unknown) => {
+        // said: preferences.saveFailed
         reportFailure("preferences.save", error);
+        // One notice, however many changes fail: a panel's edge dragged saves its width often.
+        toast.error(t("preferences.saveFailed"), { id: "preferences.saveFailed" });
       });
     },
     changeMode(mode) {
@@ -62,6 +67,7 @@ export function createPreferencesStore(
       store.setState({ mode });
       // Without an open site (the starter site) the mode lasts until the window closes.
       save.mode?.(mode).catch((error: unknown) => {
+        // silent: the mode has changed, and its button shows it; the next opening starts in the last.
         reportFailure("editor-mode.save", error);
       });
     },

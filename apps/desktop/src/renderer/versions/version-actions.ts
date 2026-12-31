@@ -80,6 +80,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
   ): Promise<SaveVersionFailure | undefined> => {
     session.flush();
     // Logged only: what's said depends on what was saving (a version, or the site before a restore).
+    // said: versionHistory.saveFailed
     const result = await callMain(
       () => versions.save(sessionId(), { name: fitted(name), reason }),
       { context: "versions.save" },
@@ -96,6 +97,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
 
   /** Version `id`'s site as main reads it; none if the call failed, which is logged. */
   const readSite = (id: string) =>
+    // said: versionHistory.unreadable.invalid
     callMain(() => versions.readSite(sessionId(), id), { context: "versions.readSite" });
 
   /**
@@ -174,6 +176,7 @@ export function createVersionActions(deps: VersionActionsDeps): VersionActions {
       // Quietly: the version is saved, and a version without a picture is listed as before.
       const read = await readSite(id);
       if (read?.status !== "ok") return false;
+      // silent: the version is saved, and is listed without a picture.
       const added = await callMain(
         async () => {
           const library = componentsFor(read.site);

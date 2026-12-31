@@ -82,8 +82,8 @@ export function connectKeptCopy({ api, commands }: Pick<WindowContext, "api" | "
       });
     }
   };
-  // Only logged: looking for the copy is the window's own work, which nobody is waiting on.
   const offerLogged = (announce: boolean) =>
+    // silent: looking for the copy is the window's own work, which nobody is waiting on.
     void callMain(() => offer(announce), { context: "site.keptCopy" });
   offerLogged(false);
   const stop = api.app.onCopyKept(() => offerLogged(true));

@@ -4,7 +4,7 @@ id: getting-started
 title: Getting started
 summary: Make your first site, with the quick start, a template or an example.
 related: [the-editor, templates, pages, themes, preview, publish, export, what-you-get, moving-from-another-builder]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Getting started
@@ -93,6 +93,7 @@ To see no more tips, turn off **Show tips** in [Settings](settings.md#interface)
 - **Start from scratch** gives you a _Blank site_ with Home, About and Contact pages.
 - Under **Templates**, filter by **Business type**, sort, and click **Details** for a larger look.
 - Choosing a template also chooses its theme. You can change the theme straight after, or at any time.
+- If the templates can't be listed, **New Site** and **Start a Site** say so. Close the window and open it again, or start with a blank site.
 
 See [Templates](templates.md) for the list.
 

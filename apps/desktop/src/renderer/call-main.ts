@@ -34,6 +34,7 @@ export async function callMain<T>(
   try {
     return await call();
   } catch (error) {
+    // said: callMain() says what it was given; without that, each call has its own comment.
     reportFailure(context, error);
     if (failed !== undefined) toast.error(typeof failed === "function" ? failed() : failed);
     return undefined;
@@ -86,6 +87,7 @@ export async function openThroughMain(
   call: () => Promise<boolean>,
   options: CallMainOptions & { readonly failed: string },
 ): Promise<boolean> {
+  // said: openThroughMain() is always given what to say.
   const opened = await callMain(async () => {
     if (!(await call())) throw new AnsweredFalse("not-opened");
     return true;

@@ -187,6 +187,7 @@ export function createComponentImport({
         set.replace({ step: "unchecked", picked });
       }
     } catch (error) {
+      // said: componentImport.failed
       reportFailure("componentImport.check", error);
       set.replace({ step: "unchecked", picked });
     }
@@ -201,6 +202,7 @@ export function createComponentImport({
       try {
         chosen = await api.chooseFile(sessionId());
       } catch (error) {
+        // said: componentImport.failed.pick
         reportFailure("componentImport.pick", error);
         chosen = { status: "failed", reason: "unknown" };
       } finally {
@@ -260,6 +262,7 @@ export function createComponentImport({
         // One that's replaced shows on its pages: the Add panel stays as it is.
         if (replaces === undefined) onAdded(storedComponentType(id), draft.descriptor.place);
       } catch (error) {
+        // said: componentImport.failed.add, componentImport.failed.replace
         reportFailure("componentImport.add", error);
         notDone();
       }

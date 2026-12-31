@@ -34,6 +34,8 @@ export type NewSiteDialogProps = {
   readonly open: boolean;
   /** The templates the app ships, as main lists them. */
   readonly templates: readonly TemplateSummary[];
+  /** They couldn't be listed: said in their place (#3138). */
+  readonly templatesFailed?: boolean;
   readonly onCreate: (request: NewSiteRequest) => void;
   readonly onCancel: () => void;
 };
@@ -69,7 +71,7 @@ export function arrangeTemplates<T extends { readonly category: string }>(
  * type and sorted by name or type, each with a Details preview. Choosing a template switches to
  * its theme, which can then be changed. Main makes the site.
  */
-export function NewSiteDialog({ open, templates, onCreate, onCancel }: NewSiteDialogProps) {
+export function NewSiteDialog({ open, onCancel, ...body }: NewSiteDialogProps) {
   return (
     <Dialog
       open={open}
@@ -79,13 +81,18 @@ export function NewSiteDialog({ open, templates, onCreate, onCancel }: NewSiteDi
     >
       {/* The content mounts with each opening, so the dialog starts afresh every time. */}
       <DialogContent className="flex [--dialog-height:min(44rem,var(--dialog-max-height))] h-(--dialog-height) flex-col sm:max-w-5xl">
-        <NewSiteBody templates={templates} onCreate={onCreate} onCancel={onCancel} />
+        <NewSiteBody {...body} onCancel={onCancel} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps, "open">) {
+function NewSiteBody({
+  templates,
+  templatesFailed = false,
+  onCreate,
+  onCancel,
+}: Omit<NewSiteDialogProps, "open">) {
   const [untitled] = useState(() => t("site.untitledName"));
   const [name, setName] = useState(untitled);
   const [theme, setTheme] = useState(DEFAULT_THEME.preset);
@@ -201,7 +208,9 @@ function NewSiteBody({ templates, onCreate, onCancel }: Omit<NewSiteDialogProps,
                   />
                 </span>
               </div>
-              {shown.length === 0 ? (
+              {templatesFailed ? (
+                <EmptyState>{t("newSite.templatesFailed")}</EmptyState>
+              ) : shown.length === 0 ? (
                 <EmptyState>{t("newSite.noTemplates")}</EmptyState>
               ) : (
                 <div className={TEMPLATE_GRID}>

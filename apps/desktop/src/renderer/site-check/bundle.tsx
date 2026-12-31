@@ -60,6 +60,7 @@ export async function downloadAndBundle(
   if (!(await bundle.confirm(url))) return;
   // Said once it takes over a second: a large file on a slow line does.
   const done = workingNotice(t("siteCheck.bundle.working"), { after: LOADING_DELAY_MS });
+  // said: siteCheck.bundle.failed.unknown
   const result: BundleResult = (await callMain(() => bundle.download(url), {
     context: "siteCheck.bundle",
   })) ?? { status: "failed", reason: "unknown" };

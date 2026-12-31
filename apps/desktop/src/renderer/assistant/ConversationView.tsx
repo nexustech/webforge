@@ -40,6 +40,8 @@ export type TurnView = {
   readonly message: string;
   /** The reply's text so far. */
   readonly reply: string;
+  /** Its end couldn't be read once it was done, so the text may stop short (#3138). */
+  readonly endMissing?: boolean | undefined;
   readonly state: "replying" | "done" | "failed";
   readonly stop?: StopReason | undefined;
   /** An `AssistantErrorCode`, worded here: never the provider's own text. */
@@ -134,6 +136,11 @@ function Turn({
         ) : (
           <ReplyText text={turn.reply} onOpenLink={(href) => onOpenLink(href, turn.replyId)} />
         )}
+        {turn.endMissing === true ? (
+          <p role="alert" className="m-0 text-xs text-destructive-text">
+            {t("assistant.reply.cutFailed")}
+          </p>
+        ) : null}
         {turn.tools.length === 0 ? null : <ToolSummary tools={turn.tools} />}
         {asked?.(turn)}
         {turn.state === "done" && turn.stop !== undefined && turn.stop !== "end" ? (

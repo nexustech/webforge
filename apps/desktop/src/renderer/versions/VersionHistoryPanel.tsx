@@ -88,9 +88,8 @@ export function VersionHistoryPanel({
   const off = busy && reason("versionHistory.busy");
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
-    // Each action says itself what went wrong; the panel only waits for it, and logs a failure
-    // by its code (#990).
     void work()
+      // silent: each action says itself what went wrong; the panel only waits for it (#990).
       .catch((error: unknown) => reportFailure("versions.action", error))
       .then(() => setBusy(false));
   };

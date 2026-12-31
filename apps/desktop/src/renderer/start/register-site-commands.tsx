@@ -30,6 +30,8 @@ type Brief = {
 type Open = {
   readonly dialog: "newSite" | "quickStart";
   readonly templates: readonly TemplateSummary[];
+  /** Main couldn't list them, which the dialog says: only a blank site can be made (#3138). */
+  readonly templatesFailed?: boolean;
   readonly brief?: Brief;
   /** Whether the quick start asks about the business, for the assistant (QS-7). */
   readonly askAbout?: boolean;
@@ -44,6 +46,7 @@ const assistantOn = (assistant: Pick<AssistantApi, "status">) =>
     .then(
       (status) => status.enabled,
       (error: unknown) => {
+        // silent: the quick start leaves its question for the assistant out.
         reportFailure("assistant.status", error);
         return false;
       },
@@ -54,16 +57,22 @@ const startingLanguage = (project: Pick<ProjectApi, "newSiteLanguage">) =>
   Promise.resolve()
     .then(() => project.newSiteLanguage())
     .catch((error: unknown) => {
+      // silent: the quick start leaves the language out; Site Settings has it.
       reportFailure("project.newSiteLanguage", error);
       return undefined;
     });
 
 /** The templates main lists; none when it can't, so a Blank site can still be made. */
+type Listed = Pick<Open, "templates" | "templatesFailed">;
 const listTemplates = (templates: Pick<TemplatesApi, "list">) =>
-  templates.list().catch((error: unknown) => {
-    reportFailure("site.templates", error);
-    return [];
-  });
+  templates.list().then(
+    (list): Listed => ({ templates: list }),
+    (error: unknown): Listed => {
+      // said: newSite.templatesFailed
+      reportFailure("site.templates", error);
+      return { templates: [], templatesFailed: true };
+    },
+  );
 
 /** A template's finished example (PG-3): pre-filled and named after it, its sample business kept. */
 const exampleRequest = (template: TemplateSummary): NewSiteRequest => ({
@@ -185,12 +194,14 @@ export function registerSiteCommands({
         <NewSiteDialog
           open={shown?.dialog === "newSite"}
           templates={listedTemplates}
+          templatesFailed={shown?.templatesFailed === true}
           onCreate={create}
           onCancel={() => show(null)}
         />
         <QuickStartDialog
           open={shown?.dialog === "quickStart"}
           templates={listedTemplates}
+          templatesFailed={shown?.templatesFailed === true}
           askAbout={shown?.askAbout === true}
           siteLanguage={shown?.siteLanguage}
           // A brief opens it filled in, on the step the person checks last.
@@ -207,7 +218,11 @@ export function registerSiteCommands({
           // New Site, with the templates already listed: one click away (QS-4).
           onChooseTemplate={() => {
             decline();
-            show({ dialog: "newSite", templates: listedTemplates });
+            show({
+              dialog: "newSite",
+              templates: listedTemplates,
+              templatesFailed: shown?.templatesFailed === true,
+            });
           }}
           onCancel={() => {
             decline();
@@ -234,6 +249,7 @@ export function registerSiteCommands({
             openWith(startOver, () => project.create(exampleRequest(example)), "siteCreated"),
         });
       },
+      // silent: Help has no Try an Example then; New Site says the templates can't be listed.
       (error: unknown) => reportFailure("site.templates", error),
     );
   }
@@ -253,13 +269,13 @@ export function registerSiteCommands({
     }
     // Overtaken while the templates are read, by a command or another brief, it's busy too.
     const set = openings.setter();
-    void listTemplates(templates).then((list) => {
+    void listTemplates(templates).then((read) => {
       if (removed || !set.live() || open.getState() !== null) {
         void answer("busy");
         return;
       }
-      const answers = answersFromBrief(brief, list);
-      show({ dialog: "quickStart", templates: list, brief: { answers, answer } });
+      const answers = answersFromBrief(brief, read.templates);
+      show({ dialog: "quickStart", ...read, brief: { answers, answer } });
     });
   });
 
@@ -281,7 +297,7 @@ export function registerSiteCommands({
       id: COMMAND_IDS.newSite,
       label: t("command.newSite"),
       menu: "file",
-      run: () => showRead(listed().then((list): Open => ({ dialog: "newSite", templates: list }))),
+      run: () => showRead(listed().then((read): Open => ({ dialog: "newSite", ...read }))),
     }),
     commands.register({
       id: COMMAND_IDS.quickStart,
@@ -290,9 +306,9 @@ export function registerSiteCommands({
       run: () =>
         showRead(
           Promise.all([listed(), assistantOn(assistant), startingLanguage(project)]).then(
-            ([list, askAbout, siteLanguage]): Open => ({
+            ([read, askAbout, siteLanguage]): Open => ({
               dialog: "quickStart",
-              templates: list,
+              ...read,
               askAbout,
               siteLanguage,
             }),

@@ -8,12 +8,12 @@ import {
   type SiteDoc,
 } from "@webforge/model";
 import { type ComponentLibrary, componentLabel } from "@webforge/site-components";
+import { callMain } from "../call-main.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
 import { inDesign } from "../editor/shared-layout.js";
 import { showElement } from "../editor/show-element.js";
 import type { PageSettingsOpener } from "../editor/window-services.js";
-import { reportFailure } from "../log.js";
 import type { SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import {
@@ -132,8 +132,9 @@ export function showSpot(spot: TextSpot, { session, panels, settings, pageSettin
       return;
     case "settings": {
       const section = spot.field.startsWith("general.") ? "general" : "contact";
-      settings.show("site", section).catch((error: unknown) => {
-        reportFailure("findReplace.settings", error);
+      void callMain(() => settings.show("site", section), {
+        context: "findReplace.settings",
+        failed: t("action.failed"),
       });
       return;
     }

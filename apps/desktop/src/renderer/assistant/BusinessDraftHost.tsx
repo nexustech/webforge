@@ -1,3 +1,5 @@
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { useEffect, useEffectEvent, useState } from "react";
 import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
@@ -34,6 +36,8 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   const draft = useDraft(api, sessionId, siteName, status);
   // The paragraph, until the draft of it starts; then the texts it's of, while it's shown.
   const [about, setAbout] = useState<string | null>(null);
+  // What they told it couldn't be read: said once the assistant is known to be on (#3138).
+  const [unread, setUnread] = useState(false);
   const [texts, setTexts] = useState<readonly BusinessText[] | null>(null);
   // What the person told the quick start, while its draft is shown: facts they gave (#1228).
   const [told, setTold] = useState("");
@@ -46,7 +50,11 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
         (text) => {
           if (typeof text === "string") setAbout(text);
         },
-        (error: unknown) => reportFailure("assistant.business", error),
+        (error: unknown) => {
+          // said: assistant.business.readFailed
+          reportFailure("assistant.business", error);
+          setUnread(true);
+        },
       );
   }, [takeAbout, sessionId]);
 
@@ -66,6 +74,14 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
   useEffect(() => {
     if (about !== null && known) start(about);
   }, [about, known]);
+
+  // With the assistant off, nothing would have been drafted, so nothing is missed.
+  const missed = unread && status?.enabled === true;
+  useEffect(() => {
+    if (!missed) return;
+    setUnread(false);
+    toast.error(t("assistant.business.readFailed"));
+  }, [missed]);
 
   if (texts === null) return null;
   const close = () => {

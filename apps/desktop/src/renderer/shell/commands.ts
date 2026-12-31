@@ -343,6 +343,7 @@ export function createCommandRegistry({
       const result = command.run();
       if (result instanceof Promise) {
         result.catch((error: unknown) => {
+          // silent: each command says its own failures; the ones that don't yet are #3162's.
           reportFailure(`command.${id}`, error);
         });
       }

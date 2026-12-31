@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { StoreApi } from "zustand/vanilla";
 import type { AppApi } from "../../shared/ipc/app.js";
 import type { RecentSite } from "../../shared/ipc/project.js";
+import { callMain } from "../call-main.js";
 import type { WindowContext } from "../editor/areas.js";
 import { reportFailure } from "../log.js";
 
@@ -39,6 +40,7 @@ export function noticeAfterRestart(notice: StartupNotice, storage = windowStorag
   try {
     storage?.setItem(KEY, notice);
   } catch (error) {
+    // silent: the site opens all the same, without its notice.
     reportFailure("site.startupNotice", error);
   }
 }
@@ -122,12 +124,14 @@ export function showCrashNotice(
     action: {
       label: t("storage.crash.openFolder"),
       onClick: () => {
-        app
-          .openCrashReports()
-          .catch((error: unknown) => reportFailure("storage.crashNotice", error));
+        void callMain(() => app.openCrashReports(), {
+          context: "storage.crashNotice",
+          failed: t("diagnostics.status.folder-failed"),
+        });
       },
     },
   });
+  // silent: the notice is showing; at worst it shows once more.
   app.markCrashNoticeSeen().catch((error: unknown) => reportFailure("storage.crashNotice", error));
 }
 
@@ -144,6 +148,7 @@ export function crashNoticeIfUnseen(
     .then((crashed) => {
       if (crashed) when(() => showCrashNotice(app));
     })
+    // silent: main keeps the notice for the next window, and Help opens the reports.
     .catch((error: unknown) => reportFailure("storage.crashNotice", error));
 }
 
@@ -164,6 +169,7 @@ export function connectStartupNotices(api: WindowContext["api"], tour: StoreApi<
           if (stopped || open === undefined) return;
           showStartupNotice(notice, open);
         })
+        // silent: the site has opened, without its notice.
         .catch((error: unknown) => reportFailure("site.startupNotice", error));
     };
     cancels.push(whenNotBusy(tour, show));

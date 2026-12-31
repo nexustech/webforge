@@ -68,11 +68,12 @@ type FontFieldContext = {
 
 /**
  * Reads the fonts this computer has through `fonts`, downloaded ones too, adds their previews (on
- * the editor's page) and gives them to `then`. Without the app's fonts (a story, a test), nothing.
+ * the editor's page) and gives them to `then`; or tells `failed` they couldn't be read.
  */
 function listInstalled(
   fonts: () => FontsApi,
   then: (list: readonly InstalledFont[]) => void,
+  failed: () => void,
 ): void {
   void Promise.resolve()
     .then(() => fonts().list())
@@ -80,8 +81,11 @@ function listInstalled(
       addFontPreviews(document, list);
       then(list);
     })
-    // The list stays empty, and the failure is logged by its code (#990).
-    .catch((error: unknown) => reportFailure("fonts.list", error));
+    .catch((error: unknown) => {
+      // said: fonts.picker.listFailed
+      reportFailure("fonts.list", error);
+      failed();
+    });
 }
 
 /** Downloads font `id` through `fonts`, a failure of any kind answered as one. */
@@ -90,6 +94,7 @@ async function downloaded(fonts: () => FontsApi, id: string) {
     return await fonts().download(id);
   } catch (error) {
     // Logged by its kind, as Browse's is, so a failed download can be looked into (#2009).
+    // said: fonts.download.unknown
     reportFailure("fonts.download", error);
     return { status: "failed", reason: "unknown" } as const;
   }
@@ -104,6 +109,7 @@ async function browsed(fonts: () => FontsApi): Promise<Browse> {
       : { status: "failed", reason: result.reason };
   } catch (error) {
     // Logged by its kind, so a failed Browse can be looked into (#2009).
+    // said: fonts.browse.failed
     reportFailure("fonts.browse", error);
     return { status: "failed", reason: "unknown" };
   }
@@ -129,6 +135,8 @@ export function FontField({
   const [picking, setPicking] = useState(false);
   const [sample, setSample] = useState(() => t("fonts.picker.sample"));
   const [installed, setInstalled] = useState<readonly InstalledFont[]>(BUNDLED);
+  // The bundled ones alone are listed then, or the last ones read, and the picker says so (#3138).
+  const [listFailed, setListFailed] = useState(false);
   const [browse, setBrowse] = useState<Browse>({ status: "closed" });
   const [status, setStatus] = useState<Status>(null);
   const actionId = useId();
@@ -142,9 +150,17 @@ export function FontField({
   useEffect(() => {
     addFontPreviews(document);
     let live = true;
-    listInstalled(fonts, (list) => {
-      if (live) setInstalled(list);
-    });
+    listInstalled(
+      fonts,
+      (list) => {
+        if (!live) return;
+        setInstalled(list);
+        setListFailed(false);
+      },
+      () => {
+        if (live) setListFailed(true);
+      },
+    );
     return () => {
       live = false;
     };
@@ -232,7 +248,14 @@ export function FontField({
           setPicking(true);
           // Again as the picker opens: a font another field downloaded since is listed, and isn't
           // offered for download again (#463 review).
-          listInstalled(fonts, setInstalled);
+          listInstalled(
+            fonts,
+            (list) => {
+              setInstalled(list);
+              setListFailed(false);
+            },
+            () => setListFailed(true),
+          );
         }}
       >
         <span
@@ -307,6 +330,11 @@ export function FontField({
             <Loading busy={browse.status === "loading"} className="items-start text-xs">
               {t("fonts.browse.loading")}
             </Loading>
+            {listFailed ? (
+              <p role="alert" className="m-0 w-full text-xs text-destructive-text">
+                {t("fonts.picker.listFailed")}
+              </p>
+            ) : null}
             {/* There and empty until there's a line, so the line is read out when it comes. */}
             <span
               aria-live="polite"

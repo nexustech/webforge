@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { t } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { RecentSite } from "../../shared/ipc/project.js";
@@ -168,6 +169,18 @@ describe("the notice after a crash (#1733)", () => {
     expect(api.app.openCrashReports).toHaveBeenCalledOnce();
     // Told once it has shown.
     expect(api.app.markCrashNoticeSeen).toHaveBeenCalledOnce();
+  });
+
+  it("says so when the folder couldn't be opened (#3138)", async () => {
+    const { api } = registered([SITE], false, true);
+    api.app.openCrashReports.mockRejectedValueOnce(new Error("gone"));
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+
+    (shown()[1].action as { onClick: () => void }).onClick();
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(t("diagnostics.status.folder-failed")),
+    );
   });
 
   it("waits while the tour's offer shows, and comes once it's answered", async () => {

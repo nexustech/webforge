@@ -117,6 +117,9 @@ export const templates = {
   "newSite.create.noName": "No name yet: type the site's name first.",
   "newSite.cancel": "Cancel",
   "newSite.noTemplates": "No templates of this type yet. Choose another type.",
+  // In New Site and Start a Site, where only a blank site can be chosen (#3138).
+  "newSite.templatesFailed":
+    "The templates couldn't be listed. Close this and open it again, or start with a blank site.",
   // The quick start (QS-1, 3.11b): four steps, each optional, then the site.
   "quickStart.title": "Start a Site",
   "quickStart.description":

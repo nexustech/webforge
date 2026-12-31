@@ -51,3 +51,8 @@ export const Written: Story = {
     status: "opened-issue",
   },
 };
+
+/** The message couldn't be copied (#3138). */
+export const CopyFailed: Story = {
+  args: { text: "The Add panel closed when I dragged a Gallery.", status: "copy-failed" },
+};
