@@ -1,9 +1,9 @@
 name: CI
 
 # The repository is public, so GitHub's standard runners cost nothing (spec/03 §7).
-# - Every ready pull request runs on Linux and Windows, including the packaged app. macOS's E2E
-#   runs nightly and for a release only (#2910; product owner, 26 Dec 2026): its five runners set
-#   how long most pull requests waited. Its packaged app, two minutes, also runs on a PR where a
+# - Every ready pull request runs on Linux and Windows, including the packaged app. macOS's whole
+#   E2E runs nightly and for a release only (#2910; product owner, 26 Dec 2026): its five runners
+#   set how long most pull requests waited. Its packaged app, two minutes, also runs on a PR where a
 #   change can behave differently there (#2215; the `changes` job's `macos_paths`): main, preload,
 #   the renderer's start-up, packaging, Electron or a native module, this workflow, the E2E helpers
 #   that launch the app, the packaged app's tests, and the screen-fit checks (#2307).
@@ -42,6 +42,13 @@ name: CI
 #   E2E, exported sites, packaged app and unit tests with their coverage, for a change to how the
 #   app behaves there, which a pull request doesn't try. They're under a third of a whole run. It
 #   ends in "macOS passed", which says that and no more: no full pass, nor "CI passed".
+# - The E2E test files a ready pull request adds or changes run up to 10 times on Linux, the app
+#   slowed 3 times, and once on macOS (#3037; product owner, 30 Dec 2026; `e2e-chosen`), so a test
+#   that fails now and then is found before it merges. Each has 12 minutes for that
+#   (tools/src/e2e-chosen.ts), and what doesn't fit is named in the run, never failed.
+# - `gh workflow run ci.yml --ref <branch> -f only=e2e -f specs="app/add.spec.ts"` runs those files
+#   alone (#3037), with `-f os=`, `-f repeat=` and `-f slowed=`; `pnpm e2e:github` starts it, waits
+#   and says what failed. It ends in "Chosen tests passed", and gives no "CI passed" either.
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
 #   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
@@ -90,18 +97,38 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "quick: Check and Linux's unit tests alone; screenshots: redraw the stories; macos: macOS's jobs alone"
+        description: "quick: Check and Linux's unit tests alone; screenshots: redraw the stories; macos: macOS's jobs alone; e2e: the test files named below alone"
         type: choice
-        options: [everything, quick, screenshots, macos]
+        options: [everything, quick, screenshots, macos, e2e]
         default: everything
+      specs:
+        description: "e2e: the test files, a space between (app/add.spec.ts export/links.spec.ts)"
+        type: string
+        default: ""
+      os:
+        description: "e2e: the system"
+        type: choice
+        options: [linux, windows, macos]
+        default: linux
+      repeat:
+        description: "e2e: how many times each test runs"
+        type: choice
+        options: ["1", "5", "10", "20"]
+        default: "1"
+      slowed:
+        description: "e2e: how many times slower the app is (not the exported sites)"
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
 
 permissions:
   contents: read
 
 concurrency:
-  # A new push cancels the run it replaces. A quick run, a redraw of the screenshots and macOS's
-  # own have groups of their own, so none cancels a full run, or the nightly one, on its branch.
-  group: ci-${{ github.ref }}${{ inputs.only && inputs.only != 'everything' && format('-{0}', inputs.only) || '' }}
+  # A new push cancels the run it replaces. A quick run, a redraw of the screenshots, macOS's own
+  # and one of chosen tests, on each system, have groups of their own, so none cancels a full run,
+  # or the nightly one, on its branch.
+  group: ci-${{ github.ref }}${{ inputs.only && inputs.only != 'everything' && format('-{0}', inputs.only) || '' }}${{ inputs.only == 'e2e' && format('-{0}', inputs.os) || '' }}
   cancel-in-progress: true
 
 # A download of the code that stands still, under 1,000 bytes a second for a minute, is given up and
@@ -153,6 +180,11 @@ jobs:
       package-os: ${{ steps.decide.outputs.package-os }}
       # `one` when Windows runs one of dialog-fit's rounds; every round otherwise (#3030).
       fit-rounds: ${{ steps.decide.outputs.fit-rounds }}
+      # The test files a pull request adds or changes, or the ones named by hand (#3037): whether
+      # there are any, their names (a JSON list) and the systems that run them.
+      e2e-chosen: ${{ steps.decide.outputs.e2e-chosen }}
+      chosen: ${{ steps.decide.outputs.chosen }}
+      chosen-matrix: ${{ steps.decide.outputs.chosen-matrix }}
     steps:
       # Whether this is the merge queue's own update (#2910): only a push GitHub says its bot sent
       # is looked at, so every other run goes straight to the next step. The script is `main`'s,
@@ -205,6 +237,8 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
           ONLY: ${{ inputs.only }}
+          SPECS: ${{ inputs.specs }}
+          CHOSEN_OS: ${{ inputs.os }}
           FULL_CI: ${{ vars.FULL_CI_ENABLED }}
           LIGHT: ${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}
           CODE_ONLY: ${{ vars.QUEUE_CODE_ONLY == 'true' && steps.queue.outputs.code-only == 'true' }}
@@ -246,6 +280,19 @@ jobs:
             if [ "${3:-}" = macos ]; then package_os='["macos-latest"]'; fi
             { echo "e2e-matrix=$matrix"; echo "package-os=$package_os"; } >> "$GITHUB_OUTPUT"
             echo "macOS: E2E $1, packaged app $2."
+          }
+          # The "Chosen E2E" job's legs (#3037). $1: the test files, a JSON list, which
+          # tools/src/e2e-chosen.ts checks; the rest: the systems' runners. Windows and macOS open
+          # the exported sites in every browser, as a pull request's other jobs don't there.
+          chosen() {
+            local names=$1 matrix
+            shift
+            matrix=$(jq -nc --argjson names "$names" '
+              ($names | any(test("^(e2e/)?export/"))) as $sites
+              | {include: [$ARGS.positional[] | {os: ., part: "chosen", browsers:
+                  (if $sites and . != "ubuntu-latest" then "chromium firefox webkit" else "chromium" end)}]}' \
+              --args "$@")
+            { echo "e2e-chosen=true"; echo "chosen=$names"; echo "chosen-matrix=$matrix"; } >> "$GITHUB_OUTPUT"
           }
           # Every job; $1: on every system and with the nightly-only ones, or as a pull request.
           everything() {
@@ -295,6 +342,22 @@ jobs:
               if [ "$ONLY" = screenshots ]; then
                 echo "The Storybook shards alone, redrawing the screenshots that changed."
                 { echo "run=false"; echo "storybook=true"; } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if [ "$ONLY" = e2e ]; then
+                if [ "$CHOSEN_OS" != linux ] && [ "$FULL_CI" != true ]; then
+                  echo "::error::Windows and macOS are switched off: the repository variable FULL_CI_ENABLED isn't true."
+                  exit 1
+                fi
+                names=$(jq -nc --arg specs "$SPECS" '$specs | [splits("\\s+") | select(. != "")]')
+                if [ "$names" = "[]" ]; then
+                  echo "::error::No test file is named: give specs, such as app/add.spec.ts."
+                  exit 1
+                fi
+                case "$CHOSEN_OS" in linux) runner=ubuntu-latest ;; *) runner="$CHOSEN_OS-latest" ;; esac
+                echo "The chosen tests alone, on $CHOSEN_OS."
+                echo "run=false" >> "$GITHUB_OUTPUT"
+                chosen "$names" "$runner"
                 exit 0
               fi
               if [ "$ONLY" = macos ]; then
@@ -413,6 +476,20 @@ jobs:
           if [ "$electron" = true ] || [ "$native" = true ] || grep -Eq "$macos_paths" <<< "$code"; then macos=true; else macos=false; fi
           if [ "$electron" = true ] || grep -Eq "$fit_paths" <<< "$code"; then fit=all; else fit=one; fi
           echo "fit-rounds=$fit" | tee -a "$GITHUB_OUTPUT"
+          # The test files this pull request adds or changes run over and over on Linux, and once on
+          # macOS (#3037). They're its own: GitHub compares with where the branch left `main`. Read
+          # again, as JSON, since a name can hold a tab or a line end. Not in the queue's run.
+          if [ "$LIGHT" != true ]; then
+            names=$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq \
+              '.[] | select(.status != "removed") | .filename | select(test("^e2e/(app|export)/") and endswith(".spec.ts")) | @json' | jq -sc .)
+            if [ "$names" != "[]" ]; then
+              if [ "$FULL_CI" = true ]; then chosen "$names" ubuntu-latest macos-latest; else chosen "$names" ubuntu-latest; fi
+            fi
+            helpers=$(grep -E '^e2e/(app|export)/.*\.ts$' <<< "$files" | grep -Ev '\.spec\.ts$' || true)
+            if [ -n "$helpers" ]; then
+              echo "::notice title=A shared test helper changed::The tests that use it had their usual run alone. To repeat some: pnpm e2e:github <files> --repeat 5 --slowed 3"
+            fi
+          fi
           measured=$(grep -Ev '(\.test(-helper)?\.tsx?|\.stories\.tsx)$' <<< "$files" || true)
           if matches "$shared" || grep -Eq "$bench" <<< "$measured"; then bench=true; else bench=false; fi
           # Unit tests don't change what the exported site or the stories look like.
@@ -1013,8 +1090,26 @@ jobs:
           path: .ci-cache/ms-playwright
           key: ${{ steps.keys.outputs.browsers }}
 
+      - name: Run the chosen tests
+        # The `e2e-chosen` job's (#3037). Every name reaches the script in the environment.
+        if: matrix.part == 'chosen'
+        shell: bash
+        env:
+          CHOSEN: ${{ needs.changes.outputs.chosen }}
+          BY_HAND: ${{ inputs.only == 'e2e' }}
+          REPEAT: ${{ inputs.repeat }}
+          SLOWED: ${{ inputs.slowed }}
+        run: |
+          pnpm exec turbo run build --filter=@webforge/desktop
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run --auto-servernum node tools/src/e2e-chosen.ts
+          else
+            node tools/src/e2e-chosen.ts
+          fi
+
       - name: Choose the test projects
         id: projects
+        if: matrix.part != 'chosen'
         shell: bash
         env:
           PART: ${{ matrix.part }}
@@ -1059,11 +1154,11 @@ jobs:
           echo "args=$args" >> "$GITHUB_OUTPUT"
 
       - name: Electron E2E tests (Linux, virtual display)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.part != 'chosen'
         run: xvfb-run --auto-servernum pnpm e2e ${{ steps.projects.outputs.args }}
 
       - name: Electron E2E tests
-        if: runner.os != 'Linux'
+        if: runner.os != 'Linux' && matrix.part != 'chosen'
         env:
           # Each browser's launch and close, and its own output, in the export part's log: on Windows
           # for #2043, as the job once went quiet between WebKit's last test and Edge's first; on
@@ -1144,6 +1239,23 @@ jobs:
     runs-on: ${{ matrix.os }}
     # Playwright's limit and the time for the rest: 26 + 9 minutes, and 30 + 10 on macOS, whose
     # slowest runners took up to 6.7 minutes outside the tests (#2224).
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 40 || 35 }}
+    env: *e2e-env
+    steps: *e2e-steps
+
+  e2e-chosen:
+    # Chosen test files (#3037; product owner, 30 Dec 2026), which tools/src/e2e-chosen.ts runs and
+    # limits: those a ready pull request adds or changes, over and over on Linux with the app
+    # slowed, and once on macOS; or those named by hand (`only=e2e`). Not in the merge queue's light
+    # run, nor in a full one. The same steps as the E2E jobs above, so a test meets the same runner.
+    name: Chosen E2E (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.e2e-chosen == 'true'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.chosen-matrix) }}
+    runs-on: ${{ matrix.os }}
+    # As `e2e`: a run by hand has Playwright's whole limit.
     timeout-minutes: ${{ matrix.os == 'macos-latest' && 40 || 35 }}
     env: *e2e-env
     steps: *e2e-steps
@@ -1655,9 +1767,9 @@ jobs:
     # #2910), so a job skipped by mistake fails it too. A draft PR runs nothing, so it fails here: a draft can't merge,
     # and an earlier draft run never stands in for the run that starts when it's marked ready.
     # A job missing from `needs` could fail unseen: tools/src/ci-needs.test.ts checks it has them all.
-    # A quick run's, a redraw's and macOS's own have other names, so they can't stand in for a pull
-    # request's.
-    name: ${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && 'Screenshots drawn' || inputs.only == 'macos' && 'macOS passed' || 'CI passed' }}
+    # A quick run's, a redraw's, macOS's own and the chosen tests' have other names, so they can't
+    # stand in for a pull request's.
+    name: ${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && 'Screenshots drawn' || inputs.only == 'macos' && 'macOS passed' || inputs.only == 'e2e' && 'Chosen tests passed' || 'CI passed' }}
     needs:
       [
         changes,
@@ -1672,6 +1784,7 @@ jobs:
         e2e-linux,
         e2e-linux-export,
         e2e,
+        e2e-chosen,
         export-browsers,
         visual,
         package,

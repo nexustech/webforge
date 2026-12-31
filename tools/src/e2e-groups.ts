@@ -93,13 +93,16 @@ const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 /** Where the durations live, from the repository's root. */
 export const DURATIONS_FILE = "e2e/app-durations.json";
 
-/** The app's specs in `e2eDir`, as {@link SPEC} names them, sorted. */
-export function appSpecs(e2eDir: string): string[] {
-  return readdirSync(join(e2eDir, "app"), { recursive: true, encoding: "utf8" })
-    .map((file) => `app/${file.replaceAll("\\", "/")}`)
+/** The specs in `folder` of `e2eDir`, by their path from it (`app/add.spec.ts`), sorted. */
+export function specsIn(e2eDir: string, folder: "app" | "export"): string[] {
+  return readdirSync(join(e2eDir, folder), { recursive: true, encoding: "utf8" })
+    .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
     .filter((file) => file.endsWith(".spec.ts"))
     .toSorted();
 }
+
+/** The app's specs in `e2eDir`, as {@link SPEC} names them, sorted. */
+export const appSpecs = (e2eDir: string): string[] => specsIn(e2eDir, "app");
 
 /** `specs` with {@link FIT_ROUND} the only round of dialog-fit. Throws when it isn't there. */
 export function oneFitRound(specs: readonly string[]): string[] {

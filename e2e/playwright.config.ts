@@ -47,6 +47,10 @@ export default defineConfig({
         ["./stall-watch.reporter.ts"],
         ["./long-test.reporter.ts"],
         ["html", { open: "never" }],
+        // What tools/src/e2e-chosen.ts reads: which tests ran, and how each went (#3037).
+        ...(process.env.WEBFORGE_E2E_RESULTS
+          ? [["json", { outputFile: process.env.WEBFORGE_E2E_RESULTS }] as const]
+          : []),
       ]
     : "list",
   use: {

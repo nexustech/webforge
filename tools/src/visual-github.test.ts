@@ -9,12 +9,12 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
+import { API_VERSION } from "@webforge/tools/lib/branch-run";
 import { counted, RETRY_PAUSES_MS } from "@webforge/tools/lib/ci-runs";
 import { git } from "@webforge/tools/lib/git";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ciJobs, scriptOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 import {
-  API_VERSION,
   ARTIFACT,
   bringIn,
   checkedFiles,

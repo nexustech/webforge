@@ -2,6 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { type Decided, EXPECTED, queueNotice, readNeeds, wrong } from "./ci-passed.js";
+import { REPEATS, SPEEDS } from "./e2e-chosen.js";
+import { LAST_JOB as CHOSEN_LAST_JOB } from "./e2e-github.js";
+import { SYSTEMS } from "./e2e-groups.js";
 import { CI_PASSED, FULL_JOB } from "./full-pass.js";
 import { ciJobs, needsOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 import { WINDOWS_JOB } from "./queue-run.js";
@@ -61,7 +64,7 @@ describe("the jobs a run needs", () => {
         "macos-only",
         "all-browsers",
       ],
-      ...["storybook", "audit", "help", "secrets", "scaffolds", "bench", "transfer"],
+      ...["storybook", "audit", "help", "secrets", "scaffolds", "bench", "transfer", "e2e-chosen"],
     ];
     for (let bits = 0; bits < 2 ** (outputs.length + 1); bits++) {
       const run = decided(
@@ -210,7 +213,7 @@ describe("the merge queue's light runs", () => {
 
   it("say a code-only run was one, each job it left out and the full run it rests on", () => {
     expect(queueNotice(codeOnly, RUNS)).toBe(
-      `A merge queue run of the code checks, the unit tests and the help check alone, as ${why}. Not run: audit, secrets, scaffolds, bench, e2e-linux, e2e-linux-export, e2e, export-browsers, visual, package, file-transfer, perf. The full run had those this pull request needs. The full run: ${RUNS}/42`,
+      `A merge queue run of the code checks, the unit tests and the help check alone, as ${why}. Not run: audit, secrets, scaffolds, bench, e2e-linux, e2e-linux-export, e2e, e2e-chosen, export-browsers, visual, package, file-transfer, perf. The full run had those this pull request needs. The full run: ${RUNS}/42`,
     );
   });
 
@@ -240,13 +243,13 @@ describe("a quick run, from Run workflow", () => {
 
   it("never cancels a full run of its branch, or the nightly one", () => {
     expect(ci).toContain(
-      `\n  group: ci-\${{ github.ref }}\${{ inputs.only && inputs.only != 'everything' && format('-{0}', inputs.only) || '' }}\n`,
+      `\n  group: ci-\${{ github.ref }}\${{ inputs.only && inputs.only != 'everything' && format('-{0}', inputs.only) || '' }}\${{ inputs.only == 'e2e' && format('-{0}', inputs.os) || '' }}\n`,
     );
   });
 
   it("never gives `CI passed`: a skipped check of that name could count too", () => {
     expect(jobs.get("passed")).toContain(
-      `\n    name: \${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && '${LAST_JOB}' || inputs.only == 'macos' && 'macOS passed' || 'CI passed' }}\n`,
+      `\n    name: \${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && '${LAST_JOB}' || inputs.only == 'macos' && 'macOS passed' || inputs.only == 'e2e' && '${CHOSEN_LAST_JOB}' || 'CI passed' }}\n`,
     );
     expect(jobs.get("passed")).toContain("\n    if: always()\n");
   });
@@ -262,8 +265,8 @@ describe("each choice Run workflow gives, but everything", () => {
     expect(/\n {4}name: (.+)\n/.exec(jobs.get("passed") ?? "")?.[1]).toContain(chosen);
   });
 
-  it("is one of the three there are", () => {
-    expect(partial).toEqual(["quick", "screenshots", "macos"]);
+  it("is one of the four there are", () => {
+    expect(partial).toEqual(["quick", "screenshots", "macos", "e2e"]);
   });
 });
 
@@ -292,6 +295,65 @@ describe("macOS's jobs alone, from Run workflow (#3084)", () => {
 
   it("never gives a full pass: no Windows timings, nor Windows' packaged app", () => {
     expect(EXPECTED.perf?.(macos)).toBe(false);
+  });
+});
+
+describe("the chosen test files (#3037)", () => {
+  const job = jobs.get("e2e-chosen") ?? "";
+
+  it("run alone when named from Run workflow", () => {
+    const run = decided(["e2e-chosen"]);
+    const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(run));
+    expect(needed).toEqual(["changes", "e2e-chosen"]);
+    expect(wrong(asDecided(run), run)).toEqual([]);
+  });
+
+  it("fail a pull request's CI when they fail", () => {
+    const run = decided(["run", "check", "unit", "e2e", "e2e-chosen"]);
+    expect(wrong({ ...asDecided(run), "e2e-chosen": "failure" }, run)).toEqual([
+      "e2e-chosen: failure, and this run needs it",
+    ]);
+  });
+
+  it("run on each system whatever another finds, with the other E2E jobs' steps", () => {
+    expect(job).toContain("\n      fail-fast: false\n");
+    expect(job).toContain("\n    steps: *e2e-steps\n");
+  });
+
+  it("leave the other E2E jobs' test steps to those jobs, and theirs to this one", () => {
+    const steps = jobs.get("e2e-linux");
+    expect(stepOf(steps, "Run the chosen tests")).toContain(
+      "\n        if: matrix.part == 'chosen'\n",
+    );
+    for (const name of [
+      "Choose the test projects",
+      "Electron E2E tests (Linux, virtual display)",
+      "Electron E2E tests",
+    ]) {
+      expect(stepOf(steps, name)).toMatch(/\n {8}if: .*matrix\.part != 'chosen'\n/);
+    }
+  });
+
+  it("reach a script only as an environment variable's value: anyone can name a file", () => {
+    const uses = ci
+      .split("\n")
+      .filter((line) => /inputs\.specs|needs\.changes\.outputs\.chosen\b(?!-)/.test(line));
+    expect(uses.map((line) => line.trim())).toEqual([
+      `SPECS: \${{ inputs.specs }}`,
+      `CHOSEN: \${{ needs.changes.outputs.chosen }}`,
+    ]);
+  });
+
+  it("are offered as many times and speeds by hand as the script takes", () => {
+    const inputs = ci.slice(ci.indexOf("\n    inputs:\n"), ci.indexOf("\npermissions:\n"));
+    const options = (name: string) =>
+      new RegExp(`\\n {6}${name}:\\n(?: {8}.+\\n)*? {8}options: \\[(.+)\\]\\n`)
+        .exec(inputs)?.[1]
+        ?.replaceAll('"', "")
+        .split(", ");
+    expect(options("repeat")).toEqual(REPEATS.map(String));
+    expect(options("slowed")).toEqual(SPEEDS.map(String));
+    expect(options("os")).toEqual([...SYSTEMS]);
   });
 });
 
