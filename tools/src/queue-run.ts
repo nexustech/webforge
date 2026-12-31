@@ -26,8 +26,9 @@
 // light, with every Linux job:
 // 7. Every job that started, in each run 6 stepped past and in each earlier attempt of this run,
 //    passed. A light run does Linux again, so 6 lets a Linux job cancelled at its time limit by; a
-//    code-only one doesn't, so nothing seen to go wrong there may be forgotten.
-// 8. Every job of the full run in 5 ended within {@link MAX_AGE_DAYS} days.
+//    code-only one doesn't, so nothing seen to go wrong there may be forgotten. An earlier attempt
+//    GitHub lists no job of counts as one too, but for the first, held for approval with none.
+// 8. Every job of the full run in 5 ended within {@link MAX_AGE_DAYS} days, and there are some.
 //
 // Not checked: which branch the full run was against. One against another branch than `main` chose
 // its jobs from other files; no pull request of the last 300 had one (31 Dec 2026).
@@ -222,11 +223,19 @@ function unsettled(id: string, gh: Gh): string | undefined {
 
 /**
  * Why Linux's jobs have to run again after run `id`: a job that started and didn't pass, in any
- * attempt before `attempt` when given. "CI passed" only sums up the others. A job still running
+ * attempt before `attempt` when given, or no word of one of those attempts. "CI passed" only sums up the others. A job still running
  * counts, as how it ends isn't known.
  */
 function linuxAfter(id: string, gh: Gh, attempt = Number.POSITIVE_INFINITY): string | undefined {
-  const job = jobsOf(id, gh, "all").find(
+  const jobs = jobsOf(id, gh, "all");
+  if (Number.isFinite(attempt)) {
+    for (let earlier = 2; earlier < attempt; earlier++) {
+      if (!jobs.some((job) => Number(job.attempt) === earlier)) {
+        return `GitHub lists no job of attempt ${earlier} of run ${id}`;
+      }
+    }
+  }
+  const job = jobs.find(
     (each) =>
       each.name !== "" &&
       each.name !== "CI passed" &&
@@ -243,6 +252,8 @@ function tooOld(id: string, { gh, now }: Io): string | undefined {
   const ends = jobsOf(id, gh, "latest")
     .filter((job) => job.ended === "success")
     .map((job) => Date.parse(job.at));
+  // The smallest of none is infinity, which would pass for recent.
+  if (ends.length === 0) return `GitHub lists no job of run ${id} that passed`;
   // An end that can't be read is no number, and fails this too.
   return Math.min(...ends) >= now - MAX_AGE_DAYS * 24 * 60 * 60 * 1000
     ? undefined

@@ -30,12 +30,12 @@ name: CI
 #   the release pull request once it's ready. When all of it passes, the commit has had a full
 #   pass, which release.yml needs before it builds (tools/src/full-pass.ts, docs/releasing.md).
 # - `gh workflow run ci.yml --ref <branch> -f only=quick` runs Check and Linux's unit tests alone
-#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 53, and
+#   (#2910), in place of a local `pnpm check:quick` on a busy computer: 6 jobs, not about 55, and
 #   as there no coverage or compiled code. It gives no full pass, nor "CI passed": its last job has
 #   another name, as `main` takes the check by its name on the commit.
 # - `gh workflow run ci.yml --ref <branch> -f only=screenshots` redraws the story screenshots and the
 #   templates' thumbnails (#2951), in place of a long `pnpm visual:docker --update` on a shared
-#   computer: the three Storybook shards alone, 5 jobs. Each hands back only the files that changed;
+#   computer: the four Storybook shards alone, 6 jobs. Each hands back only the files that changed;
 #   `pnpm visual:github` starts it and puts them in the worktree. Nothing is pushed from here, and it
 #   too gives no "CI passed".
 # - `gh workflow run ci.yml --ref <branch> -f only=macos` runs macOS's own jobs alone (#3084): its
@@ -64,7 +64,7 @@ name: CI
 # - To keep runs short: E2E runs in parts side by side on every OS: the app's tests in groups of
 #   about equal time (four on Linux and Windows, five on macOS, whose runners vary most;
 #   #2133, #2224, #2724, #2910) and the exported-site tests in a job of their own (#1286).
-#   Storybook runs in three shards, and in six in a full run, which draws every theme (#3084); the
+#   Storybook runs in four shards, and in six in a full run, which draws every theme (#3084); the
 #   unit tests in three beside the static checks, their coverage merged before the thresholds are
 #   checked (#1347). `export-browsers` waits only
 #   for Linux's export part, whose site it opens (#2860); and the static checks (lint, typecheck,
@@ -214,21 +214,30 @@ jobs:
           # which has macOS's E2E (#2910); $2: whether macOS's packaged app runs, as in a full run
           # and on a pull request that `macos_paths` lists (below); $3: `macos` for macOS's legs
           # alone (#3084). A light run skips both jobs by their `if`.
-          # A full run opens the exported sites in every browser, in two jobs, as all of them no
-          # longer fit in one job's time (#3067): `export` in Chromium, and Edge on Windows, and
-          # `export-firefox-webkit`. A pull request has the first, in Chromium alone.
-          # `browsers` is what a job installs; Edge comes with Windows. The app's parts ask for
-          # Chromium alone in every run, so a run on `main` saves the cache a pull request restores.
+          # A full run opens the exported sites in every browser, in several jobs, as all of them no
+          # longer fit in one job's time (#3067). Windows has one for each browser: two in a job
+          # reached 77% and 99% of Playwright's limit (#3175). macOS has `export`, in Chromium, and
+          # `export-firefox-webkit`. A pull request has `export` alone, in Chromium.
+          # `browsers` is what a job installs, and opens the sites in; with `edge`, it opens them in
+          # Edge alone, which comes with Windows. Every part but Firefox's and WebKit's installs
+          # Chromium alone, so a run on `main` saves the cache a pull request restores.
           # Each system's number of app parts is GROUPS in tools/src/e2e-groups.ts (a test checks
           # they agree): macOS's runners are the slowest (#1808).
           legs() {
             local win_groups=4 mac_groups=5 matrix package_os='["windows-latest"]'
             matrix=$(jq -nc --argjson win "$win_groups" --argjson mac "$mac_groups" \
               --argjson full "$1" --arg only "${3:-}" '
+                def exports($os):
+                  if $full and $os == "windows-latest" then
+                    [{part: "export-chromium"}, {part: "export-edge", edge: true},
+                     {part: "export-firefox", browsers: "firefox"}, {part: "export-webkit", browsers: "webkit"}]
+                  else
+                    [{part: "export"}]
+                    + (if $full then [{part: "export-firefox-webkit", browsers: "firefox webkit"}] else [] end)
+                  end;
                 def legs($os; $n):
                   [range(1; $n + 1) | {part: "app-\(.)"}]
-                  + [{part: "export", edge: ($full and $os == "windows-latest")}]
-                  + (if $full then [{part: "export-firefox-webkit", browsers: "firefox webkit"}] else [] end)
+                  + exports($os)
                   | map({os: $os, "app-groups": $n, browsers: "chromium", edge: false} + .);
                 (if $only == "macos" then [] else legs("windows-latest"; $win) end)
                 + (if $full then legs("macos-latest"; $mac) else [] end)
@@ -1016,17 +1025,17 @@ jobs:
           FIT_ROUNDS: ${{ needs.changes.outputs.fit-rounds }}
         run: |
           if [[ "$PART" == export* ]]; then
-            # The export setup, and the export tests in each browser installed, and in Edge, which
-            # comes with Windows (3.10), where `legs` says so.
+            # The export setup, and the export tests in each browser installed, or in Edge alone,
+            # which comes with Windows (3.10), where `legs` says so.
             args="--project=export-setup"
-            if [ "$OPENED_NEXT" != true ]; then
+            if [ "$EDGE" = true ]; then
+              args="$args --project=export-msedge"
+            elif [ "$OPENED_NEXT" != true ]; then
               # shellcheck disable=SC2086 # BROWSERS is a space-separated list
               for browser in $BROWSERS; do args="$args --project=export-$browser"; done
             fi
-            if [ "$EDGE" = true ]; then
-              args="$args --project=export-msedge"
-            elif [ "$RUNNER_OS" = Windows ] && [ "$PART" = export ]; then
-              # Left out, never taken for passed (#3067).
+            if [ "$RUNNER_OS" = Windows ] && [ "$PART" = export ]; then
+              # A pull request's only part. Left out, never taken for passed (#3067).
               left="This pull request opened the exported sites on Windows in Chromium only. Edge, Firefox and WebKit did not run there: they do at night, for a release and from Run workflow."
               echo "::notice title=Browsers left out on Windows::$left"
               echo "**Browsers left out on Windows.** $left" >> "$GITHUB_STEP_SUMMARY"
@@ -1113,7 +1122,8 @@ jobs:
   e2e:
     # Windows and macOS, while FULL_CI_ENABLED is true (see the notes above), each in parts that run
     # side by side, as Linux's: the app's specs in groups, as they take longest there, and the
-    # exported-site tests, in one part on a pull request and two in a full run (`legs`, #3067).
+    # exported-site tests, in one part on a pull request, and in a full run two on macOS and four on
+    # Windows, one a browser (`legs`, #3067, #3175).
     # macOS's app specs run in five groups, Windows' in four: on macOS three
     # shards took 15–19 minutes at the median and up to 26.5 against Playwright's 26-minute limit
     # (#1808, from 40 runs, 30 Nov–1 Dec 2026), and with four, some runners ran a whole group up to
@@ -1208,24 +1218,26 @@ jobs:
 
   visual:
     # Editor UI and site component stories (Storybook): axe in each theme (and, for site
-    # components, on Desktop and Mobile, some at 1920 × 1080 too, #2638), and screenshots compared in a pinned Linux container so
-    # fonts and anti-aliasing match the committed images (R8). Linux only, always. A pull request
-    # shows the site components in the three development presets; the nightly run (and a manual
-    # one) in every preset too, with axe (2.16). A pull request has 30 minutes: the stories, the
-    # template thumbnails and every template's pages took about 20 in one job (#608), the longest
-    # in a run, so they ran in two shards; with more stories, two took 10–15 minutes each (about
-    # 45 minutes of tests on two workers a shard), the longest jobs in a run again, so they run in
-    # three (#1347). A full run draws every preset, about three times as much, so it has six, of
-    # about 30 minutes: three reached the hour they had (#3084). Each keeps Playwright's two
-    # workers: more made screenshots time out (#754).
+    # components, on Desktop and Mobile, some at 1920 × 1080 too, #2638), and screenshots compared
+    # in a pinned Linux container so fonts and anti-aliasing match the committed images (R8). Linux
+    # only, always. A pull request shows the site components in the three development presets; the
+    # nightly run (and a manual one) in every preset too, with axe (2.16). A pull request has 30
+    # minutes a shard: the stories, the template thumbnails and every template's pages took about
+    # 20 in one job (#608), the longest in a run, so they ran in two shards; with more stories, two
+    # took 10–15 minutes each (about 45 minutes of tests on two workers a shard), the longest jobs
+    # in a run again, so they ran in three (#1347). A slow runner then took 24.8 minutes over one
+    # that takes about 17, so they run in four, for about 20 on a runner that slow (#3175). A full
+    # run draws every preset, about three times as much, so it has six, of about 30 minutes: three
+    # reached the hour they had (#3084). Each keeps Playwright's two workers: more made screenshots
+    # time out (#754).
     name: Storybook (axe and screenshots, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
     if: needs.changes.outputs.storybook == 'true'
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1, 2, 3, 4, 5, 6]' || '[1, 2, 3]') }}
-        shards: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[6]' || '[3]') }}
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1, 2, 3, 4, 5, 6]' || '[1, 2, 3, 4]') }}
+        shards: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[6]' || '[4]') }}
     runs-on: ubuntu-latest
     # Keep in step with @playwright/test in e2e/package.json.
     container: mcr.microsoft.com/playwright:v1.64.1-noble

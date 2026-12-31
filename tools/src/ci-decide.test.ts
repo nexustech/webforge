@@ -92,19 +92,23 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
       outputs,
       legs: include.map(({ os, part }) => `${os.split("-")[0]} ${part}`),
       packages: list("package-os"),
-      /** The browsers each leg asks for: what it installs, and Edge. */
+      /** The browsers each leg opens: those it installs, or Edge alone. */
       browsers: Object.fromEntries(
         include.map(({ os, part, browsers, edge }) => [
           `${os.split("-")[0]} ${part}`,
-          edge ? `${browsers} edge` : browsers,
+          edge ? "edge" : browsers,
         ]),
       ),
     };
   }
 
   const windows = ["app-1", "app-2", "app-3", "app-4", "export"].map((part) => `windows ${part}`);
-  // A full run opens the exported sites in two jobs a system (#3067).
-  const fullWindows = [...windows, "windows export-firefox-webkit"];
+  // A full run opens the exported sites in two jobs on macOS (#3067), and one a browser on Windows,
+  // none called `export`, a pull request's (#3175).
+  const fullWindows = [
+    ...windows.filter((leg) => leg !== "windows export"),
+    ...["chromium", "edge", "firefox", "webkit"].map((browser) => `windows export-${browser}`),
+  ];
   const macos = [
     ...["app-1", "app-2", "app-3", "app-4", "app-5", "export"],
     "export-firefox-webkit",
@@ -175,8 +179,10 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     });
     // Each browser once on each system.
     expect(run.browsers).toMatchObject({
-      "windows export": "chromium edge",
-      "windows export-firefox-webkit": "firefox webkit",
+      "windows export-chromium": "chromium",
+      "windows export-edge": "edge",
+      "windows export-firefox": "firefox",
+      "windows export-webkit": "webkit",
       "macos export": "chromium",
       "macos export-firefox-webkit": "firefox webkit",
     });
@@ -349,9 +355,12 @@ describe.skipIf(!runs)("the test projects an E2E part runs (#3067)", () => {
   });
 
   it.each([
-    ["Windows", "export", "chromium", "true", ["export-chromium", "export-msedge"]],
+    ["Windows", "export-chromium", "chromium", "false", ["export-chromium"]],
+    ["Windows", "export-edge", "chromium", "true", ["export-msedge"]],
+    ["Windows", "export-firefox", "firefox", "false", ["export-firefox"]],
+    ["Windows", "export-webkit", "webkit", "false", ["export-webkit"]],
     [
-      "Windows",
+      "macOS",
       "export-firefox-webkit",
       "firefox webkit",
       "false",

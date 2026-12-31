@@ -38,6 +38,22 @@ const KNOWN_BOXES = [
   ".modal-box",
 ] as const;
 
+test("reads a picture's Neutral from its section, and stops at one that isn't a plain colour (#3175)", async ({
+  page,
+}) => {
+  const read = async (neutral: string) => {
+    await page.setContent(
+      `<main><section class="isolate" style="--color-neutral: ${neutral}"><p>Words</p></section></main>`,
+    );
+    return readTexts(page);
+  };
+  expect((await read("rgb(0 0 255)")).drawn).toMatchObject([
+    { words: "Words", ground: { r: 0, g: 0, b: 1 } },
+  ]);
+  await expect(read("currentcolor")).rejects.toThrow('Not a colour: "currentcolor"');
+  await expect(read("nonsense")).rejects.toThrow('Not a colour: "nonsense"');
+});
+
 for (const site of [BOX_TEXT_SITE, ...BOX_TEXT_THEMED_SITES]) {
   test(`keeps every text readable over a picture, in a box or not, in ${basename(site.dir)} (#2965)`, async ({
     page,

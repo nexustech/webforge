@@ -1,6 +1,6 @@
 // Redraws the story screenshots and the templates' thumbnails on GitHub (#2951), for a change that
 // affects many of them: `pnpm visual:docker --update` holds the shared computer for up to an hour
-// and a half, and GitHub draws the same stories in the same container in three shards. This starts
+// and a half, and GitHub draws the same stories in the same container in four shards. This starts
 // ci.yml with `only=screenshots` for the pushed branch, waits, and puts the files that changed into
 // the worktree, to look at and commit. A few stories are quicker here, with `visual:docker`'s
 // `--grep`. It never claims the computer.
