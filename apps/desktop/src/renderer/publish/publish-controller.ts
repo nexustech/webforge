@@ -1,3 +1,5 @@
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { type PublishDestination, type SiteDoc, unpublishedRoots } from "@webforge/model";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { WebforgeApi } from "../../shared/webforge-api.js";
@@ -97,9 +99,9 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   api.netlify
     .status()
     .then((status) => set({ canSignIn: { status: "ready", value: status.canSignIn } }))
-    // Without it, only a pasted token: nothing else is held up.
     .catch((error: unknown) => {
       set({ canSignIn: { status: "failed" } });
+      // silent: only a pasted token is offered then, and works; nothing else is held up.
       reportFailure("publish.netlify", error);
     });
 
@@ -127,6 +129,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
       )
       .catch((error: unknown) => {
         counted({ status: "failed" });
+        // silent: only a count; Republish says why the version can't be read.
         reportFailure("publish.unpublished", error);
       });
   };
@@ -140,6 +143,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     if (checking === undefined) return;
     api.publish
       .cancel(checking)
+      // silent: main draws on for nobody, and nothing is shown of it.
       .catch((error: unknown) => reportFailure("publish.drawings.cancel", error));
     checking = undefined;
     set({ checking: false });
@@ -151,6 +155,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     const live = () => checking === operationId;
     checking = operationId;
     set({ checking: true });
+    // said: publish.leftOut.unchecked
     const answer = await callMain(() => api.publish.drawings(sessionId(), operationId), {
       context: "publish.drawings",
     });
@@ -168,7 +173,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   };
 
   const outcomes = createPublishOutcomes();
-  // One publish at a time: another waits for none, it's simply not started.
+  // One publish at a time: another isn't started, and its notice says to wait.
   let publishing = false;
   // The version the publish under way republishes, if it does.
   let running: VersionToRepublish | undefined;
@@ -194,6 +199,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
       // decision 6). So is a check that couldn't be made: they may not see it (#3138).
       if (destination.kind === "netlify" && destination.siteId !== undefined) {
         const { id, siteId } = destination;
+        // said: publish.live.visitorsUnchecked
         void callMain(() => netlify.checkAccess({ saved: id }, siteId), {
           context: "publish.netlify.access",
         }).then((access) => {
@@ -225,7 +231,11 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     open: () => show(undefined),
     close,
     publish(destination) {
-      if (publishing) return;
+      if (publishing) {
+        // Such as one just cancelled, which can take 10 seconds to say whether it was in time.
+        toast(t("publish.run.busy"));
+        return;
+      }
       publishing = true;
       const { version } = state.getState();
       running = version;

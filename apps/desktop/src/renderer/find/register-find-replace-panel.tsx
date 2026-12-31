@@ -4,9 +4,9 @@ import { ReplaceIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { callMain } from "../call-main.js";
 import { disposers } from "../editor/disposers.js";
 import { quotablePageName } from "../editor/element-place.js";
-import { reportFailure } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
@@ -103,9 +103,10 @@ export function registerFindReplacePanel(options: FindReplaceOptions): () => voi
         if (at !== undefined) replaceOne(session, find, replacement, at.spot, at.occurrence);
       },
       onReplaceAll: () => {
-        replaceAll(options, find, replacement).catch((error: unknown) =>
-          reportFailure("findReplace.replaceAll", error),
-        );
+        void callMain(() => replaceAll(options, find, replacement), {
+          context: "findReplace.replaceAll",
+          failed: t("action.failed"),
+        });
       },
     };
     return <FindReplacePanel {...props} />;

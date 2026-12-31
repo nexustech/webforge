@@ -34,6 +34,7 @@ function classCatalogue(
         : undefined,
     )
     .catch((error: unknown) => {
+      // silent: any class can still be typed, and the next field asks again.
       reportFailure("classes.catalogue", error);
       return undefined;
     })

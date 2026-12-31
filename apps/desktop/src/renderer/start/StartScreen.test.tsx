@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
+
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
 import { focusByKey } from "@webforge/editor-ui/testing";
+import { t } from "@webforge/i18n";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -112,7 +114,7 @@ let crashed = false;
 const crashNotice = {
   hasCrashNotice: vi.fn(async () => crashed),
   markCrashNoticeSeen: vi.fn(async () => null),
-  openCrashReports: vi.fn(async () => null),
+  openCrashReports: vi.fn(async () => true),
 };
 
 /** Whether the assistant is on, so the quick start asks about the business (QS-7): off, unless a test says otherwise. */
@@ -385,7 +387,7 @@ describe("StartScreen", () => {
     });
 
     await act(async () => button("Choose a Template Yourself…")?.click());
-    expect(document.body.textContent).toContain("No templates of this type yet.");
+    expect(document.body.textContent).toContain(t("newSite.templatesFailed"));
     const create = [...document.querySelectorAll("button")].find(
       (element) => element.textContent === "Create",
     );

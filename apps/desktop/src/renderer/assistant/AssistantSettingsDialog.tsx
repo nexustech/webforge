@@ -78,6 +78,7 @@ function useStatus(api: AssistantSettingsDialogProps["api"], opened: object | nu
           setStatus((now) => (now?.status === "ready" ? now : { status: "ready", value: loaded }));
       })
       .catch((error: unknown) => {
+        // said: assistant.settings.unreadable
         reportFailure("assistant.settings", error);
         if (current) setStatus((now) => (now?.status === "ready" ? now : { status: "failed" }));
       });

@@ -42,6 +42,7 @@ export function CanvasCover({
   useEffect(() => {
     if (engine === null || styled === engine || failing) return;
     const timer = setTimeout(() => {
+      // said: canvas.stylesFailed.message
       reportFailure("canvas.styles", new Error("The site's styles didn't arrive in time"));
       setLate(engine);
     }, CANVAS_COVER_TIMEOUT_MS);

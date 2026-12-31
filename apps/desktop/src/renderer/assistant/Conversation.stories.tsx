@@ -132,3 +132,8 @@ export const LocalServerLongName: Story = panel([UNANSWERED], {
   hasKey: false,
   onLocalNetwork: true,
 });
+
+/** A reply that couldn't be read again once it was done (#3138): what there is, and that said. */
+export const PartMissing: Story = panel([
+  { ...DONE, reply: "I shortened the title to **Fresh bread**.", partMissing: true },
+]);

@@ -29,6 +29,7 @@ export function disposers(...first: readonly (() => void)[]): Disposers {
       const errors = runEach(stops.splice(0).toReversed(), (stop) => stop());
       // The rest to the log, not to the window's error reporting: a clean-up that fails is logged.
       throwAfter(errors, (rest) => {
+        // silent: a clean-up, of something already gone from the screen.
         for (const error of rest) reportFailure("dispose", error);
       });
     },

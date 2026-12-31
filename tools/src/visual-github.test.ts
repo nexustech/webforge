@@ -57,11 +57,11 @@ function artifact(
 
 type FakeJob = { name: string; conclusion: string | null };
 const shard = (number: number, conclusion: string | null = "success"): FakeJob => ({
-  name: `Storybook (axe and screenshots, ${number}/3)`,
+  name: `Storybook (axe and screenshots, ${number}/4)`,
   conclusion,
 });
 const last = (conclusion: string | null = "success"): FakeJob => ({ name: LAST_JOB, conclusion });
-const PASSED = [shard(1), shard(2), shard(3), last()];
+const PASSED = [shard(1), shard(2), shard(3), shard(4), last()];
 
 /** A git and a GitHub: a pushed branch, and a run whose jobs have ended at their second look. */
 function world(
@@ -76,6 +76,8 @@ function world(
     conclusion?: string;
     jobs?: FakeJob[];
     artifacts?: Record<number, Record<string, string | Buffer>>;
+    /** The shard whose artifact GitHub doesn't have. */
+    lost?: number;
     draft?: boolean;
     endless?: boolean;
     log?: string;
@@ -125,6 +127,7 @@ function world(
         if (args[0] === "run") {
           const at = args[args.indexOf("--dir") + 1] ?? "";
           const number = Number(args[args.indexOf("--name") + 1]?.split("-").at(-1));
+          if (number === given.lost) throw new Error("no artifact matches any of the names");
           artifact(at, artifacts[number] ?? {});
           return "";
         }
@@ -178,7 +181,7 @@ describe("parseArgs", () => {
 describe("a redraw", () => {
   it("starts a run of the branch, waits, and brings in what every shard changed", async () => {
     const { io, root, lines, did } = world({
-      artifacts: { 1: { [STORY]: PNG }, 2: { [NEW_STORY]: PNG, [THUMBNAIL]: PNG } },
+      artifacts: { 1: { [STORY]: PNG }, 2: { [NEW_STORY]: PNG }, 4: { [THUMBNAIL]: PNG } },
     });
     await redraw(io, {});
     expect(did("/dispatches")).toEqual([
@@ -188,7 +191,7 @@ describe("a redraw", () => {
       ]),
     ]);
     expect(did("download").map((args) => args[args.indexOf("--name") + 1])).toEqual(
-      [1, 2, 3].map((number) => `${ARTIFACT}-${number}`),
+      [1, 2, 3, 4].map((number) => `${ARTIFACT}-${number}`),
     );
     for (const path of [STORY, NEW_STORY, THUMBNAIL]) expect(read(root, path)).toEqual(PNG);
     expect(lines).toContain(
@@ -202,7 +205,7 @@ describe("a redraw", () => {
     const { io, lines } = world({ jobs: [...PASSED, { name: "Check", conclusion: "skipped" }] });
     await redraw(io, {});
     expect(lines.at(-1)).toBe("Every screenshot GitHub drew matches the one committed.");
-    expect(lines).toContain("  Storybook (axe and screenshots, 1/3): success");
+    expect(lines).toContain("  Storybook (axe and screenshots, 1/4): success");
     expect(lines).not.toContain("  Check: skipped");
   });
 
@@ -293,7 +296,7 @@ describe("it writes nothing when", () => {
   it("the branch moved on while the files came down", async () => {
     const { io, root, did } = world({ here: [COMMIT, COMMIT, OTHER], artifacts });
     await expect(redraw(io, {})).rejects.toThrow("The checkout has moved on");
-    expect(did("download")).toHaveLength(3);
+    expect(did("download")).toHaveLength(4);
     expect(read(root, STORY).toString()).toBe("old");
   });
 
@@ -309,13 +312,13 @@ describe("it writes nothing when", () => {
   it("a shard failed: it names the shard, its tests, and how to go on", async () => {
     const { io, root, did } = world({
       conclusion: "failure",
-      jobs: [shard(1), shard(2, "failure"), shard(3), last("failure")],
+      jobs: [shard(1), shard(2, "failure"), shard(3), shard(4), last("failure")],
       log: "  1 failed\n    [stories] › visual/stories.spec.ts:400:9 › Tabs › A (dark) \n",
       artifacts,
     });
     const error = await redraw(io, {}).catch(String);
     expect(error).toContain("The redraw isn't finished, so nothing was written.");
-    expect(error).toContain("Storybook (axe and screenshots, 2/3): failure");
+    expect(error).toContain("Storybook (axe and screenshots, 2/4): failure");
     expect(error).toContain("  [stories] › visual/stories.spec.ts:400:9 › Tabs › A (dark)");
     expect(error).toContain("gh run rerun 7 --failed");
     expect(error).toContain("pnpm visual:github --run 7");
@@ -330,13 +333,19 @@ describe("it writes nothing when", () => {
   });
 
   it.each([
-    ["isn't a redraw", [shard(1), shard(2), shard(3), { ...last(), name: "CI passed" }], "isn't a"],
-    ["lacks a shard", [shard(1), shard(3), last()], "without every Storybook shard"],
+    ["isn't a redraw", [...PASSED.slice(0, -1), { ...last(), name: "CI passed" }], "isn't a"],
+    ["lacks a shard", [shard(1), shard(2), shard(3), last()], "without every Storybook shard"],
     ["skipped them all", [last()], "without every Storybook shard"],
   ])("the run %s", async (_, jobs, why) => {
     const { io, did } = world({ jobs, artifacts });
     await expect(redraw(io, { run: "7" })).rejects.toThrow(why);
     expect(did("download")).toEqual([]);
+  });
+
+  it("one shard's files are missing: it writes none of the others'", async () => {
+    const { io, root } = world({ artifacts: { 1: { [STORY]: PNG } }, lost: 4 });
+    await expect(redraw(io, {})).rejects.toThrow("no artifact matches any of the names");
+    expect(String(read(root, STORY))).toBe("old");
   });
 
   it("an ordinary run of CI failed: it says what it is, not how to re-run it", async () => {

@@ -23,6 +23,7 @@ export async function setUnasked(
     }
     return next;
   } catch (error) {
+    // said: aiApps.unasked.failed
     reportFailure("aiApps.unasked", error);
     notSaved();
     return undefined;

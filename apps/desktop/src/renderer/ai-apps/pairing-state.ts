@@ -215,6 +215,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
         }));
         if (next?.moved === true) {
           set({ moved: true });
+          // silent: it was shown; at worst the notice comes again next time.
           void mcp.seenMoved().catch((error: unknown) => reportFailure("aiApps.seenMoved", error));
         }
       },
@@ -226,6 +227,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
         // Said once a run: every STATUS_EVERY_MS would toast and log it again (#2502).
         if (failing) return;
         failing = true;
+        // said: aiApps.failed
         reportFailure("aiApps.status", error);
         failed();
       },
@@ -301,6 +303,7 @@ export function createPairingState(deps: PairingStateDeps): PairingStateApi {
       const run = async () => {
         const result = await mcp
           .add(adding.name, adding.kind)
+          // said: failed()
           .catch(() => null)
           .finally(() => {
             addInFlight = false;

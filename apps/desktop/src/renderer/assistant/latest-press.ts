@@ -17,6 +17,7 @@ export function createLatestPress() {
   return async <T>(context: string, call: () => Promise<T>): Promise<Pressed<T>> => {
     const mine = ++presses;
     // Wrapped, so an answer of nothing is still an answer.
+    // said: createLatestPress() hands its caller whether to say it, and each one does.
     const answer = await callMain(async () => ({ value: await call() }), { context });
     const latest = mine === presses;
     return answer === undefined

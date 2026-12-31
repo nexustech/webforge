@@ -38,7 +38,7 @@ export function useAssistantWrites(
 } {
   const api = assistant?.api ?? NO_ASSISTANT;
   const sessionId = assistant?.sessionId ?? "";
-  const status = useAssistantStatus(api);
+  const { status } = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
   // What's being written, with the site as it was when the person asked.

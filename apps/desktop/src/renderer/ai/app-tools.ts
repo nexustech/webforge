@@ -107,7 +107,9 @@ export function openPreviewFor(preview: {
 }): Promise<string | null> {
   const next = preview.next();
   if (!preview.run())
+    // silent: the AI app hears that no preview opened, whatever becomes of this.
     void preview.cancel().catch((error: unknown) => reportFailure("ai.preview.cancel", error));
+  // silent: the AI app hears that no preview opened.
   return next.catch(() => null);
 }
 

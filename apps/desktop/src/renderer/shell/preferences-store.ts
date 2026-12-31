@@ -1,4 +1,6 @@
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
+import { t } from "@webforge/i18n";
 import type { EditorMode } from "@webforge/model";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { createStore } from "zustand/vanilla";
@@ -34,6 +36,9 @@ export type PreferencesSaving = {
   readonly mode?: (mode: EditorMode) => Promise<unknown>;
 };
 
+/** The one notice that changes to the preferences aren't saved, by its words' key. */
+const SAVE_FAILED = "preferences.saveFailed";
+
 /**
  * A store for `initial`, in Design mode unless it says, that saves with `save`. Tests and stories
  * take `preferencesForTest()` (#2011).
@@ -46,6 +51,16 @@ export function createPreferencesStore(
     preferences: initial.preferences,
     mode: initial.mode ?? "design",
   }));
+  // Main keeps every change, and writes them all with each save, one after another: the answer to
+  // the newest save says whether they're kept, and an older one that comes late says nothing.
+  let asked = 0;
+  let answered = 0;
+  let failing = false;
+  const answers = (save: number) => {
+    const newest = save > answered;
+    if (newest) answered = save;
+    return newest;
+  };
   return {
     getState: store.getState,
     getInitialState: store.getInitialState,
@@ -53,15 +68,31 @@ export function createPreferencesStore(
     change(update) {
       const { preferences } = store.getState();
       store.setState({ preferences: applyPreferencesChange(preferences, update) });
-      save.preferences(update).catch((error: unknown) => {
-        reportFailure("preferences.save", error);
-      });
+      asked += 1;
+      const saving = asked;
+      save.preferences(update).then(
+        () => {
+          if (!answers(saving) || !failing) return;
+          failing = false;
+          toast.dismiss(SAVE_FAILED);
+        },
+        (error: unknown) => {
+          // said: preferences.saveFailed
+          reportFailure("preferences.save", error);
+          // One notice, however many changes fail: a panel's edge dragged saves its width often.
+          if (!answers(saving)) return;
+          failing = true;
+          toast.error(t(SAVE_FAILED), { id: SAVE_FAILED, ...UNTIL_CLOSED });
+        },
+      );
     },
     changeMode(mode) {
       if (mode === store.getState().mode) return;
       store.setState({ mode });
       // Without an open site (the starter site) the mode lasts until the window closes.
       save.mode?.(mode).catch((error: unknown) => {
+        // silent: the mode has changed, and its button shows it; the next opening starts in the last
+        // one saved. #3162 looks at saying so.
         reportFailure("editor-mode.save", error);
       });
     },

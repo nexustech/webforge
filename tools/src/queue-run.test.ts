@@ -185,6 +185,37 @@ describe("a light run that can be code-only (#3168)", () => {
     expect(ended("never")).toMatchObject(linux("ended over 3 days ago"));
   });
 
+  it.each([
+    ["with a job", [["success", "ubuntu-latest", 2]], undefined],
+    ["with none in GitHub's list", [], "GitHub lists no job of attempt 2 of run 20"],
+  ] as const)("needs each earlier attempt but the first %s", (_, [second], why) => {
+    // The first was held for approval, and has none.
+    const jobs: Jobs = { Changes: ["", "ubuntu-latest", 3], ...(second && { [LINUX]: second }) };
+    expect(inRun(jobs, { attempt: "3" })).toMatchObject({ light: true, linux: why });
+  });
+
+  it("needs GitHub to list the full run's jobs each time it's asked", () => {
+    const world = io(GREEN);
+    let asked = 0;
+    // The first time, for Windows' job.
+    const gh: Gh = (args) =>
+      args[1]?.includes("/runs/10/jobs") && asked++ > 0 ? "" : world.gh(args);
+    expect(decide(PUSH, { ...world, gh })).toMatchObject(linux("no job of run 10 that passed"));
+  });
+
+  // A pull request waiting when Storybook went from three parts to four (#3175).
+  it("goes by how a job ended, not by a name it no longer has", () => {
+    const [old, now] = [3, 4].map((parts) => `Storybook (axe and screenshots, 1/${parts})`);
+    const full = { [WINDOWS_JOB]: "success", [String(old)]: "success" };
+    expect(answer({ jobs: { 10: full } })).toMatchObject(codeOnly);
+    const failed = { [String(old)]: "failure", [String(now)]: "success" };
+    expect(after("success", failed)).toMatchObject(linux(`${old} ended failure in run 11`));
+    expect(after("cancelled", failed)).toEqual({
+      light: false,
+      why: expect.stringContaining(`${old} failed`),
+    });
+  });
+
   it("has every Linux job when that can't be read", () => {
     expect(answer({}, { run: "" })).toMatchObject(linux("GitHub gave no run"));
     expect(answer({}, { attempt: "" })).toMatchObject(linux("GitHub gave no run"));

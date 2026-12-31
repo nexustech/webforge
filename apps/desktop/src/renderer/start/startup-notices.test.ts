@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { t } from "@webforge/i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { RecentSite } from "../../shared/ipc/project.js";
@@ -15,7 +16,12 @@ import {
 // A notice once the window has started over with a site just made, or opened from a ZIP (#1740).
 
 const toast = vi.hoisted(() =>
-  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() }),
+  Object.assign(vi.fn(), {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(() => "crash"),
+    dismiss: vi.fn(),
+  }),
 );
 vi.mock("@webforge/editor-ui", async (original) => ({
   ...(await original<typeof import("@webforge/editor-ui")>()),
@@ -52,7 +58,7 @@ function crashes(unseen: boolean) {
       main.unseen = false;
       return null;
     }),
-    openCrashReports: vi.fn(async () => null),
+    openCrashReports: vi.fn(async () => true),
   };
 }
 
@@ -150,6 +156,12 @@ describe("the notice asked for before the window started over (#1740)", () => {
 describe("the notice after a crash (#1733)", () => {
   /** The notice's options, as the toast was given them. */
   const shown = () => toast.info.mock.calls[0] as unknown as [string, Record<string, unknown>];
+  /** Presses the notice's button; the click. */
+  const press = (options: Record<string, unknown>) => {
+    const click = { preventDefault: vi.fn() };
+    (options.action as { onClick: (event: typeof click) => void }).onClick(click);
+    return click;
+  };
 
   it("says {appName} closed and the work was saved, stays until closed, and offers the folder", async () => {
     const { api } = registered([SITE], false, true);
@@ -164,10 +176,31 @@ describe("the notice after a crash (#1733)", () => {
       closeButton: true,
       action: { label: "Open Crash Reports Folder" },
     });
-    (options.action as { onClick: () => void }).onClick();
+    const click = press(options);
     expect(api.app.openCrashReports).toHaveBeenCalledOnce();
+    // Closed once the folder is open, not by the click.
+    expect(click.preventDefault).toHaveBeenCalledOnce();
+    expect(toast.dismiss).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(toast.dismiss).toHaveBeenCalledWith("crash"));
     // Told once it has shown.
     expect(api.app.markCrashNoticeSeen).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the call failed", () => Promise.reject(new Error("gone"))],
+    ["main answered that it didn't open", () => Promise.resolve(false)],
+  ])("says so when the folder couldn't be opened, and stays: %s (#3138)", async (_, answer) => {
+    const { api } = registered([SITE], false, true);
+    api.app.openCrashReports.mockImplementationOnce(answer);
+    await vi.waitFor(() => expect(toast.info).toHaveBeenCalledOnce());
+
+    press(shown()[1]);
+
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(t("diagnostics.status.folder-failed")),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(toast.dismiss).not.toHaveBeenCalled();
   });
 
   it("waits while the tour's offer shows, and comes once it's answered", async () => {

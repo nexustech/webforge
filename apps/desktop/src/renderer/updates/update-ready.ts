@@ -47,6 +47,7 @@ export function watchUpdates(
   void updates
     .status()
     .then(notice)
+    // silent: only the notice of an update that is ready; it comes with the next one.
     .catch((error: unknown) => reportFailure("updates.status", error));
   return stop;
 }

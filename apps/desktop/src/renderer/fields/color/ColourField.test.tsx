@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { type EditorLevel, type FieldSpec, fieldOff } from "@webforge/editor-ui";
 import { atLevel, simpleModeCodesIn } from "@webforge/editor-ui/simple-mode";
-import { reason } from "@webforge/i18n";
+import { t as appText, reason } from "@webforge/i18n";
 import {
   copiedNodeId,
   DEFAULT_THEME,
@@ -1170,9 +1170,12 @@ describe("ColourField: a one-off made one of your colours (TC-3, #1221)", () => 
     const button = screen.getByRole("button", { name: "Add to Your Colours" });
     await user.click(button);
 
+    // Said, not dropped (#3138).
+    expect((await screen.findByRole("alert")).textContent).toBe(appText("action.failed"));
     await vi.waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
     await user.click(button);
     expect(add).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says why it can't add a colour with no name, and Enter adds none (#1677)", async () => {

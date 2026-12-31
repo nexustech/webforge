@@ -12,7 +12,7 @@ import {
   ToggleGroupItem,
   useEditorLevel,
 } from "@webforge/editor-ui";
-import { reason } from "@webforge/i18n";
+import { t as appText, reason } from "@webforge/i18n";
 import { type ComponentMessageKey, componentReason, plural, t } from "@webforge/i18n/components";
 import {
   COLOR_ROLES,
@@ -693,7 +693,7 @@ export function AddToColours({
   const whyNotAdd = waitingForVersion
     ? reason("versionHistory.savingFirst.reason")
     : name.trim() === "" && componentReason("colour.addConfirm.noName");
-  const [problem, setProblem] = useState<"full" | "taken" | undefined>(undefined);
+  const [problem, setProblem] = useState<"full" | "taken" | "failed" | undefined>(undefined);
   const add = (event: FormEvent) => {
     event.preventDefault();
     const wanted = name.trim();
@@ -706,7 +706,11 @@ export function AddToColours({
     setProblem(undefined);
     onAdd(wanted)
       .then((added) => setProblem(added ? undefined : "full"))
-      .catch((error: unknown) => reportFailure("colour.addToColours", error))
+      .catch((error: unknown) => {
+        // said: action.failed
+        reportFailure("colour.addToColours", error);
+        setProblem("failed");
+      })
       // Whatever happened, the buttons work again.
       .finally(() => setAdding(false));
   };
@@ -735,7 +739,11 @@ export function AddToColours({
       />
       {problem === undefined ? null : (
         <p id={problemId} role="alert" className="m-0 text-destructive-text">
-          {problem === "full" ? t("colour.addFull") : t("colour.addTaken", { name: name.trim() })}
+          {problem === "failed"
+            ? appText("action.failed")
+            : problem === "full"
+              ? t("colour.addFull")
+              : t("colour.addTaken", { name: name.trim() })}
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-1.5">
