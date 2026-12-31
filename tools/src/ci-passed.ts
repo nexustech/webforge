@@ -46,6 +46,7 @@ export const EXPECTED: Readonly<Record<string, (decided: Decided) => boolean>> =
   "e2e-linux": linuxE2e,
   "e2e-linux-export": linuxE2e,
   e2e: (decided) => decided.fullCi && e2e(decided) && !light(decided),
+  "e2e-chosen": on("e2e-chosen"),
   // It opens the site `e2e-linux-export` exports, so it's skipped with it.
   "export-browsers": (decided) => on("all-browsers")(decided) && linuxE2e(decided),
   visual: on("storybook"),

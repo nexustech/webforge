@@ -206,6 +206,11 @@ describe("Playwright's app project", () => {
     );
   });
 
+  it("gives a test as many times longer when the app is slowed (#3037)", () => {
+    const config = readFileSync(join(ROOT, "e2e/playwright.config.ts"), "utf8");
+    expect(config).toContain("\n  timeout: 60_000 * Math.max(1, cpuSlowdown()),\n");
+  });
+
   it("takes the spec files the groups take, and nothing else", () => {
     const config = readFileSync(join(ROOT, "e2e/playwright.config.ts"), "utf8");
     expect(config).toContain('{ name: "app", testDir: "./app", testMatch: /\\.spec\\.ts$/ }');

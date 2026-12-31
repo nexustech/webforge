@@ -27,6 +27,7 @@ import { ProjectStore } from "@webforge/storage";
 import { shortLimit } from "@webforge/test-run/limits";
 import { answerWithin, outputTail, runningTest, sayingInError } from "../app-output.js";
 import { addNoMotionSheet, NO_MOTION_SHEET } from "../no-motion.js";
+import { cpuSlowdown } from "./budget.js";
 import { CANVAS_COVER, CANVAS_FRAME } from "./selectors.js";
 
 /** The desktop app's folder; its production build is in `out/`. */
@@ -806,8 +807,8 @@ async function canvasShown(page: Page): Promise<void> {
  * waits for the canvas again.
  */
 async function slowWhenAsked(page: Page): Promise<void> {
-  const rate = Number(process.env.WEBFORGE_E2E_CPU_SLOWDOWN ?? "1");
-  if (!(rate > 1) || slowed.has(page)) return;
+  const rate = cpuSlowdown();
+  if (rate === 1 || slowed.has(page)) return;
   slowed.add(page);
   const session = await page.context().newCDPSession(page);
   await session.send("Emulation.setCPUThrottlingRate", { rate });

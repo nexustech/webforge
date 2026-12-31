@@ -1,3 +1,7 @@
+// What GitHub Actions shows on a run's page: a workflow command, a line of a job's log it turns into
+// a note, and the job's summary. It imports nothing but Node's own, so Playwright's tests and a script
+// Node runs directly can both take it.
+
 import { appendFileSync } from "node:fs";
 
 /** A workflow command's message, escaped as GitHub Actions needs: `%`, carriage returns, line breaks. */
@@ -11,12 +15,12 @@ function escapeProperty(text: string): string {
 }
 
 /**
- * A GitHub Actions workflow command, which the job's log turns into a warning or notice on the run's
- * summary page: `::warning title=…::…`, each part escaped as the command needs, so its percents and
- * lines survive (#2563). Printed anywhere else, it's a line of the log.
+ * A GitHub Actions workflow command, which the job's log turns into an error, warning or notice on
+ * the run's summary page: `::warning title=…::…`, each part escaped as the command needs, so its
+ * percents and lines survive (#2563). Printed anywhere else, it's a line of the log.
  */
 export function workflowCommand(
-  kind: "warning" | "notice",
+  kind: "error" | "warning" | "notice",
   title: string,
   message: string,
 ): string {

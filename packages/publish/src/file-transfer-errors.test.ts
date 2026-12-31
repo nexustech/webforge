@@ -34,6 +34,9 @@ describe("fileTransferError", () => {
       "cancelled",
     );
     expect(fileTransferError(refused, undefined, none)).toBe(refused);
+    // Such as the connection closing while it's being made, which a cancel does.
+    const closed = new PublishError("network", "The connection closed");
+    expect(fileTransferError(closed, controller.signal, none).code).toBe("cancelled");
   });
 
   it("never carries the host's reply in its message", () => {
@@ -50,6 +53,8 @@ describe("ftpErrorCode", () => {
     expect(ftpErrorCode(ftpReply(530))).toBe("unauthorized");
     expect(ftpErrorCode(ftpReply(550))).toBe("rejected");
     expect(ftpErrorCode(ftpReply(553))).toBe("rejected");
+    // A full disk: nothing a better connection would put right.
+    expect(ftpErrorCode(ftpReply(452))).toBe("rejected");
     expect(ftpErrorCode(ftpReply(421))).toBe("network");
     expect(ftpErrorCode(ftpReply(425))).toBe("network");
     expect(ftpErrorCode(new Error("Timeout (control socket)"))).toBe("timeout");

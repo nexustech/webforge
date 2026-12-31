@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { OPEN_WAIT } from "./app/budget.js";
+import { cpuSlowdown, OPEN_WAIT } from "./app/budget.js";
 
 /**
  * Retries for Chromium and Edge's exported-site tests: one, which export/test.ts lets run only
@@ -20,7 +20,9 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
-  timeout: 60_000,
+  // As many times longer when the app is slowed on purpose, as `timeForRun`'s waits are (#3037).
+  // It's never under 1 anyway; written so that the check on short limits (#3099) can tell.
+  timeout: 60_000 * Math.max(1, cpuSlowdown()),
   // A check waits as long as opening a site may take, not Playwright's 5 s (ADR 0014 §4, #3099):
   // one step stalls now and then on a runner that is otherwise as quick as ever.
   expect: { timeout: OPEN_WAIT },
@@ -47,6 +49,10 @@ export default defineConfig({
         ["./stall-watch.reporter.ts"],
         ["./long-test.reporter.ts"],
         ["html", { open: "never" }],
+        // What tools/src/e2e-chosen.ts reads: which tests ran, and how each went (#3037).
+        ...(process.env.WEBFORGE_E2E_RESULTS
+          ? [["json", { outputFile: process.env.WEBFORGE_E2E_RESULTS }] as const]
+          : []),
       ]
     : "list",
   use: {

@@ -62,9 +62,11 @@ const _site = {
 };
 
 describePublisherContract<FtpDestination>("ftpPublisher, over FTPS where it can", () => ({
-  publisher: (password) => ftpPublisher({ ...trusted, password }),
+  publisher: (password, quietMs) =>
+    ftpPublisher({ ...trusted, password, ...(quietMs === undefined ? {} : { quietMs }) }),
   destination: () => destination(secure),
   siteFolder: () => server.site,
+  server: () => server,
   password: "test-only-password",
 }));
 
