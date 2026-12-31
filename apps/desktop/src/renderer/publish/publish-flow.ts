@@ -27,6 +27,7 @@ export function publishProgressText(progress: PublishProgress): string {
     case "uploading":
       return t("publish.progress.uploading", countedFromOne(progress));
     case "preparing":
+    case "finishing":
     case "verifying":
       return t(`publish.progress.${progress.stage}`);
     default:
@@ -55,6 +56,7 @@ function stageFailure(reached: PublishProgress["stage"] | undefined): string {
       return t("publish.failed.stage.connect");
     case "uploading":
       return t("publish.failed.stage.upload");
+    case "finishing":
     case "verifying":
       return t("publish.failed.stage.verify");
     default:
@@ -194,7 +196,9 @@ async function publishChecked(
         return;
       }
       case "cancelled":
-        toast.dismiss(progress);
+        // Not closed as if nothing had changed: the website may have (#3144).
+        if (result.unsure === true) fail(t("publish.run.cancelUnsure"));
+        else toast.dismiss(progress);
         return;
       case "must-fix":
         if (versionId !== undefined) {

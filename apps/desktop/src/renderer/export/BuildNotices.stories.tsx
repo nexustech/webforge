@@ -20,7 +20,8 @@ function Showing({ show }: { readonly show: () => void }) {
   return null;
 }
 
-// What an export and a publish say of the site's own components (C5, #2163).
+// What an export and a publish say of the site's own components (C5, #2163), and of a cancel
+// (#3144).
 const meta = {
   title: "Shell/Build notices",
   component: Toaster,
@@ -62,6 +63,29 @@ export const ExportNotDrawn: Story = story(() => {
     { duration: Number.POSITIVE_INFINITY },
   );
 }, /on the page “About us” just now/);
+
+/** A publish with everything sent, which can still be cancelled (#3144). */
+export const PublishFinishing: Story = story(() => {
+  toast.loading(t("publish.run.working"), {
+    description: t("publish.progress.finishing"),
+    action: { label: t("publish.run.cancel"), onClick: () => undefined },
+    className: QUIET_ACTION_TOAST,
+    duration: Number.POSITIVE_INFINITY,
+  });
+}, "Waiting for Netlify to finish");
+
+/** A publish cancelled then, and Netlify couldn't be asked whether that was in time (#3144). */
+export const PublishCancelUnsure: Story = story(() => {
+  toast.error(t("publish.run.cancelUnsure"), { duration: Number.POSITIVE_INFINITY });
+}, /cancelled in time/);
+
+/** A new Netlify site that may be there after all, said once Publish has closed (#3138). */
+export const NetlifySiteUnsure: Story = story(() => {
+  toast.error(t("publish.netlify.createTimedOut"), {
+    action: { label: t("publish.netlify.openPublish"), onClick: () => undefined },
+    duration: Number.POSITIVE_INFINITY,
+  });
+}, /may have made the site already/);
 
 /** A publish stopped for one in the Header. */
 export const PublishNotDrawn: Story = story(() => {

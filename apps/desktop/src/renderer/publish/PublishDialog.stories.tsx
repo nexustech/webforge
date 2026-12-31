@@ -79,6 +79,7 @@ const meta = {
     netlify: NETLIFY,
     sessionId: () => "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
     notify: () => undefined,
+    notifyClosed: () => undefined,
     onSaved: () => undefined,
     onListed: () => undefined,
     onPublish: () => undefined,

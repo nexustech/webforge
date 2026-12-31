@@ -346,7 +346,7 @@ An entry says how to draw the place, what the person does first, and which contr
 - `meanwhileSent` sends the progress main sends once the files are chosen, as until then the system's own dialog is what shows;
 - `long` says which button stops it, `stoppedBy: () => noticeButton("Cancel")`: the notice's, not the picker's own Cancel. `noStop` says why nothing does.
 
-More for calls that need them: `picks` is the value to choose, when `press` finds a select rather than a button; `openMenu`, `menuItem` and `control` find a menu's items, and radios, tick boxes, selects and switches; `reasons` names the failures with words of their own, each tried besides the first (`reasons: ["not-saved"]`), and `through` names the API's method that makes an internal call, what it `reads` from what it's given, and what it gives back for main's answer.
+More for calls that need them: `picks` is the value to choose, when `press` finds a select rather than a button; `openMenu`, `menuItem` and `control` find a menu's items, and radios, tick boxes, selects and switches; `reasons` names the failures with words of their own, each tried besides the first (`reasons: ["not-saved"]`); `answers` gives, by name, any other answer the person must be told of though its status alone says nothing went wrong (`answers: { "cancelled, unsure": { status: "cancelled", unsure: true } }`, #3144); and `through` names the API's method that makes an internal call, what it `reads` from what it's given, and what it gives back for main's answer.
 
 What the judge finds that is right all the same goes in `excused`: the finding, word for word (`when` and `what`), and `why` (_It sets the same limit again, which changes nothing_). It excuses that finding only, and an excuse for nothing fails.
 

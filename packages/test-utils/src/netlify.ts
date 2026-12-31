@@ -50,6 +50,8 @@ export function fakeNetlify({
   /** How many polls a deploy stays in "processing" once its files are uploaded. */
   let processingPolls = 1;
   let finalState = "ready";
+  /** What asking to cancel a deploy does. */
+  let whenCancelled: "stops" | "too-late" | "ignored" = "stops";
   const tickets = new Map<string, { id: string; authorized: boolean; polls: number }>();
   /** How many polls a ticket stays unapproved; `null` never approves. */
   let approveAfter: number | null = 1;
@@ -229,6 +231,20 @@ export function fakeNetlify({
       }
       return json(200, deployJson(deploy));
     }
+    params = route("POST", /^\/deploys\/([^/]+)\/cancel$/);
+    if (params) {
+      const deploy = deploys.get(params[0] ?? "");
+      if (deploy === undefined) return json(404, {});
+      const site = sites.get(deploy.site_id);
+      if (whenCancelled === "too-late" && site !== undefined) {
+        deploy.state = "ready";
+        site.current = deploy.id;
+      }
+      // Not in Netlify's documentation, which says only that a cancel answers 201 (#3144).
+      if (deploy.state === "ready") return json(422, { message: "already live" });
+      if (whenCancelled === "stops") deploy.state = "error";
+      return json(201, deployJson(deploy));
+    }
     // The file path keeps its encoding here; it is decoded segment by segment below.
     const upload = method === "PUT" ? path.match(/^\/deploys\/([^/]+)\/files\/(.+)$/) : null;
     if (upload) {
@@ -281,6 +297,13 @@ export function fakeNetlify({
     /** Forgets deploy `id`, as Netlify does once a deploy is older than the account keeps. */
     dropDeploy(id: string) {
       deploys.delete(id);
+    },
+    /**
+     * What a cancel of a deploy under way does: `stops` it, comes `too-late` as it has just gone
+     * live, or is `ignored`, the deploy going on as it was.
+     */
+    cancelling(does: "stops" | "too-late" | "ignored") {
+      whenCancelled = does;
     },
     /** Deploys stay "processing" for `polls` polls, then end in `state`. */
     processing(polls: number, state = "ready") {

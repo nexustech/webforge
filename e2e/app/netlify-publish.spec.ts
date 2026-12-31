@@ -396,6 +396,48 @@ test.describe(() => {
   });
 });
 
+test("a publish cancelled as Netlify finishes stops, or says it came too late (#3144)", async ({
+  page,
+  netlify,
+}) => {
+  const siteId = await netlify.addSite("rosas-bakery");
+  await publishable(page);
+  const { sessionId } = await addNetlify(page, netlify, siteId);
+  const published = () =>
+    page.evaluate(async (id) => {
+      const { versions } = (window as unknown as { webforge: Webforge }).webforge;
+      return (await versions.list(id)).versions?.filter(({ reason }) => reason === "on-publish");
+    }, sessionId);
+  const cancelAsItFinishes = async () => {
+    await page.getByRole("banner").getByRole("button", { name: "Publish" }).click();
+    const dialog = page.getByRole("dialog", { name: "Publish", exact: true });
+    await dialog.getByRole("button", { name: /^Publish/ }).click();
+    const notice = page.locator("[data-sonner-toast]").filter({ hasText: "Publishing…" });
+    await expect(notice.getByText("Waiting for Netlify to finish")).toBeVisible({
+      timeout: timeForRun(30_000),
+    });
+    await notice.getByRole("button", { name: "Cancel" }).click();
+  };
+  const live = page.getByRole("dialog", { name: "Your Site Is Live" });
+
+  netlify.holdDeploy("stops");
+  await cancelAsItFinishes();
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: timeForRun(15_000) });
+  await expect(live).toHaveCount(0);
+  expect(netlify.file(siteId, "index.html")).toBeUndefined();
+  expect(await published()).toEqual([]);
+
+  netlify.holdDeploy("too-late");
+  await cancelAsItFinishes();
+  await expect(live).toBeVisible({ timeout: timeForRun(15_000) });
+  await expect(
+    live.getByText(/^Cancel came too late, so your website has changed\./),
+  ).toBeVisible();
+  expect(netlify.file(siteId, "index.html")).toContain("Write to us");
+  // It did happen, so it's in Version History as any other.
+  expect(await published()).toHaveLength(1);
+});
+
 test.describe(() => {
   /** A section of the site's own with nothing wrong, whose code its owner hasn't been asked about. */
   const CARD = storedOwn("pricecard0000000", "Price card", `return <h2>Fresh rolls</h2>;`);

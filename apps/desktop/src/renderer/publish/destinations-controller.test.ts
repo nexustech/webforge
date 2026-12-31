@@ -98,6 +98,7 @@ async function setUp(
     netlify,
     sessionId: () => SESSION,
     notify: vi.fn<DestinationsControllerDeps["notify"]>(),
+    notifyClosed: vi.fn<DestinationsControllerDeps["notifyClosed"]>(),
     onListed: vi.fn<DestinationsControllerDeps["onListed"]>(),
     onSaved: vi.fn<DestinationsControllerDeps["onSaved"]>(),
   };
@@ -655,7 +656,7 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         const netlify = fakeNetlifySaves();
         const creating = Promise.withResolvers<NetlifyCreated>();
         netlify.createSite.mockReturnValueOnce(creating.promise);
-        const { controller, notify } = await setUp([], { netlify });
+        const { controller, notify, notifyClosed } = await setUp([], { netlify });
         controller.edit({ kind: "netlify", listed: undefined });
         void controller.saveNetlify(NEW_SITE);
         // Joined by a second form, left too: said once.
@@ -667,9 +668,63 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
         if (ending === "dispose") controller.dispose();
         end(creating, fail);
         await settle();
-        expect(notify).toHaveBeenCalledTimes(times);
+        expect(notifyClosed).toHaveBeenCalledTimes(times);
+        expect(notify).not.toHaveBeenCalled();
         expect(netlify.createSite).toHaveBeenCalledOnce();
       }
+    });
+
+    it("says it in a notice, not in the form, as Publish fades (#3138)", async () => {
+      const netlify = fakeNetlifySaves();
+      const creating = Promise.withResolvers<NetlifyCreated>();
+      netlify.createSite.mockReturnValueOnce(creating.promise);
+      const { controller, notifyClosed, state } = await setUp([], { netlify });
+      controller.edit({ kind: "netlify", listed: undefined });
+      void controller.saveNetlify(NEW_SITE);
+      // Closed, its form still drawn until it has faded.
+      controller.close();
+      end(creating, "timeout");
+      await settle();
+      expect(notifyClosed).toHaveBeenCalledExactlyOnceWith(t("publish.netlify.createTimedOut"));
+      expect(state().refused).toBeUndefined();
+    });
+
+    it.each([
+      ["the same sign-in", { handle: HANDLE }],
+      ["another sign-in", { handle: OTHER_HANDLE }],
+    ] as const)(
+      "says it once when a save in the form shown waited for it: %s (#3138)",
+      async (_, signIn) => {
+        const netlify = fakeNetlifySaves();
+        const creating = Promise.withResolvers<NetlifyCreated>();
+        netlify.createSite.mockReturnValueOnce(creating.promise);
+        const { controller, notify, state } = await setUp([], { netlify });
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify(NEW_SITE);
+        controller.leave();
+        controller.edit({ kind: "netlify", listed: undefined });
+        void controller.saveNetlify({ ...NEW_SITE, signIn });
+        end(creating, "network");
+        await settle();
+        expect(state().refused).toEqual({ message: t("publish.netlify.createUnsure") });
+        expect(notify).not.toHaveBeenCalled();
+      },
+    );
+
+    it("still says why the first wasn't made when the save that waited makes its own (#3138)", async () => {
+      const netlify = fakeNetlifySaves();
+      const creating = Promise.withResolvers<NetlifyCreated>();
+      netlify.createSite.mockReturnValueOnce(creating.promise);
+      const { controller, notify } = await setUp([], { netlify });
+      controller.edit({ kind: "netlify", listed: undefined });
+      void controller.saveNetlify(NEW_SITE);
+      controller.leave();
+      controller.edit({ kind: "netlify", listed: undefined });
+      void controller.saveNetlify({ ...NEW_SITE, signIn: { handle: OTHER_HANDLE } });
+      end(creating, "rate-limited");
+      await settle();
+      expect(notify).toHaveBeenCalledExactlyOnceWith(t("publish.netlify.failed.rate-limited"));
+      expect(netlify.createSite).toHaveBeenCalledTimes(2);
     });
 
     it("makes a new site once: a second Save, or one after a failed save, uses it (#826 review)", async () => {

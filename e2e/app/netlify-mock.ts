@@ -40,6 +40,11 @@ export type MockNetlify = {
   forms(siteId: string): Promise<readonly MockForm[]>;
   /** Forgets deploy `id`, as Netlify does once a deploy is older than the account keeps. */
   dropDeploy(id: string): void;
+  /**
+   * Keeps the next deploy at work once everything is sent, until it's cancelled: which comes just
+   * too late, as it has gone live, or stops it (#3144).
+   */
+  holdDeploy(whenCancelled: "too-late" | "stops"): void;
   /** Every request so far: method and path below `/api/v1`. */
   readonly requests: readonly { readonly method: string; readonly path: string }[];
   close(): Promise<void>;
@@ -160,6 +165,10 @@ async function startMockNetlify(): Promise<MockNetlify> {
       return list.map(({ name, paths }) => ({ name, paths }));
     },
     dropDeploy: (id) => fake.dropDeploy(id),
+    holdDeploy: (whenCancelled) => {
+      fake.processing(Number.POSITIVE_INFINITY);
+      fake.cancelling(whenCancelled);
+    },
     requests: fake.requests,
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };

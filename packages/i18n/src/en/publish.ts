@@ -221,6 +221,8 @@ export const publish = {
   // No clear answer, and it may be there too: the line dropped, or Netlify's own error.
   "publish.netlify.createUnsure":
     "{appName} didn't hear whether Netlify made the site. Look for it under Netlify site before you try again.",
+  // Beside either, once Publish has closed.
+  "publish.netlify.openPublish": "Open Publish",
   "publish.netlify.failed.signed-out": "The sign-in has run out. Sign in to Netlify again.",
   "publish.netlify.failed.failed": "Netlify didn't answer as expected. Try again.",
   "publish.netlify.error.signIn": "Sign in to Netlify, or paste a token and choose Connect.",
@@ -259,8 +261,12 @@ export const publish = {
   "publish.run.working": "Publishing…",
   "publish.run.cancel": "Cancel",
   "publish.run.cancelling": "Cancelling…",
+  // Cancelled as Netlify was making it live, and Netlify couldn't be asked whether it did (#3144).
+  "publish.run.cancelUnsure":
+    "{appName} couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
   "publish.progress.preparing": "Comparing with what's on your host",
   "publish.progress.uploading": "Sending file {done} of {total}",
+  "publish.progress.finishing": "Waiting for Netlify to finish",
   "publish.progress.verifying": "Checking your site is live",
   // Republishing a saved version from Version History (4.6b): the destinations, to choose where.
   "publish.republish.title": "Republish “{name}”",
@@ -288,6 +294,9 @@ export const publish = {
   "publish.live.address": "It's at {url}.",
   "publish.live.noAddress":
     "It's on your host now. Edit the destination to add its web address, so {appName} can check it and link to it.",
+  // Cancel was pressed, and the publish went live all the same (#3144).
+  "publish.live.tooLate":
+    "Cancel came too late, so your website has changed. To go back, open Version History and republish an earlier version.",
   // Whether visitors can see a site on Netlify couldn't be checked.
   "publish.live.visitorsUnchecked":
     "{appName} couldn't check whether visitors can see it. Open it in a private browser window to make sure.",
