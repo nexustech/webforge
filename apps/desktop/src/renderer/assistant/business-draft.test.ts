@@ -223,7 +223,7 @@ describe("a business draft's examples (#1228, WN-3)", () => {
       field === "price" ? (prices[Number(nodeId.replace("plan-", ""))] ?? "") : "Bread",
     );
     const draft = { texts: drafted, examples: drafted.map(() => false), told };
-    const listed = draftExamples(site, texts, draft).filter((_, index) => isPrice[index]);
+    const listed = draftExamples(site, texts, draft, drafted).filter((_, index) => isPrice[index]);
     keepBusinessWords(session, texts, drafted, draft);
     const content = session.history.document.getState().pages[site.homePageId]?.doc.content ?? [];
     const marked = plans.map(
@@ -234,6 +234,31 @@ describe("a business draft's examples (#1228, WN-3)", () => {
     expect(listed).toEqual(marked);
     return marked;
   }
+
+  it("takes what the person put in one text as given in the others, not what they left (#3155)", () => {
+    const session = createEditorSession(() => siteLibrary, bakery());
+    const site = session.history.document.getState();
+    const texts = businessTexts(site, siteLibrary);
+    const drafted = [
+      "Loaves from £3, from 7am",
+      "Our loaves start at £4",
+      "Open from 7am",
+      "Loaves at £3",
+    ];
+    const draft = { texts: drafted, examples: drafted.map(() => false), told: "A bakery." };
+    expect(draftExamples(site, texts, draft, drafted)).toEqual([true, true, true, true]);
+    // The price is theirs now; the time was the draft's, and so is the price they took out.
+    const words = ["Loaves from £4, from 7am", ...drafted.slice(1)];
+    expect(draftExamples(site, texts, draft, words).slice(1)).toEqual([false, true, true]);
+    keepBusinessWords(session, texts, words, draft);
+    const kept = session.history.document.getState();
+    const marked = texts.map(
+      ({ pageId, nodeId }) =>
+        findNode(kept.pages[pageId]?.doc.content ?? [], (node) => node.props.id === nodeId)?.props
+          .examples !== undefined,
+    );
+    expect(marked).toEqual([false, false, true, true]);
+  });
 
   it("compares a price as an amount with what the person said, whatever its form (#3069)", () => {
     expect(pricesKept(["£45.00", "4.50", "60 kr"], "A cut is 45, a coffee 4.50")).toEqual([

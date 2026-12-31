@@ -77,7 +77,7 @@ export function restOf(
   const { texts, draft, words } = progress;
   const part = draftParts(texts)[progress.partsWritten];
   if (part === undefined) return undefined;
-  const examples = draftExamples(site(), texts, draft);
+  const examples = draftExamples(site(), texts, draft, words);
   const written = words.flatMap((word, index) => {
     const role = texts[index]?.role;
     const text = word.trim();

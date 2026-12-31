@@ -197,8 +197,10 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       expect(boxes().every((box) => box.readOnly)).toBe(true);
       expect(inside.getByRole("status").textContent).toContain("part 2 of 3");
       expect(inside.queryByRole("button", { name: "Use These" })).toBeNull();
+      expect(inside.queryByText(/change what you like/)).toBeNull();
       await answer(2);
       await answer(3);
+      expect(inside.getByText(/change what you like/)).toBeTruthy();
       expect(boxes()).toHaveLength(100);
       expect(boxes().some((box) => box.readOnly)).toBe(false);
       expect(inside.queryByRole("status")).toBeNull();

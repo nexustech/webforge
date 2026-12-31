@@ -250,14 +250,28 @@ function holdsExample(
   return details.some((key) => !known().has(key));
 }
 
-/** The facts the person gave, to tell a draft's examples by: what they told it, and Site Settings. */
-function givenFacts(site: SiteDoc, told: string): () => ReadonlySet<string> {
+/**
+ * The facts the person gave, to tell a draft's examples by: what they told it, Site Settings, and
+ * what they put in its texts by changing them to `words`, which a later part is told of (#3155). A
+ * detail that was in the text before they changed it is still the draft's.
+ */
+function givenFacts(
+  site: SiteDoc,
+  draft: BusinessDraft | undefined,
+  words: readonly string[],
+): () => ReadonlySet<string> {
   let known: ReadonlySet<string> | undefined;
   return () => {
     known ??= new Set([
       ...settingsFactKeys(site.settings),
-      ...givenKeysIn([told]),
+      ...givenKeysIn([draft?.told ?? ""]),
       ...factKeysIn([site.settings.general.name]),
+      ...words.flatMap((word, index) => {
+        const drafted = draft?.texts[index] ?? "";
+        if (word.trim() === drafted.trim()) return [];
+        const before = givenKeysIn([drafted]);
+        return [...givenKeysIn([word])].filter((key) => !before.has(key));
+      }),
     ]);
     return known;
   };
@@ -265,14 +279,16 @@ function givenFacts(site: SiteDoc, told: string): () => ReadonlySet<string> {
 
 /**
  * For each of `draft`'s texts, whether it holds an example, kept as drafted (#1228, WN-3): what
- * the review lists, and what {@link keepBusinessWords} marks.
+ * the review lists, and what {@link keepBusinessWords} marks. `words` are the texts as the person
+ * has them now.
  */
 export function draftExamples(
   site: SiteDoc,
   texts: readonly BusinessText[],
   draft: BusinessDraft,
+  words: readonly string[],
 ): boolean[] {
-  const known = givenFacts(site, draft.told);
+  const known = givenFacts(site, draft, words);
   return draft.texts.map((_, index) =>
     holdsExample(draft, index, texts[index]?.price === true, known),
   );
@@ -297,7 +313,7 @@ export function keepBusinessWords(
   const label =
     words.length < texts.length ? "assistant.business.historySome" : "assistant.business.history";
   session.edit("props", assistantLabel(t(label)), (site) => {
-    const facts = givenFacts(site, draft?.told ?? "");
+    const facts = givenFacts(site, draft, words);
     texts.forEach((text, index) => {
       const word = words[index] ?? "";
       const value = fieldValue(word, text.rich);

@@ -77,7 +77,7 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
       progress={progress}
       state={draft.state}
       stopped={stopped}
-      examples={draftExamples(site(), progress.texts, progress.draft)}
+      examples={draftExamples(site(), progress.texts, progress.draft, progress.words)}
       onSiteAnswer={draft.answerSite}
       onWord={(index, word) => setProgress(withWord(progress, index, word))}
       onStop={() => {

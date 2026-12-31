@@ -403,7 +403,7 @@ const DRAFT_PAGE_MAX = 8000;
 /** The longest draft main gives back: twice the longest text a rewrite takes. */
 export const DRAFT_RESULT_MAX = 2 * DRAFT_TEXT_MAX;
 
-/** The most texts one page's draft rewrites for the business (QS-7). */
+/** The most texts one part of a business draft rewrites (QS-7, #3155). */
 export const DRAFT_TEXTS_MAX = 40;
 
 /** The most texts already written that a business draft's later part is told of (#3155). */
