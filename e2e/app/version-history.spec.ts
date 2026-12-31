@@ -342,7 +342,7 @@ test("opens a version as a new site, as it was, the open one's file untouched (P
   const version = versions().getByRole("listitem").filter({ hasText: "Before the change" });
   const reloaded = page.waitForEvent("load", { timeout: OPEN_WAIT });
 
-  await version.getByRole("button", { name: /^Actions for/ }).click();
+  await version.getByRole("button", { name: "More for “Before the change”" }).click();
   await page.getByRole("menuitem", { name: "Open as New Site…" }).click();
 
   await reloaded;
