@@ -13,7 +13,12 @@ import {
   type Publisher,
   type TestResult,
 } from "./publisher.js";
-import { publishToFolder, type RemoteFolder, uploadPathFor } from "./remote-folder.js";
+import {
+  type FolderConnection,
+  publishOver,
+  type RemoteFolder,
+  uploadPathFor,
+} from "./remote-folder.js";
 
 /**
  * An SFTP destination, as the app puts it together from the site's settings (no password or key),
@@ -53,6 +58,8 @@ type SftpSignIn =
 export type SftpOptions = SftpSignIn & {
   /** How long connecting and signing in may take. */
   readonly timeoutMs?: number;
+  /** How long the host may do nothing once a cancel came too late (#3177), when a test says. */
+  readonly quietMs?: number;
 };
 
 /**
@@ -332,8 +339,8 @@ export function readSftpHostKey(host: string, port = 22, timeoutMs = 30_000): Pr
 /**
  * Publishes to a host over SFTP (08): only what changed, by the manifest it keeps there, assets
  * first and `index.html` last. The password or private key is given here, never through the
- * destination, and only to the host whose key was trusted. Cancelling ends the connection: a file being sent goes
- * to its hidden upload file, so the live one stays whole.
+ * destination, and only to the host whose key was trusted. {@link publishOver} says what cancelling
+ * does.
  */
 export function sftpPublisher(options: SftpOptions): Publisher<SftpDestination> {
   return {
@@ -351,30 +358,20 @@ export function sftpPublisher(options: SftpOptions): Publisher<SftpDestination> 
       }
     },
 
-    async *publish(build: BuildOutput, dest, signal, movedOn) {
+    publish(build: BuildOutput, dest, signal, movedOn) {
       let client: Client | undefined;
-      const close = () => client?.end();
-      signal.addEventListener("abort", close, { once: true });
-      try {
-        const { sftp } = await connect(dest, options, (connecting) => {
-          client = connecting;
-        });
-        const publishing = {
-          site: dest.site,
-          url: dest.url ?? "",
-          ...(dest.replaceOtherSite === undefined
-            ? {}
-            : { replaceOtherSite: dest.replaceOtherSite }),
-          ...(dest.redirectRules === true ? { redirectRules: true } : {}),
-        };
-        const folder = remoteFolder(sftp, dest.folder, movedOn);
-        yield* publishToFolder(folder, build, signal, publishing, movedOn);
-      } catch (error) {
-        throw fileTransferError(error, signal, sftpErrorCode);
-      } finally {
-        signal.removeEventListener("abort", close);
-        close();
-      }
+      const connection: FolderConnection = {
+        open: async (moved) => {
+          const { sftp } = await connect(dest, options, (connecting) => {
+            client = connecting;
+          });
+          return remoteFolder(sftp, dest.folder, moved);
+        },
+        // Not `end`, which waits for the host to close its side: one that has stopped never does.
+        close: () => client?.destroy(),
+        errorCode: sftpErrorCode,
+      };
+      return publishOver(connection, build, dest, signal, movedOn, options.quietMs);
     },
   };
 }

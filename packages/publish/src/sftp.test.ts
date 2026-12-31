@@ -73,9 +73,11 @@ const site = {
 };
 
 describePublisherContract<SftpDestination>("sftpPublisher", () => ({
-  publisher: (password) => sftpPublisher({ ...options, password }),
+  publisher: (password, quietMs) =>
+    sftpPublisher({ ...options, password, ...(quietMs === undefined ? {} : { quietMs }) }),
   destination,
   siteFolder: () => server.site,
+  server: () => server,
   password: "test-only-password",
 }));
 

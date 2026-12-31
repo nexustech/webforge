@@ -13,14 +13,16 @@ type FolderDestination = { readonly folder: string; readonly port?: number };
 
 /** A publisher under test, read once its server has started (`beforeAll`). */
 export type PublisherUnderTest<D extends FolderDestination> = {
-  /** The publisher signing in with `password`. */
-  readonly publisher: (password: string) => Publisher<D>;
+  /** The publisher signing in with `password`; `quietMs` as its options have it. */
+  readonly publisher: (password: string, quietMs?: number) => Publisher<D>;
   /** The test server's site folder, as a destination names it. */
   readonly destination: () => D;
   /** Where the test server keeps the site's files on disk. */
   readonly siteFolder: () => string;
   /** The password the test server takes. */
   readonly password: string;
+  /** The test server, for a test to drop its connections, or have them answer nothing more. */
+  readonly server: () => { drop(): void; silence(): void };
 };
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -149,10 +151,111 @@ export function describePublisherContract<D extends FolderDestination>(
         })(),
       );
 
-      expect(error).toMatchObject({ name: "PublishError", code: "cancelled" });
+      expect(error).toMatchObject({ name: "PublishError", code: "cancelled", partWay: false });
       // The pages are the published ones: the home page goes last and was never reached.
       expect(onHost("index.html")).toBe("<p>Home</p>");
       expect(onHost("about.html")).toBe("<p>About</p>");
+    });
+
+    /** Every file on the host but the manifest, which has the time in it, and half-sent ones. */
+    const everyFile = () =>
+      Object.fromEntries(
+        readdirSync(under().siteFolder(), { recursive: true, withFileTypes: true })
+          .filter((entry) => entry.isFile() && entry.name !== MANIFEST_FILE)
+          .filter(({ name }) => !name.endsWith(".webforge-upload"))
+          .map(({ parentPath, name }) => join(parentPath, name))
+          .sort()
+          .map((path) => [path, readFileSync(path, "utf8")]),
+      );
+    /** What replaces {@link SITE}: files changed, one added and two dropped. */
+    const NEXT = {
+      "index.html": "<p>Home, next</p>",
+      "offers.html": "<p>Offers</p>",
+      "assets/css/site.css": "body { color: red }",
+    };
+    const EARLIER = { ...SITE, "assets/old.css": "old {}" };
+
+    it.each([
+      { how: "Cancel", code: "cancelled" },
+      // SFTP's library only says that the host didn't answer.
+      { how: "a dropped connection", code: expect.stringMatching(/^(network|failed)$/) },
+    ])(
+      "puts every file of the earlier version back after $how at any file (#3177)",
+      async ({ how, code }) => {
+        const { publisher, destination, password, server } = under();
+        // After the first of the three files, then after the second.
+        for (const sent of [1, 2]) {
+          await publish(EARLIER);
+          const before = everyFile();
+          const controller = new AbortController();
+          const stopped = publisher(password).publish(
+            build(NEXT),
+            destination(),
+            controller.signal,
+          );
+
+          const { error } = await run(
+            (async function* () {
+              for await (const event of stopped) {
+                yield event;
+                if (event.type !== "uploading" || event.done !== sent) continue;
+                if (how === "Cancel") controller.abort();
+                else server().drop();
+              }
+            })(),
+          );
+
+          expect(error).toMatchObject({ name: "PublishError", code, partWay: true });
+          expect(everyFile()).not.toEqual(before);
+          await publish(EARLIER);
+          expect(everyFile()).toEqual(before);
+        }
+      },
+    );
+
+    /** Publishes {@link NEXT} over {@link EARLIER}, calling `then` as the first old file goes. */
+    const cancelledAtRemoval = async (then: () => void, quietMs?: number) => {
+      await publish(EARLIER);
+      const { publisher, destination, password, siteFolder } = under();
+      const controller = new AbortController();
+      const movedOn = () => {
+        if (controller.signal.aborted || existsSync(join(siteFolder(), "about.html"))) return;
+        controller.abort();
+        then();
+      };
+      const outcome = await run(
+        publisher(password, quietMs).publish(
+          build(NEXT),
+          destination(),
+          controller.signal,
+          movedOn,
+        ),
+      );
+      expect(controller.signal.aborted).toBe(true);
+      return outcome;
+    };
+
+    it("finishes when it's cancelled after the last file, leaving nothing over (#3177)", async () => {
+      const { events, error } = await cancelledAtRemoval(() => undefined);
+
+      expect(error).toBeUndefined();
+      expect(events.at(-1)).toMatchObject({ type: "published", uploaded: 3, removed: 2 });
+      const late = everyFile();
+      expect(Object.keys(late).some((path) => /about\.html|old\.css/.test(path))).toBe(false);
+      expect(Object.keys(JSON.parse(onHost(MANIFEST_FILE)).files).sort()).toEqual(
+        Object.keys(NEXT).sort(),
+      );
+    });
+
+    it("gives up on a host that stops answering after such a cancel (#3177)", async () => {
+      const started = performance.now();
+      const { error } = await cancelledAtRemoval(() => under().server().silence(), 300);
+
+      expect(error).toMatchObject({ name: "PublishError", code: "timeout", partWay: true });
+      // By its own limit, not the 10 seconds an FTP request may take in these tests.
+      expect(performance.now() - started).toBeLessThan(8_000);
+      const sent = await publish(NEXT);
+      expect(sent.at(-1)).toMatchObject({ type: "published", removed: 2 });
     });
 
     it("tells a wrong password, a missing folder and an unreachable host apart", async () => {
