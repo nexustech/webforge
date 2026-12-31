@@ -183,10 +183,10 @@ export function describePublisherContract<D extends FolderDestination>(
       "puts every file of the earlier version back after $how at any file (#3177)",
       async ({ how, code }) => {
         const { publisher, destination, password, server } = under();
+        await publish(EARLIER);
+        const before = everyFile();
         // After the first of the three files, then after the second.
         for (const sent of [1, 2]) {
-          await publish(EARLIER);
-          const before = everyFile();
           const controller = new AbortController();
           const stopped = publisher(password).publish(
             build(NEXT),

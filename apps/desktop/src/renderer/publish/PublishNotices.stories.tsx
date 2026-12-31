@@ -1,15 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Toaster } from "@webforge/editor-ui";
 import { noticeStory } from "@webforge/editor-ui/stories";
-import { createSite } from "@webforge/model";
+import { testSite } from "@webforge/model/testing";
 import { publishFailure, sayCancelled, sayFailedPartWay } from "./publish-flow.js";
-
-const SITE = createSite({
-  name: "Bakery",
-  language: "en",
-  homeTitle: "Home",
-  notFoundTitle: "Not found",
-});
 
 // What a publish says once it's over, where no dialog shows it (#3144, #3177).
 const meta = {
@@ -45,5 +38,5 @@ export const RepublishPartWay: Story = noticeStory(() => {
 /** A publish whose connection dropped with files sent already. */
 export const FailedPartWay: Story = noticeStory(() => {
   const failed = { status: "failed", reason: "network", partWay: true } as const;
-  sayFailedPartWay("host", publishFailure(failed, SITE, { reached: "uploading" }));
+  sayFailedPartWay("host", publishFailure(failed, testSite(), { reached: "uploading" }));
 }, /may already have some/);

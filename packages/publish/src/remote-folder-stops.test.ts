@@ -117,6 +117,12 @@ describe("a publish stopped at every step a server takes (#3177)", () => {
     async ({ next, twoStep }) => {
       /** The step the publish stops at, until it gets to its end: how many there are. */
       const wrong: string[] = [];
+      const right = new Map<Version, string>();
+      for (const version of [EARLIER, next]) {
+        const host = hostOf(twoStep);
+        await publish(host.folder, version);
+        right.set(version, JSON.stringify(host.site()));
+      }
       let stops = 0;
       for (let finished = false; !finished; stops += 1) {
         for (const [name, version] of Object.entries({ EARLIER, next })) {
@@ -130,9 +136,7 @@ describe("a publish stopped at every step a server takes (#3177)", () => {
           host.dropAfter();
           await publish(host.folder, version);
 
-          const right = hostOf(twoStep);
-          await publish(right.folder, version);
-          if (JSON.stringify(host.site()) !== JSON.stringify(right.site())) {
+          if (JSON.stringify(host.site()) !== right.get(version)) {
             wrong.push(`${name}, after ${stops} steps`);
           }
         }

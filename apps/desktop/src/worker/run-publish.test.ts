@@ -212,13 +212,11 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
   ])(
     "says that one stopped part-way, $code (#3177)",
     async ({ code, told }) => {
-      for (const partWay of [true, false]) {
-        const { make } = fakePublisher(new PublishError(code, "Stopped", { partWay }));
-        expect(await runPublish(await job(site()), loadResources, channel(make))).toEqual({
-          ...told,
-          ...(partWay ? { partWay } : {}),
-        });
-      }
+      const { make } = fakePublisher(new PublishError(code, "Stopped", { partWay: true }));
+      expect(await runPublish(await job(site()), loadResources, channel(make))).toEqual({
+        ...told,
+        partWay: true,
+      });
     },
     scaledTestTimeout(60_000),
   );

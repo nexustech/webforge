@@ -1,3 +1,4 @@
+import { startTimeLimit } from "@webforge/publish/time-limit";
 import type { PreviewJob, PreviewOutcome } from "../../shared/export-worker-protocol.js";
 import type { PreviewPage } from "../../shared/ipc/preview.js";
 import type { BuildProgress, SiteContent } from "../../shared/ipc/site.js";
@@ -5,7 +6,6 @@ import type { NamedBuildFailure, NotDrawn } from "../../shared/what-to-fix.js";
 import { snapshotOf } from "../export/export-ipc.js";
 import { createTurns } from "../in-turn.js";
 import { log, logFailure } from "../log.js";
-import { startTimeLimit } from "../time-limit.js";
 import { unlessStopped } from "../unless-stopped.js";
 import { isCurrent, NotDrawnError, type PreviewDeps, pageUrl } from "./preview-deps.js";
 import { CAPTURE_PATH, type PreviewServer } from "./preview-server.js";

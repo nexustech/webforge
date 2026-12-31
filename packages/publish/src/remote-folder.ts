@@ -15,6 +15,7 @@ import {
   type PublishEvent,
   throwIfCancelled,
 } from "./publisher.js";
+import { startTimeLimit, type TimeLimit } from "./time-limit.js";
 
 /**
  * The hidden file on the host that lists what Webforge published there, with each file's digest
@@ -110,7 +111,7 @@ const encodeManifest = (manifest: Manifest) =>
  * How far a publish has got, which says what stopping it means (#3177). Both only ever go from
  * `false` to `true`.
  */
-export type HowFar = {
+type HowFar = {
   /** The site's own files on the host have begun to change. */
   changing: boolean;
   /** Every file has landed, or none had to go: cancelling is too late, and it finishes. */
@@ -153,7 +154,7 @@ async function keepRedirectRules(
  * every file right (#3177).
  *
  * Cancelling stops it before the next file. Once the last has landed the new site is live, so the
- * rest is finished, whatever `signal` says. `howFar` is told both.
+ * rest is finished: `signal` isn't looked at again. `howFar` is told both.
  *
  * A folder whose manifest names another project stops with `other-site` before anything is
  * written, unless the person agreed to replace it (A8). A version 1 manifest names no site, so
@@ -198,7 +199,8 @@ export async function* publishToFolder(
 
   /** The last moment to cancel: with files sent, once the last is there; else, the first change. */
   const pastCancel = () => {
-    if (!howFar.landed) throwIfCancelled(signal);
+    if (howFar.landed) return;
+    throwIfCancelled(signal);
     howFar.landed = true;
   };
   if (diff.upload.length > 0) pastCancel();
@@ -238,7 +240,7 @@ export async function* publishToFolder(
 }
 
 /** How long a host may do nothing once a cancel came too late, before it's given up on (#3177). */
-export const QUIET_AFTER_CANCEL_MS = 10_000;
+const QUIET_AFTER_CANCEL_MS = 10_000;
 
 /** One connection to a host, as a file-transfer publisher makes it for a publish. */
 export type FolderConnection = {
@@ -271,38 +273,40 @@ export async function* publishOver(
   quietMs = QUIET_AFTER_CANCEL_MS,
 ): AsyncGenerator<PublishEvent> {
   const howFar: HowFar = { changing: false, landed: false };
-  let quiet: NodeJS.Timeout | undefined;
+  /** Aborted only by a cancel in time: a late one never reaches the publish. */
+  const inTime = new AbortController();
+  let quiet: TimeLimit | undefined;
   let gaveUp = false;
   const moved = () => {
     movedOn?.();
-    quiet?.refresh();
+    quiet?.restart();
   };
   const cancel = () => {
-    if (!howFar.landed) return connection.close();
-    quiet = setTimeout(() => {
+    if (!howFar.landed) {
+      inTime.abort();
+      connection.close();
+      return;
+    }
+    quiet = startTimeLimit(quietMs, () => {
       gaveUp = true;
       connection.close();
-    }, quietMs);
+    });
   };
   signal.addEventListener("abort", cancel, { once: true });
   try {
     throwIfCancelled(signal);
     const folder = await connection.open(moved);
-    const { site, url = "", replaceOtherSite, redirectRules } = dest;
-    const publishing: FolderPublish = {
-      site,
-      url,
-      ...(replaceOtherSite === undefined ? {} : { replaceOtherSite }),
-      ...(redirectRules === undefined ? {} : { redirectRules }),
-    };
-    yield* publishToFolder(folder, build, signal, publishing, moved, howFar);
+    const publishing: FolderPublish = { ...dest, url: dest.url ?? "" };
+    yield* publishToFolder(folder, build, inTime.signal, publishing, moved, howFar);
   } catch (error) {
-    const { code, message } = gaveUp
-      ? new PublishError("timeout", "The host stopped answering")
-      : fileTransferError(error, howFar.landed ? undefined : signal, connection.errorCode);
+    const { code, message } = fileTransferError(
+      error,
+      howFar.landed ? undefined : signal,
+      gaveUp ? () => "timeout" : connection.errorCode,
+    );
     throw new PublishError(code, message, { cause: error, partWay: howFar.changing });
   } finally {
-    clearTimeout(quiet);
+    quiet?.stop();
     signal.removeEventListener("abort", cancel);
     connection.close();
   }
