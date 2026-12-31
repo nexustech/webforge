@@ -50,7 +50,17 @@ describe("the jobs a run needs", () => {
       name === "changes" ||
       ((rules.get(name)?.(run) ?? false) && needsOf(jobs.get(name)).every((n) => runs(n, run)));
     const outputs = [
-      ...["run", "check", "unit", "e2e", "light", "full", "macos-only", "all-browsers"],
+      ...[
+        "run",
+        "check",
+        "unit",
+        "e2e",
+        "light",
+        "code-only",
+        "full",
+        "macos-only",
+        "all-browsers",
+      ],
       ...["storybook", "audit", "help", "secrets", "scaffolds", "bench", "transfer"],
     ];
     for (let bits = 0; bits < 2 ** (outputs.length + 1); bits++) {
@@ -166,7 +176,9 @@ describe("the names the scripts look for in ci.yml", () => {
     expect(changes).toContain(
       `LIGHT: \${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}`,
     );
-    expect(changes).toContain(`\n          QUEUE_CODE_ONLY: \${{ vars.QUEUE_CODE_ONLY }}\n`);
+    expect(changes).toContain(
+      `\n          CODE_ONLY: \${{ vars.QUEUE_CODE_ONLY == 'true' && steps.queue.outputs.code-only == 'true' }}\n`,
+    );
     expect(changes).toContain("github.event.sender.login == 'github-actions[bot]'");
     expect(changes).toMatch(/id: queue-main[\s\S]+?ref: main\n[\s\S]+?id: queue\n/);
   });
@@ -198,7 +210,7 @@ describe("the merge queue's light runs", () => {
 
   it("say a code-only run was one, each job it left out and the full run it rests on", () => {
     expect(queueNotice(codeOnly, RUNS)).toBe(
-      `A merge queue run, of the code checks, the unit tests and the help check alone: audit, secrets, scaffolds, bench, e2e-linux, e2e-linux-export, e2e, export-browsers, visual, package, file-transfer, perf were left out on purpose, as ${why}. The full run: ${RUNS}/42`,
+      `A merge queue run of the code checks, the unit tests and the help check alone, as ${why}. Not run: audit, secrets, scaffolds, bench, e2e-linux, e2e-linux-export, e2e, export-browsers, visual, package, file-transfer, perf. The full run had those this pull request needs. The full run: ${RUNS}/42`,
     );
   });
 

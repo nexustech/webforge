@@ -17,7 +17,9 @@ name: CI
 # - While QUEUE_CODE_ONLY is `true` as well, a light run is Check, Linux's unit tests with their
 #   coverage and the help check alone (#3168; product owner, 31 Dec 2026): a clash of two merges that
 #   shows only in the running app, a picture or an exported site is found at night. "CI passed" says
-#   so, with the full run it rests on. To turn it off: `gh variable set QUEUE_CODE_ONLY --body false`.
+#   so, with the full run it rests on. It takes a full run whose jobs ended within three days, and no
+#   job seen to go wrong since, in the queue's runs or an earlier attempt of this one
+#   (`queue-run.ts`); otherwise the light run has every Linux job. To turn it off: `gh variable set QUEUE_CODE_ONLY --body false`.
 # - "CI passed" is the one required check on `main`, which also requires a branch to be up to
 #   date with `main`. PRs merge themselves with auto-merge once it passes; merge-queue.yml brings
 #   them up to date one at a time.
@@ -126,7 +128,8 @@ jobs:
     outputs:
       # Every job on every system: nightly, "Run workflow" and the release pull request.
       full: ${{ steps.decide.outputs.full }}
-      # Linux only: the merge queue's update of a pull request that was green, and why it is one.
+      # Linux only, or less (`code-only`): the merge queue's update of a pull request that was green,
+      # and why it is one.
       light: ${{ steps.decide.outputs.light }}
       light-why: ${{ steps.queue.outputs.why }}
       # A light run of the code checks, the unit tests and the help check alone (#3168).
@@ -204,7 +207,7 @@ jobs:
           ONLY: ${{ inputs.only }}
           FULL_CI: ${{ vars.FULL_CI_ENABLED }}
           LIGHT: ${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}
-          QUEUE_CODE_ONLY: ${{ vars.QUEUE_CODE_ONLY }}
+          CODE_ONLY: ${{ vars.QUEUE_CODE_ONLY == 'true' && steps.queue.outputs.code-only == 'true' }}
         run: |
           set -euo pipefail
           # The Windows and macOS legs of `e2e` and `package`. $1: whether this run is a full one,
@@ -353,7 +356,7 @@ jobs:
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
           # The queue's lightest run (#3168): every output below stays unset, so their jobs are skipped.
-          if [ "$LIGHT" = true ] && [ "$QUEUE_CODE_ONLY" = true ]; then
+          if [ "$LIGHT" = true ] && [ "$CODE_ONLY" = true ]; then
             echo "The code checks, the unit tests and the help check alone."
             echo "code-only=true" >> "$GITHUB_OUTPUT"
             exit 0

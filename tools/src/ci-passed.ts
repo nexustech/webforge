@@ -79,12 +79,12 @@ export function queueNotice(decided: Decided, runs: string): string | undefined 
   // `queue-run.ts` words it: "… whose full run <id> passed, Windows included".
   const id = /full run (\d+)/.exec(why)?.[1];
   const link = id === undefined ? "" : ` The full run: ${runs}/${id}`;
-  // By what the run needed, not what was skipped: a failed unit test skips Coverage too.
+  // By what the run needed, not what was skipped: a failed unit test skips Coverage too. Some, such
+  // as `perf`, no pull request has, so it only says they weren't run.
   const leftOut = Object.keys(EXPECTED).filter((name) => !EXPECTED[name]?.(decided));
-  const what = codeOnly(decided)
-    ? `of the code checks, the unit tests and the help check alone: ${leftOut.join(", ")} were`
-    : "on Linux only: Windows was";
-  return `A merge queue run, ${what} left out on purpose, as ${why}.${link}`;
+  return codeOnly(decided)
+    ? `A merge queue run of the code checks, the unit tests and the help check alone, as ${why}. Not run: ${leftOut.join(", ")}. The full run had those this pull request needs.${link}`
+    : `A merge queue run, on Linux only: Windows was left out on purpose, as ${why}.${link}`;
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

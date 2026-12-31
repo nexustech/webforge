@@ -40,7 +40,7 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     {
       files = ["packages/model/src/site.ts"],
       light = false,
-      codeOnly = "",
+      codeOnly = false,
       branch = "feat/a",
       only = "",
       patch = "",
@@ -71,7 +71,7 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
         ONLY: only,
         FULL_CI: String(fullCi),
         LIGHT: String(light),
-        QUEUE_CODE_ONLY: codeOnly,
+        CODE_ONLY: String(codeOnly),
         GITHUB_OUTPUT: output,
       },
     });
@@ -132,19 +132,19 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     expect(run.outputs).toMatchObject({ run: "true", e2e: "true", light: "true" });
   });
 
-  describe("while QUEUE_CODE_ONLY is on (#3168)", () => {
+  describe("when a run can be code-only (#3168)", () => {
     // Files that would have every other job run, the audit, the secrets and the scaffolds included.
     const files = ["pnpm-lock.yaml", "lefthook.yml", "packages/publish/src/index.ts"];
     const change = { files, patch: "+  electron@45.0.0:\n" };
 
     it("keeps a light run to the code checks, the unit tests and the help check", () => {
-      const { outputs } = decide("pull_request", { ...change, light: true, codeOnly: "true" });
+      const { outputs } = decide("pull_request", { ...change, light: true, codeOnly: true });
       const jobs = { run: "true", check: "true", unit: "true", help: "true" };
       expect(outputs).toEqual({ ...jobs, light: "true", "code-only": "true" });
     });
 
-    it.each(["", "false"])("runs every Linux job while it's %j", (codeOnly) => {
-      const { outputs } = decide("pull_request", { ...change, light: true, codeOnly });
+    it("runs every Linux job when the light run can't be code-only", () => {
+      const { outputs } = decide("pull_request", { ...change, light: true });
       expect(outputs).toMatchObject({ light: "true", e2e: "true", storybook: "true" });
       expect(outputs).toMatchObject({ audit: "true", secrets: "true", transfer: "true" });
       expect(outputs["code-only"]).toBeUndefined();
@@ -152,13 +152,13 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
 
     it("changes nothing in a run that isn't light", () => {
       const off = decide("pull_request", change);
-      expect(decide("pull_request", { ...change, codeOnly: "true" })).toEqual(off);
+      expect(decide("pull_request", { ...change, codeOnly: true })).toEqual(off);
       expect(off.legs).toEqual(windows);
     });
 
     it("runs everything for the release pull request, and only the help check for a help page", () => {
       const branch = "release-please--branches--main--components--webforge";
-      const on = { light: true, codeOnly: "true" };
+      const on = { light: true, codeOnly: true };
       const release = decide("pull_request", { ...on, files: ["CHANGELOG.md"], branch });
       expect(release.outputs.full).toBe("true");
       const help = decide("pull_request", { ...on, files: ["docs/help/layers.md"] });
