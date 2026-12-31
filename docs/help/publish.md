@@ -100,11 +100,15 @@ Where your text uses `{year}`, your published site shows the year you published 
 - **It was too late:** **Your Site Is Live** opens and says so. To go back, open [Version History](version-history.md#publishing-an-earlier-version) and republish the version you want.
 - **{appName} couldn't tell:** it says so, and the message stays until you close it, or until you publish to Netlify again and your site is live. Open your website to see whether it has changed.
 
-**On a web host** (FTP, FTPS or SFTP), your files replace the old ones as they're sent. **Cancel** stops at once. The files already sent stay on your website, and the one being sent leaves the old one in place: publish again to send the rest. If the last file had already gone, all of your new website is live.
+**On a web host** (FTP, FTPS or SFTP), your files replace the old ones as they're sent.
+
+- **Before the first file,** **Cancel** stops at once: the notice closes, and your website stays as it was.
+- **Part-way,** it stops at once too, but the files already sent stay on your website. {appName} says that publishing stopped part-way, and the message stays until you close it, or until you publish there again and your site is live. Publish again to finish, or [republish an earlier version](version-history.md#publishing-an-earlier-version): either puts every page right.
+- **After the last file,** it's too late: your new website is live. {appName} finishes removing old files, and **Your Site Is Live** opens and says so.
 
 ### If publishing doesn't work
 
-{appName} says what went wrong and what to do, such as checking the user name, password or folder in **Edit…**, or publishing again once your internet connection is back. If it stopped for no reason it can name, it says how far it got: before anything was sent, while sending your files, or after sending them, while checking your site is live. Publishing again sends whatever didn't arrive.
+{appName} says what went wrong and what to do, such as checking the user name, password or folder in **Edit…**, or publishing again once your internet connection is back. If it stopped for no reason it can name, it says how far it got: before anything was sent, while sending your files, or after sending them, while checking your site is live. Publishing again sends whatever didn't arrive. If your web host may already have some of the changes, {appName} says that too, and the message stays until you close it, or until you publish there again and your site is live.
 
 Only one publish runs at a time. If you click **Publish** before the last one, or its **Cancel**, has finished, {appName} says so: wait for it, then publish again.
 

@@ -13,7 +13,7 @@ import {
   writeSync,
 } from "node:fs";
 import { rm } from "node:fs/promises";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, normalize, sep } from "node:path";
 import ssh2, { type Attributes, type SFTPWrapper } from "ssh2";
@@ -33,12 +33,64 @@ const attributesOf = (stats: Stats): Attributes => ({
   mtime: Math.floor(stats.mtimeMs / 1000),
 });
 
+/** What the request named `name` (`OPEN`, `RENAME`) waits for before it's served, if anything. */
+type HoldRequest = (name: string) => Promise<unknown> | undefined;
+
+/** OpenSSH's rename that replaces a file in one step, and SFTP's message that offers it. */
+const POSIX_RENAME = "posix-rename@openssh.com";
+const VERSION = 2;
+
+/** `bytes` as SFTP sends a string or a whole message: its length, then its bytes. */
+const withLength = (bytes: Buffer) => {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(bytes.byteLength);
+  return Buffer.concat([length, bytes]);
+};
+
+/** The strings in `data`, each after its length. */
+function* sftpStrings(data: Buffer) {
+  for (let at = 0; at < data.length; ) {
+    const end = at + 4 + data.readUInt32BE(at);
+    yield data.toString("utf8", at + 4, end);
+    at = end;
+  }
+}
+
+/**
+ * Has `sftp` offer {@link POSIX_RENAME} as it greets its client. ssh2's server has no way to offer
+ * an extension, so this adds it to the greeting as it's sent.
+ */
+function offerPosixRename(sftp: SFTPWrapper): void {
+  type Protocol = { channelData(channel: number, data: Buffer): void };
+  const protocol = (sftp as unknown as { _protocol: Protocol })._protocol;
+  const send = protocol.channelData.bind(protocol);
+  protocol.channelData = (channel, data) => {
+    if (data[4] !== VERSION) return send(channel, data);
+    protocol.channelData = send;
+    const greeting = [
+      data.subarray(4),
+      withLength(Buffer.from(POSIX_RENAME)),
+      withLength(Buffer.from("1")),
+    ];
+    send(channel, withLength(Buffer.concat(greeting)));
+  };
+}
+
 /**
  * Serves SFTP requests on `sftp` from the folder `root`, just what Test Connection and a publish
- * use (4.3, 4.5): like a plain SFTP v3 server, a rename won't replace a file, and no extensions
- * are offered. Nothing above `root` is reached, and a request it can't answer fails, never throws.
+ * use (4.3, 4.5): like a plain SFTP v3 server, a rename won't replace a file, and no extension
+ * but {@link POSIX_RENAME} is served. Nothing above `root` is reached, and a request it can't answer fails, never throws.
+ * Each waits for what `hold` gives for it, if anything.
  */
-function serve(sftp: SFTPWrapper, root: string): void {
+function serve(sftp: SFTPWrapper, root: string, hold: HoldRequest): void {
+  // ssh2 tells of each request as an event named after it.
+  const emit = sftp.emit.bind(sftp);
+  sftp.emit = (name: string, ...request: unknown[]) => {
+    const held = /^[A-Z]+$/.test(name) ? hold(name) : undefined;
+    if (held === undefined) return emit(name, ...request);
+    void held.then(() => emit(name, ...request));
+    return true;
+  };
   const local = (path: string) => {
     const relative = normalize(path).replace(/^[/\\]+/, "");
     if (relative.split(sep).includes("..")) throw new Error("Outside the server's folder");
@@ -123,7 +175,13 @@ function serve(sftp: SFTPWrapper, root: string): void {
     .on("REALPATH", (reqId) =>
       sftp.name(reqId, [{ filename: "/", longname: "/", attrs: {} as Attributes }]),
     )
-    .on("EXTENDED", (reqId) => sftp.status(reqId, STATUS_CODE.OP_UNSUPPORTED));
+    .on("EXTENDED", (reqId, name, data) => {
+      const [from, to] = name === POSIX_RENAME ? sftpStrings(data) : [];
+      if (from === undefined || to === undefined) {
+        return void sftp.status(reqId, STATUS_CODE.OP_UNSUPPORTED);
+      }
+      run(reqId, () => renameSync(local(from), local(to)));
+    });
 }
 
 /** An ed25519 key pair as ssh2 writes it: OpenSSH's private key, and the public one's line. */
@@ -174,13 +232,17 @@ export async function startSftpServer(options: {
   user: string;
   password: string;
   publicKey?: string;
+  /** Offers the rename OpenSSH has, which replaces a file in one step. */
+  posixRename?: boolean;
 }) {
   const allowed = options.publicKey === undefined ? undefined : utils.parseKey(options.publicKey);
   const trusted = allowed === undefined || allowed instanceof Error ? undefined : allowed;
   const root = mkdtempSync(join(tmpdir(), "webforge-sftp-"));
   mkdirSync(join(root, "site"));
   const keys = readableKeyPair();
-  const server = new Server({ hostKeys: [keys.private] }, (client) => {
+  let hold: HoldRequest = () => undefined;
+  const sessions = new Set<SFTPWrapper>();
+  const ssh = new Server({ hostKeys: [keys.private] }, (client) => {
     client
       .on("authentication", (context) => {
         if (context.username !== options.user) return context.reject(["password", "publickey"]);
@@ -203,10 +265,23 @@ export async function startSftpServer(options: {
       })
       .on("ready", () => {
         client.on("session", (accept) => {
-          accept().on("sftp", (acceptSftp) => serve(acceptSftp(), root));
+          accept().on("sftp", (acceptSftp) => {
+            const sftp = acceptSftp();
+            if (options.posixRename === true) offerPosixRename(sftp);
+            sessions.add(sftp);
+            sftp.on("close", () => sessions.delete(sftp));
+            serve(sftp, root, (name) => hold(name));
+          });
         });
       })
       .on("error", () => undefined);
+  });
+  // Its own sockets, for `drop` and `silence`: ssh2 doesn't give a connection's.
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    ssh.injectSocket(socket);
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -218,7 +293,24 @@ export async function startSftpServer(options: {
     hostPublicKey: keys.parsed.getPublicSSH(),
     /** The site's folder on disk, as the SFTP user sees `/site`. */
     site: join(root, "site"),
+    /** Drops every connection there is, as a lost network does. */
+    drop() {
+      for (const socket of sockets) socket.destroy();
+    },
+    /** Hears and answers nothing more on the connections there are, which stay open. */
+    silence() {
+      for (const socket of sockets) socket.pause();
+    },
+    /** Ends every SFTP session there is, its connection still open. */
+    endSessions() {
+      for (const sftp of sessions) sftp.end();
+    },
+    /** Has each request wait for what `next` gives for it; none does, without it. */
+    hold(next: HoldRequest = () => undefined) {
+      hold = next;
+    },
     async stop() {
+      this.drop();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },

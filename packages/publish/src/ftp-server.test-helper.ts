@@ -72,6 +72,8 @@ type Session = {
   privateData: boolean;
   renaming: string | undefined;
   data: { server: Server; socket: Promise<Socket> } | undefined;
+  /** It answers nothing more, its connection still open. */
+  silent: boolean;
 };
 
 /**
@@ -93,7 +95,10 @@ type ServerOptions = {
   readonly onTaken?: (bytes: number) => Promise<void>;
 };
 
-function serve(session: Session, root: string, options: ServerOptions) {
+/** What the command named `name` (`STOR`, `RNTO`) waits for before it's served, if anything. */
+type HoldCommand = (name: string) => Promise<unknown> | undefined;
+
+function serve(session: Session, root: string, options: ServerOptions, hold: HoldCommand) {
   const local = (path: string) => join(root, posix.resolve(session.cwd, path));
   const reply = (line: string) => session.control.write(`${line}\r\n`);
 
@@ -258,6 +263,8 @@ function serve(session: Session, root: string, options: ServerOptions) {
         const name = (space === -1 ? line : line.slice(0, space)).toUpperCase();
         const argument = space === -1 ? "" : line.slice(space + 1);
         queue = queue.then(async () => {
+          await hold(name);
+          if (session.silent) return;
           const command = commands[name];
           if (command === undefined) reply("502 Not here");
           else if (!session.signedIn && !beforeSignIn.has(name)) reply("530 Sign in first");
@@ -279,6 +286,8 @@ export async function startFtpServer(options: ServerOptions) {
   const root = mkdtempSync(join(tmpdir(), "webforge-ftp-"));
   mkdirSync(join(root, "site"));
   const sockets = new Set<Socket>();
+  const sessions = new Set<Session>();
+  let hold: HoldCommand = () => undefined;
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -290,17 +299,32 @@ export async function startFtpServer(options: ServerOptions) {
       privateData: false,
       renaming: undefined,
       data: undefined,
+      silent: false,
     };
+    sessions.add(session);
+    socket.on("close", () => sessions.delete(session));
     socket.write("220 Webforge test server\r\n");
-    serve(session, root, options);
+    serve(session, root, options, (name) => hold(name));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
     port: (server.address() as AddressInfo).port,
     /** The site's folder on disk, as the FTP user sees `/site`. */
     site: join(root, "site"),
-    async stop() {
+    /** Drops every connection there is, as a lost network does. */
+    drop() {
       for (const socket of sockets) socket.destroy();
+    },
+    /** Answers nothing more on the connections there are, which stay open. */
+    silence() {
+      for (const session of sessions) session.silent = true;
+    },
+    /** Has each command wait for what `next` gives for it; none does, without it. */
+    hold(next: HoldCommand = () => undefined) {
+      hold = next;
+    },
+    async stop() {
+      this.drop();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     },

@@ -206,6 +206,21 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
     scaledTestTimeout(60_000),
   );
 
+  it.each([
+    { code: "cancelled" as const, told: { type: "cancelled" } },
+    { code: "network" as const, told: { type: "failed", code: "network", detail: "network" } },
+  ])(
+    "says that one stopped part-way, $code (#3177)",
+    async ({ code, told }) => {
+      const { make } = fakePublisher(new PublishError(code, "Stopped", { partWay: true }));
+      expect(await runPublish(await job(site()), loadResources, channel(make))).toEqual({
+        ...told,
+        partWay: true,
+      });
+    },
+    scaledTestTimeout(60_000),
+  );
+
   it("puts a deploy Netlify still keeps back live, building and sending nothing (#70)", async () => {
     const { sent, make } = fakePublisher();
     const restore = vi.fn<NonNullable<DestinationPublisher["restore"]>>(async () =>

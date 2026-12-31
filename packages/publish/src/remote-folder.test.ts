@@ -99,6 +99,8 @@ describe("publishToFolder", () => {
     const events = await run(host.folder, { ...kept, "index.html": "home, changed" });
 
     expect(host.log).toEqual([
+      // Says the home page isn't known to be there as listed, before it goes (#3177).
+      `write ${MANIFEST_FILE}`,
       "write index.html",
       `write ${MANIFEST_FILE}`,
       "remove about.html",
@@ -159,14 +161,15 @@ describe("publishToFolder", () => {
     }
   });
 
-  it("stops before the next file when cancelled, leaving the published manifest as it was", async () => {
+  it("stops before the next file when cancelled, the manifest unsure of what was to go", async () => {
     const host = memoryFolder();
-    await run(host.folder, site);
-    const before = text(host.stored.get(MANIFEST_FILE));
+    await run(host.folder, { ...site, "same.html": "same" });
+    const listed = host.manifest().files as Record<string, string>;
     const controller = new AbortController();
     const changed = Object.fromEntries(
       Object.entries(site).map(([path, content]) => [path, `${content} v2`]),
     );
+    Object.assign(changed, { "same.html": "same" });
 
     const cancelled = publishToFolder(host.folder, build(changed), controller.signal, publishing());
     await cancelled.next(); // preparing
@@ -174,7 +177,8 @@ describe("publishToFolder", () => {
     controller.abort();
 
     await expect(cancelled.next()).rejects.toMatchObject({ code: "cancelled" });
-    expect(text(host.stored.get(MANIFEST_FILE))).toBe(before);
+    const unsure = Object.fromEntries(Object.keys(site).map((path) => [path, "0".repeat(40)]));
+    expect(host.manifest().files).toEqual({ ...listed, ...unsure });
     // The live home page is still the published one.
     expect(text(host.stored.get("index.html"))).toBe("home");
   });
@@ -221,24 +225,22 @@ describe("publishToFolder", () => {
     expect(text(host.stored.get("offers.html"))).toBe("offers");
   });
 
-  it("still removes next time the files a cancel left behind", async () => {
+  it("still removes next time the files a dropped connection left behind", async () => {
     const host = memoryFolder();
     await run(host.folder, site);
-    const controller = new AbortController();
     const remove = host.folder.remove;
     host.folder.remove = async (path) => {
       await remove(path);
-      controller.abort();
+      throw new Error("The connection dropped");
     };
 
-    const publishing = run(host.folder, { "index.html": "home" }, controller.signal);
-    await expect(publishing).rejects.toMatchObject({ code: "cancelled" });
+    await expect(run(host.folder, { "index.html": "home" })).rejects.toThrow("dropped");
     host.folder.remove = remove;
     const listed = Object.keys(host.manifest().files);
     expect(listed).toContain("assets/css/site.css");
 
     const events = await run(host.folder, { "index.html": "home" });
-    // The pending manifest still lists the page removed before the cancel; removing it again is a
+    // The pending manifest still lists the page removed before the drop; removing it again is a
     // no-op.
     expect(events.at(-1)).toMatchObject({ uploaded: 0, removed: 3 });
     expect([...host.stored.keys()].sort()).toEqual([MANIFEST_FILE, "index.html"]);

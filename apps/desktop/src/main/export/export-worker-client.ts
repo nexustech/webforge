@@ -41,11 +41,19 @@ const exportFailed = (detail: JobFailure): ExportOutcome => ({
   detail,
 });
 
-/** A publish the worker gave no outcome for. */
-const publishFailed = (detail: JobFailure): PublishOutcome => ({
+/**
+ * A publish the worker gave no outcome for. While files were going to a web host, some of them may
+ * be live (#3177); Netlify shows none until all of them are there.
+ */
+const publishFailed = (
+  detail: JobFailure,
+  job: PublishJob,
+  reached: PublishProgress["stage"] | undefined,
+): PublishOutcome => ({
   type: "failed",
   code: "failed",
   detail,
+  ...(reached === "uploading" && job.destination.kind !== "netlify" ? { partWay: true } : {}),
 });
 
 /** What came of checking a site's drawings: them, cancelled, or why the worker gave no answer. */
@@ -151,8 +159,9 @@ export function createExportRunner(
         signal,
         exportFailed,
       ),
-    publish: (job, { readMedia, signal, onProgress }) =>
-      queued(
+    publish: (job, { readMedia, signal, onProgress }) => {
+      let reached: PublishProgress["stage"] | undefined;
+      return queued(
         () =>
           channel.run(job, {
             idleMs,
@@ -161,12 +170,15 @@ export function createExportRunner(
             // A publish's own stages: the worker sends nothing else for a publish.
             onProgress: (progress) => {
               const own = publishProgressSchema.safeParse(progress);
-              if (own.success) onProgress?.(own.data);
+              if (!own.success) return;
+              reached = own.data.stage;
+              onProgress?.(own.data);
             },
           }),
         signal,
-        publishFailed,
-      ),
+        (detail) => publishFailed(detail, job, reached),
+      );
+    },
     checkDrawings: (job, { signal }) =>
       queued<DrawingsChecked>(
         () => channel.run(job, { idleMs, signal }),

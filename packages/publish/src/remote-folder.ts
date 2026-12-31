@@ -1,3 +1,4 @@
+import { fileTransferError } from "./file-transfer-errors.js";
 import { HTACCESS_FILE, withRedirectRules } from "./htaccess.js";
 import {
   diffManifest,
@@ -10,9 +11,11 @@ import {
 import {
   type BuildOutput,
   PublishError,
+  type PublishErrorCode,
   type PublishEvent,
   throwIfCancelled,
 } from "./publisher.js";
+import { startTimeLimit, type TimeLimit } from "./time-limit.js";
 
 /**
  * The hidden file on the host that lists what Webforge published there, with each file's digest
@@ -43,15 +46,36 @@ export function uploadPathFor(path: string): string {
   return `${path.slice(0, slash + 1)}.${path.slice(slash + 1)}.webforge-upload`;
 }
 
-/** What the host's manifest says was published; a missing or damaged one counts as nothing. */
-async function previousManifest(folder: RemoteFolder): Promise<PublishedFiles | null> {
-  const data = await folder.read(MANIFEST_FILE);
-  if (data === undefined) return null;
+/** What the manifest at `path` says; `undefined` with no file there, `null` for a damaged one. */
+async function manifestAt(
+  folder: RemoteFolder,
+  path: string,
+): Promise<PublishedFiles | null | undefined> {
+  const data = await folder.read(path);
+  if (data === undefined) return undefined;
   try {
     return readManifest(JSON.parse(new TextDecoder().decode(data)));
   } catch {
     return null;
   }
+}
+
+/** `files` as a manifest lists them when they may or may not be on the host as they were sent. */
+const unconfirmed = (paths: Iterable<string>): Record<string, string> =>
+  Object.fromEntries(Array.from(paths, (path) => [path, UNCONFIRMED]));
+
+/**
+ * What the host's manifest says was published; a missing or damaged one counts as nothing. A host
+ * whose rename won't replace a file has none for a moment, between the old one's removal and the
+ * new one's rename: a publish stopped just then left the new one under its upload name (#3177). That
+ * may also be left from an older stop, so only its site and which files it lists are believed.
+ */
+async function previousManifest(folder: RemoteFolder): Promise<PublishedFiles | null> {
+  const manifest = await manifestAt(folder, MANIFEST_FILE);
+  if (manifest !== undefined) return manifest;
+  const left = await manifestAt(folder, uploadPathFor(MANIFEST_FILE));
+  if (left === undefined || left === null) return null;
+  return { ...left, files: unconfirmed(Object.keys(left.files)) };
 }
 
 /**
@@ -74,8 +98,9 @@ export type FolderPublish = {
 };
 
 /**
- * The digest a pending manifest gives a file that may or may not have arrived: it matches no
- * file's content, so the next publish sends the file again, or removes it if the site dropped it.
+ * The digest a pending manifest gives a file that may or may not be on the host as it was sent: it
+ * matches no file's content, so the next publish sends the file again, or removes it if the site
+ * dropped it.
  */
 const UNCONFIRMED = "0".repeat(40);
 
@@ -83,11 +108,26 @@ const encodeManifest = (manifest: Manifest) =>
   new TextEncoder().encode(`${JSON.stringify(manifest, null, 2)}\n`);
 
 /**
- * Writes `rules` into the host's `.htaccess` in Webforge's block, or takes the block out without
- * them, changing nothing else ({@link withRedirectRules}) and writing only when that changes it.
- * A file that isn't text is left as it is.
+ * How far a publish has got, which says what stopping it means (#3177). Both only ever go from
+ * `false` to `true`.
  */
-async function keepRedirectRules(folder: RemoteFolder, rules: string | undefined): Promise<void> {
+type HowFar = {
+  /** The site's own files on the host have begun to change. */
+  changing: boolean;
+  /** Every file has landed, or with none to send, the first change is due: too late to cancel. */
+  landed: boolean;
+};
+
+/**
+ * Writes `rules` into the host's `.htaccess` in Webforge's block, or takes the block out without
+ * them, changing nothing else ({@link withRedirectRules}) and writing only when that changes it,
+ * `beforeChange` called first. A file that isn't text is left as it is.
+ */
+async function keepRedirectRules(
+  folder: RemoteFolder,
+  rules: string | undefined,
+  beforeChange: () => void,
+): Promise<void> {
   const data = await folder.read(HTACCESS_FILE);
   let existing: string | undefined;
   try {
@@ -98,6 +138,7 @@ async function keepRedirectRules(folder: RemoteFolder, rules: string | undefined
   }
   const next = withRedirectRules(existing, rules);
   if (next === existing) return;
+  beforeChange();
   if (next === null || next === undefined) await folder.remove(HTACCESS_FILE);
   else await folder.write(HTACCESS_FILE, new TextEncoder().encode(next));
 }
@@ -107,8 +148,15 @@ async function keepRedirectRules(folder: RemoteFolder, rules: string | undefined
  * `index.html` last, then the files the site no longer has are removed, pages before assets.
  * The host's `.htaccess` gets the build's rules for old addresses once the pages they go to are
  * there, when the destination asks (`redirectRules`, 5.15), or loses a block it no longer wants.
- * Cancelling stops before the next file: the files already sent are whole, and the pages the
- * live site has still find their assets, so it stays usable.
+ *
+ * It may stop anywhere, so before it sends or removes a file, the manifest says that file isn't
+ * known to be there as listed. Whatever is published next, an earlier version included, then puts
+ * right what one stop left (#3177). Two in a row can still lose the list, on a host whose rename
+ * won't replace a file: everything is then sent again, but old files are no longer known.
+ *
+ * Cancelling stops it before the next file. Once the last has landed the new site is live, so the
+ * rest is finished: `signal` isn't looked at again. With nothing to change, it's never too late.
+ * `howFar` is told both.
  *
  * A folder whose manifest names another project stops with `other-site` before anything is
  * written, unless the person agreed to replace it (A8). A version 1 manifest names no site, so
@@ -122,6 +170,7 @@ export async function* publishToFolder(
   signal: AbortSignal,
   publishing: FolderPublish,
   movedOn?: () => void,
+  howFar: HowFar = { changing: false, landed: false },
 ): AsyncGenerator<PublishEvent> {
   const { site, url } = publishing;
   yield { type: "preparing" };
@@ -137,25 +186,32 @@ export async function* publishToFolder(
   const next = manifestOf(build.files, site, publishedAt);
   const diff = diffManifest(previous, next);
 
-  // Files the host never had: listed before they go, so that if the publish stops part-way and
-  // the site drops one of them before the next, that publish still removes it from the host.
-  const added = diff.upload.filter((path) => previous?.files[path] === undefined);
-  if (added.length > 0) {
-    const pending: Manifest = { ...next, files: { ...previous?.files } };
-    for (const path of added) pending.files[path] = UNCONFIRMED;
-    await folder.write(MANIFEST_FILE, encodeManifest(pending));
+  if (diff.upload.length > 0) {
+    const files = { ...previous?.files, ...unconfirmed(diff.upload) };
+    await folder.write(MANIFEST_FILE, encodeManifest({ ...next, files }));
   }
-
   for (const [done, path] of diff.upload.entries()) {
-    throwIfCancelled(signal);
     yield { type: "uploading", path, done, total: diff.upload.length };
+    // Looked for here too, so one that comes before the first file starts has changed nothing.
+    throwIfCancelled(signal);
+    howFar.changing = true;
     const data = build.files.get(path);
     if (data !== undefined) await folder.write(path, data);
   }
-  throwIfCancelled(signal);
+
+  /** The last moment to cancel: with files sent, once the last is there; else, the first change. */
+  const pastCancel = () => {
+    if (howFar.landed) return;
+    throwIfCancelled(signal);
+    howFar.landed = true;
+  };
+  if (diff.upload.length > 0) pastCancel();
   const wanted = publishing.redirectRules === true;
   try {
-    await keepRedirectRules(folder, wanted ? build.htaccess : undefined);
+    await keepRedirectRules(folder, wanted ? build.htaccess : undefined, () => {
+      pastCancel();
+      howFar.changing = true;
+    });
   } catch (error) {
     // Only a destination that asks for the rules fails for its host's .htaccess: one that doesn't
     // only tidies away an old block, if the host lets it (SFTP refuses a file it may not read).
@@ -163,21 +219,20 @@ export async function* publishToFolder(
   }
 
   if (diff.remove.length > 0) {
+    pastCancel();
     // The new files are all there; until the old ones are gone the manifest lists them too, so a
-    // publish cancelled from here still removes them next time.
-    const pending: Manifest = { ...next, files: { ...next.files } };
+    // publish that stops from here still removes them next time, or sends them again.
+    const files = { ...next.files, ...unconfirmed(diff.remove) };
+    await folder.write(MANIFEST_FILE, encodeManifest({ ...next, files }));
     for (const path of diff.remove) {
-      const digest = previous?.files[path];
-      if (digest !== undefined) pending.files[path] = digest;
-    }
-    await folder.write(MANIFEST_FILE, encodeManifest(pending));
-    for (const path of diff.remove) {
-      throwIfCancelled(signal);
+      howFar.changing = true;
       await folder.remove(path);
       movedOn?.();
     }
   }
   await folder.write(MANIFEST_FILE, encodeManifest(next));
+  // Nothing changed on the website: a cancel is still in time.
+  if (!howFar.landed) throwIfCancelled(signal);
 
   yield {
     type: "published",
@@ -186,4 +241,83 @@ export async function* publishToFolder(
     unchanged: diff.unchanged.length,
     removed: diff.remove.length,
   };
+}
+
+/** How long a host may answer nothing once a cancel came too late, before it's given up on (#3177). */
+const QUIET_AFTER_CANCEL_MS = 10_000;
+
+/** One connection to a host, as a file-transfer publisher makes it for a publish. */
+export type FolderConnection = {
+  /**
+   * Connects, signs in and gives the site's folder, which calls `movedOn` as its bytes go and each
+   * time the host answers.
+   */
+  readonly open: (movedOn: () => void) => Promise<RemoteFolder>;
+  /**
+   * Closes the connection however far it got, at once. Every request on it then fails, those under
+   * way and any made later: one that never settled would hold the publish for ever.
+   */
+  readonly close: () => void;
+  /** The kind of a failure by the protocol's own codes; `undefined` for a socket's. */
+  readonly errorCode: (error: unknown) => PublishErrorCode | undefined;
+};
+
+/** The destination's settings a publish to its folder goes by, whatever the protocol. */
+type FolderDestination = Omit<FolderPublish, "url" | "now"> & { readonly url?: string };
+
+/**
+ * Publishes `build` over `connection`, for every file-transfer publisher ({@link publishToFolder}),
+ * closing it at the end. Cancelling closes it at once until the last file has landed: a file being
+ * sent goes to its hidden upload file, so the live one stays whole. After that it's too late, and
+ * the publish finishes (#3177), unless the host answers nothing for `quietMs`: then it's a `timeout`.
+ *
+ * Throws a {@link PublishError}: `cancelled` only for a cancel in time, and `partWay` for any stop
+ * once the site's own files had begun to change.
+ */
+export async function* publishOver(
+  connection: FolderConnection,
+  build: BuildOutput,
+  dest: FolderDestination,
+  signal: AbortSignal,
+  movedOn?: () => void,
+  quietMs = QUIET_AFTER_CANCEL_MS,
+): AsyncGenerator<PublishEvent> {
+  const howFar: HowFar = { changing: false, landed: false };
+  /** Aborted only by a cancel in time: a late one never reaches the publish. */
+  const inTime = new AbortController();
+  let quiet: TimeLimit | undefined;
+  let gaveUp = false;
+  const moved = () => {
+    movedOn?.();
+    quiet?.restart();
+  };
+  const cancel = () => {
+    if (!howFar.landed) {
+      inTime.abort();
+      connection.close();
+      return;
+    }
+    quiet = startTimeLimit(quietMs, () => {
+      gaveUp = true;
+      connection.close();
+    });
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    throwIfCancelled(signal);
+    const folder = await connection.open(moved);
+    const publishing: FolderPublish = { ...dest, url: dest.url ?? "" };
+    yield* publishToFolder(folder, build, inTime.signal, publishing, moved, howFar);
+  } catch (error) {
+    const { code, message } = fileTransferError(
+      error,
+      howFar.landed ? undefined : signal,
+      gaveUp ? () => "timeout" : connection.errorCode,
+    );
+    throw new PublishError(code, message, { cause: error, partWay: howFar.changing });
+  } finally {
+    quiet?.stop();
+    signal.removeEventListener("abort", cancel);
+    connection.close();
+  }
 }
