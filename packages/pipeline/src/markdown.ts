@@ -115,7 +115,8 @@ const isHidden = (element: Element) =>
 
 /**
  * Whether `element` stands on its own: by its name, or a `<span>` drawn as a block, as the name and
- * the line under it are in a testimonial's or a Quote's caption (#1533).
+ * the line under it are in a testimonial's or a Quote's caption (#1533). It reads the class as
+ * published testimonials have these `<span>`s, which a site's own CSS may name, so they stay.
  */
 const isBlock = ({ name, attributes }: Element) =>
   BLOCKS.has(name) ||

@@ -1,3 +1,4 @@
+import { EDITOR_RENDER_CONTEXT, renderNodesToHtml, siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
 import { htmlToMarkdown } from "./markdown.js";
 
@@ -56,13 +57,20 @@ describe("htmlToMarkdown (F-EX-5)", () => {
     ).toBe("Mon–Fri\n7–3\n\n> Best bread\n>\n> – Sam\n\n```\na  b\n```\n\n---\n\n``x`y``\n");
   });
 
-  it("keeps who said a quote apart from where it's from (#1533)", () => {
-    expect(
-      markdown(
-        '<figure><blockquote><p>Best bread.</p></blockquote><figcaption><span class="block font-semibold">Sam</span><span class="block text-sm">The Leeds Post</span></figcaption></figure>',
-      ),
-    ).toBe("> Best bread.\n\nSam\n\nThe Leeds Post\n");
-    // A span drawn in its line stays in it.
+  it.each([
+    ["Testimonial", { quote: "Best bread.", name: "Sam", role: "Regular" }, "Regular"],
+    ["Quote", { quote: "<p>Best bread.</p>", name: "Sam", source: "The Post" }, "The Post"],
+  ])(
+    "keeps who said it and the line under it apart, as a %s draws them (#1533)",
+    (type, props, line) => {
+      const node = { type, props: { id: "said", ...props } };
+      expect(markdown(renderNodesToHtml([node], siteLibrary, EDITOR_RENDER_CONTEXT))).toBe(
+        `> Best bread.\n\nSam\n\n${line}\n`,
+      );
+    },
+  );
+
+  it("keeps a span drawn in its line in it", () => {
     expect(markdown('<p>Best <span class="inline-block">bread</span></p>')).toBe("Best bread\n");
   });
 
