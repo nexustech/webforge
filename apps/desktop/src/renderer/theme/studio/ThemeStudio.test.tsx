@@ -21,6 +21,7 @@ import type { Announcement } from "../../editor/editor-session.js";
 import { createOwnThemes } from "../../editor/own-themes.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
 import {
+  ownThemesForTest,
   paleBrand,
   themePanelPropsForTest,
   themeStudioPropsForTest,
@@ -313,6 +314,24 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
 
     await vi.waitFor(() => expect(theme().own?.name).toBe("Night"));
     expect(labels()).toEqual(["Changed theme to “Night”"]);
+  });
+
+  it("says the person's own couldn't be read, not that they have none (#3162)", async () => {
+    const studio = createStudio();
+    studio.setState({ open: true, section: "themes" });
+    const ownThemes = ownThemesForTest([], { unread: true });
+    render(
+      <ThemeStudio
+        {...themeStudioPropsForTest()}
+        session={sessionWith()}
+        studio={studio}
+        ownThemes={ownThemes}
+      />,
+    );
+    const said = await screen.findByRole("alert");
+    expect(said.textContent).toBe(t("theme.own.unread"));
+    expect(screen.queryByText(t("theme.own.none"))).toBeNull();
+    expect(screen.getByRole("button", { name: t("theme.own.readAgain") })).toBeTruthy();
   });
 
   it("creates a new theme from a built-in one, by name", async () => {
