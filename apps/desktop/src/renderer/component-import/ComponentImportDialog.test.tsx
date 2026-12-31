@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { type ComponentId, componentProblem } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
@@ -13,6 +13,7 @@ afterEach(cleanup);
 const card = testComponent("made000000000000", { label: "Price card", place: "section" });
 const draft = { source: card.source, descriptor: card.descriptor, contract: card.contract };
 const passed = { step: "passed", draft, name: "Price card", warnings: [], busy: false } as const;
+const replaces = { id: card.id, name: "Price card", pages: 3, losing: [] };
 
 function show(state: ImportState, untrusted = false) {
   const controller = {
@@ -85,6 +86,53 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     expect(controller.keepAndAdd).toHaveBeenCalledOnce();
   });
 
+  it("says which one it replaces, on how many pages, and whose contents go", async () => {
+    const warnings = [componentProblem("form")];
+    const losing = ["One", "Two", "Three", "Four", "Five", "Six", "Seven"];
+    const { controller, copyText } = show({
+      ...passed,
+      warnings,
+      replaces: { ...replaces, losing },
+    });
+    expect(screen.getByText("This replaces “Price card”, which is on 3 pages.")).toBeDefined();
+    // In the part that scrolls: with the longest names it's as long as the rest of the dialog.
+    const list = within(screen.getByRole("region"));
+    expect(list.getByText(/some of what's in “One”, “Two”, “Three” and 4 more/)).toBeDefined();
+    // Not for whoever made the file, whom the list is sent to.
+    await press("Copy the List");
+    expect(copyText.mock.lastCall?.[0]).toMatch(/^This has a form/);
+    expect(screen.getByText("Check these before you replace it")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Keep the Code and Add" })).toBeNull();
+    await press("Keep the Code and Replace");
+    expect(controller.keepAndAdd).toHaveBeenCalledOnce();
+    cleanup();
+    // With nothing else to check, it's said by itself.
+    show({ ...passed, replaces: { ...replaces, losing: ["One"] } });
+    expect(screen.getByText(/has no place for some of what's in “One”/)).toBeDefined();
+    expect(screen.queryByRole("region")).toBeNull();
+    cleanup();
+    show({ ...passed, replaces: { ...replaces, pages: 0 } });
+    expect(screen.getByText("isn't on any page yet", { exact: false })).toBeDefined();
+    expect(screen.queryByText(/has no place for/)).toBeNull();
+  });
+
+  it("shows the list from its top when it asks again with something else going", () => {
+    const warnings = [componentProblem("dead-button")];
+    const asked = (losing: string[]) => ({
+      ...passed,
+      warnings,
+      replaces: { ...replaces, losing },
+    });
+    const { controller } = show(asked(["One"]));
+    const region = () => screen.getByRole("region");
+    region().scrollTop = 40;
+    act(() => controller.state.setState({ ...asked(["One"]), busy: true }, true));
+    expect(region().scrollTop).toBe(40);
+    act(() => controller.state.setState(asked(["Two"]), true));
+    expect(region().scrollTop).toBe(0);
+    expect(within(region()).getByText(/what's in “Two”/)).toBeDefined();
+  });
+
   it("closes from Cancel, Escape and its X alike", async () => {
     const { controller } = show(passed);
     await press("Cancel");
@@ -101,6 +149,25 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     await press("Cancel");
     expect(controller.close).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    [{}, "Keep the Code and Add", "Adding it: wait for it to finish."],
+    [{ replaces }, "Keep the Code and Replace", "Replacing it: wait for it to finish."],
+  ])(
+    "has its button off meanwhile, saying why, with the focus on it still: %j",
+    async (more, name, why) => {
+      const { controller } = show({ ...passed, ...more });
+      const button = screen.getByRole("button", { name });
+      expect(button.getAttribute("aria-disabled")).toBe("false");
+      await press(name);
+      act(() => controller.state.setState({ ...passed, ...more, busy: true }, true));
+      expect(document.activeElement).toBe(button);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      expect((await screen.findAllByText(why)).length).toBeGreaterThan(0);
+      await press(name);
+      expect(controller.keepAndAdd).toHaveBeenCalledOnce();
+    },
+  );
 
   it("tries again, and offers to keep the code of one that's there already", async () => {
     const first = show({ step: "unchecked", picked: { name: "card.tsx", source: "x" } });
@@ -122,11 +189,13 @@ describe("ComponentImportDialog (C7, #2165)", () => {
     [{ step: "notPicked" }, "couldn't open a file"],
     [{ step: "unread", file: "a.png", reason: "kind" }, "“a.png” can't be added. Choose a .tsx"],
     [
-      { step: "sameName", id: card.id, name: "Price card", place: "section" },
-      "already has a section called “Price card”",
+      { step: "severalNamed", name: "Price card", place: "section" },
+      "more than one section called “Price card”",
     ],
     [{ ...passed, failed: "trust" }, "nothing was added"],
-    [{ ...passed, failed: "add" }, "your site hasn't changed"],
+    [{ ...passed, failed: "add" }, "couldn't add this, and your site hasn't changed"],
+    [{ ...passed, replaces, failed: "trust" }, "nothing was replaced"],
+    [{ ...passed, replaces, failed: "add" }, "couldn't replace this, and your site hasn't changed"],
   ] as const)("says what went wrong: %o", (state, words) => {
     show(state);
     expect(screen.getByRole("alert").textContent).toContain(words);

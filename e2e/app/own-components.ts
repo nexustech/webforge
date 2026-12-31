@@ -42,17 +42,22 @@ export const DESCRIPTOR = {
 } as const;
 
 /**
- * A component's source, with {@link DESCRIPTOR}: `render` is what it draws, given its `title`,
- * `blurb`, `photo` and `more`, and `before` runs as its code loads. Named `label`.
+ * A component's source, with {@link DESCRIPTOR}, or `descriptor`: `render` is what it draws, given
+ * its `title`, `blurb`, `photo` and `more`, and `before` runs as its code loads. Named `label`.
  */
-export const ownComponent = (render: string, before = "", label: string = DESCRIPTOR.label) => `
+export const ownComponent = (
+  render: string,
+  before = "",
+  label: string = DESCRIPTOR.label,
+  descriptor: Pick<StoredComponent["descriptor"], "place" | "fields" | "defaults"> = DESCRIPTOR,
+) => `
 import { useId } from "react";
 import {
   Carousel, CarouselButton, defineCustomComponent, Link, Picture, RichText, Slide, Tab, Tabs,
 } from "@webforge/component";
 ${before}
 export default defineCustomComponent({
-  ...${JSON.stringify({ ...DESCRIPTOR, label })},
+  ...${JSON.stringify({ ...descriptor, label })},
   render: ({ title, blurb, photo, more }) => { ${render} },
 });
 `;

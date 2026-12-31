@@ -64,6 +64,7 @@ export const history = {
   // "component" out of the main interface, and "Made for your site" is what they're under (C7).
   "history.addedComponent": "Added “{name}”",
   "history.addedComponentToPanel": "Added “{name}” to the Add panel",
+  "history.replacedComponent": "Replaced “{name}” from a file",
   "history.changedComponent": "Changed “{name}”",
   "history.keptComponent": "Kept “{name}”",
   "history.deletedComponent": "Deleted “{name}”",

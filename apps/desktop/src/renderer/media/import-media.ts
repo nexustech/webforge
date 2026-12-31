@@ -1,4 +1,4 @@
-import { formatList, plural, refusal, t } from "@webforge/i18n";
+import { formatNames, plural, refusal, t } from "@webforge/i18n";
 import type { MediaMeta } from "@webforge/model";
 import {
   type ChangedImage,
@@ -345,9 +345,9 @@ const NAMED = 5;
 
 /** `pictures`' names as a list, the first {@link NAMED} of them. */
 const namesOf = (pictures: readonly ChangedImage[]) =>
-  formatList(
-    pictures.slice(0, NAMED).map(({ fileName }) => t("history.namedItem", { name: fileName })),
-    { more: Math.max(0, pictures.length - NAMED) },
+  formatNames(
+    pictures.map(({ fileName }) => fileName),
+    { max: NAMED },
   );
 
 /** What a type of picture is called. */

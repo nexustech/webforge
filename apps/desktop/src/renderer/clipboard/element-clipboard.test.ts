@@ -1450,6 +1450,7 @@ describe("pasting a site's own component copied before it changed (C1, #2159)", 
     const session = sessionWith(start);
     const change = (label: string, fields: ItemFields) =>
       changeComponent(session, card.id, {
+        contract: card.contract,
         source: card.source,
         descriptor: { ...card.descriptor, label, fields: prices(fields), defaults: {} },
       });
