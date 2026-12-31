@@ -3,7 +3,7 @@ import { t } from "@webforge/i18n";
 import { useState } from "react";
 import { FontField } from "../../fields/font/FontField.js";
 import { fakePreloadApi } from "../preload.js";
-import { button, type CallEntry, click, option, settle, twice } from "./call-judge.test-helper.js";
+import { button, type CallEntry, click, option, settle } from "./call-judge.test-helper.js";
 
 // The fonts' calls (#3162), from the font picker of the Theme tab.
 
@@ -15,11 +15,11 @@ function Headings({ fonts }: { readonly fonts: Parameters<typeof FontField>[0]["
   const [font, setFont] = useState<unknown>({ family: "Inter", fallback: "sans-serif" });
   return (
     <>
-      <span id="headings">Headings</span>
+      <span id="headings">{t("theme.fonts.heading")}</span>
       <FontField
         id="font"
         labelId="headings"
-        field={{ kind: "font", label: "Headings" }}
+        field={{ kind: "font", label: t("theme.fonts.heading") }}
         value={font}
         onChange={setFont}
         onCommit={() => undefined}
@@ -47,7 +47,8 @@ const draw: CallEntry["draw"] = (give) => {
   return { site: () => document.querySelector("output")?.textContent };
 };
 
-const field = () => button("Headings Inter");
+// pieces: the field's label, then the font it has, as a button of both is named
+const field = () => button(`${t("theme.fonts.heading")} Inter`);
 
 const picking = async () => {
   await click(field());

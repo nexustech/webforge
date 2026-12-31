@@ -1,4 +1,3 @@
-import { render } from "@testing-library/react";
 import { t } from "@webforge/i18n";
 import type { Diagnostics } from "../../../shared/diagnostics.js";
 import { assistantPanelArea } from "../../assistant/area.js";

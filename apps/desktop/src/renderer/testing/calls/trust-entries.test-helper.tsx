@@ -43,8 +43,10 @@ const draw =
       };
       return (
         <>
-          <Button onClick={() => void preview()}>Preview</Button>
-          <Button onClick={() => void trust.confirmComponent(COMPONENT.id)}>Keep the Code…</Button>
+          <Button onClick={() => void preview()}>{t("command.preview")}</Button>
+          <Button onClick={() => void trust.confirmComponent(COMPONENT.id)}>
+            {t("componentImport.keep.command")}
+          </Button>
           <output>{shown}</output>
           <CodeTrustDialog state={trust.question} elementPlace={() => "Custom Code"} />
           <KeepCodeDialog state={trust.componentQuestion} />
@@ -60,7 +62,7 @@ export const trustEntries = {
     {
       name: "Preview, of a site with code this computer trusts",
       draw: draw([]),
-      press: () => button("Preview"),
+      press: () => button(t("command.preview")),
       excused: [
         twice("It's asked again, which changes nothing"),
         ...["fails", "answers failed"].map((when) => ({
@@ -76,7 +78,7 @@ export const trustEntries = {
       name: "Keep the Code, in the question before a preview",
       draw: draw([0]),
       before: async () => {
-        await click(button("Preview"));
+        await click(button(t("command.preview")));
         await settle();
       },
       press: () => button(t("site.code.trust.keep")),
@@ -84,7 +86,7 @@ export const trustEntries = {
     {
       name: "Keep the Code, of one of the site's own components",
       draw: draw([]),
-      before: () => click(button("Keep the Code…")),
+      before: () => click(button(t("componentImport.keep.command"))),
       press: () => button(t("site.code.trust.keep")),
     },
   ],
