@@ -453,10 +453,12 @@ export const CASES: readonly FitCase[] = [
           const language = target.getByRole("combobox", { name: "Site language" });
           await language.selectOption({ label: "Arabic" });
           await expect(language).toHaveAccessibleDescription(/The layout stays left to right\.$/);
+          // But for less than a pixel of its 32: a scroll stops on a whole pixel of the screen, which
+          // at 125% leaves 0.15 px of the note outside. Not scrolled to, all of it is.
           await expect(
             target.getByText(/The layout stays left to right\.$/),
             "the note brought into view",
-          ).toBeInViewport({ ratio: 1 });
+          ).toBeInViewport({ ratio: 0.97 });
         },
       },
       {
