@@ -30,8 +30,8 @@ const STARTER_HEADING = "Welcome";
 
 /**
  * The most the start screen's first load may come to (#896, #2008, #3004): the scripts its built page
- * loads at once, its entry and what that preloads, in bytes. 2,511,307 on
- * 31 Dec 2026, so about 240,000 of room:
+ * loads at once, its entry and what that preloads, in bytes. 2,514,969 on
+ * 31 Dec 2026, so about 235,000 of room:
  * some ten days at the pace of late December, 22,000 a day. The checks beside it, by name, catch
  * something large: the help pages, `marked` and the component catalogue.
  *
@@ -54,10 +54,10 @@ const START_FIRST_LOAD_NOTED = START_FIRST_LOAD_MOST - 70_000;
  * (#3004). Set again with it, from what the test prints.
  */
 const START_FIRST_LOAD_WAS: Readonly<Record<string, number>> = {
-  "our own code": 923_310,
+  "our own code": 925_342,
   "react-dom": 537_376,
   "other dependencies": 513_002,
-  "English strings": 348_122,
+  "English strings": 349_752,
   zod: 189_497,
 };
 

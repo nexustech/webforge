@@ -24,9 +24,9 @@ import { reactDevelopmentFiles } from "./react-build.js";
 
 /**
  * The most main's static graph may weigh, with about 100 KB of room over what it weighs (#2991,
- * product owner, 27 Dec 2026): 1,105,783 bytes with PR 2985. 10 KB is about 1 ms of a start-up, by
- * an estimate, and the 2% of room it had until then was used up by ordinary changes in a day. It
- * catches what the list below can't: one large addition to a package already on it, or a long creep.
+ * product owner, 27 Dec 2026): 1,194,304 bytes on 31 Dec. 10 KB is about 1 ms of a start-up, by an
+ * estimate. It catches what the list below can't: one large addition to a package already on it, or
+ * a long creep.
  *
  * The Monday look back reads the size (`docs/weekly-look-back.md`) and sets this again, after a
  * large saving too, always about 100 KB over. A PR that meets it in between, with every package on
@@ -35,9 +35,10 @@ import { reactDevelopmentFiles } from "./react-build.js";
  *
  * Its history: 6.2 MB before #892 and 1.42 MB after; 1.46 MB once main read its own strings only
  * (#1317); 1.16 MB without JSDoc (#2207); 1.09 MB once the assistant's service and Netlify's calls
- * loaded at their first use (#2884).
+ * loaded at their first use (#2884). The limit was 1,200,000 from 27 Dec, over 1,105,783; ordinary
+ * changes left under 6 KB of that by 31 Dec, so it was set again (#3004).
  */
-const BUDGET_BYTES = 1_200_000;
+const BUDGET_BYTES = 1_300_000;
 
 /** From this size a run says how near the limit is, and passes: a second chance before it's met. */
 const NOTED_BYTES = BUDGET_BYTES - 50_000;
