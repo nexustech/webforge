@@ -701,7 +701,12 @@ export default {
         "@webforge/storage/testing (#2614) reads every row of a site's file, for the tests that " +
         "compare two: tests may take it, and nothing the app ships.",
       from: {
-        pathNot: ["\\.test\\.tsx?$", "^packages/storage/src/testing\\.ts$"],
+        pathNot: [
+          "\\.test\\.tsx?$",
+          // Kept out of the app by `test-helpers-only-in-tests`: the stalled writer's thread (#2751).
+          "\\.test-helper\\.tsx?$",
+          "^packages/storage/src/testing\\.ts$",
+        ],
       },
       to: { path: "^packages/storage/src/testing\\.ts$" },
     },
