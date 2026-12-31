@@ -22,16 +22,16 @@ const STARTER_HEADING = "Welcome";
 
 /**
  * The most the start screen's first load may come to (#896, #2008): the scripts its built page loads
- * at once, its entry and what that preloads, in bytes: 3,322,957 on 31 Dec 2026, with 5% to grow. It
- * was 3,160,877 on 27 Dec and 3,009,124 on 11 Dec. The last 2.4 KB is English strings, for a
- * business's words written in parts (#3155). Over half of the 26 KB before 27 Dec is the title bar's, which the start screen draws
+ * at once, its entry and what that preloads, in bytes: 3,160,877 on 27 Dec 2026, with 5% to grow. It
+ * was 3,009,124 on 11 Dec. Over half of the last 26 KB is the title bar's, which the start screen draws
  * at once: it folds and fits itself to its room (#2475), and brings the toolbars' fitting with it. The
- * rest is mostly English strings (Export's, the canvas's, a carousel's). Something large the start
+ * rest is mostly English strings (Export's, the canvas's, a carousel's). 3,316,680 on 31 Dec, when
+ * the words for failures that said nothing (#3138) added 4 KB and this went up by 40 KB. Something large the start
  * screen needs only now and then loads when it's used, as Diagnostics' dialog does
  * (`React.lazy`, `shell/diagnostics-command.tsx`). A pull request that does need more raises this
  * in its own diff, saying why, so the raise is reviewed.
  */
-const START_FIRST_LOAD_MOST = 3_490_000;
+const START_FIRST_LOAD_MOST = 3_360_000;
 
 /**
  * A word that marks the component catalogue's data and the editor's code that reads it (#2008):
