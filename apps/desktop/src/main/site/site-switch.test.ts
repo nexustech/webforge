@@ -67,7 +67,8 @@ describe("createSiteSwitch", () => {
     const kept = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "stay" });
     expect(await kept.siteSwitch.switches.beforeSwitch()).toBe("stay");
     // The window's "Opening…" notice hides under the question (#1788).
-    expect(kept.order).toEqual(["flush", "project:asking-unsaved", "ask"]);
+    // Answered, what the person was at before is up again (#3162).
+    expect(kept.order).toEqual(["flush", "project:asking-unsaved", "ask", "project:asking"]);
 
     const left = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "leave" });
     expect(await left.siteSwitch.switches.beforeSwitch()).toBe("left-unsaved");

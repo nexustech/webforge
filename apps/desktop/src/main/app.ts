@@ -154,7 +154,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
-    // A site saved once another had replaced the page that asked for it (#3162).
     pageReplaced: (result) => handOff.answered(result),
   });
   const openSite = (path: string) =>

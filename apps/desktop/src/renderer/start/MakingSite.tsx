@@ -21,7 +21,7 @@ export type MakingProps = {
 export function heldBy(making: SiteOpeningWait | undefined): false | DisabledReasonText {
   if (making === undefined) return false;
   if (making === "file") return reason("newSite.making.save");
-  return making === "unsaved" ? reason("newSite.making.unsaved") : reason("newSite.making");
+  return making === "unsaved" ? reason("newSite.making.unsaved") : reason("newSite.making.wait");
 }
 
 /**

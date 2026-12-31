@@ -388,6 +388,14 @@ describe("a form that makes a site (#3162)", () => {
     await click(createButton());
     const said = () => screen.getByRole("status").textContent;
     expect(said()).toBe(t("newSite.making.save"));
+    // A site handed over meanwhile asks too: answered either way, the Save window is still up.
+    for (const answered of ["asking", "chosen"]) {
+      act(() => events["unsaved"]?.());
+      expect(said()).toBe(t("newSite.making.unsaved"));
+      act(() => events[answered]?.());
+      expect(said()).toBe(t("newSite.making.save"));
+    }
+    act(() => events["chosen"]?.());
     act(() => events["unsaved"]?.());
     expect(said()).toBe(t("newSite.making.unsaved"));
     act(() => events["chosen"]?.());

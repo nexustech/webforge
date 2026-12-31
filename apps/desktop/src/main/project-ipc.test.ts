@@ -65,6 +65,7 @@ function setUp(
     setUiState: vi.fn(() => ({ status: "saved" })),
     saveSiteZip: vi.fn(async (path: string) => ({ status: "saved", fileName: basename(path) })),
     close: vi.fn(async () => undefined),
+    closeUnread: vi.fn(async (_sessionId: string) => undefined),
     staleReason: vi.fn((sessionId: string) =>
       sessionId === project.sessionId ? undefined : "stale-session",
     ),
@@ -257,7 +258,8 @@ describe("projectFeature", () => {
       status: "failed",
       reason: "damaged",
     });
-    expect(session.close).toHaveBeenCalledOnce();
+    // The opening it read, never whatever is open by then.
+    expect(session.closeUnread).toHaveBeenCalledExactlyOnceWith(project.sessionId);
 
     session.readSite.mockImplementationOnce(() => {
       throw new Error("the drive has gone");
@@ -266,9 +268,9 @@ describe("projectFeature", () => {
       status: "failed",
       reason: "invalid",
     });
-    expect(session.close).toHaveBeenCalledTimes(2);
+    expect(session.closeUnread).toHaveBeenCalledTimes(2);
     await invoke(projectChannels.readSite);
-    expect(session.close).toHaveBeenCalledTimes(2);
+    expect(session.closeUnread).toHaveBeenCalledTimes(2);
   });
 
   it("reads the site and commits validated change lists", async () => {

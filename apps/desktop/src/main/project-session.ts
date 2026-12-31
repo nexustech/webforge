@@ -432,6 +432,21 @@ export class ProjectSession {
   }
 
   /**
+   * Closes the opening `sessionId`, whose contents couldn't be read (#3162): never a site opened in
+   * its place while this waited its turn. Its file is left as it is: a clean-up deletes what no
+   * document names, and nobody can tell what a damaged one names.
+   */
+  closeUnread(sessionId: string): Promise<void> {
+    return this.#gate.run(
+      "exclusive",
+      async () => {
+        if (this.#sessionId === sessionId) await this.#closeNow({ cleanUp: false });
+      },
+      { waitMs: CLOSE_WAIT_MS },
+    );
+  }
+
+  /**
    * Closes the open site's store. Let in while the storage writer still writes (its time was up),
    * it stops the writer first: the import fails, and garbage collection removes its bytes.
    *
@@ -443,7 +458,7 @@ export class ProjectSession {
    * once the editor can show one) is left as it is. A failure is logged and the site still closes;
    * the next close tries again.
    */
-  async #closeNow(): Promise<void> {
+  async #closeNow({ cleanUp = true }: { readonly cleanUp?: boolean } = {}): Promise<void> {
     if (this.#writing !== undefined) {
       await this.#writer.stop();
     }
@@ -458,7 +473,7 @@ export class ProjectSession {
     this.#sessionId = undefined;
     this.#reach.reset();
     this.#edited = false;
-    if (store !== undefined && path !== undefined && !store.info.readOnly) {
+    if (cleanUp && store !== undefined && path !== undefined && !store.info.readOnly) {
       await cleanUpOnClose(this.#writer, path, edited, this.#cleanUpWaitMs);
     }
   }

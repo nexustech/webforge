@@ -151,6 +151,8 @@ export function createOwnThemes(
   };
 
   async function refresh() {
+    // The latest read wins, so the one before it neither lists nor fails for it.
+    changes.end();
     const set = changes.setter();
     try {
       const listed = await api().list();
@@ -158,8 +160,8 @@ export function createOwnThemes(
     } catch (error) {
       // said: theme.own.unread
       reportFailure("themes.list", error);
-      // The list stays as it was.
-      store.setState({ read: "failed" });
+      // The list stays as it was. A read overtaken says nothing of one that has been read since.
+      if (set.live() || store.getState().read !== "done") store.setState({ read: "failed" });
     }
   }
 

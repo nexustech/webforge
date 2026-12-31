@@ -52,6 +52,19 @@ describe("My themes (2.23)", () => {
     expect(api.remove).toHaveBeenCalledWith("theme0000000001");
   });
 
+  it("isn't told a list that has been read couldn't be, by a read before it (#3162)", async () => {
+    const api = fakeApi([own(1, "Bakery")]);
+    let fail: (error: Error) => void = () => undefined;
+    api.list.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
+    const first = themes.refresh();
+    await themes.refresh();
+    fail(new Error("gone"));
+    await first;
+    expect(themes.store.getState().read).toBe("done");
+    expect(names(themes.store.getState().themes)).toEqual(["Bakery"]);
+  });
+
   it("says the list couldn't be read, until it has been (#3162)", async () => {
     const api = fakeApi([own(1, "Bakery")]);
     api.list.mockRejectedValueOnce(new Error("gone"));

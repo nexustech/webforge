@@ -348,7 +348,8 @@ export type NewSiteRequest = z.infer<typeof newSiteRequestSchema>;
  *   as New Site showed, and the site is being read, made or opened; or where to save a copy of the
  *   open one (Save a Copy as ZIP, the copy from before an update), which is being saved (#3162).
  * - `asking`: main asks the person something again (Open Site from ZIP's Save dialog, a damaged
- *   site's backups), so the window hides its notice until the next `chosen`.
+ *   site's backups), so the window hides its notice until the next `chosen`; or the person kept the
+ *   open site when asked `askingUnsaved`, so what they were at before is up again.
  * - `askingUnsaved`: the same, and what it asks is whether to close the open site without its
  *   latest changes (#3018), which a form held meanwhile names (#3162).
  */

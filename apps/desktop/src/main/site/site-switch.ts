@@ -101,6 +101,8 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       if ((await options.askUnsaved()) === "stay") {
         // A site double-clicked again, say, while the question was up.
         queue.dropWaiting();
+        // The question has gone, and any dialog it came up over hasn't (#3162).
+        options.tellWindow?.(projectEvents.asking);
         return "stay";
       }
       options.tellWindow?.(projectEvents.chosen);

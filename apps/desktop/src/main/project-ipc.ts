@@ -427,6 +427,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         // As the window starts. A site that can't be read isn't left open behind the start screen,
         // which says why (#3162): Recent would mark it as the open one, and a save could reach it.
         readSite: async () => {
+          const opening = session.current()?.sessionId;
           let read: ReadSiteResult;
           try {
             read = await session.readSite();
@@ -435,7 +436,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             logFailure("Webforge could not read the site", error);
             read = { status: "failed", reason: "invalid" };
           }
-          if (read.status === "failed") await session.close();
+          if (read.status === "failed" && opening !== undefined) await session.closeUnread(opening);
           return read;
         },
         // Only from a renderer loaded for the site open now (R6): a save on its way while another

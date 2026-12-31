@@ -84,7 +84,7 @@ export const DISABLED_REASON_KEYS = [
   "publish.destinations.add.reading",
   "colour.addConfirm.noName",
   "newSite.create.noName",
-  "newSite.making",
+  "newSite.making.wait",
   "newSite.making.save",
   "newSite.making.unsaved",
   "form.held.noName",

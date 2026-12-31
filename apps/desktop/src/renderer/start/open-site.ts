@@ -22,6 +22,11 @@ let opening:
   | {
       readonly from: Element | null;
       readonly wait: SiteOpeningWait;
+      /**
+       * What it waited for before main's question about unsaved changes, while that's up (#3162): its
+       * own site's switch, or a file still, as a site handed over meanwhile asks the same.
+       */
+      readonly before?: "file" | "main";
       /** Whether the form that asked says so itself (#3162), so the window's notice doesn't. */
       readonly saidByForm: boolean;
     }
@@ -64,7 +69,8 @@ export const useSiteOpeningShown = (): boolean => useSyncExternalStore(subscribe
  * says the site is opening, after the one delay. Nothing is opening, or it wasn't choosing: nothing.
  */
 export function siteChosen(): void {
-  if (opening !== undefined && opening.wait !== "main") setOpening({ ...opening, wait: "main" });
+  if (opening === undefined || opening.wait === "main") return;
+  setOpening({ ...opening, wait: opening.wait === "unsaved" ? beforeQuestion() : "main" });
 }
 
 /**
@@ -74,11 +80,16 @@ export function siteChosen(): void {
  */
 export function siteAsking(): void {
   if (opening?.wait === "main") setOpening({ ...opening, wait: "file" });
+  if (opening?.wait === "unsaved") setOpening({ ...opening, wait: beforeQuestion() });
 }
+
+/** What the site being opened goes back to waiting for once the question is answered (#3162). */
+const beforeQuestion = () => opening?.before ?? "main";
 
 /** The same, for main's question about the open site's unsaved changes (#3162). */
 export function siteAskingUnsaved(): void {
-  if (opening !== undefined) setOpening({ ...opening, wait: "unsaved" });
+  if (opening === undefined || opening.wait === "unsaved") return;
+  setOpening({ ...opening, wait: "unsaved", before: opening.wait });
 }
 
 /** What had the focus when the open that has just failed started, to give it back. */

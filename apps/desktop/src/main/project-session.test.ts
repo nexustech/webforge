@@ -574,6 +574,33 @@ describe("ProjectSession site documents", () => {
     expect(await session.commit([])).toEqual({ status: "failed", reason: "invalid" });
   });
 
+  it("closes a site it couldn't read without a clean-up, and never one opened since (#3162)", async () => {
+    const inline = inlineStorageWriter();
+    const asked: string[] = [];
+    const unread = sessionForTest(
+      {},
+      {
+        writer: {
+          ...inline,
+          ask: (type, request) => {
+            asked.push(type);
+            return inline.ask(type, request);
+          },
+        },
+      },
+    );
+    await unread.create(join(dir, "first.wforge"));
+    const first = unread.current()?.sessionId ?? "";
+    await unread.create(join(dir, "second.wforge"));
+    asked.length = 0;
+
+    await unread.closeUnread(first);
+    expect(unread.current()?.fileName).toBe("second.wforge");
+    await unread.closeUnread(unread.current()?.sessionId ?? "");
+    expect(unread.current()).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
   it("tells a damaged file from documents that make no site, whose file is whole (#3162)", async () => {
     const path = join(dir, "site.wforge");
     await session.create(path);
