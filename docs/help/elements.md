@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Elements
@@ -190,7 +190,7 @@ Someone who writes code, or an AI, can make a section or an element for you and 
 
 **Keep the code only if you trust whoever made it.** {appName} runs it on this computer to draw it, sealed off from your files and the internet. Your visitors get the finished page, with none of this code.
 
-If the file has mistakes, nothing is added and you see a list of them. **Copy the List** copies it, to send to whoever made the file.
+If the file has mistakes, nothing is added and you see a list of them. **Copy the List** copies it, to send to whoever made the file. Most say which line of the code they're on, and which others have the same mistake.
 
 ### Replacing one with a newer file
 
@@ -220,7 +220,7 @@ A button that its code gives nothing to do, not even a link round it, is greyed 
 
 It can have slides or tabs, as a **Carousel** or **Tabs** do. The page shows every slide, one under another, and every tab's content under its label, so you can edit them all. A preview and your website show them as visitors get them.
 
-If it shows the date or the time, that's when your website was made, and it never changes for a visitor. So it can't say whether you're open now, or count down to a day.
+If it shows the date or the time, that's when your website was made, and it never changes for a visitor. So it can't say whether you're open now, or count down to a day. {appName} tells you when a file you add uses today's date or time. For the year in a line such as "© {year} Rosie's Café", type `{year}` in one of its texts in the Edit panel, as you can [in any text](header-and-footer.md).
 
 ### When a page has too many styles
 
