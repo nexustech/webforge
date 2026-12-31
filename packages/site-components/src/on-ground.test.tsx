@@ -863,6 +863,7 @@ describe("every component with a button or a mark", () => {
     "List",
     "Newsletter",
     "Pricing",
+    "Quote",
     "ShareButtons",
     "Steps",
     "Testimonials",

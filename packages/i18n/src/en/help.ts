@@ -207,6 +207,7 @@ export const help = {
   "diagnostics.status.saved": "Report saved. Attach it to your report or email.",
   "diagnostics.status.save-failed": "The report couldn't be saved. Try another folder.",
   "diagnostics.status.folder-failed": "The folder didn't open. Try again.",
+  "diagnostics.status.clear-failed": "The counts couldn't be cleared. Try again.",
   "diagnostics.status.cleared": "Cleared, with a new install number.",
   "diagnostics.confirm.title": "Clear the Diagnostics?",
   "diagnostics.confirm.about":
@@ -253,6 +254,7 @@ export const help = {
   "help.report.status.copied": "Copied, with the version and system.",
   "help.report.status.copied-alone":
     "Copied. Your version and system couldn't be read, so they aren't in it.",
+  "help.report.status.copy-failed": "Your message couldn't be copied. Try again.",
   "help.report.status.opened-issue":
     "The form opened in your browser, filled in. Send it from there, then clear your message here.",
   "help.report.status.opened-mail":

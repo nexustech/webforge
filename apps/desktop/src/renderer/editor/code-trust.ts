@@ -170,6 +170,7 @@ export function createCodeTrust({
       const result = await api.untrusted(sessionId(), pieces);
       if (result.status === "checked") return new Set(result.untrusted);
     } catch (error) {
+      // silent: none of it counts as trusted then, so the person is asked about it.
       reportFailure("codeTrust.check", error);
     }
     return new Set(pieces.keys());
@@ -190,6 +191,7 @@ export function createCodeTrust({
         return true;
       }
     } catch (error) {
+      // said: site.code.trust.failed
       reportFailure("codeTrust.trust", error);
     }
     return false;

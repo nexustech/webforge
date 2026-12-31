@@ -200,6 +200,8 @@ export type ComponentDef = {
    * Site Check asks about a section's made-up prices in one line.
    */
   readonly prices?: readonly string[];
+  /** Its fields that say what somebody said about the business, and who they are: see {@link SaidBy}. */
+  readonly saidBy?: SaidBy;
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   readonly expires?: { readonly lastDayField: string };
   /** Which of Site Settings' business facts it shows (#1995), which structured data reads. */
@@ -269,6 +271,17 @@ export type ComponentDef = {
   };
 } & MayBeLeftOut &
   Pick<HeadingKind, "drawnHeadings">;
+
+/**
+ * The text fields of a component that say what somebody said, and who (#1228, #1533): a testimonial's,
+ * a Quote's. One a generated change writes is always marked as an example, whatever it says, as only
+ * the person knows whether anybody said it. Published as real, a made-up one is a fake review.
+ */
+export type SaidBy = {
+  readonly fields: readonly string[];
+  /** Its own samples read as real ones, so a new one an AI adds has those marked too. */
+  readonly samplesAreExamples?: true | undefined;
+};
 
 /** One of {@link ComponentDef}'s `themeControls`. */
 export type ThemeControl = "buttons" | "cardStyle";

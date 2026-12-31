@@ -122,6 +122,7 @@ export async function openSiteWith(
   try {
     result = await request();
   } catch (error) {
+    // said: site.openFailed.unknown
     reportFailure("site.open", error);
     end();
     return t("site.openFailed.unknown");

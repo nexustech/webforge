@@ -1,3 +1,5 @@
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import {
   type CollectionId,
   copiedNodeId,
@@ -98,6 +100,22 @@ describe("a finding in a list's item (#2942)", () => {
     jumpTo({ kind: "pages" }, actions);
     expect(itemToShow.getState().item).toBeUndefined();
   });
+});
+
+describe("a finding in a settings window (#3138)", () => {
+  it.each<Finding["place"]>([{ kind: "address" }, { kind: "code", part: "js" }])(
+    "says so when it couldn't be opened: $kind",
+    async (place) => {
+      const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+      const { actions } = setUp();
+      vi.mocked(actions.settings.show).mockRejectedValueOnce(new Error("gone"));
+
+      jumpTo(place, actions);
+
+      await vi.waitFor(() => expect(said).toHaveBeenCalledWith(t("action.failed")));
+      said.mockRestore();
+    },
+  );
 });
 
 describe("a finding in a Blog's design (#936)", () => {

@@ -68,68 +68,6 @@ describe("callMain (#1971)", () => {
   });
 });
 
-/**
- * A failure dropped without a word: `.catch(() => undefined)` or `.catch(() => {})`, or a
- * `void …catch(() => null)` whose value nobody reads.
- */
-const SILENT_CATCH =
-  /\.catch\(\s*\(\)\s*=>\s*(?:undefined|\{\s*\})\s*\)|^\s*void\b.*\.catch\(\s*\(\)\s*=>\s*null\s*\)/;
-
-/**
- * The silent catches in `text` with no `// silent: <why>` in the comment lines directly above, by
- * line number. Biome's grit rules match code, not comments, so this is a test (#1971).
- */
-function unexplainedSilentCatches(text: string): readonly number[] {
-  const lines = text.split("\n");
-  const found: number[] = [];
-  lines.forEach((line, at) => {
-    if (!SILENT_CATCH.test(line)) return;
-    let above = at - 1;
-    let explained = false;
-    while (above >= 0 && lines[above]?.trim().startsWith("//")) {
-      if (/\/\/ silent: \S/.test(lines[above] ?? "")) explained = true;
-      above--;
-    }
-    if (!explained) found.push(at + 1);
-  });
-  return found;
-}
-
-/** The renderer's own sources, as text: not its tests, stories or test helpers. */
-const SOURCES = import.meta.glob<string>(
-  ["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./**/*.stories.tsx", "!./**/*test-helper*"],
-  { query: "?raw", import: "default", eager: true },
-);
-
-describe("a failure dropped without a word says why (#1971)", () => {
-  it("finds a silent catch with no reason above it, and passes one with", () => {
-    const text = [
-      "a().catch(() => undefined);",
-      "// silent: nothing to undo.",
-      "b().catch(() => undefined);",
-      "// A note, then the reason.",
-      "// silent: the log itself.",
-      "c().catch(() => {});",
-      "// Something else.",
-      "d().catch(() => {  });",
-      "void f().catch(() => null);",
-      "return g().catch(() => null);",
-      'e().catch((error: unknown) => reportFailure("e", error));',
-    ].join("\n");
-    expect(unexplainedSilentCatches(text)).toEqual([1, 8, 9]);
-  });
-
-  it("finds none in the renderer", () => {
-    expect(Object.keys(SOURCES).length).toBeGreaterThan(100);
-    const unexplained = Object.entries(SOURCES).flatMap(([file, text]) =>
-      (text.includes(".catch(") ? unexplainedSilentCatches(text) : []).map(
-        (line) => `${file}:${line}`,
-      ),
-    );
-    expect(unexplained).toEqual([]);
-  });
-});
-
 describe("a message read at the failure (#2077)", () => {
   it("reads a function given as `failed` only when the call fails", async () => {
     const { shown } = watch();

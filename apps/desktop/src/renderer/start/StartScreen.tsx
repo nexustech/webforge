@@ -206,6 +206,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
       await change();
       setMessage(undefined);
     } catch (error) {
+      // said: site.start.listFailed
       reportFailure("site.recent", error);
       setMessage({ text: t("site.start.listFailed"), open: false });
     }

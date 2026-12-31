@@ -3,6 +3,7 @@ import { LOADING_DELAY_MS } from "@webforge/editor-ui";
 import { atLevel } from "@webforge/editor-ui/simple-mode";
 import type { HardToRead } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
+import { within } from "storybook/test";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../../shared/starter-site.js";
 import { sessionWith, siteWideForTest } from "../../testing/fixtures.js";
@@ -26,6 +27,16 @@ const Offering = colourFieldRenderer({
   toOwn: {
     uses: () => 2,
     add: async () => true,
+    declined: createStore<readonly string[]>(() => []),
+    saving: siteWideForTest(),
+  },
+});
+// Its add failing (#3138).
+const AddFailing = colourFieldRenderer({
+  session,
+  toOwn: {
+    uses: () => 2,
+    add: () => Promise.reject(new Error("It can't be added")),
     declined: createStore<readonly string[]>(() => []),
     saving: siteWideForTest(),
   },
@@ -147,6 +158,23 @@ export const AddToYourColoursSavingFirst: Story = {
   play: async ({ canvasElement }) => {
     canvasElement.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
     await new Promise((resolve) => setTimeout(resolve, LOADING_DELAY_MS + 200));
+  },
+};
+
+/** Add to Your Colours failed (#3138): said under the name, which stays to try again. */
+export const AddToYourColoursFailed: Story = {
+  args: { value: "[#1f6feb]/50" },
+  render: (args) => (
+    <div className="flex w-60 flex-col gap-1 border border-border-strong bg-panel p-2">
+      <span id="field-colour-label" className="text-xs text-muted-foreground">
+        Text colour
+      </span>
+      <AddFailing {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    canvasElement.querySelector<HTMLButtonElement>('button[type="submit"]')?.click();
+    await within(canvasElement).findByRole("alert");
   },
 };
 

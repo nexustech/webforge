@@ -161,6 +161,11 @@ export const Look: Story = {
   },
 };
 
+/** *A look* when the templates couldn't be listed (#3138): said in their place, Blank still there. */
+export const LookTemplatesFailed: Story = {
+  args: { templates: [], templatesFailed: true, initialStep: "look" },
+};
+
 /** *Pages*: the template's pages, one left out, and the type's suggestions, one ticked. */
 export const Pages: Story = {
   play: async ({ canvasElement }) => {

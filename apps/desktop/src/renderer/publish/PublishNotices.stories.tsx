@@ -16,5 +16,5 @@ type Story = StoryObj<typeof meta>;
 
 /** A publish cancelled then, and Netlify couldn't be asked whether that was in time (#3144). */
 export const CancelUnsure: Story = noticeStory(() => {
-  sayCancelUnsure();
+  sayCancelUnsure("netlify");
 }, /cancelled in time/);

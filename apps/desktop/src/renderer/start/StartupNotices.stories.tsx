@@ -25,7 +25,7 @@ function Notice({ shown }: { readonly shown: Shown }) {
       });
     } else if (shown === "crashed") {
       showCrashNotice({
-        openCrashReports: async () => null,
+        openCrashReports: async () => true,
         markCrashNoticeSeen: async () => null,
       });
     } else if (shown === "postsImported") {

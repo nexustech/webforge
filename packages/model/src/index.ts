@@ -160,8 +160,7 @@ export {
   itemExampleKey,
   itemExampleOf,
   markExamples,
-  markTestimonial,
-  TESTIMONIAL_EXAMPLE,
+  markSaid,
 } from "./examples.js";
 export type { ExportChoices } from "./export-choices.js";
 export { DEFAULT_EXPORT_CHOICES, exportChoicesSchema } from "./export-choices.js";

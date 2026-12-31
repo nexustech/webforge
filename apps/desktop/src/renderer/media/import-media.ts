@@ -201,6 +201,7 @@ export async function importDroppedFiles(
     const payload = read.filter((file) => file !== undefined);
     if (payload.length > 0) {
       const result =
+        // said: site.media.failed.unknown
         (await callMain(() => media.import(siteSession(), operationId, payload), {
           context: "media.import",
         })) ?? NOT_ASKED;
@@ -238,6 +239,7 @@ export async function importDrop(
   for (let start = 0; start < files.length; start += most) {
     if (signal?.aborted === true) break;
     const group = files.slice(start, start + most);
+    // said: site.media.failed.unknown
     const { result, withoutPath: left } = (await callMain(
       () => media.importFiles(siteSession(), operationId, group),
       {
@@ -457,6 +459,7 @@ export async function importOutcome(
   try {
     result = await request();
   } catch (error) {
+    // said: site.media.failed.unknown
     reportFailure("media.import", error);
     result = { status: "failed", reason: "unknown" };
   }

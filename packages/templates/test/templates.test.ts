@@ -547,7 +547,12 @@ const textsOf = (node: NodeDoc): [field: string, text: string][] =>
 
 /** The kinds of element whose every text is made up, with those texts: a review, a person, a figure. */
 const MADE_UP: Readonly<Record<string, readonly string[]>> = {
-  Testimonial: ["quote", "name", "role"],
+  // What somebody is said to have said, and who: a testimonial's, and a Quote's (#1533).
+  ...Object.fromEntries(
+    Object.entries(CATALOGUE).flatMap(([type, { saidBy }]) =>
+      saidBy === undefined ? [] : [[type, saidBy.fields]],
+    ),
+  ),
   TeamMember: ["name", "role", "text"],
   Stat: ["number"],
 };

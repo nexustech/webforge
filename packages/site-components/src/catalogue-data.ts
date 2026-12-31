@@ -244,6 +244,13 @@ export const catalogueComponentSchema = z.strictObject({
   ratings: z.array(z.string()).optional(),
   /** Its text fields that are a price by what they're for (#3068, #3069). */
   prices: z.array(z.string()).optional(),
+  /** Its text fields that say what somebody said, and who (#1533): see `SaidBy`. */
+  saidBy: z
+    .strictObject({
+      fields: z.array(z.string()),
+      samplesAreExamples: z.literal(true).optional(),
+    })
+    .optional(),
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   expires: z.strictObject({ lastDayField: z.string() }).optional(),
   /** It lists dishes: a food business's menu, which its structured data links to (#3044). */

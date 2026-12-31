@@ -2,26 +2,27 @@ import {
   clearEditedExamples,
   clearExample,
   detailKeysOf,
+  eachNode,
   exampleFields,
-  findNode,
   isExample,
   itemExampleKey,
   itemExampleOf,
   itemFieldsOfKind,
   listItemValues,
   markExamples,
-  markTestimonial,
+  markSaid,
   type NodeDoc,
   plainText,
   type SiteDoc,
   type StoredComponent,
   sameJson,
   siteFactKeys,
-  TESTIMONIAL_EXAMPLE,
   TEXTS,
 } from "@webforge/model";
 import {
+  type Catalogue,
   type CatalogueComponent,
+  kindIn,
   ratingOf,
   withCleanText,
 } from "@webforge/site-components/catalogue-data";
@@ -86,7 +87,10 @@ export type Before = {
 
 /** What a command wrote to an element, as {@link markWritten} and {@link lateFlags} judge it. */
 export type Written = {
-  readonly component: Pick<CatalogueComponent, "fields" | "ratings" | "prices" | "defaults">;
+  readonly component: Pick<
+    CatalogueComponent,
+    "fields" | "ratings" | "prices" | "saidBy" | "defaults"
+  >;
   /** The values as they're stored. */
   readonly values: Values;
   /** The fields the app said hold an example. */
@@ -136,8 +140,9 @@ const itemTexts = (name: string, value: unknown, fields: readonly string[]) =>
  * the mark it had, or stays without one, so nobody is asked twice about what they've checked. In a
  * plan of many commands, one put back as it was before the whole plan gets back the state it had.
  *
- * Of what changed, a rating (#1532), the text beside one ("from 312 reviews") and a testimonial's
- * texts are always examples; any other text is one if the app `flagged` it or it holds a detail
+ * Of what changed, a rating (#1532), the text beside one ("from 312 reviews") and what somebody said
+ * (`saidBy`: a testimonial's texts, a Quote's) are always examples, but not starter text sent back,
+ * which only asks for words; any other text is one if the app `flagged` it or it holds a detail
  * that wasn't `given`, a price field's compared as amounts (#3069). A text without one is the app's
  * own, and loses a mark it had, as a rating taken off does. The texts in a list's items are marked
  * by each item's id.
@@ -163,8 +168,10 @@ export function markWritten(node: NodeDoc, written: Written, given: Given): void
   /** Whether what's written in `name`, once changed, is an example whatever it says. */
   const always = (name: string) =>
     component.ratings?.includes(name) === true ||
-    (node.type === TESTIMONIAL_EXAMPLE.type &&
-      TESTIMONIAL_EXAMPLE.fields.some((field) => field === name));
+    (component.saidBy?.fields.includes(name) === true && !isStarter(name));
+  /** Whether `name` is written as the starter text it has by default, where that's no example. */
+  const isStarter = (name: string) =>
+    component.saidBy?.samplesAreExamples !== true && unchanged(written, name, {});
 
   for (const [name, value] of Object.entries(values)) {
     const field = component.fields[name];
@@ -313,13 +320,14 @@ export function markMadeUp(node: NodeDoc, component: Starting, names: readonly s
 
 /**
  * Marks every testimonial in `node`, a new element, as an example: its own samples as well as those
- * the app wrote. A made-up review is never published as a real one (#1228).
+ * the app wrote, as `catalogue` says they read as real (`samplesAreExamples`). A made-up review is
+ * never published as a real one (#1228).
  */
-export function markNewTestimonials(node: NodeDoc): void {
-  findNode([node], (each) => {
-    if (each.type === TESTIMONIAL_EXAMPLE.type) markTestimonial(each.props);
-    return false;
-  });
+export function markNewTestimonials(node: NodeDoc, catalogue: Catalogue): void {
+  for (const { node: each } of eachNode([node])) {
+    const said = kindIn(catalogue, each.type)?.saidBy;
+    if (said?.samplesAreExamples === true) markSaid(each.props, said.fields);
+  }
 }
 
 /**

@@ -44,19 +44,15 @@ export async function readTexts(
         );
         return { r, g, b };
       };
-      const neutrals = new Map<Element, readonly number[]>();
-      /** The theme's Neutral as `section` has it, Reversed or not, read once: it draws the page again. */
-      const neutralIn = (section: Element) => {
-        const kept = neutrals.get(section);
-        if (kept !== undefined) return kept;
-        const probe = document.createElement("i");
-        probe.style.color = "var(--color-neutral)";
-        section.append(probe);
-        const read = pixel(getComputedStyle(probe).color);
-        probe.remove();
-        neutrals.set(section, read);
-        return read;
-      };
+      /**
+       * The theme's Neutral as `section` has it, Reversed or not. It's read from the section's own
+       * style, with nothing put on the page to read it from: that made the browser work out the
+       * whole page again for each section, most of the minutes a page of them took (#3175), and
+       * could change what a rule such as `:last-child` matches. A Neutral that isn't a plain colour
+       * stops the test, naming it.
+       */
+      const neutralIn = (section: Element) =>
+        pixel(getComputedStyle(section).getPropertyValue("--color-neutral"));
       const found = new Set<string>();
       const drawn: Drawn[] = [];
       const check = (

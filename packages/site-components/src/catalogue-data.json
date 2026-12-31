@@ -1560,7 +1560,8 @@
             "PostTags",
             "Accordion",
             "Table",
-            "ShareButtons"
+            "ShareButtons",
+            "Quote"
           ]
         },
         "contentWidth": {
@@ -2888,7 +2889,8 @@
             "PostTags",
             "Accordion",
             "Table",
-            "ShareButtons"
+            "ShareButtons",
+            "Quote"
           ]
         }
       },
@@ -8489,7 +8491,15 @@
       ],
       "ratings": [
         "rating"
-      ]
+      ],
+      "saidBy": {
+        "fields": [
+          "quote",
+          "name",
+          "role"
+        ],
+        "samplesAreExamples": true
+      }
     },
     "Team": {
       "label": "Team",
@@ -9766,7 +9776,8 @@
             "PostTags",
             "Accordion",
             "Table",
-            "ShareButtons"
+            "ShareButtons",
+            "Quote"
           ]
         }
       },
@@ -12160,6 +12171,128 @@
         }
       },
       "defaults": {}
+    },
+    "Quote": {
+      "label": "Quote",
+      "icon": "quote",
+      "place": "element",
+      "category": "Text",
+      "appearance": "all",
+      "deeper": "element",
+      "fields": {
+        "quote": {
+          "kind": "richtext",
+          "label": "Quote",
+          "help": "Use a Quote for anything somebody said about the business, never a quotation in a Text element: its words, and who said them, are then marked as an example until they're checked.",
+          "inline": true
+        },
+        "name": {
+          "kind": "text",
+          "label": "Who said it",
+          "inline": true
+        },
+        "source": {
+          "kind": "text",
+          "label": "Where from",
+          "help": "Such as a book, a newspaper or their job.",
+          "inline": true
+        },
+        "style": {
+          "kind": "select",
+          "label": "Style",
+          "options": [
+            {
+              "label": "Line at the side",
+              "value": "line"
+            },
+            {
+              "label": "Large quotation mark",
+              "value": "mark"
+            }
+          ]
+        },
+        "margin": {
+          "kind": "box",
+          "label": "Space outside",
+          "help": "Space above and below it (margin)",
+          "alsoCalled": "margin",
+          "property": "margin",
+          "responsive": true,
+          "sides": [
+            "top",
+            "bottom"
+          ]
+        },
+        "entrance": {
+          "kind": "select",
+          "label": "Entrance animation",
+          "help": "Plays once as visitors scroll to it. Visitors who prefer less motion never see it move.",
+          "group": "style",
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Fade in",
+              "value": "fade"
+            },
+            {
+              "label": "Slide up",
+              "value": "slideUp"
+            },
+            {
+              "label": "Slide in from the left",
+              "value": "slideLeft"
+            },
+            {
+              "label": "Slide in from the right",
+              "value": "slideRight"
+            },
+            {
+              "label": "Zoom in",
+              "value": "zoom"
+            }
+          ]
+        },
+        "entranceDelay": {
+          "kind": "slider",
+          "label": "Delay",
+          "group": "style",
+          "steps": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "Short",
+              "value": "short"
+            },
+            {
+              "label": "Medium",
+              "value": "medium"
+            },
+            {
+              "label": "Long",
+              "value": "long"
+            }
+          ]
+        }
+      },
+      "defaults": {
+        "quote": "<p>Add your quote here.</p>",
+        "name": "Add their name",
+        "source": "",
+        "style": "line"
+      },
+      "textStyle": "body",
+      "saidBy": {
+        "fields": [
+          "quote",
+          "name",
+          "source"
+        ]
+      }
     }
   }
 }

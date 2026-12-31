@@ -5,7 +5,7 @@ import { registerCrashReportsCommand } from "./crash-reports-command.js";
 describe("registerCrashReportsCommand", () => {
   it("adds Help → Open Crash Reports Folder, which asks main to show the folder", async () => {
     const registry = createCommandRegistry();
-    const app = { openCrashReports: vi.fn(async () => null) };
+    const app = { openCrashReports: vi.fn(async () => true) };
 
     const unregister = registerCrashReportsCommand(registry, app);
 

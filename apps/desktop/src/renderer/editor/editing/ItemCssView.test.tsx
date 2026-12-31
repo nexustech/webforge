@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { LOADING_DELAY_MS } from "@webforge/editor-ui";
+import { LOADING_DELAY_MS, toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { sessionWith } from "../../testing/fixtures.js";
@@ -11,6 +12,7 @@ import { ItemCssView } from "./ItemCssView.js";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 /** The canvas styles worker, writing `html` for the item and a rule for each class. */
@@ -78,6 +80,18 @@ describe("ItemCssView (3.14)", () => {
     expect(copyText).toHaveBeenLastCalledWith("Text colour: text-primary!");
     await userEvent.click(screen.getByRole("button", { name: "Open Stylesheet" }));
     expect(openCustomCode).toHaveBeenCalled();
+  });
+
+  it("says so when a part couldn't be copied, and never that it was (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const { copyText } = setUp();
+    copyText.mockRejectedValueOnce(new Error("busy"));
+    await screen.findByText('<h2 class="text-primary p-4">Fresh bread</h2>');
+
+    await userEvent.click(screen.getByRole("button", { name: "Copy Markup" }));
+
+    await vi.waitFor(() => expect(said).toHaveBeenCalledWith(t("site.clipboard.copyFailed")));
+    expect(screen.queryByText("Copied")).toBeNull();
   });
 
   it("asks again once the item changes", async () => {

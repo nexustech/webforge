@@ -792,6 +792,7 @@ export function connectSiteCss(
       },
       (error: unknown) => {
         // The call itself failed (the window closing, a refused answer): no other try mends it.
+        // said: canvas.stylesFailed.message
         reportFailure("canvas.styles", error);
         failed(false);
       },

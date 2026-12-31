@@ -2,6 +2,9 @@
 
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
+import type { CollectionId } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { createPanelRegistry } from "../shell/panels.js";
@@ -46,6 +49,19 @@ describe("Site panel", () => {
 
     remove();
     expect(panels.list()).toEqual([]);
+  });
+
+  it("says so when Import Posts failed (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const actions = pagesPanelActions(
+      sessionWith(),
+      pagesPanelDepsForTest({
+        imports: { chooseFiles: () => Promise.reject(new Error("gone")), notify: vi.fn() },
+      }),
+    );
+    actions.importPosts?.("blog" as CollectionId);
+    await vi.waitFor(() => expect(said).toHaveBeenCalledWith(t("action.failed")));
+    said.mockRestore();
   });
 
   it("offers the cookie policy as soon as Google Analytics is turned on (#866)", async () => {

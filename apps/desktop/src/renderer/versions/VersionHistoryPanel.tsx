@@ -16,9 +16,9 @@ import { ArchiveRestoreIcon, BrushCleaningIcon, InfoIcon, SaveIcon, XIcon } from
 import { useState } from "react";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import type { VersionSummary } from "../../shared/ipc/versions.js";
+import { callMain } from "../call-main.js";
 import { type AskFirst, useAsksFirst } from "../editor/ask-first.js";
 import type { VersionActions, VersionListState } from "../editor/version-history.js";
-import { reportFailure } from "../log.js";
 import { NameDialog } from "../shell/NameDialog.js";
 import { savedName, versionDate, versionName, versionPublished } from "./version-words.js";
 
@@ -88,11 +88,10 @@ export function VersionHistoryPanel({
   const off = busy && reason("versionHistory.busy");
   const run = (work: () => Promise<unknown>) => {
     setBusy(true);
-    // Each action says itself what went wrong; the panel only waits for it, and logs a failure
-    // by its code (#990).
-    void work()
-      .catch((error: unknown) => reportFailure("versions.action", error))
-      .then(() => setBusy(false));
+    // What an action expects to go wrong it says itself; this is for the rest (#990).
+    void callMain(work, { context: "versions.action", failed: t("action.failed") }).then(() =>
+      setBusy(false),
+    );
   };
   // A right-click on a version opens its "…" menu's items at the pointer (#1446).
   const rowMenus = useRowMenus();

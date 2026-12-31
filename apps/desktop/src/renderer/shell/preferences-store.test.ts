@@ -1,4 +1,5 @@
-import type { EditorLevel } from "@webforge/editor-ui";
+import { type EditorLevel, toast, UNTIL_CLOSED } from "@webforge/editor-ui";
+import { t } from "@webforge/i18n";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { DEFAULT_PREFERENCES, type Preferences } from "../../shared/ipc/prefs.js";
 import { setFailureLog } from "../log.js";
@@ -57,6 +58,65 @@ describe("createPreferencesStore (R9)", () => {
     store.changeMode("content");
     expect(store.getState().mode).toBe("content");
     expect(save).toHaveBeenCalledExactlyOnceWith("content");
+  });
+
+  it("says once that changes to the preferences couldn't be saved, not that the mode couldn't (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      {
+        preferences: async () => Promise.reject(new Error("disk full")),
+        mode: async () => Promise.reject(new Error("gone")),
+      },
+    );
+
+    store.changeMode("content");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(said).not.toHaveBeenCalled();
+    store.change({ theme: "dark" });
+    store.change({ theme: "light" });
+    await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(2));
+    // The same notice both times, so a second one takes the first's place.
+    for (const call of said.mock.calls) {
+      expect(call).toEqual([
+        t("preferences.saveFailed"),
+        { id: "preferences.saveFailed", ...UNTIL_CLOSED },
+      ]);
+    }
+  });
+
+  it("takes that away once a later change is saved, whatever an older one answers (#3138)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const gone = vi.spyOn(toast, "dismiss").mockImplementation(() => "");
+    const saves: PromiseWithResolvers<unknown>[] = [];
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      {
+        preferences: () => {
+          const save = Promise.withResolvers<unknown>();
+          saves.push(save);
+          return save.promise;
+        },
+      },
+    );
+    const answered = () => new Promise((resolve) => setTimeout(resolve, 0));
+    for (const theme of ["dark", "light", "dark", "light"] as const) store.change({ theme });
+
+    saves[1]?.reject(new Error("disk full"));
+    await answered();
+    expect(said).toHaveBeenCalledOnce();
+    // Asked before the one that failed: it says nothing of it.
+    saves[0]?.resolve(null);
+    await answered();
+    expect(gone).not.toHaveBeenCalled();
+
+    saves[3]?.resolve(null);
+    await answered();
+    expect(gone).toHaveBeenCalledExactlyOnceWith("preferences.saveFailed");
+    // The last save has this one's change too.
+    saves[2]?.reject(new Error("disk full"));
+    await answered();
+    expect(said).toHaveBeenCalledOnce();
   });
 
   it("keeps a change it could not save, and logs only the failure's code (R12)", async () => {

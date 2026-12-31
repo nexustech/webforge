@@ -50,12 +50,13 @@ function holeOf(value: object, kind: PlacedKind, helper: string): { readonly [HO
 
 /**
  * What gives back the link styles, paragraph gaps and list markers that Tailwind's base styles take
- * away. The gaps and markers are site-components' `BODY_TEXT_CLASSES` (typography.tsx), written out,
- * as this package loads nothing but React; a test holds the two equal. Links take the colour of the
+ * away, and a quotation's line. The gaps and markers are site-components' `BODY_TEXT_CLASSES`
+ * (typography.tsx) and the line is the theme's (`QUOTATION_RULE`), written out, as this package
+ * loads nothing but React; tests hold each equal. Links take the colour of the
  * text round them, whatever the theme says, as a component can be on any colour.
  */
 const TEXT_CLASSES =
-  "[&_a]:underline [&_a]:[color:currentColor] [&_p+p]:mt-4 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6";
+  "[&_a]:underline [&_a]:[color:currentColor] [&_p+p]:mt-4 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_blockquote]:my-4 [&_blockquote]:border-s-4 [&_blockquote]:ps-6";
 
 /** The contract's `RichText`: a `display: contents` wrapper, as site-components' own has. */
 export function PlacedRichText({ value }: { readonly value: RichTextValue | undefined }) {

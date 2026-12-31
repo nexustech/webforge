@@ -2,6 +2,7 @@ import {
   CARD_TURN_COLORS,
   CARD_TURNS_CLASS,
   COLOR_ROLES,
+  CUSTOM_CODE_CLASS,
   DEFAULT_THEME,
   EDGE_CLASS,
   type FontRef,
@@ -14,6 +15,7 @@ import {
   ON_GROUND_CLASS,
   ONE_PLAN_CLASS,
   OWN_COLOR_PREFIX,
+  OWN_DRAWING_CLASS,
   PAGE_PALETTE_CLASS,
   PICTURE_PLACE_CLASS,
   PICTURE_ROW_CLASS,
@@ -802,6 +804,26 @@ const TICK_RULES: readonly string[] = [
 ];
 
 /**
+ * A quotation in running text (#3143), such as an imported post's: a line at its side, in the
+ * colour of the text, which can be read wherever the text can. The line and its indent are the Quote
+ * element's (`catalogue/quote.tsx`), which a test holds. A rule, not classes on every text, as few
+ * texts have a quotation and every page would carry them.
+ *
+ * Not a quote a component draws, which has classes (a testimonial's, a Quote's), nor what a
+ * component of the site's own or Custom Code wrote: either may use these class names itself.
+ */
+const QUOTATION_RULE: readonly string[] = [
+  "@layer components {",
+  "  :is(.text-body, .collapse-content)",
+  `    blockquote:not([class], .${OWN_DRAWING_CLASS} *, .${CUSTOM_CODE_CLASS} *) {`,
+  "    margin-block: calc(var(--spacing) * 4);",
+  "    border-inline-start: 4px solid;",
+  "    padding-inline-start: calc(var(--spacing) * 6);",
+  "  }",
+  "}",
+];
+
+/**
  * The arrow of an open question or Accordion item, for a visitor who prefers less motion (#1542):
  * daisyUI turns it only for the others, so it would look closed. It turns at once. Utilities, so
  * only a site with one has its rule.
@@ -1243,6 +1265,7 @@ export function themeCss(tokens: ThemeTokens, options: ThemeCssOptions = {}): st
     ...RING_RULES,
     ...FIELD_RULES,
     ...TICK_RULES,
+    ...QUOTATION_RULE,
     ...OPEN_ARROW_RULES,
     ...onePlanRules(options.shownCards ?? [], options.emptyTexts ?? []),
     ...wallRules(options.shownCards ?? []),

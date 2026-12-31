@@ -13,6 +13,7 @@ export async function offerTour(prefs: Pick<PrefsApi, "get" | "set">): Promise<v
     if (onboarding.tour !== "new") return;
     await prefs.set({ onboarding: { ...onboarding, tour: "offer" } });
   } catch (error) {
+    // silent: the tour isn't offered then; Help › Take the Tour has it.
     reportFailure("onboarding.offer", error);
   }
 }

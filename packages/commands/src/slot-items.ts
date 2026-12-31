@@ -152,7 +152,7 @@ export function builtNode(
     },
     givenBy(site, context),
   );
-  if (depth === 0) markNewTestimonials(node);
+  if (depth === 0) markNewTestimonials(node, catalogue);
   return { node, changes };
 }
 

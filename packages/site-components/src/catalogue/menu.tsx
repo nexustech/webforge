@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
+import { isEmptyText } from "../plain-text.js";
 import { starterItems } from "../section-items.js";
 import { BodyText, LEAD_TEXT_CLASSES, SectionHeader, SectionTitle } from "../typography.js";
 
@@ -95,7 +96,7 @@ function MenuItemView({
   readonly description: ReactNode;
 }) {
   // An empty price draws no dots on the site. On the canvas a price is always there to type in.
-  const hasPrice = !(typeof price === "string" && price.trim() === "");
+  const hasPrice = !isEmptyText(price);
   return (
     <div className="site-food-menu-item">
       {heading !== "" && (

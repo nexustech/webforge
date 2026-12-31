@@ -205,7 +205,7 @@ function fakeElectron(options: { primary?: boolean } = {}) {
           reportError: appChannels.reportError,
         },
         {
-          openCrashReports: () => null,
+          openCrashReports: () => true,
           hasCrashNotice: () => false,
           markCrashNoticeSeen: () => null,
           reportError: () => null,

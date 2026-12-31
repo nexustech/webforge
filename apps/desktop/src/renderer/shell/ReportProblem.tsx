@@ -30,6 +30,7 @@ type ReportStatus =
   | "copied"
   // Copied without the version and system, which couldn't be read (#2023).
   | "copied-alone"
+  | "copy-failed"
   | "opened-issue"
   | "opened-mail"
   | "cut"
@@ -259,6 +260,7 @@ function ReportProblem({
   // Each time it opens, its command run again included: nothing said yet, and the app's version
   // and system read again. Not "still reading" for good if they can't be: Copy then copies the
   // message alone (#2023).
+  // said: help.report.status.copied-alone
   const info = useLoaded(opened === null ? undefined : [opened], () => api.getReportInfo(), {
     context: "report.info",
   });
@@ -266,6 +268,7 @@ function ReportProblem({
   const discardCapture = () => {
     void api
       .discardWindowCapture()
+      // silent: the dialog has let the picture go, and main keeps only the latest.
       .catch((error: unknown) => reportFailure("report.discardCapture", error));
   };
 
@@ -294,7 +297,11 @@ function ReportProblem({
         if (info.status === "loading") return;
         void copyText(info.status === "failed" ? text.trim() : reportText(text, info.value)).then(
           () => setStatus(info.status === "failed" ? "copied-alone" : "copied"),
-          (error: unknown) => reportFailure("report.copy", error),
+          (error: unknown) => {
+            // said: help.report.status.copy-failed
+            reportFailure("report.copy", error);
+            setStatus("copy-failed");
+          },
         );
       }}
       onOpen={(route) => {
