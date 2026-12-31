@@ -333,7 +333,7 @@ export async function startReply(
   /** How many of the reply's changes the last check covered: the next covers those after. */
   let checkedSteps = 0;
   let checkedHeld = 0;
-  /** Whether the reply has asked for what it needs to write a component (#2169). */
+  /** Whether the reply writes a component, or has asked for what it needs to (#2169). */
   let writesCode = false;
   let modelCalls = 0;
   let toolCalls = 0;
@@ -343,7 +343,7 @@ export async function startReply(
     if (toolCalls >= REPLY_CAPS.toolCalls) return ended(done("tool-cap"));
     toolCalls += 1;
     const { name, arguments: argumentText } = asked.function;
-    writesCode ||= BEFORE_CODE_TOOLS.includes(name);
+    writesCode ||= BEFORE_CODE_TOOLS.includes(name) || CODE_TOOLS.includes(name);
     // As the panel shows it: the model's own name and id go only back to the model.
     const tool = TOOL_NAME.test(name) ? name : "unknown";
     const callId =

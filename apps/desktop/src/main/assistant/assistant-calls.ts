@@ -13,6 +13,13 @@ import { pause } from "../pause.js";
 /** How long a tool call the person's editing held up waits before it's asked once more (§6.2). */
 const BUSY_RETRY_MS = 2_000;
 
+/**
+ * How long the MCP client waits for a tool: the longest a timer takes, for its own minute would end
+ * a change the person is still being asked about, and a component's check comes out of the same
+ * minute (#2169). The window's bridge has the limits (`ai-ipc.ts`), and Stop closes a question.
+ */
+const TOOL_WAIT_MS = 2 ** 31 - 1;
+
 /** The longest step label the panel takes. */
 const LABEL_MAX = 300;
 
@@ -115,7 +122,11 @@ export async function callTool(
     try {
       // Not stopped part way: the window runs a command however its asker gives up, so the call
       // finishes and its change is kept in the reply's steps (#1046's review).
-      const text = textOf(await options.tools.callTool({ name, arguments: input }));
+      const text = textOf(
+        await options.tools.callTool({ name, arguments: input }, undefined, {
+          timeout: TOOL_WAIT_MS,
+        }),
+      );
       let answer: z.infer<typeof answerSchema> | undefined;
       try {
         const parsed = answerSchema.safeParse(JSON.parse(text));

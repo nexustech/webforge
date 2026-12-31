@@ -313,6 +313,14 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
       expect(asked(other)).toEqual([REPLY_CAPS.maxTokens, REPLY_CAPS.maxTokens]);
     });
 
+    it("is longer after code sent without asking how, to put it right", async () => {
+      const got = await reply(
+        [{ tools: [{ name: "createComponent", args: { source: "x" } }] }, { text: "Done." }],
+        { createComponent: () => ({ status: "refused", message: "No." }) },
+      );
+      expect(asked(got)).toEqual([REPLY_CAPS.maxTokens, CODE_MAX_TOKENS]);
+    });
+
     it.each([400, 402, 422])(
       "goes back to the usual when a model refuses it with a %i, for the rest of the reply",
       async (status) => {
@@ -672,6 +680,49 @@ describe("held changes (6.9e, Review before applying)", () => {
       "AI (Assistant): Edited Feature text",
     ]);
     expect(other.texts.size).toBe(0);
+  });
+});
+
+it("applies a change to a new component of the site's own inside another element (#2169)", async () => {
+  const calls = [
+    {
+      name: "createComponent",
+      input: { source: "x" },
+      change: { label: "Added “Card”" },
+      made: "custom:draft",
+    },
+    {
+      name: "addNode",
+      input: { type: "Columns" },
+      change: { label: "Added Columns", target: { pageId: "home", nodeId: "d-columns" } },
+      made: "d-columns",
+      snapshot: {
+        id: "d-columns",
+        type: "Columns",
+        content: [{ id: "d-card", type: "custom:draft" }],
+      },
+    },
+    {
+      name: "updateFields",
+      input: { nodeId: "d-card", values: { title: "Lunch" } },
+      change: { label: "Edited “Card”" },
+    },
+  ];
+  const site = toolLayer({
+    createComponent: () => ({ ...changed("Added “Card”"), id: "custom:site" }),
+    addNode: () => ({ ...changed("Added Columns"), id: "s-columns" }),
+    updateFields: () => changed("Edited “Card”"),
+    pageTree: () => ({
+      status: "done",
+      data: [
+        { id: "s-columns", type: "Columns", content: [{ id: "s-card", type: "custom:site" }] },
+      ],
+    }),
+  });
+  await applyHeld(site.client, calls, () => true);
+  expect(site.called.at(-1)).toMatchObject({
+    name: "updateFields",
+    args: { nodeId: "s-card", values: { title: "Lunch" } },
   });
 });
 

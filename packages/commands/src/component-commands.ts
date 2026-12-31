@@ -2,13 +2,11 @@ import { formatNames, t } from "@webforge/i18n";
 import {
   COMPONENT_SOURCE_MAX,
   type ComponentDraft,
-  type NodeDoc,
   type SiteDoc,
   type StoredComponent,
 } from "@webforge/model";
 import {
   addedComponent,
-  type CatalogueComponent,
   changedComponent,
   componentOfType,
   componentReach,
@@ -19,7 +17,7 @@ import {
 } from "@webforge/site-components/catalogue-data";
 import { z } from "zod";
 import { type CheckedCode, defineCodeCommand } from "./define.js";
-import { examplesInput, type Given, givenBy, markStarting, startingUnchanged } from "./examples.js";
+import { examplesInput, givenBy, madeUpIn, markStarting, startingUnchanged } from "./examples.js";
 import { type Failure, invalid, type PlanContext, type Refused, refused } from "./plan.js";
 import type { CodeProblem } from "./types.js";
 
@@ -111,12 +109,6 @@ export const refusedCode = (problems: readonly CodeProblem[]): Failure => ({
   problems,
 });
 
-/** `node`, a use of `component` as it's now changed to, with the example marks its new words need. */
-const usedWith =
-  (names: readonly string[], given: Given) =>
-  (node: NodeDoc, component: Pick<CatalogueComponent, "fields" | "defaults">): NodeDoc =>
-    markStarting(node, component, names, given);
-
 /** The commands whose code is checked before they're planned. */
 export const CODE_COMMANDS = {
   /** Makes one of the site's own sections or elements, from its code (C10). */
@@ -124,7 +116,7 @@ export const CODE_COMMANDS = {
     description: `Makes a new kind of section or element of the site's own, for what the built-in types can't do: look at components first, and use one of those if it's close. It joins the Add panel, on no page yet: its answer's id is its type, which addNode places. One undo step. ${BOTH}`,
     input: z.strictObject({ source, examples: examplesInput }),
     codeOf: (_site, input) => ({ source: input.source }),
-    plan(site, input, _context, { draft, warnings }: CheckedCode) {
+    plan(site, input, context, { draft, warnings }: CheckedCode) {
       const has = alreadyHas(site, draft);
       if (has !== undefined) return has;
       const added = addedComponent(draft);
@@ -137,7 +129,10 @@ export const CODE_COMMANDS = {
         kind: "insert",
         id: component.type,
         recipe,
-        madeUp: { component, names: input.examples ?? [] },
+        madeUp: {
+          component,
+          names: madeUpIn(component, input.examples ?? [], givenBy(site, context)),
+        },
         notes: [
           `Its type is "${component.type}": place it with addNode, with values for the facts you were given. The person keeps its code with Keep the Code…, in the Edit panel, once it's on a page and selected. Until then the page shows a placeholder and it's left off the website: tell them so.`,
           ...warned(warnings),
@@ -172,20 +167,24 @@ export const CODE_COMMANDS = {
       }
       const has = alreadyHas(site, draft, old);
       if (has !== undefined) return has;
-      const known = context.madeUp?.(old);
-      // Whatever starting words it keeps are as they were: made up, or not known (#2169).
-      const names = [
-        ...(input.examples ?? []),
-        ...startingUnchanged(old.descriptor, draft.descriptor).filter(
-          (name) => known === undefined || known.includes(name),
-        ),
-      ];
+      const given = givenBy(site, context);
+      const names = input.examples ?? [];
+      const unchanged = startingUnchanged(old.descriptor, draft.descriptor);
       const changed = changedComponent(site, old, draft, {
         // Not the code its owner kept any more.
         kept: false,
-        use: usedWith(names, givenBy(site, context)),
+        // A use that shows the new starting words is marked for them, as a new one is.
+        use: (node, component) => markStarting(node, component, { names, given, unchanged }),
       });
       if (changed === undefined || changed === "unchanged") return NOT_KEPT;
+      const known = context.madeUp?.(old);
+      // Whatever starting words it keeps are as they were: made up, or not known (#2169).
+      const madeUp = [
+        ...madeUpIn(changed.component, names, given).filter((name) => !unchanged.includes(name)),
+        ...unchanged.filter(
+          (name) => known === undefined || known.includes(name) || names.includes(name),
+        ),
+      ];
       const name = shownComponentName(changed.component.descriptor);
       const losing = fieldsLosing(site, old, draft.descriptor);
       const { uses, pages } = componentReach(site, old);
@@ -196,7 +195,7 @@ export const CODE_COMMANDS = {
         kind: "props",
         id: old.type,
         recipe: changed.recipe,
-        madeUp: { component: changed.component, names },
+        madeUp: { component: changed.component, names: madeUp },
         ...(pages <= 1
           ? {}
           : {

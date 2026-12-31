@@ -14,6 +14,7 @@ import {
   type NodeDoc,
   plainText,
   type SiteDoc,
+  type StoredComponent,
   sameJson,
   siteFactKeys,
   TESTIMONIAL_EXAMPLE,
@@ -244,6 +245,34 @@ export function placedWith(
   };
 }
 
+/** The fields of `node` marked as examples, a list's for a mark in one of its items. */
+const markedFields = (node: NodeDoc): ReadonlySet<string> =>
+  new Set(exampleFields(node.props).map((mark) => itemExampleOf(mark)?.list ?? mark));
+
+/**
+ * The fields whose starting words in `component`, one of the site's own, an AI made up (#2169): the
+ * `names` it gave, and any with a detail that wasn't `given`, which it may not have said.
+ */
+export function madeUpIn(
+  component: Pick<StoredComponent, "type" | "descriptor">,
+  names: readonly string[],
+  given: Given,
+): readonly string[] {
+  const { type, descriptor } = component;
+  const fresh: NodeDoc = { type, props: { id: type } };
+  const marked = markedFields(markStarting(fresh, descriptor, { names, given }));
+  return [...new Set([...names, ...marked])];
+}
+
+/** What {@link markStarting} judges a use of a component's starting words by. */
+type StartingRules = {
+  /** The fields the app said it made up. */
+  readonly names: readonly string[];
+  readonly given: Given;
+  /** The fields whose starting words are as they were, which are left as they are. */
+  readonly unchanged?: readonly string[];
+};
+
 /**
  * `node`, a use of one of the site's own components, now `component`, with the starting words it
  * shows for want of its own judged as written (#2169): one of `names`, or with a detail that wasn't
@@ -252,18 +281,17 @@ export function placedWith(
 export function markStarting(
   node: NodeDoc,
   component: Starting,
-  names: readonly string[],
-  given: Given,
+  { names, given, unchanged: same = [] }: StartingRules,
 ): NodeDoc {
-  const shown = startingTexts(component).filter((name) => node.props[name] === undefined);
+  const shown = startingTexts(component).filter(
+    (name) => node.props[name] === undefined && !same.includes(name),
+  );
   if (shown.length === 0) return node;
   const values = Object.fromEntries(shown.map((name) => [name, component.defaults[name]]));
   const judged: NodeDoc = { ...node, props: { ...node.props, ...values } };
   markWritten(judged, { component, values, flagged: names }, given);
-  const marks = exampleFields(judged.props);
-  const plain = shown.filter(
-    (name) => !marks.some((mark) => (itemExampleOf(mark)?.list ?? mark) === name),
-  );
+  const marked = markedFields(judged);
+  const plain = shown.filter((name) => !marked.has(name));
   if (plain.length === shown.length) return node;
   for (const name of plain) delete judged.props[name];
   return judged;
@@ -276,10 +304,10 @@ export function markStarting(
 export function markMadeUp(node: NodeDoc, component: Starting, names: readonly string[]): void {
   const values = Object.fromEntries(
     startingTexts(component)
-      .filter((name) => names.includes(name))
+      .filter((name) => names.includes(name) && node.props[name] !== undefined)
       .map((name) => [name, node.props[name]]),
   );
-  // Only what the AI said: its details were compared with what it was given when it wrote them.
+  // Only those: its details were compared with what it was given when it wrote them (`madeUpIn`).
   markWritten(node, { component, values, flagged: names }, () => true);
 }
 

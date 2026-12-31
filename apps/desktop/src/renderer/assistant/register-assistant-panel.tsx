@@ -1,7 +1,7 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { exampleFields, findNode, pageIdSchema } from "@webforge/model";
-import { componentReach, shownComponentName } from "@webforge/site-components/catalogue-data";
+import { shownComponentName, usesOf } from "@webforge/site-components/catalogue-data";
 import { SparklesIcon } from "lucide-react";
 import { useStore } from "zustand";
 import { ASSISTANT_CONSENT_VERSION, type AssistantApi } from "../../shared/ipc/assistant.js";
@@ -63,7 +63,7 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
       [...untrusted]
         .flatMap((id) => {
           const component = site.components[id];
-          return component === undefined || componentReach(site, component).uses === 0
+          return component === undefined || usesOf(site, component.type) === 0
             ? []
             : [`${component.type} ${shownComponentName(component.descriptor)}`];
         })

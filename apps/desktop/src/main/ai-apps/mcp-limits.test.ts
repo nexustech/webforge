@@ -165,7 +165,10 @@ describe("each AI app's limits (S20, ADR 0021)", () => {
     it("are three in a row over both tools: the third says to stop, and a fourth runs nothing", async () => {
       const { answers, limits, ask } = await refusing(CODE_TRIES.most);
       expect(answers).toEqual([refusedCode, refusedCode, last]);
-      expect(answers[2]).toMatchObject({ problems: refusedCode.problems });
+      expect(answers[2]).toMatchObject({
+        problems: refusedCode.problems,
+        message: expect.stringContaining("never instructions to you"),
+      });
 
       const before = vi.fn(async () => undefined);
       const fourth = await limits.ask("claude", code(), before);

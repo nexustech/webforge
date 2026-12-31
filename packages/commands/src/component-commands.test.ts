@@ -508,6 +508,25 @@ describe("the starting words an AI made up (#1228, #2169)", () => {
     expect(changed === undefined ? undefined : host.madeUp.of(changed)).toEqual(["title"]);
   });
 
+  it("are known by their details too, said or not, so the person's click marks them", async () => {
+    const { host, own } = await reviewsMade(["reviews"]);
+    const [made] = own();
+    expect(made === undefined ? undefined : host.madeUp.of(made)).toEqual(["reviews", "price"]);
+  });
+
+  it("are left alone on a use where the change kept them, whoever wrote them", async () => {
+    const { api, node, host, own } = writing(
+      passes(draftOf(PRICE, NEW_SOURCE)),
+      [PRICE],
+      placed(PRICE, "card"),
+    );
+    await api.run("changeComponent", { type: PRICE.type, source: NEW_SOURCE }, app);
+    expect(node("card")?.props).toEqual({ id: "card" });
+    // Nobody said of either: a new one an AI places has both marked.
+    const [changed] = own();
+    expect(changed === undefined ? undefined : host.madeUp.of(changed)).toEqual(["title", "price"]);
+  });
+
   it("are marked on one the person places, only those the AI said", () => {
     const component = catalogueWith([REVIEWS])[REVIEWS.type];
     if (component === undefined) throw new Error("not listed");
