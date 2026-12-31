@@ -34,11 +34,18 @@ import {
   UPSERT_DOCUMENT,
 } from "./connection.js";
 import { stamped } from "./content-check.js";
-import { createProjectFile, stageProjectFile, untimed, writeInPlace } from "./create-project.js";
+import { createProjectFile, untimed, writeInPlace } from "./create-project.js";
 import { ProjectFileError, ReadOnlyProjectError, StoreWriteError } from "./errors.js";
 import { type Reclaimable, reclaimableIn } from "./give-back.js";
 import { sha256 } from "./hash.js";
-import { type AnyMetaEntry, META, type MetaName, type MetaRead, type MetaValue } from "./meta.js";
+import {
+  type MetaName,
+  type MetaRead,
+  type MetaValue,
+  metaEntry,
+  metaRow,
+  UPSERT_META,
+} from "./meta.js";
 import { FORMAT_VERSION, LIVE_SITE_VERSIONS } from "./schema.js";
 import {
   migrateSchema,
@@ -57,57 +64,24 @@ import {
   toVersionInfo,
   VERSION_COLUMNS,
 } from "./store-rows.js";
-import {
-  type AssetInfo,
-  type CreateProjectOptions,
-  type DocumentChange,
-  kindOf,
-  type NewAsset,
-  type NewVersion,
-  type OpenProjectOptions,
-  type ProjectInfo,
-  type SaveVersionOptions,
-  type StoredBlob,
-  type StoredDocument,
-  type StoredFormats,
-  type VersionInfo,
-  type VersionManifest,
-  type VersionUpdate,
-  type WriteParts,
+import type {
+  AssetInfo,
+  CreateProjectOptions,
+  DocumentChange,
+  NewAsset,
+  NewVersion,
+  OpenProjectOptions,
+  ProjectInfo,
+  SaveVersionOptions,
+  StoredBlob,
+  StoredDocument,
+  StoredFormats,
+  VersionInfo,
+  VersionManifest,
+  VersionUpdate,
+  WriteParts,
 } from "./store-types.js";
-
-/**
- * A new project built and opened under a temporary name, to be filled before it's placed (#1870):
- * see {@link ProjectStore.stage}.
- */
-export type StagedProject = {
-  /** The project, open on its temporary file: everything written to it goes there. */
-  readonly store: ProjectStore;
-  /** Where it is until it's placed: for the storage writer's own connection to it. */
-  readonly tempPath: string;
-  /**
-   * Closes it, renames it over the path it's for, and opens it there. Every other connection to it
-   * must be closed first: one still open leaves a journal, which fails the move.
-   */
-  readonly place: () => ProjectStore;
-  /** Closes it and deletes it, leaving the path it was for as it was. */
-  readonly discard: () => void;
-};
-
-/** A version's `renamed` column: the person's name, trimmed, or `NULL` for none (#1484). */
-const renamedColumn = (name: string | undefined): string | null => {
-  const renamed = name?.trim() ?? "";
-  return renamed === "" ? null : renamed;
-};
-
-/**
- * {@link META}'s entry for `name`, which must be one of its own: never `constructor` or another
- * name an object has from its prototype (#1968).
- */
-function metaEntry(name: string): AnyMetaEntry {
-  if (!Object.hasOwn(META, name)) throw new TypeError(`"${name}" isn't one of the site's settings`);
-  return META[name as MetaName];
-}
+import { INSERT_VERSION, renamedColumn, versionRow } from "./version-rows.js";
 
 /** `value` read as JSON; `undefined` when it isn't a string of JSON. */
 function jsonOf(value: unknown): unknown {
@@ -173,36 +147,6 @@ export class ProjectStore {
     createProjectFile(path, options.name, options.timed);
     const timed = options.timed ?? untimed;
     return timed("check the new file", () => ProjectStore.open(path));
-  }
-
-  /**
-   * Creates a new, empty project to fill before it's at `path` (#1870): built under a temporary
-   * name beside it and opened there. {@link StagedProject.place} moves it over `path` once filled;
-   * until then a file at `path` is as it was, and {@link StagedProject.discard} leaves it so.
-   */
-  static stage(path: string, options: CreateProjectOptions): StagedProject {
-    const staged = stageProjectFile(path, options.name, options.timed);
-    const timed = options.timed ?? untimed;
-    let store: ProjectStore;
-    try {
-      store = timed("check the new file", () => ProjectStore.open(staged.tempPath));
-    } catch (error) {
-      staged.discard();
-      throw error;
-    }
-    return {
-      store,
-      tempPath: staged.tempPath,
-      place: () => {
-        store.close();
-        staged.place();
-        return ProjectStore.open(path);
-      },
-      discard: () => {
-        store.close();
-        staged.discard();
-      },
-    };
   }
 
   /**
@@ -429,59 +373,13 @@ export class ProjectStore {
     });
   }
 
-  /**
-   * Adds a saved version as it was in another project, with its own id, name, reason and time and
-   * its documents: a version brought in from a site's ZIP (4.7). It goes after the versions this
-   * project has, so add them oldest first.
-   */
-  addVersion(
-    version: NewVersion,
-    documents: readonly { readonly id: string; readonly kind: string; readonly content: unknown }[],
-  ): void {
-    this.#write(() => {
-      // Sorted by id, as readManifest lists them.
-      const manifest: VersionManifest = [...documents]
-        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-        .map(({ id, kind, content }) => ({
-          id,
-          kind,
-          hash: this.#insertBlob(Buffer.from(JSON.stringify(content), "utf8"), JSON_MIME),
-        }));
-      this.#insertVersion(
-        { ...version, siteFormat: siteFormatOf(documents), thumbnailHash: undefined },
-        manifest,
-      );
-    });
-  }
-
   #insertVersion(
     version: NewVersion &
       Pick<VersionInfo, "siteFormat" | "thumbnailHash"> &
       Partial<Pick<VersionInfo, "publishedTo">>,
     documents: VersionManifest,
   ): void {
-    const kind = kindOf(version.reason);
-    this.#prepare(
-      `INSERT INTO versions (id, name, kind, created_at, format_version, manifest, reason,
-         site_format, thumbnail_hash, published_to, renamed, kept)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      version.id,
-      version.name,
-      kind,
-      version.createdAt,
-      FORMAT_VERSION,
-      JSON.stringify({ documents }),
-      version.reason,
-      version.siteFormat,
-      version.thumbnailHash ?? null,
-      version.publishedTo === undefined
-        ? null
-        : JSON.stringify(versionPublishSchema.parse(version.publishedTo)),
-      renamedColumn(version.renamed),
-      // Only a version Webforge saved can be kept: the person's own are kept anyway.
-      version.kept === true && kind === "auto" ? 1 : 0,
-    );
+    this.#prepare(INSERT_VERSION).run(...versionRow(version, documents));
   }
 
   /**
@@ -735,14 +633,9 @@ export class ProjectStore {
 
   /** Remembers the site's setting `name` (#1992, see {@link META}) as `value`, checked first. */
   writeMeta<K extends MetaName>(name: K, value: MetaValue<K>): void {
-    const entry = metaEntry(name);
-    const checked: unknown = entry.schema.parse(value);
-    const stored = entry.json ? JSON.stringify(checked) : z.string().parse(checked);
+    const row = metaRow(name, value);
     this.#write(() => {
-      this.#prepare(
-        `INSERT INTO meta (key, value) VALUES (?, ?)
-         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
-      ).run(entry.key, stored);
+      this.#prepare(UPSERT_META).run(...row);
     });
   }
 

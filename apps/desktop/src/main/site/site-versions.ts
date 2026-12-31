@@ -1,15 +1,8 @@
+import type { VersionPublish, VersionReason } from "@webforge/model";
 import {
-  SiteFormatError,
-  siteDocSchema,
-  type VersionPublish,
-  type VersionReason,
-} from "@webforge/model";
-import {
-  ProjectFileError,
   type ProjectStore,
   ReadOnlyProjectError,
-  type SitePackage,
-  sitePackageOf,
+  readVersionSite as readVersionSiteIn,
   type VersionInfo,
   type VersionManifest,
   type VersionUpdate,
@@ -26,6 +19,7 @@ import type {
   VersionSummary,
 } from "../../shared/ipc/versions.js";
 import { logFailure } from "../log.js";
+import type { SiteReader, VersionRead } from "./site-readers.js";
 import type { SiteStore } from "./site-store.js";
 
 // The open site's versions (F-SITE-4, 4.6): each call on the opening it was made for (R6), through
@@ -210,52 +204,42 @@ export function deleteVersion(site: SiteStore, id: string): Promise<DeleteVersio
   );
 }
 
-/** Version `id`'s site in `store`, migrated, or why not. */
-function versionSiteIn(
-  store: ProjectStore,
-  id: string,
-): Exclude<ReadVersionSiteResult, { status: "failed" }> {
-  try {
-    const read = store.readVersionSite(id);
-    if (read === undefined) return { status: "not-found" };
-    const checked = siteDocSchema.safeParse(read);
-    return checked.success
-      ? { status: "ok", site: checked.data }
-      : { status: "unreadable", reason: "invalid" };
-  } catch (error) {
-    if (error instanceof SiteFormatError || error instanceof ProjectFileError) {
-      logFailure("Webforge could not read a version of a site", error);
-      return {
-        status: "unreadable",
-        reason: error instanceof SiteFormatError ? error.code : "invalid",
-      };
-    }
-    throw error;
-  }
-}
-
 /** Version `id`'s site, migrated to this Webforge's site format, to preview or restore it. */
 export function readVersionSite(site: SiteStore, id: string): Promise<ReadVersionSiteResult> {
   return site.withStore<ReadVersionSiteResult>(
     "shared",
-    (store) => versionSiteIn(store, id),
+    (store) => {
+      const read = readVersionSiteIn(store, id);
+      if (read.status !== "unreadable") return read;
+      if (read.error !== undefined) {
+        logFailure("Webforge could not read a version of a site", read.error);
+      }
+      return { status: "unreadable", reason: read.reason };
+    },
     failed,
   );
 }
 
-/** A version as a site of its own, or why it can't be read. */
-export type VersionPackageResult =
-  | { readonly pack: SitePackage }
-  | Exclude<ReadVersionSiteResult, { status: "ok" }>;
-
-/** Version `id` as a site of its own, with what it reaches, to open as a new site (P5). */
-export function versionPackage(site: SiteStore, id: string): Promise<VersionPackageResult> {
-  return site.withStore<VersionPackageResult>(
-    "shared",
-    (store) => {
-      const read = versionSiteIn(store, id);
-      return read.status === "ok" ? { pack: sitePackageOf(store, read.site) } : read;
-    },
-    failed,
+/**
+ * Reads version `id` with what it reaches, to open as a new site (P5), with `reader`, in its thread
+ * (#2751). On the gate's exclusive side: the thread's connection locks the file for reading, so
+ * saves wait for it here, not on main's thread. `canceled` once another site has opened.
+ */
+export function readVersionToOpen(
+  site: SiteStore,
+  id: string,
+  reader: Pick<SiteReader, "readVersion">,
+): Promise<VersionRead> {
+  const notRead = (reason: StaleReason): VersionRead =>
+    reason === "stale-session" ? { status: "canceled" } : { status: "failed", reason: "corrupt" };
+  return reader.readVersion(id, (read) =>
+    site.withStore<VersionRead>(
+      "exclusive",
+      () => {
+        const path = site.openPath();
+        return path === undefined ? notRead("no-site") : read(path);
+      },
+      notRead,
+    ),
   );
 }

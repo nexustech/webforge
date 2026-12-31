@@ -120,6 +120,7 @@ describe("projectFeature", () => {
     expect(session.create).toHaveBeenCalledWith("/sites/Bakery.wforge", {
       name: "Rosa's Bakery",
       build: expect.any(Function),
+      beforeOpen: expect.any(Function),
     });
   });
 
@@ -685,12 +686,20 @@ describe("a site's ZIP (4.7)", () => {
 
   it("opens a site's ZIP as a new site, named as it was, where the person chooses", async () => {
     const zip = await siteZip("Rosa's Bakery");
-    const chooseNewProjectPath = vi.fn(async (_name: string) => "/sites/Rosa.wforge");
+    const at = join(tempDir(), "new.wforge");
+    const chooseNewProjectPath = vi.fn(async (_name: string) => at);
     const beforeSwitch = vi.fn(async () => "go" as const);
     const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
       { beforeSwitch, chosen, country: () => "GB" },
+    );
+    vi.mocked(session.create as unknown as ProjectSession["create"]).mockImplementation(
+      async (path, newSite) => {
+        // As a session does, but for opening it: a ZIP is built by its own thread, not this writer.
+        await newSite?.build({} as NewSiteWriter, path);
+        return opened;
+      },
     );
 
     await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
@@ -698,17 +707,14 @@ describe("a site's ZIP (4.7)", () => {
     // After each dialog: the window says it's opening from then (#1745, #1788).
     expect(chosen).toHaveBeenCalledTimes(2);
     expect(beforeSwitch).toHaveBeenCalled();
-    expect(session.create).toHaveBeenCalledWith("/sites/Rosa.wforge", {
+    expect(session.create).toHaveBeenCalledWith(at, {
       name: "Rosa's Bakery",
-      fill: expect.any(Function),
+      build: expect.any(Function),
+      beforeOpen: expect.any(Function),
     });
 
-    // Its fill writes the site, with its version, into the new file.
-    const fill = (session.create.mock.calls[0] as unknown[] | undefined)?.[1] as {
-      fill: (target: { store: ProjectStore }) => Promise<void>;
-    };
-    const target = ProjectStore.create(join(tempDir(), "new.wforge"), { name: "Rosa's Bakery" });
-    await fill.fill({ store: target });
+    // What it built is the site, with its version, in the new file.
+    const target = ProjectStore.open(at);
     expect(target.readSite().settings.general.name).toBe("Rosa's Bakery");
     // In the language it was saved with, on a computer in the UK too: only New Site's follows it.
     expect(target.readSite().settings.general.language).toBe("en");

@@ -1,0 +1,210 @@
+import { removeUnfinished } from "@webforge/storage";
+import type { ProjectFailureReason, ProjectResult } from "../../shared/ipc-contract.js";
+import type { WriterOutcomeOf } from "../../shared/storage-writer-protocol.js";
+import { log, logFailure } from "../log.js";
+import type { StorageWriter } from "../storage-writer.js";
+import { defaultTimers, type Timers } from "../timers.js";
+import { siteBuilt } from "./site-built.js";
+
+// Opening a site's ZIP (4.7), or a version of the open site (4.6), as a new site (#2751, ADR 0029's
+// addendum). Reading one, and building the new site's file from it, takes a thread of its own for
+// each opening, so main's thread waits on neither, however large the site or slow the disk. What
+// was read stays in the thread; it goes with it.
+
+/** How long an opening waits for its thread to end: one stuck on the disk ends when that does. */
+const STOP_WAIT_MS = 2_000;
+
+/** Why a site's ZIP can't be opened, as the open dialog's failure says it. */
+const SITE_ZIP_FAILURES = {
+  "not-a-site-zip": "not-a-project",
+  damaged: "corrupt",
+  "newer-format": "newer-format",
+  "older-format": "older-format",
+  "too-large": "too-large",
+} as const satisfies Record<
+  Extract<WriterOutcomeOf<"read-site-zip">, { status: "refused" }>["reason"],
+  ProjectFailureReason
+>;
+
+/** Builds the new site's file at `path`, named `name`, from what was read; throws if it can't. */
+export type BuildReadSite = (path: string, name: string) => Promise<void>;
+
+/** Nothing read: why, or `canceled` when it was stopped, as Webforge quits, say. */
+type NotRead = Extract<ProjectResult, { status: "failed" | "canceled" }>;
+
+/** What came of reading a version: what builds the new site from it, or why not. */
+export type VersionRead = { readonly status: "read"; readonly build: BuildReadSite } | NotRead;
+
+/** What one opening reads, and builds from, in its own thread. */
+export type SiteReader = {
+  /** Reads and checks the site's ZIP at `path`; `name` is the site's. */
+  readZip(
+    path: string,
+  ): Promise<
+    { readonly status: "read"; readonly name: string; readonly build: BuildReadSite } | NotRead
+  >;
+  /**
+   * Reads version `id` of the open site. `holding` runs the read with the site's path, holding the
+   * store gate alone: the thread locks the file for reading, and a save that met the lock would
+   * hold main's thread. The read ends only once the thread has let the file go, stopped or not.
+   */
+  readVersion(
+    id: string,
+    holding: (read: (sitePath: string) => Promise<VersionRead>) => Promise<VersionRead>,
+  ): Promise<VersionRead>;
+};
+
+/** One opening's thread, and what it's doing. */
+type Opening = {
+  readonly thread: Pick<StorageWriter, "ask" | "stop">;
+  /** Reading a version, or waiting to, so holding back any save that comes after. */
+  readingVersion: boolean;
+  /** The site whose file it's building now. */
+  building: string | undefined;
+  /** Settled once the thread has ended, or has had its time to. */
+  stopped: Promise<void> | undefined;
+};
+
+/** What `read`, the thread's answer, means for the version's opening. */
+function versionRead(
+  read: WriterOutcomeOf<"read-version">,
+  buildFrom: (token: number) => BuildReadSite,
+): VersionRead {
+  switch (read.status) {
+    case "read":
+      return { status: "read", build: buildFrom(read.token) };
+    case "not-found":
+      return { status: "failed", reason: "not-found" };
+    case "unreadable":
+    case "failed":
+      log.error("Webforge could not read a version of a site", { code: read.code });
+      return { status: "failed", reason: read.status === "unreadable" ? "corrupt" : "unknown" };
+  }
+}
+
+/** The threads that read sites to open as new ones: see {@link createSiteReaders}. */
+export type SiteReaders = ReturnType<typeof createSiteReaders>;
+
+/** Makes the threads `start` gives, one for each opening. */
+export function createSiteReaders(
+  start: () => Pick<StorageWriter, "ask" | "stop">,
+  timers: Timers = defaultTimers,
+) {
+  const openings = new Set<Opening>();
+
+  /** Ends the opening's thread, whatever it's doing, for good. */
+  const stop = (opening: Opening): Promise<void> => {
+    opening.stopped ??= new Promise((resolve) => {
+      const timer = timers.setTimeout(resolve, STOP_WAIT_MS);
+      opening.thread
+        .stop()
+        .catch((error: unknown) => logFailure("Webforge could not stop reading a site", error))
+        .finally(() => {
+          timers.clearTimeout(timer);
+          resolve();
+        });
+    });
+    return opening.stopped;
+  };
+
+  const readerOf = (opening: Opening): SiteReader => {
+    const { thread } = opening;
+    /** Builds from what the thread read as `token`; the thread has nothing more to do after it. */
+    const buildFrom =
+      (token: number): BuildReadSite =>
+      async (path, name) => {
+        // Asked, a stopped thread would start again, with nothing read.
+        if (opening.stopped !== undefined) throw new Error("The site's reading was stopped");
+        opening.building = path;
+        try {
+          siteBuilt(
+            await thread.ask("build-read-site", { read: token, sitePath: path, name }),
+            "The new site couldn't be built from what was read",
+          );
+        } finally {
+          // Left as it is once stopped: `closing` removes what the build leaves.
+          if (opening.stopped === undefined) opening.building = undefined;
+          // What was read, up to 2 GiB, goes now, not once the person has answered a question.
+          void stop(opening);
+        }
+      };
+    return {
+      async readZip(path) {
+        if (opening.stopped !== undefined) return { status: "canceled" };
+        const read = await thread.ask("read-site-zip", { path });
+        if (opening.stopped !== undefined) return { status: "canceled" };
+        switch (read.status) {
+          case "read":
+            return { status: "read", name: read.name, build: buildFrom(read.token) };
+          case "refused":
+            return { status: "failed", reason: SITE_ZIP_FAILURES[read.reason] };
+          case "not-found":
+            return { status: "failed", reason: "not-found" };
+          case "failed":
+            log.error("Webforge could not read a site's ZIP", { code: read.code });
+            return { status: "failed", reason: "unknown" };
+        }
+      },
+      async readVersion(version, holding) {
+        opening.readingVersion = true;
+        try {
+          return await holding(async (sitePath) => {
+            // Stopped while it waited for the gate: asked, the thread would start again.
+            if (opening.stopped !== undefined) return { status: "canceled" };
+            const read = await thread.ask("read-version", { sitePath, version });
+            if (opening.stopped !== undefined) {
+              await opening.stopped;
+              return { status: "canceled" };
+            }
+            return versionRead(read, buildFrom);
+          });
+        } finally {
+          opening.readingVersion = false;
+        }
+      },
+    };
+  };
+
+  return {
+    /** Runs `work` with a thread of its own to read a site in, stopped once it's over. */
+    async withReader<T>(work: (reader: SiteReader) => Promise<T>): Promise<T> {
+      const opening: Opening = {
+        thread: start(),
+        readingVersion: false,
+        building: undefined,
+        stopped: undefined,
+      };
+      openings.add(opening);
+      try {
+        return await work(readerOf(opening));
+      } finally {
+        openings.delete(opening);
+        void stop(opening);
+      }
+    },
+    /**
+     * Stops any version being read, whose opening is then cancelled: before the open site's last
+     * changes are saved as it closes or gives way to another, since that save would wait behind the
+     * read, and could run out of time and be lost.
+     */
+    stopReadingVersions(): void {
+      for (const opening of openings) if (opening.readingVersion) void stop(opening);
+    },
+    /** As Webforge quits: every thread stopped, and the unfinished file of a build removed. */
+    async closing(): Promise<void> {
+      await Promise.all(
+        [...openings].map(async (opening) => {
+          const { building } = opening;
+          await stop(opening);
+          if (building === undefined) return;
+          try {
+            removeUnfinished(building);
+          } catch (error) {
+            // The next site made there removes it.
+            logFailure("Webforge could not remove a new site it stopped making", error);
+          }
+        }),
+      );
+    },
+  };
+}

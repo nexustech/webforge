@@ -7,7 +7,6 @@ import {
   SiteFormatError,
   safeFileName,
   sha256HexSchema,
-  siteDocuments,
   siteFromDocuments,
   VERSION_NAME_MAX,
   versionKindSchema,
@@ -17,11 +16,12 @@ import {
 // with the one the desktop app's main bundle declares in a chunk it shares.
 import { unzipSync } from "fflate/browser";
 import { z } from "zod";
+import type { NewSiteContent } from "./create-project.js";
 import { sha256 } from "./hash.js";
 import type { ProjectStore } from "./project-store.js";
 import {
-  fillFromSitePackage,
   packageBlobs,
+  packageContent,
   packageProject,
   type SitePackage,
   sitePackageProjectSchema,
@@ -468,14 +468,10 @@ export function readSiteZip(data: Uint8Array): SiteZip {
 }
 
 /**
- * Fills `store`, a new, empty project, with the site read from a ZIP: its package (the files,
- * Media, site and project's choices), then its versions in their order. The project's id and
- * creation time stay the new file's own, so publishing tells the copy from the original (A8).
+ * What `buildSiteFile` fills a new site's file with from a ZIP: its package (the files, Media, site
+ * and project's choices) and its versions. The project's id and creation time are the new file's
+ * own, so publishing tells the copy from the original (A8).
  */
-export function fillFromSiteZip(store: ProjectStore, zip: SiteZip): void {
-  fillFromSitePackage(store, zip.sitePackage);
-  // Oldest first, so they list in the same order.
-  for (const { version, site } of [...zip.versions].reverse()) {
-    store.addVersion(version, siteDocuments(site));
-  }
+export function siteZipContent(zip: SiteZip): NewSiteContent {
+  return { ...packageContent(zip.sitePackage), versions: zip.versions };
 }

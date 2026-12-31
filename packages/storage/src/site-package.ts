@@ -1,6 +1,8 @@
-import { type SiteDoc, siteDocuments } from "@webforge/model";
+import { type SiteDoc, SiteFormatError, siteDocSchema, siteDocuments } from "@webforge/model";
 import { z } from "zod";
 import { reachableBlobs } from "./blob-reach.js";
+import type { NewSiteContent } from "./create-project.js";
+import { ProjectFileError } from "./errors.js";
 import { META, PACKAGED_META, type PackagedMetaName } from "./meta.js";
 import type { ProjectStore } from "./project-store.js";
 import type { NewAsset, StoredBlob } from "./store-types.js";
@@ -88,18 +90,53 @@ export function packageBlobs(
   return { media, files };
 }
 
-/** `site` as `store` holds it, with what it reaches, as a package (4.6 opens a version so). */
+/** `site` as `store` holds it, with what it reaches, as a package. */
 export function sitePackageOf(store: ProjectStore, site: SiteDoc): SitePackage {
   return { site, ...packageBlobs(store, [site]), project: packageProject(store) };
 }
 
+/** What `buildSiteFile` fills a new site's file with from `pack`. */
+export function packageContent(pack: SitePackage): NewSiteContent {
+  return {
+    files: pack.files,
+    // Without the hashes: the build takes its own of the bytes, so none is stored under another's.
+    assets: pack.media.map((asset) => ({ asset })),
+    site: pack.site,
+    project: pack.project,
+  };
+}
+
+/** A version's site, migrated and checked, or why it can't be read. */
+export type VersionSite =
+  | { readonly status: "ok"; readonly site: SiteDoc }
+  | { readonly status: "not-found" }
+  | {
+      readonly status: "unreadable";
+      readonly reason: "invalid" | SiteFormatError["code"];
+      /** What reading it threw, for the caller's log, by its code only. */
+      readonly error?: unknown;
+    };
+
 /**
- * Fills `store`, a new, empty project, with `pack`: its files and Media first, then the site that
- * names them, then the project's choices. Run as a new site's fill, before the site opens.
+ * Version `id`'s site in `store`, migrated to this Webforge's site format and checked: to preview,
+ * restore or republish it on main, or to open it as a new site in a thread (#2751).
  */
-export function fillFromSitePackage(store: ProjectStore, pack: SitePackage): void {
-  for (const file of pack.files) store.putBlob(file.data, file.mime);
-  for (const item of pack.media) store.putAsset(item);
-  store.saveSite(pack.site);
-  for (const name of PACKAGED_META) store.writeMeta(name, pack.project[name]);
+export function readVersionSite(store: ProjectStore, id: string): VersionSite {
+  try {
+    const read = store.readVersionSite(id);
+    if (read === undefined) return { status: "not-found" };
+    const checked = siteDocSchema.safeParse(read);
+    return checked.success
+      ? { status: "ok", site: checked.data }
+      : { status: "unreadable", reason: "invalid" };
+  } catch (error) {
+    if (error instanceof SiteFormatError || error instanceof ProjectFileError) {
+      return {
+        status: "unreadable",
+        reason: error instanceof SiteFormatError ? error.code : "invalid",
+        error,
+      };
+    }
+    throw error;
+  }
 }

@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
@@ -22,6 +23,8 @@ import {
 } from "@webforge/model";
 import { pngHeader } from "@webforge/model/testing";
 import {
+  type CreateProjectStep,
+  type CreateStepTimer,
   FORMAT_VERSION,
   ProjectFileError,
   ProjectStore,
@@ -42,7 +45,12 @@ import { log } from "./log.js";
 import { makeNewSite, shippedTemplateReader } from "./new-site.js";
 import { projectFeature } from "./project-ipc.js";
 import type { ProjectSession } from "./project-session.js";
-import { projectDepsForTest, scoped, sessionForTest } from "./project-session.test-helper.js";
+import {
+  newSiteOf,
+  projectDepsForTest,
+  scoped,
+  sessionForTest,
+} from "./project-session.test-helper.js";
 import type { SiteStoreAccess } from "./project-session-events.js";
 import { createStorageWriter, type StorageWriter } from "./storage-writer.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
@@ -138,6 +146,7 @@ describe("ProjectSession", () => {
         ]);
         if (built.status !== "built") throw new Error("The site wasn't built");
       },
+      beforeOpen: async () => "go",
     });
 
     expect(result).toMatchObject({
@@ -174,6 +183,7 @@ describe("ProjectSession", () => {
             shippedTemplateReader(TEMPLATES_DIR),
             "US",
           ),
+        beforeOpen: async () => "go",
       });
 
       // The start screen's message for a create that failed, as when main built the file.
@@ -198,62 +208,72 @@ describe("ProjectSession", () => {
   /** The files in the test's folder that a create made under a temporary name (#1870). */
   const temporary = () => readdirSync(dir).filter((name) => /\.tmp(-journal)?$/.test(name));
 
-  it("keeps the current site, and makes no file, when filling a new one fails (2.14a, #1852, #1870)", async () => {
+  /** A build's steps, `failing` run and then failed, as a full disk fails it. */
+  const failAt =
+    (failing: CreateProjectStep): CreateStepTimer =>
+    (step, run) => {
+      const result = run();
+      if (step === failing) throw new Error("SQLITE_FULL");
+      return result;
+    };
+
+  it("keeps the current site, and makes no file, when building a new one fails (2.14a, #1852, #1870)", async () => {
     await session.create(join(dir, "good.wforge"));
-    let filled: ProjectStore | undefined;
     const made = join(dir, "new.wforge");
 
-    const result = await session.create(made, {
-      name: "New",
-      fill: async ({ store }) => {
-        filled = store;
-        throw new Error("A template's image is missing");
-      },
-    });
+    const result = await session.create(
+      made,
+      newSiteOf("New", site, { timed: failAt("save the site") }),
+    );
 
     expect(result).toEqual({ status: "failed", reason: "not-made" });
     expect(session.current()?.fileName).toBe("good.wforge");
-    // Filled under a temporary name, then closed and deleted: nothing is left at either.
-    expect(() => filled?.readDocuments()).toThrow();
+    // Built under a temporary name, then deleted: nothing is left at either.
     expect(existsSync(made)).toBe(false);
     expect(temporary()).toEqual([]);
   });
 
-  it.each([
-    ["a damaged template image", false],
-    ["a full disk as it saves the site", true],
-  ])("leaves the site a new one would replace as it was, after %s (#1870)", async (_, saved) => {
-    const existing = join(dir, "existing.wforge");
-    await session.create(existing);
-    await session.commit(changedDocuments(undefined, site));
-    await session.create(join(dir, "other.wforge"));
-    const before = readFileSync(existing);
+  it.each(["store the images", "save the site"] as const)(
+    "leaves the site a new one would replace as it was, when it fails to %s (#1870)",
+    async (failing) => {
+      const existing = join(dir, "existing.wforge");
+      await session.create(existing);
+      await session.commit(changedDocuments(undefined, site));
+      await session.create(join(dir, "other.wforge"));
+      const before = readFileSync(existing);
 
-    const result = await session.create(existing, {
-      name: "New",
-      fill: async ({ store }) => {
-        if (saved) store.saveSite(site);
-        throw new Error(saved ? "SQLITE_FULL" : "A template's image is missing");
-      },
-    });
+      const result = await session.create(
+        existing,
+        newSiteOf("New", site, { timed: failAt(failing) }),
+      );
 
-    expect(result).toEqual({ status: "failed", reason: "not-made" });
-    expect(session.current()?.fileName).toBe("other.wforge");
-    expect(readFileSync(existing)).toEqual(before);
-    expect(temporary()).toEqual([]);
-  });
+      expect(result).toEqual({ status: "failed", reason: "not-made" });
+      expect(session.current()?.fileName).toBe("other.wforge");
+      expect(readFileSync(existing)).toEqual(before);
+      expect(temporary()).toEqual([]);
+    },
+  );
 
   it("opens the site it would replace again, as it was, when that was the open one (#1870)", async () => {
     const open = join(dir, "open.wforge");
     await session.create(open);
     await session.commit(changedDocuments(undefined, site));
     const sessionId = session.current()?.sessionId;
+    const beforeOpen = vi.fn(async () => "go" as const);
+    const renamed = { ...site, settings: { ...site.settings } };
+    renamed.settings.general = { ...renamed.settings.general, name: "Typed meanwhile" };
 
     const result = await session.create(open, {
       name: "New",
-      fill: async () => {
-        throw new Error("A template's image is missing");
+      build: async () => {
+        // What's typed while the site is closed to be replaced: refused for now, so autosave keeps
+        // it and tries again (`no-site`), never as another site's, which it would drop (#2751).
+        expect(await session.commit(changedDocuments(site, renamed), sessionId)).toMatchObject({
+          reason: "no-site",
+        });
+        throw new Error("SQLITE_FULL");
       },
+      beforeOpen,
     });
 
     expect(result).toEqual({ status: "failed", reason: "not-made" });
@@ -261,29 +281,33 @@ describe("ProjectSession", () => {
     expect(session.current()).toMatchObject({ fileName: "open.wforge", sessionId });
     expect(await session.readSite()).toEqual({ status: "ok", site });
     expect(temporary()).toEqual([]);
+    expect(beforeOpen).not.toHaveBeenCalled();
+    // Autosave's next try, in the same opening, is saved.
+    await session.commit(changedDocuments(site, renamed), sessionId);
+    expect(await session.readSite()).toEqual({ status: "ok", site: renamed });
   });
 
-  it("puts a new site over the one it replaces only once it's filled, naming nothing else (#1870)", async () => {
+  it("puts a new site over the one it replaces only once it's built, naming nothing else (#1870)", async () => {
     const existing = join(dir, "existing.wforge");
     await session.create(existing);
     await session.create(join(dir, "other.wforge"));
-    let filledAt = "";
+    let builtAt = "";
     // What Recent, the backups, the daily version and the features hear of the site.
     const opened = vi.fn();
     session.listen({ opened });
 
-    const result = await session.create(existing, {
-      name: "Rosa's Bakery",
-      fill: async ({ store }) => {
-        // Filled where it's being made, not yet over the old file.
-        filledAt = readdirSync(dir)
-          .filter((name) => name.endsWith(".tmp"))
-          .join();
-        store.saveSite(site);
-      },
-    });
+    const result = await session.create(
+      existing,
+      newSiteOf("Rosa's Bakery", site, {
+        timed: (step, run) => {
+          // Built where it's being made, not yet over the old file.
+          if (step === "flush the new file") builtAt = temporary().join();
+          return run();
+        },
+      }),
+    );
 
-    expect(filledAt).toMatch(/^\.existing\.wforge\.[0-9a-f-]{36}\.tmp$/);
+    expect(builtAt).toMatch(/^\.existing\.wforge\.[0-9a-f-]{36}\.tmp$/);
     expect(result).toMatchObject({ status: "opened", project: { fileName: "existing.wforge" } });
     // The session, and so Recent, backups, the daily version and the editor's state, which take
     // its path, name the site's own file; no temporary file is left.
@@ -291,6 +315,44 @@ describe("ProjectSession", () => {
     expect(opened.mock.calls.map(([, path]) => path)).toEqual([existing]);
     expect(await session.readSite()).toEqual({ status: "ok", site });
     expect(temporary()).toEqual([]);
+  });
+
+  it("saves the open site again once the new one is made, before that takes its place (#2751)", async () => {
+    await session.create(join(dir, "open.wforge"));
+    const sessionId = session.current()?.sessionId ?? "";
+    const made = join(dir, "new.wforge");
+
+    const result = await session.create(
+      made,
+      newSiteOf("New", site, {
+        beforeOpen: async () => {
+          // The new file is whole, and the open site still takes what was typed meanwhile.
+          expect(existsSync(made)).toBe(true);
+          await session.commit(changedDocuments(undefined, site), sessionId);
+          return "go";
+        },
+      }),
+    );
+
+    expect(result).toMatchObject({ status: "opened", project: { fileName: "new.wforge" } });
+    const left = ProjectStore.open(join(dir, "open.wforge"));
+    expect(left.readSite()).toEqual(site);
+    left.close();
+  });
+
+  it("keeps the open site, and the new file whole and unopened, when its last changes can't be saved (#2751)", async () => {
+    await session.create(join(dir, "open.wforge"));
+    const made = join(dir, "new.wforge");
+
+    expect(
+      await session.create(made, newSiteOf("New", site, { beforeOpen: async () => "stay" })),
+    ).toEqual({ status: "canceled" });
+
+    expect(session.current()?.fileName).toBe("open.wforge");
+    expect(temporary()).toEqual([]);
+    // Let go too: on Windows an open file couldn't be moved.
+    renameSync(made, join(dir, "moved.wforge"));
+    expect((await session.open(join(dir, "moved.wforge"))).status).toBe("opened");
   });
 
   it("saves a copy of the open site as a ZIP that opens again as a new site (4.7)", async () => {

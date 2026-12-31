@@ -5,6 +5,7 @@ import { createOpenQueue } from "../open-queue.js";
 import type { RecentSites } from "../recent-sites.js";
 import type { UnsavedChoice } from "../unsaved-question.js";
 import type { PageEvents } from "../window-pages.js";
+import type { SiteReaders } from "./site-readers.js";
 
 /**
  * Whether the open site may go (#3018): `go`, its changes saved, or nobody knows as the window
@@ -26,6 +27,11 @@ const CAPTURE_TIMEOUT_MS = 5_000;
 export type SiteSwitchOptions = {
   /** The open site's file, if any. */
   readonly currentPath: () => string | undefined;
+  /**
+   * What reads a site's ZIP or a version to open as a new site (#2751). As another site takes the
+   * open one's place, any version being read is stopped before the save that would wait behind it.
+   */
+  readonly readers: Pick<SiteReaders, "withReader" | "stopReadingVersions">;
   /** Asks the renderer to save its last changes (`app:flush`). */
   readonly requestFlush: () => Promise<FlushAnswer>;
   /** The latest changes aren't saved: asks whether to close the site all the same (#3018). */
@@ -88,12 +94,8 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       // The thumbnail is a nicety; the Recent list shows the site without one.
     }
   };
-  /**
-   * Saves the open site, asks if it can't be, and pictures it; does nothing without an open site.
-   * No picture of a site left unsaved: it would show changes the file lacks.
-   */
-  const leaveSite = async (): Promise<LeaveAnswer> => {
-    if (options.currentPath() === undefined) return "go";
+  /** Saves the open site's last changes, and asks if they can't be. */
+  const saveOrAsk = async (): Promise<LeaveAnswer> => {
     if ((await options.requestFlush()) === "not-saved") {
       // The window's notice that a site is opening hides under the question (#1788), and shows
       // again only if one still is.
@@ -108,9 +110,26 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       options.tellWindow?.(projectEvents.chosen);
       return "left-unsaved";
     }
-    await takePicture();
     return "go";
   };
+  /**
+   * Saves the open site, asks if it can't be, and pictures it; does nothing without an open site.
+   * No picture of a site left unsaved: it would show changes the file lacks.
+   */
+  const leaveSite = async (): Promise<LeaveAnswer> => {
+    if (options.currentPath() === undefined) return "go";
+    options.readers.stopReadingVersions();
+    const answer = await saveOrAsk();
+    if (answer === "go") await takePicture();
+    return answer;
+  };
+  /**
+   * Saves the open site once more, just before a new site that took a while to make takes its
+   * place (#2751): `left` is what `leaveSite` answered before, and only a site it saved is saved
+   * again, so nobody is asked twice about changes they chose to leave.
+   */
+  const saveAgain = async (left: LeaveAnswer): Promise<LeaveAnswer> =>
+    left === "go" && options.currentPath() !== undefined ? saveOrAsk() : left;
   /** How many pages the editor's window has started loading: the one it shows, by number. */
   let page = 0;
   const forPage = async <R extends ProjectResult>(work: () => Promise<R>): Promise<R> => {
@@ -135,6 +154,8 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
      */
     switches: {
       beforeSwitch: leaveSite,
+      saveAgain,
+      readers: options.readers,
       queue,
       chosen: () => options.tellWindow?.(projectEvents.chosen),
       asking: () => options.tellWindow?.(projectEvents.asking),

@@ -13,7 +13,8 @@ import { FILE_REFUSALS } from "./file-refusals.js";
 // takes two steps: the thread prepares it (reads, checks and hashes the file) while the main
 // process goes on using the site's file, then stores it while the main process waits at the store
 // gate. Pasted and downloaded files are stored in one step, and so is the clean-up as a site
-// closes (#664), each with the gate's exclusive side. Both sides parse what they receive.
+// closes (#664), each with the gate's exclusive side. A site's ZIP and a version are opened as a new
+// site in two steps too (#2751): read, then built. Both sides parse what they receive.
 
 /** Where an import's bytes come from: a file the main process found (never the renderer), or bytes. */
 const importSourceSchema = z.union([
@@ -88,6 +89,29 @@ const buildSiteRequestSchema = z.strictObject({
       }),
     )
     .max(MAX_FILES),
+});
+
+/** Read and check the site's ZIP at `path` (4.7), and keep it under this message's id, as its token. */
+const readSiteZipRequestSchema = z.strictObject({ path: z.string().min(1) });
+
+/**
+ * Read version `version` of the site at `sitePath`, with what it reaches (4.6), and keep it under this
+ * message's id, as its token. Reads only, through a connection of its own, which locks the file
+ * for reading: the main process holds the open site's store gate alone meanwhile.
+ */
+const readVersionRequestSchema = z.strictObject({
+  sitePath: z.string().min(1),
+  version: z.string().min(1).max(100),
+});
+
+/**
+ * Build a new site's file at `sitePath`, whole, named `name`, from what was read under `read`, then
+ * move it into place over whatever was there (#2751, ADR 0029). What was read is used up.
+ */
+const buildReadSiteRequestSchema = z.strictObject({
+  read: idSchema,
+  sitePath: z.string().min(1),
+  name: z.string().min(1).max(200),
 });
 
 /**
@@ -178,7 +202,7 @@ const storeOutcomeSchema = z.discriminatedUnion("status", [
 /** See {@link storeOutcomeSchema}. */
 export type StoreOutcome = z.infer<typeof storeOutcomeSchema>;
 
-/** The steps of building a New Site file the writer times, under the names main records them by. */
+/** The steps of building a new site's file the writer times, under the names main records them by. */
 const BUILD_SITE_STEPS = [
   "make the file",
   "store the images",
@@ -188,7 +212,7 @@ const BUILD_SITE_STEPS = [
 ] as const;
 
 /**
- * What came of building a New Site file: built, with each step's time and when it ended (ms since
+ * What came of building a new site's file: built, with each step's time and when it ended (ms since
  * 1970), for the E2E tests' step times (#1560); or not, with the error's code when there was one.
  */
 const buildSiteOutcomeSchema = z.discriminatedUnion("status", [
@@ -209,6 +233,31 @@ const buildSiteOutcomeSchema = z.discriminatedUnion("status", [
 
 /** See {@link buildSiteOutcomeSchema}. */
 export type BuildSiteOutcome = z.infer<typeof buildSiteOutcomeSchema>;
+
+/**
+ * What came of reading a site's ZIP: `read`, held by the thread under `token`, and the site's name;
+ * `refused`, as `SiteZipError` says why; or `not-found`, no file there.
+ */
+const readSiteZipOutcomeSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("read"), token: idSchema, name: z.string().min(1) }),
+  z.strictObject({
+    status: z.literal("refused"),
+    reason: z.enum(["not-a-site-zip", "damaged", "newer-format", "older-format", "too-large"]),
+  }),
+  z.strictObject({ status: z.literal("not-found") }),
+  z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
+]);
+
+/**
+ * What came of reading a version: `read`, held by the thread under `token`; `not-found`, no such
+ * version; or `unreadable`, not a site this Webforge opens, with the code of what reading it threw.
+ */
+const readVersionOutcomeSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("read"), token: idSchema }),
+  z.strictObject({ status: z.literal("not-found") }),
+  z.strictObject({ status: z.literal("unreadable"), code: failureCodeSchema.exactOptional() }),
+  z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
+]);
 
 /** What came of storing files' bytes: their hashes, in order, or not stored. */
 const putBlobsOutcomeSchema = z.discriminatedUnion("status", [
@@ -254,6 +303,9 @@ export const WRITER_JOBS = {
   "put-blobs": { request: putBlobsRequestSchema, outcome: putBlobsOutcomeSchema },
   "clean-up": { request: cleanUpRequestSchema, outcome: cleanUpOutcomeSchema },
   "build-site": { request: buildSiteRequestSchema, outcome: buildSiteOutcomeSchema },
+  "read-site-zip": { request: readSiteZipRequestSchema, outcome: readSiteZipOutcomeSchema },
+  "read-version": { request: readVersionRequestSchema, outcome: readVersionOutcomeSchema },
+  "build-read-site": { request: buildReadSiteRequestSchema, outcome: buildSiteOutcomeSchema },
 } as const;
 
 /** The kinds of job the storage writer takes. */
@@ -276,6 +328,12 @@ export const storageWriterMessageSchema = z.discriminatedUnion("type", [
   WRITER_JOBS["put-blobs"].request.extend({ id: idSchema, type: z.literal("put-blobs") }),
   WRITER_JOBS["clean-up"].request.extend({ id: idSchema, type: z.literal("clean-up") }),
   WRITER_JOBS["build-site"].request.extend({ id: idSchema, type: z.literal("build-site") }),
+  WRITER_JOBS["read-site-zip"].request.extend({ id: idSchema, type: z.literal("read-site-zip") }),
+  WRITER_JOBS["read-version"].request.extend({ id: idSchema, type: z.literal("read-version") }),
+  WRITER_JOBS["build-read-site"].request.extend({
+    id: idSchema,
+    type: z.literal("build-read-site"),
+  }),
   /** Forget the bytes prepared under `prepared`: the import goes no further. Never answered. */
   z.strictObject({ id: idSchema, type: z.literal("discard"), prepared: idSchema }),
 ]);

@@ -42,6 +42,9 @@ const READERS = [
   "close",
 ];
 
+/** The version the calls below save, change and delete. */
+let version = "";
+
 /** Every method that changes the file, with a call that does. */
 const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
   saveSite: (store) => store.saveSite(testSite()),
@@ -55,28 +58,20 @@ const WRITERS: Record<string, (store: ProjectStore) => unknown> = {
       mime: "image/png",
       originalName: "photo.png",
     }),
-  saveVersion: (store) => store.saveVersion("Before the change", "manual"),
-  addVersion: (store) =>
-    store.addVersion(
-      {
-        id: "v-imported",
-        name: "From a ZIP",
-        reason: "before-restore",
-        createdAt: "2026-10-30T09:00:00.000Z",
-      },
-      [{ id: "theme", kind: "theme", content: { preset: "light" } }],
-    ),
-  // The version addVersion added.
+  saveVersion: (store) => {
+    version = store.saveVersion("Before the change", "before-restore").id;
+  },
+  // The version saveVersion saved, from here to deleteVersion.
   recordPublish: (store) =>
-    store.recordPublish("v-imported", {
+    store.recordPublish(version, {
       destinationId: "d1",
       publishedAt: "2026-10-30T10:00:00.000Z",
       check: "live",
     }),
-  updateVersion: (store) => store.updateVersion("v-imported", { name: "Renamed", kept: true }),
+  updateVersion: (store) => store.updateVersion(version, { name: "Renamed", kept: true }),
   setVersionThumbnail: (store) =>
-    store.setVersionThumbnail("v-imported", new Uint8Array([0xff, 0xd8, 0xff])),
-  deleteVersion: (store) => store.deleteVersion("v-imported"),
+    store.setVersionThumbnail(version, new Uint8Array([0xff, 0xd8, 0xff])),
+  deleteVersion: (store) => store.deleteVersion(version),
   pruneAutoVersions: (store) => {
     store.saveVersion("Daily", "daily");
     return store.pruneAutoVersions(0);

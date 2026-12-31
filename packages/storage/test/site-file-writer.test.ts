@@ -6,7 +6,13 @@ import { testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { ProjectFileError, ProjectStore, SiteFileWriter, worthGivingBack } from "../src/index.js";
+import {
+  buildSiteFile,
+  ProjectFileError,
+  ProjectStore,
+  SiteFileWriter,
+  worthGivingBack,
+} from "../src/index.js";
 import { collectGarbageAt } from "./support/collect-garbage.js";
 
 // The storage writer's connection (R13b, ADR 0013): it writes imports, pasted and downloaded files
@@ -46,15 +52,13 @@ const asset = (mediaId: string) => ({
 });
 
 /**
- * Versions saved oldest first, from a site's ZIP as `addVersion` adds them, with ids chosen so the
+ * Versions saved oldest first, brought in as a site's ZIP brings them, with ids chosen so the
  * table's key (`id`) orders them neither as saved nor the reverse; two deleted, so rowids have
  * gaps; and two publishes on the same date, so which one the live site came from rests on rowid
  * by both of `LIVE_SITE_VERSIONS`' rules (#2205). Gives the file's path.
  */
 function projectWithVersions(): string {
-  const path = createProject();
-  const store = ProjectStore.open(path);
-  store.saveSite(testSite());
+  const path = join(tempDir(), "site.wforge");
   const saved: [string, VersionReason][] = [
     ["v6", "daily"],
     ["v3", "on-publish"],
@@ -65,12 +69,14 @@ function projectWithVersions(): string {
     ["v7", "manual"],
     ["v4", "daily"],
   ];
-  for (const [index, [id, reason]] of saved.entries()) {
-    const createdAt = `2026-11-0${index + 1}T09:00:00.000Z`;
-    store.addVersion({ id, name: id, reason, createdAt }, [
-      { id: "theme", kind: "theme", content: { preset: "light" } },
-    ]);
-  }
+  const site = testSite();
+  const versions = saved.map(([id, reason], index) => ({
+    version: { id, name: id, reason, createdAt: `2026-11-0${index + 1}T09:00:00.000Z` },
+    site,
+  }));
+  // Given newest first, as a ZIP lists them.
+  buildSiteFile(path, "Writer", { assets: [], site, versions: versions.reverse() });
+  const store = ProjectStore.open(path);
   const publish = { destinationId: "d1", publishedAt: "2026-11-09T10:00:00.000Z" } as const;
   store.recordPublish("v3", { ...publish, check: "live" });
   store.recordPublish("v1", { ...publish, check: "live" });

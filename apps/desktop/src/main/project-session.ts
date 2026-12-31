@@ -39,7 +39,7 @@ import {
 import { dailyVersionCheck } from "./daily-version.js";
 import { setUiState, uiState } from "./editor-state.js";
 import { log, logFailure } from "./log.js";
-import { type NewSiteFill, newSiteStore } from "./new-site.js";
+import { type NewSiteToMake, newSiteStore } from "./new-site.js";
 import { failure, summarise } from "./project-results.js";
 import { type ProjectSessionEvents, type SiteStoreAccess, tell } from "./project-session-events.js";
 import { bindToSite, type SessionSite, SITE_OPERATIONS } from "./session-site.js";
@@ -288,15 +288,18 @@ export class ProjectSession {
    * Creates a site at `path` (adding `.wforge` if missing), named after the file, and opens it.
    * An existing file at `path` is replaced; the save dialog has already asked the user.
    *
-   * New Site (2.14a) gives `newSite`: the site's name as typed, and `build`, which has the storage
-   * writer build the whole file, pages, theme and Media, off the main thread, before it opens
-   * (#2614). A site's ZIP and a version opened as a new site give `fill`, which writes into a
-   * staged file on main. Either way the file is made under a temporary name it is moved from only
-   * once whole: one that fails leaves a file at `path` as it was, and the open site stays open
+   * New Site (2.14a), a site's ZIP and a version opened as a new site give `newSite`: the site's
+   * name, and `build`, which has a thread build the whole file, pages, theme and Media, off the main
+   * thread, before it opens (#2614, #2751). The file is made under a temporary name it is moved from
+   * only once whole: one that fails leaves a file at `path` as it was, and the open site stays open
    * (#1870). One made whole that then won't open is removed, unless it replaced another, and the
    * failure says so ({@link beforeMaking}, #3162).
+   *
+   * The open site goes on being edited while the file is built, so what was typed meanwhile is saved
+   * before the new site takes its place (`beforeOpen`): `canceled` when it can't be and the person
+   * kept working. Not when the new site replaces the open one's own file: that site has gone.
    */
-  async create(path: string, newSite?: NewSiteFill): Promise<ProjectResult> {
+  async create(path: string, newSite?: NewSiteToMake): Promise<ProjectResult> {
     const target = withProjectExtension(path);
     // The current site's file can't be replaced while it is open: it is closed first, and opened
     // again, as the same opening, if the new site can't be made.
@@ -314,6 +317,16 @@ export class ProjectSession {
       (store) => ({ store }),
       (error: unknown) => ({ error }),
     );
+    if ("store" in made && replaced === undefined && newSite !== undefined) {
+      const answer = await newSite.beforeOpen().catch((error: unknown) => {
+        made.store.close();
+        throw error;
+      });
+      if (answer === "stay") {
+        made.store.close();
+        return { status: "canceled" };
+      }
+    }
     const result = await timeStepLater("open the session", () =>
       this.#replaceWith(target, () => {
         if ("error" in made) throw made.error;

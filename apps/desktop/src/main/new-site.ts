@@ -13,24 +13,28 @@ import type {
   PrepareOutcome,
 } from "../shared/storage-writer-protocol.js";
 import { e2eValue } from "./e2e-hooks.js";
-import { logFailure } from "./log.js";
 import type { SessionStores } from "./session-stores.js";
-import { recordSteps, timeStep, timeStepLater } from "./step-timings.js";
+import { siteBuilt } from "./site/site-built.js";
+import type { LeaveAnswer } from "./site/site-switch.js";
+import { timeStep, timeStepLater } from "./step-timings.js";
 import type { StorageWriter } from "./storage-writer.js";
 
 /**
- * What makes a new site's content, and its name (2.14a):
- * - `build`: New Site. The storage writer builds the whole file at the site's path, off the main
- *   thread, and main only opens it (#2614, ADR 0029).
- * - `fill`: a site's ZIP and a version opened as a new site. Main fills a staged file, under a
- *   temporary name beside the path (#1870); #2751 asks whether the writer may build these too.
+ * A new site to make: its name, and what has a thread build its whole file at the site's path, off
+ * the main thread, which main then only opens (#2614, #2751, ADR 0029). New Site builds with the
+ * storage writer it's given; a site's ZIP and a version with the thread that read them
+ * (`site-readers.ts`).
  */
-export type NewSiteFill =
-  | {
-      readonly name: string;
-      readonly build: (writer: NewSiteWriter, path: string) => Promise<void>;
-    }
-  | { readonly name: string; readonly fill: (target: NewSiteTarget) => Promise<void> };
+export type NewSiteToMake = {
+  readonly name: string;
+  readonly build: (writer: NewSiteWriter, path: string) => Promise<void>;
+  /**
+   * Once the file is made and before it takes the open site's place: saves what the person typed
+   * meanwhile, as the window goes on working while the file is built (#2751). `stay` when that
+   * can't be saved and they kept working: the new file stays where they asked for it, unopened.
+   */
+  readonly beforeOpen: () => Promise<LeaveAnswer>;
+};
 
 /** Reads the shipped template `id`, or throws when it is missing or doesn't pass its schemas. */
 export type TemplateReader = (id: TemplateId) => TemplateFolder;
@@ -69,9 +73,6 @@ export type NewSiteWriter = {
   readonly discard: (prepared: PreparedImport) => void;
 };
 
-/** The new site's file as a site's ZIP, or a version, fills it before it opens (#1870). */
-type NewSiteTarget = { readonly store: ProjectStore };
-
 /**
  * How New Site has `writer` make the new site's file, off the main thread as imports are (R13b,
  * ADR 0029). No gate: the file isn't the open site's, and nothing else has it open.
@@ -95,40 +96,21 @@ export function newSiteWriter(writer: Pick<StorageWriter, "ask" | "discard">): N
 }
 
 /**
- * A new site's file at `path`, made as `newSite` says, if it says, and opened:
- * - **built** by the storage writer (New Site), which moves it over `path` only once whole, then
- *   opened here ("check the new file"), the one step on main, a read as every opening's is;
- * - **filled** on main (a site's ZIP, a version opened as a new site), under a temporary name
- *   beside `path`, then moved over it (#1870).
- *
- * Either way a file at `path` is replaced only by a whole new site: one that fails (a damaged
- * template image, a full disk) or a crash leaves it as it was, and the temporary file goes.
+ * A new site's file at `path`, built off main as `newSite` says, if it says, and opened: "check the
+ * new file", the one step on main, a read as every opening's is. A file at `path` is replaced only
+ * by a whole new site (#1870): one that fails (a damaged template image, a full disk) or a crash
+ * leaves it as it was, and the temporary file goes.
  */
 export async function newSiteStore(
-  stores: Pick<SessionStores, "openStore" | "createStore" | "stageStore">,
+  stores: Pick<SessionStores, "openStore" | "createStore">,
   writer: StorageWriter,
   path: string,
   name: string,
-  newSite?: NewSiteFill,
+  newSite?: NewSiteToMake,
 ): Promise<ProjectStore> {
   if (newSite === undefined) return stores.createStore(path, name);
-  if ("build" in newSite) {
-    await newSite.build(newSiteWriter(writer), path);
-    return timeStep("check the new file", () => stores.openStore(path));
-  }
-  const staged = stores.stageStore(path, name);
-  try {
-    await newSite.fill({ store: staged.store });
-    return staged.place();
-  } catch (error) {
-    try {
-      staged.discard();
-    } catch (discardError) {
-      // The fill's own error is the one to report.
-      logFailure("Webforge could not remove a new site it couldn't make", discardError);
-    }
-    throw error;
-  }
+  await newSite.build(newSiteWriter(writer), path);
+  return timeStep("check the new file", () => stores.openStore(path));
 }
 
 /**
@@ -195,15 +177,10 @@ export async function makeNewSite(
   if (styleBrief !== undefined) general.styleBrief = styleBrief;
   const items = await prepareImages(writer, folder);
   const built = await writer.build(path, request.name, site, items);
-  // A build that fails throws with the writer's error code, so the log says what it said when
-  // main built the file; one that succeeds records the steps it timed (#1560), under their names.
-  if (built.status !== "built") {
-    // A request the thread refused never took its images: let them go. One it took is gone
-    // already, and discarding it does nothing.
-    for (const item of items) writer.discard(item.prepared);
-    throw new SiteBuildError(`Template ${folder.template.id}'s site couldn't be built`, built.code);
-  }
-  recordSteps(built.steps);
+  // A request the thread refused never took its images: let them go. One it took is gone already,
+  // and discarding it does nothing.
+  if (built.status !== "built") for (const item of items) writer.discard(item.prepared);
+  siteBuilt(built, `Template ${folder.template.id}'s site couldn't be built`);
 }
 
 /**
@@ -235,21 +212,5 @@ async function prepareImages(writer: NewSiteWriter, folder: TemplateFolder): Pro
   } catch (error) {
     for (const item of items) writer.discard(item.prepared);
     throw error;
-  }
-}
-
-/**
- * A new site's file the storage writer couldn't build, under the name and code of the error it
- * met there (`SqliteError SQLITE_FULL`, `Error ENOSPC`), so the log names it as it did when main
- * built the file. Never the error's message, which may hold a path.
- */
-class SiteBuildError extends Error {
-  readonly code: string | undefined;
-
-  constructor(message: string, writerCode: string | undefined) {
-    super(message);
-    const [name, code] = (writerCode ?? "").split(" ");
-    this.name = name === undefined || name === "" ? "SiteBuildError" : name;
-    this.code = code;
   }
 }

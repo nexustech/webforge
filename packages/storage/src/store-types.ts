@@ -68,7 +68,7 @@ export type VersionInfo = {
   readonly liveSite: boolean;
 };
 
-/** What {@link ProjectStore.addVersion} takes: a version as another project has it. */
+/** A version as another project has it, brought into a new one (`buildSiteFile`, 4.7). */
 export type NewVersion = Pick<VersionInfo, "id" | "name" | "reason" | "createdAt"> & {
   readonly renamed?: string | undefined;
   readonly kept?: boolean | undefined;

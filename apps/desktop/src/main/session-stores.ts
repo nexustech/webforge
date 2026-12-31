@@ -1,4 +1,4 @@
-import { ProjectStore, type StagedProject, type StoredFormats } from "@webforge/storage";
+import { ProjectStore, type StoredFormats } from "@webforge/storage";
 import { timeStep, writeTimer } from "./step-timings.js";
 
 /** How a `ProjectSession` gets a site's file, each injectable for tests. */
@@ -16,18 +16,14 @@ export type SessionStoreOptions = {
   ) => void;
   /** Creates a site's file; `ProjectStore.create` unless a test wraps it. */
   readonly createStore?: (path: string, name: string) => ProjectStore;
-  /** Creates a site's file to fill before it's placed; `ProjectStore.stage` unless a test wraps it. */
-  readonly stageStore?: (path: string, name: string) => StagedProject;
 };
 
 /** A `ProjectSession`'s ways to a site's file: the options' own, or the storage's. */
-export type SessionStores = Required<
-  Pick<SessionStoreOptions, "openStore" | "createStore" | "stageStore">
->;
+export type SessionStores = Required<Pick<SessionStoreOptions, "openStore" | "createStore">>;
 
 /**
  * `options`' ways to a site's file, each the storage's own where it gives none: opening with the
- * format-change hook and the E2E tests' write timings, creating and staging with the step timings.
+ * format-change hook and the E2E tests' write timings, creating with the step timings.
  */
 export function sessionStores(options: SessionStoreOptions): SessionStores {
   const keep = options.beforeFormatChange;
@@ -54,7 +50,5 @@ export function sessionStores(options: SessionStoreOptions): SessionStores {
       }),
     createStore:
       options.createStore ?? ((path, name) => ProjectStore.create(path, { name, timed: timeStep })),
-    stageStore:
-      options.stageStore ?? ((path, name) => ProjectStore.stage(path, { name, timed: timeStep })),
   };
 }

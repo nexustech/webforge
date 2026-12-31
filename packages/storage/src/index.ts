@@ -1,5 +1,10 @@
 export { reachableBlobs } from "./blob-reach.js";
-export { buildSiteFile, writeInPlace } from "./create-project.js";
+export {
+  buildSiteFile,
+  type NewSiteContent,
+  removeUnfinished,
+  writeInPlace,
+} from "./create-project.js";
 export {
   ProjectFileError,
   type ProjectFileErrorCode,
@@ -7,7 +12,7 @@ export {
   VacuumFailedError,
 } from "./errors.js";
 export { worthGivingBack } from "./give-back.js";
-export { ProjectStore, type StagedProject } from "./project-store.js";
+export { ProjectStore } from "./project-store.js";
 export { APPLICATION_ID, FORMAT_VERSION } from "./schema.js";
 export {
   type BlobAsset,
@@ -16,17 +21,20 @@ export {
   SiteFileWriter,
 } from "./site-file-writer.js";
 export {
-  fillFromSitePackage,
+  packageContent,
+  readVersionSite,
   type SitePackage,
   sitePackageOf,
+  type VersionSite,
 } from "./site-package.js";
 export {
-  fillFromSiteZip,
   readSiteZip,
   SITE_ZIP_MANIFEST,
   SITE_ZIP_MAX_BYTES,
   type SiteZip,
   SiteZipError,
+  type SiteZipErrorCode,
+  siteZipContent,
   siteZipEntries,
   writeSiteZip,
 } from "./site-zip.js";

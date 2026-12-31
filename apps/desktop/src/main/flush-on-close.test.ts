@@ -54,6 +54,7 @@ function setUp(
   const onKept = vi.fn();
   const flushOnClose = createFlushOnClose({
     timeoutMs,
+    beforeSave: () => undefined,
     onClosed,
     beforeClose,
     askUnsaved,
@@ -227,6 +228,22 @@ describe("createFlushOnClose when Windows ends the session (#2432)", () => {
     const { sent, sessionEnds } = setUp();
 
     expect(sessionEnds(["critical", "shutdown"]).preventDefault).not.toHaveBeenCalled();
+    expect(sent).toEqual([["app:flush", 1]]);
+  });
+
+  it("stops what the last save would wait behind before asking for it (#2751)", () => {
+    const { window, sent, emit } = fakeWindow();
+    const sentFirst: number[] = [];
+    const flushOnClose = createFlushOnClose({
+      ...UNWATCHED_CLOSE_STEPS,
+      beforeSave: () => sentFirst.push(sent.length),
+    });
+    flushOnClose.register(fakeIpc().ipc, trustedSender);
+    flushOnClose.install(window);
+
+    emit("close", { preventDefault: vi.fn() });
+
+    expect(sentFirst).toEqual([0]);
     expect(sent).toEqual([["app:flush", 1]]);
   });
 
