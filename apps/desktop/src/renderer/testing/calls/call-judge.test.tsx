@@ -233,6 +233,26 @@ describe("the judge of the calls check (#3100)", () => {
     await expect(found(undefined, contract, { reasons: ["no-such"] })).rejects.toThrow("no-such");
   });
 
+  it("tries each answer a row gives, though its kind says nothing went wrong (#3144)", async () => {
+    const response = z.discriminatedUnion("status", [
+      z.strictObject({ status: z.literal("saved") }),
+      z.strictObject({ status: z.literal("cancelled"), unsure: z.literal(true).optional() }),
+    ]);
+    const contract: IpcEntry = { ...SAVES, response };
+    const answers = { "cancelled, unsure": { status: "cancelled", unsure: true } };
+    expect(await found("says nothing", contract)).toEqual([
+      { when: "fails", what: "nothing is said" },
+    ]);
+    expect(await found("says nothing", contract, { answers })).toEqual([
+      { when: "fails", what: "nothing is said" },
+      { when: "answers cancelled, unsure", what: "nothing is said" },
+    ]);
+    // One the contract doesn't allow is a fault in the row.
+    await expect(
+      found(undefined, contract, { answers: { gone: { status: "gone" } } }),
+    ).rejects.toThrow();
+  });
+
   it("refuses a contract whose failed answer it can't make, so none goes untried", async () => {
     const response = z.strictObject({
       status: z.enum(["saved", "failed"]),

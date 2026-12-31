@@ -39,6 +39,11 @@ export type CallEntry = {
   };
   /** Reasons a failure is tried with besides the first, for those with words of their own. */
   readonly reasons?: readonly string[];
+  /**
+   * Answers tried as failures besides, by name: ones the person must be told of though their kind
+   * alone says nothing went wrong, such as a cancel that may not have been in time (#3144).
+   */
+  readonly answers?: Readonly<Record<string, unknown>>;
   /** The control that makes the call. Left out for one made as the place is drawn. */
   readonly press?: () => HTMLElement;
   /** For a select, the value picked in it, in place of a press. */
@@ -376,6 +381,13 @@ export async function judge(
     if (kind === good.kind || CALLED_OFF.has(kind)) continue;
     const seen = await run(entry, method, { kind: "answers", answer });
     add(`answers ${kind}`, untold(seen, good, held, pressed));
+  }
+  for (const [name, answer] of Object.entries(entry.answers ?? {})) {
+    const seen = await run(entry, method, {
+      kind: "answers",
+      answer: contract.response.parse(answer),
+    });
+    add(`answers ${name}`, untold(seen, good, held, pressed));
   }
   // A call that answers nothing can't say that it did nothing.
   if (pressed && contract.response.safeParse(null).success) {

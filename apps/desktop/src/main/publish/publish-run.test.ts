@@ -730,6 +730,46 @@ describe("Publish (4.5, ADR 0018)", () => {
     expect(cancelled.store.listVersions()).toEqual([]);
   });
 
+  it.each([
+    ["Netlify", "deploy-9"],
+    ["a web host", undefined],
+  ])(
+    "records a publish to %s whose cancel came too late, and says so (#3144)",
+    async (_, version) => {
+      const live = Promise.withResolvers<PublishOutcome>();
+      const { invoke, publish, runner, store } = handlers({ outcome: () => live.promise });
+      const publishing = publish();
+      await vi.waitFor(() => expect(runner.publish).toHaveBeenCalled());
+      await invoke(publishChannels.cancel, OPERATION);
+      live.resolve({ ...LIVE, check: "unchecked", ...(version === undefined ? {} : { version }) });
+
+      expect(await publishing).toMatchObject({
+        status: "published",
+        check: "unchecked",
+        versionSaved: true,
+        tooLate: true,
+      });
+      const [saved] = store.listVersions();
+      expect(saved?.publishedTo).toMatchObject({
+        destinationId: destination.id,
+        check: "unchecked",
+      });
+      expect(saved?.publishedTo?.deploy).toBe(version);
+    },
+  );
+
+  it("says nothing of a cancel for a publish nobody cancelled (#3144)", async () => {
+    expect(await handlers().publish()).not.toHaveProperty("tooLate");
+  });
+
+  it("records nothing, and says it can't tell, when the host couldn't say (#3144)", async () => {
+    const { publish, store } = handlers({
+      outcome: async () => ({ type: "cancelled", unsure: true }),
+    });
+    expect(await publish()).toEqual({ status: "cancelled", unsure: true });
+    expect(store.listVersions()).toEqual([]);
+  });
+
   it("still says the site is live when its version couldn't be saved", async () => {
     const { store, publish } = handlers({ saveFails: true });
     expect(await publish()).toMatchObject({ status: "published", versionSaved: false });

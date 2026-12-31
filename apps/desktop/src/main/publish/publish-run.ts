@@ -99,8 +99,9 @@ const LIVE_KEPT = 5;
  * 3. reads the destination's sign-in from the keychain, only for the destination it was typed for
  *    (S2), and publishes in the export worker, the sign-in passed for that job only (§1);
  * 4. once it is live, whatever the live check found, saves the version it went live with, from
- *    the manifest it read, recording where it went (or records it on the version republished); a
- *    publish that fails or is cancelled saves and records nothing.
+ *    the manifest it read, recording where it went (or records it on the version republished), one
+ *    whose cancel came too late included (#3144); a publish that fails or is cancelled saves and
+ *    records nothing.
  */
 export function publishRunFeature(deps: PublishRunDeps): AppFeature {
   return {
@@ -236,7 +237,9 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               if (outcome.type === "drawings-needed") {
                 throw new Error("a publish asked for drawings it was given");
               }
-              if (outcome.type === "cancelled") return { status: "cancelled" };
+              if (outcome.type === "cancelled") {
+                return { ...cancelled, ...(outcome.unsure === true ? { unsure: true } : {}) };
+              }
               if (outcome.type === "failed") return failedRunResult(outcome);
 
               // 4. Live: when, kept apart from the versions, so the year Site Check says the site
@@ -279,6 +282,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 ...(outcome.restored === true ? { restored: true } : {}),
                 ...(outcome.leftOut === undefined ? {} : { leftOut: outcome.leftOut }),
                 versionSaved,
+                ...(signal.aborted ? { tooLate: true } : {}),
               };
             } catch (error) {
               logFailure("Webforge could not publish the site", error);

@@ -89,8 +89,8 @@ export type KeyFileResult = z.infer<typeof keyFileResultSchema>;
 
 /**
  * How far a publish has come (4.5): its build, then comparing with what
- * the host has (`preparing`), each file sent (`uploading`, which one of how many), and the live
- * site's check (`verifying`).
+ * the host has (`preparing`), each file sent (`uploading`, which one of how many), Netlify making it
+ * live (`finishing`, #3144), and the live site's check (`verifying`).
  */
 export const publishProgressSchema = z.discriminatedUnion("stage", [
   buildProgressSchema,
@@ -99,7 +99,7 @@ export const publishProgressSchema = z.discriminatedUnion("stage", [
     done: z.int().nonnegative(),
     total: z.int().nonnegative(),
   }),
-  z.strictObject({ stage: z.enum(["preparing", "verifying"]) }),
+  z.strictObject({ stage: z.enum(["preparing", "finishing", "verifying"]) }),
 ]);
 
 /** How far a publish has come. */
@@ -211,7 +211,8 @@ export type PublishFailure = (typeof PUBLISH_FAILURE_REASONS)[number];
  * What became of a publish (4.5, ADR 0018): live at `url` (the live check's result with it, and
  * whether the version it went live with was saved, or a republished one's record of it written:
  * not to a read-only site); refused before anything was built, for `count` *Must fix* findings, or
- * a sign-in not saved for the destination as it is (S2); cancelled; or why it failed, by its code.
+ * a sign-in not saved for the destination as it is (S2); cancelled, `unsure` when the host couldn't
+ * say whether that was in time (#3144); or why it failed, by its code.
  * A republish (4.6b) also fails for a version no longer in the site (`no-version`), or one this
  * Webforge can't read (`unreadable-version`). A publish of the site as it is also fails when its
  * latest changes aren't in its file, or the window doesn't say whether they are (#3018).
@@ -229,6 +230,8 @@ const publishResultSchema = z.discriminatedUnion("status", [
     /** The items the build left out, if any (#2937), for *Your site is live* to name. */
     leftOut: reportedWarningsSchema.optional(),
     versionSaved: z.boolean(),
+    /** It was cancelled, too late to stop it (#3144): live, and recorded as any other. */
+    tooLate: z.literal(true).optional(),
   }),
   z.strictObject({
     status: z.literal("must-fix"),
@@ -240,7 +243,7 @@ const publishResultSchema = z.discriminatedUnion("status", [
     drawings: ownDrawingsByKeySchema.optional(),
   }),
   z.strictObject({ status: z.literal("sign-in-needed") }),
-  z.strictObject({ status: z.literal("cancelled") }),
+  z.strictObject({ status: z.literal("cancelled"), unsure: z.literal(true).optional() }),
   z.strictObject({
     status: z.literal("failed"),
     reason: z.enum(PUBLISH_FAILURE_REASONS),
@@ -359,7 +362,10 @@ export const publishChannels = {
     request: z.tuple([sessionIdSchema, operationIdSchema]),
     response: publishDrawingsSchema,
   },
-  /** Cancels publish `operationId`, the previous site left as it was, or a call to `drawings`. */
+  /**
+   * Cancels publish `operationId`, the previous site left as it was unless its own answer says it
+   * was too late or can't tell (#3144), or a call to `drawings`.
+   */
   cancel: {
     channel: "publish:cancel",
     request: z.tuple([operationIdSchema]),

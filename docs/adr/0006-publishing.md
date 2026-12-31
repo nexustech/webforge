@@ -40,7 +40,12 @@ Credentials never go in the `.wforge` file. Item 0.2 checks the Netlify half: di
   2. upload each digest in `required` once (`PUT /deploys/:id/files/:path`, in upload order);
   3. poll `GET /deploys/:id` until `ready`.
 
-  A Netlify deploy is a complete, atomic version of the site. So `removed` is always 0, and a cancelled or failed publish leaves the live site untouched.
+  A Netlify deploy is a complete, atomic version of the site. So `removed` is always 0, and a publish that fails or is cancelled before Netlify has every file leaves the live site untouched.
+- **Cancelling once Netlify may have every file** (#3144). Netlify goes on with such a deploy whether or not anyone waits for it, so stopping the wait isn't a cancel.
+  - `createDeploy` is left to answer, as only the deploy's id can stop it. Then we call `POST /deploys/:id/cancel` and read the deploy until it settles, for at most 10 s in all.
+  - What the deploy says decides the outcome: `error` or gone is `cancelled`; `ready` is `published`; anything else, or no answer, is `cancelled` with `unsure`.
+  - A restore can be cancelled until `restoreDeploy` is sent. Netlify documents no way to undo one, so it's then left to finish. If the site can't be read after it, the address comes from the restore's own answer.
+  - Netlify's documentation doesn't say whether its cancel stops a deploy made of sent files, nor what it answers when it's too late. Neither has been tried on a real site. The outcome doesn't depend on it, as it follows the deploy's state.
 - **Rollback:** `POST /sites/:id/deploys/:deploy/restore` (`restoreDeploy`). Netlify keeps every deploy, so there's nothing for us to store.
 - **Retries:**
   - **429:** waits for `Retry-After` or `X-RateLimit-Reset` (at most 60 s) and retries up to 3 times. Netlify allows 500 requests per minute, and a first publish of an image-heavy site can pass that.
@@ -185,7 +190,7 @@ It also found two things about Netlify sites:
   - `unchecked`: no `https:` address (an FTP destination without its web address), no home page, or cancelled.
 
   The check never throws. The publish is done whatever it finds, and 4.5 words each result.
-- **Cancelling:** while uploading, it ends the run as the publisher's own cancel does, with the previous site usable and nothing checked. While checking, it ends only the check (`unchecked`).
+- **Cancelling:** while uploading, it ends the run as the publisher's own cancel does, with the previous site usable and nothing checked. While checking, it ends only the check (`unchecked`). On Netlify, a cancel that came too late still ends in `published`: main records it as any other, and _Your Site Is Live_ says so (`tooLate`, #3144). So does one on any host while the live site is checked. On FTP and SFTP, one before that ends as `cancelled`, even with the last file sent and the new site live.
 - **Tests:**
   - `run.test.ts` puts the Netlify, FTPS and SFTP publishers through the run on the tests' own servers: Netlify's API check, and the address answered from what the FTP and SFTP servers hold. Each publish is checked as `live`. A publish cancelled at its first upload leaves the old home page, and the stylesheet it names, in place.
   - `verify.test.ts` covers a page rewritten as Netlify and hosts do, an answer that never comes, and one that runs on.

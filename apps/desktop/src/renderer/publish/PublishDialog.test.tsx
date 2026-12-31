@@ -98,6 +98,7 @@ function setUp(
       publish={publish}
       sessionId={() => SESSION}
       notify={notify}
+      notifyClosed={vi.fn()}
       webAddress={() => webAddress}
       netlify={fakeNetlify()}
       onSaved={onSaved}
@@ -549,6 +550,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
         netlify={fakeNetlify()}
         sessionId={() => SESSION}
         notify={vi.fn()}
+        notifyClosed={vi.fn()}
         onSaved={vi.fn()}
         onListed={vi.fn()}
         onPublish={vi.fn()}
@@ -652,6 +654,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
       sessionId: () => SESSION,
       netlify: fakeNetlify(),
       notify: vi.fn(),
+      notifyClosed: vi.fn(),
       onSaved: vi.fn(),
       onListed: vi.fn(),
       onPublish: vi.fn(),
@@ -704,6 +707,7 @@ describe("a destination's form as a step of Publish (#1456)", () => {
       sessionId: () => SESSION,
       netlify: fakeNetlify(),
       notify: vi.fn(),
+      notifyClosed: vi.fn(),
       onSaved: vi.fn(),
       onListed: vi.fn(),
       onPublish: vi.fn(),
@@ -735,17 +739,38 @@ describe("a destination's form as a step of Publish (#1456)", () => {
       onClose: vi.fn(),
     };
     const { rerender } = render(
-      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+      <PublishDialog
+        open
+        {...props}
+        notify={vi.fn()}
+        notifyClosed={vi.fn()}
+        onSaved={vi.fn()}
+        onListed={vi.fn()}
+      />,
     );
     await screen.findByRole("button", { name: "Edit “Old host”…" });
     expect(publish.destinations).toHaveBeenCalledOnce();
 
     // The window draws it again with new functions each time: the list isn't read again.
     rerender(
-      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+      <PublishDialog
+        open
+        {...props}
+        notify={vi.fn()}
+        notifyClosed={vi.fn()}
+        onSaved={vi.fn()}
+        onListed={vi.fn()}
+      />,
     );
     rerender(
-      <PublishDialog open {...props} notify={vi.fn()} onSaved={vi.fn()} onListed={vi.fn()} />,
+      <PublishDialog
+        open
+        {...props}
+        notify={vi.fn()}
+        notifyClosed={vi.fn()}
+        onSaved={vi.fn()}
+        onListed={vi.fn()}
+      />,
     );
     await screen.findByRole("button", { name: "Edit “Old host”…" });
     expect(publish.destinations).toHaveBeenCalledOnce();
@@ -771,6 +796,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
         netlify={netlify}
         sessionId={() => SESSION}
         notify={vi.fn()}
+        notifyClosed={vi.fn()}
         onSaved={onSaved}
         onListed={vi.fn()}
         onPublish={onPublish}
@@ -925,6 +951,7 @@ describe("the Publish dialog's Netlify destinations (4.4b)", () => {
         netlify={fakeNetlify()}
         sessionId={() => SESSION}
         notify={vi.fn()}
+        notifyClosed={vi.fn()}
         onSaved={vi.fn()}
         onListed={vi.fn()}
         onPublish={vi.fn()}

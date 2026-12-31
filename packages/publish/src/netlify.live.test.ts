@@ -4,8 +4,8 @@ import { netlifyClient, netlifyPublisher } from "./netlify.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 
 // Live check against a real Netlify site (spec/04 item 0.2, ADR 0006). Skipped unless both
-// variables are set, so CI never runs it. Use a throwaway test site: this deploys to it twice and
-// restores the first deploy.
+// variables are set, so CI never runs it. Use a throwaway test site: this deploys to it several
+// times, restores the first deploy, and cancels one (#3144).
 //
 //   NETLIFY_AUTH_TOKEN=… NETLIFY_SITE_ID=… pnpm vitest run packages/publish/src/netlify.live.test.ts
 //
@@ -89,5 +89,45 @@ describe.skipIf(token === "" || siteId === "")("Netlify live check", () => {
     const detected = forms.some((form) => form.name === `contact-${run}`);
     // Reported, not asserted: detection depends on the site's "Form detection" setting (ADR 0006).
     console.log(`Netlify Forms detected the API-deployed form: ${detected ? "yes" : "no"}.`);
+  });
+
+  it("stops a deploy with all its files, or says it's live, when cancelled (#3144)", {
+    timeout: scaledTestTimeout(300_000),
+  }, async () => {
+    const run = Date.now().toString(36);
+    const before = await publish({ "index.html": `<!doctype html><title>Before</title>${run}` });
+    const controller = new AbortController();
+    const after = { "index.html": `<!doctype html><title>Cancelled</title>${run}` };
+    let went: string | undefined;
+    let outcome = "";
+    try {
+      for await (const event of netlifyPublisher({ token }).publish(
+        build(after),
+        { siteId },
+        controller.signal,
+      )) {
+        if (event.type === "finishing") controller.abort();
+        if (event.type === "published") went = event.version;
+      }
+      outcome = "too late: it went live";
+    } catch (error) {
+      expect(error).toMatchObject({ code: "cancelled" });
+      const { unsure } = error as { readonly unsure?: boolean };
+      outcome = unsure === true ? "unsure" : "stopped";
+    }
+    // Which of the three it is isn't in Netlify's documentation (ADR 0006): reported, not asserted.
+    console.log(`A deploy cancelled once everything was sent: ${outcome}.`);
+    // Whichever it was, the site then serves what was said, and goes on doing so.
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    const client = netlifyClient({ token });
+    const { published_deploy: served } = await client.getSite(siteId);
+    if (outcome !== "unsure") expect(served?.id).toBe(went ?? before.version);
+
+    // What Netlify answers to a cancel of one that's live already.
+    const late = await client.cancelDeploy(before.version ?? "").then(
+      ({ state }) => `the deploy, ${state}`,
+      (error: unknown) => (error as { readonly code?: string }).code,
+    );
+    console.log(`A cancel of a deploy that was live: ${late}.`);
   });
 });

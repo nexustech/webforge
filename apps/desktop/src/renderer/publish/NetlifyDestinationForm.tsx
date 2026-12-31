@@ -310,7 +310,7 @@ export function NetlifyDestinationForm({
           <SignIn
             canSignIn={netlify.canSignIn}
             signing={signing}
-            connected={account !== undefined}
+            connected={account !== undefined && !signInRefused(sites)}
             tokenTyped={values.token.trim() !== ""}
             onSignIn={() => void signIn("browser")}
             onCancel={() => void cancelSignIn()}

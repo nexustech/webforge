@@ -27,6 +27,7 @@ export function publishProgressText(progress: PublishProgress): string {
     case "uploading":
       return t("publish.progress.uploading", countedFromOne(progress));
     case "preparing":
+    case "finishing":
     case "verifying":
       return t(`publish.progress.${progress.stage}`);
     default:
@@ -55,6 +56,7 @@ function stageFailure(reached: PublishProgress["stage"] | undefined): string {
       return t("publish.failed.stage.connect");
     case "uploading":
       return t("publish.failed.stage.upload");
+    case "finishing":
     case "verifying":
       return t("publish.failed.stage.verify");
     default:
@@ -147,6 +149,20 @@ async function publishThrough(
 }
 
 /**
+ * Says, in place of notice `id`, that a cancelled publish may be live (#3144). It's all the person
+ * hears of it, so it stays until they close it.
+ */
+export function sayCancelUnsure(id?: string | number): void {
+  toast.error(t("publish.run.cancelUnsure"), {
+    ...(id === undefined ? {} : { id }),
+    description: null,
+    action: null,
+    duration: Number.POSITIVE_INFINITY,
+    closeButton: true,
+  });
+}
+
+/**
  * Publishes `publishing` to `destination` once it's been checked: its progress in a toast whose
  * Cancel stops it, a folder holding another site asked about before it's replaced (A8), then
  * *Your site is live*, or what went wrong and what to do.
@@ -194,7 +210,9 @@ async function publishChecked(
         return;
       }
       case "cancelled":
-        toast.dismiss(progress);
+        // Not closed as if nothing had changed: the website may have (#3144).
+        if (result.unsure === true) sayCancelUnsure(progress);
+        else toast.dismiss(progress);
         return;
       case "must-fix":
         if (versionId !== undefined) {

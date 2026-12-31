@@ -92,6 +92,7 @@ function fakePublisher(error?: PublishError) {
       yield { type: "preparing" };
       if (error !== undefined) throw error;
       yield { type: "uploading", path: "index.html", done: 1, total: 2 };
+      yield { type: "finishing" };
       yield {
         type: "published",
         url: "https://rosas.example/",
@@ -144,7 +145,7 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
       // Netlify's own API: the job names no other.
       expect(make).toHaveBeenCalledWith(destination, publishing.signIn, publishing.trust, {});
       expect(stages).toEqual(
-        expect.arrayContaining(["pages", "preparing", "uploading", "verifying"]),
+        expect.arrayContaining(["pages", "preparing", "uploading", "finishing", "verifying"]),
       );
       // The code its owner trusts is built; the rest is left blank (#649).
       const home = new TextDecoder().decode(sent.files?.get("index.html"));
@@ -192,6 +193,18 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
       netlifyApi: "http://127.0.0.1:51234/api/v1",
     });
   });
+
+  it.each([true, false])(
+    "says whether the host could tell that a cancel was in time (#3144): unsure %s",
+    async (unsure) => {
+      const { make } = fakePublisher(new PublishError("cancelled", "Cancelled", { unsure }));
+      expect(await runPublish(await job(site()), loadResources, channel(make))).toEqual({
+        type: "cancelled",
+        ...(unsure ? { unsure } : {}),
+      });
+    },
+    scaledTestTimeout(60_000),
+  );
 
   it("puts a deploy Netlify still keeps back live, building and sending nothing (#70)", async () => {
     const { sent, make } = fakePublisher();
