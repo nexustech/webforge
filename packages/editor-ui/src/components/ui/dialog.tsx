@@ -31,13 +31,12 @@ export { dialogStyles };
 
 /**
  * What a dialog asks before it throws something away, where "Discard your changes?" would be wrong:
- * what would go isn't the person's own (#3155). Its other button is always _Discard_.
+ * what would go isn't the person's own (#3155). Its buttons are the same, _Keep Editing_ and
+ * _Discard_.
  */
 type DiscardQuestion = {
   readonly title: string;
   readonly description: string;
-  /** The button that keeps the dialog as it is. */
-  readonly keep: string;
 };
 
 /**
@@ -192,7 +191,7 @@ export function Dialog({
           </AlertDialogHeader>
           <AlertDialogFooter>
             {/* The safe choice first, with the focus, as Theme Studio's question had it (4.10). */}
-            <AlertDialogCancel>{question?.keep ?? t("ui.unsaved.keepEditing")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("ui.unsaved.keepEditing")}</AlertDialogCancel>
             <Button
               type="button"
               variant="destructive"

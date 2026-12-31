@@ -451,7 +451,6 @@ export const assistant = {
   "assistant.business.discard.title": "Discard the assistant's words?",
   "assistant.business.discard.description":
     "You haven't used the words written so far. Closing this throws them away.",
-  "assistant.business.discard.keep": "Go Back",
   "assistant.business.left": "Still the template's words",
   "assistant.business.rest": "Write the Rest",
   "assistant.business.use": "Use These",

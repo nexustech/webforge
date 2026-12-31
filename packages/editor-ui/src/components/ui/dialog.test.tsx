@@ -247,7 +247,7 @@ describe("a dialog with unsaved changes (#1439)", () => {
 
   it("asks a part's own question, unless the person has changes of their own too (#3155)", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
-    const own = { title: "Discard the draft?", description: "It isn't used.", keep: "Go Back" };
+    const own = { title: "Discard the draft?", description: "It isn't used." };
     function WithDraft() {
       const [open, setOpen] = useState(true);
       return (
@@ -264,9 +264,9 @@ describe("a dialog with unsaved changes (#1439)", () => {
     render(<WithDraft />);
     await user.keyboard("{Escape}");
     expect(screen.getByRole("alertdialog", { name: own.title }).textContent).toBe(
-      "Discard the draft?It isn't used.Go BackDiscard",
+      "Discard the draft?It isn't used.Keep EditingDiscard",
     );
-    await user.click(screen.getByRole("button", { name: "Go Back" }));
+    await user.click(screen.getByRole("button", { name: "Keep Editing" }));
     await user.type(screen.getByRole("textbox", { name: "Name" }), "page");
     await user.keyboard("{Escape}");
     expect(question()).not.toBeNull();

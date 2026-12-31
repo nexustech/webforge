@@ -13,7 +13,7 @@ import {
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import type { BusinessText } from "./business-draft.js";
 import { type BusinessProgress, isWritten } from "./business-parts.js";
 import { SiteConsent } from "./Consent.js";
@@ -83,7 +83,9 @@ function messageFor(
  *
  * *Stop Writing* is beside the message, never among the buttons below: whichever took its place
  * there would get a double-click's second click, or one made just as the writing ended, and *Keep
- * the Template's Words* throws the words away without asking.
+ * the Template's Words* throws the words away without asking. *Try Again* and the site's *Use on This
+ * Site* leave a shorter dialog, so their second click lands outside it, which closes it only once all
+ * the words are written: the business's description is given once, so they can't be asked for again.
  */
 export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
   const { state, progress, stopped } = props;
@@ -99,6 +101,10 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
   const left = cutShort ? texts.slice(words.length) : [];
   // How many drafted texts hold an example (#1228), listed above them once they've all come.
   const exampleCount = writing ? 0 : (props.examples?.filter(Boolean).length ?? 0);
+  // Once there's been one, its place is kept until the words go: the list below stays still as the
+  // person corrects the last.
+  const [hadExamples, setHadExamples] = useState(false);
+  if (hadExamples ? !some : exampleCount > 0) setHadExamples(!hadExamples);
   const message = messageFor(progress, state, stopped);
   return (
     <Dialog
@@ -107,7 +113,12 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
         if (!next) props.onCancel();
       }}
     >
-      <DialogContent className="flex max-h-[min(44rem,var(--dialog-fit-height))] flex-col sm:max-w-2xl">
+      <DialogContent
+        className="flex max-h-[min(44rem,var(--dialog-fit-height))] flex-col sm:max-w-2xl"
+        onInteractOutside={(event) => {
+          if (!finished) event.preventDefault();
+        }}
+      >
         {/* Words written, and the rest not; or, once they all are, one the person changed: an
             untouched draft that's finished closes at once (#1439). */}
         <UnsavedChanges
@@ -118,7 +129,6 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
               : {
                   title: t("assistant.business.discard.title"),
                   description: t("assistant.business.discard.description"),
-                  keep: t("assistant.business.discard.keep"),
                 }
           }
         />
@@ -163,11 +173,16 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
         )}
         {some && state.step !== "site" ? (
           <ScrollArea className="min-h-0 flex-1">
-            {exampleCount === 0 ? null : (
-              <p className="m-0 mb-3 rounded-md border border-border bg-muted p-2 text-sm">
-                {plural("assistant.business.examples", exampleCount)}
+            {hadExamples && !writing ? (
+              <p
+                className={cn(
+                  "m-0 mb-3 rounded-md border border-border bg-muted p-2 text-sm",
+                  exampleCount === 0 && "invisible",
+                )}
+              >
+                {plural("assistant.business.examples", Math.max(1, exampleCount))}
               </p>
-            )}
+            ) : null}
             <ol className="m-0 flex list-none flex-col gap-3 p-px">
               {texts.slice(0, words.length).map((text, index) => (
                 <li key={keyOf(text)}>
@@ -178,7 +193,8 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
                     {props.examples?.[index] === true ? (
                       <span
                         id={`${id}-${index}-example`}
-                        className="rounded-sm border border-border px-1.5 text-xs font-semibold"
+                        // No taller than the label, edges and all: the row stays as it goes.
+                        className="-my-px rounded-sm border border-border px-1.5 text-xs font-semibold"
                       >
                         {t("assistant.business.example")}
                       </span>

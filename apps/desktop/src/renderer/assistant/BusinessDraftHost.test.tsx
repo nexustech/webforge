@@ -99,6 +99,42 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
     expect(marks.slice(0, 2)).toEqual([{ text: true }, { text: true }]);
   });
 
+  it("keeps the list's place as the person corrects the last example (#3155)", async () => {
+    const { user } = setUp({
+      draft: () => ({
+        status: "ok",
+        texts: ["Loaves from £3.50", "Baked every morning."],
+        costUsd: 0,
+      }),
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Words for Your Pages" });
+    const [first] = await within(dialog).findAllByRole("textbox");
+    const note = within(dialog).getByText(/^1 text holds an example/);
+    expect(note.classList.contains("invisible")).toBe(false);
+    await user.type(first as HTMLElement, "0");
+    expect(within(dialog).getByText(/holds an example/)).toBe(note);
+    expect(note.classList.contains("invisible")).toBe(true);
+    // Back as it was, it's an example again.
+    await user.type(first as HTMLElement, "{Backspace}");
+    expect(note.classList.contains("invisible")).toBe(false);
+  });
+
+  /** A click on the dimmed background, where a second click lands once the dialog is shorter. */
+  const clickOutside = () => {
+    const overlay = document.querySelector('[data-slot="dialog-overlay"]');
+    if (overlay === null) throw new Error("No overlay");
+    return userEvent.setup({ delay: null, pointerEventsCheck: 0 }).click(overlay);
+  };
+
+  it("stays open on a click outside while the site's question is asked (#3155)", async () => {
+    setUp({ siteConsent: { asked: false, allowed: false } });
+    const dialog = await screen.findByRole("dialog", { name: "Words for Your Pages" });
+    await within(dialog).findByRole("button", { name: "Use on This Site" });
+    await clickOutside();
+    expect(within(dialog).getByRole("button", { name: "Use on This Site" })).toBeDefined();
+    expect(screen.queryByRole("dialog")).not.toBeNull();
+  });
+
   it("asks this site's question in place first", async () => {
     const { user } = setUp({ siteConsent: { asked: false, allowed: false } });
     const dialog = await screen.findByRole("dialog", { name: "Words for Your Pages" });
@@ -263,6 +299,27 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       await press("Use These");
       expect(headings()?.slice(33, 35)).toEqual(["Sample 33, written", "Sample 34"]);
       expect(labels(session)).toEqual([SOME]);
+    });
+
+    it("stays open on a click outside until all the words are written", async () => {
+      const { answer, inside, press } = await inParts();
+      await vi.waitFor(() =>
+        expect(inside.getByRole("status").textContent).toContain("part 1 of 3"),
+      );
+      await clickOutside();
+      expect(screen.queryByRole("dialog")).not.toBeNull();
+      await answer(1);
+      await answer(2);
+      await answer(3);
+      // Try Again clears the words: a second click lands outside the shorter dialog.
+      await press("Try Again");
+      await clickOutside();
+      expect(screen.queryByRole("dialog")).not.toBeNull();
+      await answer(4);
+      await answer(5);
+      await answer(6);
+      await clickOutside();
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
     it("asks about the person's changes on Esc once they've made some", async () => {

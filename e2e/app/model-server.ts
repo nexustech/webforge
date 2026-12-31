@@ -13,7 +13,7 @@ type AssistantWindow = {
   webforge: {
     assistant: {
       update(settings: {
-        provider?: { kind: "openrouter" } | { kind: "lmstudio"; baseUrl: string };
+        provider?: { kind: "openrouter" } | { kind: StandInKind; baseUrl: string };
         modelId?: string;
         reviewBeforeApplying?: boolean;
       }): Promise<unknown>;
@@ -22,17 +22,21 @@ type AssistantWindow = {
   };
 };
 
-/** Has the assistant ask `server`, as choosing LM Studio and its model in its settings does. */
+/** What the stand-in is to the app: LM Studio on this computer, or a server each site is asked about. */
+type StandInKind = "lmstudio" | "server";
+
+/** Has the assistant ask `server`, as choosing LM Studio (or `kind`) and its model in settings does. */
 export async function askModelServer(
   page: Page,
   { baseUrl }: Pick<ModelServer, "baseUrl">,
+  kind: StandInKind = "lmstudio",
 ): Promise<void> {
   await page.evaluate(
-    ([url, modelId]) =>
+    ([url, modelId, provider]) =>
       (window as unknown as AssistantWindow).webforge.assistant
-        .update({ provider: { kind: "lmstudio", baseUrl: url }, modelId })
+        .update({ provider: { kind: provider, baseUrl: url }, modelId })
         .then(() => undefined),
-    [baseUrl, STAND_IN_MODEL] as const,
+    [baseUrl, STAND_IN_MODEL, kind] as const,
   );
 }
 
@@ -49,8 +53,9 @@ export function draftedTexts(body: unknown, wordsFor: (nth: number) => string): 
 export async function turnOnAssistant(
   page: Page,
   server: Pick<ModelServer, "baseUrl">,
+  kind?: StandInKind,
 ): Promise<void> {
-  await askModelServer(page, server);
+  await askModelServer(page, server, kind);
   await page.evaluate(() =>
     (window as unknown as AssistantWindow).webforge.assistant
       .setEnabled(true, 1)
