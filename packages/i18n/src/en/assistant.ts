@@ -409,6 +409,18 @@ export const assistant = {
   "assistant.business.about":
     "The assistant wrote your home and About pages' words from what you said about your business. Check each one and change what you like: nothing changes until you use them.",
   "assistant.business.writing": "Writing your pages' words…",
+  // The words come in parts (#3155), up to four or so: the first, then each later one, with those
+  // written shown under it to read.
+  "assistant.business.writingFirst": "Writing your pages' words: part {part} of {parts}…",
+  "assistant.business.writingRest":
+    "Writing part {part} of {parts}… You can read the words so far, and change them once the writing ends.",
+  "assistant.business.stop": "Stop Writing",
+  "assistant.business.stopped": "You stopped the writing.",
+  // After why it ended part-way, above the words written.
+  "assistant.business.someWritten":
+    "You can use the words written so far. The rest of the texts keep the template's words, listed after them.",
+  "assistant.business.left": "Still the template's words",
+  "assistant.business.rest": "Write the Rest",
   "assistant.business.use": "Use These",
   // A drafted text that holds an example for a fact the person didn't give (#1228, WN-3).
   "assistant.business.example": "Example",
@@ -424,4 +436,5 @@ export const assistant = {
     "{count} texts hold examples for details you didn't give: check them before you publish.",
   "assistant.business.keep": "Keep the Template's Words",
   "assistant.business.history": "Wrote the home and About pages' words",
+  "assistant.business.historySome": "Wrote some of the home and About pages' words",
 } as const;

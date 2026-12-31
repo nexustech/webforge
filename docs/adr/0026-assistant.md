@@ -430,6 +430,7 @@ type AssistantEvent = ReplyEvent | AppEvent;
         kind: "business";
         language: string;
         business: { name: string; type: string; about: string };
+        written?: { role: string; text: string; example?: true }[]; // ≤ 200, a later part's (#3155)
         texts: { role: string; sample: string }[]; // 1–40, answered in order
       };
 
@@ -445,7 +446,7 @@ type AssistantEvent = ReplyEvent | AppEvent;
     - **A new site's language is asked about, once in a conversation.** Every template is in English, so a person who writes in another language is asked which they want while the site is in English and the template's words are still there. An AI that can't ask uses theirs. `askPerson`'s description allows the question.
   - **An alt text draft never sends the image** (§6): its file's name and the text near it only.
   - **The checks:** `preflight(session)` in the service runs `send`'s checks for both (site, both yeses, sign-in, model, limit), and `main/assistant/endpoint.ts`'s `endpointFor` gives the address, key, privacy routing and model, for the drafts and 6.9b's loop.
-  - **The quick start's business draft (QS-7)** needs an open site, so it runs once the new site has opened. New Site's request carries the person's paragraph (`about`, up to 2,000 characters); main holds it in memory for that opening only, and the new editor takes it once with `project:take-about(session)`, which answers `null` to any other opening and after the first call. The editor then asks the site's question and drafts the home and About pages' texts. The new site's file also keeps the paragraph as its style brief (AS-1, 5.54; §6), which the person sees, changes or clears in Site Settings. It's never logged.
+  - **The quick start's business draft (QS-7)** needs an open site, so it runs once the new site has opened. New Site's request carries the person's paragraph (`about`, up to 2,000 characters); main holds it in memory for that opening only, and the new editor takes it once with `project:take-about(session)`, which answers `null` to any other opening and after the first call. The editor then asks the site's question and drafts the home and About pages' texts. It asks for them in parts, one after another (#3155): each at most 40 texts and 900 characters of sample, so an answer fits its 4,096 tokens in any script, and a slip loses one part and not all of them. A later part is sent the words already written, as the site's text, so that its facts and prices agree. A part that fails or is stopped leaves the earlier ones to use. The new site's file also keeps the paragraph as its style brief (AS-1, 5.54; §6), which the person sees, changes or clears in Site Settings. It's never logged.
   - **One draft at a time per site** (`busy`). A draft waits up to two minutes for the model (`offline` after that). An answer main can't use, such as a business draft's with the wrong number of texts, is `provider-error`, and its cost still counts.
 
 - **The loop (6.9b, `main/assistant/assistant-loop.ts`),** loaded with a site's first reply, never at start-up (#892):

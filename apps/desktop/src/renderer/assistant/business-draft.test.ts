@@ -126,6 +126,24 @@ describe("the quick start's business words (QS-7, #873)", () => {
     session.history.undo();
     expect(session.history.document.getState()).toEqual(site);
   });
+
+  it("keeps a draft that stopped part-way as one step too, which says it wrote some (#3155)", () => {
+    const session = createEditorSession(() => siteLibrary, bakery());
+    const site = session.history.document.getState();
+    keepBusinessWords(session, businessTexts(site, siteLibrary), ["Bread worth the walk"]);
+    expect(session.history.entries().map((entry) => entry.label)).toEqual([
+      "AI (Assistant): Wrote some of the home and About pages' words",
+    ]);
+    const samples = businessTexts(session.history.document.getState(), siteLibrary);
+    expect(samples.map(({ sample }) => sample)).toEqual([
+      "Bread worth the walk",
+      ...businessTexts(site, siteLibrary)
+        .slice(1)
+        .map(({ sample }) => sample),
+    ]);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(site);
+  });
 });
 
 describe("a business draft's examples (#1228, WN-3)", () => {

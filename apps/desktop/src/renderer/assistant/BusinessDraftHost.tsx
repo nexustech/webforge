@@ -3,13 +3,8 @@ import type { EditorSession } from "../editor/editor-session.js";
 import { useDocument } from "../editor/use-document.js";
 import { reportFailure } from "../log.js";
 import { BusinessDraftDialog } from "./BusinessDraftDialog.js";
-import {
-  type BusinessText,
-  businessRequest,
-  businessTexts,
-  draftExamples,
-  keepBusinessWords,
-} from "./business-draft.js";
+import { businessTexts, draftExamples, keepBusinessWords } from "./business-draft.js";
+import { type BusinessProgress, restOf, startProgress, withWord } from "./business-parts.js";
 import { type DraftApi, useAssistantStatus, useDraft } from "./use-draft.js";
 
 /** Props of {@link BusinessDraftHost}. */
@@ -25,18 +20,18 @@ export type BusinessDraftHostProps = {
 /**
  * The quick start's business step, once its site has opened (QS-7, #873): with what the person
  * told it about their business, and while the assistant is on, the assistant drafts the home and
- * About pages' words, asking this site's question first. The person reviews and changes them, and
- * *Use These* keeps them as one undo step; Cancel keeps the template's.
+ * About pages' words, asking this site's question first. It's asked for them in parts, one after
+ * another (#3155), and what's written stays if a later one fails or is stopped. The person reviews
+ * and changes them, and *Use These* keeps them as one undo step; Cancel keeps the template's.
  */
 export function BusinessDraftHost({ session, api, takeAbout, sessionId }: BusinessDraftHostProps) {
   const status = useAssistantStatus(api);
   const siteName = useDocument(session, (site) => site.settings.general.name);
   const draft = useDraft(api, sessionId, siteName, status);
-  // The paragraph, until the draft of it starts; then the texts it's of, while it's shown.
+  // The paragraph, until the draft of it starts; then how far that has got, while it's shown.
   const [about, setAbout] = useState<string | null>(null);
-  const [texts, setTexts] = useState<readonly BusinessText[] | null>(null);
-  // What the person told the quick start, while its draft is shown: facts they gave (#1228).
-  const [told, setTold] = useState("");
+  const [progress, setProgress] = useState<BusinessProgress | null>(null);
+  const [stopped, setStopped] = useState(false);
 
   // Main gives it once, to this opening's editor; a page that loads again gets none.
   useEffect(() => {
@@ -50,15 +45,19 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
       );
   }, [takeAbout, sessionId]);
 
+  const site = () => session.history.document.getState();
+  /** Asks for the parts of `from` that aren't written, one after another. */
+  const write = (from: BusinessProgress) => {
+    setProgress(from);
+    setStopped(false);
+    const rest = restOf(site, from, setProgress);
+    if (rest !== undefined) void draft.askFor(rest);
+  };
   const start = useEffectEvent((text: string) => {
     setAbout(null);
     if (status?.enabled !== true) return;
-    const site = session.history.document.getState();
-    const list = businessTexts(site, session.library);
-    if (list.length === 0) return;
-    setTexts(list);
-    setTold(text);
-    void draft.ask(businessRequest(site, text, list));
+    const texts = businessTexts(site(), session.library);
+    if (texts.length > 0) write(startProgress(texts, text));
   });
   // Once main has said whether the assistant is on and how it's reached: the site's question
   // depends on it.
@@ -67,39 +66,31 @@ export function BusinessDraftHost({ session, api, takeAbout, sessionId }: Busine
     if (about !== null && known) start(about);
   }, [about, known]);
 
-  if (texts === null) return null;
+  if (progress === null) return null;
   const close = () => {
     draft.close();
-    setTexts(null);
+    setProgress(null);
   };
   return (
     <BusinessDraftDialog
       open
-      texts={texts}
+      progress={progress}
       state={draft.state}
-      examples={
-        draft.state.step === "draft"
-          ? draftExamples(session.history.document.getState(), texts, {
-              texts: draft.state.texts,
-              examples: draft.state.examples ?? [],
-              told,
-            })
-          : undefined
-      }
+      stopped={stopped}
+      examples={draftExamples(site(), progress.texts, progress.draft)}
       onSiteAnswer={draft.answerSite}
-      onUse={(words) => {
-        const { state } = draft;
-        keepBusinessWords(
-          session,
-          texts,
-          words,
-          state.step === "draft"
-            ? { texts: state.texts, examples: state.examples ?? [], told }
-            : undefined,
-        );
+      onWord={(index, word) => setProgress(withWord(progress, index, word))}
+      onStop={() => {
+        draft.close();
+        setStopped(true);
+      }}
+      onRest={() => write(progress)}
+      onUse={() => {
+        const words = progress.words.map((word) => word.trim());
+        keepBusinessWords(session, progress.texts, words, progress.draft);
         close();
       }}
-      onAgain={draft.again}
+      onAgain={() => write(startProgress(progress.texts, progress.draft.told))}
       onCancel={close}
     />
   );

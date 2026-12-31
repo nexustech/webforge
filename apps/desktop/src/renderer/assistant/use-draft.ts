@@ -94,8 +94,20 @@ function stateOf(
     : { step: "failed", error: result.status, provider };
 }
 
+/** A draft's texts, as main answers with them. */
+export type DraftAnswer = Extract<DraftResult, { readonly status: "ok" }>;
+
+/**
+ * A draft to ask for. A draft in parts (#3155) has `next`, given each answer that wasn't dropped:
+ * the next part to ask for, or undefined after the last.
+ */
+export type DraftAsk = {
+  readonly request: DraftRequest;
+  readonly next?: (answer: DraftAnswer) => DraftAsk | undefined;
+};
+
 /** A draft asked for: a new one for each ask, so an answer for an earlier one can tell. */
-type Asked = { readonly request: DraftRequest };
+type Asked = DraftAsk;
 
 /** A draft main is writing: the calls, site and id its Cancel needs (#2660). */
 type Writing = {
@@ -122,7 +134,8 @@ function cancelWriting(writing: { current: Writing | null }) {
 /**
  * One draft at a time of the writing help (#873), for its dialogs: `ask` starts one, asking this
  * site's question first unless the model is on this computer (ADR 0026 §4); `again` asks once
- * more, the same way; `answerSite` keeps the person's answer to the site's question. An answer
+ * more, the same way; `askFor` asks for a draft in parts, each once the one before it has answered
+ * (#3155); `answerSite` keeps the person's answer to the site's question. An answer
  * for a draft that has since been asked again, or closed, is dropped, a failure included (#2582),
  * and main stops waiting for it (#2660), as it does for one still being written when the dialog's
  * host goes.
@@ -153,8 +166,10 @@ export function useDraft(
     setState({ step: "writing" });
     const result = await draftOrFailure(api, sessionId, asked.request, mine.id);
     if (writing.current === mine) writing.current = null;
-    const next = stateOf(result, status?.provider);
-    if (isAsking(asked)) setState(next);
+    if (!isAsking(asked)) return;
+    const following = result.status === "ok" ? asked.next?.(result) : undefined;
+    if (following === undefined) setState(stateOf(result, status?.provider));
+    else await askFor(following);
   };
 
   /**
@@ -174,6 +189,13 @@ export function useDraft(
     if (!consent.asked) setState({ step: "site", site: siteName, reach: away });
     else if (!consent.allowed) setState({ step: "denied" });
     else await write(asked);
+  };
+
+  /** Drafts what `next` asks for, in place of any draft asked for before. */
+  const askFor = async (next: DraftAsk) => {
+    const asked: Asked = { ...next };
+    asking.current = asked;
+    await start(asked);
   };
 
   const ask = useEffectEvent(async (request: DraftRequest, tooLong = false) => {
@@ -217,5 +239,5 @@ export function useDraft(
     cancelWriting(writing);
   };
 
-  return { state, ask, again, answerSite, close };
+  return { state, ask, askFor, again, answerSite, close };
 }

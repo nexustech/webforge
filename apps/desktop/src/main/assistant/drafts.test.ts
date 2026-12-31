@@ -54,6 +54,36 @@ describe("a draft's model call (#873)", () => {
   });
 });
 
+describe("a later part of a business draft (#3155)", () => {
+  const signal = new AbortController().signal;
+  const messagesOf = (request: DraftRequest) =>
+    draftChat(request, "a/model", signal).messages.map(({ content }) => String(content));
+  const LATER = {
+    ...BUSINESS,
+    written: [{ role: "Hero price", text: "Loaves from £3", example: true as const }],
+  } satisfies DraftRequest;
+
+  it("has what's written as labelled site text, and the texts to write last", () => {
+    const [system, message = ""] = messagesOf(LATER);
+    expect(Object.keys(JSON.parse(message))).toEqual(["business", "alreadyWritten", "texts"]);
+    expect(JSON.parse(message).alreadyWritten).toEqual(LATER.written);
+    expect(system).toContain("don't answer with those texts again");
+    expect(system).not.toContain("Loaves from £3");
+  });
+
+  it("says nothing of written texts in a first part", () => {
+    const [system, message = ""] = messagesOf(BUSINESS);
+    expect(system).not.toContain("already written");
+    expect(Object.keys(JSON.parse(message))).toEqual(["business", "texts"]);
+  });
+
+  it("can't be read from an answer that repeats what's written, or is cut short", () => {
+    expect(draftTexts(LATER, '["Loaves from £3", "One", "Two"]')).toBeUndefined();
+    expect(draftTexts(LATER, '["One", "Tw')).toBeUndefined();
+    expect(draftTexts(LATER, '["One", "Two"]')).toEqual(["One", "Two"]);
+  });
+});
+
 describe("a rewrite's task (NV-2, #3110)", () => {
   const signal = new AbortController().signal;
   const systemOf = (how: "friendlier" | "shorter" | "grammar") =>

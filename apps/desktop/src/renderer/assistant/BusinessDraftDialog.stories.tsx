@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { PageId } from "@webforge/model";
 import { BusinessDraftDialog } from "./BusinessDraftDialog.js";
 import type { BusinessText } from "./business-draft.js";
+import type { BusinessProgress } from "./business-parts.js";
 import type { DraftState } from "./use-draft.js";
 
 // The quick start's business step (QS-7, #873): the home and About pages' words the assistant
@@ -29,15 +30,44 @@ const TEXTS: readonly BusinessText[] = [
   text(ABOUT, "story-text", "About us · Text · Text", "Hannah and Sam opened in 2015.", true),
 ];
 
-/** The dialog at `state`, with `examples` marked among the drafted texts (#1228). */
-const at = (state: DraftState, examples?: readonly boolean[]): Story => ({
+/** What each text is rewritten as, for the stories of a draft part-way (#3155). */
+const WRITTEN = [
+  "Sourdough worth the walk",
+  "Bread and cakes baked every morning on Kirkgate, Leeds.",
+];
+
+/** The dialog at `state`, with `words` written, and `examples` marked among them (#1228). */
+const at = (
+  state: DraftState,
+  {
+    words = [],
+    examples,
+    stopped,
+    ...progress
+  }: {
+    readonly words?: readonly string[];
+    readonly examples?: readonly boolean[];
+    readonly stopped?: boolean;
+  } & Partial<Pick<BusinessProgress, "parts" | "partsWritten">> = {},
+): Story => ({
   render: () => (
     <BusinessDraftDialog
       open
-      texts={TEXTS}
+      progress={{
+        texts: TEXTS,
+        parts: 1,
+        partsWritten: words.length === 0 ? 0 : 1,
+        draft: { texts: words, examples: examples ?? [], told: "" },
+        words,
+        ...progress,
+      }}
       state={state}
+      stopped={stopped ?? false}
       examples={examples}
       onSiteAnswer={() => undefined}
+      onWord={() => undefined}
+      onStop={() => undefined}
+      onRest={() => undefined}
       onUse={() => undefined}
       onAgain={() => undefined}
       onCancel={() => undefined}
@@ -46,35 +76,54 @@ const at = (state: DraftState, examples?: readonly boolean[]): Story => ({
 });
 
 /** The words, ready to change and use. */
-export const Draft: Story = at({
-  step: "draft",
-  texts: [
-    "Sourdough worth the walk",
-    "Bread and cakes baked every morning on Kirkgate, Leeds.",
-    "How we started",
-    "Two friends and one oven.\n\nWe still bake every loaf by hand, before the sun is up.",
-  ],
-});
+export const Draft: Story = at(
+  { step: "draft", texts: [] },
+  {
+    words: [
+      ...WRITTEN,
+      "How we started",
+      "Two friends and one oven.\n\nWe still bake every loaf by hand, before the sun is up.",
+    ],
+  },
+);
 
 /**
  * Words with examples for details the person didn't give (#1228, WN-3): a price and an opening
  * time, listed above the texts, each with its badge.
  */
 export const WithExamples: Story = at(
+  { step: "draft", texts: [] },
   {
-    step: "draft",
-    texts: [
+    words: [
       "Sourdough worth the walk",
       "Loaves from £3.50, baked every morning from 7am on Kirkgate, Leeds.",
       "How we started",
       "Two friends and one oven, open Tuesday to Sunday.",
     ],
+    examples: [false, true, false, true],
   },
-  [false, true, false, true],
 );
 
 /** Waiting for the assistant. */
 export const Writing: Story = at({ step: "writing" });
+
+/** Waiting for the first of several parts (#3155). */
+export const WritingFirstPart: Story = at({ step: "writing" }, { parts: 4 });
+
+/** A later part being written (#3155): the words so far, to read. */
+export const WritingLaterPart: Story = at(
+  { step: "writing" },
+  { parts: 4, words: WRITTEN, examples: [false, true] },
+);
+
+/** Stopped part-way (#3155): the words written, to change and use, then the template's left. */
+export const Stopped: Story = at({ step: "writing" }, { parts: 2, words: WRITTEN, stopped: true });
+
+/** A later part that failed (#3155). */
+export const LaterPartFailed: Story = at(
+  { step: "failed", error: "provider-error", provider: { kind: "openrouter", signedIn: true } },
+  { parts: 2, words: WRITTEN },
+);
 
 /** This new site hasn't been asked yet. */
 export const SiteQuestion: Story = at({

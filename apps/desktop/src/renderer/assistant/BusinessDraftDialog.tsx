@@ -1,5 +1,6 @@
 import {
   Button,
+  cn,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -12,8 +13,9 @@ import {
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { BusinessText } from "./business-draft.js";
+import { type BusinessProgress, isWritten } from "./business-parts.js";
 import { SiteConsent } from "./Consent.js";
 import { errorMessage } from "./error-actions.js";
 import type { DraftState } from "./use-draft.js";
@@ -21,48 +23,74 @@ import type { DraftState } from "./use-draft.js";
 /** Props of {@link BusinessDraftDialog}. */
 export type BusinessDraftDialogProps = {
   readonly open: boolean;
-  /** The texts the draft is of, in the draft's order. */
-  readonly texts: readonly BusinessText[];
+  /** The texts to write, and the words written so far. */
+  readonly progress: BusinessProgress;
+  /** The state of the part asked for last. */
   readonly state: DraftState;
+  /** The person stopped the writing part-way (#3155). */
+  readonly stopped?: boolean;
   /** For each drafted text, whether it holds an example (#1228): listed for the person to check. */
   readonly examples?: readonly boolean[] | undefined;
   readonly onSiteAnswer: (allowed: boolean) => void;
-  /** The words to keep, one for each text: empty for a text that keeps the template's. */
-  readonly onUse: (words: readonly string[]) => void;
+  /** The person's `word` for the text `index`: empty for one that keeps the template's. */
+  readonly onWord: (index: number, word: string) => void;
+  /** Stops the writing, and keeps what's written. */
+  readonly onStop: () => void;
+  /** Asks for the parts that aren't written. */
+  readonly onRest: () => void;
+  readonly onUse: () => void;
   readonly onAgain: () => void;
   readonly onCancel: () => void;
 };
+
+/** What a text is found by in the list: its place in the site. */
+const keyOf = ({ pageId, nodeId, field, item }: BusinessText) =>
+  [pageId, nodeId, field, item?.id, item?.field].join("/");
+
+/** What the dialog says of the writing, above the words; undefined once it's all written. */
+function messageFor(
+  { parts, partsWritten }: BusinessProgress,
+  state: DraftState,
+  stopped: boolean,
+): string | undefined {
+  if (stopped) return t("assistant.business.stopped");
+  switch (state.step) {
+    case "denied":
+      return t("assistant.siteDenied");
+    case "failed":
+      return errorMessage(state.error, state.provider);
+    case "writing": {
+      const at = { part: partsWritten + 1, parts };
+      if (partsWritten > 0) return t("assistant.business.writingRest", at);
+      return parts > 1 ? t("assistant.business.writingFirst", at) : t("assistant.business.writing");
+    }
+    default:
+      return undefined;
+  }
+}
 
 /**
  * The home and About pages' words the assistant drafted from the quick start's *Tell us about your
  * business* (QS-7, #873), for review: each text in a box the person can change, under where it
  * goes. Nothing changes until *Use These*; Cancel keeps the template's words. Asks this site's
  * question first if it hasn't been asked (ADR 0026 §4).
+ *
+ * The words come in parts (#3155). Those written can be read while the rest are, and changed once
+ * the writing ends: finished, stopped or failed. The texts not written are then listed after them.
  */
 export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
-  const { state, texts } = props;
+  const { state, progress, stopped = false } = props;
+  const { texts, words, draft } = progress;
   const id = useId();
-  const drafts = state.step === "draft" ? state.texts : undefined;
-  // The person's own changes, by text, until another draft comes.
-  const [edited, setEdited] = useState<{
-    readonly of: readonly string[];
-    readonly words: Readonly<Record<number, string>>;
-  } | null>(null);
-  const words = texts.map((_, index) =>
-    edited !== null && edited.of === drafts && edited.words[index] !== undefined
-      ? edited.words[index]
-      : (drafts?.[index] ?? ""),
-  );
-  // How many drafted texts hold an example (#1228), listed above them.
-  const exampleCount = props.examples?.filter(Boolean).length ?? 0;
-  const message =
-    state.step === "denied"
-      ? t("assistant.siteDenied")
-      : state.step === "failed"
-        ? errorMessage(state.error, state.provider)
-        : state.step === "writing"
-          ? t("assistant.business.writing")
-          : undefined;
+  const writing = state.step === "writing" && !stopped;
+  const some = words.length > 0;
+  const finished = some && isWritten(progress);
+  // Stopped or failed part-way, with words to use.
+  const cutShort = some && !finished && !writing;
+  const left = cutShort ? texts.slice(words.length) : [];
+  // How many drafted texts hold an example (#1228), listed above them once they've all come.
+  const exampleCount = writing ? 0 : (props.examples?.filter(Boolean).length ?? 0);
+  const message = messageFor(progress, state, stopped);
   return (
     <Dialog
       open={props.open}
@@ -71,10 +99,11 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
       }}
     >
       <DialogContent className="flex max-h-[min(44rem,var(--dialog-fit-height))] flex-col sm:max-w-2xl">
-        {/* A drafted text the person changed; untouched drafts close at once (#1439). */}
+        {/* Words written, and the rest not; or, once they all are, one the person changed: an
+            untouched draft that's finished closes at once (#1439). */}
         <UnsavedChanges
           changed={
-            drafts !== undefined && words.some((each, index) => each !== (drafts[index] ?? ""))
+            some && (!finished || words.some((word, index) => word !== (draft.texts[index] ?? "")))
           }
         />
         <DialogHeader>
@@ -83,14 +112,19 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
         </DialogHeader>
         {state.step === "site" ? (
           <SiteConsent site={state.site} reach={state.reach} onAnswer={props.onSiteAnswer} />
-        ) : drafts === undefined ? (
-          <p
-            role={state.step === "writing" ? "status" : "alert"}
-            className="m-0 min-h-16 rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]"
+        ) : message === undefined ? null : (
+          <div
+            role={writing || stopped ? "status" : "alert"}
+            className={cn(
+              "flex flex-col gap-1 rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]",
+              some ? undefined : "min-h-16",
+            )}
           >
-            {message}
-          </p>
-        ) : (
+            <p className="m-0">{message}</p>
+            {cutShort ? <p className="m-0">{t("assistant.business.someWritten")}</p> : null}
+          </div>
+        )}
+        {some && state.step !== "site" ? (
           <ScrollArea className="min-h-0 flex-1">
             {exampleCount === 0 ? null : (
               <p className="m-0 mb-3 rounded-md border border-border bg-muted p-2 text-sm">
@@ -98,12 +132,8 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
               </p>
             )}
             <ol className="m-0 flex list-none flex-col gap-3 p-px">
-              {texts.map((text, index) => (
-                <li
-                  key={[text.pageId, text.nodeId, text.field, text.item?.id, text.item?.field].join(
-                    "/",
-                  )}
-                >
+              {texts.slice(0, words.length).map((text, index) => (
+                <li key={keyOf(text)}>
                   <span className="flex items-center gap-2">
                     <label htmlFor={`${id}-${index}`} className="text-xs font-semibold">
                       {text.role}
@@ -124,32 +154,52 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
                     }
                     value={words[index]}
                     rows={text.rich ? 4 : 2}
-                    className="h-auto resize-y"
-                    onChange={(event) => {
-                      const value = event.currentTarget.value;
-                      setEdited((current) => ({
-                        of: drafts,
-                        words: { ...(current?.of === drafts ? current.words : {}), [index]: value },
-                      }));
-                    }}
+                    readOnly={writing}
+                    // A box that's off, but its words as easy to read: they're what there is to do.
+                    className={cn("h-auto resize-y", writing && "border-border bg-muted")}
+                    onChange={(event) => props.onWord(index, event.currentTarget.value)}
                   />
                 </li>
               ))}
             </ol>
+            {left.length === 0 ? null : (
+              <section aria-labelledby={`${id}-left`} className="mt-4">
+                <h3 id={`${id}-left`} className="m-0 mb-2 text-sm font-semibold">
+                  {t("assistant.business.left")}
+                </h3>
+                <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+                  {left.map((text) => (
+                    <li key={keyOf(text)} className="[overflow-wrap:anywhere]">
+                      <span className="block text-xs font-semibold">{text.role}</span>
+                      <span className="whitespace-pre-line text-muted-foreground">
+                        {text.sample}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </ScrollArea>
-        )}
+        ) : null}
         <DialogFooter>
-          {state.step === "draft" || state.step === "failed" ? (
-            <Button variant="outline" onClick={props.onAgain}>
+          {/* Each has a key, so a click meant for one never lands on the next in its place. */}
+          {writing && some ? (
+            <Button key="stop" variant="outline" onClick={props.onStop}>
+              {t("assistant.business.stop")}
+            </Button>
+          ) : cutShort && (stopped || state.step === "failed") ? (
+            <Button key="rest" variant="outline" onClick={props.onRest}>
+              {t("assistant.business.rest")}
+            </Button>
+          ) : finished || state.step === "failed" ? (
+            <Button key="again" variant="outline" onClick={props.onAgain}>
               {t("assistant.rewrite.again")}
             </Button>
           ) : null}
           <DialogCancel onClick={props.onCancel}>{t("assistant.business.keep")}</DialogCancel>
-          {drafts === undefined ? null : (
-            <Button onClick={() => props.onUse(words.map((word) => word.trim()))}>
-              {t("assistant.business.use")}
-            </Button>
-          )}
+          {some && !writing && state.step !== "site" ? (
+            <Button onClick={props.onUse}>{t("assistant.business.use")}</Button>
+          ) : null}
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -467,6 +467,10 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(await asked({ description: "a\u275Eb\u2033c\uFF02d\u301Ee نان\u200Cوایی" })).toBe(
       "Description: from none to “a b c d e نان\u200Cوایی”.",
     );
+    // A joiner that spells nothing, beside a digit or at the text's end, is dropped (#3155).
+    expect(await asked({ description: "نان\u200C24\u200D ناب\u200C" })).toBe(
+      "Description: from none to “نان 24 ناب”.",
+    );
     // Shown alike once cleaned: said to change, never left out.
     expect(await asked({ description: "Bread\ncakes" }, "Bread cakes")).toBe(
       "Description would change.",
@@ -553,6 +557,16 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(sameHost).toBe("Web address would change.");
     expect(cut).toContain("…");
     expect(cut?.length).toBeLessThan(1_000);
+  });
+
+  it("asks before an app turns off what AI tools could read, where it was on (#3155)", async () => {
+    const { host, confirm } = setup(true, (doc) => {
+      doc.settings.search.readableByAi = true;
+    });
+    await createCommandApi(host).run("updateSettings", { search: { readableByAi: false } }, app);
+    expect(confirm.mock.calls[0]?.[0].description).toBe(
+      "Help AI tools read your site: from yes to no.",
+    );
   });
 
   it("takes an app's turning off what was never on as no change (#3151)", async () => {

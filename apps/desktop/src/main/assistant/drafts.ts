@@ -50,6 +50,13 @@ const TAKES_VOICE: Record<Exclude<DraftRequest["kind"], "rewrite"> | RewriteHow,
   business: true,
 };
 
+/**
+ * What a later part of a business draft is told of the texts already written (#3155). The texts to
+ * write come last in the message, as a model is likeliest to answer with what it read last.
+ */
+const WRITTEN_RULE =
+  "The message also has the texts already written for this website: keep to their names, prices, times and other facts, and don't answer with those texts again. If you repeat a detail from one marked as an example, mark yours as an example too. ";
+
 /** The system text for `request`: its task, how its words should sound, the answer's form and the site text's rule. */
 function instructionsFor(request: DraftRequest): string {
   const language =
@@ -66,7 +73,7 @@ function instructionsFor(request: DraftRequest): string {
     case "alt":
       return `You write alt text, which describes an image for people who can't see it. You can't see the image: write it from its file's name and the text near it, describing what it most likely shows, in at most 125 characters. Don't start with "Image of" or "Picture of".${language}${voice}${PLAIN_ANSWER} ${SITE_TEXT_RULE}`;
     case "business":
-      return `You write the words of a small business's new website, from what the owner says about it. The message has the business, and a page's texts in order, each with its role and the template's sample. Write each text afresh for this business, in the sample's role and at about its length. ${EXAMPLES_RULE}${language}${voice}Answer with a JSON array of ${request.texts.length} items, one for each text in order, and nothing else: each the text as a string, or, for a text that holds an example, {"text": "…", "example": true}. In the texts, use no Markdown and no HTML; separate paragraphs with a blank line. ${SITE_TEXT_RULE}`;
+      return `You write the words of a small business's new website, from what the owner says about it. The message has the business, and a page's texts in order, each with its role and the template's sample. Write each text afresh for this business, in the sample's role and at about its length. ${request.written === undefined ? "" : WRITTEN_RULE}${EXAMPLES_RULE}${language}${voice}Answer with a JSON array of ${request.texts.length} items, one for each text in order, and nothing else: each the text as a string, or, for a text that holds an example, {"text": "…", "example": true}. In the texts, use no Markdown and no HTML; separate paragraphs with a blank line. ${SITE_TEXT_RULE}`;
   }
 }
 
@@ -80,7 +87,11 @@ function dataFor(request: DraftRequest): Readonly<Record<string, unknown>> {
     case "alt":
       return { imageFileName: request.fileName, page: request.page, nearbyText: request.nearby };
     case "business":
-      return { business: request.business, texts: request.texts };
+      return {
+        business: request.business,
+        ...(request.written === undefined ? {} : { alreadyWritten: request.written }),
+        texts: request.texts,
+      };
   }
 }
 
