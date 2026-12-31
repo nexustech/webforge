@@ -149,8 +149,15 @@ export function useDraft(
   // The draft main is writing for this hook, by its id, until it answers: Cancel names it.
   const writing = useRef<Writing | null>(null);
 
-  // A host that goes while a draft is written, its dialog with it, leaves main nothing to wait for.
-  useEffect(() => () => cancelWriting(writing), []);
+  // A host that goes while a draft is written, its dialog with it, leaves main nothing to wait for,
+  // and asks for no later part (#3155).
+  useEffect(
+    () => () => {
+      asking.current = null;
+      cancelWriting(writing);
+    },
+    [],
+  );
 
   /** Whether `asked` is still the draft asked for: not asked again since, nor closed. */
   const isAsking = (asked: DraftAsk) => asking.current === asked;

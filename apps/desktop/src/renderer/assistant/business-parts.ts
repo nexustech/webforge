@@ -5,7 +5,6 @@ import {
   businessRequest,
   draftExamples,
   draftParts,
-  isAsDrafted,
 } from "./business-draft.js";
 import type { DraftAnswer, DraftAsk } from "./use-draft.js";
 
@@ -85,7 +84,7 @@ export function restOf(
     const text = word.trim();
     // An emptied one keeps the template's words, which aren't this business's.
     if (role === undefined || text === "") return [];
-    return [{ role, text, example: examples[index] === true && isAsDrafted(draft, index, word) }];
+    return [{ role, text, example: examples[index] === true }];
   });
   return {
     request: businessRequest(site(), draft.told, part, written),

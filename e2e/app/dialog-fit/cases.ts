@@ -8,7 +8,6 @@ import { componentSelector, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { listenOnUsablePort } from "@webforge/publish/ports";
 import {
   MODEL_REPLY,
-  type ModelAnswer,
   type ModelServer,
   type ModelServerOptions,
   startModelServer,
@@ -32,7 +31,13 @@ import type { WebforgeApp } from "../launch.js";
 import { LONG_PAGE } from "../long-names.js";
 import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
-import { askModelServer, assistantAsNew, draftedTexts, turnOnAssistant } from "../model-server.js";
+import {
+  askModelServer,
+  assistantAsNew,
+  draftedTexts,
+  heldAnswer,
+  turnOnAssistant,
+} from "../model-server.js";
 import { ownComponent, storedOwn } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
@@ -374,22 +379,6 @@ function standInAssistant(answers: ModelServerOptions["answers"] = []) {
       await server?.close();
       server = undefined;
     },
-  };
-}
-
-/**
- * A model's answer that waits until it's let go, for _Writing…_ to stay. Held anew each time it's
- * asked for: a case is made once for every round its worker runs, and an answer let go for good in
- * one came at once in the next, _Writing…_ gone before it was seen.
- */
-export function heldAnswer(answer: ModelAnswer) {
-  let letGo = () => {};
-  return {
-    answer: () =>
-      new Promise<ModelAnswer>((resolve) => {
-        letGo = () => resolve(answer);
-      }),
-    letGo: () => letGo(),
   };
 }
 

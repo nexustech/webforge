@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { listenOnUsablePort } from "@webforge/publish/ports";
@@ -9,7 +10,7 @@ import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { editor, sideTab } from "./editor.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
-import { draftedTexts, turnOnAssistant } from "./model-server.js";
+import { draftedTexts, heldAnswer, turnOnAssistant } from "./model-server.js";
 import { closeSite, type RendererWindow, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -374,6 +375,22 @@ test("makes the site in the language chosen: the assistant is asked for French w
 const wordsOf = (part: number, nth: number) => `Part ${part}, text ${nth}.`;
 const WRITTEN = /Part \d+, text \d+\./g;
 
+/** A one-page café made from _Start a Site_ with its business described: its words' dialog. */
+async function wordsForOnePage(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: /^Start a Site…/ }).click();
+  const quickStart = page.getByRole("dialog", { name: "Start a site" });
+  await quickStart.getByRole("radio", { name: "Food and drink" }).click();
+  await quickStart
+    .getByRole("textbox", { name: "Tell us about your business" })
+    .fill("A family bakery in Leeds.");
+  await quickStart.getByRole("button", { name: "Next" }).click();
+  await quickStart.getByRole("button", { name: "Next" }).click();
+  await quickStart.getByText("One page", { exact: true }).click();
+  await quickStart.getByRole("button", { name: "Create site" }).click();
+
+  return page.getByRole("dialog", { name: "Words for Your Pages" });
+}
+
 for (const { ends, failing, step } of [
   { ends: "all of them", failing: undefined, step: "Wrote the home and About pages' words" },
   {
@@ -402,18 +419,7 @@ for (const { ends, failing, step } of [
     const server = await startModelServer({ listen: listenOnUsablePort, answers });
     try {
       await turnOnAssistant(page, server);
-      await page.getByRole("button", { name: /^Start a Site…/ }).click();
-      const quickStart = page.getByRole("dialog", { name: "Start a site" });
-      await quickStart.getByRole("radio", { name: "Food and drink" }).click();
-      await quickStart
-        .getByRole("textbox", { name: "Tell us about your business" })
-        .fill("A family bakery in Leeds.");
-      await quickStart.getByRole("button", { name: "Next" }).click();
-      await quickStart.getByRole("button", { name: "Next" }).click();
-      await quickStart.getByText("One page", { exact: true }).click();
-      await quickStart.getByRole("button", { name: "Create site" }).click();
-
-      const draft = page.getByRole("dialog", { name: "Words for Your Pages" });
+      const draft = await wordsForOnePage(page);
       const use = draft.getByRole("button", { name: "Use These" });
       await expect(use).toBeVisible({ timeout: OPEN_WAIT });
       expect(asked).toHaveLength(4);
@@ -452,3 +458,70 @@ for (const { ends, failing, step } of [
     }
   });
 }
+
+test("keeps the words written on a double-click of Stop Writing, whatever comes next (#3155)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+    timeout: APP_START_TIMEOUT_MS,
+  });
+  await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
+  const drafts = (body: unknown) => draftedTexts(body, (nth) => `Words ${nth}, for a bakery.`);
+  const stopped = heldAnswer({ text: "not a list" });
+  const failure = heldAnswer({ text: "not a list" });
+  const server = await startModelServer({
+    listen: listenOnUsablePort,
+    answers: [drafts, stopped.answer, failure.answer, drafts, drafts, drafts],
+  });
+  try {
+    await turnOnAssistant(page, server);
+    const draft = await wordsForOnePage(page);
+    const stop = draft.getByRole("button", { name: "Stop Writing" });
+    const rest = draft.getByRole("button", { name: "Write the Rest" });
+    const writing = async (requests: number) => {
+      await expect(draft.getByText(/^Writing part 2 of 4/)).toBeVisible({ timeout: OPEN_WAIT });
+      await expect.poll(() => server.requests.length).toBe(requests);
+      const box = await stop.boundingBox();
+      if (box === null) throw new Error("Stop Writing isn't drawn");
+      return box;
+    };
+    /** The dialog's buttons any of which is where Stop Writing was, at `was`. */
+    const inItsPlace = async (was: { x: number; y: number; width: number; height: number }) => {
+      const names: string[] = [];
+      for (const button of await draft.getByRole("button").all()) {
+        const box = await button.boundingBox();
+        if (box === null) continue;
+        const apart =
+          box.x >= was.x + was.width ||
+          was.x >= box.x + box.width ||
+          box.y >= was.y + was.height ||
+          was.y >= box.y + box.height;
+        if (!apart) names.push(await button.innerText());
+      }
+      return names;
+    };
+
+    const whileWriting = await writing(2);
+    await stop.dblclick();
+    await expect(draft.getByText("You stopped the writing.")).toBeVisible();
+    await expect(draft.getByRole("status")).toBeFocused();
+    expect(await draft.getByRole("textbox").count()).toBeGreaterThan(0);
+    expect(await inItsPlace(whileWriting)).toEqual([]);
+
+    await rest.click();
+    const beforeFailure = await writing(3);
+    failure.letGo();
+    await expect(draft.getByRole("alert")).toBeVisible();
+    expect(await inItsPlace(beforeFailure)).toEqual([]);
+
+    await rest.click();
+    await expect(draft.getByRole("button", { name: "Try Again" })).toBeVisible();
+    expect(await inItsPlace(beforeFailure)).toEqual([]);
+  } finally {
+    stopped.letGo();
+    failure.letGo();
+    await server.close();
+  }
+});

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
-import { caseNamed, heldAnswer, type KnownFault, nameIn, shown } from "./dialog-fit/cases.js";
+import { caseNamed, type KnownFault, nameIn, shown } from "./dialog-fit/cases.js";
 import { tabRoundFaults } from "./dialog-fit/keyboard.js";
 import { checkCases, type RoundRun } from "./dialog-fit/round.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
@@ -18,6 +18,7 @@ import {
   titleBarLayout,
 } from "./fits.js";
 import { chooseFromMenu } from "./menus.js";
+import { heldAnswer } from "./model-server.js";
 
 // dialog-fit's own checks (#1433): every rule it holds fails when broken on purpose, a known fault
 // holds only where it's filed, an unchecked case says why, and every round has its spec file

@@ -231,7 +231,7 @@ export type BusinessDraft = {
 };
 
 /** Whether the text `index` is still as `draft` wrote it, and not the person's own: spaces aside. */
-export const isAsDrafted = (draft: BusinessDraft, index: number, word: string) =>
+const isAsDrafted = (draft: BusinessDraft, index: number, word: string) =>
   word.trim() === draft.texts[index]?.trim();
 
 /** The mark's name for `text`'s field: its own, or its list item's by the item's id. */
@@ -281,9 +281,9 @@ function givenFacts(
 }
 
 /**
- * For each of `draft`'s texts, whether it holds an example, kept as drafted (#1228, WN-3): what
- * the review lists, and what {@link keepBusinessWords} marks. `words` are the texts as the person
- * has them now.
+ * For each of `draft`'s texts, whether it's still as drafted and holds an example (#1228, WN-3):
+ * what the review lists, and what {@link keepBusinessWords} marks. `words` are the texts as the
+ * person has them now: one they changed is their own.
  */
 export function draftExamples(
   site: SiteDoc,
@@ -292,8 +292,10 @@ export function draftExamples(
   words: readonly string[],
 ): boolean[] {
   const known = givenFacts(site, draft, words);
-  return draft.texts.map((_, index) =>
-    holdsExample(draft, index, texts[index]?.price === true, known),
+  return draft.texts.map(
+    (_, index) =>
+      isAsDrafted(draft, index, words[index] ?? "") &&
+      holdsExample(draft, index, texts[index]?.price === true, known),
   );
 }
 

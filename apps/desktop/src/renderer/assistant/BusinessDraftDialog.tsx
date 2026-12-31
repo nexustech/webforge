@@ -13,11 +13,11 @@ import {
   UnsavedChanges,
 } from "@webforge/editor-ui";
 import { plural, t } from "@webforge/i18n";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import type { BusinessText } from "./business-draft.js";
 import { type BusinessProgress, isWritten } from "./business-parts.js";
 import { SiteConsent } from "./Consent.js";
-import { errorMessage } from "./error-actions.js";
+import { errorMessage, laterPartMessage } from "./error-actions.js";
 import type { DraftState } from "./use-draft.js";
 
 /** Props of {@link BusinessDraftDialog}. */
@@ -58,7 +58,8 @@ function messageFor(
     case "denied":
       return t("assistant.siteDenied");
     case "failed":
-      return errorMessage(state.error, state.provider);
+      // The button after a later part is Write the Rest, not Try Again.
+      return (partsWritten > 0 ? laterPartMessage : errorMessage)(state.error, state.provider);
     case "writing": {
       const at = { part: partsWritten + 1, parts: parts.length };
       if (partsWritten > 0) return t("assistant.business.writingRest", at);
@@ -79,16 +80,22 @@ function messageFor(
  *
  * The words come in parts (#3155). Those written can be read while the rest are, and changed once
  * the writing ends: finished, stopped or failed. The texts not written are then listed after them.
+ *
+ * *Stop Writing* is beside the message, never among the buttons below: whichever took its place
+ * there would get a double-click's second click, or one made just as the writing ended, and *Keep
+ * the Template's Words* throws the words away without asking.
  */
 export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
   const { state, progress, stopped } = props;
   const { texts, words, draft } = progress;
   const id = useId();
+  const messageText = useRef<HTMLDivElement>(null);
   const writing = state.step === "writing" && !stopped;
   const some = words.length > 0;
   const finished = some && isWritten(progress);
   // Stopped or failed part-way, with words to use.
   const cutShort = some && !finished && !writing;
+  const changed = words.some((word, index) => word !== (draft.texts[index] ?? ""));
   const left = cutShort ? texts.slice(words.length) : [];
   // How many drafted texts hold an example (#1228), listed above them once they've all come.
   const exampleCount = writing ? 0 : (props.examples?.filter(Boolean).length ?? 0);
@@ -104,28 +111,54 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
         {/* Words written, and the rest not; or, once they all are, one the person changed: an
             untouched draft that's finished closes at once (#1439). */}
         <UnsavedChanges
-          changed={
-            some && (!finished || words.some((word, index) => word !== (draft.texts[index] ?? "")))
+          changed={some && (!finished || changed)}
+          question={
+            changed
+              ? undefined
+              : {
+                  title: t("assistant.business.discard.title"),
+                  description: t("assistant.business.discard.description"),
+                  keep: t("assistant.business.discard.keep"),
+                }
           }
         />
         <DialogHeader>
           <DialogTitle>{t("assistant.business.title")}</DialogTitle>
           <DialogDescription>
-            {t(writing ? "assistant.business.aboutWriting" : "assistant.business.about")}
+            {t(finished ? "assistant.business.about" : "assistant.business.aboutWriting")}
           </DialogDescription>
         </DialogHeader>
         {state.step === "site" ? (
           <SiteConsent site={state.site} reach={state.reach} onAnswer={props.onSiteAnswer} />
         ) : message === undefined ? null : (
           <div
-            role={writing || stopped ? "status" : "alert"}
             className={cn(
-              "flex flex-col gap-1 rounded-md border border-border p-2 text-sm [overflow-wrap:anywhere]",
+              "flex items-start gap-3 rounded-md border border-border p-2 text-sm",
               some ? undefined : "min-h-16",
             )}
           >
-            <p className="m-0">{message}</p>
-            {cutShort ? <p className="m-0">{t("assistant.business.someWritten")}</p> : null}
+            <div
+              ref={messageText}
+              role={writing || stopped ? "status" : "alert"}
+              tabIndex={-1}
+              className="flex min-w-0 flex-1 flex-col gap-1 rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring"
+            >
+              <p className="m-0">{message}</p>
+              {cutShort ? <p className="m-0">{t("assistant.business.someWritten")}</p> : null}
+            </div>
+            {writing && some ? (
+              <Button
+                variant="outline"
+                className="shrink-0"
+                onClick={() => {
+                  // This button goes: the focus stays by what it did, on the message that says so.
+                  messageText.current?.focus();
+                  props.onStop();
+                }}
+              >
+                {t("assistant.business.stop")}
+              </Button>
+            ) : null}
           </div>
         )}
         {some && state.step !== "site" ? (
@@ -187,12 +220,7 @@ export function BusinessDraftDialog(props: BusinessDraftDialogProps) {
           </ScrollArea>
         ) : null}
         <DialogFooter>
-          {/* Each has a key, so a click meant for one never lands on the next in its place. */}
-          {writing && some ? (
-            <Button key="stop" variant="outline" onClick={props.onStop}>
-              {t("assistant.business.stop")}
-            </Button>
-          ) : cutShort && (stopped || state.step === "failed") ? (
+          {cutShort && (stopped || state.step === "failed") ? (
             <Button key="rest" variant="outline" onClick={props.onRest}>
               {t("assistant.business.rest")}
             </Button>

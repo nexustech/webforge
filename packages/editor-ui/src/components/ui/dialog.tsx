@@ -30,12 +30,23 @@ import { WithTooltip } from "./tooltip.js";
 export { dialogStyles };
 
 /**
+ * What a dialog asks before it throws something away, where "Discard your changes?" would be wrong:
+ * what would go isn't the person's own (#3155). Its other button is always _Discard_.
+ */
+type DiscardQuestion = {
+  readonly title: string;
+  readonly description: string;
+  /** The button that keeps the dialog as it is. */
+  readonly keep: string;
+};
+
+/**
  * What a dialog's content tells its {@link Dialog}: whether something in it has changed (#1439).
  * Each part that reports does so under its own key, so one part with nothing changed doesn't hide
  * another's changes.
  */
 type Unsaved = {
-  readonly report: (key: symbol, changed: boolean) => void;
+  readonly report: (key: symbol, changed: boolean, question?: DiscardQuestion) => void;
   /** Whether some part has changes now, read as the dialog would close. */
   readonly changed: () => boolean;
   /** Asks "Discard your changes?" when some part has them, running `then` on Discard. */
@@ -49,16 +60,17 @@ const UnsavedContext = createContext<Unsaved | null>(null);
  * MVP §7 item 66). While it has, a click outside doesn't close the dialog, and Esc or its X asks
  * "Discard your changes?" first; with none, all three close it at once, as in a dialog that never
  * calls this. Its own Cancel, Save, and anything else that sets `open` itself, close it without
- * asking. For a dialog whose `open` is controlled.
+ * asking. For a dialog whose `open` is controlled. `question` is asked instead, unless another part
+ * of the dialog has changes of the person's own.
  */
-export function useUnsavedChanges(changed: boolean): void {
+export function useUnsavedChanges(changed: boolean, question?: DiscardQuestion): void {
   const unsaved = useContext(UnsavedContext);
   const [key] = useState(() => Symbol("unsaved"));
   // Before the browser paints, so a key pressed straight after a change already sees it.
   useLayoutEffect(() => {
-    unsaved?.report(key, changed);
+    unsaved?.report(key, changed, question);
     return () => unsaved?.report(key, false);
-  }, [unsaved, key, changed]);
+  }, [unsaved, key, changed, question]);
 }
 
 /**
@@ -79,9 +91,21 @@ const runNow = (then: () => void) => then();
  * {@link useUnsavedChanges} as an element, for a dialog whose state lives above its `Dialog`:
  * drawn anywhere in its content.
  */
-export function UnsavedChanges({ changed }: { readonly changed: boolean }) {
-  useUnsavedChanges(changed);
+export function UnsavedChanges({
+  changed,
+  question,
+}: {
+  readonly changed: boolean;
+  readonly question?: DiscardQuestion | undefined;
+}) {
+  useUnsavedChanges(changed, question);
   return null;
+}
+
+/** What to ask for the parts `changed`: undefined, "Discard your changes?", if any gave no other. */
+function questionFor(changed: ReadonlyMap<symbol, DiscardQuestion | undefined>) {
+  const questions = [...changed.values()];
+  return questions.includes(undefined) ? undefined : questions[0];
 }
 
 /**
@@ -97,11 +121,13 @@ export function Dialog({
 }: ComponentProps<typeof DialogPrimitive.Root>) {
   // The parts with changes. A ref, not state: read as the dialog would close, it holds the latest
   // reports, not the last render's.
-  const changed = useRef(new Set<symbol>());
+  const changed = useRef(new Map<symbol, DiscardQuestion | undefined>());
   // What _Discard_ does, while the question is asked: close the dialog, or leave a step of it.
   const [asking, setAsking] = useState<
     { readonly kind: "close" } | { readonly kind: "step"; readonly onDiscard: () => void }
   >();
+  // The question last asked, undefined for "Discard your changes?": kept while it closes.
+  const [question, setQuestion] = useState<DiscardQuestion>();
   // The dialog's latest close, called on _Discard_: not the one of the render that asked.
   const close = useRef(onOpenChange);
   useLayoutEffect(() => {
@@ -110,14 +136,18 @@ export function Dialog({
   const discarded = useRef(false);
   const unsaved = useMemo<Unsaved>(
     () => ({
-      report: (key, next) => {
-        if (next) changed.current.add(key);
+      report: (key, next, question) => {
+        if (next) changed.current.set(key, question);
         else changed.current.delete(key);
       },
       changed: () => changed.current.size > 0,
       ask: (then) => {
-        if (changed.current.size > 0) setAsking({ kind: "step", onDiscard: then });
-        else then();
+        if (changed.current.size === 0) {
+          then();
+          return;
+        }
+        setQuestion(questionFor(changed.current));
+        setAsking({ kind: "step", onDiscard: then });
       },
     }),
     [],
@@ -129,6 +159,7 @@ export function Dialog({
         {...props}
         onOpenChange={(next) => {
           if (!next && unsaved.changed()) {
+            setQuestion(questionFor(changed.current));
             setAsking({ kind: "close" });
             return;
           }
@@ -154,12 +185,14 @@ export function Dialog({
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("ui.unsaved.title")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("ui.unsaved.description")}</AlertDialogDescription>
+            <AlertDialogTitle>{question?.title ?? t("ui.unsaved.title")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {question?.description ?? t("ui.unsaved.description")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             {/* The safe choice first, with the focus, as Theme Studio's question had it (4.10). */}
-            <AlertDialogCancel>{t("ui.unsaved.keepEditing")}</AlertDialogCancel>
+            <AlertDialogCancel>{question?.keep ?? t("ui.unsaved.keepEditing")}</AlertDialogCancel>
             <Button
               type="button"
               variant="destructive"

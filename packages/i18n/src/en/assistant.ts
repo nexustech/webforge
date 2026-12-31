@@ -428,6 +428,30 @@ export const assistant = {
   // After why it ended part-way, above the words written.
   "assistant.business.someWritten":
     "You can use the words written so far. The rest of the texts keep the template's words, listed after them.",
+  // Why a later part failed, where the assistant's own message says to try again: the button here is
+  // Write the Rest.
+  "assistant.business.failed.offline-lmstudio":
+    "LM Studio at {host} didn't answer. Check that its server is started, with “Serve on Local Network” on if it runs on another computer, and that its computer is awake, then click Write the Rest.",
+  "assistant.business.failed.offline-ollama":
+    "Ollama at {host} didn't answer. Check that Ollama is running and that its computer is awake, then click Write the Rest.",
+  "assistant.business.failed.offline-server":
+    "The server at {host} didn't answer. Check that it's running and that its computer is awake, then click Write the Rest.",
+  "assistant.business.failed.no-credit":
+    "Your OpenRouter account has run out of credit. Add credit on OpenRouter, then click Write the Rest.",
+  "assistant.business.failed.no-credit-server":
+    "The server says your account has run out of credit. Add credit with the server's provider, then click Write the Rest.",
+  "assistant.business.failed.rate-limited":
+    "Too many messages at once. Wait a minute, then click Write the Rest.",
+  "assistant.business.failed.model-unavailable":
+    "The model you chose isn't available now. Wait a while, then click Write the Rest.",
+  "assistant.business.failed.provider-error":
+    "The assistant's provider couldn't answer. Click Write the Rest to ask again.",
+  "assistant.business.failed.failed": "Something went wrong. Click Write the Rest to ask again.",
+  // Closing with words of the assistant's not used, none of them changed.
+  "assistant.business.discard.title": "Discard the assistant's words?",
+  "assistant.business.discard.description":
+    "You haven't used the words written so far. Closing this throws them away.",
+  "assistant.business.discard.keep": "Go Back",
   "assistant.business.left": "Still the template's words",
   "assistant.business.rest": "Write the Rest",
   "assistant.business.use": "Use These",

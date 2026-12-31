@@ -75,3 +75,19 @@ export async function assistantAsNew(page: Page): Promise<void> {
     await assistant.update({ provider: { kind: "openrouter" } });
   });
 }
+
+/**
+ * A model's answer that waits until it's let go, for _Writing…_ to stay. Held anew each time it's
+ * asked for: a case is made once for every round its worker runs, and an answer let go for good in
+ * one came at once in the next, _Writing…_ gone before it was seen.
+ */
+export function heldAnswer(answer: ModelAnswer) {
+  let letGo = () => {};
+  return {
+    answer: () =>
+      new Promise<ModelAnswer>((resolve) => {
+        letGo = () => resolve(answer);
+      }),
+    letGo: () => letGo(),
+  };
+}

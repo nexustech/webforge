@@ -81,9 +81,9 @@ Under it, **Site language** is the language the assistant writes in, and your si
 3. {appName} shows each one under where it goes, such as _Home · Hero · Title_. Change any of them, or empty one to keep the template's words there.
 4. Click **Use These**, **Try Again** for new words, or **Keep the Template's Words**. A model on this computer or your local network can take a few minutes to start, as it can for a rewrite, and **Keep the Template's Words** ends the wait.
 
-If you stop the writing, or a part of it fails, the words already written stay. The others are listed under **Still the template's words**. Click **Write the Rest** to have only those written, or **Use These** to use what you have. If you close the window instead, {appName} asks first.
+If you stop the writing, or a part of it fails, the words already written stay. The others are listed under **Still the template's words**. Click **Write the Rest** to have only those written, or **Use These** to use what you have. If you press **Esc** or click the X of **Words for Your Pages** instead, {appName} asks before the words are thrown away. **Keep the Template's Words** doesn't ask.
 
-What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_, or _Wrote some of the home and About pages' words_ if some weren't written. The assistant is told your business's name, its kind, what you said, and the template's words on those two pages: nothing else of the site. What you said is kept with your site as its **Style brief**, which the assistant and AI apps read before they style it: change or clear it in [Site Settings](site-settings.md#general). It's never published.
+What you use is one step in Undo History, named _AI (Assistant): Wrote the home and About pages' words_, or _Wrote some of the home and About pages' words_ if some weren't written. The assistant is told your business's name, its kind, what you said, the template's words on those two pages and, for a later part, the words written so far, with any changes you've made to them: nothing else of the site. What you said is kept with your site as its **Style brief**, which the assistant and AI apps read before they style it: change or clear it in [Site Settings](site-settings.md#general). It's never published.
 
 ### Examples, never made-up facts
 

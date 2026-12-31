@@ -83,6 +83,12 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
     // Each text says so to a screen reader too.
     const [first] = within(dialog).getAllByRole("textbox");
     expect(first?.getAttribute("aria-describedby")).not.toBeNull();
+    // One the person changes is theirs: it leaves the list and the count, until it's as it was.
+    await user.type(first as HTMLElement, "0");
+    expect(first?.getAttribute("aria-describedby")).toBeNull();
+    expect(within(dialog).getAllByText("Example")).toHaveLength(1);
+    expect(within(dialog).getByText(/^1 text holds an example/)).toBeDefined();
+    await user.type(first as HTMLElement, "{Backspace}");
 
     await user.click(within(dialog).getByRole("button", { name: "Use These" }));
     const site = session.history.document.getState();
@@ -197,7 +203,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       expect(boxes().every((box) => box.readOnly)).toBe(true);
       expect(inside.getByRole("status").textContent).toContain("part 2 of 3");
       expect(inside.queryByRole("button", { name: "Use These" })).toBeNull();
-      expect(inside.queryByText(/change what you like/)).toBeNull();
+      expect(inside.queryByText(/The assistant wrote/)).toBeNull();
       await answer(2);
       await answer(3);
       expect(inside.getByText(/change what you like/)).toBeTruthy();
@@ -219,7 +225,10 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       const { session, asked, answer, headings, user, inside, boxes, press } = await inParts();
       await answer(1);
       await answer(2, { status: "provider-error" });
-      expect(inside.getByRole("alert").textContent).toContain("couldn't answer");
+      expect(inside.getByRole("alert").textContent).toContain(
+        "couldn't answer. Click Write the Rest",
+      );
+      expect(inside.queryByText(/The assistant wrote/)).toBeNull();
       expect(boxes()).toHaveLength(34);
       const left = inside.getByRole("region", { name: "Still the template's words" });
       expect(within(left).getAllByRole("listitem")).toHaveLength(66);
@@ -245,6 +254,8 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       await press("Stop Writing");
       expect(cancelDraft).toHaveBeenCalledOnce();
       expect(inside.getByRole("status").textContent).toContain("You stopped the writing.");
+      // On what the button did, never on one that throws the words away.
+      expect(document.activeElement).toBe(inside.getByRole("status"));
       await answer(2);
       expect(boxes()).toHaveLength(34);
       expect(boxes().some((box) => box.readOnly)).toBe(false);
@@ -252,6 +263,32 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       await press("Use These");
       expect(headings()?.slice(33, 35)).toEqual(["Sample 33, written", "Sample 34"]);
       expect(labels(session)).toEqual([SOME]);
+    });
+
+    it("asks about the person's changes on Esc once they've made some", async () => {
+      const { answer, user, boxes, press } = await inParts();
+      await answer(1);
+      await press("Stop Writing");
+      await user.type(boxes()[0] as HTMLElement, "!");
+      await user.keyboard("{Escape}");
+      const question = await screen.findByRole("alertdialog");
+      expect(question.textContent).toContain("Discard your changes?");
+    });
+
+    it("puts Stop Writing beside the message, where no button ever takes its place", async () => {
+      const { answer, inside, press } = await inParts();
+      const stop = () => inside.getByRole("button", { name: "Stop Writing" });
+      /** The box the message and Stop Writing are in, which the stopped or failed one keeps. */
+      const box = (role: "status" | "alert") => inside.getByRole(role).parentElement as HTMLElement;
+      await answer(1);
+      expect(box("status").contains(stop())).toBe(true);
+      expect(stop().closest('[data-slot="dialog-footer"]')).toBeNull();
+      await press("Stop Writing");
+      expect(within(box("status")).queryAllByRole("button")).toEqual([]);
+      await press("Write the Rest");
+      expect(box("status").contains(stop())).toBe(true);
+      await answer(3, { status: "offline" });
+      expect(within(box("alert")).queryAllByRole("button")).toEqual([]);
     });
 
     it("starts afresh on Try Again, once all is written or when the first part fails", async () => {
@@ -274,6 +311,7 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
       await answer(1);
       await user.keyboard("{Escape}");
       const question = await screen.findByRole("alertdialog");
+      expect(question.textContent).toContain("Discard the assistant's words?");
       expect(inside.getByText(/part 2 of 3/)).toBeDefined();
       await user.click(within(question).getAllByRole("button")[0] as HTMLElement);
       await vi.waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());

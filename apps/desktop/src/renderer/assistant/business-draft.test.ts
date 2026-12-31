@@ -249,7 +249,7 @@ describe("a business draft's examples (#1228, WN-3)", () => {
     expect(draftExamples(site, texts, draft, drafted)).toEqual([true, true, true, true]);
     // The price is theirs now; the time was the draft's, and so is the price they took out.
     const words = ["Loaves from £4, from 7am", ...drafted.slice(1)];
-    expect(draftExamples(site, texts, draft, words).slice(1)).toEqual([false, true, true]);
+    expect(draftExamples(site, texts, draft, words)).toEqual([false, false, true, true]);
     keepBusinessWords(session, texts, words, draft);
     const kept = session.history.document.getState();
     const marked = texts.map(
