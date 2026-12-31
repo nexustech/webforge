@@ -4,7 +4,11 @@ import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/st
 // How a rewrite's plain text goes back into rich text (#3111): each of its paragraphs in the place
 // of the one it was written from, so line breaks, lists, numbering and alignment stay.
 
-/** A selected paragraph's words: a paragraph of its own, or a bullet's or a step's. */
+/**
+ * A selected paragraph's words: a paragraph of its own, or a bullet's or a step's. One with blank
+ * lines in it (two line breaks in a row) is several, one for the words between each, as an answer
+ * can't tell those lines from the ones between paragraphs.
+ */
 type Words = {
   readonly from: number;
   readonly to: number;
@@ -47,19 +51,16 @@ export function selectedWords({ doc, selection }: EditorState): SelectedWords {
     const all = doc.textBetween(start, Math.min(to, at + 1 + node.content.size), "", (leaf) =>
       isBreak(leaf.type) ? "\n" : " ",
     );
-    const text = all.trim();
-    if (text === "") return;
-    const first = start + all.indexOf(text);
-    const around = doc.resolve(first);
+    if (all.trim() === "") return;
+    const around = doc.resolve(start);
     const lists = Array.from({ length: around.depth }, (_, depth) => around.node(depth).type)
       .filter(isList)
       .map(({ name }) => name);
-    paragraphs.push({
-      from: first,
-      to: first + text.length,
-      text,
-      kind: [...lists, alignmentOf(node)].join(" "),
-    });
+    const kind = [...lists, alignmentOf(node)].join(" ");
+    // From one character that isn't a space to another, with no blank line between them.
+    for (const { 0: text, index } of all.matchAll(/\S(?:(?!\n\s*\n)[\s\S])*(?<=\S)/g)) {
+      paragraphs.push({ from: start + index, to: start + index + text.length, text, kind });
+    }
   });
   let marks: readonly Mark[] | undefined;
   for (const words of paragraphs) {
@@ -112,6 +113,14 @@ function formattingOf(doc: Node, from: number, to: number): ReadonlySet<string> 
   return found;
 }
 
+/** Whether the bullet or step that `place` is in has more under its paragraph, as sub-bullets. */
+function hasMoreUnder(doc: Node, place: number): boolean {
+  const around = doc.resolve(place);
+  return (
+    around.node(-1).type.name === "listItem" && around.indexAfter(-1) < around.node(-1).childCount
+  );
+}
+
 /** What {@link putBack} would do. */
 export type PutBack = {
   readonly tr: Transaction;
@@ -156,5 +165,11 @@ export function putBack(
   // With another number of paragraphs, the words of one kind can be in the place of another.
   const moved =
     answered.length !== paragraphs.length && new Set(paragraphs.map(({ kind }) => kind)).size > 1;
-  return { tr, loses: gone || moved };
+  // What's under the last bullet goes with its end: to one added after it, or to the one kept
+  // before it. That may be right, as only the person can tell.
+  const passedOn =
+    (answered.length > paragraphs.length ||
+      !state.doc.resolve(last.to).sameParent(state.doc.resolve(end.to))) &&
+    hasMoreUnder(state.doc, end.to);
+  return { tr, loses: gone || moved || passedOn };
 }

@@ -32,7 +32,7 @@ export const Suggestion: Story = at({ step: "draft", text: "Open daily, 9am to 5
 
 /**
  * A suggestion longer than its box, beside a text with line breaks and bullets, which it keeps in part
- * (#3111): each side scrolls on its own, over what's lost.
+ * (#3111): the suggestion scrolls in its box, over what's lost.
  */
 export const LongSuggestion: Story = at(
   {

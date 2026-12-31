@@ -26,14 +26,22 @@ function editorOf(text: string): Editor {
 }
 
 /** Where `words` start in `editor`'s text. */
-function placeOf({ state }: Editor, words: string): number {
+const placeOf = ({ state }: Editor, words: string) => placeIn(state.doc, words);
+
+/** Where `words` start in `doc`. */
+function placeIn(doc: Editor["state"]["doc"], words: string): number {
   let place = -1;
-  state.doc.descendants((node, at) => {
+  doc.descendants((node, at) => {
     const start = node.isText ? (node.text ?? "").indexOf(words) : -1;
     if (start >= 0 && place < 0) place = at + start;
   });
   if (place < 0) throw new Error(`no "${words}"`);
   return place;
+}
+
+/** Which of its list's items holds the sub-bullet at `place`, from the first. */
+function holdersPlace(doc: Editor["state"]["doc"], place: number): number {
+  return doc.resolve(place).index(1);
 }
 
 /** What's sent of the words selected in `editor`, and the text and the warning with `answer`. */
@@ -202,6 +210,124 @@ describe("a rewrite put back where it was (#3111)", () => {
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("keeps two line breaks in a row, in a paragraph or a bullet, as they are", () => {
+    const bullets = "<ul><li><p>Bread<br><br>Fresh</p></li><li><p>Cakes</p></li></ul>";
+    expect(all(bullets)).toEqual(kept(bullets, "Bread\n\nFresh\n\nCakes"));
+    const mixed = "<p>Hello<br><br>We sell</p><ul><li><p>Bread</p></li></ul>";
+    expect(all(mixed)).toEqual(kept(mixed, "Hello\n\nWe sell\n\nBread"));
+    const lines = "<p>Open daily<br><br>Call us</p>";
+    expect(all(lines)).toEqual(kept(lines, "Open daily\n\nCall us"));
+    expect(all(lines, "Open every day\n\nRing us")).toMatchObject({
+      html: "<p>Open every day<br><br>Ring us</p>",
+      loses: false,
+    });
+    expect(all(lines, "Open daily: call us")?.html).toBe("<p>Open daily: call us</p>");
+  });
+
+  const under = (...items: readonly string[]) =>
+    `<ul>${items.map((item) => `<li><p>${item}</p></li>`).join("")}</ul>`;
+  const steps = (...items: readonly string[]) => `<ol>${items.join("")}</ol>`;
+  const step = (words: string, below = "") => `<li><p>${words}</p>${below}</li>`;
+
+  it("warns when a step added takes the sub-bullets of the one before it", () => {
+    const mix = steps(step("Mix", under("flour", "water")), step("Bake"));
+    expect(part(mix, "Mix", "Mix", "Mix well\n\nRest it")).toMatchObject({
+      html: steps(step("Mix well"), step("Rest it", under("flour", "water")), step("Bake")),
+      loses: true,
+    });
+    expect(part(mix, "Mix", "Mix", "Mix well")).toMatchObject({
+      html: steps(step("Mix well", under("flour", "water")), step("Bake")),
+      loses: false,
+    });
+    // A step with nothing under it, added to the same way, has nothing to lose.
+    expect(part(mix, "Bake", "Bake", "Bake\n\nEat").loses).toBe(false);
+    // Added before the last one, its sub-bullets are still its own.
+    expect(
+      part(
+        steps(step("Tea"), step("Cakes", under("Plain"))),
+        "Tea",
+        "Cakes",
+        "Tea\n\nCoffee\n\nCakes",
+      ).html,
+    ).toBe(steps(step("Tea"), step("Coffee"), step("Cakes", under("Plain"))));
+  });
+
+  it("warns when the sub-bullets of a step left out pass to the one before it", () => {
+    const menu = steps(step("Tea"), step("Cakes", under("Plain")));
+    expect(part(menu, "Tea", "Cakes", "Tea and cakes")).toMatchObject({
+      html: steps(step("Tea and cakes", under("Plain"))),
+      loses: true,
+    });
+  });
+
+  it("changes nothing by an answer that keeps every line, and never moves a sub-bullet unsaid", () => {
+    /** Each paragraph's words, with its parent bullet's: what holds it. */
+    const holders = (doc: Editor["state"]["doc"]) => {
+      const found = new Map<string, string>();
+      doc.descendants((node, at) => {
+        if (!node.isTextblock) return;
+        const around = doc.resolve(at);
+        const item = around.depth >= 3 ? around.node(-2) : undefined;
+        found.set(
+          node.textContent,
+          item?.type.name === "listItem" ? (item.firstChild?.textContent ?? "") : "",
+        );
+      });
+      return found;
+    };
+    const wrong: string[] = [];
+    let tried = 0;
+    let unsaid = 0;
+    for (const lines of ["", "<br>", "<br><br>", "<br> <br><br>"]) {
+      for (const below of ["", under("Ee")]) {
+        const html = `<p>Aa${lines}Bb</p><ol><li><p>Cc${lines}Dd</p>${below}</li><li><p>Ff${lines}Gg</p>${below.replace("Ee", "Hh")}</li></ol><p>Ii</p>`;
+        const { state } = editorOf(html);
+        const { doc } = state;
+        for (let from = 1; from < doc.content.size; from++) {
+          for (let to = from + 1; to < doc.content.size; to++) {
+            const selection = TextSelection.between(doc.resolve(from), doc.resolve(to));
+            const selected = state.apply(state.tr.setSelection(selection));
+            const words = selectedWords(selected);
+            const same = putBack(selected, words, words.text);
+            if (same === undefined) continue;
+            tried++;
+            if (!same.tr.doc.eq(doc) || same.loses) {
+              wrong.push(
+                `${html}, ${from} to ${to}, kept: ${same.tr.doc.toString()}, ${same.loses}`,
+              );
+            }
+            const count = words.paragraphs.length;
+            for (const many of new Set([1, count - 1, count + 1, count + 2])) {
+              if (many < 1 || many === count) continue;
+              const answer = Array.from({ length: many }, (_, nth) => `new${nth}`).join("\n\n");
+              const put = putBack(selected, words, answer);
+              if (put === undefined || put.loses) continue;
+              put.tr.doc.check();
+              const [before, after] = [holders(doc), holders(put.tr.doc)];
+              for (const child of ["Ee", "Hh"]) {
+                const holder = before.get(child);
+                const now = after.get(child);
+                // Untouched, it is held by the same words, or by those put in their place.
+                if (holder === undefined || now === undefined || now === holder) continue;
+                unsaid++;
+                const place = placeIn(doc, child);
+                const put0 = put.tr.mapping.map(place);
+                if (
+                  !now.includes("new") ||
+                  holdersPlace(doc, place) !== holdersPlace(put.tr.doc, put0)
+                )
+                  wrong.push(`${html}, ${from} to ${to}, "${answer}": ${put.tr.doc.toString()}`);
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(tried).toBeGreaterThan(1000);
+    expect(unsaid).toBeGreaterThan(0);
   });
 
   it("puts nothing in for an answer with no words", () => {
