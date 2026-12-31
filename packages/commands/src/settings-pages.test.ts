@@ -3,8 +3,10 @@ import {
   linkValueSchema,
   type MediaId,
   type MediaMeta,
+  type OpeningHours,
   type PageId,
   type SiteDoc,
+  siteSettingsSchema,
 } from "@webforge/model";
 import { testHash } from "@webforge/model/testing";
 import {
@@ -262,7 +264,9 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(confirm).toHaveBeenCalledOnce();
     expect(confirm.mock.calls[0]?.[0]).toEqual({
       action: "Allow Claude to Change Site Settings: General and Contact & hours?",
-      description: "Phone number: from no address to 01234 567890.",
+      // The one that always asks first, then the rest (#3151).
+      description:
+        "Phone number: from no address to 01234 567890.\nSite name: from “Rosa's Bakery” to “Rosa's Garage”.\nDescription: from none to “Servicing and MOTs”.\nOpening hours: from none to Monday 8:00 AM–5:30 PM.",
       confirm: "Allow",
       affectedPages: history.document.getState().pageOrder.length,
       first: true,
@@ -279,6 +283,302 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(settings.analytics).toEqual(before.analytics);
     history.undo();
     expect(history.document.getState().settings).toEqual(before);
+  });
+
+  /** What the question says of each setting (#3151): a new one fails here until it's put in. */
+  const IN_THE_QUESTION: Readonly<
+    Record<
+      string,
+      | "an AI can't change it"
+      | { readonly to: unknown; readonly line: string; readonly alwaysAsks?: true }
+    >
+  > = {
+    "general.name": {
+      to: "Rosa's Garage",
+      line: "Site name: from “Rosa's Bakery” to “Rosa's Garage”.",
+    },
+    "general.description": {
+      to: "Bread",
+      line: "Description: from none to “Bread”.",
+    },
+    "general.language": { to: "fr", line: "Language: from English to French." },
+    "general.icon": {
+      to: "media-mark",
+      line: "Site icon: from none to the image “mark.png”.",
+      alwaysAsks: true,
+    },
+    "general.logo": {
+      to: "media-mark",
+      line: "Logo: from none to the image “mark.png”.",
+      alwaysAsks: true,
+    },
+    "general.logoOnDark": {
+      to: "media-mark",
+      line: "Logo for dark backgrounds: from none to the image “mark.png”.",
+      alwaysAsks: true,
+    },
+    "general.backToTop": "an AI can't change it",
+    "general.businessType": {
+      to: "beauty",
+      line: "Business type: from Food and drink to Beauty.",
+    },
+    "general.businessKind": {
+      to: "Bakery",
+      // Unchosen, search engines are told the type's first.
+      line: "Business type, more precisely: from Food and drink to Bakery.",
+    },
+    "general.labels": "an AI can't change it",
+    "general.styleBrief": {
+      to: "Bold.",
+      line: "Style brief: from none to “Bold.”.",
+      alwaysAsks: true,
+    },
+    "address.url": {
+      to: "https://rosas.example",
+      line: "Web address: from no address to https://rosas.example/.",
+      alwaysAsks: true,
+    },
+    "social.profiles": {
+      to: [{ network: "facebook", url: "https://facebook.com/rosas" }],
+      line: "Facebook: from no address to https://facebook.com/rosas.",
+      alwaysAsks: true,
+    },
+    "social.shareImage": "an AI can't change it",
+    "social.xHandle": { to: "@rosas", line: "X username: from none to “@rosas”." },
+    "contact.businessName": { to: "Rosa Ltd", line: "Business name: from none to “Rosa Ltd”." },
+    "contact.email": {
+      to: "rosa@example.com",
+      line: "Email address: from no address to rosa@example.com.",
+      alwaysAsks: true,
+    },
+    "contact.phone": {
+      to: "01234 567890",
+      line: "Phone number: from no address to 01234 567890.",
+      alwaysAsks: true,
+    },
+    "contact.address": { to: "1 High St", line: "Address: from none to “1 High St”." },
+    "contact.openingHours": {
+      to: [{ days: ["tue", "wed", "thu"], opens: "07:00", closes: "15:00" }],
+      line: "Opening hours: from none to Tuesday to Thursday 7:00 AM–3:00 PM.",
+    },
+    "contact.openingHoursNote": {
+      to: "Closed in May",
+      line: "Note on opening hours: from none to “Closed in May”.",
+    },
+    "contact.priceRange": { to: "££", line: "Price range: from none to “££”." },
+    "contact.geo": {
+      to: { latitude: 54.326, longitude: -2.745 },
+      line: "Your place on a map would change.",
+    },
+    "search.allowIndexing": {
+      to: false,
+      line: "Let search engines show the site: from yes to no.",
+      alwaysAsks: true,
+    },
+    "search.includeSitemap": {
+      to: false,
+      line: "Include a sitemap for search engines: from yes to no.",
+    },
+    "search.readableByAi": { to: true, line: "Help AI tools read your site: from no to yes." },
+    "search.askNoAiTraining": "an AI can't change it",
+    "search.verification": "an AI can't change it",
+    "search.keptAddresses": "an AI can't change it",
+    "analytics.measurementId": "an AI can't change it",
+    "analytics.consentBanner": "an AI can't change it",
+    "analytics.consentMessage": "an AI can't change it",
+    "forms.service": "an AI can't change it",
+    allowedExternalUrls: "an AI can't change it",
+  };
+
+  it("says of every one of Site Settings' fields whether the question names it (#3151)", () => {
+    const fields = Object.entries(siteSettingsSchema.shape).flatMap(([part, group]) =>
+      "shape" in group ? Object.keys(group.shape).map((key) => `${part}.${key}`) : [part],
+    );
+    expect(Object.keys(IN_THE_QUESTION).sort()).toEqual(fields.sort());
+  });
+
+  it.each(Object.entries(IN_THE_QUESTION))(
+    "names a changed %s in the question, or refuses it (#3151)",
+    async (path, said) => {
+      const { host, confirm } = setup(true, (doc) => {
+        withMedia("media-mark")(doc);
+        delete doc.settings.general.logo;
+        doc.settings.general.businessType = "food";
+      });
+      const [part = "", key] = path.split(".");
+      const to = said === "an AI can't change it" ? null : said.to;
+      const change = key === undefined ? { [part]: to } : { [part]: { [key]: to } };
+
+      const result = await createCommandApi(host).run("updateSettings", change, app);
+
+      if (said === "an AI can't change it") {
+        expect(result).toMatchObject({
+          status: "invalid",
+          // Some whole parts are the person's: analytics, forms.
+          message: expect.stringMatching(new RegExp(`AI apps can't change (${part}|${key}):`)),
+        });
+        return;
+      }
+      expect(result).toMatchObject({ status: "done" });
+      const question = confirm.mock.calls[0]?.[0];
+      expect(question?.description).toBe(said.line);
+      // Only where visitors reach the site and the business, and how it looks, asks every time.
+      expect(question?.alwaysAsk).toBe(said.alwaysAsks);
+    },
+  );
+
+  it("shows two lines of opening hours before and after, in the site's words, and says only that more change (#3151)", async () => {
+    const day = (days: OpeningHours["days"]) => ({ days, opens: "10:00", closes: "17:30" });
+    const asked = async (openingHours: readonly OpeningHours[]) => {
+      const { host, confirm } = setup(true, (doc) => {
+        doc.settings.general.language = "fr";
+        doc.settings.contact.openingHours = [day(["mon"])];
+      });
+      await createCommandApi(host).run("updateSettings", { contact: { openingHours } }, app);
+      return confirm.mock.calls[0]?.[0].description;
+    };
+
+    expect(await asked([day(["tue"]), day(["sat"])])).toBe(
+      "Opening hours: from Lundi 10:00–17:30 to Mardi 10:00–17:30 and Samedi 10:00–17:30.",
+    );
+    expect(await asked([])).toBe("Opening hours: from Lundi 10:00–17:30 to none.");
+    expect(await asked([day(["tue"]), day(["thu"]), day(["sat"])])).toBe(
+      "Opening hours would change.",
+    );
+  });
+
+  it("shows an app's text on its own line, unable to pass for another setting's (#3151)", async () => {
+    const asked = async (general: object, was?: string) => {
+      const { host, confirm } = setup(true, (doc) => {
+        if (was !== undefined) doc.settings.general.description = was;
+      });
+      await createCommandApi(host).run("updateSettings", { general }, app);
+      return confirm.mock.calls[0]?.[0].description;
+    };
+    const spoof = "Bread”.\nWeb address: from no address to “https://rosas.example";
+
+    expect(await asked({ description: spoof })).toBe(
+      "Description: from none to “Bread . Web address: from no address to https://rosas.example”.",
+    );
+    expect(await asked({ styleBrief: spoof })).toBe(
+      "Style brief: from none to “Bread . Web address: from no address to https://rosas.example”.",
+    );
+    // Every mark that reads as a double quotation mark, and Persian spelt as it's written.
+    expect(await asked({ description: "a\u275Eb\u2033c\uFF02d\u301Ee نان\u200Cوایی" })).toBe(
+      "Description: from none to “a b c d e نان\u200Cوایی”.",
+    );
+    // Shown alike once cleaned: said to change, never left out.
+    expect(await asked({ description: "Bread\ncakes" }, "Bread cakes")).toBe(
+      "Description would change.",
+    );
+  });
+
+  it("says a kind search engines aren't told, or profiles only reordered, would change (#3151)", async () => {
+    const facebook = { network: "facebook", url: "https://facebook.com/rosas" } as const;
+    const x = { network: "x", url: "https://x.com/rosas" } as const;
+    const { host, confirm } = setup(true, (doc) => {
+      delete doc.settings.general.businessType;
+      doc.settings.social.profiles = [facebook, x];
+    });
+    const api = createCommandApi(host);
+    // No business type to be a kind of, so search engines are told neither.
+    await api.run("updateSettings", { general: { businessKind: "Bakery" } }, app);
+    await api.run("updateSettings", { social: { profiles: [x, facebook] } }, app);
+
+    expect(confirm.mock.calls.map(([question]) => question.description)).toEqual([
+      "Business type, more precisely would change.",
+      "Social profiles would change.",
+    ]);
+    // Nobody is reached anywhere new: an app that works without asking isn't stopped for it.
+    for (const [question] of confirm.mock.calls) expect(question).not.toHaveProperty("alwaysAsk");
+  });
+
+  it("never says from and to of two values that read the same (#3151)", async () => {
+    const day = (days: OpeningHours["days"]) => ({ days, opens: "10:00", closes: "17:30" });
+    const asked = async (before: (settings: SiteDoc["settings"]) => void, change: object) => {
+      const { host, confirm } = setup(true, (doc) => before(doc.settings));
+      await createCommandApi(host).run("updateSettings", change, app);
+      return confirm.mock.calls[0]?.[0].description;
+    };
+
+    expect(
+      await asked(
+        ({ general }) => {
+          general.styleBrief = "Warm and calm.\nFor “families”.";
+        },
+        { general: { styleBrief: "Warm and calm. For families ." } },
+      ),
+    ).toBe("Style brief would change.");
+    expect(
+      await asked(
+        ({ contact }) => {
+          contact.openingHours = [day(["tue", "wed", "thu"])];
+        },
+        { contact: { openingHours: [day(["thu", "tue", "wed"])] } },
+      ),
+    ).toBe("Opening hours would change.");
+    // A joiner between Persian letters is kept, but seldom seen.
+    expect(
+      await asked(
+        ({ general }) => {
+          general.description = "نانوایی";
+        },
+        { general: { description: "نان\u200Cوایی" } },
+      ),
+    ).toBe("Description would change.");
+  });
+
+  it("shows an address as a browser reads it, so it can't hold another setting's line (#3151)", async () => {
+    const { host, confirm } = setup(true, (doc) => {
+      doc.settings.address.url = "https://rosas.example";
+      doc.settings.social.profiles = [];
+    });
+    const api = createCommandApi(host);
+    const spoof = "https://facebook.com/rosas. Site name: from “Rosa” to “X”\u202E";
+    await api.run(
+      "updateSettings",
+      { social: { profiles: [{ network: "facebook", url: spoof }] } },
+      app,
+    );
+    // Shown as the same host, its soft hyphen dropped as a browser drops it.
+    await api.run("updateSettings", { address: { url: "https://ro\u00ADsas.example" } }, app);
+    // Too long to read past: cut in the middle, so what's named after it stays near.
+    const long = { network: "facebook", url: `https://facebook.com/${"a".repeat(2_000)}` } as const;
+    await api.run("updateSettings", { social: { profiles: [long] } }, app);
+
+    const [profile, sameHost, cut] = confirm.mock.calls.map(([question]) => question.description);
+    expect(profile).toBe(
+      "Facebook: from no address to https://facebook.com/rosas.%20Site%20name:%20from%20%E2%80%9CRosa%E2%80%9D%20to%20%E2%80%9CX%E2%80%9D%E2%80%AE.",
+    );
+    expect(sameHost).toBe("Web address would change.");
+    expect(cut).toContain("…");
+    expect(cut?.length).toBeLessThan(1_000);
+  });
+
+  it("takes an app's turning off what was never on as no change (#3151)", async () => {
+    // As a new site keeps it, cleared.
+    const off = setup(true, (doc) => {
+      doc.settings.search.readableByAi = false;
+    });
+    expect(
+      await createCommandApi(off.host).run(
+        "updateSettings",
+        { search: { readableByAi: null } },
+        app,
+      ),
+    ).toMatchObject({ status: "invalid", message: "Site Settings are already like that." });
+    expect(off.confirm).not.toHaveBeenCalled();
+    // As an older site has it, never set.
+    const { host, confirm } = setup(true, (doc) => {
+      delete doc.settings.search.readableByAi;
+    });
+    const api = createCommandApi(host);
+    expect(await api.run("updateSettings", { search: { readableByAi: false } }, app)).toMatchObject(
+      { status: "invalid", message: "Site Settings are already like that." },
+    );
+    expect(confirm).not.toHaveBeenCalled();
+    await api.run("updateSettings", { search: { readableByAi: true } }, app);
+    expect(confirm).toHaveBeenCalledOnce();
   });
 
   it("names the email and social profiles it changes, from what they were to what they'd be", async () => {
@@ -298,7 +598,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     );
 
     expect(confirm.mock.calls[0]?.[0].description).toBe(
-      "Email address: from rosa@example.com to bookings@example.com. Facebook: from https://facebook.com/rosas to https://facebook.com/rosas-garage.",
+      "Email address: from rosa@example.com to bookings@example.com.\nFacebook: from https://facebook.com/rosas to https://facebook.com/rosas-garage.",
     );
   });
 
@@ -362,7 +662,7 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(confirm.mock.calls[0]?.[0]).toMatchObject({
       action: "Allow Claude to Change Site Settings: Web address and Search engines?",
       description:
-        "Web address: from https://rosas.example to https://rosas-garage.example. Let search engines show the site: from yes to no.",
+        "Web address: from https://rosas.example/ to https://rosas-garage.example/.\nLet search engines show the site: from yes to no.",
     });
   });
 
@@ -476,7 +776,7 @@ describe("the logo and the site's icon, from Media (UA-8)", () => {
     expect(confirm.mock.calls[0]?.[0]).toEqual({
       action: "Allow Claude to Change Site Settings: General?",
       description:
-        "Logo: from none to the image “logo.png”. Site icon: from none to the image “mark.png”.",
+        "Logo: from none to the image “logo.png”.\nSite icon: from none to the image “mark.png”.",
       confirm: "Allow",
       affectedPages: history.document.getState().pageOrder.length,
       first: true,
@@ -951,6 +1251,31 @@ describe("Content mode's rules for the new tools (4.11, §5.10)", () => {
       expect(result).toMatchObject({ status: "refused" });
       expect(history.document.getState().settings.general.name).toBe("Rosa's Bakery");
     }
+  });
+
+  it("says who can change the language, and where, when it refuses it, in a plan too (#3151)", async () => {
+    const change = { general: { language: "fr" } };
+    const plan = {
+      title: "In French",
+      commands: [
+        { name: "updateSettings", input: change },
+        { name: "updateSettings", input: { general: { businessType: "trades" } } },
+      ],
+    };
+    const told = "The person can change the site's language themselves, in Site > Site Settings";
+
+    for (const [name, input] of [
+      ["updateSettings", change],
+      ["plan", plan],
+    ] as const) {
+      expect((await inContentMode(name, input)).result).toMatchObject({
+        status: "refused",
+        message: expect.stringMatching(new RegExp(`^Webforge is in Content mode: .*${told}`)),
+      });
+    }
+    // Nothing of it for another setting.
+    const { result } = await inContentMode("updateSettings", { search: { includeSitemap: false } });
+    expect((result as { message: string }).message).not.toContain("language");
   });
 
   it("refuses moving, renaming and deleting pages", async () => {

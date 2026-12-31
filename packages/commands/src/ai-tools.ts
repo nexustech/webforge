@@ -53,9 +53,10 @@ export const VOICE_GUIDANCE = [
  * the assistant ask it. The setting takes a tag, so the line shows one.
  */
 const LANGUAGE_QUESTION =
-  "- Only while the pages still hold the template's English words, and the person writes to you " +
-  "in another language: ask once which they want, or use theirs if you can't ask. If it isn't " +
-  'the site\'s, set it with updateSettings ({ general: { language: "fr" } }).';
+  "- Only while the site's language is English (en or en-GB, say), its pages still hold the " +
+  "template's words, and the person writes to you in another language: ask once which they want, " +
+  "or use theirs if you can't ask. If it isn't the site's, set it with updateSettings " +
+  '({ general: { language: "fr" } }).';
 
 /**
  * {@link VOICE_GUIDANCE} for an AI that works on the whole site: what's written there already, its

@@ -1,5 +1,6 @@
 import {
   editorModeSchema,
+  languageTagSchema,
   SITE_NAME_MAX,
   STYLE_BRIEF_MAX,
   siteCheckIgnoredSchema,
@@ -12,6 +13,7 @@ import { businessDetailsSchema, pageChoicesSchema, TEMPLATE_IDS } from "@webforg
 import { z } from "zod";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
+import { SITE_LANGUAGES } from "../site-languages.js";
 
 /**
  * Which opening of a site a renderer was loaded for (R6): a new random id each time a site is
@@ -317,6 +319,11 @@ const newSiteRequestSchema = z.strictObject({
    * Never sent as `about`, which would also start the assistant's draft of the pages' words.
    */
   styleBrief: siteSettingsSchema.shape.general.shape.styleBrief,
+  /**
+   * The language the person chose for the site in the quick start (#3150), taken as it is. Left out
+   * when they left the choice alone: the site then starts in {@link projectChannels.newSiteLanguage}'s.
+   */
+  language: z.enum(SITE_LANGUAGES).optional(),
   /** Made from an AI app's brief (4.12a): counted as one in the usage summary (5.40). */
   fromBrief: z.literal(true).optional(),
 });
@@ -347,6 +354,15 @@ export const projectChannels = {
     channel: "project:create",
     request: z.tuple([newSiteRequestSchema]),
     response: projectResultSchema,
+  },
+  /**
+   * The language a new site starts in on this computer when nobody chooses one (#3092): what the
+   * quick start's choice of language shows first (#3150).
+   */
+  newSiteLanguage: {
+    channel: "project:new-site-language",
+    request: z.tuple([]),
+    response: languageTagSchema,
   },
   /** Asks which site to open (open dialog in main) and makes it current. */
   open: {

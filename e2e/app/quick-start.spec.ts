@@ -1,11 +1,15 @@
 import { join } from "node:path";
 import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
+import { listenOnUsablePort } from "@webforge/publish/ports";
+import { startModelServer } from "@webforge/test-utils/model-server";
 import { brandedTheme, brandFromImage, themePreset } from "@webforge/themes";
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { editor, sideTab } from "./editor.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
+import { chooseFromMenu } from "./menus.js";
+import { turnOnAssistant } from "./model-server.js";
 import { closeSite, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
@@ -320,4 +324,48 @@ test("marks a template's sample reviews as examples: outlined, opened from their
   const before = await confirm.count();
   await confirm.first().click();
   await expect(confirm).toHaveCount(before - 1);
+});
+
+test("makes the site in the language chosen: the assistant is asked for French words, and Site Settings says French (#3150)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+    timeout: APP_START_TIMEOUT_MS,
+  });
+  await stubFileDialogs(app, join(folder, "Boulangerie Rosa.wforge"));
+  const server = await startModelServer({ listen: listenOnUsablePort });
+  try {
+    await turnOnAssistant(page, server);
+
+    await page.getByRole("button", { name: /^Start a Site…/ }).click();
+    const quickStart = page.getByRole("dialog", { name: "Start a site" });
+    await quickStart.getByRole("radio", { name: "Food and drink" }).click();
+    await quickStart
+      .getByRole("textbox", { name: "Tell us about your business" })
+      .fill("Une boulangerie familiale à Lyon.");
+    // What New Site would give this computer in the UK, until the person chooses.
+    const language = quickStart.getByRole("combobox", { name: "Site language" });
+    await expect(language).toHaveValue("en-GB");
+    await language.selectOption({ label: "French" });
+    await expect(language).toHaveAccessibleDescription(/words in this language/);
+    await quickStart.getByRole("button", { name: "Create site" }).click();
+
+    // The draft, asked for in French: at once, as a model on this computer needs no question.
+    const draft = page.getByRole("dialog", { name: "Words for Your Pages" });
+    await expect(draft).toBeVisible({ timeout: OPEN_WAIT });
+    await expect.poll(() => JSON.stringify(server.requests.at(0)?.body)).toContain("tagged fr");
+    // The stand-in's reply is no draft: the template's words stay, and the language with them.
+    await draft.getByRole("button", { name: "Keep the Template's Words" }).click();
+    await expect(draft).toHaveCount(0);
+
+    await chooseFromMenu(app, page, "Site", "Site Settings…");
+    const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+    await expect(settings.getByRole("combobox", { name: "Language", exact: true })).toHaveValue(
+      "fr",
+    );
+  } finally {
+    await server.close();
+  }
 });

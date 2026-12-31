@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { oneLine } from "./one-line.js";
+import { DOUBLE_QUOTES, oneLine } from "./one-line.js";
 
 /**
  * What the check of a site's own component finds (C8, #2166, ADR 0028 point 8), by code, and whether
@@ -155,7 +155,7 @@ export type ComponentPlace = Readonly<z.infer<typeof componentPlaceSchema>>;
 
 /** What the code wrote, as it goes between a sentence's quotation marks: it can't end them, or seem to. */
 const quoted = (text: string): string =>
-  oneLine(text, PROBLEM_NAME_MAX).replace(/[\u201C-\u201F\u275D\u275E\u301D\u301E\uFF02]/g, '"');
+  oneLine(text, PROBLEM_NAME_MAX).replace(DOUBLE_QUOTES, '"');
 
 /** Where a problem is, for the `lines` that have it, in order: none when no line is known. */
 function onLines(

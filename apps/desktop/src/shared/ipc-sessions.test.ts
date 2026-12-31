@@ -143,6 +143,8 @@ const OTHER_CHANNELS: Readonly<Record<string, string>> = {
   "updates:automatic": "whether this build looks for updates by itself, whichever site is open",
   "prefs:set": "the person's preferences",
   "project:create": "opens another site: a hand-off of its own",
+  "project:new-site-language":
+    "the language this computer starts a new site in, nothing of the open one",
   "project:open": "opens another site: a hand-off of its own",
   "project:open-zip": "opens a ZIP as another site: a hand-off of its own",
   "project:open-recent": "opens another site: a hand-off of its own",

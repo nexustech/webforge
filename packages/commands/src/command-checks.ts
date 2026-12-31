@@ -3,6 +3,7 @@ import {
   childListsOf,
   colorFieldsIn,
   countOwnColorUses,
+  DOUBLE_QUOTES,
   type FieldKindsOf,
   isChildList,
   isKeyOf,
@@ -494,11 +495,16 @@ function addressOf(value: unknown): string {
 const NAME_MAX_CHARS = 40;
 
 /**
- * Double quotation marks, as a confirmation puts around a name, and line breaks: an app writes the
- * names, so one could close the quotes and write a "from … to …" of its own (#1366 review). An
- * apostrophe (' or ’) stays: it can't close them, and most names that hold one need it (Rosa's Café).
+ * `text` in full, but with no double quotation marks, as a confirmation puts around a name, or line
+ * breaks: an app writes the names, so one could close the quotes and write a "from … to …" of its
+ * own (#1366 review). An apostrophe (' or ’) stays: it can't close them, and most names that hold
+ * one need it (Rosa's Café).
  */
-const NAME_SPOOFS = /["“”„‟«»\r\n\u2028\u2029]/g;
+export const withoutSpoofs = (text: string): string =>
+  text.replace(DOUBLE_QUOTES, " ").replace(/\s+/g, " ").trim();
+
+/** Whether a setting is on, as a confirmation says it. */
+export const yesOrNo = (on: boolean): string => t(on ? "ai.confirm.yes" : "ai.confirm.no");
 
 /**
  * `name` as a confirmation quotes it: with no quotation marks or line breaks, its spaces run
@@ -506,7 +512,7 @@ const NAME_SPOOFS = /["“”„‟«»\r\n\u2028\u2029]/g;
  * title, a file's or a list's) can't then read as part of the question around them.
  */
 export function shortName(name: string): string {
-  const plain = name.replace(NAME_SPOOFS, " ").replace(/\s+/g, " ").trim();
+  const plain = withoutSpoofs(name);
   return plain.length <= NAME_MAX_CHARS ? plain : `${plain.slice(0, NAME_MAX_CHARS - 1)}…`;
 }
 
@@ -568,7 +574,7 @@ const SHOWN_MAX_CHARS = 400;
  * `address` as a confirmation names it: as a browser reads it, and cut in the middle past
  * {@link SHOWN_MAX_CHARS}, keeping its start (the host) and its end (where on the host).
  */
-function shown(address: string): string {
+export function shown(address: string): string {
   if (address === "") return t("ai.confirm.noAddress");
   const read = webAddress(address)?.href ?? address;
   if (read.length <= SHOWN_MAX_CHARS) return read;
