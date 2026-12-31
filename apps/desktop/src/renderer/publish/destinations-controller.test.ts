@@ -711,6 +711,36 @@ describe("the Publish dialog's destinations, without React (#2010)", () => {
       },
     );
 
+    it("still says it when the save that waited found another site to use (#3144)", async () => {
+      const netlify = fakeNetlifySaves();
+      // One made and kept, its save refused; then another, under a sign-in that can't see it.
+      netlify.save.mockResolvedValueOnce({ status: "failed", reason: "unknown" });
+      const { controller, notify } = await setUp([], { netlify });
+      controller.edit({ kind: "netlify", listed: undefined });
+      await controller.saveNetlify(NEW_SITE);
+      const kept = await netlify.createSite.mock.results[0]?.value;
+      controller.leave();
+      controller.edit({ kind: "netlify", listed: undefined });
+      const creating = Promise.withResolvers<NetlifyCreated>();
+      netlify.createSite.mockReturnValueOnce(creating.promise);
+      netlify.sites.mockResolvedValueOnce({ status: "listed", sites: [] });
+      void controller.saveNetlify({ ...NEW_SITE, signIn: { handle: OTHER_HANDLE } });
+      await settle();
+      expect(netlify.createSite).toHaveBeenCalledTimes(2);
+      controller.leave();
+      controller.edit({ kind: "netlify", listed: undefined });
+      netlify.sites.mockResolvedValueOnce({ status: "listed", sites: [kept.site] });
+      const again = { handle: "third-handle" };
+      void controller.saveNetlify({ ...NEW_SITE, signIn: again });
+      end(creating, "timeout");
+      await settle();
+      expect(netlify.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ site: kept.site }),
+        again,
+      );
+      expect(notify).toHaveBeenCalledExactlyOnceWith(t("publish.netlify.createTimedOut"));
+    });
+
     it("still says why the first wasn't made when the save that waited makes its own (#3138)", async () => {
       const netlify = fakeNetlifySaves();
       const creating = Promise.withResolvers<NetlifyCreated>();

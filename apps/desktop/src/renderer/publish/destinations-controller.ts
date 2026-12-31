@@ -195,8 +195,8 @@ type MakingSite = {
   readonly signIn: string;
   /** Never rejects: a call that fails answers `failed`. */
   readonly created: Promise<Created>;
-  /** The later saves waiting for it, each with its sign-in and whether its form still shows. */
-  readonly waiting: { readonly signIn: string; readonly live: () => boolean }[];
+  /** For each later save that waited for it: the failures that save told the person of, if any. */
+  readonly waiting: Promise<readonly Created[]>[];
 };
 
 /**
@@ -428,12 +428,11 @@ export function createDestinationsController(
     makingSites.add(making);
     const created = await making.created;
     makingSites.delete(making);
-    // A save waiting for it says so in its form, which shows: not said twice at once.
+    // A save that waited may say so in its form, which shows: not said twice at once. It may also go
+    // on without a word, having found another site, so it's asked what it did.
     const said =
       created.status === "failed" &&
-      making.waiting.some(
-        ({ signIn, live }) => live() && (signIn === by || MAY_BE_MADE.includes(created.reason)),
-      );
+      (await Promise.all(making.waiting)).some((told) => told.includes(created));
     return { created, said };
   };
 
@@ -495,49 +494,61 @@ export function createDestinationsController(
     // The usual: none made or being made, so nothing to wait for.
     if (making.length === 0 && !madeSites.some((each) => each.asked === asked)) return makeOne();
 
-    for (const each of making) each.waiting.push({ signIn: by, live: set.live });
-
-    // Being made under this sign-in already, for a form since left: this save's too, or its failure.
-    const joined = await making.find((each) => each.signIn === by)?.created;
-    if (joined?.status === "failed") {
-      // This form left meanwhile too: the save that started it has said so.
-      if (set.live()) refuseSite(set, alive, joined.reason);
-      return undefined;
-    }
-    const known = await keptSite(set, asked, id, (each) => each.signIns.has(by));
-    if (known !== undefined) return known.site;
-
-    // One being made under another sign-in may be one this reaches. If it certainly wasn't made,
-    // that's its own form's to say: this save goes on without it.
-    const ended = await Promise.all(making.map((each) => each.created));
-    if (!set.live()) return undefined;
-    if (madeSites.some((each) => each.asked === asked)) {
-      const reached = await netlify.sites(account);
-      if (!set.live()) return undefined;
-      if (reached.status === "failed") {
-        // Making one without knowing could leave a second on the account.
-        refuse(set, netlifyFailureMessage(reached.reason));
+    // What this save tells the person of those it waits for, which their own saves then don't.
+    const told = Promise.withResolvers<readonly Created[]>();
+    for (const each of making) each.waiting.push(told.promise);
+    try {
+      // Being made under this sign-in already, for a form since left: this save's too, or its failure.
+      const joined = await making.find((each) => each.signIn === by)?.created;
+      if (joined?.status === "failed") {
+        // This form left meanwhile too: the save that started it has said so.
+        if (set.live()) {
+          told.resolve([joined]);
+          refuseSite(set, alive, joined.reason);
+        }
         return undefined;
       }
-      const listed = new Map(reached.sites.map((each) => [each.id, each]));
-      const found = await keptSite(set, asked, id, (each) => listed.has(each.site.id));
-      if (!set.live()) return undefined;
-      if (found !== undefined) {
-        // As Netlify has it now: its name or address may have changed since it was made. Known
-        // under this sign-in too, so trying again asks Netlify nothing.
-        const site = listed.get(found.site.id) ?? found.site;
-        const signIns = new Set([...found.signIns, by]);
-        madeSites = madeSites.map((each) => (each === found ? { asked, site, signIns } : each));
-        return site;
-      }
-    }
+      const known = await keptSite(set, asked, id, (each) => each.signIns.has(by));
+      if (known !== undefined) return known.site;
 
-    // Not found, but it may be there.
-    for (const each of ended) {
-      if (each.status === "failed" && MAY_BE_MADE.includes(each.reason)) {
-        refuseSite(set, alive, each.reason);
+      // One being made under another sign-in may be one this reaches. If it certainly wasn't made,
+      // that's its own form's to say: this save goes on without it.
+      const ended = await Promise.all(making.map((each) => each.created));
+      if (!set.live()) return undefined;
+      if (madeSites.some((each) => each.asked === asked)) {
+        const reached = await netlify.sites(account);
+        if (!set.live()) return undefined;
+        if (reached.status === "failed") {
+          // Making one without knowing could leave a second on the account.
+          refuse(set, netlifyFailureMessage(reached.reason));
+          return undefined;
+        }
+        const listed = new Map(reached.sites.map((each) => [each.id, each]));
+        const found = await keptSite(set, asked, id, (each) => listed.has(each.site.id));
+        if (!set.live()) return undefined;
+        if (found !== undefined) {
+          // As Netlify has it now: its name or address may have changed since it was made. Known
+          // under this sign-in too, so trying again asks Netlify nothing.
+          const site = listed.get(found.site.id) ?? found.site;
+          const signIns = new Set([...found.signIns, by]);
+          madeSites = madeSites.map((each) => (each === found ? { asked, site, signIns } : each));
+          return site;
+        }
+      }
+
+      // Not found, but it may be there.
+      const unsure = ended.filter(
+        (each) => each.status === "failed" && MAY_BE_MADE.includes(each.reason),
+      );
+      const [first] = unsure;
+      if (first?.status === "failed") {
+        told.resolve(unsure);
+        refuseSite(set, alive, first.reason);
         return undefined;
       }
+    } finally {
+      // However else it ended: nothing told.
+      told.resolve([]);
     }
     return makeOne();
   };

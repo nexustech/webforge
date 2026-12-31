@@ -448,7 +448,8 @@ export const PUBLISH_FAILURES = [
 /**
  * What a publish job reports back (ADR 0018 §1): what went up and the live site's check, with the
  * publisher's version of it (Netlify's deploy id), for main to record; cancelled, the previous site
- * left as it was, or `unsure` when the host couldn't say so (#3144); or why it failed, by its code only (standards §4).
+ * left as it was, or `unsure` when the host couldn't say so (#3144); or why it failed, by its code
+ * only (standards §4).
  */
 const publishOutcomeSchema = z.discriminatedUnion("type", [
   z.strictObject({
