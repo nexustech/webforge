@@ -61,9 +61,16 @@ export const ai = {
   "ai.confirm.destinationFromToOf": "{field} of the {item} “{name}”: from {from} to {to}.",
   // Where a field with no address sends visitors.
   "ai.confirm.noAddress": "no address",
-  // A proposed style brief (AS-1, 5.54): the old and new texts, quoted, or "none".
-  "ai.confirm.styleBriefText": "“{text}”",
-  "ai.confirm.styleBriefNone": "none",
+  // A setting's text before and after, quoted, or "none" (#3151): a style brief (AS-1, 5.54), a name.
+  "ai.confirm.quoted": "“{text}”",
+  "ai.confirm.none": "none",
+  // Settings named by other words than Site Settings', whose own read only beside their field (#3151).
+  "ai.confirm.businessKind": "Business type, more precisely",
+  "ai.confirm.geo": "Your place on a map",
+  // One of the site's opening hours, its days and times as the site writes them (#3151).
+  "ai.confirm.hours": "{days} {opens}–{closes}",
+  // A setting too long to show from and to (#3151): many opening hours, a map position's numbers.
+  "ai.confirm.wouldChange": "{field} would change.",
   // A link to the site's own page, a section on one, a file or a list, by its name (#1366).
   "ai.confirm.toPage": "the page “{page}”",
   "ai.confirm.toSection": "the section “{section}” on the page “{page}”",

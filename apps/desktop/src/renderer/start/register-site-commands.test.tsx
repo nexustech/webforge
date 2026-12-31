@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BriefOutcome, SiteBrief } from "../../shared/ipc/ai.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
+import { reportFailure } from "../log.js";
 import { COMMAND_IDS, type CommandId } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
@@ -50,14 +51,17 @@ const brief: SiteBrief = {
 function setUp({
   list = () => Promise.resolve([trades]),
   status = () => Promise.resolve({ ...FAKE_STATUS, enabled: false }),
+  newSiteLanguage = () => Promise.resolve("en-GB"),
 }: {
   list?: () => Promise<TemplateSummary[]>;
   status?: () => Promise<typeof FAKE_STATUS>;
+  newSiteLanguage?: () => Promise<string>;
 } = {}) {
   const registry = createCommandRegistry();
   const windowDialogs = createWindowDialogs();
   const project = {
     create: vi.fn(),
+    newSiteLanguage: vi.fn(newSiteLanguage),
     open: vi.fn(),
     openZip: vi.fn(),
     listRecent: vi.fn(async () => []),
@@ -186,5 +190,35 @@ describe("New Site and the quick start's late answers (#2581)", () => {
 
     expect(answers).toEqual(["declined"]);
     expect(dialogTitle()).toBe(t("newSite.title"));
+  });
+});
+
+describe("the quick start's choice of language (#3150)", () => {
+  const status = () => Promise.resolve({ ...FAKE_STATUS, enabled: true });
+  const choice = () =>
+    screen.queryByRole<HTMLSelectElement>("combobox", { name: t("quickStart.language") });
+
+  it("starts on the language main would give a new site", async () => {
+    const { run } = setUp({ status, newSiteLanguage: () => Promise.resolve("en-IE") });
+    await run(COMMAND_IDS.quickStart);
+    expect(choice()?.value).toBe("en-IE");
+  });
+
+  it("isn't asked when main can't say, and Start a Site opens all the same", async () => {
+    const { run } = setUp({
+      status,
+      newSiteLanguage: () => Promise.reject(new Error("No answer")),
+    });
+    await run(COMMAND_IDS.quickStart);
+    expect(dialogTitle()).toBe(t("quickStart.title"));
+    expect(choice()).toBeNull();
+    expect(reportFailure).toHaveBeenCalledWith("project.newSiteLanguage", expect.any(Error));
+  });
+
+  it("isn't asked of an AI app's brief, which the app has written in its own words", async () => {
+    const { hand } = setUp({ status });
+    await hand();
+    expect(showsBrief()).toBe(true);
+    expect(choice()).toBeNull();
   });
 });

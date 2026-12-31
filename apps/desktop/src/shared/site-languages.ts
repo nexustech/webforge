@@ -73,3 +73,6 @@ export const SITE_LANGUAGES = [
   "zh-Hans",
   "zh-Hant",
 ] as const;
+
+/** One of {@link SITE_LANGUAGES}. */
+export type SiteLanguage = (typeof SITE_LANGUAGES)[number];

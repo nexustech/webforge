@@ -4,7 +4,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { BriefOutcome } from "../../shared/ipc/ai.js";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
-import type { NewSiteRequest, ProjectResult } from "../../shared/ipc/project.js";
+import type { NewSiteRequest, ProjectApi, ProjectResult } from "../../shared/ipc/project.js";
 import type { TemplateSummary, TemplatesApi } from "../../shared/ipc/templates.js";
 import { disposers } from "../editor/disposers.js";
 import { createGenerations } from "../editor/generations.js";
@@ -33,6 +33,8 @@ type Open = {
   readonly brief?: Brief;
   /** Whether the quick start asks about the business, for the assistant (QS-7). */
   readonly askAbout?: boolean;
+  /** The language a new site starts in, for the quick start's choice (#3150); none if unknown. */
+  readonly siteLanguage?: string | undefined;
 };
 
 /** Whether the assistant is on, so the quick start asks about the business (QS-7); no if unsure. */
@@ -46,6 +48,15 @@ const assistantOn = (assistant: Pick<AssistantApi, "status">) =>
         return false;
       },
     );
+
+/** The language a new site starts in (#3150); unknown if main can't say, so it isn't asked. */
+const startingLanguage = (project: Pick<ProjectApi, "newSiteLanguage">) =>
+  Promise.resolve()
+    .then(() => project.newSiteLanguage())
+    .catch((error: unknown) => {
+      reportFailure("project.newSiteLanguage", error);
+      return undefined;
+    });
 
 /** The templates main lists; none when it can't, so a Blank site can still be made. */
 const listTemplates = (templates: Pick<TemplatesApi, "list">) =>
@@ -181,6 +192,7 @@ export function registerSiteCommands({
           open={shown?.dialog === "quickStart"}
           templates={listedTemplates}
           askAbout={shown?.askAbout === true}
+          siteLanguage={shown?.siteLanguage}
           // A brief opens it filled in, on the step the person checks last.
           {...(shown?.brief === undefined
             ? {}
@@ -277,8 +289,13 @@ export function registerSiteCommands({
       menu: "file",
       run: () =>
         showRead(
-          Promise.all([listed(), assistantOn(assistant)]).then(
-            ([list, askAbout]): Open => ({ dialog: "quickStart", templates: list, askAbout }),
+          Promise.all([listed(), assistantOn(assistant), startingLanguage(project)]).then(
+            ([list, askAbout, siteLanguage]): Open => ({
+              dialog: "quickStart",
+              templates: list,
+              askAbout,
+              siteLanguage,
+            }),
           ),
         ),
     }),
