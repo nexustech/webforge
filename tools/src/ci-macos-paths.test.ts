@@ -2,20 +2,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { pathsRule } from "./lib/ci-jobs.test-helper.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
-/** ci.yml's `macos_paths`: what has a pull request run macOS's packaged app (#2215, #2910). */
-function macosPaths(): RegExp {
-  const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
-  const found = /^\s*macos_paths='([^']+)'$/m.exec(ci);
-  if (found?.[1] === undefined) throw new Error("ci.yml has no macos_paths line");
-  // An ERE with nothing JavaScript reads differently: groups, alternation, escapes and anchors.
-  return new RegExp(found[1]);
-}
-
 describe("ci.yml's macos_paths", () => {
-  const rule = macosPaths();
+  // What has a pull request run macOS's packaged app (#2215, #2910).
+  const rule = pathsRule(
+    readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"),
+    "macos_paths",
+  );
 
   it.each([
     "apps/desktop/src/main/index.ts",

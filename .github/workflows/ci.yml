@@ -32,6 +32,10 @@ name: CI
 #   computer: the three Storybook shards alone, 5 jobs. Each hands back only the files that changed;
 #   `pnpm visual:github` starts it and puts them in the worktree. Nothing is pushed from here, and it
 #   too gives no "CI passed".
+# - `gh workflow run ci.yml --ref <branch> -f only=macos` runs macOS's own jobs alone (#3084): its
+#   E2E, exported sites, packaged app and unit tests with their coverage, for a change to how the
+#   app behaves there, which a pull request doesn't try. They're under a third of a whole run. It
+#   ends in "macOS passed", which says that and no more: no full pass, nor "CI passed".
 # - The `changes` job looks at the files a PR changes, to keep runs short. Docs-only PRs run
 #   nothing but "CI passed", and the help pages' check when they change `docs/help/` (HP-5). It
 #   fails a PR that adds or changes a file under `docs/pr-screenshots/`, as they go to
@@ -39,17 +43,21 @@ name: CI
 #   UI or what its stories render changed. Firefox and WebKit (exported-site tests) run only when
 #   the exported site can have changed, in Playwright's container on Linux
 #   (`export-browsers`), so their system packages never come from the runners' slow Ubuntu
-#   mirror. On a pull request Windows opens the exported sites in Chromium only, and says which
-#   browsers it left out (#3067; product owner, 28 Dec 2026): Edge, Firefox and WebKit run there
-#   nightly, for a release and from "Run workflow". E2E is skipped when a PR changes only unit tests, stories, screenshots
-#   or tooling.
+#   mirror; Chromium then runs beside them there, not in the job that exports the site, which
+#   they'd otherwise wait for (#3084). On a pull request Windows opens the exported sites in
+#   Chromium only, and says which browsers it left out (#3067; product owner, 28 Dec 2026): Edge,
+#   Firefox and WebKit run there nightly, for a release and from "Run workflow". E2E is skipped
+#   when a PR changes only unit tests, stories, screenshots or tooling.
+# - On a pull request Windows runs one of dialog-fit's rounds, 960 × 600 in Dark, and says so
+#   (#3030; product owner, 29 Dec 2026): Linux runs them all, and every system does at night. All
+#   run on Windows too when the pull request changes what `fit_paths` lists, or Electron.
 # - The benchmarks (`bench/`, 5.1, ADR 0022) run when a PR changes what they measure: the PR's
 #   merge commit and the `main` it merges into, in three interleaved rounds in the same job, so the
 #   runner's own speed cancels out. More than 20% slower than `main` in every round fails. Nightly,
 #   `main` is compared with itself, which shows the runner's spread.
 # - To keep runs short: E2E runs in parts side by side on every OS: the app's tests in groups of
 #   about equal time (four on Linux and Windows, five on macOS, whose runners vary most;
-#   #2133, #2224, #2724, #2910) and the exported-site tests in a job of their own (#1286). Storybook runs in three shards, and the unit tests in three beside the static checks,
+#   #2133, #2224, #2724, #2910) and the exported-site tests in a job of their own (#1286). Storybook runs in three shards, and in six in a full run, which draws every theme (#3084); the unit tests in three beside the static checks,
 #   their coverage merged before the thresholds are checked (#1347). `export-browsers` waits only
 #   for Linux's export part, whose site it opens (#2860); and the static checks (lint, typecheck,
 #   boundaries, knip, UI strings, React Compiler) run on Linux only, as they read the same source
@@ -74,18 +82,18 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "quick: Check and Linux's unit tests alone; screenshots: redraw the stories"
+        description: "quick: Check and Linux's unit tests alone; screenshots: redraw the stories; macos: macOS's jobs alone"
         type: choice
-        options: [everything, quick, screenshots]
+        options: [everything, quick, screenshots, macos]
         default: everything
 
 permissions:
   contents: read
 
 concurrency:
-  # A new push cancels the run it replaces. A quick run and a redraw of the screenshots have
-  # groups of their own, so neither cancels a full run, or the nightly one, on its branch.
-  group: ci-${{ github.ref }}${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || '' }}
+  # A new push cancels the run it replaces. A quick run, a redraw of the screenshots and macOS's
+  # own have groups of their own, so none cancels a full run, or the nightly one, on its branch.
+  group: ci-${{ github.ref }}${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || inputs.only == 'macos' && '-macos' || '' }}
   cancel-in-progress: true
 
 # A download of the code that stands still, under 1,000 bytes a second for a minute, is given up and
@@ -115,8 +123,11 @@ jobs:
       # Linux only: the merge queue's update of a pull request that was green, and why it is one.
       light: ${{ steps.decide.outputs.light }}
       light-why: ${{ steps.queue.outputs.why }}
-      # Check and the unit tests: with `run`, and alone in a quick run.
+      # macOS's jobs alone, from "Run workflow" (#3084).
+      macos-only: ${{ steps.decide.outputs.macos-only }}
+      # Check: with `run`, and with the unit tests alone in a quick run.
       check: ${{ steps.decide.outputs.check }}
+      unit: ${{ steps.decide.outputs.unit }}
       run: ${{ steps.decide.outputs.run }}
       e2e: ${{ steps.decide.outputs.e2e }}
       all-browsers: ${{ steps.decide.outputs.all-browsers }}
@@ -129,6 +140,8 @@ jobs:
       scaffolds: ${{ steps.decide.outputs.scaffolds }}
       e2e-matrix: ${{ steps.decide.outputs.e2e-matrix }}
       package-os: ${{ steps.decide.outputs.package-os }}
+      # `one` when Windows runs one of dialog-fit's rounds; every round otherwise (#3030).
+      fit-rounds: ${{ steps.decide.outputs.fit-rounds }}
     steps:
       # Whether this is the merge queue's own update (#2910): only a push GitHub says its bot sent
       # is looked at, so every other run goes straight to the next step. The script is `main`'s,
@@ -181,13 +194,14 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           HEAD_REF: ${{ github.head_ref }}
           ONLY: ${{ inputs.only }}
+          FULL_CI: ${{ vars.FULL_CI_ENABLED }}
           LIGHT: ${{ vars.QUEUE_LINUX_ONLY == 'true' && steps.queue.outcome == 'success' && steps.queue.outputs.light == 'true' }}
         run: |
           set -euo pipefail
           # The Windows and macOS legs of `e2e` and `package`. $1: whether this run is a full one,
-          # the only kind with macOS's E2E (#2910); $2: whether macOS's packaged app runs, as in a
-          # full run and on a pull request that `macos_paths` lists (below). A light run skips both
-          # jobs by their `if`.
+          # which has macOS's E2E (#2910); $2: whether macOS's packaged app runs, as in a full run
+          # and on a pull request that `macos_paths` lists (below); $3: `macos` for macOS's legs
+          # alone (#3084). A light run skips both jobs by their `if`.
           # A full run opens the exported sites in every browser, in two jobs, as all of them no
           # longer fit in one job's time (#3067): `export` in Chromium, and Edge on Windows, and
           # `export-firefox-webkit`. A pull request has the first, in Chromium alone.
@@ -198,22 +212,24 @@ jobs:
           legs() {
             local win_groups=4 mac_groups=5 matrix package_os='["windows-latest"]'
             matrix=$(jq -nc --argjson win "$win_groups" --argjson mac "$mac_groups" \
-              --argjson full "$1" '
+              --argjson full "$1" --arg only "${3:-}" '
                 def legs($os; $n):
                   [range(1; $n + 1) | {part: "app-\(.)"}]
                   + [{part: "export", edge: ($full and $os == "windows-latest")}]
                   + (if $full then [{part: "export-firefox-webkit", browsers: "firefox webkit"}] else [] end)
                   | map({os: $os, "app-groups": $n, browsers: "chromium", edge: false} + .);
-                legs("windows-latest"; $win) + (if $full then legs("macos-latest"; $mac) else [] end)
+                (if $only == "macos" then [] else legs("windows-latest"; $win) end)
+                + (if $full then legs("macos-latest"; $mac) else [] end)
                 | {include: .}')
             if [ "$2" = true ]; then package_os='["windows-latest", "macos-latest"]'; fi
+            if [ "${3:-}" = macos ]; then package_os='["macos-latest"]'; fi
             { echo "e2e-matrix=$matrix"; echo "package-os=$package_os"; } >> "$GITHUB_OUTPUT"
             echo "macOS: E2E $1, packaged app $2."
           }
           # Every job; $1: on every system and with the nightly-only ones, or as a pull request.
           everything() {
             echo "full=$1" >> "$GITHUB_OUTPUT"
-            for output in run check e2e all-browsers storybook audit transfer help bench secrets scaffolds; do echo "$output=true" >> "$GITHUB_OUTPUT"; done
+            for output in run check unit e2e all-browsers storybook audit transfer help bench secrets scaffolds; do echo "$output=true" >> "$GITHUB_OUTPUT"; done
             legs "$1" true
             exit 0
           }
@@ -252,12 +268,22 @@ jobs:
             *)
               if [ "$ONLY" = quick ]; then
                 echo "The quick checks alone: Check and Linux's unit tests."
-                { echo "run=false"; echo "check=true"; } >> "$GITHUB_OUTPUT"
+                { echo "run=false"; echo "check=true"; echo "unit=true"; } >> "$GITHUB_OUTPUT"
                 exit 0
               fi
               if [ "$ONLY" = screenshots ]; then
                 echo "The Storybook shards alone, redrawing the screenshots that changed."
                 { echo "run=false"; echo "storybook=true"; } >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if [ "$ONLY" = macos ]; then
+                if [ "$FULL_CI" != true ]; then
+                  echo "::error::macOS is switched off: the repository variable FULL_CI_ENABLED isn't true."
+                  exit 1
+                fi
+                echo "macOS's jobs alone."
+                { echo "macos-only=true"; echo "run=true"; echo "unit=true"; echo "e2e=true"; } >> "$GITHUB_OUTPUT"
+                legs true true macos
                 exit 0
               fi
               everything true
@@ -290,8 +316,10 @@ jobs:
           # through (#2133).
           unit_only='(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx|\.snap|vitest\.config\.ts)$|^docs/components\.md$|^packages/[^/]+/test/|^e2e/visual/|^tools/|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs|lefthook\.yml)$'
           # What the exported sites are made from: the fixture and every template (3.10), which
-          # Firefox and WebKit open in the export tests.
-          export_site='^(packages/(site-components|pipeline|model|test-utils|templates)/|e2e/export/|e2e/playwright\.config\.ts$|e2e/package\.json$)'
+          # Firefox and WebKit open in the export tests. tools/src/ci-export-site.test.ts holds it
+          # to the packages those are built from (#3030). Of i18n, only the site's own words and
+          # what reads them: nearly every change to the editor changes one of its strings.
+          export_site='^(packages/(site-components|pipeline|model|test-utils|templates|themes|storage|errors)/|packages/i18n/src/(en/components/|([a-z-]+/)?site-text(-key)?\.ts$|(components|translate|lookup)\.ts$)|e2e/export/|e2e/playwright\.config\.ts$|e2e/package\.json$)'
           # What the editor UI's and the site components' stories render (.storybook/main.ts and
           # their imports), and the templates' thumbnails (the pipeline's export of each, 2.14b).
           storybook='^(packages/(editor-ui|i18n|model|history|engine|site-components|themes|pipeline|templates)/|apps/desktop/src/renderer/|e2e/visual/|e2e/playwright\.visual\.config\.ts$|e2e/package\.json$)'
@@ -312,7 +340,7 @@ jobs:
           # docs-only, which runs nothing but the help check. A change elsewhere that breaks what
           # one writes, such as a new lint rule, is found nightly.
           scaffolds='^tools/src/(scaffold/|(scaffold|new-component|try-scaffolds|check-quick|lib/(text-edits|names|args|run|lucide|component-kinds|heavy-run-[a-z-]+|check-quick-args))\.ts$)|^packages/site-components/src/((frame|typography|catalogue/[^/]+|stories/site-nodes)\.tsx|(component-def|component-test-kit\.test-helper)\.ts)$|^packages/i18n/src/en/components/[^/]+\.ts$|^apps/desktop/src/(main/app-features\.ts|preload/api\.ts|shared/(command-ids|ipc-contract|webforge-api|ipc-sessions\.test)\.ts|renderer/(areas\.ts|editor/(Editor\.test\.tsx|editing/edit-panel-fields\.ts)|fields/field-(kinds|renderers)\.ts|help/help-links\.json|media/field-kind-files\.test\.ts|testing/calls/call-table\.test-helper\.ts))$|^packages/(editor-ui/src/components/(edit/field-spec\.ts|form/(form-engine(\.stories)?\.tsx|use-form\.ts))|engine/src/puck/config(\.test)?\.tsx|i18n/src/(en|en/help|en/components/index)\.ts|site-components/src/((define|field-values|schema|catalogue/index)\.ts|content-width\.test\.tsx))$|^docs/help/(README|sections)\.md$|^(biome\.jsonc?|knip\.jsonc|\.dependency-cruiser\.mjs)$'
-          { echo "run=true"; echo "check=true"; echo "light=$LIGHT"; } | tee -a "$GITHUB_OUTPUT"
+          { echo "run=true"; echo "check=true"; echo "unit=true"; echo "light=$LIGHT"; } | tee -a "$GITHUB_OUTPUT"
           # Code can change what the help pages are checked against: the catalogue, the strings.
           echo "help=true" >> "$GITHUB_OUTPUT"
           if matches "$deps"; then audit=true; else audit=false; fi
@@ -335,9 +363,12 @@ jobs:
           # tools/src/ci-macos-paths.test.ts checks paths against it.
           macos_paths='^apps/desktop/(src/(main|preload|shared|worker|component-view)/|src/renderer/(public/|(main\.tsx|index\.html|editor-start\.tsx|error-reporting\.ts)$)|electron-builder\.yml$|electron\.vite\.config\.ts$|build/|branding/|scripts/|package\.json$)|^\.github/workflows/ci\.yml$|^e2e/(packaged/|app/dialog-fit/|(app/(launch|test|fits)\.ts|app/(dialog-fit-(checks|link)|small-window)\.spec\.ts|processes\.ts|cdp-app\.ts|app-output\.ts|playwright\.packaged\.config\.ts)$)'
           code=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.snap)$|/__snapshots__/' <<< "$files" || true)
-          if grep -Eq "$macos_paths" <<< "$code"; then
-            macos=true
-          elif matches '^(pnpm-lock\.yaml|pnpm-workspace\.yaml|patches/)'; then
+          # What moves a dialog, or the window's own buttons, on Windows (#3030): the checks
+          # themselves, the window and its size, and the title bar. dialog-fit runs every round there
+          # for one of these, or a new Electron. tools/src/ci-fit-paths.test.ts checks paths against it.
+          fit_paths='^e2e/app/(dialog-fit/|(dialog-fit-(checks|link)\.spec|fits)\.ts$)|^apps/desktop/src/(main/(main-window|window-options|interface-zoom)|shared/title-bar)\.ts$|^apps/desktop/src/renderer/shell/TitleBar\.tsx$'
+          electron=false native=false
+          if matches '^(pnpm-lock\.yaml|pnpm-workspace\.yaml|patches/)'; then
             # Electron and the native modules: a lockfile, workspace or patch change counts when a
             # line it adds or removes names one. A patch GitHub leaves out (too large) counts.
             # electron-to-chromium is browserslist's table, not Electron.
@@ -345,10 +376,12 @@ jobs:
               '.[] | select(.filename | test("^(pnpm-lock\\.yaml|pnpm-workspace\\.yaml|patches/)")) | (.patch // "+electron (no patch)")')
             # Into a variable first: with pipefail, a pipe into `grep -q` fails when it stops early.
             changed_lines=$(grep -E '^[+-]' <<< "$changed_lines" | grep -v 'electron-to-chromium' || true)
-            if grep -Eq 'electron|better-sqlite3' <<< "$changed_lines"; then macos=true; else macos=false; fi
-          else
-            macos=false
+            if grep -q 'electron' <<< "$changed_lines"; then electron=true; fi
+            if grep -q 'better-sqlite3' <<< "$changed_lines"; then native=true; fi
           fi
+          if [ "$electron" = true ] || [ "$native" = true ] || grep -Eq "$macos_paths" <<< "$code"; then macos=true; else macos=false; fi
+          if [ "$electron" = true ] || grep -Eq "$fit_paths" <<< "$code"; then fit=all; else fit=one; fi
+          echo "fit-rounds=$fit" | tee -a "$GITHUB_OUTPUT"
           measured=$(grep -Ev '(\.test\.tsx?|\.test-helper\.ts|\.stories\.tsx)$' <<< "$files" || true)
           if matches "$shared" || grep -Eq "$bench" <<< "$measured"; then bench=true; else bench=false; fi
           # Unit tests don't change what the exported site or the stories look like.
@@ -569,12 +602,13 @@ jobs:
     # none: vitest.config.ts), and its part of `pnpm test:compiled`. Vitest splits by test file.
     name: Unit tests (${{ matrix.os }}, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
-    if: needs.changes.outputs.check == 'true'
+    if: needs.changes.outputs.unit == 'true'
     strategy:
       fail-fast: false
       matrix:
-        # Windows and macOS while FULL_CI_ENABLED is true, in a full run only (see the notes above).
-        os: ${{ fromJSON(vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.full == 'true' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        # Windows and macOS while FULL_CI_ENABLED is true, in a full run only (see the notes above);
+        # macOS alone when that was asked for.
+        os: ${{ fromJSON(needs.changes.outputs.macos-only == 'true' && '["macos-latest"]' || vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.full == 'true' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         shard: [1, 2, 3]
         shards: [3]
     runs-on: ${{ matrix.os }}
@@ -647,7 +681,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.full == 'true' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(needs.changes.outputs.macos-only == 'true' && '["macos-latest"]' || vars.FULL_CI_ENABLED == 'true' && needs.changes.outputs.full == 'true' && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -697,7 +731,7 @@ jobs:
     # The name uses the matrix, so GitHub doesn't add the matrix values to it.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.macos-only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -717,8 +751,8 @@ jobs:
       WEBFORGE_EXPORTED_SITE_DIR: ${{ github.workspace }}/.ci-cache/exported-site
       # Every template exported and opened from disk (3.10) only when what they're made from can
       # have changed, as Firefox and WebKit: several minutes of the `export` part otherwise. Always,
-      # nightly.
-      WEBFORGE_EXPORT_TEMPLATES: ${{ needs.changes.outputs.all-browsers == 'true' && '1' || '0' }}
+      # nightly and in macOS's own run.
+      WEBFORGE_EXPORT_TEMPLATES: ${{ (needs.changes.outputs.all-browsers == 'true' || needs.changes.outputs.macos-only == 'true') && '1' || '0' }}
       # The macOS screen's switch (#287): a pinned release, checked against its SHA-256, which keys
       # its cache too (#1795). The Apple Silicon build: macos-latest runners are arm64.
       DISPLAYPLACER_URL: https://github.com/jakehilborn/displayplacer/releases/download/v1.4.0/displayplacer-apple-v140
@@ -955,8 +989,13 @@ jobs:
           PART: ${{ matrix.part }}
           APP_GROUPS: ${{ matrix.app-groups }}
           EDGE: ${{ matrix.edge }}
+          # Whether `export-browsers` opens the site this job exports, in Chromium too.
+          OPENED_NEXT: ${{ runner.os == 'Linux' && needs.changes.outputs.all-browsers == 'true' }}
+          FIT_ROUNDS: ${{ needs.changes.outputs.fit-rounds }}
         run: |
-          if [[ "$PART" == export* ]]; then
+          if [[ "$PART" == export* ]] && [ "$OPENED_NEXT" = true ]; then
+            args="--project=export-setup"
+          elif [[ "$PART" == export* ]]; then
             # The export setup, and the export tests in each browser installed, and in Edge, which
             # comes with Windows (3.10), where `legs` says so.
             args="--project=export-setup"
@@ -973,7 +1012,17 @@ jobs:
           else
             # One group of the app's specs, balanced by each spec's time on this system (#2133). It
             # fails the job if the groups wouldn't run every spec exactly once.
-            specs=$(node tools/src/e2e-groups.ts "$RUNNER_OS" "${PART#app-}/$APP_GROUPS")
+            rounds=()
+            if [ "$RUNNER_OS" = Windows ] && [ "$FIT_ROUNDS" = one ]; then
+              rounds=(--one-fit-round)
+              if [ "$PART" = app-1 ]; then
+                # Left out, never taken for passed (#3030).
+                left="This pull request ran dialog-fit on Windows at 960 × 600 in Dark only. Its other rounds did not run there: Linux runs them all, and Windows does at night, for a release, from Run workflow, and for a pull request that changes dialog-fit, the window, the title bar or Electron."
+                echo "::notice title=dialog-fit rounds left out on Windows::$left"
+                echo "**dialog-fit rounds left out on Windows.** $left" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+            specs=$(node tools/src/e2e-groups.ts "$RUNNER_OS" "${PART#app-}/$APP_GROUPS" ${rounds[@]+"${rounds[@]}"})
             args="--project=app $specs"
           fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
@@ -1000,7 +1049,7 @@ jobs:
           key: ${{ steps.keys.outputs.electron }}
 
       - name: Upload the exported site
-        # For the `export-browsers` job, which opens it in Firefox and WebKit: the `export` part's,
+        # For the `export-browsers` job, which opens it in each browser: the `export` part's,
         # the one that runs the export setup. Without it, that job finds no site and fails.
         if: runner.os == 'Linux' && matrix.part == 'export' && needs.changes.outputs.all-browsers == 'true'
         uses: actions/upload-artifact@v7
@@ -1020,13 +1069,15 @@ jobs:
           retention-days: 7
 
   e2e-linux-export:
-    # Linux's `export` part, the export setup and the exported-site tests (#1286), in a
-    # job of its own so `export-browsers`, which opens the site it exports, waits for it alone: a
-    # job waits for every leg of the one it needs, and the app parts take several minutes longer
-    # (#2860). The shared steps read the matrix, so it has one.
+    # Linux's `export` part, in a job of its own so `export-browsers`, which opens the site it
+    # exports, waits for it alone: a job waits for every leg of the one it needs, and the app parts
+    # take several minutes longer (#2860). When that job runs, this one only exports (#3084), about
+    # 3 minutes: with Chromium's tests here too, Firefox and WebKit waited 10 more, and finished
+    # last in half of the pull requests' runs. Otherwise it opens the site in Chromium itself
+    # (#1286). The shared steps read the matrix, so it has one.
     name: E2E (${{ matrix.os }}, ${{ matrix.part }})
     needs: changes
-    if: needs.changes.outputs.e2e == 'true'
+    if: needs.changes.outputs.e2e == 'true' && needs.changes.outputs.macos-only != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -1065,12 +1116,23 @@ jobs:
     steps: *e2e-steps
 
   export-browsers:
-    # Firefox and WebKit open the site `e2e-linux-export` exported, from disk with the network
-    # blocked (X1, C8). This runs in Playwright's container, which has their system packages, so
-    # nothing comes from the runners' Ubuntu mirror. Only when the exported site can have changed.
-    name: Exported site (Firefox, WebKit)
+    # Chromium, and Firefox and WebKit, open the site `e2e-linux-export` exported, from disk with
+    # the network blocked (X1, C8). This runs in Playwright's container, which has their system
+    # packages, so nothing comes from the runners' Ubuntu mirror. Only when the exported site can
+    # have changed: otherwise Chromium alone opens it, in `e2e-linux-export`.
+    name: Exported site (${{ matrix.browsers }})
     needs: [changes, e2e-linux-export]
     if: needs.changes.outputs.all-browsers == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browsers: Chromium, projects: --project=export-chromium, report: chromium }
+          - {
+              browsers: "Firefox, WebKit",
+              projects: --project=export-firefox --project=export-webkit,
+              report: firefox-webkit,
+            }
     runs-on: ubuntu-latest
     # Keep in step with @playwright/test in e2e/package.json.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
@@ -1101,7 +1163,7 @@ jobs:
           name: exported-site
           path: exported-site
 
-      - name: Firefox and WebKit
+      - name: The exported site's tests
         # The container's paths differ from github.workspace, so the shell's GITHUB_WORKSPACE is used.
         # --no-deps: the site is already exported, so the setup project (which needs Electron) is skipped.
         shell: bash
@@ -1110,13 +1172,13 @@ jobs:
           HOME: /root
         run: |
           export WEBFORGE_EXPORTED_SITE_DIR="$GITHUB_WORKSPACE/exported-site"
-          pnpm --filter @webforge/e2e exec playwright test --project=export-firefox --project=export-webkit --no-deps
+          pnpm --filter @webforge/e2e exec playwright test ${{ matrix.projects }} --no-deps
 
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-export-browsers
+          name: playwright-report-exported-site-${{ matrix.report }}
           path: e2e/playwright-report/
           if-no-files-found: ignore
           retention-days: 7
@@ -1130,22 +1192,21 @@ jobs:
     # template thumbnails and every template's pages took about 20 in one job (#608), the longest
     # in a run, so they ran in two shards; with more stories, two took 10–15 minutes each (about
     # 45 minutes of tests on two workers a shard), the longest jobs in a run again, so they run in
-    # three (#1347). Each keeps Playwright's two workers: more made screenshots time out (#754).
+    # three (#1347). A full run draws every preset, about three times as much, so it has six, of
+    # about 30 minutes: three reached the hour they had (#3084). Each keeps Playwright's two
+    # workers: more made screenshots time out (#754).
     name: Storybook (axe and screenshots, ${{ matrix.shard }}/${{ matrix.shards }})
     needs: changes
     if: needs.changes.outputs.storybook == 'true'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-        shards: [3]
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1, 2, 3, 4, 5, 6]' || '[1, 2, 3]') }}
+        shards: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[6]' || '[3]') }}
     runs-on: ubuntu-latest
     # Keep in step with @playwright/test in e2e/package.json.
     container: mcr.microsoft.com/playwright:v1.64.1-noble
-    # A full run's part has 90, as a stopgap: on 29 Dec 2026 parts were stopped at the 60 they had,
-    # with nothing failed, before the Restaurant template's theme added about 7 minutes to each. #3084
-    # splits the parts, and brings it back down.
-    timeout-minutes: ${{ needs.changes.outputs.full == 'true' && 90 || 30 }}
+    timeout-minutes: ${{ needs.changes.outputs.full == 'true' && 60 || 30 }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -1559,8 +1620,9 @@ jobs:
     # #2910), so a job skipped by mistake fails it too. A draft PR runs nothing, so it fails here: a draft can't merge,
     # and an earlier draft run never stands in for the run that starts when it's marked ready.
     # A job missing from `needs` could fail unseen: tools/src/ci-needs.test.ts checks it has them all.
-    # A quick run's and a redraw's have other names, so they can't stand in for a pull request's.
-    name: ${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && 'Screenshots drawn' || 'CI passed' }}
+    # A quick run's, a redraw's and macOS's own have other names, so they can't stand in for a pull
+    # request's.
+    name: ${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && 'Screenshots drawn' || inputs.only == 'macos' && 'macOS passed' || 'CI passed' }}
     needs:
       [
         changes,

@@ -50,8 +50,8 @@ describe("the jobs a run needs", () => {
       name === "changes" ||
       ((rules.get(name)?.(run) ?? false) && needsOf(jobs.get(name)).every((n) => runs(n, run)));
     const outputs = [
-      ...["run", "check", "e2e", "light", "full", "all-browsers", "storybook", "audit", "help"],
-      ...["secrets", "scaffolds", "bench", "transfer"],
+      ...["run", "check", "unit", "e2e", "light", "full", "macos-only", "all-browsers"],
+      ...["storybook", "audit", "help", "secrets", "scaffolds", "bench", "transfer"],
     ];
     for (let bits = 0; bits < 2 ** (outputs.length + 1); bits++) {
       const run = decided(
@@ -76,13 +76,19 @@ describe("the jobs a run needs", () => {
 });
 
 describe("CI passed", () => {
-  const pullRequest = decided(["run", "check", "e2e", "help"]);
-  const light = decided(["run", "check", "e2e", "help", "light"]);
+  const pullRequest = decided(["run", "check", "unit", "e2e", "help"]);
+  const light = decided(["run", "check", "unit", "e2e", "help", "light"]);
 
-  const quick = decided(["check"]);
+  const quick = decided(["check", "unit"]);
 
   it("passes a run that went as decided: a pull request's, a light one, a docs-only one, a quick one", () => {
-    for (const run of [pullRequest, light, decided([]), decided(["run", "check"], false), quick]) {
+    for (const run of [
+      pullRequest,
+      light,
+      decided([]),
+      decided(["run", "check", "unit"], false),
+      quick,
+    ]) {
       expect(wrong(asDecided(run), run)).toEqual([]);
     }
     expect(asDecided(light)).toMatchObject({ e2e: "skipped", package: "skipped", unit: "success" });
@@ -161,20 +167,20 @@ describe("the names the scripts look for in ci.yml", () => {
 
 describe("a quick run, from Run workflow", () => {
   it("runs Check and the unit tests, and nothing else but what decides and what sums up", () => {
-    const quick = decided(["check"]);
+    const quick = decided(["check", "unit"]);
     const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(quick));
     expect(needed).toEqual(["changes", "check", "unit"]);
   });
 
   it("never cancels a full run of its branch, or the nightly one", () => {
     expect(ci).toContain(
-      `\n  group: ci-\${{ github.ref }}\${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || '' }}\n`,
+      `\n  group: ci-\${{ github.ref }}\${{ inputs.only == 'quick' && '-quick' || inputs.only == 'screenshots' && '-screenshots' || inputs.only == 'macos' && '-macos' || '' }}\n`,
     );
   });
 
   it("never gives `CI passed`: a skipped check of that name could count too", () => {
     expect(jobs.get("passed")).toContain(
-      `\n    name: \${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && '${LAST_JOB}' || 'CI passed' }}\n`,
+      `\n    name: \${{ inputs.only == 'quick' && 'Quick checks passed' || inputs.only == 'screenshots' && '${LAST_JOB}' || inputs.only == 'macos' && 'macOS passed' || 'CI passed' }}\n`,
     );
     expect(jobs.get("passed")).toContain("\n    if: always()\n");
   });
@@ -191,8 +197,58 @@ describe("each choice Run workflow gives, but everything", () => {
     expect(/\n {4}name: (.+)\n/.exec(jobs.get("passed") ?? "")?.[1]).toContain(chosen);
   });
 
-  it("is one of the two there are", () => {
-    expect(partial).toEqual(["quick", "screenshots"]);
+  it("is one of the three there are", () => {
+    expect(partial).toEqual(["quick", "screenshots", "macos"]);
+  });
+});
+
+describe("macOS's jobs alone, from Run workflow (#3084)", () => {
+  const macos = decided(["macos-only", "run", "unit", "e2e"]);
+
+  it("runs its E2E, packaged app and unit tests with coverage, and nothing else", () => {
+    const needed = Object.keys(EXPECTED).filter((name) => EXPECTED[name]?.(macos));
+    expect(needed).toEqual(["changes", "unit", "coverage", "e2e", "package"]);
+    expect(wrong(asDecided(macos), macos)).toEqual([]);
+  });
+
+  it("runs the unit tests and their coverage on macOS", () => {
+    for (const name of ["unit", "coverage"]) {
+      expect(jobs.get(name)).toContain(
+        `\n        os: \${{ fromJSON(needs.changes.outputs.macos-only == 'true' && '["macos-latest"]' || `,
+      );
+    }
+  });
+
+  it("opens every template's site there, as a full run does", () => {
+    expect(jobs.get("e2e-linux")).toContain(
+      `\n      WEBFORGE_EXPORT_TEMPLATES: \${{ (needs.changes.outputs.all-browsers == 'true' || needs.changes.outputs.macos-only == 'true') && '1' || '0' }}\n`,
+    );
+  });
+
+  it("never gives a full pass: no Windows timings, nor Windows' packaged app", () => {
+    expect(EXPECTED.perf?.(macos)).toBe(false);
+  });
+});
+
+describe("the exported site's browsers on Linux (#3084)", () => {
+  it("fails a run whose export failed, which leaves the browsers' jobs skipped", () => {
+    const run = decided(["run", "check", "unit", "e2e", "all-browsers"]);
+    const results = {
+      ...asDecided(run),
+      "e2e-linux-export": "failure",
+      "export-browsers": "skipped",
+    };
+    expect(wrong(results, run)).toEqual([
+      "e2e-linux-export: failure, and this run needs it",
+      "export-browsers: skipped, and this run needs it",
+    ]);
+  });
+
+  it("are each opened by one of the two jobs", () => {
+    const projects = [
+      ...(jobs.get("export-browsers") ?? "").matchAll(/--project=export-(\w+)/g),
+    ].map((found) => found[1]);
+    expect(projects.toSorted()).toEqual(["chromium", "firefox", "webkit"]);
   });
 });
 
