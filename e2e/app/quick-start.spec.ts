@@ -1,16 +1,18 @@
 import { join } from "node:path";
+import type { Locator, Page } from "@playwright/test";
 import { COMPONENT, EXAMPLE_ATTRIBUTE } from "@webforge/engine/puck-dom";
 import type { Oklch } from "@webforge/model";
 import { listenOnUsablePort } from "@webforge/publish/ports";
-import { startModelServer } from "@webforge/test-utils/model-server";
+import { type ModelServerOptions, startModelServer } from "@webforge/test-utils/model-server";
 import { brandedTheme, brandFromImage, themePreset } from "@webforge/themes";
 import { OPEN_WAIT } from "./budget.js";
 import { clickOnCanvas, editOnCanvas } from "./canvas-click.js";
 import { editor, sideTab } from "./editor.js";
 import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
+import { answerInMain } from "./main-answers.js";
 import { chooseFromMenu } from "./menus.js";
-import { turnOnAssistant } from "./model-server.js";
-import { closeSite, type RendererWindow, stubFileDialogs } from "./sites.js";
+import { draftedTexts, heldAnswer, turnOnAssistant } from "./model-server.js";
+import { closeSite, type RendererWindow, readSite, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // The quick start (QS-1…QS-4, 3.11b): from the start screen's Start a site, through its four steps,
@@ -366,6 +368,238 @@ test("makes the site in the language chosen: the assistant is asked for French w
       "fr",
     );
   } finally {
+    await server.close();
+  }
+});
+
+/** The words the stand-in gives text `nth` of `part`, found in the saved site by {@link WRITTEN}. */
+const wordsOf = (part: number, nth: number) => `Part ${part}, text ${nth}.`;
+const WRITTEN = /Part \d+, text \d+\./g;
+
+/** A one-page café made from _Start a Site_ with its business described: its words' dialog. */
+async function wordsForOnePage(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: /^Start a Site…/ }).click();
+  const quickStart = page.getByRole("dialog", { name: "Start a site" });
+  await quickStart.getByRole("radio", { name: "Food and drink" }).click();
+  await quickStart
+    .getByRole("textbox", { name: "Tell us about your business" })
+    .fill("A family bakery in Leeds.");
+  await quickStart.getByRole("button", { name: "Next" }).click();
+  await quickStart.getByRole("button", { name: "Next" }).click();
+  await quickStart.getByText("One page", { exact: true }).click();
+  await quickStart.getByRole("button", { name: "Create site" }).click();
+
+  return page.getByRole("dialog", { name: "Words for Your Pages" });
+}
+
+for (const { ends, failing, step } of [
+  { ends: "all of them", failing: undefined, step: "Wrote the home and About pages' words" },
+  {
+    ends: "those before a last part that fails",
+    failing: 4,
+    step: "Wrote some of the home and About pages' words",
+  },
+]) {
+  test(`writes a one-page site's words in parts, and uses ${ends}, as one step (#3155)`, async ({
+    app,
+    page,
+    folder,
+  }) => {
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+      timeout: APP_START_TIMEOUT_MS,
+    });
+    await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
+    // How many texts each part was asked for, in turn.
+    const asked: number[] = [];
+    // The café's words on one page take four parts.
+    const answers: ModelServerOptions["answers"] = [1, 2, 3, 4].map((part) => (body: unknown) => {
+      const answer = draftedTexts(body, (nth) => wordsOf(part, nth));
+      asked.push(answer.text?.match(WRITTEN)?.length ?? 0);
+      return part === failing ? { text: "not a list" } : answer;
+    });
+    const server = await startModelServer({ listen: listenOnUsablePort, answers });
+    try {
+      await turnOnAssistant(page, server);
+      const draft = await wordsForOnePage(page);
+      const use = draft.getByRole("button", { name: "Use These" });
+      await expect(use).toBeVisible({ timeout: OPEN_WAIT });
+      expect(asked).toHaveLength(4);
+      const left = draft.getByRole("region", { name: "Still the template's words" });
+      await expect(left).toHaveCount(failing === undefined ? 0 : 1);
+      const written = asked.flatMap((count, at) =>
+        at + 1 === failing
+          ? []
+          : Array.from({ length: count }, (_, nth) => wordsOf(at + 1, nth + 1)),
+      );
+      if (failing !== undefined)
+        await expect(left.getByRole("listitem")).toHaveCount(asked[3] ?? 0);
+
+      // The last part was told of every text before it, and the first of none.
+      const messages = server.requests.map(({ body }) => JSON.stringify(body));
+      expect(messages[0]).not.toContain("alreadyWritten");
+      expect(messages[3]?.match(WRITTEN)).toEqual(
+        written.filter((words) => !words.startsWith("Part 4")),
+      );
+
+      await use.click();
+      await expect(draft).toHaveCount(0);
+      await expect
+        .poll(async () =>
+          JSON.stringify(await readSite(page))
+            .match(WRITTEN)
+            ?.toSorted(),
+        )
+        .toEqual(written.toSorted());
+      await sideTab(page, "Left", "Undo History");
+      // The newest first, over the page as it opened.
+      await expect(editor(page).undoSteps).toHaveCount(2);
+      await expect(editor(page).undoSteps.first()).toContainText(step);
+    } finally {
+      await server.close();
+    }
+  });
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Where `button` is drawn. */
+async function boxOf(button: Locator): Promise<Box> {
+  const box = await button.boundingBox();
+  if (box === null) throw new Error("The button isn't drawn");
+  return box;
+}
+
+/** The names of `dialog`'s buttons that are now where another was, at `was`. */
+async function buttonsAt(dialog: Locator, was: Box): Promise<string[]> {
+  const names: string[] = [];
+  for (const button of await dialog.getByRole("button").all()) {
+    const box = await button.boundingBox();
+    if (box === null) continue;
+    const apart =
+      box.x >= was.x + was.width ||
+      was.x >= box.x + box.width ||
+      box.y >= was.y + was.height ||
+      was.y >= box.y + box.height;
+    if (!apart) names.push(await button.innerText());
+  }
+  return names;
+}
+
+test("keeps the words written on a double-click of Stop Writing, whatever comes next (#3155)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+    timeout: APP_START_TIMEOUT_MS,
+  });
+  await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
+  const drafts = (body: unknown) => draftedTexts(body, (nth) => `Words ${nth}, for a bakery.`);
+  const stopped = heldAnswer({ text: "not a list" });
+  const failure = heldAnswer({ text: "not a list" });
+  const server = await startModelServer({
+    listen: listenOnUsablePort,
+    answers: [drafts, stopped.answer, failure.answer, drafts, drafts, drafts],
+  });
+  try {
+    await turnOnAssistant(page, server);
+    const draft = await wordsForOnePage(page);
+    const stop = draft.getByRole("button", { name: "Stop Writing" });
+    const rest = draft.getByRole("button", { name: "Write the Rest" });
+    const writing = async (requests: number) => {
+      await expect(draft.getByText(/^Writing part 2 of 4/)).toBeVisible({ timeout: OPEN_WAIT });
+      await expect.poll(() => server.requests.length).toBe(requests);
+      return boxOf(stop);
+    };
+    const whileWriting = await writing(2);
+    await stop.dblclick();
+    await expect(draft.getByText("You stopped the writing.")).toBeVisible();
+    await expect(draft.getByRole("status")).toBeFocused();
+    expect(await draft.getByRole("textbox").count()).toBeGreaterThan(0);
+    expect(await buttonsAt(draft, whileWriting)).toEqual([]);
+
+    await rest.click();
+    const beforeFailure = await writing(3);
+    failure.letGo();
+    await expect(draft.getByRole("alert")).toBeVisible();
+    expect(await buttonsAt(draft, beforeFailure)).toEqual([]);
+
+    await rest.click();
+    await expect(draft.getByRole("button", { name: "Try Again" })).toBeVisible();
+    expect(await buttonsAt(draft, beforeFailure)).toEqual([]);
+  } finally {
+    stopped.letGo();
+    failure.letGo();
+    await server.close();
+  }
+});
+
+test("stays open on a second click of Use on This Site and Try Again, and still as an example is corrected (#3155)", async ({
+  app,
+  page,
+  folder,
+}) => {
+  await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
+    timeout: APP_START_TIMEOUT_MS,
+  });
+  await stubFileDialogs(app, join(folder, "Rosa's.wforge"));
+  // One example: a price nobody gave, in the first text of the first part.
+  const words = (body: unknown) => draftedTexts(body, () => "Fresh bread, every day.");
+  const priced = (body: unknown) =>
+    draftedTexts(body, (nth) => (nth === 1 ? "Loaves from £3.50" : "Fresh bread, every day."));
+  const first = heldAnswer({ text: "not a list" });
+  const again = heldAnswer({ text: "not a list" });
+  const server = await startModelServer({
+    listen: listenOnUsablePort,
+    answers: [first.answer, priced, words, words, words, again.answer],
+  });
+  try {
+    // A server's sites are each asked about first, but main has no question for one on this
+    // computer: it says this site hasn't been asked, until the question shows.
+    await turnOnAssistant(page, server, "server");
+    const mainAnswersAgain = await answerInMain(app, "assistant:site-consent", {
+      answer: { asked: false, allowed: false },
+    });
+    const draft = await wordsForOnePage(page);
+    const firstPart = draft.getByText(/part 1 of 4/);
+
+    // The answer is kept before the dialog changes: the second click comes once it has.
+    const allow = draft.getByRole("button", { name: "Use on This Site" });
+    await expect(allow).toBeVisible({ timeout: OPEN_WAIT });
+    await mainAnswersAgain();
+    const allowed = await boxOf(allow);
+    await allow.click();
+    await expect(firstPart).toBeVisible();
+    await expect.poll(() => server.requests.length).toBe(1);
+    expect(await buttonsAt(draft, allowed)).toEqual([]);
+    await page.mouse.click(allowed.x + allowed.width / 2, allowed.y + allowed.height / 2);
+    await expect(firstPart).toBeVisible();
+
+    first.letGo();
+    const tryAgain = draft.getByRole("button", { name: "Try Again" });
+    await tryAgain.click();
+    const boxes = draft.getByRole("textbox");
+    await expect(draft.getByRole("button", { name: "Use These" })).toBeVisible();
+    await expect(tryAgain).toBeVisible();
+
+    // The last example corrected: its badge and the note go, and nothing below them moves.
+    const note = draft.getByText(/^1 text holds an example/);
+    await expect(note).toBeVisible();
+    await boxes.first().focus();
+    const before = [await boxOf(boxes.first()), await boxOf(boxes.nth(1))];
+    await boxes.first().press("End");
+    await boxes.first().press("0");
+    await expect(note).toBeHidden();
+    expect([await boxOf(boxes.first()), await boxOf(boxes.nth(1))]).toEqual(before);
+
+    const asked = await boxOf(tryAgain);
+    await tryAgain.dblclick();
+    await expect.poll(() => server.requests.length).toBe(6);
+    await expect(firstPart).toBeVisible();
+    expect(await buttonsAt(draft, asked)).toEqual([]);
+  } finally {
+    first.letGo();
+    again.letGo();
     await server.close();
   }
 });

@@ -1,6 +1,15 @@
 import type { Gh } from "@webforge/tools/lib/gh";
 import { describe, expect, it } from "vitest";
-import { BOT, DECIDES, decide, type Io, MAX_UPDATES, type Push, WINDOWS_JOB } from "./queue-run.js";
+import {
+  BOT,
+  DECIDES,
+  decide,
+  type Io,
+  MAX_AGE_DAYS,
+  MAX_UPDATES,
+  type Push,
+  WINDOWS_JOB,
+} from "./queue-run.js";
 
 const id = (n: number) => n.toString(16).padStart(40, "0");
 /** The pull request's own head, `main`'s commit, the queue's update, and the trees. */
@@ -13,8 +22,14 @@ interface World {
   readonly onMain: readonly string[];
   /** Each commit's latest run: its id, its state and who started it. */
   readonly runs: Record<string, readonly [string, string, string]>;
-  /** Each run's jobs: how each ended, and its runner when its name doesn't say. */
-  readonly jobs: Record<string, Record<string, string | readonly [string, string]>>;
+  /**
+   * Each run's jobs: how each ended, its runner when its name doesn't say, its attempt (the first)
+   * and when it ended (now).
+   */
+  readonly jobs: Record<
+    string,
+    Record<string, string | readonly [string, string, number?, string?]>
+  >;
   readonly files: readonly string[];
   /** What merging gives, whatever is merged. */
   readonly merged: string;
@@ -29,7 +44,12 @@ const GREEN: World = {
   files: ["packages/model/src/site.ts"],
   merged: TREE,
 };
-const PUSH: Push = { sender: BOT, headRef: "feat/a", pr: "7", before: OWN, head: UPDATE };
+const NOW = "2026-12-31T12:00:00Z";
+// Attempt 2, as every run of the queue's: the first was held for approval, and had no jobs.
+const PUSH: Push = {
+  ...{ sender: BOT, headRef: "feat/a", pr: "7", before: OWN, head: UPDATE },
+  ...{ run: "20", attempt: "2" },
+};
 
 function io(world: World): Io {
   const gh: Gh = ([, path = ""]) => {
@@ -45,16 +65,16 @@ function io(world: World): Io {
       const jobs = Object.entries(world.jobs[run] ?? {});
       return jobs
         .map(([name, job]) => {
-          const [ended, on] =
+          const [ended, on, attempt = 1, at = NOW] =
             typeof job === "string" ? [job, /\w+-latest/.exec(name)?.[0] ?? "ubuntu-latest"] : job;
-          return `${[name, ended, on, on === "" ? 0 : 5].join("\t")}\n`;
+          return `${[name, ended, on, on === "" ? 0 : 5, attempt, at].join("\t")}\n`;
         })
         .join("");
     }
     if (path.includes("/files")) return `${world.files.join("\n")}\n`;
     throw new Error(`Unexpected call: ${path}`);
   };
-  return { gh, mergeTree: () => world.merged };
+  return { gh, mergeTree: () => world.merged, now: Date.parse(NOW) };
 }
 
 const answer = (world: Partial<World> = {}, push: Partial<Push> = {}) =>
@@ -93,6 +113,87 @@ describe("the merge queue's update of a green pull request", () => {
         why: expect.stringContaining(`only main to ${OWN.slice(0, 9)}, whose full run 10`),
       });
     }
+  });
+});
+
+describe("a light run that can be code-only (#3168)", () => {
+  const LINUX = "E2E (ubuntu-latest, app-2)";
+  type Jobs = World["jobs"][string];
+  /** The answer after an earlier update whose run, 11, ended `state` with `jobs`. */
+  const after = (state: string, jobs: Jobs) =>
+    answer(
+      {
+        commits: { ...GREEN.commits, [id(6)]: [TREE, UPDATE, MAIN] },
+        runs: { ...GREEN.runs, [UPDATE]: ["11", state, BOT] },
+        jobs: { ...GREEN.jobs, 11: { [WINDOWS_JOB]: "skipped", ...jobs } },
+      },
+      { before: UPDATE, head: id(6) },
+    );
+  /** The answer in a run whose other attempts had `jobs`. */
+  const inRun = (jobs: Jobs, push: Partial<Push> = {}) =>
+    answer({ jobs: { ...GREEN.jobs, 20: jobs } }, push);
+  const codeOnly = { light: true, linux: undefined };
+  const linux = (why: string) => ({ light: true, linux: expect.stringContaining(why) });
+
+  it("rests on the full run alone, or on updates since in which nothing went wrong", () => {
+    expect(answer()).toMatchObject(codeOnly);
+    expect(after("success", { [LINUX]: "success" })).toMatchObject(codeOnly);
+    const stopped: Jobs = { [LINUX]: ["cancelled", ""], "CI passed": "failure" };
+    expect(after("cancelled", stopped)).toMatchObject(codeOnly);
+  });
+
+  it.each(["cancelled", "", "timed_out"])(
+    "isn't one after an update with a Linux job that ended %j, as at its time limit",
+    (ended) => {
+      // Read as unfinished while GitHub still lists the run so.
+      const state = ended === "timed_out" ? "success" : ended || "in_progress";
+      expect(after(state, { [LINUX]: ended })).toMatchObject(linux(`${LINUX} ended`));
+    },
+  );
+
+  it("isn't one after an update whose Linux job failed, then passed when run again", () => {
+    expect(after("success", { [LINUX]: "failure" })).toMatchObject(
+      linux("ended failure in run 11"),
+    );
+  });
+
+  it.each(["failure", "cancelled"])(
+    "isn't one when all of a run is run again after a job in it ended %s",
+    (ended) => {
+      const jobs: Jobs = {
+        Changes: ["", "ubuntu-latest", 3],
+        [LINUX]: [ended, "ubuntu-latest", 2],
+      };
+      expect(inRun(jobs, { attempt: "3" })).toMatchObject(
+        linux(`${LINUX} ended ${ended} in run 20`),
+      );
+    },
+  );
+
+  it("passes over this attempt's own jobs, which are running", () => {
+    expect(inRun({ Changes: ["", "ubuntu-latest", 2] })).toMatchObject(codeOnly);
+  });
+
+  it("needs each job of the full run to have ended within three days", () => {
+    expect(MAX_AGE_DAYS).toBe(3);
+    const ended = (at: string) =>
+      answer({
+        jobs: { 10: { [WINDOWS_JOB]: "success", [LINUX]: ["success", "ubuntu-latest", 1, at] } },
+      });
+    expect(ended("2026-12-28T12:00:00Z")).toMatchObject(codeOnly);
+    expect(ended("2026-12-28T11:59:59Z")).toMatchObject(linux("ended over 3 days ago"));
+    expect(ended("never")).toMatchObject(linux("ended over 3 days ago"));
+  });
+
+  it("has every Linux job when that can't be read", () => {
+    expect(answer({}, { run: "" })).toMatchObject(linux("GitHub gave no run"));
+    expect(answer({}, { attempt: "" })).toMatchObject(linux("GitHub gave no run"));
+    const world = io(GREEN);
+    const gh: Gh = (args) => {
+      if (args[1]?.includes("/runs/20/jobs")) throw new Error("HTTP 502\nmore");
+      return world.gh(args);
+    };
+    expect(decide(PUSH, { ...world, gh })).toMatchObject(linux("couldn't be checked: HTTP 502"));
   });
 });
 
@@ -205,10 +306,10 @@ describe("the full run, when", () => {
     const throws = () => {
       throw new Error("HTTP 502\nmore");
     };
-    expect(decide(PUSH, { gh: throws, mergeTree: () => TREE })).toEqual(
+    expect(decide(PUSH, { gh: throws, mergeTree: () => TREE, now: 0 })).toEqual(
       full("it couldn't be checked: HTTP 502"),
     );
-    expect(decide(PUSH, { gh, mergeTree: throws })).toEqual(full("it couldn't be checked"));
+    expect(decide(PUSH, { gh, mergeTree: throws, now: 0 })).toEqual(full("it couldn't be checked"));
     expect(answer({}, { head: "HEAD" })).toEqual(full("GitHub gave no new head"));
     expect(answer({}, { pr: "" })).toEqual(full("no pull request number"));
   });

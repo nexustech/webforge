@@ -2,6 +2,7 @@
 import { findNode, insertPage, newId, type SiteDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { describe, expect, it } from "vitest";
+import { DRAFT_WRITTEN_MAX } from "../../shared/ipc/assistant.js";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession } from "../editor/editor-session.js";
 import {
@@ -89,6 +90,20 @@ describe("the quick start's business words (QS-7, #873)", () => {
     });
   });
 
+  it("tells a later part of the latest texts written, as many as a request takes (#3155)", () => {
+    const site = bakery();
+    const written = Array.from({ length: DRAFT_WRITTEN_MAX + 5 }, (_, index) => ({
+      role: `Role ${index}`,
+      text: `Words ${index}`,
+      example: false,
+    }));
+    const request = businessRequest(site, "Bread.", businessTexts(site, siteLibrary), written);
+    expect(request).toMatchObject({ kind: "business" });
+    const sent = "written" in request ? (request.written ?? []) : [];
+    expect(sent).toHaveLength(DRAFT_WRITTEN_MAX);
+    expect(sent.at(-1)).toEqual({ role: "Role 204", text: "Words 204" });
+  });
+
   it("keeps the words as one undo step, a paragraph each in rich text, an empty one unchanged", () => {
     const session = createEditorSession(() => siteLibrary, bakery());
     const site = session.history.document.getState();
@@ -122,6 +137,24 @@ describe("the quick start's business words (QS-7, #873)", () => {
     ]);
     expect(session.history.entries().map((entry) => entry.label)).toEqual([
       "AI (Assistant): Wrote the home and About pages' words",
+    ]);
+    session.history.undo();
+    expect(session.history.document.getState()).toEqual(site);
+  });
+
+  it("keeps a draft that stopped part-way as one step too, which says it wrote some (#3155)", () => {
+    const session = createEditorSession(() => siteLibrary, bakery());
+    const site = session.history.document.getState();
+    keepBusinessWords(session, businessTexts(site, siteLibrary), ["Bread worth the walk"]);
+    expect(session.history.entries().map((entry) => entry.label)).toEqual([
+      "AI (Assistant): Wrote some of the home and About pages' words",
+    ]);
+    const samples = businessTexts(session.history.document.getState(), siteLibrary);
+    expect(samples.map(({ sample }) => sample)).toEqual([
+      "Bread worth the walk",
+      ...businessTexts(site, siteLibrary)
+        .slice(1)
+        .map(({ sample }) => sample),
     ]);
     session.history.undo();
     expect(session.history.document.getState()).toEqual(site);
@@ -190,10 +223,13 @@ describe("a business draft's examples (#1228, WN-3)", () => {
     const texts = businessTexts(site, siteLibrary).filter(({ nodeId }) => nodeId === "said");
     const drafted = texts.map(({ field }) => `Drafted ${field}`);
     const draft = { texts: drafted, examples: drafted.map(() => false), told: "" };
-    expect(draftExamples(site, texts, draft)).toEqual(drafted.map(() => true));
+    expect(draftExamples(site, texts, draft, drafted)).toEqual(drafted.map(() => true));
 
     // The name changed in review: the person's own.
     const words = texts.map(({ field }, at) => (field === "name" ? "Sam" : (drafted[at] ?? "")));
+    expect(draftExamples(site, texts, draft, words)).toEqual(
+      texts.map(({ field }) => field !== "name"),
+    );
     keepBusinessWords(session, texts, words, draft);
     const content = session.history.document.getState().pages[site.homePageId]?.doc.content ?? [];
     const kept = findNode(content, (node) => node.props.id === "said")?.props.examples ?? {};
@@ -211,7 +247,7 @@ describe("a business draft's examples (#1228, WN-3)", () => {
     const texts = businessTexts(site, siteLibrary).filter(({ nodeId }) => nodeId === "said");
     expect(texts.map(({ field }) => field)).toEqual(["quote", "name", "source"]);
     const listed = (drafted: string[], examples = [false, false, false]) =>
-      draftExamples(site, texts, { texts: drafted, examples, told: "" });
+      draftExamples(site, texts, { texts: drafted, examples, told: "" }, drafted);
     const starters = texts.map(({ sample }) => sample);
     // Flagged or not, an empty box holds nothing to check.
     expect(listed([starters[0] ?? "", starters[1] ?? "", " "], [false, false, true])).toEqual([
@@ -249,7 +285,7 @@ describe("a business draft's examples (#1228, WN-3)", () => {
       field === "price" ? (prices[Number(nodeId.replace("plan-", ""))] ?? "") : "Bread",
     );
     const draft = { texts: drafted, examples: drafted.map(() => false), told };
-    const listed = draftExamples(site, texts, draft).filter((_, index) => isPrice[index]);
+    const listed = draftExamples(site, texts, draft, drafted).filter((_, index) => isPrice[index]);
     keepBusinessWords(session, texts, drafted, draft);
     const content = session.history.document.getState().pages[site.homePageId]?.doc.content ?? [];
     const marked = plans.map(
@@ -260,6 +296,31 @@ describe("a business draft's examples (#1228, WN-3)", () => {
     expect(listed).toEqual(marked);
     return marked;
   }
+
+  it("takes what the person put in one text as given in the others, not what they left (#3155)", () => {
+    const session = createEditorSession(() => siteLibrary, bakery());
+    const site = session.history.document.getState();
+    const texts = businessTexts(site, siteLibrary);
+    const drafted = [
+      "Loaves from £3, from 7am",
+      "Our loaves start at £4",
+      "Open from 7am",
+      "Loaves at £3",
+    ];
+    const draft = { texts: drafted, examples: drafted.map(() => false), told: "A bakery." };
+    expect(draftExamples(site, texts, draft, drafted)).toEqual([true, true, true, true]);
+    // The price is theirs now; the time was the draft's, and so is the price they took out.
+    const words = ["Loaves from £4, from 7am", ...drafted.slice(1)];
+    expect(draftExamples(site, texts, draft, words)).toEqual([false, false, true, true]);
+    keepBusinessWords(session, texts, words, draft);
+    const kept = session.history.document.getState();
+    const marked = texts.map(
+      ({ pageId, nodeId }) =>
+        findNode(kept.pages[pageId]?.doc.content ?? [], (node) => node.props.id === nodeId)?.props
+          .examples !== undefined,
+    );
+    expect(marked).toEqual([false, false, true, true]);
+  });
 
   it("compares a price as an amount with what the person said, whatever its form (#3069)", () => {
     expect(pricesKept(["£45.00", "4.50", "60 kr"], "A cut is 45, a coffee 4.50")).toEqual([

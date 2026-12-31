@@ -74,3 +74,28 @@ export function errorMessage(code: string | undefined, provider?: Provider): str
   // `busy`, `no-site`), held to UR-11 in `REFUSAL_KEYS`; the rest are errors, so it stays `t` (#2033).
   return t(`assistant.error.${each}`);
 }
+
+/**
+ * {@link errorMessage} for a later part of a business's words (#3155), whose button is _Write the
+ * Rest_: the same reasons, with the button named where they say to try again.
+ */
+export function laterPartMessage(code: string | undefined, provider?: Provider): string {
+  const each = known(code);
+  if (provider !== undefined && "baseUrl" in provider) {
+    if (each === "no-credit") return t("assistant.business.failed.no-credit-server");
+    if (each === "offline" && provider.onLocalNetwork) {
+      const host = serverHost(provider.baseUrl);
+      return t(`assistant.business.failed.offline-${provider.kind}`, { host });
+    }
+  }
+  switch (each) {
+    case "no-credit":
+    case "rate-limited":
+    case "model-unavailable":
+    case "provider-error":
+    case "failed":
+      return t(`assistant.business.failed.${each}`);
+    default:
+      return errorMessage(code, provider);
+  }
+}

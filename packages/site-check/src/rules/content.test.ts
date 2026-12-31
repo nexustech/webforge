@@ -435,6 +435,18 @@ describe("outdated year (F-CM-8)", () => {
     ]);
   });
 
+  it("tips at the text of one of the site's own components too, which the export fills in (#3137)", () => {
+    const own = testComponent("pricecard0000000");
+    const its = testSite([testNode(own.type, "card", { text: "© {year} Rosa's" })]);
+    its.components[own.id] = own;
+    const found = outdatedYearRule.check({
+      site: its,
+      catalogue: catalogueWith([own], () => () => ({ html: "<p>© {year}</p>" })),
+      published: { year: 2026, thisYear: 2027 },
+    });
+    expect(found).toMatchObject([{ place: { nodeId: "card" } }]);
+  });
+
   it("says nothing when the site was published this year, or hasn't been", () => {
     expect(year({ year: 2027, thisYear: 2027 })).toEqual([]);
     expect(year()).toEqual([]);

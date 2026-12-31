@@ -67,6 +67,30 @@ test("draws it with other values too, and reads what it drew", async ({ page }) 
   });
 });
 
+test("warns of a component that asks for the date or the time, and of no other's dates", async ({
+  page,
+}) => {
+  // Every way there is, in the window's own, as a page's sign of its opening hours has them.
+  const sign = ownComponent(
+    `
+    const today = new Intl.DateTimeFormat("en-GB", { weekday: "long" });
+    try { today.formatToParts(new Date()); } catch {}
+    return <p>{made}{title}{today.format()}
+      {Date.now()}
+      {today.formatToParts().length}
+      {Date()}</p>;`,
+    "const made = Temporal.Now.plainDateISO().year;",
+  );
+  expect(await checkOwn(page, sign)).toMatchObject({
+    status: "passed",
+    warnings: [{ code: "clock", line: 6, alsoOn: [11, 12, 13, 14, 15] }],
+  });
+  const dated = ownComponent(
+    'return <p>{title}{new Date("2026-06-01").getFullYear()}{new Intl.DateTimeFormat("en").format(new Date(0))}{Temporal.PlainDate.from("2026-06-01").year}</p>;',
+  );
+  expect(await checkOwn(page, dated)).toMatchObject({ status: "passed", warnings: [] });
+});
+
 test("reads the longest there can be, with the most classes, in good time", async ({
   page,
 }, info) => {

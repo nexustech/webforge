@@ -169,7 +169,9 @@ describe("componentViewFeature (6.23)", () => {
         quitting = true;
       },
       draw: () => ipc.invoke(componentsChannels.draw, SESSION, card, {}),
-      ask: (session = SESSION) => ipc.invoke(componentsChannels.check, session, "source"),
+      ask: (operationId: string = crypto.randomUUID()) =>
+        ipc.invoke(componentsChannels.check, SESSION, operationId, "source"),
+      cancel: (operationId: string) => ipc.invoke(componentsChannels.cancelCheck, operationId),
     };
   }
 
@@ -178,12 +180,37 @@ describe("componentViewFeature (6.23)", () => {
     const asked = ask();
     arrives();
     expect(await asked).toEqual({ status: "failed", reason: "start" });
-    // The source alone: nothing of the site.
-    expect(check.check).toHaveBeenCalledWith("source");
+    // The source and its cancel: nothing of the site.
+    expect(check.check).toHaveBeenCalledWith("source", expect.any(AbortSignal));
     feature.page?.gone?.();
     expect(check.stop).toHaveBeenCalledTimes(1);
     feature.site?.closed?.();
     expect(check.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("ends the check whose id is cancelled, and no other, however early it comes (#3157)", async () => {
+    const { check, arrives, ask, cancel } = setUp();
+    const [first, second] = [crypto.randomUUID(), crypto.randomUUID()];
+    // In the same moment as the check, before the views have loaded.
+    const asked = [ask(first), cancel(first), ask(second)];
+    arrives();
+    await Promise.all(asked);
+    const signals = check.check.mock.calls.map((given: unknown[]) => given[1] as AbortSignal);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, false]);
+    // One that has ended is left, and its id can be used again.
+    await cancel(second);
+    expect(signals[1]?.aborted).toBe(false);
+    expect(await ask(second)).toEqual({ status: "failed", reason: "start" });
+  });
+
+  it("runs an id that's under way once", async () => {
+    const { check, arrives, ask } = setUp();
+    const id = crypto.randomUUID();
+    const asked = ask(id);
+    expect(await ask(id)).toEqual({ status: "failed", reason: "unknown" });
+    arrives();
+    await asked;
+    expect(check.check).toHaveBeenCalledOnce();
   });
 
   it("answers a check that was still loading as the site closed, without running it", async () => {

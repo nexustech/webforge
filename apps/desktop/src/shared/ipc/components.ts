@@ -8,6 +8,7 @@ import { VIEW_ANSWER_MAX, VIEW_FAILURES } from "../component-view-protocol.js";
 import type { DomainApi } from "../ipc-api.js";
 import type { IpcEvent } from "../ipc-event.js";
 import { sessionIdSchema, siteFailure } from "./project.js";
+import { operationIdSchema } from "./site.js";
 
 /** What a draw needs of one of the site's own components: nothing that says which it is. */
 const drawnComponentSchema = z.strictObject({
@@ -115,12 +116,22 @@ export const componentsChannels = {
    * Checks the source of a component that isn't in the site yet, or is about to change there
    * (ADR 0028 point 8). It reads the code, then runs it once in a sealed view of its own, though
    * nobody has confirmed it: ask only for a file just picked, or code just written. Passing is no
-   * trust. A source over the limit is refused, saying so, like any other.
+   * trust. A source over the limit is refused, saying so, like any other. The operation's id is what
+   * `cancelCheck` ends it by.
    */
   check: {
     channel: "components:check",
-    request: z.tuple([sessionIdSchema, z.string()]),
+    request: z.tuple([sessionIdSchema, operationIdSchema, z.string()]),
     response: checkResultSchema,
+  },
+  /**
+   * Ends the check asked for by this operation's id, and no other (#3157): it answers `closed`, and
+   * the next one starts. Nothing happens for one that has ended.
+   */
+  cancelCheck: {
+    channel: "components:cancel-check",
+    request: z.tuple([operationIdSchema]),
+    response: z.null(),
   },
   /**
    * *Add from a File…*: the person chooses a component's file in the system's dialog, and main reads

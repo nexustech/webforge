@@ -1,4 +1,8 @@
-import { COMPONENT_PROBLEMS_MAX, OWN_DRAWING_PROBLEMS } from "@webforge/model";
+import {
+  COMPONENT_PROBLEMS_MAX,
+  COMPONENT_SOURCE_MAX,
+  OWN_DRAWING_PROBLEMS,
+} from "@webforge/model";
 import { describe, expect, it } from "vitest";
 import { cleanedDrawing, OWN_DRAWING_MAX } from "./own-cleaned.js";
 import { problemsFoundIn, stoppedBy, takenOutOf, worthSayingOf } from "./own-findings.js";
@@ -145,7 +149,7 @@ describe("where a thing found is in the source (C8, #2166)", () => {
   <path strokeWidth="1" /><label />`;
 
   it.each([
-    [{ code: "class-page", name: "p-4" }, 1],
+    [{ code: "class-page", name: "p-4" }, 1, 2],
     [{ code: "class-page", name: "p-40" }, 2],
     [{ code: "taken-out", name: "tabindex" }, 2],
     [{ code: "taken-out", name: "<progress>" }, 3],
@@ -158,8 +162,34 @@ describe("where a thing found is in the source (C8, #2166)", () => {
     // Put together as it runs, or nothing that has a name.
     [{ code: "class-page", name: "p-4x" }, undefined],
     [{ code: "dead-button" }, undefined],
-  ] as const)("%o", (found, line) => {
-    expect(problemsFoundIn(SOURCE)(found)).toEqual([{ ...found, ...(line && { line }) }]);
+  ] as const)("%o", (found, line, ...alsoOn: number[]) => {
+    expect(problemsFoundIn(SOURCE)(found)).toEqual([
+      { ...found, ...(line && { line }), ...(alsoOn.length > 0 && { alsoOn, guessed: true }) },
+    ]);
+  });
+
+  it("gives every line that has it, each once (#3140)", () => {
+    const on = (source: string, found: Parameters<ReturnType<typeof problemsFoundIn>>[0]) =>
+      problemsFoundIn(source)(found)[0];
+    const tab = { code: "taken-out", name: "tabindex" } as const;
+    const source =
+      "<p tabIndex={0} /><p tabIndex={1} />\n<p />\n<p tabIndex={2} />\n<p tabIndex />";
+    expect(on(source, tab)).toEqual({ ...tab, line: 1, alsoOn: [3, 4], guessed: true });
+    // Every use of the helper, most of them right.
+    const needed = { code: "option-needed", name: "value", field: "Link" } as const;
+    expect(on("<Link />\n<Link value={a} />", needed)).toEqual({ ...needed, line: 1 });
+  });
+
+  it("reads the longest source, with each of the most it tells of on every line", () => {
+    const names = Array.from({ length: COMPONENT_PROBLEMS_MAX }, (_, n) => `a${n}`);
+    const line = `${names.join(" ")}\n`;
+    const source = line.repeat(Math.floor(COMPONENT_SOURCE_MAX / line.length));
+    const problem = problemsFoundIn(source);
+    for (const code of ["class-written", "class-page", "class-sign", "background"] as const) {
+      for (const name of names) {
+        expect(problem({ code, name })[0]).toMatchObject({ line: 1, alsoOn: { length: 1_000 } });
+      }
+    }
   });
 
   it("looks for none too long to be told whole, which could take the browser's reader too far", () => {

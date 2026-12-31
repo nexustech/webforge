@@ -6,5 +6,9 @@ import { componentsEntries } from "../components-entries.test-helper.js";
 export const componentsRows: RowsOf<typeof ipcDomains.components> = {
   draw: "not covered yet",
   check: { covered: componentsEntries.check },
+  cancelCheck: {
+    nobodyWaits: "a clean-up",
+    why: "The dialog has closed, or shows another file: main ends each check in time by itself",
+  },
   chooseFile: { covered: componentsEntries.chooseFile },
 };
