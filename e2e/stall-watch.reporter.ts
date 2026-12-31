@@ -8,6 +8,7 @@ import type {
   TestStep,
 } from "@playwright/test/reporter";
 import { descendants, killTree, listProcesses } from "./processes.js";
+import { nameOf } from "./test-name.js";
 
 /** How long a run may go with no test starting or ending, between tests (#2043). */
 const BETWEEN_TESTS_MS = 5 * 60_000;
@@ -127,12 +128,4 @@ export default class StallWatch implements Reporter {
     );
     for (const worker of workers) await killTree(worker.id, listed);
   }
-}
-
-/** A test as the list reporter names it: its project and its titles. */
-function nameOf(test: TestCase): string {
-  return test
-    .titlePath()
-    .filter((part) => part !== "")
-    .join(" › ");
 }

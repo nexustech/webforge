@@ -32,13 +32,19 @@ export const SHOWN: Readonly<Record<number, Corners>> = {
 
 /** `width` × `height` pixels of {@link STORED}'s colours, `alpha` opaque (0 to 255). */
 function cornerPixels(width: number, height: number, alpha: number): ImageData {
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let y = 0; y < height; y += 1) {
+  // A row at a time: a pixel at a time took seconds on the tallest picture (#3084).
+  const row = (left: Colour, right: Colour) => {
+    const pixels = new Uint8ClampedArray(width * 4);
     for (let x = 0; x < width; x += 1) {
-      const corner = STORED[(y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1)] ?? "red";
-      data.set([...COLOURS[corner], alpha], (y * width + x) * 4);
+      pixels.set([...COLOURS[x < width / 2 ? left : right], alpha], x * 4);
     }
-  }
+    return pixels;
+  };
+  const [topLeft, topRight, bottomLeft, bottomRight] = STORED;
+  const top = row(topLeft, topRight);
+  const bottom = row(bottomLeft, bottomRight);
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) data.set(y < height / 2 ? top : bottom, y * width * 4);
   return new ImageData(data, width, height);
 }
 

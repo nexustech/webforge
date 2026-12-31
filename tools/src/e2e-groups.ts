@@ -10,10 +10,12 @@
 // depend only on the specs on disk and the file, so every part of one run works out the same ones.
 //
 // Usage:
-//   node tools/src/e2e-groups.ts <system> <group>/<groups>
+//   node tools/src/e2e-groups.ts <system> <group>/<groups> [--one-fit-round]
 //     prints that group's spec files on one line, as `pnpm e2e` takes them (`app/add.spec.ts …`);
-//     <system> is linux, windows or macos, as `RUNNER_OS` names it, in any case
-//   node tools/src/e2e-groups.ts <system> --summary
+//     <system> is linux, windows or macos, as `RUNNER_OS` names it, in any case;
+//     --one-fit-round leaves out every round of dialog-fit but FIT_ROUND, as Windows' parts of most
+//     pull requests do (#3030)
+//   node tools/src/e2e-groups.ts <system> --summary [--one-fit-round]
 //     prints each group's specs and expected time, for its {@link GROUPS} groups
 // It fails, saying why, when the groups wouldn't run every spec exactly once: a spec left out, one
 // in two groups, an empty group (which `pnpm e2e` would take as every spec) or a spec's name that
@@ -45,13 +47,20 @@ export const GROUPS: Readonly<Record<System, number>> = { linux: 4, windows: 4, 
 /**
  * Playwright's limit on CI for a part's whole run, in minutes, as e2e/playwright.config.ts's
  * `globalTimeout` says (a test checks they agree). macOS's is longer, for its slowest runners
- * (#2224); `pnpm e2e-durations` says how close each part comes to it.
+ * (#2224); `pnpm e2e-durations --check` says how close each part comes to it.
  */
 export const SUITE_MINUTES: Readonly<Record<System, number>> = {
   linux: 26,
   windows: 26,
   macos: 30,
 };
+
+/**
+ * dialog-fit's rounds, a spec file each (#2739), and the one Windows runs on a pull request (#3030):
+ * the smallest window, where the least fits.
+ */
+const FIT_ROUNDS = /^app\/dialog-fit\//;
+export const FIT_ROUND = "app/dialog-fit/960-dark.spec.ts";
 
 /** A spec's path, as Playwright and the durations file name it: `app/add.spec.ts`. */
 const SPEC = /^app\/[\w./-]+\.spec\.ts$/;
@@ -90,6 +99,12 @@ export function appSpecs(e2eDir: string): string[] {
     .map((file) => `app/${file.replaceAll("\\", "/")}`)
     .filter((file) => file.endsWith(".spec.ts"))
     .toSorted();
+}
+
+/** `specs` with {@link FIT_ROUND} the only round of dialog-fit. Throws when it isn't there. */
+export function oneFitRound(specs: readonly string[]): string[] {
+  if (!specs.includes(FIT_ROUND)) throw new Error(`${FIT_ROUND} isn't on disk.`);
+  return specs.filter((spec) => spec === FIT_ROUND || !FIT_ROUNDS.test(spec));
 }
 
 /** A group of specs, and the seconds they're expected to take. */
@@ -182,13 +197,14 @@ export function run(
   args: readonly string[],
   root: string = ROOT,
 ): { readonly out: string } | { readonly error: string } {
-  const [name = "", which = ""] = args;
+  const [name = "", which = "", option] = args;
   const system = systemOf(name);
   const part = /^(\d+)\/(\d+)$/.exec(which);
-  if (system === undefined || (which !== "--summary" && part === null)) {
+  const known = option === undefined || option === "--one-fit-round";
+  if (system === undefined || !known || (which !== "--summary" && part === null)) {
     return {
       error:
-        "Usage: node tools/src/e2e-groups.ts <linux|windows|macos> <group>/<groups> | --summary",
+        "Usage: node tools/src/e2e-groups.ts <linux|windows|macos> <group>/<groups> | --summary, and --one-fit-round",
     };
   }
   const count = part === null ? GROUPS[system] : Number(part[2]);
@@ -196,7 +212,8 @@ export function run(
   if (count < 1 || (part !== null && (index < 1 || index > count))) {
     return { error: `There's no group ${which}.` };
   }
-  const specs = appSpecs(join(root, "e2e"));
+  const onDisk = appSpecs(join(root, "e2e"));
+  const specs = option === undefined ? onDisk : oneFitRound(onDisk);
   const groups = groupsFor(specs, readDurations(root).seconds[system], count);
   const wrong = problems(specs, groups);
   if (wrong.length > 0) return { error: wrong.join("\n") };

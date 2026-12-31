@@ -159,7 +159,7 @@ describe("a stored text in an editor (#3056)", () => {
           text: first,
           maxLength: 20_000,
           onChange: (next) => sent.push(next),
-          pickLink: async () => null,
+          pickLink: async () => undefined,
         });
         const written = () =>
           at.querySelector<HTMLElement & { editor?: Editor }>(".ProseMirror")?.editor?.getHTML();

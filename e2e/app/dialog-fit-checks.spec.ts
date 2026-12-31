@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
-import { caseNamed, type KnownFault, nameIn, shown } from "./dialog-fit/cases.js";
+import { caseNamed, heldAnswer, type KnownFault, nameIn, shown } from "./dialog-fit/cases.js";
 import { tabRoundFaults } from "./dialog-fit/keyboard.js";
 import { checkCases, type RoundRun } from "./dialog-fit/round.js";
 import { ROUNDS } from "./dialog-fit/rounds.js";
@@ -54,6 +54,12 @@ test("every round in ROUNDS has one spec file, and every round file runs its own
   }
   const slugs = new Set(ROUNDS.map((round) => round.slug));
   expect(slugs.size, "each round's slug is its own").toBe(ROUNDS.length);
+  // The one round Windows runs on a pull request (#3030, `FIT_ROUND` in tools/src/e2e-groups.ts) is
+  // the one with the keyboard's rules.
+  for (const rule of [7, 8] as const) {
+    const having = ROUNDS.filter((round) => round.rules.includes(rule)).map((round) => round.slug);
+    expect(having, `the rounds with rule ${rule}`).toEqual(["960-dark"]);
+  }
   expect(wrong).toEqual([]);
 });
 
@@ -115,6 +121,21 @@ test("a fault known in the editor doesn't cover the same dialog on the start scr
   );
   // Nor does its being gone from the start screen say the editor's is fixed.
   expect(faultReport(nameIn("Settings", "start"), round, [], known).fixed).toEqual([]);
+});
+
+test("a held answer waits each time it's asked for, as a worker runs one round after another", async () => {
+  const held = heldAnswer({ text: "Warm bread" });
+  for (const round of ["the first round", "the next"]) {
+    let came = false;
+    const answer = held.answer().then((given) => {
+      came = true;
+      return given;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(came, `answered before it's let go, in ${round}`).toBe(false);
+    held.letGo();
+    expect(await answer).toEqual({ text: "Warm bread" });
+  }
 });
 
 test("a case that can't put back what it changed has the app started again, showing the same window (#2657, #2370)", async () => {
@@ -200,6 +221,12 @@ test("an unchecked case says what it was waiting for (#1433)", () => {
   ).toBe(
     "Error: locator.click: Timeout 10000ms exceeded. (waiting for getByRole(“button”, { name: “Add Page” }))",
   );
+  // In colour, as on CI.
+  expect(
+    firstLines(
+      new Error("not visible\n\nCall log:\n\u001b[2m  - waiting for the dialog\u001b[22m"),
+    ),
+  ).toBe("Error: not visible (waiting for the dialog)");
   expect(firstLines(new Error("no address or key shown"))).toBe("Error: no address or key shown");
 });
 

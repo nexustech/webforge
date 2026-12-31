@@ -31,7 +31,7 @@ import { BudgetSpent, counted, wouldPass } from "@webforge/tools/lib/ci-runs";
 import { isDocsOnly } from "@webforge/tools/lib/docs-only";
 import { type GhAsync, ghAsync } from "@webforge/tools/lib/gh";
 import { messageOf } from "@webforge/tools/lib/run";
-import { spread } from "@webforge/tools/lib/stats";
+import { minutesBetween, spread } from "@webforge/tools/lib/stats";
 import { z } from "zod";
 
 /** The GitHub API calls it may make, by default. */
@@ -180,8 +180,6 @@ export interface Stages {
   /** Whether auto-merge went on before "CI passed" was green. */
   readonly armedBeforeGreen: boolean;
 }
-
-const minutesBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 60_000;
 
 /** The latest of `times` at or before `limit`, if any. */
 function lastBy(times: readonly string[], limit: string): string | undefined {

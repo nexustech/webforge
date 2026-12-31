@@ -1,14 +1,13 @@
 import type { Locator, Page } from "@playwright/test";
 import { ACTION_BAR, RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
-import { findNode } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import { askAiBridge } from "./ai-bridge.js";
-import { clickOnCanvas } from "./canvas-click.js";
+import { changeHomePage } from "./ai-bridge.js";
+import { clickOnCanvas, editRichText } from "./canvas-click.js";
 import { placeCaret, selectText } from "./caret.js";
 import { editor } from "./editor.js";
 import { sizeWindow } from "./fits.js";
 import type { WebforgeApp } from "./launch.js";
-import { addBlankPage, readSite } from "./sites.js";
+import { addBlankPage, savedProps } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Rich text the canvas didn't write, or that something else changes. A text from an AI app is drawn
@@ -68,24 +67,11 @@ const textOf = (id: string) => canvas().locator(`[data-puck-component="${id}"] $
 /** The text buttons on the selected element's bar. */
 const buttons = () => canvas().locator(RICH_TEXT_MENU);
 
-/** Puts the focus in `text`, its text buttons showing. */
-async function edit(text: Locator): Promise<void> {
-  // The first click selects the element, and the second is in its text.
-  await clickOnCanvas(text);
-  await clickOnCanvas(text);
-  await expect(text).toBeFocused();
-  await expect(buttons()).toBeVisible();
-}
-
 /** Selects the Section, which ends a text's editing session as one step. */
 const leaveText = () => editor(page).selectSection();
 
 /** The rich text of element `id` in the site as saved. */
-async function saved(id: string): Promise<unknown> {
-  const pages = Object.values((await readSite(page))?.pages ?? {});
-  const nodes = pages.flatMap((each) => each.doc.content);
-  return findNode(nodes, (node) => node.props.id === id)?.props.text;
-}
+const saved = async (id: string) => (await savedProps(page, id))?.text;
 
 /** What a person sees of `text`: its words, and which of them start a line. */
 const drawn = (text: Locator) =>
@@ -122,20 +108,8 @@ async function buttonsWentUntilClicked(text: Locator): Promise<void> {
 }
 
 /** Changes the text `plain` as an AI app does, through the editor's bridge. */
-async function changeFromAiApp(app: WebforgeApp, text: string): Promise<void> {
-  const site = await readSite(page);
-  await askAiBridge(app, {
-    kind: "command",
-    name: "editText",
-    app: "Claude",
-    input: {
-      location: { kind: "page", pageId: site?.homePageId },
-      nodeId: "plain",
-      field: "text",
-      text,
-    },
-  });
-}
+const changeFromAiApp = (app: WebforgeApp, text: string) =>
+  changeHomePage(app, page, "editText", { nodeId: "plain", field: "text", text });
 
 for (const { id, stored, words, kept } of [
   {
@@ -156,12 +130,12 @@ for (const { id, stored, words, kept } of [
     await expect.poll(() => drawn(text)).toEqual({ words, lines: 1 });
 
     // Opened and left: no step.
-    await edit(text);
+    await editRichText(text);
     await leaveText();
     await expect(steps()).toHaveText(["Opened page"]);
 
     // One letter typed: the words and the line are as they were but for it.
-    await edit(text);
+    await editRichText(text);
     await placeCaret(text, "end");
     await page.keyboard.type("!");
     await expect.poll(() => drawn(text)).toEqual({ words: `${words}!`, lines: 1 });
@@ -178,7 +152,7 @@ for (const { id, stored, words, kept } of [
 
 test("takes the text buttons away when the title bar's Undo or Redo changes the text (#3077)", async () => {
   const text = textOf("plain");
-  await edit(text);
+  await editRichText(text);
   const { x, y } = await editor(page).boxOf(text, "the text");
   await placeCaret(text, "end");
   // Undo pressed straight after the last letter: all of it goes, and Redo brings all of it back.
@@ -197,7 +171,7 @@ test("takes the text buttons away when the title bar's Undo or Redo changes the 
 
 test("takes the text buttons away when Find and Replace changes the text (#3077)", async () => {
   const text = textOf("plain");
-  await edit(text);
+  await editRichText(text);
   await placeCaret(text, "end");
   await page.keyboard.type(" today");
   await page.keyboard.press("ControlOrMeta+F");
@@ -211,7 +185,7 @@ test("takes the text buttons away when Find and Replace changes the text (#3077)
 
 test("takes the text buttons away when the Edit panel changes the text (#3077)", async () => {
   const text = textOf("q1");
-  await edit(text);
+  await editRichText(text);
   const field = editor(page).right.getByRole("textbox", { name: "Answer" });
   await field.click();
   await placeCaret(field, "end");
@@ -222,7 +196,7 @@ test("takes the text buttons away when the Edit panel changes the text (#3077)",
 
 test("keeps the text buttons working after Ctrl/Cmd+Z in the text (#3077)", async () => {
   const text = textOf("plain");
-  await edit(text);
+  await editRichText(text);
   await placeCaret(text, "end");
   await page.keyboard.type(" today");
   await page.keyboard.press("ControlOrMeta+z");
@@ -237,7 +211,7 @@ test("keeps the text buttons working after an AI app changes the text being type
   app,
 }) => {
   const text = textOf("plain");
-  await edit(text);
+  await editRichText(text);
   await changeFromAiApp(app, "<p>Tell customers what you do</p>");
   await expect(text).toHaveText("Tell customers what you do");
   await expect(text).toBeFocused();
@@ -253,7 +227,7 @@ test("keeps the last letters of a text whose page is left at once (#3077)", asyn
   await expect(textOf("plain")).toHaveCount(0);
   await shown.selectOption("Home");
   const text = textOf("plain");
-  await edit(text);
+  await editRichText(text);
   await placeCaret(text, "end");
   await page.keyboard.type(" today");
   // As a press on it does, before a page is chosen.

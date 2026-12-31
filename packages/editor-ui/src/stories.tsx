@@ -1,12 +1,13 @@
 /**
  * Helpers for stories (#2689), as `@webforge/editor-ui/stories`: the notices drawn in the story's
- * appearance, as the app draws them, a wait for a dialog to take clicks (#2829), a press that must
+ * appearance, as the app draws them, a story of one of them, a wait for a dialog to take clicks (#2829), a press that must
  * move nothing (#2692), and a label that must wrap from its own left edge (#2695). Not `./testing`,
  * which is for Vitest only and settles toasts after each test: Storybook loads no Vitest. The app
  * never imports this entry.
  */
-import { expect, userEvent, waitFor, within } from "storybook/test";
-import { Toaster } from "./components/ui/sonner.js";
+import { useEffect } from "react";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { Toaster, toast } from "./components/ui/sonner.js";
 
 /** Storybook's globals, as a story's render gets them: the theme toolbar's choice among them. */
 type StoryGlobals = { readonly theme?: unknown };
@@ -27,6 +28,33 @@ export function storyTheme(globals: StoryGlobals): "dark" | "light" {
 export function StoryToaster({ globals }: { readonly globals: StoryGlobals }) {
   return <Toaster theme={storyTheme(globals)} />;
 }
+
+/** A notice, put up as what it's about does it, which stays for the screenshot. */
+function Showing({ show }: { readonly show: () => void }) {
+  useEffect(() => {
+    show();
+    return () => {
+      toast.dismiss();
+    };
+  }, [show]);
+  return null;
+}
+
+/**
+ * A story of one notice, which `show` puts up with no end to its time, drawn once `words` are
+ * there. For a story file whose component is `Toaster`, laid out `fullscreen`.
+ */
+export const noticeStory = (show: () => void, words: string | RegExp) => ({
+  render: (_args: unknown, { globals }: { readonly globals: StoryGlobals }) => (
+    <div className="h-60">
+      <StoryToaster globals={globals} />
+      <Showing show={show} />
+    </div>
+  ),
+  play: async () => {
+    await screen.findByText(words);
+  },
+});
 
 /**
  * `found`, once it takes clicks: a dialog that has just opened doesn't for a moment, as the page

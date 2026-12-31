@@ -58,11 +58,15 @@ import type { BuildEvent, BuildMode, BuiltSite } from "../src/site-build/types.j
 
 const requireFrom = createRequire(import.meta.url);
 
+/** What a build works with, its pictures' files kept from one to the next: making them was most of its time. */
 let resources: PipelineResources;
+/** The same with nothing kept, for a test of how pictures are read and made. */
+let nothingKept: PipelineResources;
 let built: BuiltSite;
 
 beforeAll(async () => {
-  resources = await loadNodeResources();
+  nothingKept = await loadNodeResources();
+  resources = { ...nothingKept, imageCache: memoryCache().cache };
   built = await buildSite(sampleSite(), siteLibrary, resources);
 }, scaledTestTimeout(60_000));
 
@@ -98,7 +102,7 @@ describe("buildSite: golden output (X4: byte-stable, readable)", () => {
   it(
     "is byte-stable: building again gives identical files",
     async () => {
-      const again = await buildSite(sampleSite(), siteLibrary, resources);
+      const again = await buildSite(sampleSite(), siteLibrary, nothingKept);
 
       expect([...again.files.keys()]).toEqual([...built.files.keys()]);
       for (const [path, data] of built.files) {
@@ -1771,7 +1775,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
     async () => {
       const { snapshot, readMedia, reads, stored } = byHash();
 
-      const fromHashes = await buildSite(snapshot, siteLibrary, { ...resources, readMedia });
+      const fromHashes = await buildSite(snapshot, siteLibrary, { ...nothingKept, readMedia });
 
       expect([...fromHashes.files.keys()]).toEqual([...built.files.keys()]);
       for (const [path, data] of built.files)
@@ -1786,12 +1790,16 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
     async () => {
       const { snapshot, readMedia, reads } = byHash();
       const { cache: imageCache, entries } = memoryCache();
-      const first = await buildSite(snapshot, siteLibrary, { ...resources, readMedia, imageCache });
+      const first = await buildSite(snapshot, siteLibrary, {
+        ...nothingKept,
+        readMedia,
+        imageCache,
+      });
       const kept = entries.size;
       reads.length = 0;
 
       const second = await buildSite(snapshot, siteLibrary, {
-        ...resources,
+        ...nothingKept,
         readMedia,
         imageCache,
       });
@@ -1810,7 +1818,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       const { snapshot, readMedia } = byHash();
 
       const result = await buildSite(snapshot, siteLibrary, {
-        ...resources,
+        ...nothingKept,
         readMedia: async (hash) =>
           hash === snapshot.media[0]?.hash ? undefined : readMedia?.(hash),
       });
@@ -1829,7 +1837,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       const document = snapshot.documents?.[0];
 
       const result = await buildSite(snapshot, siteLibrary, {
-        ...resources,
+        ...nothingKept,
         readMedia: async (hash) => {
           const stored = await readMedia?.(hash);
           return hash === document?.hash && stored !== undefined
@@ -1848,7 +1856,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
     async () => {
       const events: BuildEvent[] = [];
 
-      await buildSite(sampleSite(), siteLibrary, resources, {
+      await buildSite(sampleSite(), siteLibrary, nothingKept, {
         onProgress: (event) => events.push(event),
       });
 
@@ -1902,7 +1910,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
         mime: "text/javascript",
       };
       const withKept = {
-        ...resources,
+        ...nothingKept,
         readMedia: async (hash: string) => (hash === "f".repeat(64) ? keptBytes : undefined),
       };
       const events: BuildEvent[] = [];
@@ -1953,7 +1961,7 @@ describe("buildSite: cancelled, followed, and reading bytes when needed (R15)", 
       const controller = new AbortController();
       const events: BuildEvent[] = [];
 
-      const building = buildSite(sampleSite(), siteLibrary, resources, {
+      const building = buildSite(sampleSite(), siteLibrary, nothingKept, {
         signal: controller.signal,
         onProgress: (event) => {
           events.push(event);
@@ -2278,7 +2286,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
   it(
     "makes the wider file for the picture across the window, which only that picture offers",
     async () => {
-      const site = await buildSite(threePagesOf([across, beside]), siteLibrary, resources);
+      const site = await buildSite(threePagesOf([across, beside]), siteLibrary, nothingKept);
 
       expect(picturesOf(site)).toEqual(
         [1280, 1920, 2560, 640].flatMap((width) =>
@@ -2303,7 +2311,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
   ] as const)(
     "makes no wider file for a picture %s",
     async (_name, content, width) => {
-      const site = await buildSite(threePagesOf(content, width), siteLibrary, resources);
+      const site = await buildSite(threePagesOf(content, width), siteLibrary, nothingKept);
 
       expect(Math.max(...picturesOf(site).map((path) => Number(/-(\d+)\./.exec(path)?.[1])))).toBe(
         1920,
@@ -2325,7 +2333,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
       const reads: string[] = [];
       let mode: BuildMode = "export";
       const stored: PipelineResources = {
-        ...resources,
+        ...nothingKept,
         readMedia: async (asked) => {
           reads.push(mode);
           return asked === hash ? { data, mime: "image/png" } : undefined;
@@ -2369,7 +2377,9 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
     async () => {
       const site = threePagesOf([across]);
       const events: BuildEvent[] = [];
-      await buildSite(site, siteLibrary, resources, { onProgress: (event) => events.push(event) });
+      await buildSite(site, siteLibrary, nothingKept, {
+        onProgress: (event) => events.push(event),
+      });
       expect(events.map(({ stage }) => stage)).toEqual([
         "images",
         "pages",
@@ -2383,7 +2393,7 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
 
       const stop = new AbortController();
       const seen: BuildEvent[] = [];
-      const cancelled = buildSite(site, siteLibrary, resources, {
+      const cancelled = buildSite(site, siteLibrary, nothingKept, {
         signal: stop.signal,
         onProgress: (event) => {
           seen.push(event);
@@ -2403,10 +2413,10 @@ describe("buildSite: pictures across the window at 2560 px (#2812)", () => {
       const site = { ...threePagesOf([across]), media: [{ ...named, hash: sha256(data) }] };
       const { cache: imageCache, entries } = memoryCache();
       const readMedia = async () => ({ data, mime: "image/png" });
-      await buildSite(site, siteLibrary, { ...resources, readMedia, imageCache });
+      await buildSite(site, siteLibrary, { ...nothingKept, readMedia, imageCache });
       for (const key of entries.keys()) if (key.includes("/2560.")) entries.delete(key);
 
-      const gone = { ...resources, readMedia: async () => undefined, imageCache };
+      const gone = { ...nothingKept, readMedia: async () => undefined, imageCache };
 
       await expect(buildSite(site, siteLibrary, gone)).rejects.toMatchObject({
         code: "unreadable-image",

@@ -1,3 +1,4 @@
+export { SHORT_AI_WAITS } from "./ai-waits.js";
 export { blackPng } from "./black-png.js";
 export { describedText } from "./described.js";
 export { minimalDocx, oleFile, zipArchive } from "./documents.js";

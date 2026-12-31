@@ -34,6 +34,8 @@ export const E2E_VALUES = {
   slowVersionSave: "WEBFORGE_E2E_SLOW_VERSION_SAVE",
   /** The computer's country, `GB`, for a new site's language (#3092, `new-site.ts`). */
   country: "WEBFORGE_E2E_COUNTRY",
+  /** How long an AI app's command waits for the window, in milliseconds (#1252, `ai-ipc.ts`). */
+  aiCommandWait: "WEBFORGE_E2E_AI_COMMAND_WAIT",
 } as const;
 
 /**
