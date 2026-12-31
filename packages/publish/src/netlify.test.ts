@@ -396,6 +396,26 @@ describe("a publish cancelled once Netlify may have it all (#3144)", () => {
     }
   });
 
+  it("reads what became of the deploy when Netlify never answers the cancel", async () => {
+    const netlify = fakeNetlify();
+    const controller = new AbortController();
+    const hangs: typeof fetch = async (input, init) => {
+      if (String(input).endsWith("/cancel")) {
+        return new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        });
+      }
+      const response = await netlify.fetch(input, init);
+      if (init?.method === "PUT" && String(input).endsWith("index.html")) controller.abort();
+      return response;
+    };
+    const { publisher, siteId } = await setUp({ fetch: hangs, cancelLimitMs: 5_000 }, netlify);
+
+    const events = await collect(publisher.publish(build(site), { siteId }, controller.signal));
+
+    expect(events.at(-1)).toMatchObject({ type: "published" });
+  });
+
   it("is unsure when what became of asking for the deploy isn't known", async () => {
     const run = await cancelledAt("POST", /\/deploys$/, "lost");
     run.arm();

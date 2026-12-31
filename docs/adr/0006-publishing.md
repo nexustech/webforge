@@ -190,7 +190,7 @@ It also found two things about Netlify sites:
   - `unchecked`: no `https:` address (an FTP destination without its web address), no home page, or cancelled.
 
   The check never throws. The publish is done whatever it finds, and 4.5 words each result.
-- **Cancelling:** while uploading, it ends the run as the publisher's own cancel does, with the previous site usable and nothing checked. While checking, it ends only the check (`unchecked`). A cancel that came too late, on any host, still ends in `published`: main records it as any other, and _Your Site Is Live_ says so (`tooLate`, #3144).
+- **Cancelling:** while uploading, it ends the run as the publisher's own cancel does, with the previous site usable and nothing checked. While checking, it ends only the check (`unchecked`). On Netlify, a cancel that came too late still ends in `published`: main records it as any other, and _Your Site Is Live_ says so (`tooLate`, #3144). So does one on any host while the live site is checked. On FTP and SFTP, one before that ends as `cancelled`, even with the last file sent and the new site live.
 - **Tests:**
   - `run.test.ts` puts the Netlify, FTPS and SFTP publishers through the run on the tests' own servers: Netlify's API check, and the address answered from what the FTP and SFTP servers hold. Each publish is checked as `live`. A publish cancelled at its first upload leaves the old home page, and the stylesheet it names, in place.
   - `verify.test.ts` covers a page rewritten as Netlify and hosts do, an answer that never comes, and one that runs on.

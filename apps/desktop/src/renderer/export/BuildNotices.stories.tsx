@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { screen } from "storybook/test";
 import { starterSite } from "../../shared/starter-site.js";
 import { namedNotDrawn } from "../editor/image-file-name.js";
+import { sayCancelUnsure } from "../publish/publish-flow.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { exportFailure, progressText } from "./export-command.js";
 
@@ -76,7 +77,7 @@ export const PublishFinishing: Story = story(() => {
 
 /** A publish cancelled then, and Netlify couldn't be asked whether that was in time (#3144). */
 export const PublishCancelUnsure: Story = story(() => {
-  toast.error(t("publish.run.cancelUnsure"), { duration: Number.POSITIVE_INFINITY });
+  sayCancelUnsure();
 }, /cancelled in time/);
 
 /** A new Netlify site that may be there after all, said once Publish has closed (#3138). */

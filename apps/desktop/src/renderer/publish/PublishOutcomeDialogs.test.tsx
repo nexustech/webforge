@@ -57,7 +57,7 @@ describe("Your site is live, though Cancel was pressed (#3144)", () => {
     outcomes.showLive({ ...LIVE, check: "unchecked", tooLate: true });
     render(<PublishOutcomeDialogs state={outcomes.state} openLive={vi.fn()} copyLink={vi.fn()} />);
     expect(screen.getByRole("alert").textContent).toBe(
-      "Cancel came too late, so your website has changed. To go back, open Version History and republish an earlier version.",
+      "Cancel came too late, so your website has changed. To go back, open Version History and republish the version you want.",
     );
   });
 });

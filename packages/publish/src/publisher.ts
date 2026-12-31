@@ -105,9 +105,10 @@ export interface Publisher<D> {
   test(dest: Omit<D, "site" | "replaceOtherSite">, signal?: AbortSignal): Promise<TestResult>;
   /**
    * Uploads what changed, assets first and `index.html` last (08), then removes files the site
-   * no longer has. Throws {@link PublishError}; cancelling leaves the previous site usable. A
-   * cancel that comes too late still ends in `published`, and one the host can't answer for is
-   * `cancelled` and `unsure` (#3144).
+   * no longer has. Throws {@link PublishError}; cancelling leaves the previous site usable.
+   * On Netlify, a cancel that comes too late still ends in `published`, and one Netlify can't
+   * answer for is `cancelled` and `unsure` (#3144). On FTP and SFTP it's always `cancelled`, and
+   * the files already sent stay, all of them once the last has gone.
    * `movedOn` is called as a file's bytes go and as each old file is removed, however often that
    * is: one large file sent slowly hasn't stopped (#2850).
    */

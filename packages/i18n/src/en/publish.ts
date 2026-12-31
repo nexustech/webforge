@@ -296,7 +296,7 @@ export const publish = {
     "It's on your host now. Edit the destination to add its web address, so {appName} can check it and link to it.",
   // Cancel was pressed, and the publish went live all the same (#3144).
   "publish.live.tooLate":
-    "Cancel came too late, so your website has changed. To go back, open Version History and republish an earlier version.",
+    "Cancel came too late, so your website has changed. To go back, open Version History and republish the version you want.",
   // Whether visitors can see a site on Netlify couldn't be checked.
   "publish.live.visitorsUnchecked":
     "{appName} couldn't check whether visitors can see it. Open it in a private browser window to make sure.",

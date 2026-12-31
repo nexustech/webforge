@@ -230,7 +230,14 @@ describe("publishTo (4.5, F-PB-2)", () => {
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "Webforge couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
-      { id: "progress", description: null, action: null },
+      {
+        id: "progress",
+        description: null,
+        action: null,
+        // The only word they get of it: there until they close it.
+        duration: Number.POSITIVE_INFINITY,
+        closeButton: true,
+      },
     );
     expect(toast.dismiss).not.toHaveBeenCalled();
     expect(flow.showLive).not.toHaveBeenCalled();

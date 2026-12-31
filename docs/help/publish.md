@@ -94,11 +94,13 @@ Where your text uses `{year}`, your published site shows the year you published 
 
 ### If you cancel at the last moment
 
-Once everything has been sent, **Cancel** may be too late. The notice says _Waiting for Netlify to finish_ while Netlify puts your site live, and **Cancel** then asks Netlify to stop.
+**On Netlify,** nothing changes on your website until everything has been sent. After that, **Cancel** may be too late. The notice says _Waiting for Netlify to finish_ while Netlify puts your site live, and **Cancel** then asks Netlify to stop.
 
 - **It stopped in time:** the notice closes, and your website stays as it was.
-- **It was too late:** **Your Site Is Live** opens and says so. To go back, open [Version History](version-history.md#publishing-an-earlier-version) and republish an earlier version.
-- **{appName} couldn't tell:** it says so. Open your website to see whether it has changed.
+- **It was too late:** **Your Site Is Live** opens and says so. To go back, open [Version History](version-history.md#publishing-an-earlier-version) and republish the version you want.
+- **{appName} couldn't tell:** it says so, and the message stays until you close it. Open your website to see whether it has changed.
+
+**On a web host** (FTP, FTPS or SFTP), your files replace the old ones as they're sent. **Cancel** stops before the next one, and the files already sent stay on your website. If the last one has gone, all of your new website is live. Publish again to send the rest.
 
 ### If publishing doesn't work
 
