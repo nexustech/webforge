@@ -81,6 +81,17 @@ describe("JOB_LIMITS", () => {
     }
   });
 
+  it("knows a full run's Storybook parts, each with a part of the matrix", () => {
+    const text = jobs.get("visual") ?? "";
+    const [full, pull] = [...text.matchAll(/'\[(\d)\]'/g)].map(([, count]) => Number(count));
+    const shards = [...text.matchAll(/'(\[1, [\d, ]+\])'/g)].map(([, list = ""]) =>
+      JSON.parse(list),
+    );
+    expect(shards.map((list) => list.length)).toEqual([full, pull]);
+    expect(timeOf(job(`Storybook (axe and screenshots, 1/${full})`, 1))?.limit).toBe(60);
+    expect(timeOf(job(`Storybook (axe and screenshots, 1/${pull})`, 1))?.limit).toBe(30);
+  });
+
   it("names the steps Playwright's own limit stops", () => {
     expect(stepOf(jobs.get("e2e-linux"), "Electron E2E tests")).toContain("pnpm e2e");
     const exported = stepOf(jobs.get("export-browsers"), "The exported site's tests");
