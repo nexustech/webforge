@@ -32,7 +32,7 @@ test("adds a Quote, typed on the page, an undo step each, and exports it as one 
   await selectSection();
   await left.getByRole("tab", { name: "Undo History" }).click();
   await expect(undoSteps.nth(0)).toHaveText("Edited Quote who said it");
-  await expect(undoSteps.nth(1)).toHaveText("Edited Quote quote");
+  await expect(undoSteps.nth(1)).toHaveText("Edited Quote text");
 
   await page.keyboard.press("ControlOrMeta+z");
   await expect(quote.locator("figcaption")).toContainText("Add their name");
