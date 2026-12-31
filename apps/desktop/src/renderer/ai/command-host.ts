@@ -47,10 +47,7 @@ export function commandHost(
     SiteWideConfirm,
     "confirmSiteWide" | "current" | "busy" | "answer" | "beforeUnaskedChange"
   >,
-  {
-    published = () => false,
-    checkComponent,
-  }: Pick<CommandHost, "checkComponent"> & Partial<Pick<CommandHost, "published">>,
+  { published, checkComponent }: Pick<CommandHost, "published" | "checkComponent">,
 ): CommandHost {
   return {
     history: session.history,

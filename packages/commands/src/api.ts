@@ -1,10 +1,18 @@
 import { t } from "@webforge/i18n";
-import { isKeyOf } from "@webforge/model";
+import { isKeyOf, type SiteDoc } from "@webforge/model";
 import { CATALOGUE_RESOURCE, catalogueResourceText } from "./catalogue.js";
 import { COMMANDS } from "./commands.js";
 import { refusedCode } from "./component-commands.js";
 import type { CheckedCode } from "./define.js";
-import { type Failure, failed, noteOf, type Plan, type QueryFailure, refused } from "./plan.js";
+import {
+  type Failure,
+  failed,
+  noteOf,
+  type Plan,
+  type PlanContext,
+  type QueryFailure,
+  refused,
+} from "./plan.js";
 import { QUERIES } from "./queries.js";
 import type { Actor, CommandHost, CommandResult } from "./types.js";
 
@@ -40,7 +48,7 @@ const CONTENT_MODE =
  * How long a component's check may take, its wait for the one before it with it (#2169): over by the
  * time main stops waiting for the answer and says to try again, or a late one would add it twice.
  */
-export const CHECK_WAIT_MS = 60_000;
+const CHECK_WAIT_MS = 60_000;
 
 /** What a check that took too long is told: refused, not busy, which is asked again by itself. */
 const CHECK_TOO_LONG = refused(
@@ -166,29 +174,27 @@ export function createCommandApi(host: CommandHost): CommandApi {
       const checked = command.check(input);
       if (failed(checked)) return checked;
       const told = new Set(actor.told);
-      let code: CheckedCode | undefined;
-      if ("codeOf" in command) {
+      let planned: (site: SiteDoc, context: PlanContext) => Plan | Failure;
+      if (!("codeOf" in command)) {
+        planned = (site, context) => command.plan(site, checked, context);
+      } else {
         // Whatever can be refused without running any code is, first.
         const asked = command.codeOf(host.history.document.getState(), checked, host.catalogue());
         if (failed(asked)) return asked;
         if (busy(host)) return { status: "busy", message: BUSY };
         if (host.mode() === "content") return refused(CONTENT_MODE);
         const verdict = await checkedCode(asked.source, actor.signal);
-        if ("draft" in verdict) code = verdict;
-        else return verdict;
+        if (!("draft" in verdict)) return verdict;
+        planned = (site, context) => command.planChecked(site, checked, context, verdict);
       }
       /** The command planned against the site as it is now. */
-      const planNow = () => {
-        const site = host.history.document.getState();
-        const context = {
+      const planNow = () =>
+        planned(host.history.document.getState(), {
           published: host.published(),
           catalogue: host.catalogue(),
           madeUp: host.madeUp.of,
           told,
-        };
-        if (!("codeOf" in command)) return command.plan(site, checked, context);
-        return code === undefined ? NOT_CHECKED : command.planChecked(site, checked, context, code);
-      };
+        });
       const first = planNow();
       if (failed(first)) return first;
       if (busy(host)) return { status: "busy", message: BUSY };

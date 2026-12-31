@@ -13,7 +13,10 @@ import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { answerRequest, commandHost } from "./command-host.js";
 
 /** No code is checked in these tests. */
-const UNCHECKED = { checkComponent: async () => ({ status: "failed" as const }) };
+const UNCHECKED = {
+  published: () => false,
+  checkComponent: async () => ({ status: "failed" as const }),
+};
 
 function setup(mode: "design" | "content" = "design", library: ComponentLibrary = siteLibrary) {
   const session = createEditorSession(() => library, starterSite());

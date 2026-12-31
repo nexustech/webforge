@@ -1,9 +1,18 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import { exampleFields, findNode, pageIdSchema } from "@webforge/model";
-import { shownComponentName, usesOf } from "@webforge/site-components/catalogue-data";
+import {
+  type ComponentId,
+  eachElement,
+  exampleFields,
+  findNode,
+  pageIdSchema,
+  type SiteDoc,
+  type StoredComponent,
+} from "@webforge/model";
+import { shownComponentName } from "@webforge/site-components/catalogue-data";
 import { SparklesIcon } from "lucide-react";
 import { useStore } from "zustand";
+import { shallow } from "zustand/shallow";
 import { ASSISTANT_CONSENT_VERSION, type AssistantApi } from "../../shared/ipc/assistant.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
@@ -46,6 +55,17 @@ export type AssistantPanelHandle = {
   readonly tryExample: (text: string) => void;
 };
 
+/** Those of `site`'s own components `ids` that it has a use of. Asked at every edit: one walk at most. */
+function placedOf(site: SiteDoc, ids: ReadonlySet<ComponentId>): readonly StoredComponent[] {
+  const components = [...ids].flatMap((id) => site.components[id] ?? []);
+  if (components.length === 0) return [];
+  const used = new Set<string>();
+  eachElement(site, ({ type }) => {
+    used.add(type);
+  });
+  return components.filter(({ type }) => used.has(type));
+}
+
 /**
  * Puts the assistant's panel (6.9c, UX-28) in the left column, after Undo History and Version
  * History: its conversation on this site with main, through the `assistant` domain (ADR 0026 §7).
@@ -58,17 +78,7 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
   function Panel() {
     const siteName = useDocument(session, (site) => site.settings.general.name);
     const untrusted = useStore(options.untrustedComponents);
-    // As one text, so the panel is drawn again only when it's another; no name has a line break.
-    const toKeep = useDocument(session, (site) =>
-      [...untrusted]
-        .flatMap((id) => {
-          const component = site.components[id];
-          return component === undefined || usesOf(site, component.type) === 0
-            ? []
-            : [`${component.type} ${shownComponentName(component.descriptor)}`];
-        })
-        .join("\n"),
-    );
+    const toKeep = useDocument(session, (site) => placedOf(site, untrusted), shallow);
     return (
       <AssistantPanel
         model={model}
@@ -106,10 +116,9 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
           return node !== undefined && exampleFields(node.props).length > 0;
         }}
         toKeep={(types) =>
-          toKeep.split("\n").flatMap((each) => {
-            const type = types.find((one) => each.startsWith(`${one} `));
-            return type === undefined ? [] : [each.slice(type.length + 1)];
-          })
+          toKeep
+            .filter(({ type }) => types.includes(type))
+            .map(({ descriptor }) => shownComponentName(descriptor))
         }
         onOpenLink={(href, replyId) =>
           void model.openLink(replyId, href).then((status) => {

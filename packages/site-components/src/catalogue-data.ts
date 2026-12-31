@@ -77,7 +77,6 @@ export { OWN_DRAWING_MAX } from "./own-cleaned.js";
 export {
   addedComponent,
   type ComponentReach,
-  type ComponentStep,
   changedComponent,
   componentOf,
   componentOfType,

@@ -14,7 +14,12 @@ import { TEMPLATE_IDS } from "@webforge/templates";
 import { CURATED_THEMES, themeContrast } from "@webforge/themes";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAIN_TOOLS, WINDOW_TOOLS } from "../../shared/ai-tools.js";
-import { type AiResponse, ANSWER_WITHIN_MS, RESOURCE_QUERY } from "../../shared/ipc/ai.js";
+import {
+  type AiResponse,
+  ANSWER_WITHIN_MS,
+  CODE_TOOLS,
+  RESOURCE_QUERY,
+} from "../../shared/ipc/ai.js";
 import { assistantClient } from "./assistant-client.test-helper.js";
 import { MCP_HOST, MCP_PATH } from "./mcp-address.js";
 import { type McpListener, startMcpListener } from "./mcp-listener.js";
@@ -28,6 +33,13 @@ const ASSISTANT_TOOL_NAMES = [
   "runSiteCheck",
   "componentGuide",
 ];
+
+it("counts as writing code just the tools that take a component's source (#2169)", () => {
+  const taking = AI_TOOLS.filter((tool) =>
+    Object.hasOwn(toMcpTool(tool).inputSchema.properties ?? {}, "source"),
+  );
+  expect(taking.map((tool) => tool.name)).toEqual(CODE_TOOLS);
+});
 
 const ask = vi.fn(
   async (): Promise<AiResponse> => ({ status: "done", data: { name: "Rosa's Bakery" } }),

@@ -85,6 +85,7 @@ export {
   PROBLEM_NAME_MAX,
   type ProblemWhen,
   problemParams,
+  TEXT_FROM_THE_CODE,
   worstProblems,
 } from "./component-problems.js";
 export { componentVerdictSchema } from "./component-verdict.js";
