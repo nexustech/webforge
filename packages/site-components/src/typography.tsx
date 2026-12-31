@@ -117,10 +117,14 @@ export function SectionLead({
 }
 
 /**
- * Running text at the type scale's body size (#419): paragraphs, links underlined as the theme
- * says, space between paragraphs, its lists marked.
+ * What rich text needs at any size: links underlined as the theme says, space between paragraphs,
+ * its lists marked. {@link BODY_TEXT_CLASSES} has the size too; a Quote's words take it from the
+ * element round them.
  */
-export const BODY_TEXT_CLASSES = `text-body ${LINK_CLASSES} [&_p+p]:mt-4 ${RICH_TEXT_LIST_CLASSES}`;
+export const RUNNING_TEXT_CLASSES = `${LINK_CLASSES} [&_p+p]:mt-4 ${RICH_TEXT_LIST_CLASSES}`;
+
+/** Running text at the type scale's body size (#419). */
+export const BODY_TEXT_CLASSES = `text-body ${RUNNING_TEXT_CLASSES}`;
 
 /**
  * A lead: the line under a page's or a section's title (a Hero's, a Call to action's, a

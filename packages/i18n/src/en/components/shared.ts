@@ -6,6 +6,8 @@ export const shared = {
   "category.text": "Text",
   "field.text": "Text",
   "field.title": "Title",
+  // The words quoted: a testimonial's and a Quote's.
+  "field.quote": "Quote",
   // A section's text under its title that can be left out (#2966), as the Header's button can. The
   // text itself is edited on the page, so only AI apps read its help.
   "field.showText": "Text under the title",

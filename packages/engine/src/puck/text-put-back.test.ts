@@ -126,6 +126,17 @@ describe("a rewrite put back where it was (#3111)", () => {
     });
   });
 
+  it("keeps a quotation, and warns once one has gone or its words may be others (#3143)", () => {
+    const quoted = "<p>Hi</p><blockquote><p>Best bread</p></blockquote>";
+    expect(all(quoted, "Hello\n\nGreat bread")).toMatchObject({
+      html: "<p>Hello</p><blockquote><p>Great bread</p></blockquote>",
+      loses: false,
+    });
+    expect(all(quoted, "Hello")).toMatchObject({ html: "<p>Hello</p>", loses: true });
+    // Every kind is still there, but “Bye” is quoted now.
+    expect(all(quoted, "Hello\n\nGreat bread\n\nBye")).toMatchObject({ loses: true });
+  });
+
   it("takes single new lines as paragraphs, unless the text had line breaks", () => {
     expect(all(SELLS, "We bake:\nRye\nBuns")?.html).toBe(
       "<p>We bake:</p><ul><li><p>Rye</p></li><li><p>Buns</p></li></ul>",

@@ -7,6 +7,7 @@ import type { RewriteHow } from "../canvas-engine.js";
 import { useEditorState } from "./editor-state.js";
 import { MarkdownPaste } from "./markdown-paste.js";
 import { StoredText } from "./parse-rich-text.js";
+import { Quotation } from "./quotation.js";
 import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { type PickLink, pickLinkInto } from "./text-keys.js";
 import { markRoles, type TextMarkName, ThemeColor, ThemeHighlight } from "./text-marks.js";
@@ -245,6 +246,7 @@ export function richTextField(
       extensions: [
         editorName(label),
         StoredText,
+        Quotation,
         ThemeHighlight,
         ThemeColor,
         MarkdownPaste,

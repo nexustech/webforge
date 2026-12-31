@@ -17,6 +17,7 @@ import { logos } from "./logos.js";
 import { menu } from "./menu.js";
 import { postTags } from "./postTags.js";
 import { pricing } from "./pricing.js";
+import { quote } from "./quote.js";
 import { sections } from "./sections.js";
 import { shareButtons } from "./shareButtons.js";
 import { shared } from "./shared.js";
@@ -61,6 +62,7 @@ export const componentFamilies = {
   menu,
   table,
   shareButtons,
+  quote,
 } as const;
 
 /** Site components: element names, their fields, exported-site text and the starter page. */
@@ -93,4 +95,5 @@ export const components = {
   ...menu,
   ...table,
   ...shareButtons,
+  ...quote,
 } as const;

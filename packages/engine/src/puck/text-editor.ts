@@ -6,6 +6,7 @@ import type { DisabledReasonText } from "@webforge/i18n";
 import type { TextMarkRole } from "@webforge/model";
 import { MarkdownPaste } from "./markdown-paste.js";
 import { StoredText } from "./parse-rich-text.js";
+import { Quotation } from "./quotation.js";
 import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
 import { createTextKeys, type PickLink, pickLinkInto } from "./text-keys.js";
 import { markRoles, type TextMarkName, ThemeColor, ThemeHighlight } from "./text-marks.js";
@@ -135,6 +136,7 @@ export function createTextEditor({
     extensions: [
       PuckRichText.configure(RICH_TEXT_OPTIONS),
       StoredText,
+      Quotation,
       ThemeHighlight,
       ThemeColor,
       MarkdownPaste,

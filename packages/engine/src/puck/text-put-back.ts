@@ -2,7 +2,7 @@ import type { Mark, Node, NodeType, Schema } from "@tiptap/pm/model";
 import { type EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 
 // How a rewrite's plain text goes back into rich text (#3111): each of its paragraphs in the place
-// of the one it was written from, so line breaks, lists, numbering and alignment stay.
+// of the one it was written from, so line breaks, lists, numbering, quotations and alignment stay.
 
 /**
  * A selected paragraph's words: a paragraph of its own, or a bullet's or a step's. One with blank
@@ -13,7 +13,7 @@ type Words = {
   readonly from: number;
   readonly to: number;
   readonly text: string;
-  /** The lists it's in and its alignment, for telling one kind of paragraph from another. */
+  /** The lists and quotations it's in and its alignment, for telling one kind of paragraph from another. */
   readonly kind: string;
 };
 
@@ -28,7 +28,8 @@ export type SelectedWords = {
 
 const isBreak = (type: NodeType) => type.name === "hardBreak";
 const hasWords = (node: Node) => node.isText && node.text?.trim() !== "";
-const isList = (type: NodeType) => type.name.endsWith("List");
+/** A list or a quotation (#3143): what a paragraph can be in that ordinary text isn't. */
+const isShape = ({ name }: NodeType) => name.endsWith("List") || name === "blockquote";
 
 /** The alignment of `node`, if it has one other than the left. */
 const alignmentOf = ({ attrs: { textAlign } }: Node): string | undefined =>
@@ -54,10 +55,10 @@ export function selectedWords({ doc, selection }: EditorState): SelectedWords {
     );
     if (all.trim() === "") return;
     const around = doc.resolve(start);
-    const lists = Array.from({ length: around.depth }, (_, depth) => around.node(depth).type)
-      .filter(isList)
+    const shapes = Array.from({ length: around.depth }, (_, depth) => around.node(depth).type)
+      .filter(isShape)
       .map(({ name }) => name);
-    const kind = [...lists, alignmentOf(node)].join(" ");
+    const kind = [...shapes, alignmentOf(node)].join(" ");
     // From one character that isn't a space to another, with no blank line between them.
     for (const { 0: text, index } of all.matchAll(/\S(?:(?!\n\s*\n)[\s\S])*(?<=\S)/g)) {
       paragraphs.push({ from: start + index, to: start + index + text.length, text, kind });
@@ -103,14 +104,14 @@ function contentOf(paragraph: string, schema: Schema, marks: readonly Mark[]): N
 }
 
 /**
- * The formatting there is from `from` to `to`: each mark on words, each kind of list and each
- * alignment. A line break's marks aren't seen, so they aren't counted.
+ * The formatting there is from `from` to `to`: each mark on words, each kind of list, a
+ * quotation and each alignment. A line break's marks aren't seen, so they aren't counted.
  */
 function formattingOf(doc: Node, from: number, to: number): ReadonlySet<string> {
   const found = new Set<string>();
   doc.nodesBetween(from, to, (node) => {
     if (hasWords(node)) for (const mark of node.marks) found.add(JSON.stringify(mark.toJSON()));
-    if (isList(node.type)) found.add(node.type.name);
+    if (isShape(node.type)) found.add(node.type.name);
     const alignment = alignmentOf(node);
     if (alignment !== undefined) found.add(alignment);
   });

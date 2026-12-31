@@ -21,7 +21,12 @@ import { hasHoverColour, hasOwnBackground } from "./background-values.js";
 import { BEHAVIOUR_SCRIPTS } from "./behaviours.js";
 import { textValue } from "./bindings.js";
 import { ElementBoxText, textAround } from "./box-text.js";
-import type { ComponentDef, ComponentLibrary, ComponentRenderProps } from "./component-def.js";
+import type {
+  ComponentDef,
+  ComponentLibrary,
+  ComponentRenderProps,
+  SaidBy,
+} from "./component-def.js";
 import type { BusinessFact, When } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
 import { iconNameOf, isIconName } from "./icons.js";
@@ -68,6 +73,7 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   | "sells"
   | "ratings"
   | "prices"
+  | "saidBy"
   | "expires"
   | "showsBusiness"
   | "foldedField"
@@ -119,6 +125,8 @@ export type ComponentSpec<F extends Fields, Variant extends string = never> = Om
   readonly ratings?: readonly (keyof F & string)[];
   /** Its text fields that are a price by what they're for (#3068, #3069). */
   readonly prices?: readonly (keyof F & string)[];
+  /** Its text fields that say what somebody said, and who (#1533): see `SaidBy`. */
+  readonly saidBy?: SaidBy & { readonly fields: readonly (keyof F & string)[] };
   /** The date field (`YYYY-MM-DD`) after which it's out of date (#1995), which Site Check tips on. */
   readonly expires?: { readonly lastDayField: keyof F & string };
   /** Its rich text field that's hidden while it's closed (#3043), which the Edit panel shows too. */

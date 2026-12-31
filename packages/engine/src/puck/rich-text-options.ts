@@ -19,6 +19,8 @@ const ALLOWED_LINK = new RegExp(
  * (`text-marks.ts`). The editor's schema has nothing else, so text pasted from Word or a web page
  * keeps only that: headings become paragraphs, and fonts, colours of their own, tables, images,
  * strikethrough and the like are dropped. Puck always adds alignment itself.
+ *
+ * A quotation is kept but not made (`quotation.ts`, #3143), so Puck's own is off.
  */
 export const RICH_TEXT_OPTIONS: NonNullable<RichtextField["options"]> = {
   blockquote: false,

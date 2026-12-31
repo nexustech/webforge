@@ -23,8 +23,8 @@ export const EXAMPLES_RULE =
   "a person's name), write a plausible example and flag that text as an example. For an example " +
   "email address use example.com, and for an example UK phone number one from 01632 960000 to " +
   "01632 960999. Don't write the business's phone number, email address, postal address or " +
-  "opening hours into a text: the site shows them from its Site Settings. A testimonial you " +
-  "write is always an example: flag it. Give a star rating only if you were told it.";
+  "opening hours into a text: the site shows them from its Site Settings. A testimonial or " +
+  "quote you write is always an example: flag it. Give a star rating only if you were told it.";
 
 /**
  * How the words an AI writes for a site should sound (NV-2, #3110), for every prompt that writes
