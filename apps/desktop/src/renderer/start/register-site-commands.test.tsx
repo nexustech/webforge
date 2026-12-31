@@ -406,6 +406,53 @@ describe("a form that makes a site (#3162)", () => {
     expect(createButton().getAttribute("aria-busy")).toBe("true");
   });
 
+  it("isn't replaced by another command, begun before Create or while its site is made", async () => {
+    const lists: PromiseWithResolvers<TemplateSummary[]>[] = [];
+    const list = () => {
+      const listing = Promise.withResolvers<TemplateSummary[]>();
+      lists.push(listing);
+      return listing.promise;
+    };
+    const all = setUp({ list });
+    const asked = Promise.withResolvers<ProjectResult>();
+    all.project.create.mockReturnValue(asked.promise);
+    const answerList = async () => {
+      lists.at(-1)?.resolve([trades]);
+      await all.settle();
+    };
+    await all.run(COMMAND_IDS.newSite);
+    await answerList();
+    // Start a Site, still reading its templates as Create is pressed here.
+    await all.run(COMMAND_IDS.quickStart);
+    await click(createButton());
+    await answerList();
+    expect(dialogTitle()).toBe(t("newSite.title"));
+
+    // One run meanwhile isn't kept for later either.
+    await all.run(COMMAND_IDS.quickStart);
+    asked.resolve({ status: "canceled" });
+    await all.settle();
+    await answerList();
+    expect(dialogTitle()).toBe(t("newSite.title"));
+  });
+
+  it("is free again after a cancel, when Create was pressed twice at once", async () => {
+    const all = setUp();
+    const asked = Promise.withResolvers<ProjectResult>();
+    all.project.create.mockReturnValue(asked.promise);
+    await all.run(COMMAND_IDS.newSite);
+    const form = createButton().closest("form") as HTMLFormElement;
+    // Both before the form is drawn held.
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    asked.resolve({ status: "canceled" });
+    await all.settle();
+    expect(all.project.create).toHaveBeenCalledOnce();
+    expect(createButton().getAttribute("aria-disabled")).not.toBe("true");
+  });
+
   it("says a late failure in a notice when an error closed the form meanwhile", async () => {
     const { answer, windowDialogs, settle } = await pressCreate(COMMAND_IDS.newSite);
     act(() =>
@@ -433,6 +480,39 @@ describe("a form that makes a site (#3162)", () => {
     await answer(opened);
     expect(made()).toEqual([{ kind: "quickStart", outcome: "created", step: "business" }]);
     setUsageLog(undefined);
+  });
+
+  it("answers the brief of a form an error closed only once main has answered", async () => {
+    const all = setUp();
+    const asked = Promise.withResolvers<ProjectResult>();
+    all.project.create.mockReturnValue(asked.promise);
+    await all.hand();
+    await click(createButton());
+    act(() =>
+      all.windowDialogs
+        .list()
+        .find(({ id }) => id === "siteCommands")
+        ?.close(),
+    );
+    await all.settle();
+    expect(all.answers).toEqual([]);
+
+    asked.resolve({ status: "canceled" });
+    await all.settle();
+    expect(all.answers).toEqual(["declined"]);
+  });
+
+  it("tells an AI app its brief came to nothing when an example is opened from it", async () => {
+    const all = setUp({ list: async () => [{ ...trades, example: true }] });
+    all.project.create.mockResolvedValue(opened);
+    await all.hand();
+    // From the last step, where a brief opens it, to the one with the examples.
+    await click(button(t("quickStart.back")));
+    await click(button(t("quickStart.back")));
+    await click(button(t("quickStart.tryExample")));
+    await all.settle();
+    expect(all.project.create).toHaveBeenCalledOnce();
+    expect(all.answers).toEqual(["declined"]);
   });
 
   it("answers a brief only once its site is made or the person cancels", async () => {
