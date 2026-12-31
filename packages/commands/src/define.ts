@@ -11,6 +11,7 @@ import {
   type QueryFailure,
   type ReadContext,
 } from "./plan.js";
+import type { CodeVerdict } from "./types.js";
 
 declare const CHECKED: unique symbol;
 
@@ -64,6 +65,45 @@ export type CommandDef = Described<z.ZodType> & {
   readonly plan: (site: SiteDoc, input: Checked, context: PlanContext) => Plan | Failure;
 };
 
+/** What a check that passed gave of a command's code (#2169): what's planned is exactly its draft. */
+export type CheckedCode = Pick<Extract<CodeVerdict, { status: "passed" }>, "draft" | "warnings">;
+
+/**
+ * A command that writes code, as it's written: `codeOf` it is checked, sealed off, before `plan`,
+ * which takes what the check gave. It's in no plan of several commands, which can't wait for a
+ * check, so it has nothing to `summarize`.
+ */
+type CodeCommandSpec<I extends z.ZodType> = Described<I> & {
+  /** The code to check, or why none is: whatever can be refused before any runs. */
+  readonly codeOf: (
+    site: SiteDoc,
+    input: z.output<I>,
+    catalogue: PlanContext["catalogue"],
+  ) => { readonly source: string } | Failure;
+  readonly plan: (
+    site: SiteDoc,
+    input: z.output<I>,
+    context: PlanContext,
+    code: CheckedCode,
+  ) => Plan | Failure;
+};
+
+/** A command that writes code, as the command layer runs it (#2169). */
+export type CodeCommandDef = Pick<CommandDef, "description" | "input" | "check"> & {
+  readonly savesVersionFirst: true;
+  readonly codeOf: (
+    site: SiteDoc,
+    input: Checked,
+    catalogue: PlanContext["catalogue"],
+  ) => { readonly source: string } | Failure;
+  readonly planChecked: (
+    site: SiteDoc,
+    input: Checked,
+    context: PlanContext,
+    code: CheckedCode,
+  ) => Plan | Failure;
+};
+
 /** A query as it's written: its `read` takes what its own schema gives. */
 type QuerySpec<I extends z.ZodType> = Described<I> & {
   /** What it reads of `site`, or why there's nothing to give. */
@@ -112,6 +152,19 @@ export function defineCommand<I extends z.ZodType>(spec: CommandSpec<I>): Comman
     check: checkWith(spec.input),
     summarize: (summary, site, checked) => spec.summarize(summary, site, inputOf<I>(checked)),
     plan: (site, checked, context) => spec.plan(site, inputOf<I>(checked), context),
+  };
+}
+
+/** A command that writes code (#2169): see {@link CodeCommandSpec}. */
+export function defineCodeCommand<I extends z.ZodType>(spec: CodeCommandSpec<I>): CodeCommandDef {
+  return {
+    description: spec.description,
+    input: spec.input,
+    savesVersionFirst: true,
+    check: checkWith(spec.input),
+    codeOf: (site, checked, catalogue) => spec.codeOf(site, inputOf<I>(checked), catalogue),
+    planChecked: (site, checked, context, code) =>
+      spec.plan(site, inputOf<I>(checked), context, code),
   };
 }
 

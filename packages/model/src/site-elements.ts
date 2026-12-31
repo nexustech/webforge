@@ -1,10 +1,10 @@
-import { type Collection, isCollectionIn } from "./collections.js";
+import { type Collection, collectionOf, isCollectionIn } from "./collections.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
 import { eachNode, findNode, isChildList, mapNodes } from "./node-tree.js";
 import { isDraftPage } from "./published-site.js";
 import { isKeyOf } from "./records.js";
-import { isSharedCopy, type SharedSection } from "./shared-sections.js";
+import { expandSharedCopies, isSharedCopy, type SharedSection } from "./shared-sections.js";
 import type { SiteDoc } from "./site-doc.js";
 
 /**
@@ -62,6 +62,24 @@ export function pageElements(site: SiteDoc, pageId: PageId): readonly NodeDoc[] 
   });
   const design = page.collection === undefined ? undefined : designAt(site, page.collection);
   return design === undefined ? own : [...design.design.before, ...own, ...design.design.after];
+}
+
+/**
+ * Every element page `pageId` shows, at any depth, as the canvas draws it: the Header unless the
+ * page hides it, the page with its copies of shared sections inside its collection's design, and the
+ * Footer unless it hides that. What's set to Don't Publish is among them, as the canvas draws it.
+ */
+export function nodesShownOn(site: SiteDoc, pageId: PageId): NodeDoc[] {
+  const page = site.pages[pageId];
+  const design = page === undefined ? undefined : collectionOf(site, page)?.design;
+  const nodes = [
+    ...(page?.settings.hideHeader === true ? [] : site.layout.header),
+    ...(design?.before ?? []),
+    ...expandSharedCopies(page?.doc.content ?? [], site.sharedSections),
+    ...(design?.after ?? []),
+    ...(page?.settings.hideFooter === true ? [] : site.layout.footer),
+  ];
+  return Array.from(eachNode(nodes), ({ node }) => node);
 }
 
 /** The element `nodeId` kept `on` in `site` ({@link elementsAt}), at any depth, or undefined. */

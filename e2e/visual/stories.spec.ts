@@ -115,6 +115,7 @@ const CONFIRMATIONS: ReadonlyMap<string, boolean> = new Map([
   ["shell-sitewideconfirmdialog--delete-page", false],
   ["shell-sitewideconfirmdialog--delete-made-for-site", false],
   ["shell-sitewideconfirmdialog--ai-app-offers-unasked", false],
+  ["shell-sitewideconfirmdialog--ai-changes-made-for-site", false],
   ["shell-sitewideconfirmdialog--shared-footer-element", false],
   ["shell-sitewideconfirmdialog--long-plan", false],
   ["shell-sitewideconfirmdialog--small-plan", false],

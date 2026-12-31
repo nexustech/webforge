@@ -28,15 +28,18 @@ export type ExchangeEnd =
   | { readonly status: "finished" }
   /** Its `signal` aborted. */
   | { readonly status: "stopped" }
-  /** The model wrote more than one message may be, or than its own limit. */
-  | { readonly status: "too-long" }
+  /**
+   * The model wrote more than one message may be, or than its own limit: `writing` names the tools
+   * it was calling as it was cut.
+   */
+  | { readonly status: "too-long"; readonly writing: readonly string[] }
   | { readonly status: "model-call-cap" }
   | { readonly status: "failed"; readonly error: AssistantErrorCode };
 
 export type ExchangeAsk = Pick<SessionAsk, "model" | "system" | "message" | "tools" | "call"> & {
   readonly signal: AbortSignal;
-  /** The most one message may be, in tokens. */
-  readonly maxTokens: number;
+  /** The most one message may be, in tokens: read as it's written, as a reply's may change. */
+  readonly maxTokens: () => number;
   /** How long all of it may take. Without one, it's given up once nothing arrives (`watch.ts`). */
   readonly totalMs?: number;
   /** The model's words as they come: whole, for a message that didn't come in pieces. */
@@ -132,13 +135,15 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
 
   /** How much of its message under way the model has written. */
   let written = 0;
+  /** The tools whose calls the model call under way has begun to write. */
+  const writing = new Set<string>();
   /** The messages of the model call under way that came in pieces: an answer may be several. */
   const inPieces = new Set<string>();
   const say = (text: string) => {
     if (text === "") return;
     written += text.length;
     ask.onText(text);
-    if (written > ask.maxTokens * CHARS_PER_TOKEN) end({ status: "too-long" });
+    if (written > ask.maxTokens() * CHARS_PER_TOKEN) end({ status: "too-long", writing: [] });
   };
 
   /** What `event` says of the exchange itself. */
@@ -151,12 +156,16 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
       case "assistant.turn_start":
         written = 0;
         inPieces.clear();
+        writing.clear();
         // A model may give an id to another call later, or to two of one message.
         called.clear();
         return;
       case "assistant.message_delta":
         inPieces.add(event.data.messageId);
         say(event.data.deltaContent);
+        return;
+      case "assistant.tool_call_delta":
+        if (event.data.toolName !== undefined) writing.add(event.data.toolName);
         return;
       case "assistant.message":
         look(event.data.toolRequests ?? []);
@@ -165,7 +174,9 @@ export function exchange(copilot: CopilotUse, ask: ExchangeAsk): Promise<Exchang
         return;
       case "assistant.usage":
         // The model's own limit: the runtime would ask it to go on.
-        if (event.data.finishReason === "length") end({ status: "too-long" });
+        if (event.data.finishReason === "length") {
+          end({ status: "too-long", writing: [...writing] });
+        }
         return;
       case "tool.execution_start":
         look([{ toolCallId: event.data.toolCallId, name: event.data.toolName }]);

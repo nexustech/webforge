@@ -11,6 +11,7 @@ import {
 } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { useId } from "react";
+import { covers } from "../../shared/assistant-reach.js";
 import { type AssistantStatus, serverHost } from "../../shared/ipc/assistant.js";
 
 /**
@@ -35,6 +36,20 @@ export function reachOf(status: AssistantStatus): ConsentReach | null {
     return { kind: "server", host: serverHost(status.provider.baseUrl) };
   }
   return { kind: "this-computer" };
+}
+
+/**
+ * What's said to a person who agreed once and is asked again (ADR 0026 §4): that requests now go
+ * somewhere new, which the consent then names; or, where they went before, that the assistant reads
+ * more than it did (#2171).
+ */
+export function askedAgainFor(status: AssistantStatus): string {
+  const { provider, reach, consentReach } = status;
+  const now = {
+    reach,
+    ...(provider.kind === "server" ? { host: serverHost(provider.baseUrl) } : {}),
+  };
+  return t(covers(consentReach, now) ? "assistant.reconsent.code" : "assistant.reconsent");
 }
 
 /** Where requests leave this computer: the reaches a site is asked about. */

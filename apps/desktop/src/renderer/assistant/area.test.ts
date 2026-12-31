@@ -34,7 +34,7 @@ afterEach(() => {
 /** The area registered over `openGuide`, and the credits opener it gives the panel. */
 function openCreditsWith(openGuide: () => Promise<boolean>) {
   const api = fakePreloadApi({ app: { openGuide } });
-  assistantPanelArea.register({ api } as unknown as WindowContext);
+  assistantPanelArea.register({ api, use: () => ({}) } as unknown as WindowContext);
   const open = panel.openCredits;
   if (open === undefined) throw new Error("no panel");
   return { open, api };

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { formatList, plural, t } from "@webforge/i18n";
+import { formatList, formatNames, plural, t } from "@webforge/i18n";
 import { useState } from "react";
 import {
   createSiteWideConfirm,
@@ -75,6 +75,26 @@ export const AiAppOffersUnasked: Story = {
       affectedPages: 6,
       skippable: false,
       allowAlways: () => undefined,
+    },
+  },
+};
+
+/**
+ * An AI changing the code of a section made for the site that's on several pages (#2169): what it
+ * means for them, and the fields that lose what they hold.
+ */
+export const AiChangesMadeForSite: Story = {
+  args: {
+    action: {
+      action: t("ai.confirm.component", { app: "Claude Desktop", name: "Price card" }),
+      description: [
+        t("ai.confirm.componentKeep"),
+        t("componentImport.replaces.losing", { fields: formatNames(["Offers", "Small print"]) }),
+      ].join(" "),
+      confirm: t("ai.confirm.allow"),
+      destructive: false,
+      affectedPages: 3,
+      skippable: false,
     },
   },
 };

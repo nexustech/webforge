@@ -99,6 +99,16 @@ export const WINDOW_TOOLS = [
     savesVersionFirst: false,
     forAssistant: false,
   }),
+  tool({
+    name: "componentGuide",
+    kind: "query",
+    input: NOTHING,
+    description:
+      "How to write a section or an element of the site's own, for createComponent and changeComponent: read it before either, once in a conversation. It's long, and says at its top how to tell that you have all of it.",
+    answeredBy: "window",
+    savesVersionFirst: false,
+    forAssistant: true,
+  }),
 ] as const;
 
 /** The name of one of {@link WINDOW_TOOLS}. */

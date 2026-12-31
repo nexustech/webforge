@@ -1,4 +1,4 @@
-import type { ImageMeta, MediaId, SiteDoc } from "@webforge/model";
+import type { ImageMeta, MediaId, SiteDoc, StoredComponent } from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import { catalogueOf } from "@webforge/site-components";
 import { CATALOGUE, type Catalogue, catalogueWith } from "@webforge/site-components/catalogue-data";
@@ -6,7 +6,10 @@ import { EXTRA_ENQUIRY_TYPE, extraLibrary } from "@webforge/site-components/test
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { starterSite } from "../../shared/starter-site.js";
+import { createOwnDrawings } from "../editor/own-drawings.js";
+import { sessionWith } from "../testing/fixtures.js";
 import { createAppTools, openPreviewFor, PREVIEW_AGAIN_MS } from "./app-tools.js";
+import { createStages } from "./stages.js";
 
 /** The address a preview opened at: on this computer, with its secret base. */
 const PAGE_ADDRESS = "http://127.0.0.1:54321/a1b2c3d4/index.html";
@@ -61,7 +64,7 @@ function setUp(site = siteWithBareImage()) {
   const readPixels = vi.fn(async (_item: ImageMeta): Promise<ArrayLike<number>> => PIXELS);
   const tools = createAppTools({
     site: () => site,
-    catalogue: () => CATALOGUE,
+    drawings: { catalogueOf: () => CATALOGUE },
     allowListConfirmed: () => false,
     ignored: () => [],
     openPreview,
@@ -89,7 +92,7 @@ describe("the window's own AI tools (4.9)", () => {
         asked.push(stage);
         return stage === "stage-1" ? draft : site;
       },
-      catalogue: () => CATALOGUE,
+      drawings: { catalogueOf: () => CATALOGUE },
       allowListConfirmed: () => false,
       ignored: () => [],
       openPreview: async () => null,
@@ -198,7 +201,7 @@ describe("the window's own AI tools (4.9)", () => {
     const rules = (onNetlify: boolean) => {
       const answer = createAppTools({
         site: () => site,
-        catalogue: () => CATALOGUE,
+        drawings: { catalogueOf: () => CATALOGUE },
         allowListConfirmed: () => false,
         ignored: () => [],
         openPreview: async () => null,
@@ -234,7 +237,7 @@ describe("the window's own AI tools (4.9)", () => {
     const rules = (catalogue: Catalogue) => {
       const answer = createAppTools({
         site: () => site,
-        catalogue: () => catalogue,
+        drawings: { catalogueOf: () => catalogue },
         allowListConfirmed: () => false,
         ignored: () => [],
         openPreview: async () => null,
@@ -255,7 +258,9 @@ describe("the window's own AI tools (4.9)", () => {
     site.pages[site.homePageId]?.doc.content.push(testNode(own.type, "prices"));
     const answer = createAppTools({
       site: () => site,
-      catalogue: () => catalogueWith([own], () => () => ({ problem: "loose-in-table" })),
+      drawings: {
+        catalogueOf: () => catalogueWith([own], () => () => ({ problem: "loose-in-table" })),
+      },
       allowListConfirmed: () => false,
       ignored: () => [],
       openPreview: async () => null,
@@ -272,7 +277,7 @@ describe("the window's own AI tools (4.9)", () => {
     const site = siteWithBareImage();
     const ignored = createAppTools({
       site: () => site,
-      catalogue: () => CATALOGUE,
+      drawings: { catalogueOf: () => CATALOGUE },
       allowListConfirmed: () => false,
       ignored: () => [`altText:${site.homePageId}/pic/image`],
       openPreview: async () => null,
@@ -392,5 +397,84 @@ describe("openPreviewFor (#1255)", () => {
     const disabled = preview(false);
     expect(await openPreviewFor(disabled)).toBeNull();
     expect(disabled.cancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Site Check of a held reply with a component of the site's own (#2169)", () => {
+  /** The tools, and a held reply's commands, as the window joins them, over a site with `own`. */
+  function held(own: readonly StoredComponent[], next: StoredComponent) {
+    const site = structuredClone(starterSite());
+    for (const each of own) site.components[each.id] = each;
+    const session = sessionWith(site);
+    const stages = createStages({
+      history: session.history,
+      mode: () => "design",
+      published: () => false,
+      checkComponent: async () => ({
+        status: "passed",
+        draft: { source: next.source, contract: next.contract, descriptor: next.descriptor },
+        warnings: [],
+      }),
+      madeUp: session.madeUp,
+    });
+    const tools = createAppTools({
+      site: (stage) =>
+        (stage === undefined ? undefined : stages.site(stage)) ??
+        session.history.document.getState(),
+      drawings: createOwnDrawings({
+        draw: () => new Promise(() => undefined),
+        session,
+        sessionId: () => "session",
+        onTrusted: () => () => undefined,
+        onSpoiled: () => () => undefined,
+      }),
+      allowListConfirmed: () => false,
+      ignored: () => [],
+      openPreview: async () => null,
+      readPixels: NO_PIXELS,
+    });
+    const run = async (name: string, input: object) => {
+      const result = await stages.answer({
+        kind: "command",
+        name,
+        input,
+        app: "Assistant",
+        stage: "stage-1",
+      });
+      if (result.status !== "done" || !("id" in result)) throw new Error(JSON.stringify(result));
+      return result.id;
+    };
+    return {
+      location: { kind: "page", pageId: site.homePageId },
+      run,
+      said: () => JSON.stringify(tools.runSiteCheck({ stage: "stage-1" })),
+    };
+  }
+  const card = testComponent("pricecard0000000", {
+    label: "Price card",
+    place: "section",
+    defaults: { text: "£30 a cut" },
+  });
+
+  it("knows a section the reply made, and lists the examples in it", async () => {
+    const { run, said, location } = held([], card);
+    const type = await run("createComponent", { source: card.source });
+    const id = await run("addNode", { location, type, values: {} });
+    expect(said()).not.toContain('"leftOut"');
+    expect(said()).toContain(JSON.stringify([{ nodeId: id, marks: ["text"] }]).slice(1, -1));
+  });
+
+  it("reads one the reply changed by its new fields", async () => {
+    const changed = testComponent("pricecard0000000", {
+      label: "Price card",
+      place: "section",
+      fields: { offer: { kind: "text", label: "Offer" } },
+      defaults: { offer: "£25 on Mondays" },
+    });
+    const next = { ...changed, source: `${card.source} // changed` };
+    const { run, said, location } = held([card], next);
+    const id = await run("addNode", { location, type: card.type, values: {} });
+    await run("changeComponent", { type: card.type, source: next.source });
+    expect(said()).toContain(JSON.stringify([{ nodeId: id, marks: ["offer"] }]).slice(1, -1));
   });
 });

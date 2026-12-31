@@ -1,10 +1,10 @@
 import { t } from "@webforge/i18n";
 import type { ComponentId } from "@webforge/model";
 import { shownComponentName } from "@webforge/site-components";
+import { componentOf } from "@webforge/site-components/catalogue-data";
 import { useStore } from "zustand";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnDrawings } from "../editor/own-drawings.js";
-import { componentOf } from "../editor/site-components.js";
 import { EditNotice } from "./EditNotice.js";
 
 /**

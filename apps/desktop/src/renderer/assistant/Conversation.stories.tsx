@@ -112,6 +112,17 @@ export const StoppedAndFailed: Story = panel([
   },
 ]);
 
+/** A reply that ran out of room while it wrote a section's code (#2169): the site is as it was. */
+export const CodeTooLong: Story = panel([
+  {
+    ...DONE,
+    message: "Make a price list with an image beside each dish",
+    reply: "I'll make a section for it.",
+    stop: "code-too-long",
+    tools: [],
+  },
+]);
+
 /**
  * LM Studio on another computer on the local network didn't answer (#2652): named by its address,
  * with what to check there, not the internet.

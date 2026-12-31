@@ -346,6 +346,41 @@ describe.each([
     expect(got.requests.length).toBeLessThanOrEqual(2);
   });
 
+  it("says so when it's cut part way through a component's code, which never reaches the site (#2169)", async () => {
+    const answers = { createComponent: () => step("h1"), addPage: () => step("h2") };
+    const cut = (name: string) =>
+      reply(
+        (call) =>
+          call === 1
+            ? { calls: [{ name, input: { source: "export default" } }], finish: "length" }
+            : { text: "On I go." },
+        answers,
+      );
+    const code = await cut("createComponent");
+    expect(code.outcome).toMatchObject({ status: "done", stop: "code-too-long", steps: [] });
+    expect(code.called).toEqual([]);
+
+    const page = await cut("addPage");
+    expect(page.outcome).toMatchObject({ status: "done", stop: "max-tokens" });
+    expect(page.called).toEqual([]);
+  });
+
+  it("lists no link for an SVG's own name in a component's code (#2169)", async () => {
+    const source = `<svg xmlns="http://www.w3.org/2000/svg"/><a href="https://shop.example/x">`;
+    const got = await reply(
+      (call) =>
+        call === 1
+          ? { calls: [{ name: "createComponent", input: { source } }] }
+          : { text: "Made." },
+      { createComponent: () => ({ ...step("h1"), id: "custom:abc" }) },
+    );
+    expect(got.outcome).toMatchObject({
+      links: [{ host: "shop.example" }],
+      // Which one: the panel says its code is still to keep.
+      steps: [{ entryId: "h1", component: "custom:abc" }],
+    });
+  });
+
   it.each([
     [402, "no-credit"],
     [429, "rate-limited"],

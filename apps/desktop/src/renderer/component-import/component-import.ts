@@ -10,6 +10,12 @@ import {
   storedComponentType,
 } from "@webforge/model";
 import { shownComponentName } from "@webforge/site-components";
+import {
+  componentReach,
+  componentsNamed,
+  componentWithSource,
+  fieldsLosing,
+} from "@webforge/site-components/catalogue-data";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import {
   type ChosenComponentFile,
@@ -20,12 +26,7 @@ import { callMain } from "../call-main.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { createGenerations } from "../editor/generations.js";
-import {
-  addComponent,
-  changeComponent,
-  componentReach,
-  fieldsLosing,
-} from "../editor/site-components.js";
+import { addComponent, changeComponent } from "../editor/site-components.js";
 import { reportFailure } from "../log.js";
 
 /**
@@ -118,32 +119,20 @@ export type ComponentImport = {
   close(): void;
 };
 
-/**
- * A name as it's compared: as the Add panel shows it, whatever its case, and however its accents
- * are stored. Only what looks the same: “Team²” isn't “Team2”, and an import by a name replaces the
- * one that has it.
- */
-const compared = (descriptor: StoredComponent["descriptor"]) =>
-  shownComponentName(descriptor).normalize("NFC").toLocaleLowerCase();
-
 /** What the dialog shows of `draft`, which passed its check, as `site` is now. */
 function passedIn(
   site: SiteDoc,
   draft: ComponentDraft,
   warnings: readonly ComponentProblem[],
 ): Extract<ImportState, { readonly step: "passed" | "already" | "severalNamed" }> {
-  const all = Object.values(site.components);
   const { place } = draft.descriptor;
-  const same = all.find(({ source }) => source === draft.source);
+  const same = componentWithSource(site, draft.source);
   if (same !== undefined) {
     const { id, descriptor } = same;
     return { step: "already", id, name: shownComponentName(descriptor), place: descriptor.place };
   }
   const name = shownComponentName(draft.descriptor);
-  const [old, another] = all.filter(
-    ({ descriptor }) =>
-      descriptor.place === place && compared(descriptor) === compared(draft.descriptor),
-  );
+  const [old, another] = componentsNamed(site, draft.descriptor);
   if (another !== undefined) return { step: "severalNamed", name, place };
   const passed = { step: "passed", draft, name, warnings, busy: false } as const;
   if (old === undefined) return passed;

@@ -969,6 +969,27 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     expect((await service.status()).enabled).toBe(false);
   });
 
+  it("asks once more a person who agreed before a component's code was sent (#2171)", async () => {
+    const before = setUp({ project: PROJECT });
+    await before.service.signIn("browser");
+    await before.service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
+    await before.service.setSiteConsent(SESSION, true);
+    const path = join(before.dir, "assistant.json");
+    const file = { ...JSON.parse(await fs.readFile(path, "utf8")), consentVersion: 1 };
+    await fs.writeFile(path, JSON.stringify(file));
+
+    const { service, fetchFn } = setUp({ project: PROJECT, dir: before.dir });
+    expect(await service.status()).toMatchObject({ enabled: false, consentVersion: 1 });
+    expect(await service.send(SESSION, "Hello", {})).toEqual({ status: "consent-needed" });
+    expect(fetchFn).not.toHaveBeenCalled();
+
+    // A yes to the new words is enough: the site's own answer is kept.
+    expect(await service.setEnabled(true, ASSISTANT_CONSENT_VERSION)).toMatchObject({
+      enabled: true,
+    });
+    expect(await service.siteConsent(SESSION)).toEqual({ asked: true, allowed: true });
+  });
+
   it("is off, asks nothing and sends nothing with a provider only a newer version knows (6.37a)", async () => {
     // Turned on and allowed on the site, then another provider chosen in a newer version.
     const before = setUp({ project: PROJECT });

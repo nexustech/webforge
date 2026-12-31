@@ -1,4 +1,4 @@
-import { type CommandHost, createCommandApi } from "@webforge/commands";
+import { type CommandHost, createCommandApi, madeUpRecord } from "@webforge/commands";
 import { createHistoryManager } from "@webforge/history";
 import type { SiteDoc } from "@webforge/model";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
@@ -21,6 +21,9 @@ export function onTemplate({ template, images }: ReturnType<typeof readTemplates
     published: () => false,
     catalogue: () => CATALOGUE,
     confirm: async () => true,
+    sendHeldText: async () => undefined,
+    checkComponent: async () => ({ status: "failed" }),
+    madeUp: madeUpRecord(),
   };
   return { site, history, api: createCommandApi(host) };
 }
