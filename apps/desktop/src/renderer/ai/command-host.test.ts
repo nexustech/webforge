@@ -12,10 +12,16 @@ import { createEditorSession, textSessionKey } from "../editor/editor-session.js
 import { createSiteWideConfirm } from "../shell/confirm-site-wide.js";
 import { answerRequest, commandHost } from "./command-host.js";
 
+/** No code is checked in these tests. */
+const UNCHECKED = {
+  published: () => false,
+  checkComponent: async () => ({ status: "failed" as const }),
+};
+
 function setup(mode: "design" | "content" = "design", library: ComponentLibrary = siteLibrary) {
   const session = createEditorSession(() => library, starterSite());
   const siteWide = createSiteWideConfirm({ askFirst: () => true });
-  const host = commandHost(session, { getState: () => ({ mode }) as never }, siteWide);
+  const host = commandHost(session, { getState: () => ({ mode }) as never }, siteWide, UNCHECKED);
   return { session, siteWide, host, api: createCommandApi(host) };
 }
 
@@ -45,6 +51,7 @@ describe("commandHost (4.8)", () => {
       session,
       { getState: () => ({ mode: "design" }) as never },
       createSiteWideConfirm({ askFirst: () => true }),
+      UNCHECKED,
     );
     const api = createCommandApi(host);
     const home = { kind: "page" as const, pageId: start.homePageId };
@@ -77,6 +84,7 @@ describe("commandHost (4.8)", () => {
       session,
       { getState: () => ({ mode: "design" }) as never },
       createSiteWideConfirm({ askFirst: () => true }),
+      UNCHECKED,
     );
     const api = createCommandApi(host);
     const move = (parentId: string | null, slot: string | null) =>
@@ -153,7 +161,7 @@ describe("commandHost (4.8)", () => {
     const session = createEditorSession(() => siteLibrary, site);
     const siteWide = createSiteWideConfirm({ askFirst: () => true });
     const api = createCommandApi(
-      commandHost(session, { getState: () => ({ mode: "design" }) as never }, siteWide),
+      commandHost(session, { getState: () => ({ mode: "design" }) as never }, siteWide, UNCHECKED),
     );
 
     const setting = api.run("updateSettings", { general: { logo: logo.id } }, { app: "Claude" });
@@ -261,7 +269,7 @@ describe("commandHost (4.8)", () => {
       session,
       { getState: () => ({ mode: "design" }) as never },
       createSiteWideConfirm({ askFirst: () => true }),
-      () => published,
+      { ...UNCHECKED, published: () => published },
     );
     const api = createCommandApi(host);
     const page = newId("page");

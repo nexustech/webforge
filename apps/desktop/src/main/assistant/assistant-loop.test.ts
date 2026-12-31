@@ -9,12 +9,14 @@ import { applyHeld } from "./assistant-held-apply.js";
 import { type ReplyOptions, runReply } from "./assistant-loop.js";
 import { OPENROUTER_BASE_URL } from "./assistant-providers.js";
 import { cuttingServer } from "./cut-call.test-helper.js";
-import { REPLY_CAPS } from "./reply-rules.js";
+import { CODE_MAX_TOKENS, REPLY_CAPS } from "./reply-rules.js";
 import { labelledSiteText } from "./site-text.js";
 import { toolLayer } from "./tool-layer.test-helper.js";
 
 /** One model call as the fake model answers it: text, tool calls, how it ends, what it cost. */
 type Call = {
+  /** Refused with this status, nothing streamed. */
+  readonly status?: number;
   readonly text?: string;
   readonly tools?: readonly { readonly name: string; readonly args: unknown }[];
   readonly finish?: string;
@@ -29,6 +31,7 @@ type Call = {
 
 /** A streamed answer to one call, as OpenRouter sends it; aborting `signal` ends it, as fetch's. */
 function stream(call: Call, n: number, signal: AbortSignal | undefined): Response {
+  if (call.status !== undefined) return new Response("{}", { status: call.status });
   const events: unknown[] = [];
   if (call.text !== undefined) events.push({ choices: [{ delta: { content: call.text } }] });
   (call.tools ?? []).forEach((tool, index) => {
@@ -293,6 +296,56 @@ describe("the assistant's loop (6.9b, ADR 0026 §1, §5)", () => {
 
     const tokens = await reply([{ text: "A very long", finish: "length" }], {});
     expect(tokens.outcome).toMatchObject({ status: "done", stop: "max-tokens" });
+  });
+
+  describe("how long an answer it asks for (#2169)", () => {
+    const guide = { tools: [{ name: "componentGuide", args: {} }] };
+    const answers = { componentGuide: () => ({ status: "done", data: "How" }) };
+    const asked = ({ bodies }: Awaited<ReturnType<typeof reply>>) =>
+      bodies.map((body) => (body as unknown as { max_tokens: number }).max_tokens);
+
+    it("is longer once the reply is to write a component, and only then", async () => {
+      const got = await reply([{ text: "Let me see. ", ...guide }, { text: "Done." }], answers);
+      expect(asked(got)).toEqual([REPLY_CAPS.maxTokens, CODE_MAX_TOKENS]);
+      const other = await reply([{ tools: [{ name: "outline", args: {} }] }, { text: "Done." }], {
+        outline: () => ({ status: "done", data: {} }),
+      });
+      expect(asked(other)).toEqual([REPLY_CAPS.maxTokens, REPLY_CAPS.maxTokens]);
+    });
+
+    it("is longer after code sent without asking how, to put it right", async () => {
+      const got = await reply(
+        [{ tools: [{ name: "createComponent", args: { source: "x" } }] }, { text: "Done." }],
+        { createComponent: () => ({ status: "refused", message: "No." }) },
+      );
+      expect(asked(got)).toEqual([REPLY_CAPS.maxTokens, CODE_MAX_TOKENS]);
+    });
+
+    it.each([400, 402, 422])(
+      "goes back to the usual when a model refuses it with a %i, for the rest of the reply",
+      async (status) => {
+        const got = await reply(
+          [guide, { status }, { tools: [{ name: "componentGuide", args: {} }] }, { text: "Done." }],
+          answers,
+        );
+        expect(got.outcome).toMatchObject({ status: "done", stop: "end" });
+        expect(asked(got)).toEqual([
+          REPLY_CAPS.maxTokens,
+          CODE_MAX_TOKENS,
+          REPLY_CAPS.maxTokens,
+          REPLY_CAPS.maxTokens,
+        ]);
+      },
+    );
+
+    it("isn't asked again for another failure, or one at the usual length", async () => {
+      const busy = await reply([guide, { status: 429 }], answers);
+      expect(busy.outcome).toMatchObject({ status: "failed", error: "rate-limited" });
+      expect(busy.bodies).toHaveLength(2);
+      const usual = await reply([{ status: 402 }], answers);
+      expect(usual.outcome).toMatchObject({ status: "failed", error: "no-credit" });
+      expect(usual.bodies).toHaveLength(1);
+    });
   });
 
   it("stops between calls on Stop, and gives up on a stream that stalls", async () => {
@@ -627,6 +680,49 @@ describe("held changes (6.9e, Review before applying)", () => {
       "AI (Assistant): Edited Feature text",
     ]);
     expect(other.texts.size).toBe(0);
+  });
+});
+
+it("applies a change to a new component of the site's own inside another element (#2169)", async () => {
+  const calls = [
+    {
+      name: "createComponent",
+      input: { source: "x" },
+      change: { label: "Added “Card”" },
+      made: "custom:draft",
+    },
+    {
+      name: "addNode",
+      input: { type: "Columns" },
+      change: { label: "Added Columns", target: { pageId: "home", nodeId: "d-columns" } },
+      made: "d-columns",
+      snapshot: {
+        id: "d-columns",
+        type: "Columns",
+        content: [{ id: "d-card", type: "custom:draft" }],
+      },
+    },
+    {
+      name: "updateFields",
+      input: { nodeId: "d-card", values: { title: "Lunch" } },
+      change: { label: "Edited “Card”" },
+    },
+  ];
+  const site = toolLayer({
+    createComponent: () => ({ ...changed("Added “Card”"), id: "custom:site" }),
+    addNode: () => ({ ...changed("Added Columns"), id: "s-columns" }),
+    updateFields: () => changed("Edited “Card”"),
+    pageTree: () => ({
+      status: "done",
+      data: [
+        { id: "s-columns", type: "Columns", content: [{ id: "s-card", type: "custom:site" }] },
+      ],
+    }),
+  });
+  await applyHeld(site.client, calls, () => true);
+  expect(site.called.at(-1)).toMatchObject({
+    name: "updateFields",
+    args: { nodeId: "s-card", values: { title: "Lunch" } },
   });
 });
 

@@ -52,6 +52,9 @@ const commandsOn = (session: EditorSession) =>
     published: () => false,
     catalogue: session.catalogue,
     confirm: async () => true,
+    sendHeldText: async () => undefined,
+    checkComponent: async () => ({ status: "failed" }),
+    madeUp: session.madeUp,
   });
 
 /** What the assistant is told once a message is sent from the panel with `nodeId` selected. */

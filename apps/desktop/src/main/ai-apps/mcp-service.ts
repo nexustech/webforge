@@ -407,6 +407,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
           import("@modelcontextprotocol/sdk/inMemory.js"),
         ]);
       const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
+      limits.startOver(ASSISTANT_APP_ID);
       const server = createAssistantMcpServer(
         options.info,
         askWith(assistantApp(), beforeCommand),

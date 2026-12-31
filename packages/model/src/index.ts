@@ -85,6 +85,7 @@ export {
   PROBLEM_NAME_MAX,
   type ProblemWhen,
   problemParams,
+  TEXT_FROM_THE_CODE,
   worstProblems,
 } from "./component-problems.js";
 export { componentVerdictSchema } from "./component-verdict.js";
@@ -388,6 +389,7 @@ export {
   DESKTOP_FROM,
   isResponsiveValue,
   resolveResponsive,
+  withoutEmptyOverrides,
 } from "./responsive.js";
 export type { RichTextLink } from "./rich-text-links.js";
 export {
@@ -513,6 +515,7 @@ export {
   mapSiteElements,
   type NotDrawn,
   nodesDownTo,
+  nodesShownOn,
   pageElements,
   pageWithCopy,
   shownSharedSections,

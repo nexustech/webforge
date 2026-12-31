@@ -51,6 +51,21 @@ export function resolveResponsive<T>(value: Responsive<T>, breakpoint: Breakpoin
   return desktop;
 }
 
+/** Drops empty overrides; a value with none left is plain again. */
+export function withoutEmptyOverrides(value: ResponsiveValue<unknown>): Responsive<unknown> {
+  const { desktop, tablet, mobile } = value.$responsive;
+  if (tablet === undefined && mobile === undefined) {
+    return desktop;
+  }
+  return {
+    $responsive: {
+      desktop,
+      ...(tablet === undefined ? {} : { tablet }),
+      ...(mobile === undefined ? {} : { mobile }),
+    },
+  };
+}
+
 /** Validates a {@link Responsive} value whose plain form `inner` validates. */
 export function responsiveSchema<T>(inner: z.ZodType<T>): z.ZodType<Responsive<T>> {
   return z.union([

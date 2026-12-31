@@ -73,6 +73,19 @@ export { pageHeadings } from "./main-heading.js";
 // Opening hours as a page lists them, for the question an AI app's change to them asks (#3151).
 export { openingHoursLines } from "./opening-hours.js";
 export { OWN_DRAWING_MAX } from "./own-cleaned.js";
+// Adding and changing one of a site's own components, for the editor and an AI's tools (#2169).
+export {
+  addedComponent,
+  type ComponentReach,
+  changedComponent,
+  componentOf,
+  componentOfType,
+  componentReach,
+  componentsNamed,
+  componentWithSource,
+  fieldsLosing,
+  usesOf,
+} from "./own-components.js";
 // Where in its source a component's check says a thing is (#2166).
 export { problemsFoundIn } from "./own-findings.js";
 // Whether an element's examples are its prices, and which of them (#3068).

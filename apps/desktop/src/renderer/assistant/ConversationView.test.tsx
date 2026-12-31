@@ -87,6 +87,7 @@ describe("ConversationView (6.9c)", () => {
   it("says why a reply stopped early, and words an error by its code alone", () => {
     shown([
       turn({ replyId: "a", stop: "tool-cap" }),
+      turn({ replyId: "code", stop: "code-too-long" }),
       turn({ replyId: "b", state: "failed", error: "no-credit", costUsd: null }),
       turn({
         replyId: "c",
@@ -97,6 +98,11 @@ describe("ConversationView (6.9c)", () => {
     ]);
 
     expect(screen.getByText(/at most 25 changes or lookups/)).toBeDefined();
+    expect(
+      screen.getByText(
+        "Stopped: the code was too long to finish, so that section or element wasn't added or changed. Ask for something simpler.",
+      ),
+    ).toBeDefined();
     const alerts = screen.getAllByRole("alert").map((each) => each.textContent);
     expect(alerts).toEqual([
       "Your OpenRouter account has run out of credit. Add credit on OpenRouter, then try again.",

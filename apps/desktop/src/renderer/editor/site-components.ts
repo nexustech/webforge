@@ -1,32 +1,24 @@
 import { plural, t } from "@webforge/i18n";
 import {
-  type Breakpoint,
-  COMPONENT_LABEL_MAX,
   type ComponentDraft,
   type ComponentId,
-  clearEditedExamples,
   eachElement,
-  isEmptyValue,
-  isKeyOf,
-  isRecord,
-  isResponsiveValue,
   mapSiteElements,
-  type NodeDoc,
-  newId,
-  oneLine,
-  plainText,
   restoreSite,
   type SiteDoc,
   type StoredComponent,
-  sameJson,
-  storableComponent,
-  storedComponentType,
 } from "@webforge/model";
-import { acceptsFieldValue, shownComponentName, storedDataOf } from "@webforge/site-components";
+import { shownComponentName } from "@webforge/site-components";
+import {
+  addedComponent,
+  type ComponentReach,
+  changedComponent,
+  componentOf,
+  componentReach,
+  usesOf,
+} from "@webforge/site-components/catalogue-data";
 import type { EditorSession } from "./editor-session.js";
-import { normalised } from "./responsive-value.js";
 import { selectedIds, withSelected } from "./selection.js";
-import { nodesShownOn } from "./shared-layout.js";
 import { copySelection } from "./shared-sections.js";
 
 /**
@@ -50,10 +42,6 @@ function elementIds(site: SiteDoc): Set<string> {
 
 /** The parts of an editor session these use. */
 type ComponentSession = Pick<EditorSession, "history" | "ui" | "edit" | "sendHeldText">;
-
-/** The site's own component `id`, if it has it (never `constructor` and the like). */
-export const componentOf = (site: SiteDoc, id: ComponentId): StoredComponent | undefined =>
-  isKeyOf(site.components, id) ? site.components[id] : undefined;
 
 /** How {@link addComponent} adds one, and {@link changeComponent} changes one. */
 type StepOptions = {
@@ -79,210 +67,16 @@ export async function addComponent(
 ): Promise<ComponentId | undefined> {
   await session.sendHeldText();
   if (fits?.(session.history.document.getState()) === false) return undefined;
-  const id = newId("component");
-  const component = storableComponent({
-    ...draft,
-    id,
-    type: storedComponentType(id),
-    kept,
-  });
-  if (component === undefined) return undefined;
+  const added = addedComponent(draft, { kept });
+  if (added === undefined) return undefined;
+  const { component, recipe } = added;
   session.edit(
     "insert",
     label ?? t("history.addedComponent", { name: shownComponentName(component.descriptor) }),
-    (doc) => {
-      doc.components[id] = component;
-    },
+    recipe,
     { announce },
   );
-  return id;
-}
-
-/** How many uses a component has, and how many pages show one. */
-type ComponentReach = { readonly uses: number; readonly pages: number };
-
-/** How many uses `site` has of the component `type`, wherever they're kept. */
-function usesOf(site: SiteDoc, type: string): number {
-  let uses = 0;
-  eachElement(site, (node) => {
-    if (node.type === type) uses += 1;
-  });
-  return uses;
-}
-
-/**
- * How much of `site` uses its own component `component`: its uses, wherever they're kept, and the
- * pages that show one, in their own content, the Header or Footer, a copy of a shared section or a
- * post's design.
- */
-export function componentReach(
-  site: SiteDoc,
-  { type }: Pick<StoredComponent, "type">,
-): ComponentReach {
-  const uses = usesOf(site, type);
-  if (uses === 0) return { uses, pages: 0 };
-  const pages = Object.values(site.pages).filter(({ id }) =>
-    nodesShownOn(site, id).some((node) => node.type === type),
-  ).length;
-  return { uses, pages };
-}
-
-/** A component's fields, as its list of components has them, or a list field's item fields. */
-type Fields = ReturnType<typeof storedDataOf>["fields"];
-
-/** What `fields`, or an element's values, has as its own at `name` (never `constructor` and the like). */
-const fieldIn = <T>(fields: Readonly<Record<string, T>>, name: string): T | undefined =>
-  Object.hasOwn(fields, name) ? fields[name] : undefined;
-
-/**
- * `value`, held by a field that was `old` and is `field` now, as the new field keeps it, or
- * undefined where it goes: the field went, or is new (whatever the element held under its name was
- * never checked, or cleaned, as its kind: S23), or changed kind, even to one that would take the
- * value (text that becomes rich text was never cleaned as rich text), or can't hold it. A list
- * keeps its items, each with what fits its item fields by the same rules.
- */
-function valueFor(
-  value: unknown,
-  old: Fields[string] | undefined,
-  field: Fields[string] | undefined,
-): unknown {
-  if (old === undefined || field === undefined || old.kind !== field.kind) return undefined;
-  const kept =
-    old.kind === "list" && field.kind === "list" && Array.isArray(value)
-      ? itemsFor(value, old.fields, field.fields)
-      : value;
-  return fitting(field, kept);
-}
-
-/**
- * `value` as `field` can hold it, or undefined. A value set per device keeps the devices whose
- * part still fits, as long as Desktop's does, which the others fall back to; a field that's no
- * longer per device keeps Desktop's alone.
- */
-function fitting(field: Fields[string], value: unknown): unknown {
-  if (acceptsFieldValue(field, value, { responsive: field.responsive === true })) return value;
-  if (!isResponsiveValue(value)) return undefined;
-  // A hand-made file's `{ "$responsive": null }` has no devices: nothing in it fits.
-  const parts: unknown = value.$responsive;
-  if (typeof parts !== "object" || parts === null) return undefined;
-  const { desktop, tablet, mobile } = parts as Partial<Record<Breakpoint, unknown>>;
-  const fits = (part: unknown) =>
-    part !== undefined && acceptsFieldValue(field, part, { responsive: false });
-  if (!fits(desktop)) return undefined;
-  if (field.responsive !== true) return desktop;
-  // Plain again when only Desktop's is left, as the Edit panel stores it.
-  return normalised({
-    $responsive: {
-      desktop,
-      ...(fits(tablet) ? { tablet } : {}),
-      ...(fits(mobile) ? { mobile } : {}),
-    },
-  });
-}
-
-/** `items` of a list, each with what fits the item fields `after` (see {@link valueFor}). */
-function itemsFor(items: readonly unknown[], before: Fields, after: Fields): readonly unknown[] {
-  let changed = false;
-  const next = items.map((item) => {
-    if (!isRecord(item)) return item;
-    const values = valuesFor(item, before, after, { strict: true });
-    if (values !== item) changed = true;
-    return values;
-  });
-  return changed ? next : items;
-}
-
-/**
- * `values` (an element's props, or a list item) with what fits fields `after`, the fields having
- * been `before` (see {@link valueFor}). An element's other props (`id` and the like) stay. An
- * item, `strict`, keeps nothing else but its `id`: its list takes no key its fields don't name, so
- * one left in it (from a paste of an older copy, say) would lose the whole list. `values` itself
- * when nothing goes.
- */
-function valuesFor(
-  values: Readonly<Record<string, unknown>>,
-  before: Fields,
-  after: Fields,
-  { strict = false }: { readonly strict?: boolean } = {},
-): Readonly<Record<string, unknown>> {
-  let next: Record<string, unknown> | undefined;
-  for (const [name, value] of Object.entries(values)) {
-    const old = fieldIn(before, name);
-    const field = fieldIn(after, name);
-    if (old === undefined && field === undefined && (!strict || name === "id")) continue;
-    const kept = valueFor(value, old, field);
-    if (kept === value) continue;
-    next ??= { ...values };
-    if (kept === undefined) delete next[name];
-    else next[name] = kept;
-  }
-  return next ?? values;
-}
-
-/** `node` with what fits the fields `after` of the component it uses, which were `before`. */
-function withValuesFor(node: NodeDoc, before: Fields, after: Fields): NodeDoc {
-  const values = valuesFor(node.props, before, after);
-  if (values === node.props) return node;
-  const props = { ...values } as NodeDoc["props"];
-  // An example's mark goes with the text it was on (#1228).
-  for (const name of Object.keys(before)) {
-    clearEditedExamples(props, name, fieldIn(node.props, name), fieldIn(props, name));
-  }
-  return { ...node, props };
-}
-
-/**
- * Whether `value`, held by `field`, is nothing a person would miss: rich text is empty when there's
- * nothing in it to read, as it's drawn (`placedValue`): one that's been emptied is `<p></p>`.
- */
-const holdsNothing = (field: Fields[string], value: unknown): boolean =>
-  isEmptyValue(value) ||
-  (field.kind === "richtext" && typeof value === "string" && plainText(value) === "");
-
-/**
- * `value`, held by `field`, a list's with only what's filled in in its items: each has a value for a
- * field left empty, and one pasted from an older copy may have some no field names, which nothing
- * shows.
- */
-const filledIn = (field: Fields[string], value: unknown): unknown =>
-  field.kind === "list" && Array.isArray(value)
-    ? value.map((item: unknown) =>
-        isRecord(item)
-          ? Object.fromEntries(
-              Object.entries(item).filter(([name, part]) => {
-                const itemField = fieldIn(field.fields, name);
-                return name === "id" || (itemField !== undefined && !holdsNothing(itemField, part));
-              }),
-            )
-          : item,
-      )
-    : value;
-
-/**
- * The labels of the fields of `site`'s own component `component` that hold something, in any use of
- * it, that `descriptor` in its place would keep only some of, or none: each once, in the fields'
- * order.
- */
-export function fieldsLosing(
-  site: SiteDoc,
-  component: StoredComponent,
-  descriptor: StoredComponent["descriptor"],
-): readonly string[] {
-  const before = storedDataOf(component).fields;
-  const after = storedDataOf({ ...component, descriptor }).fields;
-  const losing = new Set<string>();
-  eachElement(site, (node) => {
-    if (node.type !== component.type) return;
-    for (const [name, field] of Object.entries(before)) {
-      const value = filledIn(field, fieldIn(node.props, name));
-      if (holdsNothing(field, value)) continue;
-      if (valueFor(value, field, fieldIn(after, name)) !== value) losing.add(name);
-    }
-  });
-  const labels = Object.entries(component.descriptor.fields).flatMap(([name, { label }]) =>
-    losing.has(name) ? [oneLine(label, COMPONENT_LABEL_MAX)] : [],
-  );
-  return [...new Set(labels)];
+  return component.id;
 }
 
 /**
@@ -304,38 +98,15 @@ export async function changeComponent(
   if (fits?.(site) === false) return false;
   const old = componentOf(site, id);
   if (old === undefined) return false;
-  if (change.descriptor.place !== old.descriptor.place) return false;
+  const changed = changedComponent(site, old, change, kept === undefined ? {} : { kept });
+  if (changed === undefined) return false;
   // Nothing to change: no step (as keepComponent).
-  if (
-    change.source === old.source &&
-    change.contract === old.contract &&
-    (kept ?? old.kept) === old.kept &&
-    sameJson(change.descriptor, old.descriptor)
-  ) {
-    return true;
-  }
-  // Only these: whatever else the object carries (an id, `kept`) is never taken from it.
-  const next = storableComponent({
-    ...old,
-    source: change.source,
-    descriptor: change.descriptor,
-    contract: change.contract,
-    kept: kept ?? old.kept,
-  });
-  if (next === undefined) return false;
-  const before = storedDataOf(old).fields;
-  const after = storedDataOf(next).fields;
-  const cleaned = mapSiteElements(site, (node) =>
-    node.type === old.type ? withValuesFor(node, before, after) : node,
-  );
+  if (changed === "unchanged") return true;
   session.edit(
     "props",
-    label ?? t("history.changedComponent", { name: shownComponentName(next.descriptor) }),
-    (doc) => {
-      // The elements as a whole, the one component by itself: a step holds only what changed.
-      restoreSite(doc, cleaned);
-      doc.components[id] = next;
-    },
+    label ??
+      t("history.changedComponent", { name: shownComponentName(changed.component.descriptor) }),
+    changed.recipe,
     { announce },
   );
   return true;

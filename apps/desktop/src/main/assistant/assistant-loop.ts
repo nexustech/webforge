@@ -1,5 +1,11 @@
 import { checkMessages } from "./assistant-check.js";
-import { type ChatEndpoint, type ChatMessage, IDLE_MS, streamChatWithin } from "./chat-client.js";
+import {
+  type ChatEndpoint,
+  type ChatMessage,
+  type ChatResult,
+  IDLE_MS,
+  streamChatWithin,
+} from "./chat-client.js";
 import { countCut } from "./cut-cost.js";
 import {
   openingOf,
@@ -36,6 +42,15 @@ function openingMessages(options: ReplyOptions): ChatMessage[] {
   ];
 }
 
+/** The statuses a server refuses a request with for what it asks: too long an answer, among others. */
+const REFUSED_FOR_LENGTH: readonly number[] = [400, 402, 422];
+
+/** Whether `result` may be the server's refusal of how long an answer it was asked for. */
+const refusesLength = (result: ChatResult) =>
+  result.status === "failed" &&
+  result.cut === undefined &&
+  REFUSED_FOR_LENGTH.includes(result.httpStatus ?? 0);
+
 /** Runs one reply to `options.message` (see the top of this file). Never throws. */
 export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
   const { signal } = options;
@@ -43,6 +58,8 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
   if (started.status === "ended") return started.outcome;
   const { run } = started;
   const messages = openingMessages(options);
+  /** The most this model takes, once it has refused more. */
+  let most = Number.POSITIVE_INFINITY;
   for (let call = 1; ; call++) {
     const over = run.starting();
     if (over !== undefined) return over;
@@ -53,19 +70,21 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
 
     // A stalled stream ends the call, as Stop does, but as `offline`. A server may have longer to
     // send its first chunk: one on the local network reads the prompt first (#2650).
-    const result = await streamChatWithin(
-      options.fetchFn,
-      options.endpoint,
-      {
-        model: options.model,
-        messages,
-        tools: run.tools,
-        maxTokens: REPLY_CAPS.maxTokens,
-        signal,
-      },
-      options.onText,
-      { idleMs: options.idleMs ?? IDLE_MS },
-    );
+    const asking = (maxTokens: number) =>
+      streamChatWithin(
+        options.fetchFn,
+        options.endpoint,
+        { model: options.model, messages, tools: run.tools, maxTokens, signal },
+        options.onText,
+        { idleMs: options.idleMs ?? IDLE_MS },
+      );
+    const maxTokens = Math.min(run.maxTokens(), most);
+    let result = await asking(maxTokens);
+    // A model that may write no more than usual, or a key with credit for no more: asked again, once.
+    if (maxTokens > REPLY_CAPS.maxTokens && refusesLength(result)) {
+      most = REPLY_CAPS.maxTokens;
+      result = await asking(most);
+    }
     if (result.status !== "done") {
       // Cut part-way, the call may be billed all the same: counted in the background, so Stop
       // doesn't wait (#2670). The reply's own cost is its finished calls'.
@@ -86,7 +105,9 @@ export async function runReply(options: ReplyOptions): Promise<ReplyOutcome> {
 
     // The call is billed whatever comes of it (§5).
     await run.spent(result.usage.costUsd);
-    if (result.finish === "length") return run.done("max-tokens");
+    if (result.finish === "length") {
+      return run.tooLong(result.toolCalls.map((asked) => asked.function.name));
+    }
     if (result.toolCalls.length === 0) return run.done("end");
 
     messages.push({

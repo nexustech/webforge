@@ -5,6 +5,10 @@ export const ai = {
   "ai.history.theme": "Changed the theme",
   // Several fields of one element at once: "AI (Claude): Edited Hero".
   "ai.history.fields": "Edited {item}",
+  // One of the site's own sections or elements that's on a page and was changed (#2169): under the
+  // assistant's reply, and what an AI app is asked to tell the person.
+  "ai.component.keepNew":
+    "Keep the new code in “{name}” before you publish, or it's left off your website.",
   // The automatic version taken before an AI app's first change in a connection (S20), in Version
   // History.
   "ai.version.before": "Before {app}'s changes",
@@ -51,6 +55,11 @@ export const ai = {
   "ai.confirm.settings": "Allow {app} to Change Site Settings: {sections}?",
   "ai.confirm.layout": "Allow {app} to Change the {part}?",
   "ai.confirm.shared": "Allow {app} to Change the Shared Section “{name}”?",
+  // A change to one of the site's own sections or elements that's on more than one page (#2169),
+  // then what it means for them, and which of its fields lose what they hold.
+  "ai.confirm.component": "Allow {app} to Change “{name}”?",
+  "ai.confirm.componentKeep":
+    "Your pages show its new code once you choose to keep it, and it's left off your website until then.",
   "ai.confirm.allow": "Allow",
   // Asked whenever an AI app sets where visitors' money or details go (S18), on one page too:
   // "Allow Claude to change the Buy button's Payment link?", then where it goes now and would go.

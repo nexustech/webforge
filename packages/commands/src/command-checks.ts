@@ -336,7 +336,9 @@ const changedAt = (
   copy: NodeDoc & SharedCopyNode,
   shared: SharedSectionsDoc,
 ): string =>
-  `${itemNamed(catalogue, copy, shared)} is a linked copy: change what's in it at its shared section, { kind: "shared", sharedSectionId: "${copy.props.sharedSectionId}" }.`;
+  sharedSectionOf(shared, copy.props.sharedSectionId) === undefined
+    ? `${cantShow(copy)}, so nothing in it can be changed.`
+    : `${itemNamed(catalogue, copy, shared)} is a linked copy: change what's in it at its shared section, { kind: "shared", sharedSectionId: "${copy.props.sharedSectionId}" }.`;
 
 /**
  * The component of `node`, one the site holds, or why an AI app can't change its fields: a linked
@@ -362,7 +364,8 @@ export function componentOfNode(
  *
  * A node moved within the list it's already in always can (#2797), as in Layers: it adds nothing
  * to the list. So a linked copy moves among its page's sections, and an item this version can't
- * show within its list, though the catalogue has neither. Only the top of the Header, the Footer
+ * show within its list, though the catalogue has neither. Not so inside something this version
+ * can't show, where nothing moves: it isn't known what that takes. The top of the Header, the Footer
  * or a shared section takes no move at all.
  */
 export function canGo(
