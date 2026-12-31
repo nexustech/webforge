@@ -21,8 +21,10 @@ const on =
   (output: string) =>
   ({ outputs }: Decided): boolean =>
     outputs[output] === "true";
-const [run, check, e2e] = [on("run"), on("check"), on("e2e")];
-const [light, full] = [on("light"), on("full")];
+const [run, unit, e2e] = [on("run"), on("unit"), on("e2e")];
+const [light, full, macosOnly] = [on("light"), on("full"), on("macos-only")];
+/** Linux's E2E jobs: left out of macOS's own run (#3084). */
+const linuxE2e = (decided: Decided): boolean => e2e(decided) && !macosOnly(decided);
 
 /** Whether a run needs each job "CI passed" waits for, by the job's id in ci.yml. */
 export const EXPECTED: Readonly<Record<string, (decided: Decided) => boolean>> = {
@@ -31,16 +33,16 @@ export const EXPECTED: Readonly<Record<string, (decided: Decided) => boolean>> =
   help: on("help"),
   secrets: on("secrets"),
   scaffolds: on("scaffolds"),
-  check,
-  unit: check,
+  check: on("check"),
+  unit,
   // It merges what the unit tests' shards measured.
-  coverage: (decided) => run(decided) && check(decided),
+  coverage: (decided) => run(decided) && unit(decided),
   bench: on("bench"),
-  "e2e-linux": e2e,
-  "e2e-linux-export": e2e,
+  "e2e-linux": linuxE2e,
+  "e2e-linux-export": linuxE2e,
   e2e: (decided) => decided.fullCi && e2e(decided) && !light(decided),
   // It opens the site `e2e-linux-export` exports, so it's skipped with it.
-  "export-browsers": (decided) => on("all-browsers")(decided) && e2e(decided),
+  "export-browsers": (decided) => on("all-browsers")(decided) && linuxE2e(decided),
   visual: on("storybook"),
   package: (decided) => decided.fullCi && run(decided) && !light(decided),
   "file-transfer": on("transfer"),

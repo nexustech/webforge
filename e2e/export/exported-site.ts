@@ -5,8 +5,8 @@ import type { Locator, Page } from "@playwright/test";
 /**
  * Where the setup project exports the fixture sites for the browser projects to open, each in a
  * folder of its own (`sites/`, #1983). CI sets WEBFORGE_EXPORTED_SITE_DIR: the E2E job exports there
- * and uploads it, and the Firefox and WebKit job runs the browser projects on the downloaded copy,
- * in Playwright's container (no setup).
+ * and uploads it, and the "Exported site" jobs, one for Chromium and one for Firefox and WebKit, run
+ * the browser projects on the downloaded copy, in Playwright's container (no setup).
  */
 export const EXPORTED_SITE_DIR =
   process.env.WEBFORGE_EXPORTED_SITE_DIR ?? join(tmpdir(), "webforge-e2e-exported-site");

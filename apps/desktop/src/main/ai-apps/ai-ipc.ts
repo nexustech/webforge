@@ -10,7 +10,7 @@ import {
   aiRequestSchema,
 } from "../../shared/ipc/ai.js";
 import type { CallsFeature } from "../app-feature.js";
-import { e2eSwitch } from "../e2e-hooks.js";
+import { e2eSwitch, e2eValue } from "../e2e-hooks.js";
 import { registerDomain } from "../ipc.js";
 import { type EventWindow, sendEvent } from "../send-event.js";
 import type { OpenSite } from "../with-site.js";
@@ -22,7 +22,17 @@ const QUERY_TIMEOUT_MS = 15_000;
  * How long a command waits for the window to answer, unless the window says it's asking the person
  * (`ai:asking`): then it waits for their answer however long it takes (5.34, UA-1).
  */
-const COMMAND_TIMEOUT_MS = 75_000;
+export const COMMAND_TIMEOUT_MS = 75_000;
+
+/**
+ * {@link COMMAND_TIMEOUT_MS}, or the shorter one the E2E tests launched Webforge with, so a test
+ * can wait it out (#1252, #3084). Still longer than the window takes to answer `waiting`: a shorter
+ * one would cut off every request that waits on the person.
+ */
+export function commandTimeoutMs(packaged?: boolean, env: NodeJS.ProcessEnv = process.env): number {
+  const ms = Number(e2eValue("aiCommandWait", packaged, env));
+  return ms > ANSWER_WITHIN_MS && ms < COMMAND_TIMEOUT_MS ? ms : COMMAND_TIMEOUT_MS;
+}
 
 /** How long a change's outcome waits to be read with `changeStatus`, as a brief's does. */
 const KEEP_MS = 30 * 60_000;
@@ -280,7 +290,7 @@ export function aiFeature(deps: AiDeps): CallsFeature &
         windowTool(request.name)?.timeoutMs ??
         (request.kind === "query"
           ? (timeouts.queryMs ?? QUERY_TIMEOUT_MS)
-          : (timeouts.commandMs ?? COMMAND_TIMEOUT_MS));
+          : (timeouts.commandMs ?? commandTimeoutMs()));
       const id = nextId++;
       const started = Date.now();
       return new Promise((resolve) => {

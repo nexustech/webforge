@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it } from "vitest";
+import { pathsRule } from "./lib/ci-jobs.test-helper.js";
 import { planOfArgs } from "./scaffold.js";
 import {
   changedIn,
@@ -220,17 +221,9 @@ describe("spawnOf", () => {
   });
 });
 
-/** ci.yml's `scaffolds`: what runs the scaffolds job on a pull request. */
-function scaffoldsPaths(): RegExp {
-  const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
-  const found = /^\s*scaffolds='([^']+)'$/m.exec(ci);
-  if (found?.[1] === undefined) throw new Error("ci.yml has no scaffolds line");
-  // An ERE with nothing JavaScript reads differently: groups, alternation, escapes and anchors.
-  return new RegExp(found[1]);
-}
-
+// What runs the scaffolds job on a pull request.
 describe("ci.yml's scaffolds", () => {
-  const rule = scaffoldsPaths();
+  const rule = pathsRule(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8"), "scaffolds");
 
   // `pnpm new-component`'s, which has no plan to read them from.
   const componentEdits = [

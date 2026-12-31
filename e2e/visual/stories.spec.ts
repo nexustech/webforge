@@ -1,10 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { THEME_PRESETS } from "@webforge/themes";
 import { z } from "zod";
 import { colourReader } from "../drawn-colour.js";
+import { checkWithAxe } from "./axe.js";
 import { controlEdgeFaults } from "./control-edges.js";
 import { type CutTextFault, cutTextFaults } from "./cut-text-faults.js";
 import { DESKTOP, type Device, MOBILE, TABLET, WIDE } from "./devices.js";
@@ -448,9 +448,7 @@ for (const build of BUILDS) {
         }
         await page.evaluate(() => document.fonts.ready);
 
-        const results = await new AxeBuilder({ page })
-          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-          .analyze();
+        const results = await checkWithAxe(page);
         // axe checked the story: a story that drew nothing passes no rule (PH2-16).
         expect(results.passes.length, "axe checked the story").toBeGreaterThan(0);
         const summarise = (violation: (typeof results.violations)[number]) =>

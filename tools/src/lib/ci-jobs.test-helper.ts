@@ -25,3 +25,11 @@ export function scriptOf(step: string): string {
   const own = end === -1 ? lines : lines.slice(0, end);
   return own.map((line) => line.slice(10)).join("\n");
 }
+
+/** The paths a line `name='…'` of ci.yml's `changes` job matches, by grep's extended rules. */
+export function pathsRule(workflow: string, name: string): RegExp {
+  const found = new RegExp(`^\\s*${name}='([^']+)'$`, "m").exec(workflow);
+  if (found?.[1] === undefined) throw new Error(`ci.yml has no ${name} line`);
+  // Nothing JavaScript reads differently: groups, alternation, escapes and anchors.
+  return new RegExp(found[1]);
+}

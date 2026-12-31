@@ -3,7 +3,9 @@ import { createRequire } from "node:module";
 import decodeJpeg from "@jsquash/jpeg/decode.js";
 import decodePng from "@jsquash/png/decode.js";
 import encodePng from "@jsquash/png/encode.js";
+import resize from "@jsquash/resize";
 import decodeWebp, { init as initWebpDecode } from "@jsquash/webp/decode.js";
+import encodeWebp from "@jsquash/webp/encode.js";
 import { type MediaItem, sniffImage } from "@webforge/model";
 import {
   EXIF_LENGTH,
@@ -15,7 +17,7 @@ import type { ResolvedImage } from "@webforge/site-components";
 import { sha256 } from "@webforge/storage/hash";
 import { blackPng, heroPhoto } from "@webforge/test-utils";
 import { scaledTestTimeout } from "@webforge/test-utils/vitest";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cornerPhoto, cornerPng, cornersOf, decoded, SHOWN } from "./corner-photo.test-helper.js";
 import {
   decodeOriginal,
@@ -36,6 +38,21 @@ import type { CodecModules, ImageCache } from "./resources.js";
 // Timeouts (#1052): these tests load the pipeline's Node resources (Tailwind, the image codecs, the
 // fonts) and build sites with them, which takes seconds alone and several times that on a busy
 // machine. Each sets its own timeout, scaled to the run (ADR 0014).
+
+// The real ones, but for a test that stands in for them.
+vi.mock("@jsquash/resize", async (original) => {
+  const real = await original<typeof import("@jsquash/resize")>();
+  return { ...real, default: vi.fn(real.default) };
+});
+vi.mock("@jsquash/webp/encode.js", async (original) => {
+  const real = await original<typeof import("@jsquash/webp/encode.js")>();
+  return { ...real, default: vi.fn(real.default) };
+});
+
+// They record every picture they're given, which nothing reads after a test: tens of megabytes each.
+afterEach(() => {
+  vi.clearAllMocks();
+});
 
 let codecs: CodecModules;
 
@@ -445,11 +462,25 @@ describe("an image too tall for a WebP (#2851)", () => {
         mimeType: "image/jpeg" as const,
         data: await cornerPhoto(1930, 16_390),
       };
+      // Resizing and encoding 31 million pixels three times took most of a minute. Which sizes are
+      // asked for is what's tested here; the real encoder is given the tallest it takes in the first
+      // test above.
+      const asked: number[][] = [];
+      vi.mocked(resize).mockImplementation(async (_image, { width, height }) => {
+        asked.push([width, height]);
+        return new ImageData(new Uint8ClampedArray(4), 1, 1);
+      });
+      vi.mocked(encodeWebp).mockResolvedValue(new ArrayBuffer(1));
+      onTestFinished(() => {
+        vi.mocked(resize).mockReset();
+        vi.mocked(encodeWebp).mockReset();
+      });
       const { files, image } = await process(item);
 
       // 1920 px wide it's 16,305 high.
       expect(image.height).toBe(16_305);
       expect(files.map(({ path }) => path)).toContain("strip-1920.webp");
+      expect(asked.at(-1)).toEqual([1920, 16_305]);
       expect(image).not.toHaveProperty("windowWide");
       expect(await windowWideFiles(item, originalOf(item.data), codecs)).toEqual([]);
       expect(plannedImage(item, { width: 1930, height: 16_390 })).toEqual(image);

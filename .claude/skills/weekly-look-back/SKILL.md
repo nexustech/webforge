@@ -19,7 +19,7 @@ argument-hint: "[the Monday the week began, e.g. 2026-12-07; empty = last week]"
 Run from the repository's root. The week runs Monday to Sunday, UTC.
 
 - **Merge stages:** `pnpm merge-stages --since <Monday> --until <Sunday>`.
-- **E2E parts' balance and headroom:** `pnpm e2e-durations --check --runs 30 --max-calls 600`. It fails when a part's slowest passing run took over 75% of its limit, or a system's headroom is unknown.
+- **Every job's headroom, and the long tests:** `pnpm e2e-durations --check`. It fails when a job took over 75% of its limit, was stopped at it, or has no run to measure.
 - **Code health:** `pnpm code-health` on `main`, against the week before.
 - **PR screenshots:** `git ls-remote origin 'refs/pr-screenshots/*'` (they left `main` on 8 Dec).
 - **The machine's load:** from the load monitor's CSV, `$HOME\.webforge-coordinator\machine-load-week.csv` (see `coordinator-resume`): minutes at 90% CPU or more, and heavy runs that overlapped.

@@ -1,16 +1,24 @@
+import { DEFAULT_REQUEST_TIMEOUT_MSEC } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import { type MessageKey, t } from "@webforge/i18n";
+import { SHORT_AI_WAITS } from "@webforge/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AiRequest, ANSWER_WITHIN_MS, aiInternalChannels } from "../../shared/ipc/ai.js";
 import { PREVIEW_OPEN_WAIT_MS } from "../../shared/ipc/preview.js";
 import { fakeIpc, trustedSender } from "../fake-ipc.test-helper.js";
 import { IPC_FAILED } from "../ipc.js";
-import { type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
+import {
+  type AiWindow,
+  aiFeature,
+  COMMAND_TIMEOUT_MS,
+  commandTimeoutMs,
+  exposeForE2eTests,
+} from "./ai-ipc.js";
 
 /**
  * The bridge, its window's sent messages, and its calls, registered as the app registers them
  * (#1981): typed from the app's page, with `invokeRaw` and `invokeFrom` for the refusals.
  */
-function bridge(options: { window?: AiWindow | undefined } = {}) {
+function bridge(options: { window?: AiWindow | undefined; ownLimits?: true } = {}) {
   const fake = fakeIpc();
   const sent: unknown[][] = [];
   const crashed = { value: false };
@@ -32,12 +40,14 @@ function bridge(options: { window?: AiWindow | undefined } = {}) {
             ? undefined
             : "stale-session",
     },
-    timeouts: {
-      queryMs: 1_000,
-      commandMs: 2_000,
-      answerWithinMs: ANSWER_WITHIN_MS,
-      keepMs: 30 * 60_000,
-    },
+    timeouts: options.ownLimits
+      ? {}
+      : {
+          queryMs: 1_000,
+          commandMs: 2_000,
+          answerWithinMs: ANSWER_WITHIN_MS,
+          keepMs: 30 * 60_000,
+        },
   });
   ai.register(fake.ipc, trustedSender);
   const { invoke, invokeRaw, invokeFrom } = fake;
@@ -404,6 +414,44 @@ describe("aiFeature", () => {
     await queries[0];
     void ai.ask(outline);
     expect(sent).toHaveLength(8);
+  });
+});
+
+describe("the limits an AI app's request meets (#1252, #3084)", () => {
+  const launched = (value: string | undefined) => ({ WEBFORGE_E2E_AI_COMMAND_WAIT: value });
+
+  it("come in the same order in the app and in the E2E test that waits them out", () => {
+    // The window says it's still waiting, before the client gives up, before main does.
+    const { clientMs, commandMs, chosenMs } = SHORT_AI_WAITS;
+    for (const waits of [
+      [ANSWER_WITHIN_MS, DEFAULT_REQUEST_TIMEOUT_MSEC, COMMAND_TIMEOUT_MS],
+      [ANSWER_WITHIN_MS, clientMs, commandMs, chosenMs],
+    ]) {
+      expect(waits).toEqual(waits.toSorted((a, b) => a - b));
+      expect(new Set(waits).size).toBe(waits.length);
+    }
+    expect(commandTimeoutMs(false, launched(String(commandMs)))).toBe(commandMs);
+  });
+
+  it("are the app's own in the installed app, and for a wait that would change the order", () => {
+    expect(commandTimeoutMs(true, launched(String(SHORT_AI_WAITS.commandMs)))).toBe(75_000);
+    for (const value of [undefined, "", "soon", "0", String(ANSWER_WITHIN_MS), "75001"]) {
+      expect(commandTimeoutMs(false, launched(value))).toBe(75_000);
+    }
+  });
+});
+
+describe("a command the window never answers (#3084)", () => {
+  it("waits the app's own limit, not a second less", async () => {
+    vi.useFakeTimers();
+    const { ai, invoke } = bridge({ ownLimits: true });
+    await invoke(aiInternalChannels.listening, SESSION, true);
+    const answered = vi.fn();
+    void ai.ask(addHero).then(answered);
+    await vi.advanceTimersByTimeAsync(COMMAND_TIMEOUT_MS - 1);
+    expect(answered).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answered).toHaveBeenCalledWith(expect.objectContaining({ status: "busy" }));
   });
 });
 
