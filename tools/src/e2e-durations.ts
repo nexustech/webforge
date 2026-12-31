@@ -2,7 +2,8 @@
 // (`tools/src/e2e-groups.ts`, #2133). It writes `e2e/app-durations.json`.
 //
 // It looks through ci.yml's latest completed runs of pull requests and of main's nightly checks,
-// newest first (macOS's, which pull requests don't run, from the nightly ones; #2910), for runs
+// newest first (Windows' and macOS's from the nightly ones, as pull requests run part of Windows' and
+// none of macOS's; #2910, #3030), for runs
 // whose `app-N` parts on a system all passed and ran tests, until it has {@link RUNS} on each
 // system. It reads those parts' logs, where Playwright's `list` reporter
 // gives each test's time ("ok 8 [app] › app/preview.spec.ts:63:1 › … (4.6s)"; `✓` on Linux),
@@ -17,26 +18,24 @@
 // its new files' times by hand in it, the old spec's split by its tests' times (#2739). Those are
 // kept until a measured run has the spec: on macOS, the next night's.
 //
-// It also prints each app part's slowest run of those against Playwright's limit on its system
-// (SUITE_MINUTES in e2e-groups.ts), and warns of any over 75% of it: some runners run a whole
-// part far slower than the rest, so a fair share can still meet the limit (#2224). `--check`
-// does only that, writing nothing and failing when a part is over, or when a system has no passing
-// run of its current groups to measure, for the weekly look back. It reads passing runs only, so a part that ran out of time isn't among them: that one failed its
-// run, and a nightly failure is reported on its `found-by/ci` issue (#2215).
+// `--check` writes nothing: it reports how close every job of CI comes to its limit, and the longest
+// single tests to theirs, for the weekly look back (`ci-headroom.ts`, #3084). It fails when a job took
+// over 75% of its limit, was stopped at it, or has no run to measure.
 //
 // Usage (the root "e2e-durations" script):
 //   pnpm e2e-durations [--runs <n>] [--max-calls <n>] [--check]
-//   --runs <n>       each system's runs to take the median over, 10 by default
+//   --runs <n>       each system's runs to take the median over, 10 by default; with --check, the
+//                    pull requests' runs and the nights to measure, 30 of each by default
 //   --max-calls <n>  the most GitHub API calls it may make, 400 by default
-//   --check          print each part's headroom, write nothing, and fail when one is over 75%
-//                    or a system's is unknown (no passing run of its current groups)
+//   --check          report every job's headroom, and write nothing
 // It runs GitHub's CLI (`gh`) with access to the repository: `GH_REPO`, or the checkout's remote.
 // The logs hold test names and timings only; it keeps spec paths and seconds.
 //
 // What it costs: the two run lists (one call a hundred runs), one call for each run's jobs, eight
 // at a time until it has enough runs, and one for each part's log (10 runs of 12 parts is 120): about
 // 140 calls when most recent runs passed (135 on 22 Dec), and up to about 200 when it must look
-// through many runs with a failed part. It counts each against --max-calls (400), as
+// through many runs with a failed part. `--check` makes about 165: the lists, a call for each run's
+// jobs (60), and one for each log of the last three nights' tests. It counts each against --max-calls (400), as
 // `lib/ci-runs.ts` says.
 //
 // This file has no relative imports so Node can run it directly with type stripping.
@@ -45,23 +44,22 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { measureHeadroom } from "@webforge/tools/ci-headroom";
 import {
   appSpecs,
   DURATIONS_FILE,
   type Durations,
   durationsSchema,
-  GROUPS,
   readDurations,
-  SUITE_MINUTES,
   SYSTEMS,
   type System,
 } from "@webforge/tools/e2e-groups";
 import {
-  BudgetSpent,
   checkReserve,
   counted,
   type Job,
   jobsOf,
+  jobsOrNone,
   listRuns,
   logLineText,
   pooled,
@@ -77,12 +75,15 @@ import { z } from "zod";
 /** Each system's runs to take the median over, by default. */
 const RUNS = 10;
 
+/** The runs of pull requests, and the nights, whose jobs `--check` measures, by default. */
+const RUNS_CHECKED = 30;
+
 /** The most recent runs of ci.yml it looks through. */
 const RUNS_LOOKED_AT = 100;
 
 /**
  * How many of the latest nightly runs it looks through for a system the {@link RUNS_LOOKED_AT} latest
- * runs hold too few of, as macOS, whose parts run only at night and for a release (#2910).
+ * runs hold too few of: Windows and macOS, measured at night only.
  */
 const NIGHTS_LOOKED_AT = 30;
 
@@ -208,95 +209,6 @@ export function medians(runs: readonly RunSeconds[]): Record<string, number> {
   );
 }
 
-/** One app part's tests in one run: its seconds summed, for {@link headroom}. */
-export type PartTime = {
-  readonly system: System;
-  /** Its number, and how many parts the run had: specs move between parts as GROUPS changes. */
-  readonly part: number;
-  readonly of: number;
-  readonly seconds: number;
-  readonly run: number;
-};
-
-/** The share of Playwright's limit a part's slowest run may take before {@link headroom} warns. */
-const HEADROOM = 0.75;
-
-/**
- * Each app part's slowest run in `times` against Playwright's limit on its system
- * ({@link SUITE_MINUTES}), a line a part, how many took over {@link HEADROOM} of it, and how many
- * systems' headroom is unknown, each with a closing warning. A
- * runner's speed varies, so a part balanced to a fair share can still meet the limit (#2224).
- *
- * Only runs with the system's {@link GROUPS} parts count: a run from before GROUPS changed ran other
- * groups, under the limit of its day, and is only said to be left out. A system with no such run
- * is unknown: a check that passed on what it never measured would hide it. A part's time is its tests' summed, a little under Playwright's own clock
- * (10–15 s on the slow macOS parts of #2224). Only passing runs are measured, so a part that ran
- * out of time isn't here: it failed its run, and a nightly one is reported on its `found-by/ci`
- * issue (#2215).
- */
-export function headroom(
-  times: readonly PartTime[],
-  lookedAt: number = RUNS_LOOKED_AT,
-): {
-  readonly lines: string[];
-  readonly over: number;
-  readonly unknown: number;
-} {
-  /** A share as a percentage to a tenth, as it's printed and compared. */
-  const percent = (share: number) => Math.round(share * 1000) / 10;
-  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-  const limit = percent(HEADROOM);
-  const lines = [`Each app part's slowest run against Playwright's limit (${limit}% at most):`];
-  let over = 0;
-  const unknown: System[] = [];
-  for (const system of SYSTEMS) {
-    const groups = GROUPS[system];
-    const minutes = SUITE_MINUTES[system];
-    const ours = times.filter((time) => time.system === system);
-    const current = ours.filter((time) => time.of === groups);
-    const earlier = new Set(ours.filter((time) => time.of !== groups).map((time) => time.run));
-    const leftOut =
-      earlier.size === 0 ? "" : `; ${plural(earlier.size, "run")} with other groups left out`;
-    if (current.length === 0) {
-      lines.push(
-        `  ${system}: no measured run has its ${groups} parts, so its headroom is unknown${leftOut}.`,
-      );
-      unknown.push(system);
-      continue;
-    }
-    const runs = new Set(current.map((time) => time.run)).size;
-    lines.push(
-      `  ${system}: ${plural(runs, "run")} of ${groups} parts, against ${minutes} minutes${leftOut}:`,
-    );
-    for (let part = 1; part <= groups; part++) {
-      const slowest = current
-        .filter((time) => time.part === part)
-        .reduce<PartTime | undefined>(
-          (most, time) => (most === undefined || time.seconds > most.seconds ? time : most),
-          undefined,
-        );
-      if (slowest === undefined) continue;
-      const share = percent(slowest.seconds / (minutes * 60));
-      const warn = share > limit;
-      if (warn) over++;
-      lines.push(
-        `    app-${part}: ${Math.round(slowest.seconds)} s in run ${slowest.run}, ${share.toFixed(1)}%${warn ? ", over" : ""}`,
-      );
-    }
-  }
-  if (over > 0) {
-    lines.push(
-      `Warning: ${over} part${over === 1 ? "'s" : "s'"} slowest run took over ${limit}% of the limit: rebalance, add a group or raise the limit (#2224).`,
-    );
-  }
-  for (const system of unknown) {
-    lines.push(
-      `Warning: ${system}'s headroom is unknown: no passing run of its ${GROUPS[system]} parts in the last ${lookedAt} runs and the nightly ones before them.`,
-    );
-  }
-  return { lines, over, unknown: unknown.length };
-}
-
 /** What {@link main} runs with: the real `gh`, pauses and files unless a test gives others. */
 export type MainOptions = {
   readonly gh?: GhAsync;
@@ -344,11 +256,23 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
       .number({ error: `${option} is a number` })
       .int()
       .positive();
-  const wanted = count("--runs").parse(values.runs ?? RUNS);
+  const wanted = count("--runs").parse(values.runs ?? (check ? RUNS_CHECKED : RUNS));
   const budget = count("--max-calls").parse(values["max-calls"] ?? MAX_CALLS);
   const gh = options.gh ?? ghAsync;
   await checkReserve(gh, budget);
   const spent = counted(gh, budget, ADVICE, options.pause);
+  if (check) {
+    const { lines, problems } = await measureHeadroom(spent, {
+      wanted,
+      budget,
+      advice: ADVICE,
+      print,
+    });
+    for (const line of lines) print(line);
+    print(`Measured in ${spent.used()} GitHub API calls; ${DURATIONS_FILE} is unchanged.`);
+    if (problems.length > 0) throw new Error(`${problems.join("; ")}.`);
+    return;
+  }
 
   // The runs whose parts all passed, newest first, until each system has enough.
   // Pull requests' runs and the nightly runs of main: a run started by hand may be of any branch.
@@ -367,28 +291,20 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   };
   const look = async (batch: readonly Run[]) => {
     wouldPass(spent, batch.length, budget, "Listing the next runs' jobs", ADVICE);
-    // A run whose jobs GitHub won't list (a 502 after the retries) is passed over, and said.
-    const jobs = await pooled(batch, 8, (run) =>
-      jobsOf(spent, String(run.databaseId)).catch((error: unknown) => {
-        if (error instanceof BudgetSpent) throw error;
-        print(`Run ${run.databaseId}'s jobs couldn't be listed: it isn't counted.`);
-        return [];
-      }),
-    );
+    const jobs = await pooled(batch, 8, (run) => jobsOrNone(jobsOf, spent, run, print));
     batch.forEach((run, index) => {
       looked.add(run.databaseId);
       for (const [system, parts] of passedParts(jobs[index] ?? [])) {
+        // Windows runs one dialog-fit round of nine on most pull requests (#3030), so its parts
+        // hold other specs there than at night, and one run's sums would mix the two.
+        if (system !== "linux" && run.event !== "schedule") continue;
         const runs = taken.get(system) ?? [];
         if (runs.length < wanted) runs.push({ run, jobs: parts });
       }
     });
   };
-  await lookThrough(
-    listed,
-    SYSTEMS.filter((system) => system !== "macos"),
-  );
-  // The nights before them, for a system they hold too few of: macOS, and Windows once most of the
-  // merge queue's runs leave it out (#2910).
+  await lookThrough(listed, ["linux"]);
+  // The nights before them, for a system they hold too few of: Windows and macOS (#2910, #3030).
   const short = SYSTEMS.filter((system) => (taken.get(system)?.length ?? 0) < wanted);
   if (short.length > 0) {
     const nights = await listRuns(spent, { limit: NIGHTS_LOOKED_AT, event: "schedule" });
@@ -415,7 +331,6 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
   const measured = {} as Durations["measured"];
   const fresh: System[] = [];
   const missing: System[] = [];
-  const times: PartTime[] = [];
   for (const system of SYSTEMS) {
     const perRun: RunSeconds[] = [];
     const started: string[] = [];
@@ -433,15 +348,9 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
         print(`Run ${run.databaseId} has a ${system} part that ran no tests: it isn't counted.`);
         continue;
       }
-      read.forEach((each, at) => {
-        let sum = 0;
-        for (const [spec, time] of each ?? []) {
-          total.set(spec, (total.get(spec) ?? 0) + time);
-          sum += time;
-        }
-        const part = appPart(parts[at]?.job.name ?? "")?.part ?? 0;
-        times.push({ system, part, of: parts.length, seconds: sum, run: run.databaseId });
-      });
+      for (const [spec, time] of read.flatMap((each) => [...(each ?? [])])) {
+        total.set(spec, (total.get(spec) ?? 0) + time);
+      }
       perRun.push(total);
       started.push(run.createdAt ?? "");
     }
@@ -485,19 +394,6 @@ export async function main(argv: readonly string[], options: MainOptions = {}): 
     throw new Error(
       `No run of the last ${RUNS_LOOKED_AT} had every ${missing.join(" and ")} app part pass, and the file has no times for it to keep: the file is unchanged.`,
     );
-  }
-  const room = headroom(times);
-  for (const line of room.lines) print(line);
-  if (check) {
-    print(`Measured in ${spent.used()} GitHub API calls; ${DURATIONS_FILE} is unchanged.`);
-    if (room.over > 0 || room.unknown > 0) {
-      throw new Error(
-        room.over > 0
-          ? `An app part's slowest run took over ${HEADROOM * 100}% of its limit.`
-          : "A system's headroom is unknown: no passing run of its current groups was measured.",
-      );
-    }
-    return;
   }
   const durations = durationsSchema.parse({ measured, seconds });
   (options.write ?? writeDurations)(durations);

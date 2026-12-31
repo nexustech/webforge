@@ -23,7 +23,7 @@ type OwnComponentsWindow = {
     readonly trust: { trust(sessionId: string, pieces: readonly object[]): Promise<unknown> };
     readonly components: {
       draw(sessionId: string, component: object, props: object): Promise<Drawn>;
-      check(sessionId: string, source: string): Promise<Checked>;
+      check(sessionId: string, operationId: string, source: string): Promise<Checked>;
     };
   };
 };
@@ -95,6 +95,7 @@ export function drawOwn(page: Page, source: string, props: object = {}): Promise
 export function checkOwn(page: Page, source: string): Promise<Checked> {
   return page.evaluate(async (text) => {
     const { project, components } = (window as unknown as OwnComponentsWindow).webforge;
-    return components.check((await project.getCurrent())?.sessionId ?? "", text);
+    const { sessionId = "" } = (await project.getCurrent()) ?? {};
+    return components.check(sessionId, crypto.randomUUID(), text);
   }, source);
 }

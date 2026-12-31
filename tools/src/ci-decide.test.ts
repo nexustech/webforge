@@ -4,16 +4,16 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { appSpecs } from "./e2e-groups.js";
 import { ciJobs, scriptOf, stepOf } from "./lib/ci-jobs.test-helper.js";
 
 // The script `changes` decides with, run as it stands in ci.yml (#2910), with a `gh` that gives a
 // pull request's files. The job runs on Linux only, and so does this: the script needs GNU grep
 // (`-P`), which macOS lacks. It needs jq too; on CI a missing one fails here, never skips.
 
-const ci = readFileSync(
-  fileURLToPath(new URL("../../.github/workflows/ci.yml", import.meta.url)),
-  "utf8",
-);
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+
+const ci = readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8");
 
 const jobs = ciJobs(ci);
 
@@ -37,14 +37,25 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
   /** The step's outputs for a run of `event`, on a pull request that changes `files`. */
   function decide(
     event: string,
-    { files = ["packages/model/src/site.ts"], light = false, branch = "feat/a", only = "" } = {},
+    {
+      files = ["packages/model/src/site.ts"],
+      light = false,
+      codeOnly = false,
+      branch = "feat/a",
+      only = "",
+      patch = "",
+      fullCi = true,
+      fails = false,
+    } = {},
   ) {
     const gh = join(folder, "gh");
     writeFileSync(join(folder, "files"), files.map((file) => `modified\t${file}\n`).join(""));
-    // The nightly run's call asks how many commits `main` has had: one.
+    writeFileSync(join(folder, "patch"), patch);
+    // The nightly run's call asks how many commits `main` has had: one. A lockfile's lines are
+    // asked for with a filter that names `.patch`.
     writeFileSync(
       gh,
-      `#!/bin/bash\ncase "$2" in *commits*) echo 1 ;; *) cat "${join(folder, "files")}" ;; esac\n`,
+      `#!/bin/bash\ncase "$*" in *commits*) echo 1 ;; *.patch*) cat "${join(folder, "patch")}" ;; *) cat "${join(folder, "files")}" ;; esac\n`,
     );
     chmodSync(gh, 0o755);
     const output = join(folder, "output");
@@ -58,12 +69,14 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
         PR: "7",
         HEAD_REF: branch,
         ONLY: only,
+        FULL_CI: String(fullCi),
         LIGHT: String(light),
+        CODE_ONLY: String(codeOnly),
         GITHUB_OUTPUT: output,
       },
     });
     expect(ran.stderr).toBe("");
-    expect(ran.status).toBe(0);
+    expect(ran.status).toBe(fails ? 1 : 0);
     const outputs = Object.fromEntries(
       readFileSync(output, "utf8")
         .split("\n")
@@ -75,6 +88,7 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
       include?: { os: string; part: string; browsers: string; edge: boolean }[];
     };
     return {
+      said: ran.stdout,
       outputs,
       legs: include.map(({ os, part }) => `${os.split("-")[0]} ${part}`),
       packages: list("package-os"),
@@ -118,6 +132,40 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
     expect(run.outputs).toMatchObject({ run: "true", e2e: "true", light: "true" });
   });
 
+  describe("when a run can be code-only (#3168)", () => {
+    // Files that would have every other job run, the audit, the secrets and the scaffolds included.
+    const files = ["pnpm-lock.yaml", "lefthook.yml", "packages/publish/src/index.ts"];
+    const change = { files, patch: "+  electron@45.0.0:\n" };
+
+    it("keeps a light run to the code checks, the unit tests and the help check", () => {
+      const { outputs } = decide("pull_request", { ...change, light: true, codeOnly: true });
+      const jobs = { run: "true", check: "true", unit: "true", help: "true" };
+      expect(outputs).toEqual({ ...jobs, light: "true", "code-only": "true" });
+    });
+
+    it("runs every Linux job when the light run can't be code-only", () => {
+      const { outputs } = decide("pull_request", { ...change, light: true });
+      expect(outputs).toMatchObject({ light: "true", e2e: "true", storybook: "true" });
+      expect(outputs).toMatchObject({ audit: "true", secrets: "true", transfer: "true" });
+      expect(outputs["code-only"]).toBeUndefined();
+    });
+
+    it("changes nothing in a run that isn't light", () => {
+      const off = decide("pull_request", change);
+      expect(decide("pull_request", { ...change, codeOnly: true })).toEqual(off);
+      expect(off.legs).toEqual(windows);
+    });
+
+    it("runs everything for the release pull request, and only the help check for a help page", () => {
+      const branch = "release-please--branches--main--components--webforge";
+      const on = { light: true, codeOnly: true };
+      const release = decide("pull_request", { ...on, files: ["CHANGELOG.md"], branch });
+      expect(release.outputs.full).toBe("true");
+      const help = decide("pull_request", { ...on, files: ["docs/help/layers.md"] });
+      expect(help.outputs).toEqual({ run: "false", help: "true" });
+    });
+  });
+
   it.each(["schedule", "workflow_dispatch"])("runs everything on every system for %s", (event) => {
     const run = decide(event);
     expect(run.outputs).toMatchObject({ full: "true", run: "true", secrets: "true" });
@@ -147,13 +195,53 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
 
   it("runs the quick checks alone when Run workflow asks for them", () => {
     const { outputs } = decide("workflow_dispatch", { only: "quick" });
-    expect(outputs).toEqual({ run: "false", check: "true" });
+    expect(outputs).toEqual({ run: "false", check: "true", unit: "true" });
   });
 
   it("runs the Storybook shards alone when Run workflow asks for the screenshots (#2951)", () => {
     // No `full`: a pull request's three presets, the only ones with committed screenshots.
     const { outputs } = decide("workflow_dispatch", { only: "screenshots" });
     expect(outputs).toEqual({ run: "false", storybook: "true" });
+  });
+
+  it("runs macOS's jobs alone when Run workflow asks for them (#3084)", () => {
+    const run = decide("workflow_dispatch", { only: "macos" });
+    const { "e2e-matrix": _, "package-os": __, ...outputs } = run.outputs;
+    // No `full`: that's what release.yml's full pass and Storybook's every theme go by.
+    // Every template's site is opened there (`all-browsers`), as in a full run.
+    const said = { "macos-only": "true", run: "true", unit: "true", e2e: "true" };
+    expect(outputs).toEqual({ ...said, "all-browsers": "true" });
+    expect(run).toMatchObject({ legs: macos, packages: [MACOS] });
+    expect(run.browsers["macos export-firefox-webkit"]).toBe("firefox webkit");
+  });
+
+  it("refuses macOS's jobs while macOS is switched off", () => {
+    const run = decide("workflow_dispatch", { only: "macos", fullCi: false, fails: true });
+    expect(run.said).toContain("::error::macOS is switched off");
+    expect(run.outputs).toEqual({});
+  });
+
+  it("runs one of dialog-fit's rounds on Windows, and all for what moves a dialog (#3030)", () => {
+    const rounds = (files: string[], patch = "") =>
+      decide("pull_request", { files, patch }).outputs["fit-rounds"];
+    expect(rounds(["packages/editor-ui/src/dialog.tsx"])).toBe("one");
+    expect(rounds(["packages/model/src/site.ts", "e2e/app/dialog-fit/cases.ts"])).toBe("all");
+    expect(rounds(["apps/desktop/src/shared/title-bar.ts"])).toBe("all");
+    expect(rounds(["pnpm-lock.yaml"], "+  electron@45.0.0:\n")).toBe("all");
+    expect(rounds(["pnpm-lock.yaml"], "+  electron-to-chromium@1.6.0:\n")).toBe("one");
+    expect(rounds(["pnpm-lock.yaml"], "+  better-sqlite3@13.0.0:\n")).toBe("one");
+  });
+
+  it.each(["schedule", "workflow_dispatch"])("leaves no round out for %s (#3030)", (event) => {
+    expect(decide(event).outputs["fit-rounds"]).toBeUndefined();
+  });
+
+  it("runs macOS's packaged app for a new Electron or native module, and no other package", () => {
+    const packages = (patch: string) =>
+      decide("pull_request", { files: ["pnpm-lock.yaml"], patch }).packages;
+    expect(packages("+  electron@45.0.0:\n")).toEqual([WINDOWS, MACOS]);
+    expect(packages("+  better-sqlite3@13.0.0:\n")).toEqual([WINDOWS, MACOS]);
+    expect(packages("+  zod@5.0.0:\n")).toEqual([WINDOWS]);
   });
 
   it("runs everything for the release pull request", () => {
@@ -208,25 +296,35 @@ describe.skipIf(!runs)("what ci.yml's changes job decides", () => {
   );
 });
 
-describe.skipIf(!runs)("the test projects an export part runs (#3067)", () => {
+describe.skipIf(!runs)("the test projects an E2E part runs (#3067)", () => {
   let folder = "";
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), "webforge-ci-projects-"));
   });
   afterEach(() => rmSync(folder, { recursive: true, force: true }));
 
-  function choose(os: string, part: string, browsers: string, edge: string) {
+  function choose(
+    os: string,
+    part: string,
+    browsers: string,
+    edge: string,
+    { openedNext = false, fitRounds = "" } = {},
+  ) {
     const [output, summary] = [join(folder, "output"), join(folder, "summary")];
     writeFileSync(output, "");
     writeFileSync(summary, "");
     const ran = spawnSync("bash", ["-c", projects], {
       encoding: "utf8",
+      cwd: ROOT,
       env: {
         PATH: process.env.PATH ?? "",
         RUNNER_OS: os,
         PART: part,
         BROWSERS: browsers,
         EDGE: edge,
+        APP_GROUPS: "4",
+        OPENED_NEXT: String(openedNext),
+        FIT_ROUNDS: fitRounds,
         GITHUB_OUTPUT: output,
         GITHUB_STEP_SUMMARY: summary,
       },
@@ -234,6 +332,7 @@ describe.skipIf(!runs)("the test projects an export part runs (#3067)", () => {
     expect(ran.stderr).toBe("");
     expect(ran.status).toBe(0);
     return {
+      specs: [...readFileSync(output, "utf8").matchAll(/app\/[\w./-]+/g)].map(([spec]) => spec),
       projects: [...readFileSync(output, "utf8").matchAll(/--project=([\w-]+)/g)].map((m) => m[1]),
       log: ran.stdout,
       summary: readFileSync(summary, "utf8"),
@@ -264,15 +363,45 @@ describe.skipIf(!runs)("the test projects an export part runs (#3067)", () => {
     "are all a job was given, with nothing said left out: %s %s",
     (os, part, browsers, edge, all) => {
       const run = choose(os, part, browsers, edge);
-      expect(run).toEqual({ projects: ["export-setup", ...all], log: "", summary: "" });
+      expect(run).toEqual({ specs: [], projects: ["export-setup", ...all], log: "", summary: "" });
     },
   );
+
+  it("are the export alone where Linux's other jobs open it (#3084)", () => {
+    const run = choose("Linux", "export", "chromium", "", { openedNext: true });
+    expect(run.projects).toEqual(["export-setup"]);
+  });
+
+  it("leave out all but one of dialog-fit's rounds on Windows, and say so once (#3030)", () => {
+    const parts = [1, 2, 3, 4].map((part) =>
+      choose("Windows", `app-${part}`, "chromium", "false", { fitRounds: "one" }),
+    );
+    const rounds = parts.flatMap((part) => part.specs.filter((spec) => spec.includes("-fit/")));
+    expect(rounds).toEqual(["app/dialog-fit/960-dark.spec.ts"]);
+    for (const said of [parts[0]?.log, parts[0]?.summary]) {
+      expect(said).toContain("Its other rounds did not run there");
+    }
+    expect(parts.slice(1).map((part) => part.log + part.summary)).toEqual(["", "", ""]);
+  });
+
+  it.each([
+    ["Linux", "one"],
+    ["Windows", "all"],
+    ["Windows", ""],
+  ])("run every round on %s when told %j", (os, fitRounds) => {
+    const parts = [1, 2, 3, 4].map((part) => choose(os, `app-${part}`, "", "", { fitRounds }));
+    expect(parts.flatMap((part) => part.specs).toSorted()).toEqual(appSpecs(join(ROOT, "e2e")));
+    expect(parts.map((part) => part.log + part.summary).join("")).toBe("");
+  });
 
   it("are asked for with what `legs` gave the job", () => {
     const linux = jobs.get("e2e-linux") ?? "";
     expect(linux).toContain(`\n      BROWSERS: \${{ matrix.browsers || 'chromium' }}\n`);
     expect(stepOf(linux, "Choose the test projects")).toContain(
       `\n          EDGE: \${{ matrix.edge }}\n`,
+    );
+    expect(stepOf(linux, "Choose the test projects")).toContain(
+      `\n          OPENED_NEXT: \${{ runner.os == 'Linux' && needs.changes.outputs.all-browsers == 'true' }}\n          FIT_ROUNDS: \${{ needs.changes.outputs.fit-rounds }}\n`,
     );
   });
 });

@@ -152,6 +152,12 @@ export const componentCheck = {
   "componentCheck.no-such-option":
     "“{field}” is given “{name}”, which it doesn't take, so that does nothing. Check its spelling, or remove it.",
   "componentCheck.option-needed": "“{field}” isn't given its “{name}”, which it needs. Add it.",
+  "componentCheck.clock":
+    "This uses today's date or time. Your website shows the ones from when it was made, and they don't change for a visitor. Use a field for a date or a year, and don't show whether it's open now or a countdown.",
+  "componentCheck.alsoOn.one": "{problem} It's also on line {lines}.",
+  "componentCheck.alsoOn.other": "{problem} It's also on lines {lines}.",
+  "componentCheck.mayAlsoBeOn.one": "{problem} It may also be on line {lines}.",
+  "componentCheck.mayAlsoBeOn.other": "{problem} It may also be on lines {lines}.",
   "componentCheck.when": "{problem} {when}",
   "componentCheck.when.turned":
     "This happens once its images, links and texts are filled in, or its other settings are changed.",

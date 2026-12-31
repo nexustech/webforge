@@ -19,6 +19,7 @@ import {
   type ReadAnswer,
   type TryAnswer,
   VIEW_ANSWER_MAX,
+  VIEW_CLOCK_MAX,
   VIEW_ERROR_MAX,
   VIEW_LOADER,
   VIEW_MISSING_MAX,
@@ -27,6 +28,7 @@ import {
   type ViewAnswer,
   type ViewJob,
 } from "../shared/component-view-protocol.js";
+import { watchClock } from "./watched-clock.js";
 
 // The hidden view's page (6.23, ADR 0028 point 2): it asks main for a job, draws the component to
 // HTML and posts that back, one after another. It runs beside code someone else may have written,
@@ -119,6 +121,30 @@ export function startView(scope: Window & typeof globalThis): void {
     watchedHelpers(contract, (missing) => note(missing)),
   );
 
+  /** The line of `module`'s own code that `error` came from, where its stack has one. */
+  const lineIn = (error: { stack?: unknown }, module: string): number | undefined =>
+    Number(new RegExp(`${module}\\.js:(\\d+)`).exec(String(error.stack))?.[1]) || undefined;
+
+  /**
+   * The lines each component that's checked asked for the date or the time on, as its file loaded or
+   * as it was drawn, kept here as it loads only once; empty when no line is known.
+   */
+  const clocks = new Map<string, Set<number>>();
+  let checking: string | undefined;
+  const askedForNow = () => {
+    if (checking === undefined) return;
+    const lines = clocks.get(checking) ?? new Set();
+    clocks.set(checking, lines);
+    const line = lineIn(new Error(), checking);
+    if (line !== undefined && lines.size < VIEW_CLOCK_MAX) lines.add(line);
+  };
+
+  /** What a try of `module` says of the clock, whether it drew or threw. */
+  const clockOf = (module: string): Pick<TryAnswer, "clock"> => {
+    const lines = clocks.get(module);
+    return lines === undefined ? {} : { clock: [...lines] };
+  };
+
   /**
    * Loads and runs the component's code: what it is, or undefined for something else. A check's
    * view only reads and tries, so the first job a component has says which helpers it gets.
@@ -145,14 +171,21 @@ export function startView(scope: Window & typeof globalThis): void {
     return component;
   };
 
+  /** {@link load}, for a check: with what's worth warning of watched, before any of its code runs. */
+  const loadToCheck = (module: string) => {
+    if (checking === undefined) watchClock(scope, askedForNow);
+    checking = module;
+    return load(module, watched);
+  };
+
   /** What an error `module`'s own code threw says, and the line it threw it on. */
   const errorOf = (error: unknown, module: string) => {
     try {
       const { message, stack } = error as { message?: unknown; stack?: unknown };
-      const line = Number(new RegExp(`${module}\\.js:(\\d+)`).exec(String(stack))?.[1]);
+      const line = lineIn({ stack }, module);
       return {
         details: String(message ?? error).slice(0, VIEW_ERROR_MAX),
-        ...(line > 0 ? { line } : {}),
+        ...(line === undefined ? {} : { line }),
       };
     } catch {
       // Something that can't even be read as an error.
@@ -163,7 +196,7 @@ export function startView(scope: Window & typeof globalThis): void {
   /** Runs the component's code for what it says of itself, and draws nothing. */
   const read = async (module: string): Promise<ReadAnswer> => {
     try {
-      const component = await load(module, watched);
+      const component = await loadToCheck(module);
       return component === undefined
         ? { status: "unread", reason: "not-a-component" }
         : { status: "read", descriptor: component.descriptor };
@@ -203,7 +236,7 @@ export function startView(scope: Window & typeof globalThis): void {
       ({ status: "untried", reason }) satisfies TryAnswer;
     let component: ReturnType<typeof readComponent>;
     try {
-      component = await load(module, watched);
+      component = await loadToCheck(module);
     } catch {
       return untried("load");
     }
@@ -221,9 +254,14 @@ export function startView(scope: Window & typeof globalThis): void {
       } catch {
         // What it's watched with isn't quite the values: only the first draw says it fails.
       }
-      return { status: "tried", html, missing: [...missing.values()] };
+      return { status: "tried", html, missing: [...missing.values()], ...clockOf(module) };
     } catch (error) {
-      return { status: "untried", reason: "threw", ...errorOf(error, module) };
+      return {
+        status: "untried",
+        reason: "threw",
+        ...errorOf(error, module),
+        ...clockOf(module),
+      };
     } finally {
       note = () => undefined;
     }

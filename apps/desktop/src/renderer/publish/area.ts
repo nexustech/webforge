@@ -73,6 +73,16 @@ export const publishArea: Area<WindowContext> = {
     const { outcomes } = publish;
     // Made once, as the dialog's destinations controller keeps the first it's given (#2010).
     const notify = (message: string) => toast.error(message);
+    // Not over a Publish opened since, a version's perhaps, which is the person's (#2581).
+    const openPublish = () => {
+      if (!publish.state.getState().open) publish.open();
+    };
+    // Longer than most, as it's two sentences and a button (#3138).
+    const notifyClosed = (message: string) =>
+      toast.error(message, {
+        action: { label: t("publish.netlify.openPublish"), onClick: openPublish },
+        duration: 12_000,
+      });
     // Site Settings offers Netlify Forms once the site has a Netlify destination (4.2).
     const onListed = (destinations: readonly { readonly kind: string }[]) => {
       onNetlify.setState(
@@ -118,6 +128,7 @@ export const publishArea: Area<WindowContext> = {
         netlify: { ...publish.netlify, canSignIn: signInOffered },
         sessionId: siteSession,
         notify,
+        notifyClosed,
         webAddress: () => session.history.document.getState().settings.address.url,
         onSaved: (destination) => {
           fillWebAddress(session, destination);

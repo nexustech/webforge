@@ -9,6 +9,7 @@ import type { AppFeature } from "../app-feature.js";
 import { firstUse } from "../first-use.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
+import { createOperations } from "../operations.js";
 import { type EventWindow, sendEvent } from "../send-event.js";
 import { type OpenProject, staleFailure, withProject, withSite } from "../with-site.js";
 import type { ComponentDrawing } from "./component-drawing.js";
@@ -57,9 +58,17 @@ export function componentViewFeature(
   const draw = (...asked: Parameters<ComponentDrawing["draw"]>): Promise<DrawResult> =>
     ofViews(({ drawing }) => drawing.draw(...asked));
 
-  // For the site open now, though nothing of it is read: the check ends as it closes.
-  const check = (_projectId: string, source: string): Promise<CheckResult> =>
-    ofViews((loaded) => loaded.check.check(source));
+  /** The checks asked for, by the ids their windows gave them. */
+  const checks = createOperations();
+
+  // For the site open now, though nothing of it is read: the check ends as it closes. Its id is known
+  // before anything is waited for, so a cancel can come as early as it likes.
+  const check = (_projectId: string, operationId: string, source: string): Promise<CheckResult> =>
+    checks.run<CheckResult>(
+      operationId,
+      () => ({ status: "failed", reason: "unknown" }),
+      (cancelled) => ofViews((loaded) => loaded.check.check(source, cancelled)),
+    );
 
   const chooseAndRead = async (sessionId: string): Promise<ChosenComponentFile> => {
     try {
@@ -82,6 +91,10 @@ export function componentViewFeature(
       registerDomain(ipc, isTrustedSender, componentsChannels, {
         draw: withProject(session, draw),
         check: withProject(session, check),
+        cancelCheck: async (operationId) => {
+          checks.cancel(operationId);
+          return null;
+        },
         chooseFile: withSite(session, chooseAndRead, staleFailure),
       });
     },

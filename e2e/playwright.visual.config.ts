@@ -27,7 +27,9 @@ export default defineConfig({
   // local `pnpm visual:docker`, and over 30 s in a full one, with six workers. At 30 s, whichever
   // was unluckiest timed out (#754). A minute still fails a story that hangs.
   timeout: 60_000,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: process.env.CI
+    ? [["list"], ["./long-test.reporter.ts"], ["html", { open: "never" }]]
+    : "list",
   snapshotPathTemplate: "{testDir}/__screenshots__/{arg}{ext}",
   expect: {
     // Likewise, a tall page's full-page screenshot, taken until two in a row match, took over the
@@ -52,9 +54,9 @@ export default defineConfig({
     launchOptions: { args: ["--disable-best-effort-tasks"] },
   },
   projects: [
-    // The stories, and the checks that the screenshot tolerance sees a missing panel (#281) and that
-    // the browser draws nothing in the background (#2897).
-    { name: "stories", testMatch: /(?:stories|tolerance|background-drawing)\.spec\.ts$/ },
+    // The stories, and the checks that the screenshot tolerance sees a missing panel (#281), that
+    // the browser draws nothing in the background (#2897) and that axe sees inside a frame (#3084).
+    { name: "stories", testMatch: /(?:stories|tolerance|background-drawing|axe)\.spec\.ts$/ },
     {
       name: "template-thumbnails",
       testMatch: /template-thumbnails\.spec\.ts$/,

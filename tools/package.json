@@ -6,8 +6,10 @@
   "type": "module",
   "exports": {
     "./bundle-side-effects": "./src/bundle-side-effects.ts",
+    "./ci-headroom": "./src/ci-headroom.ts",
     "./ci-of": "./src/ci-of.ts",
     "./e2e-groups": "./src/e2e-groups.ts",
+    "./full-pass": "./src/full-pass.ts",
     "./lib/*": "./src/lib/*.ts",
     "./scaffold/*": "./src/scaffold/*.ts",
     "./third-party-notices": "./src/third-party-notices.ts",
@@ -18,6 +20,7 @@
     "@webforge/i18n": "workspace:*",
     "@webforge/storage": "workspace:*",
     "@webforge/templates": "workspace:*",
+    "@webforge/test-run": "workspace:*",
     "@webforge/themes": "workspace:*",
     "fflate": "0.8.3",
     "zod": "catalog:"

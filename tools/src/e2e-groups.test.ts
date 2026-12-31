@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   appSpecs,
+  FIT_ROUND,
   GROUPS,
   groupsFor,
+  oneFitRound,
   problems,
   readDurations,
   run,
@@ -124,6 +126,28 @@ describe("the specs on disk and the durations file", () => {
     expect(problems(specsOnDisk, groups)).toEqual([]);
     expect(gap(groups.map((group) => group.seconds))).toBeLessThan(0.1);
   });
+
+  it("leaves out dialog-fit's rounds but one, and balances what's left (#3030)", () => {
+    const left = oneFitRound(specsOnDisk);
+    const out = specsOnDisk.filter((spec) => !left.includes(spec));
+    // The rounds alone: its other specs, beside its folder, always run.
+    expect(out.length).toBeGreaterThan(5);
+    expect(out.every((spec) => spec.startsWith("app/dialog-fit/"))).toBe(true);
+    expect(left).toEqual(
+      expect.arrayContaining([FIT_ROUND, "app/dialog-fit-checks.spec.ts", "app/add.spec.ts"]),
+    );
+    const groups = groupsFor(left, durations.seconds.windows, GROUPS.windows);
+    expect(problems(left, groups)).toEqual([]);
+    expect(gap(groups.map((group) => group.seconds))).toBeLessThan(0.1);
+    expect(() => oneFitRound(out)).toThrow("960-dark.spec.ts isn't on disk");
+  });
+
+  it("leaves in the round with the keyboard's rules, 7 and 8", () => {
+    const rounds = readFileSync(join(ROOT, "e2e/app/dialog-fit/rounds.ts"), "utf8");
+    const own = rounds.split(`slug: "${basename(FIT_ROUND, ".spec.ts")}"`)[1];
+    const rules = /\brules: \[([\d, ]+)\]/.exec(own ?? "")?.[1]?.split(", ");
+    expect(rules).toEqual(expect.arrayContaining(["7", "8"]));
+  });
 });
 
 describe("the command line", () => {
@@ -149,6 +173,15 @@ describe("the command line", () => {
     expect(run(["linux"], root)).toHaveProperty("error");
     expect(run(["linux", "4/3"], root)).toEqual({ error: "There's no group 4/3." });
     expect(run(["linux", "0/3"], root)).toEqual({ error: "There's no group 0/3." });
+    expect(run(["windows", "1/4", "--one-round"], root)).toHaveProperty("error");
+  });
+
+  it("splits all but dialog-fit's other rounds with --one-fit-round", () => {
+    const all = [1, 2, 3, 4].flatMap((group) => {
+      const each = run(["Windows", `${group}/4`, "--one-fit-round"], root);
+      return "out" in each ? each.out.split(" ") : [];
+    });
+    expect(all.toSorted()).toEqual(oneFitRound(appSpecs(join(root, "e2e"))));
   });
 
   it("sums up each system's groups", () => {

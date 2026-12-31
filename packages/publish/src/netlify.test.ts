@@ -1,6 +1,11 @@
 import { FAKE_TOKEN, fakeNetlify } from "@webforge/test-utils/netlify";
 import { describe, expect, it, vi } from "vitest";
-import { netlifyClient, netlifyPublisher, netlifySiteAccess } from "./netlify.js";
+import {
+  type NetlifyOptions,
+  netlifyClient,
+  netlifyPublisher,
+  netlifySiteAccess,
+} from "./netlify.js";
 import type { BuildOutput, PublishEvent } from "./publisher.js";
 
 const bytes = (text: string) => new TextEncoder().encode(text);
@@ -20,15 +25,64 @@ async function collect(events: AsyncIterable<PublishEvent>): Promise<PublishEven
   return all;
 }
 
-async function setUp() {
-  const netlify = fakeNetlify();
-  const options = { token: FAKE_TOKEN, fetch: netlify.fetch, pollIntervalMs: 1, retryBaseMs: 1 };
+async function setUp(more: Partial<NetlifyOptions> = {}, netlify = fakeNetlify()) {
+  const options = {
+    token: FAKE_TOKEN,
+    fetch: netlify.fetch,
+    pollIntervalMs: 1,
+    retryBaseMs: 1,
+    ...more,
+  };
   const client = netlifyClient(options);
   const { id: siteId } = await client.createSite("rosas-bakery");
   return { netlify, client, publisher: netlifyPublisher(options), siteId };
 }
 
 const signal = () => new AbortController().signal;
+
+/** What `asked` came to: the failure it ended in, or what it gave. */
+const outcomeOf = (asked: Promise<unknown> | undefined) => asked?.catch((error: unknown) => error);
+/** Cancelled: in time as far as Netlify says, or not known. */
+const cancelled = (unsure: boolean) => ({ name: "PublishError", code: "cancelled", unsure });
+
+/**
+ * Netlify, with the person pressing Cancel around the first request `method` `path`: as it's sent,
+ * once it's `done` but its answer hasn't come, or with that answer. `lost` drops the answer.
+ * `cancelLimitMs` is given only where Netlify never settles the deploy, so it's always reached.
+ */
+async function cancelledAt(
+  method: string,
+  path: RegExp,
+  when: "sent" | "done" | "lost" | "answered",
+  cancelLimitMs = 600_000,
+) {
+  const controller = new AbortController();
+  const netlify = fakeNetlify();
+  const hit = { armed: false };
+  const fetching: typeof fetch = async (input, init) => {
+    const { pathname } = new URL(String(input));
+    if (!hit.armed || (init?.method ?? "GET") !== method || !path.test(pathname)) {
+      return netlify.fetch(input, init);
+    }
+    hit.armed = false;
+    if (when === "sent") controller.abort();
+    const response = await netlify.fetch(input, init);
+    controller.abort();
+    if (when === "lost") throw new TypeError("fetch failed");
+    // As a request `fetch` was told to stop ends, though Netlify has done what it asked.
+    if (when === "done") init?.signal?.throwIfAborted();
+    return response;
+  };
+  const up = await setUp({ fetch: fetching, cancelLimitMs }, netlify);
+  return {
+    ...up,
+    signal: controller.signal,
+    arm: () => {
+      hit.armed = true;
+    },
+    asked: (what: RegExp) => netlify.requests.filter((r) => what.test(`${r.method} ${r.path}`)),
+  };
+}
 
 describe("netlifyPublisher.publish", () => {
   it("uploads every file on the first deploy, assets first and index.html last", async () => {
@@ -256,21 +310,218 @@ describe("netlifyPublisher.publish", () => {
   });
 });
 
-describe("netlifyPublisher.restore (#70)", () => {
-  /** The deploy id a publish of `files` went live as. */
-  async function deployOf(
-    publisher: Awaited<ReturnType<typeof setUp>>["publisher"],
-    siteId: string,
-    files: Record<string, string>,
-  ) {
-    const events = await collect(publisher.publish(build(files), { siteId }, signal()));
-    const published = events.find((event) => event.type === "published");
-    if (published?.type !== "published" || published.version === undefined) {
-      throw new Error("not published");
-    }
-    return published.version;
+/** The deploy id a publish of `files` went live as. */
+async function deployOf(
+  publisher: Awaited<ReturnType<typeof setUp>>["publisher"],
+  siteId: string,
+  files: Record<string, string>,
+) {
+  const events = await collect(publisher.publish(build(files), { siteId }, signal()));
+  const published = events.find((event) => event.type === "published");
+  if (published?.type !== "published" || published.version === undefined) {
+    throw new Error("not published");
+  }
+  return published.version;
+}
+
+describe("a publish cancelled once Netlify may have it all (#3144)", () => {
+  const CHANGED = { ...site, "index.html": "<h1>New menu</h1>" };
+  const OLD_HOME = site["index.html"];
+  const CANCEL = /^POST .*\/cancel$/;
+
+  /** Where Cancel is pressed, and what is published: with nothing to send, the first site again. */
+  const MOMENTS = [
+    ["the deploy is made, with nothing to send", "POST", /\/deploys$/, "answered", site],
+    ["the last file has arrived", "PUT", /index\.html$/, "done", CHANGED],
+    ["Netlify works on it", "GET", /\/deploys\/[^/]+$/, "answered", CHANGED],
+  ] as const;
+
+  for (const [moment, method, path, when, files] of MOMENTS) {
+    describe(`as ${moment}`, () => {
+      const publishing = async (
+        does: "stops" | "too-late" | "ignored",
+        { polls = 1_000_000, limitMs }: { polls?: number; limitMs?: number } = {},
+      ) => {
+        const run = await cancelledAt(method, path, when, limitMs);
+        await deployOf(run.publisher, run.siteId, site);
+        run.netlify.processing(polls);
+        run.netlify.cancelling(does);
+        run.arm();
+        const outcome = await outcomeOf(
+          collect(run.publisher.publish(build(files), { siteId: run.siteId }, run.signal)),
+        );
+        expect(run.asked(CANCEL)).toHaveLength(1);
+        return { ...run, outcome, home: run.netlify.live(run.siteId, "index.html") };
+      };
+      const published = { type: "published", url: "https://rosas-bakery.netlify.app" };
+
+      it("is cancelled, the live site left as it was, when Netlify stops it", async () => {
+        const { outcome, home } = await publishing("stops");
+        expect(outcome).toMatchObject(cancelled(false));
+        expect(home).toBe(OLD_HOME);
+      });
+
+      it("is published when it had just gone live", async () => {
+        const { outcome, home } = await publishing("too-late");
+        expect((outcome as PublishEvent[]).at(-1)).toMatchObject(published);
+        expect(home).toBe(files["index.html"]);
+      });
+
+      it("is published when Netlify carries on, and it goes live", async () => {
+        const { outcome, home } = await publishing("ignored", { polls: 3 });
+        expect((outcome as PublishEvent[]).at(-1)).toMatchObject(published);
+        expect(home).toBe(files["index.html"]);
+      });
+
+      it("is unsure when Netlify hasn't settled it in time", async () => {
+        const { outcome } = await publishing("ignored", { limitMs: 50 });
+        expect(outcome).toMatchObject(cancelled(true));
+      });
+    });
   }
 
+  it("is cancelled when the deploy is gone, and unsure when Netlify can't be reached", async () => {
+    for (const [status, unsure] of [
+      [404, false],
+      ["network", true],
+    ] as const) {
+      const run = await cancelledAt("PUT", /index\.html$/, "done");
+      run.netlify.failNext("POST", /\/cancel$/, status);
+      run.netlify.failNext("GET", /^\/deploys\//, status, { times: 4 });
+      run.arm();
+      const { publisher, siteId } = run;
+      await expect(
+        collect(publisher.publish(build(site), { siteId }, run.signal)),
+      ).rejects.toMatchObject(cancelled(unsure));
+    }
+  });
+
+  it("reads what became of the deploy when Netlify never answers the cancel", async () => {
+    const netlify = fakeNetlify();
+    const controller = new AbortController();
+    const hangs: typeof fetch = async (input, init) => {
+      if (String(input).endsWith("/cancel")) {
+        return new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        });
+      }
+      const response = await netlify.fetch(input, init);
+      if (init?.method === "PUT" && String(input).endsWith("index.html")) controller.abort();
+      return response;
+    };
+    const { publisher, siteId } = await setUp({ fetch: hangs, cancelLimitMs: 5_000 }, netlify);
+
+    const events = await collect(publisher.publish(build(site), { siteId }, controller.signal));
+
+    expect(events.at(-1)).toMatchObject({ type: "published" });
+  });
+
+  it("is unsure when what became of asking for the deploy isn't known", async () => {
+    const run = await cancelledAt("POST", /\/deploys$/, "lost");
+    run.arm();
+    await expect(
+      collect(run.publisher.publish(build(site), { siteId: run.siteId }, run.signal)),
+    ).rejects.toMatchObject(cancelled(true));
+  });
+
+  it("asks for no deploy again once cancelled, and is sure of one Netlify refused", async () => {
+    for (const status of [429, 422]) {
+      const run = await cancelledAt("POST", /\/deploys$/, "answered");
+      run.netlify.failNext("POST", /\/deploys$/, status);
+      run.arm();
+      await expect(
+        collect(run.publisher.publish(build(site), { siteId: run.siteId }, run.signal)),
+      ).rejects.toMatchObject(cancelled(false));
+      expect(run.asked(/^POST .*\/deploys$/)).toHaveLength(1);
+    }
+  });
+
+  it("is sure at once with files still to send, though Netlify never answers", async () => {
+    const netlify = fakeNetlify();
+    const asked = Promise.withResolvers<void>();
+    const silent: typeof fetch = (input, init) => {
+      if (!String(input).endsWith("/cancel")) return netlify.fetch(input, init);
+      asked.resolve();
+      return new Promise(() => undefined);
+    };
+    const { publisher, siteId } = await setUp({ fetch: silent }, netlify);
+    const controller = new AbortController();
+    const run = (async () => {
+      for await (const event of publisher.publish(build(site), { siteId }, controller.signal)) {
+        if (event.type === "uploading" && event.path === "index.html") controller.abort();
+      }
+    })();
+    await expect(run).rejects.toMatchObject(cancelled(false));
+    await asked.promise;
+    expect(netlify.uploads()).not.toContain("index.html");
+  });
+
+  it("says it's finishing once everything is sent", async () => {
+    const { publisher, siteId } = await setUp();
+    const events = await collect(publisher.publish(build(site), { siteId }, signal()));
+    expect(events.slice(-3).map(({ type }) => type)).toEqual([
+      "uploading",
+      "finishing",
+      "published",
+    ]);
+  });
+});
+
+describe("a restore cancelled (#3144)", () => {
+  /** A restore of the site's first deploy, a newer one live, with Cancel pressed as given. */
+  async function restoring(
+    ...at: readonly [method: string, path: RegExp, when: "sent" | "done" | "lost" | "answered"]
+  ) {
+    const run = await cancelledAt(...at);
+    const first = await deployOf(run.publisher, run.siteId, site);
+    await deployOf(run.publisher, run.siteId, { ...site, "index.html": "<h1>New menu</h1>" });
+    run.arm();
+    const restore = () =>
+      outcomeOf(run.publisher.restore?.(first, { siteId: run.siteId }, run.signal));
+    return { ...run, restore, home: () => run.netlify.live(run.siteId, "index.html") };
+  }
+  const RESTORE = /\/restore$/;
+  const restored = { type: "published", restored: true, url: "https://rosas-bakery.netlify.app" };
+
+  it("restores nothing when it's cancelled before the restore is sent", async () => {
+    const { restore, asked, home } = await restoring("GET", /\/deploys\/[^/]+$/, "answered");
+    expect(await restore()).toMatchObject(cancelled(false));
+    expect(asked(RESTORE)).toHaveLength(0);
+    expect(home()).toBe("<h1>New menu</h1>");
+  });
+
+  it.each([
+    ["as it's sent", "POST", RESTORE, "sent"],
+    ["before its answer comes", "POST", RESTORE, "done"],
+    ["as the site's address is read", "GET", /\/sites\/[^/]+$/, "done"],
+  ] as const)("is live once the restore is sent: cancelled %s", async (_, method, path, when) => {
+    const { restore, home } = await restoring(method, path, when);
+    expect(await restore()).toMatchObject(restored);
+    expect(home()).toBe(site["index.html"]);
+  });
+
+  it("is unsure when the restore's answer is lost, and sure when it's refused", async () => {
+    const lost = await restoring("POST", RESTORE, "lost");
+    expect(await lost.restore()).toMatchObject(cancelled(true));
+
+    for (const status of [429, 404]) {
+      const refused = await restoring("POST", RESTORE, "answered");
+      refused.netlify.failNext("POST", RESTORE, status);
+      expect(await refused.restore()).toMatchObject(cancelled(false));
+      expect(refused.asked(RESTORE)).toHaveLength(1);
+      expect(refused.home()).toBe("<h1>New menu</h1>");
+    }
+  });
+
+  it("is live, at the restore's own address, though the site can't be read after it", async () => {
+    const { netlify, publisher, siteId } = await setUp();
+    const first = await deployOf(publisher, siteId, site);
+    netlify.failNext("GET", /^\/sites\//, "network", { times: 4 });
+    expect(await publisher.restore?.(first, { siteId }, signal())).toMatchObject(restored);
+  });
+});
+
+describe("netlifyPublisher.restore (#70)", () => {
   it("puts an earlier deploy Netlify still keeps back live, sending nothing", async () => {
     const { netlify, publisher, siteId } = await setUp();
     const first = await deployOf(publisher, siteId, site);

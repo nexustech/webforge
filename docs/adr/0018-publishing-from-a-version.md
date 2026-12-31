@@ -32,7 +32,7 @@
   - runs `publishSite` on the build in memory;
   - streams `PublishRunEvent`s back as `progress`, which gains a publish variant;
   - ends with a `published` outcome: the live check's result and the publisher's `version`, such as Netlify's deploy id. Main records both.
-- **Cancel reuses `cancel`.** It stops the build, or the upload as `publishSite` does, leaving the previous site usable.
+- **Cancel reuses `cancel`.** It stops the build, or the upload as `publishSite` does, leaving the previous site usable. One that comes too late, or that Netlify can't answer for, says so (ADR 0006 decision 3, #3144).
 - **Short calls stay in main:** Test connection, reading a host key and Netlify sign-in (4.3, ADR 0006 §4). They build nothing and finish in seconds. So `basic-ftp` and `ssh2` load in both processes.
 - **Alternatives:**
   - _Main runs `publishSite`_, the obvious route since the secrets are there. Every built file would be cloned into main, undoing R15's memory work, and main's event loop, which also serves IPC and autosave, would sit on the upload path.
@@ -70,7 +70,7 @@
   1. In one turn of main's event loop, so no autosave commit lands between them, main reads the site (`readSite`, migrated) and the manifest of its documents, as `saveVersion` would take it, and runs the gate on that `SiteDoc` (decision 4). A _Must fix_ stops here, with nothing saved.
   2. It sends that `SiteDoc` in the worker's `publish` job (decision 1), and holds the manifest.
   3. **A publish that finishes** (`published`, whatever the live check found) saves the "Published …" version from the held manifest, and records where it went and the live check's result on it (`published_to`, #664).
-  4. **One that doesn't** (the build or the upload failed, the host refused it, or the person cancelled) saves nothing. Five failed attempts during an outage leave no versions behind to push real ones out of the last 20 automatic versions (P3), or to be offered for republishing.
+  4. **One that doesn't** (the build or the upload failed, the host refused it, or the person cancelled in time) saves nothing. Five failed attempts during an outage leave no versions behind to push real ones out of the last 20 automatic versions (P3), or to be offered for republishing.
 
   What went live is the version recorded, by construction. The held manifest's blobs stay in the file meanwhile: garbage collection runs only when the site closes (A1), and closing cancels a publish first. `ProjectStore.saveVersion` takes the held manifest for this (#664).
 - **Republish (4.6) is the same flow** from a stored version: main reads it with `ProjectStore.readVersionSite(id)`, which migrates as `readSite` does (#664), gates it and publishes it. Nothing new is saved: a publish that finishes records itself on that version (`published_to`). The renderer never opens the version.

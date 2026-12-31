@@ -26,6 +26,9 @@ export const VIEW_ANSWER_MAX = 2_000_000;
 /** The longest text of an error a view gives, in characters. */
 export const VIEW_ERROR_MAX = 500;
 
+/** The most lines that ask for the date or the time one try gives. */
+export const VIEW_CLOCK_MAX = 1_000;
+
 /** What a job is to do; see {@link ViewJob}. */
 type ViewTask =
   /** Only what the component says of itself is read, for its check (C8, #2166). */
@@ -89,6 +92,12 @@ export const VIEW_MISSING_MAX = 20;
 export const VIEW_NAME_MAX = 200;
 
 /**
+ * The lines that asked for the present date or time, as the component's file loaded or in any draw so
+ * far (#3137): none when no line is known, and left out when nothing asked.
+ */
+type AskedForNow = readonly number[] | undefined;
+
+/**
  * What the page posts for a try: the HTML and each name the code uses that isn't there, or why
  * there's none, with the error it threw as {@link ReadAnswer} has one.
  */
@@ -102,12 +111,14 @@ export type TryAnswer =
         /** The list whose item's field it is, or the helper. */
         readonly of?: string | undefined;
       }[];
+      readonly clock?: AskedForNow;
     }
   | {
       readonly status: "untried";
       readonly reason: ViewFailure;
       readonly details?: string | undefined;
       readonly line?: number | undefined;
+      readonly clock?: AskedForNow;
     };
 
 /** What the page posts for a job. */

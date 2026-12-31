@@ -6,6 +6,7 @@ import {
   cutShort,
   failedTests,
   isE2eJob,
+  jobsOrNone,
   logArgs,
   logLineText,
   RETRY_PAUSES_MS,
@@ -13,6 +14,9 @@ import {
   readJobsPage,
   retryable,
 } from "./ci-runs.js";
+
+/** GitHub's CLI, for what never calls it. */
+const noGh: GhAsync = () => Promise.reject(new Error("Not called"));
 
 describe("cutShort", () => {
   it("says the list was cut when gh gave as many runs as asked, cancelled ones included", () => {
@@ -117,6 +121,25 @@ describe("counted (#1903)", () => {
       "Stopped at the budget of 12 GitHub API calls, retries included: give fewer runs.",
     );
     expect(spent.used()).toBe(12);
+  });
+});
+
+describe("jobsOrNone", () => {
+  const read = (error: Error) => () => Promise.reject(error);
+  const run = { databaseId: 7, conclusion: "success" };
+
+  it("passes over a run GitHub won't list, and says so", async () => {
+    const said: string[] = [];
+    const none = await jobsOrNone(read(new Error("HTTP 502")), counted(noGh, 1, ""), run, (line) =>
+      said.push(line),
+    );
+    expect(none).toEqual([]);
+    expect(said).toEqual(["Run 7's jobs couldn't be listed: it isn't counted."]);
+  });
+
+  it("stops at a spent budget, as a report on the rest would look whole", async () => {
+    const reading = jobsOrNone(read(new BudgetSpent("spent")), counted(noGh, 1, ""), run, () => {});
+    await expect(reading).rejects.toThrow("spent");
   });
 });
 

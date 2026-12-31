@@ -41,7 +41,7 @@ export function nodesOf(prefix: string) {
 
 /**
  * The export pipeline (`template-export.ts`), loaded only when a build runs: the specs import the
- * site modules for their folders, and the Firefox and WebKit job runs them in Playwright's container
+ * site modules for their folders, and Linux's exported-site jobs run them in Playwright's container
  * without the setup (`--no-deps`), where nothing should load the pipeline's image encoding or what
  * it brings with it (#1983).
  */
