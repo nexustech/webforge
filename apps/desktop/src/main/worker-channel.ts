@@ -1,3 +1,4 @@
+import { startTimeLimit } from "@webforge/publish/time-limit";
 import { workerCrashSchema } from "../shared/error-details.js";
 import {
   type JobOf,
@@ -7,7 +8,6 @@ import {
 } from "../shared/export-worker-protocol.js";
 import type { JobProgress } from "../shared/worker-channel-protocol.js";
 import { fromWorkerSchema, type ToWorker } from "../shared/worker-channel-protocol.js";
-import { startTimeLimit } from "./time-limit.js";
 import type { WorkerProcess } from "./worker-process.js";
 
 /** Why a job gave no outcome: the channel's own reasons, or the worker's (`invalid-job`, `unexpected`). */

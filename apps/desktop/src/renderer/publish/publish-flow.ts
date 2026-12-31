@@ -84,7 +84,10 @@ export function publishFailure(
   switch (result.reason) {
     case "failed":
     case "unknown":
-      return stageFailure(reached);
+      // One that only had old files to remove never got to sending, but did change the host (#3177).
+      return result.partWay === true && reached !== "uploading"
+        ? t("publish.failed.failed")
+        : stageFailure(reached);
     case "not-drawn":
       return version
         ? t("publish.republish.failed.not-drawn", namedNotDrawn(result))
@@ -148,18 +151,46 @@ async function publishThrough(
   }
 }
 
-/** The one notice that a cancelled publish to `destinationId` may be live. */
-const cancelUnsureId = (destinationId: string) => `publish.run.cancelUnsure.${destinationId}`;
+/** The one notice that a publish to `destinationId` that stopped may have changed the website. */
+const mayHaveChangedId = (destinationId: string) => `publish.run.mayHaveChanged.${destinationId}`;
 
 /**
- * Says that a cancelled publish to `destinationId` may be live (#3144). It's all the person hears
- * of it, so it stays until they close it or a publish there is live.
+ * Says that a publish to `destinationId` that stopped may have changed the website (#3144, #3177).
+ * It's all the person hears of it, so it stays until they close it or a publish there is live.
  */
-export function sayCancelUnsure(destinationId: string): void {
-  toast.error(t("publish.run.cancelUnsure"), {
-    id: cancelUnsureId(destinationId),
+function sayMayHaveChanged(destinationId: string, message: string, description?: string): void {
+  toast.error(message, {
+    id: mayHaveChangedId(destinationId),
+    // One already there keeps what it isn't given.
+    description: description ?? null,
     ...UNTIL_CLOSED,
   });
+}
+
+/**
+ * Says what a cancelled publish to `destinationId` may have left on the website; nothing when it
+ * stopped in time. `version`: it was republishing a saved one.
+ */
+export function sayCancelled(
+  destinationId: string,
+  { unsure, partWay, canGoBack }: Omit<Extract<PublishResult, { status: "cancelled" }>, "status">,
+  { version = false }: { readonly version?: boolean } = {},
+): void {
+  if (partWay === true) {
+    const message = version
+      ? t("publish.run.partWay.republish")
+      : canGoBack === true
+        ? t("publish.run.partWay")
+        : t("publish.run.partWay.first");
+    sayMayHaveChanged(destinationId, message);
+  } else if (unsure === true) {
+    sayMayHaveChanged(destinationId, t("publish.run.cancelUnsure"));
+  }
+}
+
+/** Says why a publish to `destinationId` failed part-way, and that the website may have changed. */
+export function sayFailedPartWay(destinationId: string, why: string): void {
+  sayMayHaveChanged(destinationId, why, t("publish.run.partWay.detail"));
 }
 
 /**
@@ -204,8 +235,8 @@ async function publishChecked(
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);
-        // What's live there is known now, whatever a cancelled publish before it did.
-        toast.dismiss(cancelUnsureId(destination.id));
+        // What's live there is known now, whatever a stopped publish before it did.
+        toast.dismiss(mayHaveChangedId(destination.id));
         const { status: _published, leftOut, ...live } = result;
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);
@@ -213,8 +244,8 @@ async function publishChecked(
       }
       case "cancelled":
         toast.dismiss(progress);
-        // Not closed as if nothing had changed: the website may have (#3144).
-        if (result.unsure === true) sayCancelUnsure(destination.id);
+        // Not closed as if nothing had changed, when the website may have (#3144, #3177).
+        sayCancelled(destination.id, result, { version: versionId !== undefined });
         return;
       case "must-fix":
         if (versionId !== undefined) {
@@ -245,7 +276,12 @@ async function publishChecked(
           replaceOtherSite = true;
           continue;
         }
-        fail(publishFailure(result, site, { reached, version: versionId !== undefined }));
+        {
+          const why = publishFailure(result, site, { reached, version: versionId !== undefined });
+          if (result.partWay !== true) return void fail(why);
+          toast.dismiss(progress);
+          sayFailedPartWay(destination.id, why);
+        }
         return;
     }
   }

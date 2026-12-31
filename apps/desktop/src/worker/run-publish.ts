@@ -145,8 +145,9 @@ async function outcomeOf(
 function failureOf(error: unknown): PublishOutcome {
   if (error instanceof PublishError) {
     const { code, unsure } = error;
-    if (code !== "cancelled") return { type: "failed", code, detail: code };
-    return { type: "cancelled", ...(unsure ? { unsure } : {}) };
+    const partWay = error.partWay ? { partWay: true as const } : {};
+    if (code !== "cancelled") return { type: "failed", code, detail: code, ...partWay };
+    return { type: "cancelled", ...(unsure ? { unsure } : {}), ...partWay };
   }
   return buildFailureOf(error) ?? { type: "failed", code: "failed", detail: "unexpected" };
 }

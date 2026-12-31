@@ -290,6 +290,9 @@ export default {
           // Declared subpath export: @webforge/publish/ports (ports browsers and fetch reach,
           // node:net only, for main's listeners and the tests' and E2E's servers, #1492).
           "^packages/publish/src/ports\\.ts$",
+          // Declared subpath export: @webforge/publish/time-limit (a limit that can start again, with
+          // no imports, for main's workers, #3177).
+          "^packages/publish/src/time-limit\\.ts$",
           // Declared subpath export: @webforge/themes/font-plan (zod only: no font catalogue, so
           // the preload and the catalogue build under plain Node can take it).
           "^packages/themes/src/fonts/plan\\.ts$",

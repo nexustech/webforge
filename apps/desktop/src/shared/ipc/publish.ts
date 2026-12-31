@@ -212,7 +212,8 @@ export type PublishFailure = (typeof PUBLISH_FAILURE_REASONS)[number];
  * whether the version it went live with was saved, or a republished one's record of it written:
  * not to a read-only site); refused before anything was built, for `count` *Must fix* findings, or
  * a sign-in not saved for the destination as it is (S2); cancelled, `unsure` when the host couldn't
- * say whether that was in time (#3144); or why it failed, by its code.
+ * say whether that was in time (#3144); or why it failed, by its code. Cancelled or failed, it's
+ * `partWay` when the website may have some of the changes already (#3177).
  * A republish (4.6b) also fails for a version no longer in the site (`no-version`), or one this
  * Webforge can't read (`unreadable-version`). A publish of the site as it is also fails when its
  * latest changes aren't in its file, or the window doesn't say whether they are (#3018).
@@ -243,10 +244,17 @@ const publishResultSchema = z.discriminatedUnion("status", [
     drawings: ownDrawingsByKeySchema.optional(),
   }),
   z.strictObject({ status: z.literal("sign-in-needed") }),
-  z.strictObject({ status: z.literal("cancelled"), unsure: z.literal(true).optional() }),
+  z.strictObject({
+    status: z.literal("cancelled"),
+    unsure: z.literal(true).optional(),
+    partWay: z.literal(true).optional(),
+    /** With `partWay`: a saved version has been published, so there's one to go back to. */
+    canGoBack: z.literal(true).optional(),
+  }),
   z.strictObject({
     status: z.literal("failed"),
     reason: z.enum(PUBLISH_FAILURE_REASONS),
+    partWay: z.literal(true).optional(),
     ...whatToFixSchema.shape,
   }),
 ]);
