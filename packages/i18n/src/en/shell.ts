@@ -2,6 +2,9 @@
 export const shell = {
   "editor.undo": "Undo",
   "editor.redo": "Redo",
+  // A notice's Undo clicked late, once other changes have been made (#2873).
+  "editor.undo.notNewest":
+    "Other changes have been made since, so this wasn't undone. To go back, click a step in Undo History.",
   // Why a command is disabled (#1010): under it in menus and the command box, in its tooltip.
   "editor.undo.none": "Nothing to undo.",
   "editor.redo.none": "Nothing to redo.",
@@ -596,6 +599,25 @@ export const shell = {
   // its notice: its step's label, then how far it reached, the question's own line in the past
   // (each beside its question's), then Undo.
   "confirm.siteWide.done": "{label} · {reach}",
+  // The links on the website a step left going to what it took away: deleted, kept off the website
+  // or made a draft (#2873), under the step's label in its notice. {places}: where the links are, as
+  // one list, "the menu, “About” and 2 more"; {rule}: Site Check's name for what lists them.
+  "lostLinks.saidUnder.one":
+    "1 link no longer goes to the right place, from {places}. Site Check lists it under {rule}.",
+  "lostLinks.saidUnder.other":
+    "{count} links no longer go to the right place, from {places}. Site Check lists them under {rule}.",
+  // The same when Site Check lists them under several names.
+  "lostLinks.said.one":
+    "1 link no longer goes to the right place, from {places}. Site Check lists it.",
+  "lostLinks.said.other":
+    "{count} links no longer go to the right place, from {places}. Site Check lists them.",
+  "lostLinks.place.menu": "the menu",
+  "lostLinks.place.header": "the Header",
+  "lostLinks.place.footer": "the Footer",
+  "lostLinks.place.page": "“{page}”",
+  "lostLinks.place.shared": "the shared section “{name}”",
+  "lostLinks.place.sharedUnnamed": "a shared section",
+  "lostLinks.place.design": "the design of “{name}”",
   // A question's tick, ticked and confirmed: the person's Ask before changes… goes off (#2543).
   "confirm.dontAskAgain": "Don't ask me again",
   "confirm.askFirstOff":

@@ -418,13 +418,18 @@ export function setDraftPage(session: PagesSession, pageId: PageId, isDraft: boo
     return;
   }
   const key = isDraft ? "pages.history.drafted" : "pages.history.undrafted";
-  session.edit("props", t(key, { name: page.title }), (draft) => {
-    const target = draft.pages[pageId];
-    if (target === undefined) return;
-    // Absent when published, as in files from before drafts (ADR 0012).
-    if (isDraft) target.settings.draft = true;
-    else delete target.settings.draft;
-  });
+  session.edit(
+    "props",
+    t(key, { name: page.title }),
+    (draft) => {
+      const target = draft.pages[pageId];
+      if (target === undefined) return;
+      // Absent when published, as in files from before drafts (ADR 0012).
+      if (isDraft) target.settings.draft = true;
+      else delete target.settings.draft;
+    },
+    isDraft ? { takesAway: true } : {},
+  );
 }
 
 /** Whether `page` can be deleted: not the Home page or the "Page not found" page. */
@@ -548,7 +553,7 @@ export function changePageSettings(
   }
   const label =
     page.collection === undefined ? t("history.changedPage") : t("blog.history.changedPost");
-  session.edit("props", label, (draft) => {
+  const recipe = (draft: SiteDoc) => {
     const target = draft.pages[pageId];
     if (target === undefined) {
       return;
@@ -575,5 +580,7 @@ export function changePageSettings(
       if (entry === undefined) delete target.entry;
       else target.entry = entry;
     }
-  });
+  };
+  const drafted = isDraft && settings.draft !== true;
+  session.edit("props", label, recipe, drafted ? { takesAway: true } : {});
 }

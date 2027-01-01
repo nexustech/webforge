@@ -1,4 +1,5 @@
 import { createHistoryManager, type HistoryEntry } from "@webforge/history";
+import type { SiteDoc } from "@webforge/model";
 import { describe, expect, it, vi } from "vitest";
 import type { Announcement, EditKind } from "./editor-session.js";
 import { undoEntry } from "./undo-entry.js";
@@ -79,7 +80,12 @@ describe("installUndoToasts", () => {
   function setUp() {
     const { history, idOf, items } = historyWith("Added Hero", "Deleted Heading");
     let listener:
-      | ((entry: HistoryEntry<null>, kind: EditKind, announced: Announcement) => void)
+      | ((
+          entry: HistoryEntry<null>,
+          kind: EditKind,
+          announced: Announcement,
+          before?: SiteDoc,
+        ) => void)
       | undefined;
     const stop = vi.fn();
     const session = {
@@ -92,7 +98,18 @@ describe("installUndoToasts", () => {
     const show = vi.fn(() => "toast-1");
     const dismiss = vi.fn();
     const flush = vi.fn();
-    const remove = installUndoToasts(session, { show, dismiss }, flush);
+    const remove = installUndoToasts(
+      session,
+      {
+        show,
+        dismiss,
+        whenOff: (listener) => {
+          listener();
+          return () => undefined;
+        },
+      },
+      flush,
+    );
     const entry = history.state.getState().entries.find((e) => e.id === idOf("Deleted Heading"));
     return {
       entry: entry as HistoryEntry<null>,
@@ -164,6 +181,22 @@ describe("installUndoToasts", () => {
     history.undo();
     history.undo();
     expect(dismiss).toHaveBeenCalledOnce();
+  });
+
+  it("counts a toast's time from the change it says, not the one it replaced (#2873)", () => {
+    vi.useFakeTimers();
+    try {
+      const { entry, listener, dismiss, history } = setUp();
+      const said = { message: "Changed every Button on your site (12)", id: "theme-look:Button" };
+      const [first] = history.state.getState().entries;
+      listener()?.({ ...entry, id: first?.id ?? "", label: "Added Hero" }, "props", said);
+      vi.advanceTimersByTime(5_000);
+      listener()?.(entry, "props", said);
+      vi.advanceTimersByTime(5_000);
+      expect(dismiss).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("ends a text edit in progress, then undoes the delete from the toast", () => {
@@ -260,6 +293,51 @@ describe("installUndoToasts", () => {
 
     expect(flush).toHaveBeenCalledOnce();
     expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
+  });
+
+  it("undoes nothing from a notice held past its time once the click's flush has made a later step (#2873)", () => {
+    vi.useFakeTimers();
+    try {
+      const { entry, items, listener, history, show, flush } = setUp();
+      listener()?.(entry, "remove", false);
+      vi.advanceTimersByTime(UNDO_TOAST_DURATION_MS);
+      flush.mockImplementation(() => {
+        history.run("Edited Text", (draft) => {
+          draft.items.push("Edited Text");
+        });
+      });
+      const [, options] = show.mock.calls[0] as unknown as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      options.action.onClick();
+      expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
+      expect(show).toHaveBeenLastCalledWith(
+        "Other changes have been made since, so this wasn't undone. To go back, click a step in Undo History.",
+        expect.objectContaining({ duration: UNDO_TOAST_DURATION_MS, action: undefined }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says nothing when its step was undone some other way just before the click (#2873)", () => {
+    vi.useFakeTimers();
+    try {
+      const { entry, listener, history, show } = setUp();
+      listener()?.(entry, "remove", false);
+      vi.advanceTimersByTime(UNDO_TOAST_DURATION_MS);
+      history.undo();
+      const [, options] = show.mock.calls[0] as unknown as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      options.action.onClick();
+      expect(show).toHaveBeenCalledOnce();
+      expect(history.state.getState().cursor).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops watching a toast that closed on its own", () => {

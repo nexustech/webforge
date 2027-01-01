@@ -1056,6 +1056,7 @@ describe("gestures (U2)", () => {
       expect.objectContaining({ label: "Changed Section padding" }),
       "props",
       false,
+      undefined,
     );
     session.history.undo();
     expect(title(session)).toBeUndefined();

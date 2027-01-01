@@ -101,7 +101,8 @@ export type OwnDrawings = DrawnClasses & {
   catalogue(): Catalogue;
   /**
    * {@link catalogue} as `site` has it, the open site or a draft of it: a held reply's own components
-   * are its draft's (#2169). One it made or changed isn't drawn yet, so nothing is known of it.
+   * are its draft's (#2169). One it made or changed isn't drawn yet, so nothing is known of it. The
+   * same object as {@link catalogue}'s for a site with the open one's components and Media.
    */
   catalogueOf(site: SiteDoc): Catalogue;
   /**
@@ -669,8 +670,13 @@ export function createOwnDrawings({
     }
     return last.catalogue;
   };
-  const catalogueOf: OwnDrawings["catalogueOf"] = (site) =>
-    site === session.history.document.getState() ? catalogue() : catalogueKnown(site);
+  const catalogueOf: OwnDrawings["catalogueOf"] = (site) => {
+    const open = session.history.document.getState();
+    // These two are all of a site it's made from: one with the same has the one kept.
+    return site.components === open.components && site.media === open.media
+      ? catalogue()
+      : catalogueKnown(site);
+  };
   const catalogueForPublish = () => {
     const site = session.history.document.getState();
     if (Object.keys(site.components).length === 0) return session.catalogue();

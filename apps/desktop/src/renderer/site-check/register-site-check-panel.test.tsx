@@ -249,6 +249,7 @@ describe("registerSiteCheckPanel (3.6, F-CHK-1)", () => {
       expect.objectContaining({ label: "Added page “Privacy”" }),
       "insert",
       true,
+      undefined,
     );
   });
 

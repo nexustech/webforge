@@ -266,6 +266,11 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(kindIn(drawings.catalogue(), made.type)).toBeUndefined();
     // The open site's own is the one kept.
     expect(drawings.catalogueOf(site)).toBe(drawings.catalogue());
+    // So has the site before or after a step that changed neither its components nor its Media.
+    expect(drawings.catalogueOf({ ...site, name: "Other" } as SiteDoc)).toBe(drawings.catalogue());
+    expect(drawings.catalogueOf({ ...site, media: { ...site.media } })).not.toBe(
+      drawings.catalogue(),
+    );
   });
 
   it("stops a publish for a component that can't be compiled, or that main can't fit (#2163)", async () => {

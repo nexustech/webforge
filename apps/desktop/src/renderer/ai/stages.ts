@@ -50,7 +50,10 @@ function draftCatalogue() {
  * held; another reply's request starts a new one.
  */
 export function createStages(
-  real: Pick<CommandHost, "history" | "mode" | "published" | "checkComponent" | "madeUp">,
+  real: Pick<
+    CommandHost,
+    "history" | "mode" | "published" | "checkComponent" | "madeUp" | "linksLeft"
+  >,
 ): Stages {
   let current:
     | { readonly id: string; readonly api: CommandApi; readonly draft: () => SiteDoc }
@@ -76,6 +79,7 @@ export function createStages(
       madeUp: madeUpRecord(real.madeUp),
       // The real site gets it as it's applied, and hears of it then.
       codeWritten: () => undefined,
+      linksLeft: real.linksLeft,
     });
     current = { id, api, draft: () => history.document.getState() };
     return api;
