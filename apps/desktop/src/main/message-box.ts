@@ -1,4 +1,4 @@
-import type { BrowserWindow, Dialog, MessageBoxOptions } from "electron";
+import type { BaseWindow, Dialog, MessageBoxOptions } from "electron";
 
 /**
  * Asks with the system's message box, over `parent` when there's a window, and gives the button
@@ -7,7 +7,7 @@ import type { BrowserWindow, Dialog, MessageBoxOptions } from "electron";
  */
 export async function messageBox(
   dialog: Pick<Dialog, "showMessageBox">,
-  parent: BrowserWindow | undefined,
+  parent: BaseWindow | undefined,
   options: MessageBoxOptions,
 ): Promise<number> {
   const { response } = await (parent === undefined

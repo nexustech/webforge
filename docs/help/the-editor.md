@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # The editor
@@ -105,7 +105,7 @@ The page list at the right shows the page's name whole, up to about 20 letters, 
 
 You can also drag the canvas's left or right edge to change the width. It snaps to each device's width; hold Alt to place it freely.
 
-If {appName} couldn't bring the page's look up to date, a notice says _Some of your last changes may not look right here yet_. It goes by itself once the page is up to date, or click **Try Again**.
+If {appName} couldn't bring the page's look up to date, a notice says _Some of your last changes may not look right here yet_. It goes by itself once the page is up to date, or click **Try Again**. The same notice shows when a section or element made for your site couldn't be drawn again after a change.
 
 Changes you make while viewing Tablet or Mobile can apply to that device only. See [The Edit panel](edit-panel.md#different-on-each-device).
 

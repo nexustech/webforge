@@ -1,5 +1,16 @@
-import type { Editor } from "@tiptap/core";
+import { Editor, type EditorOptions } from "@tiptap/core";
+import { onTestFinished } from "vitest";
 import { createTextEditor, type TextEditorOptions } from "./text-editor.js";
+
+/**
+ * Tiptap's own editor, destroyed as the test ends, however many it makes: the library has timers
+ * that read the page, and one left open can find it gone once the file has ended.
+ */
+export function testEditor(options: Partial<EditorOptions>): Editor {
+  const editor = new Editor(options);
+  onTestFinished(() => editor.destroy());
+  return editor;
+}
 
 /**
  * An editor of `text` as the Edit panel has one, with what it sent, its box, and Tiptap's own editor

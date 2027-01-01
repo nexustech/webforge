@@ -63,6 +63,7 @@ test.beforeEach(async ({ app, page: window }) => {
 const canvas = () => editor(page).canvas;
 const steps = () => editor(page).undoSteps;
 const banner = () => page.getByRole("banner");
+/** The rich text of element `id` on the canvas. */
 const textOf = (id: string) => editor(page).richText(id);
 /** The text buttons on the selected element's bar. */
 const buttons = () => canvas().locator(RICH_TEXT_MENU);

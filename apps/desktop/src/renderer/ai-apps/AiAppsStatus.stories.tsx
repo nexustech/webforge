@@ -8,6 +8,7 @@ const statusOf = (change: Partial<McpStatus> = {}): McpStatus => ({
   enabled: true,
   address: "http://127.0.0.1:51234/mcp",
   moved: false,
+  lost: false,
   apps: [
     {
       id: "0b0c8f4e-2a6d-4c1e-9e10-3f6b1b2c4d5e",

@@ -147,6 +147,11 @@ export const main = {
     "This site was saved by an early version of {appName}, which this one can't open. In {appName} {release}, open it and choose Save a Copy as ZIP…, then choose Open Site from ZIP… here.",
   "site.openFailed.unknown":
     "{appName} couldn't open the site. Try again, or restart {appName} first.",
+  "site.replaceFile.another": "Choose Another Name…",
+  "site.replaceFile.detail":
+    "{appName} adds “{ending}” to the name you typed. If you replace the file, you can't get it back.",
+  "site.replaceFile.question": "There's already a file called “{file}” in this folder",
+  "site.replaceFile.replace": "Replace",
   "site.settings.businessKind.AccountingService": "Accountant",
   "site.settings.businessKind.AutoRepair": "Vehicle repair",
   "site.settings.businessKind.Bakery": "Bakery",

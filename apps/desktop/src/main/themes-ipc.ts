@@ -19,7 +19,7 @@ export function myThemesFeature(deps: MyThemesDeps): AppFeature {
       const { themes } = deps;
       registerDomain(ipc, isTrustedSender, themesChannels, {
         list: () => themes.list(),
-        keep: (theme) => themes.keep(theme),
+        keep: (theme, closing) => themes.keep(theme, closing),
         remove: (id) => themes.remove(id),
       });
     },

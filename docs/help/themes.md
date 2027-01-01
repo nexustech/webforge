@@ -4,7 +4,7 @@ id: themes
 title: Themes, colours and fonts
 summary: Change your whole site's colours, fonts, corners and spacing at once, in the Theme tab or Theme Studio.
 related: [styling, templates, media]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Themes, colours and fonts
@@ -106,7 +106,7 @@ Animations belongs to your site rather than its look. Choosing it doesn't save y
 
 ## Built-in themes and your own
 
-Built-in themes never change. The first time you change one, {appName} saves **your own version** of it, named after it, such as "Bistro (yours)". To give it a name of your own, rename it in Theme Studio's **Themes**. Your own themes are kept on this computer, under **My themes**, for all your sites. If they can't be read, the **Theme** list and Theme Studio say so, with **Try Again**: they're still on your computer. Each site also keeps a copy of its theme, so it looks the same even if you delete your theme or open the site on another computer.
+Built-in themes never change. The first time you change one, {appName} saves **your own version** of it, named after it, such as "Bistro (yours)". To give it a name of your own, rename it in Theme Studio's **Themes**. Your own themes are kept on this computer, under **My themes**, for all your sites. If they can't be read, the **Theme** list and Theme Studio say so, with **Try Again**: they're still on your computer. If the file they're in is damaged, they say that instead: {appName} keeps the file, starts a new list when you next save a theme, and tells you when it has. Each site also keeps a copy of its theme, so it looks the same even if you delete your theme or open the site on another computer.
 
 ## Theme Studio
 

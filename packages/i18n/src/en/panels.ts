@@ -26,12 +26,12 @@ export const panels = {
   // A tab strip's magnifier (LF-5): "Search Layers".
   "panels.search": "Search {panel}",
   // A panel that ran into an error (R3): the rest of the editor keeps working.
-  "panels.error.message": "Something went wrong in this panel. Your work is saved.",
+  "panels.error.message": "Something went wrong in this panel.",
   "panels.error.reload": "Reload Panel",
   // A window dialog that ran into an error (#1320): the editor behind it keeps working.
   "panels.dialogError.title": "This window couldn't be shown",
   "panels.dialogError.message":
-    "Something went wrong in this window. Your work is saved. Close the window, then open it again.",
+    "Something went wrong in this window. Close it, then open it again.",
   "panels.dialogError.close": "Close",
   "panels.resizeLeft": "Resize the left panels",
   "panels.resizeRight": "Resize the right panels",

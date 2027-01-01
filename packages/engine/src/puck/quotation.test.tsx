@@ -58,11 +58,12 @@ function caretAt(editor: Editor, words: string, end = false): void {
   editor.commands.setTextSelection(end ? start + words.length : start);
 }
 
+/** Presses `key` in the text, from the page down: Puck stopped Backspace on its way (#3094). */
 function press(editor: Editor, key: string, more: KeyboardEventInit = {}): void {
   const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more });
   // What a shortcut with Shift is looked up by, which happy-dom leaves at 0.
   if (key.length === 1) Object.defineProperty(event, "keyCode", { value: key.charCodeAt(0) });
-  editor.view.someProp("handleKeyDown", (handle) => handle(editor.view, event));
+  editor.view.dom.dispatchEvent(event);
 }
 
 describe("a quotation in a text (#3143)", () => {

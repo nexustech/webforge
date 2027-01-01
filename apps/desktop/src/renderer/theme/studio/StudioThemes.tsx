@@ -155,7 +155,10 @@ export function StudioThemes({
 }: StudioThemesProps) {
   const mineId = useId();
   const builtInId = useId();
-  const unread = useStore(ownThemes.store, ({ read }) => read === "failed");
+  const unread = useStore(
+    ownThemes.store,
+    ({ read, damaged }) => read === "failed" || damaged !== null,
+  );
   return (
     <div className="flex flex-col gap-2" data-setting="preset">
       <section aria-labelledby={mineId} className="flex flex-col gap-1">

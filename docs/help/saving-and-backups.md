@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Saving, copies and backups
@@ -12,6 +12,8 @@ updated: 2026-12-31
 ## Your site's file
 
 Each site is one file, ending `.wforge`, wherever you chose to save it. Its pages, images, files and settings are all inside. Double-click it to open the site in {appName}.
+
+If you save a file under a name without its ending, such as "bakery.com", the ending is added: "bakery.com.wforge". If that folder already has a file of that name, you're asked before it's replaced. Usually your computer asks, in its own words. If {appName} asks, **Choose Another Name…** leaves that file alone and lets you type another name, and **Replace** puts the new one in its place for good.
 
 ## Saving
 
@@ -92,9 +94,9 @@ To bring it here, open the site in {appName} 0.6.0 and choose **File › Save a 
 
 ## If {appName} closes unexpectedly
 
-Your work is saved as you go, so it's still there when you open {appName} again. {appName} also saves a crash report on your computer. It contains none of your site's content or personal details, and it's never sent anywhere.
+Your work is saved as you go, so it's there when you open {appName} again, except perhaps a change you made just before. {appName} also saves a crash report on your computer. It contains none of your site's content or personal details, and it's never sent anywhere.
 
-The next time you open {appName}, a message at the bottom of the window says it closed unexpectedly and your work was saved, after the tour's offer if that's showing. You don't have to close it first. **Open Crash Reports Folder** shows where the reports are, to attach one to a report (see below). The message stays until you close it.
+The next time you open {appName}, a message at the bottom of the window says it closed unexpectedly and to check that your latest changes are in your site, after the tour's offer if that's showing. You don't have to close it first. **Open Crash Reports Folder** shows where the reports are, to attach one to a report (see below). The message stays until you close it.
 
 ## Reporting a problem
 

@@ -273,7 +273,7 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
     const studio = createStudio();
     studio.setState({ open: true, section: "themes" });
     const api = {
-      list: vi.fn(() => Promise.resolve([night])),
+      list: vi.fn(() => Promise.resolve({ themes: [night], damaged: false })),
       keep: vi.fn(() => Promise.resolve("kept" as const)),
       remove: vi.fn(() => Promise.resolve(null)),
     } satisfies ThemesApi;
@@ -332,6 +332,33 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
     expect(said.textContent).toBe(t("theme.own.unread"));
     expect(screen.queryByText(t("theme.own.none"))).toBeNull();
     expect(screen.getByRole("button", { name: t("app.readAgain") })).toBeTruthy();
+  });
+
+  it("says the list kept before is damaged, not that they have none, also beside the site's own (#3165)", async () => {
+    const said = async (session: ReturnType<typeof sessionWith>) => {
+      const studio = createStudio();
+      studio.setState({ open: true, section: "themes" });
+      const view = render(
+        <ThemeStudio
+          {...themeStudioPropsForTest()}
+          session={session}
+          studio={studio}
+          ownThemes={ownThemesForTest([], { damaged: true })}
+        />,
+      );
+      expect((await screen.findByRole("alert")).textContent).toBe(t("theme.own.damaged"));
+      expect(screen.queryByText(t("theme.own.none"))).toBeNull();
+      expect(screen.queryByRole("button", { name: t("app.readAgain") })).toBeNull();
+      return view;
+    };
+    (await said(sessionWith())).unmount();
+
+    const own = { id: themeIdSchema.parse("theme0000000000n"), name: "Night" };
+    await said(
+      sessionWith({ ...starterSite(), theme: { ...structuredClone(DEFAULT_THEME), own } }),
+    );
+    const mine = screen.getByRole("list", { name: "My themes" });
+    expect(within(mine).getAllByRole("button", { name: /^Night/ })).toHaveLength(1);
   });
 
   it("creates a new theme from a built-in one, by name", async () => {

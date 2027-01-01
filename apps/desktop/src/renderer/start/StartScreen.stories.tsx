@@ -80,6 +80,7 @@ const storyApi = (calls: StoryArgs["project"], { crashed = false } = {}) =>
         enabled: false,
         address: null,
         moved: false,
+        lost: false,
         apps: [],
         unlisted: false,
       }),

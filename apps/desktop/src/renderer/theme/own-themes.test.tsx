@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { OwnTheme, ThemesApi } from "../../shared/ipc/themes.js";
+import type { KeepOutcome, OwnTheme, OwnThemesListed, ThemesApi } from "../../shared/ipc/themes.js";
 import { createOwnThemes } from "../editor/own-themes.js";
 import { presetName } from "../shell/theme-names.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
@@ -28,8 +28,8 @@ const own = (n: number | string, name: string): OwnTheme => ({
 /** `window.webforge.themes` as a fake that lists `listed`. */
 function fakeApi(listed: OwnTheme[] = []) {
   return {
-    list: vi.fn(() => Promise.resolve(listed)),
-    keep: vi.fn((_theme: OwnTheme) => Promise.resolve<"kept" | "full">("kept")),
+    list: vi.fn(() => Promise.resolve<OwnThemesListed>({ themes: listed, damaged: false })),
+    keep: vi.fn((_theme: OwnTheme, _closing: boolean) => Promise.resolve<KeepOutcome>("kept")),
     remove: vi.fn((_id: string) => Promise.resolve(null)),
   } satisfies ThemesApi;
 }
@@ -48,7 +48,7 @@ describe("My themes (2.23)", () => {
     await themes.flush();
 
     expect(names(themes.store.getState().themes)).toEqual(["Corner shop"]);
-    expect(api.keep).toHaveBeenCalledWith(own(2, "Corner shop"));
+    expect(api.keep).toHaveBeenCalledWith(own(2, "Corner shop"), true);
     expect(api.remove).toHaveBeenCalledWith("theme0000000001");
   });
 
@@ -118,7 +118,10 @@ describe("My themes (2.23)", () => {
     // The list opened meanwhile reads it again: it's that read that's waited for.
     const reads: (() => void)[] = [];
     api.list.mockImplementation(
-      () => new Promise((resolve) => reads.push(() => resolve([own(1, "Bakery")]))),
+      () =>
+        new Promise((resolve) =>
+          reads.push(() => resolve({ themes: [own(1, "Bakery")], damaged: false })),
+        ),
     );
     const other = createOwnThemes(() => api, { notify: () => undefined });
     const waits = other.ready().then(() => other.store.getState().read);
@@ -167,16 +170,16 @@ describe("My themes (2.23)", () => {
     await vi.advanceTimersByTimeAsync(500);
 
     expect(api.keep).toHaveBeenCalledOnce();
-    expect(api.keep).toHaveBeenCalledWith(own(1, "Bakery, warmest"));
+    expect(api.keep).toHaveBeenCalledWith(own(1, "Bakery, warmest"), expect.any(Boolean));
   });
 
   it("drops a list read before a change, and lists a change still waiting to be kept", async () => {
-    let answer: (themes: OwnTheme[]) => void = () => undefined;
+    let answer: (listed: OwnThemesListed) => void = () => undefined;
     const api = {
       ...fakeApi(),
       list: vi.fn(
         () =>
-          new Promise<OwnTheme[]>((resolve) => {
+          new Promise<OwnThemesListed>((resolve) => {
             answer = resolve;
           }),
       ),
@@ -185,13 +188,13 @@ describe("My themes (2.23)", () => {
 
     const stale = themes.refresh();
     themes.keep(own(1, "Bakery"));
-    answer([own(2, "Shop")]);
+    answer({ themes: [own(2, "Shop")], damaged: false });
     await stale;
     expect(names(themes.store.getState().themes)).toEqual(["Bakery"]);
 
     // A list read after it comes with the change in front, until it's kept.
     const fresh = themes.refresh();
-    answer([own(2, "Shop")]);
+    answer({ themes: [own(2, "Shop")], damaged: false });
     await fresh;
     expect(names(themes.store.getState().themes)).toEqual(["Bakery", "Shop"]);
   });
@@ -275,6 +278,7 @@ describe("My themes (2.23)", () => {
     await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(1));
     expect(api.keep).toHaveBeenLastCalledWith(
       expect.objectContaining({ own: { id: expect.any(String), name: "Light (yours)" } }),
+      false,
     );
     // A name the person has already is numbered, not repeated.
     expect(themes.taken()).toContain("Light (yours)");
@@ -340,7 +344,7 @@ describe("My themes (2.23)", () => {
     expect(api.keep).not.toHaveBeenCalled();
     unload.dispatchEvent(new Event("beforeunload"));
 
-    await waitFor(() => expect(api.keep).toHaveBeenCalledWith(own(1, "Bakery")));
+    await waitFor(() => expect(api.keep).toHaveBeenCalledWith(own(1, "Bakery"), true));
   });
 
   it("deletes the theme the site uses for good, until the site uses another (#500 review)", async () => {
@@ -378,7 +382,88 @@ describe("My themes (2.23)", () => {
       session.history.undo();
     });
     await waitFor(() =>
-      expect(api.keep).toHaveBeenLastCalledWith(expect.objectContaining({ own: night.own })),
+      expect(api.keep).toHaveBeenLastCalledWith(
+        expect.objectContaining({ own: night.own }),
+        expect.any(Boolean),
+      ),
     );
+  });
+});
+
+describe("My themes, the list kept before damaged (#3165)", () => {
+  const DAMAGED: OwnThemesListed = { themes: [], damaged: true };
+  const damagedNow = (themes: ReturnType<typeof createOwnThemes>) =>
+    themes.store.getState().damaged;
+
+  it("says once that a save started a new list, without the list ever being opened", async () => {
+    const api = fakeApi();
+    const tell = vi.fn();
+    const notify = vi.fn();
+    const themes = createOwnThemes(() => api, { notify, tell, delayMs: 0 });
+    api.keep.mockResolvedValueOnce("new-list");
+
+    themes.keep(own(1, "Bakery"));
+    await waitFor(() => expect(tell).toHaveBeenCalledExactlyOnceWith(t("theme.own.newList")));
+    themes.keep(own(1, "Bakery, warmer"));
+    await waitFor(() => expect(api.keep).toHaveBeenCalledTimes(2));
+
+    expect(tell).toHaveBeenCalledOnce();
+    expect(notify).not.toHaveBeenCalled();
+    // The list says it until the window goes, though main lists a whole one now.
+    await themes.refresh();
+    expect(damagedNow(themes)).toBe("new-list");
+  });
+
+  it("says it of a rename that started one too", async () => {
+    const api = fakeApi();
+    const tell = vi.fn();
+    const themes = createOwnThemes(() => api, { notify: vi.fn(), tell });
+    api.keep.mockResolvedValueOnce("new-list");
+
+    expect(await themes.rename(own(1, "Bakery"))).toBeUndefined();
+
+    expect(tell).toHaveBeenCalledExactlyOnceWith(t("theme.own.newList"));
+  });
+
+  it("says nothing of a save main left, as the window closes, nor of a whole list", async () => {
+    const api = fakeApi();
+    const tell = vi.fn();
+    const notify = vi.fn();
+    const themes = createOwnThemes(() => api, { notify, tell, delayMs: 60_000 });
+    api.keep.mockResolvedValueOnce("left");
+
+    themes.keep(own(1, "Bakery"));
+    await themes.flush();
+    expect(api.keep).toHaveBeenCalledExactlyOnceWith(own(1, "Bakery"), true);
+    await themes.refresh();
+
+    expect(damagedNow(themes)).toBeNull();
+    expect(tell).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("shows it where the themes are listed, with no Try Again, and forgets it once it's whole", async () => {
+    const api = fakeApi();
+    const themes = createOwnThemes(() => api, { notify: vi.fn(), tell: vi.fn() });
+    render(<OwnThemesUnread ownThemes={themes} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    api.list.mockResolvedValueOnce(DAMAGED);
+    await act(() => themes.refresh());
+    expect(screen.getByRole("alert").textContent).toBe(t("theme.own.damaged"));
+    expect(screen.queryByRole("button")).toBeNull();
+
+    api.keep.mockResolvedValueOnce("new-list");
+    themes.keep(own(1, "Bakery"));
+    await act(() => themes.flush());
+    expect(screen.getByRole("alert").textContent).toBe(t("theme.own.newList"));
+
+    // Damaged again: the new list's message would be untrue.
+    api.list.mockResolvedValueOnce(DAMAGED);
+    await act(() => themes.refresh());
+    expect(screen.getByRole("alert").textContent).toBe(t("theme.own.damaged"));
+
+    await act(() => themes.refresh());
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
