@@ -265,10 +265,22 @@ describe("createBackups", () => {
     });
 
     it.each([
-      ["the restored copy can't be moved", (from: string, _to: string) => from === sitePath],
-      ["the site's file can't be moved", (from: string, _to: string) => from.endsWith(ASIDE)],
-      ["neither can take its place", (_from: string, to: string) => to === sitePath],
-    ])("deletes nothing when undoing fails: %s", (_how, held) => {
+      [
+        "the restored copy can't be moved",
+        (from: string, _to: string) => from === sitePath,
+        "Bakery.wforge",
+      ],
+      [
+        "the site's file can't be moved",
+        (from: string, _to: string) => from.endsWith(ASIDE),
+        "Bakery.wforge",
+      ],
+      [
+        "neither can take its place",
+        (_from: string, to: string) => to === sitePath,
+        ".Bakery.wforge.restored.tmp",
+      ],
+    ])("deletes nothing when undoing fails: %s", (_how, held, copy) => {
       const restored = backups().restore(backup, sitePath, "refused");
       disk.held = held;
 
@@ -282,9 +294,9 @@ describe("createBackups", () => {
       expect(error).toBeInstanceOf(NotPutBackError);
       expect((error as NotPutBackError).path).toBe(join(dir, "sites", ASIDE));
       expect(readFileSync(join(dir, "sites", ASIDE), "utf8")).toBe("the site's own file");
-      // The restored copy too: in its place, or under its temporary name.
-      const copy = sites().find((name) => name !== ASIDE);
-      expect(readFileSync(join(dir, "sites", copy ?? "")).equals(whole)).toBe(true);
+      // The restored copy too: back in its place if it can be, or under its temporary name.
+      expect(sites().filter((name) => name !== ASIDE)).toEqual([copy]);
+      expect(readFileSync(join(dir, "sites", copy)).equals(whole)).toBe(true);
     });
   });
 });

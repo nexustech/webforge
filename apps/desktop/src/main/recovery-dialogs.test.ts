@@ -24,8 +24,9 @@ describe("recoveryDialogs (#3164)", () => {
 
   it("shows every box over the window the opening started in, whatever has the focus since", async () => {
     const window = { isDestroyed: () => false };
-    electron.BrowserWindow.getFocusedWindow.mockReturnValueOnce(window).mockReturnValue(null);
+    electron.BrowserWindow.getFocusedWindow.mockReturnValue(window);
     const dialogs = recoveryDialogs();
+    electron.BrowserWindow.getFocusedWindow.mockReturnValue(null);
 
     expect(await dialogs.ask(question)).toBe("restore");
     expect(await dialogs.chooseBackup("backups")).toBeUndefined();

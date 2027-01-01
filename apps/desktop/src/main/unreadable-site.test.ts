@@ -413,6 +413,11 @@ describe("the check of a backup (#3164)", () => {
       return store;
     });
     expect(await check(path)).toBe("unreadable");
+    // A disk that can't be read says nothing of the backup.
+    vi.spyOn(ProjectStore, "openWithoutQuickCheck").mockImplementationOnce(() => {
+      throw Object.assign(new Error("no"), { code: "EIO" });
+    });
+    expect(await check(path)).toBe("unknown");
     expect(await check(path)).toBe("readable");
     writeFileSync(path, "not a site");
     expect(await check(path)).toBe("unreadable");

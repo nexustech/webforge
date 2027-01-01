@@ -329,9 +329,8 @@ export function createWriterJobs(
       let store: ProjectStore | undefined;
       try {
         store = ProjectStore.openWithoutQuickCheck(path);
-        // It opens both of these, which opening a site refuses.
+        // It opens one, which opening a site refuses; reading a site from before the floor fails.
         if (store.info.newerFormat) return { status: "unreadable", code: "newer-format" };
-        if (store.info.olderSiteFormat) return { status: "unreadable", code: "older-format" };
         if (!store.isEmpty()) store.readSite();
         return { status: "readable" };
       } catch (error) {
