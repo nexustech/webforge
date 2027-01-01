@@ -160,8 +160,15 @@ function itemParts(html: string) {
   };
 }
 
-/** The item's classes its colours give it, or `stay` where something else is drawn by them. */
-type ColoursMove = "stay" | { readonly classes: readonly string[] };
+/** Whether the item's colours can become a rule, or `stay` where something else is drawn by them. */
+type ColoursMove = "move" | "stay";
+
+/** `site` with Appearance's `fields` of `target` cleared. */
+function clearedOf(site: SiteDoc, target: FieldTarget, fields: readonly string[]): SiteDoc {
+  const without = structuredClone(site);
+  for (const field of fields) target.write(without, field, () => undefined);
+  return without;
+}
 
 /**
  * Whether the colours in Appearance's `fields` of `target` can become a rule (#2974). What it holds,
@@ -169,9 +176,9 @@ type ColoursMove = "stay" | { readonly classes: readonly string[] };
  * Background, which no rule can tell it. So the item, where it is, and the Header are drawn without
  * them: if anything but the item's own element is another, they stay, together, as each decides what
  * the others do. So do they where its element gains a class: its kind's look has a Background or a
- * Text colour of its own, which would come back and win over the rule. Otherwise the classes its
- * element loses are the ones to move. Only this page's Header is looked at: a shared section that
- * comes first on another page can change the Header joined to it there.
+ * Text colour of its own, which would come back and win over the rule. Only this page's Header is
+ * looked at: a shared section that comes first on another page can change the Header joined to it
+ * there.
  */
 async function coloursMove(
   target: FieldTarget,
@@ -179,8 +186,7 @@ async function coloursMove(
   site: SiteDoc,
   draw: (site: SiteDoc, nodeId: string) => Promise<string | undefined>,
 ): Promise<ColoursMove | undefined> {
-  const without = structuredClone(site);
-  for (const field of fields) target.write(without, field, () => undefined);
+  const without = clearedOf(site, target, fields);
   const headers = site.layout.header.map((node) => node.props.id).filter((id) => id !== target.id);
   const drawnIn = (each: SiteDoc) =>
     Promise.all([target.id, ...headers].map((id) => draw(each, id)));
@@ -192,7 +198,7 @@ async function coloursMove(
   const [now, then] = [itemParts(before), itemParts(after)];
   if (now.rest !== then.rest || bars.some((bar, at) => bar !== barsAfter[at])) return "stay";
   if ([...then.root].some((name) => !now.root.has(name))) return "stay";
-  return { classes: [...now.root].filter((name) => !then.root.has(name)) };
+  return "move";
 }
 
 /**
@@ -239,7 +245,8 @@ export type Moved =
  * *Move this look to CSS* (CT-8): the selected element's own Appearance settings (not its kind's
  * look in the theme) become a rule in the stylesheet, under a class of its own added to it, and are
  * cleared, in one undo step: the reverse of setting them in Style. The rule is each setting's
- * classes as the export compiles them, in the theme's variables, so it still follows the theme. A
+ * classes as the export compiles them, and any other class its element has only while they're set,
+ * in the theme's variables, so it still follows the theme. A
  * setting that styles a part inside the element (a section's title) stays, as a rule for the
  * element itself would style something else; how many did is returned with how many moved. So do its
  * text colour and background, together, where a rule would change the page ({@link coloursMove}).
@@ -270,15 +277,22 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   };
   const html = await draw(site, target.id);
   if (html === undefined || html === "") return { refused: t("stylesheet.move.failed") };
-  const { root } = itemParts(html);
+  const { root, rest } = itemParts(html);
   const groups = groupsDrawn(all, html);
-  const onElement = groups.filter((group) =>
-    classNames(group.classes).every((name) => root.has(name)),
+  // Nor does an Align that something inside goes by: a List's tags, once they wrap (#1574).
+  const unaligned = groups.some((group) => group.field === "lookAlign")
+    ? await draw(clearedOf(site, target, ["lookAlign"]), target.id)
+    : html;
+  if (unaligned === undefined) return { refused: t("stylesheet.move.failed") };
+  const alignStays = itemParts(unaligned).rest !== rest;
+  const onElement = groups.filter(
+    (group) =>
+      classNames(group.classes).every((name) => root.has(name)) &&
+      !(alignStays && group.field === "lookAlign"),
   );
   const colours = onElement.filter((group) => TEXT_GROUND_FIELDS.has(group.field));
   const fields = colours.map((group) => group.field);
-  const move =
-    colours.length === 0 ? { classes: [] } : await coloursMove(target, fields, site, draw);
+  const move = colours.length === 0 ? "move" : await coloursMove(target, fields, site, draw);
   if (move === undefined) return { refused: t("stylesheet.move.failed") };
   const keptColours = move === "stay";
   const movable = keptColours ? onElement.filter((group) => !colours.includes(group)) : onElement;
@@ -289,6 +303,13 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
         : refusal("stylesheet.move.inside"),
     };
   }
+  // What else its element has only while these are set moves with them: the text's colour on its
+  // Background, the corners its picture gives a shadow (#1571).
+  const moving = movable.map((group) => group.field);
+  const bare = await draw(clearedOf(site, target, moving), target.id);
+  if (bare === undefined) return { refused: t("stylesheet.move.failed") };
+  const left = itemParts(bare).root;
+  const lost = [...root].filter((name) => !left.has(name));
   const { palette } = textDownTo(nodes, facts);
   const component = facts.componentOf(target.node.type);
   const isSection = component?.place === "section";
@@ -296,10 +317,9 @@ export async function moveLookToCss(session: StylesheetSession, api: ItemCssApi)
   const around = { rest: !isSection && takesTextAround(values), hovered: !isSection };
   const classes = [
     ...new Set(
-      [
-        ...movable.flatMap((group) => classNames(group.classes)),
-        ...(move === "stay" ? [] : move.classes),
-      ].map((name) => movedClass(name, site.theme, palette, evens, around)),
+      [...movable.flatMap((group) => classNames(group.classes)), ...lost].map((name) =>
+        movedClass(name, site.theme, palette, evens, around),
+      ),
     ),
   ];
   const compiled = await api.classCss(site.theme, classes);

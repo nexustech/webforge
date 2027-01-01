@@ -181,3 +181,16 @@ export const OnABrandColour: Story = story(
     ),
   ),
 );
+
+/**
+ * Plans that take turns in the theme's three colours, with everything a plan can have; the
+ * highlighted one keeps its own style, and the next takes the next colour (#1571).
+ */
+export const CardsTakingTurns: Story = story(
+  withOptions(
+    { cardColors: "turns", listStyle: "ticks" },
+    { icon: "house", description: "A deep clean before you move in or out." },
+    { icon: "sparkles", description: "Most homes choose this one." },
+    { icon: "building", description: "For busy families and offices." },
+  ),
+);

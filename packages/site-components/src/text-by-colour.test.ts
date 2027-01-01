@@ -119,6 +119,33 @@ describe("textsByColour (#2980)", () => {
     expect(decided(section(GRADIENT), ...question)).toEqual([]);
   });
 
+  it("is a Text colour that goes onto a tag's tint, and nothing behind it there (#1574)", () => {
+    const tags = (props: Props = {}, own: Props = {}) => [
+      testNode("List", "tags", { style: "tags", ...props }),
+      testNode("ListItem", "tag", { text: "Vegan", ...own }),
+    ];
+    const [found, ...more] = textsByColour(
+      [section({ lookBackground: "base-200", lookColor: "primary" }), ...tags()],
+      facts,
+    );
+    expect(more).toEqual([]);
+    expect(found).toMatchObject({
+      field: "lookColor",
+      how: "inBox",
+      there: { text: "primary", on: "primary/20", behind: { on: "base-200" } },
+      chosenOn: { text: "primary", on: "base-200" },
+    });
+    // The tint is the theme's own, whose text reads on it on each of the page's surfaces.
+    expect(decided(section({ lookBackground: "base-300" }), ...tags())).toEqual([]);
+    // On any other Background it's an outline, so the text is on that.
+    expect(decided(section(GRADIENT), ...tags())).toMatchObject([{ by: "section lookGradientTo" }]);
+    expect(decided(section(GRADIENT), ...tags({ tagColors: "turns" }))).toEqual([]);
+    // A Background of the tag's own takes the tint's place.
+    expect(decided(section(), ...tags({}, { lookBackground: "[#777777]" }))).toMatchObject([
+      { by: "tag lookBackground", how: "behind", text: "on-777777" },
+    ]);
+  });
+
   it("is nothing where there's no text: none written, one left out, or one in its own colour", () => {
     const on = (...nodes: NodeDoc[]) => decided(section(GRADIENT), ...nodes);
     expect(on()).toEqual([]);

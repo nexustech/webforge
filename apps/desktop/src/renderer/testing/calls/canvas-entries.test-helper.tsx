@@ -198,6 +198,15 @@ export const canvasEntries = {
   ],
   itemHtml: [
     { name: "The CSS tab, its markup", draw: cssTab, madeAfter: 1000 },
-    { name: "Move This Look to CSS, its markup", draw: stylesheet, press: moveToCss },
+    {
+      name: "Move This Look to CSS, its markup",
+      draw: stylesheet,
+      press: moveToCss,
+      excused: [
+        twice(
+          "One move asks for the element as it is, then without what moves; the second press asks nothing",
+        ),
+      ],
+    },
   ],
 } as const satisfies Readonly<Record<string, readonly CallEntry[]>>;

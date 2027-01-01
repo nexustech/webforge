@@ -7,6 +7,7 @@ export {
   STYLE_GROUPS,
   TEXT_GROUND_FIELDS,
 } from "./appearance.js";
+export { asOffered } from "./as-offered.js";
 export { backToTopHtml } from "./back-to-top.js";
 export { BACKGROUND_FIELDS, sectionOverlay } from "./background.js";
 export { BEHAVIOUR_SCRIPTS } from "./behaviours.js";

@@ -529,8 +529,8 @@ describe("contrast on a gradient (CT-13)", () => {
 });
 
 describe("contrast on what a card draws itself on (#1641)", () => {
-  // Features, as if its cards took turns, as `card-colours.example.tsx`'s do: no section of
-  // Webforge's has such cards yet, and the rule knows components as data only.
+  // Features, as if its cards took turns without being told to, and one could be featured: the rule
+  // knows components as data only.
   const ownSurface: NonNullable<CatalogueComponent["ownSurface"]> = [
     { draws: "flipped", when: { featured: true } },
     { draws: "turns", whenParent: { variant: "cards" } },

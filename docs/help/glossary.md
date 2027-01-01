@@ -4,7 +4,7 @@ id: glossary
 title: Glossary
 summary: The words {appName} uses, what each one means, and where to read more.
 related: [getting-started, the-editor, pages, publish]
-updated: 2026-12-07
+updated: 2027-01-01
 ---
 
 # Glossary
@@ -21,7 +21,7 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 - **Announcement bar:** a thin strip of news above the Header on every page, such as "Closed 24–26 December", with a close button for visitors. See [Announcement bar](header-and-footer.md#announcement-bar).
 - **Shared section:** a section kept once and placed on several pages, so a change to it shows everywhere. **Detach from Shared Section** turns one copy back into a section of its own. See [Shared sections](header-and-footer.md#shared-sections).
 - **Blog** and **post:** your blog holds your news; each post is a page of it, with a date, a summary and a picture. The blog's **design** is drawn above and below every post. See [Your blog](blog.md).
-- **Tags** and **Post tags:** words that group your posts, such as _Opening times_ or _News_. Each tag gets a page listing its posts, and the **Post tags** element links to them. See [Post tags](blog.md#post-tags).
+- **Tags** and **Post tags:** words that group your posts, such as _Opening times_ or _News_. Each tag gets a page listing its posts, and the **Post tags** element links to them. See [Post tags](blog.md#post-tags). A List's **Tags** style is only a look: see [Elements](elements.md).
 - **One-page site:** a site with everything on its home page, one section after another, and a menu that scrolls to each. See [One-page sites](one-page-sites.md).
 - **Template:** a ready-made site to start from, chosen when you make a new site. See [Templates and example sites](templates.md).
 - **Theme:** your site's colours, fonts and corners, used on every page. See [Themes, colours and fonts](themes.md).
@@ -49,6 +49,8 @@ The words you meet in {appName}, in plain English. Each one links to the page th
 - **Style This…:** a window that fills {appName}'s window, for an item's look, with a preview, that can also change every item of its kind. See [Style This…](styling.md#style-this).
 - **Gradient:** a background that blends one colour into another, added in **Style This…**. On a background image, **Gradient opacity** sets how much of the image shows through. See [Gradients](styling.md#gradients).
 - **Hover effect:** what a button, image or card does when the pointer is over it, such as lifting or growing. See [Hover effects](styling.md#hover-effects).
+- **Card colours:** whether a section's cards are all alike, or **take turns** in your theme's colours. See [Cards in your theme's colours](sections.md#cards-in-your-themes-colours).
+- **Tilt:** an image, a button or an icon set at a slight angle. See [Tilt](styling.md#tilt).
 - **Animations:** how the whole site's sections move in as visitors scroll to them: _Off_, _Subtle_ or _Lively_, in the Theme tab. A section's own Entrance animation wins. See [Animations](themes.md#animations).
 - **Entrance animation:** how a section or element moves in as visitors scroll to it. It plays once, and never for visitors who prefer less movement. See [Entrance animation](styling.md#entrance-animation).
 - **Page colours** and **Reversed:** a section's colours: the page's own, or the theme's light and dark colours swapped, for a dark band on a light page. See [Sections](sections.md).

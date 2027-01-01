@@ -142,13 +142,17 @@ const statusSchema = z.strictObject({
 /** See {@link statusSchema}. */
 export type AssistantStatus = z.infer<typeof statusSchema>;
 
+/** The choice of OpenRouter, and of another server with its address. */
+const openRouterSchema = z.strictObject({ kind: z.literal("openrouter") });
+const serverSchema = z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema });
+
 /** What Settings changes; what's left out stays as it is. */
 const settingsSchema = z.strictObject({
   provider: z
     .discriminatedUnion("kind", [
-      z.strictObject({ kind: z.literal("openrouter") }),
+      openRouterSchema,
       z.strictObject({ kind: z.enum(["ollama", "lmstudio"]), baseUrl: baseUrlSchema.optional() }),
-      z.strictObject({ kind: z.literal("server"), baseUrl: baseUrlSchema }),
+      serverSchema,
     ])
     .optional(),
   modelId: assistantModelSchema.shape.id.optional(),
@@ -180,12 +184,23 @@ const signInResultSchema = z.strictObject({
     "offline",
     /** A key for a server over plain `http:` that isn't on this computer: never kept (#976). */
     "insecure-server",
+    /** A key for a provider that isn't the one chosen any more: never kept (#3135). */
+    "provider-changed",
     "failed",
   ]),
 });
 
 /** How a sign-in came out. */
 export type SignInResult = z.infer<typeof signInResultSchema>;
+
+/**
+ * Which provider a key was typed for (#3135): its kind, with its address if it has one, as another
+ * provider may have none either.
+ */
+const keyForSchema = z.discriminatedUnion("kind", [openRouterSchema, serverSchema]);
+
+/** See {@link keyForSchema}. */
+export type KeyFor = z.infer<typeof keyForSchema>;
 
 /** GitHub's code to type (6.37b), and when it ends (ms since 1970); or why there's none. */
 const gitHubCodeResultSchema = z.discriminatedUnion("status", [
@@ -674,12 +689,12 @@ export const assistantChannels = {
     response: z.null(),
   },
   /**
-   * A key pasted in Advanced, for the provider chosen (OpenRouter's, or Another server's): checked
-   * with one request first.
+   * A key pasted for OpenRouter (in Advanced) or for another server, with which of them it was
+   * typed for: checked with one request first, and sent nowhere once another is chosen (#3135).
    */
   setKey: {
     channel: "assistant:set-key",
-    request: z.tuple([z.string().trim().min(1).max(500)]),
+    request: z.tuple([z.string().trim().min(1).max(500), keyForSchema]),
     response: signInResultSchema,
   },
   models: {

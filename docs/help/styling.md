@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 # Styling
@@ -26,9 +26,9 @@ The **Appearance** group, at the top of the Style tab, is on every section and e
 
 _Same as theme_ means the item follows the theme. In a colour list it shows as a swatch with a line through it, so it can't be taken for white; _Another colour…_ shows a plus until you choose a colour of your own. Every option except Font can be [different on each device](edit-panel.md#different-on-each-device).
 
-The items inside a section, such as a Feature, a Step, a Testimonial, a team member, a pricing plan or an FAQ question, have no Appearance group, and no **Style** on their bar. They take their look from their section and the theme, so every item in a section looks alike:
+The items inside a section, such as a Feature, a Step, a Testimonial, a team member, a pricing plan or an FAQ question, have no Appearance group, and no **Style** on their bar. They take their look from their section and the theme, so the items in a section match:
 
-- **For one section's items:** select the section and change its Style tab, or open **Style This…** for it. Its **Background** is behind the items, and sections of cards have **Cards when hovered** ([Hover effects](#hover-effects)). Its text settings change only its own title.
+- **For one section's items:** select the section and change its Style tab, or open **Style This…** for it. Its **Background** is behind the items, and sections of cards have **Cards when hovered** ([Hover effects](#hover-effects)). Its text settings change only its own title. In sections of cards, **Card colours** set to _Take turns_ gives each card the next of your theme's three colours (see [Sections](sections.md#cards-in-your-themes-colours)).
 - **For every card on the site:** change **Card style** in the [theme](themes.md), or the Card look in Theme Studio's **Sections and elements**.
 
 ## Colours
@@ -49,13 +49,19 @@ A section's **Colours** option is _Page colours_ or _Reversed_. Reversed swaps t
 
 **When hovered**, on buttons, Buy buttons, images and icons, sets what they do when a visitor points at them:
 
-- _Lift_, _Grow_, _Tilt_, _Lift and shadow_, _Shadow_ or _Darken_, and _Underline_ on buttons.
+- _Lift_, _Grow_, _Tilt_, _Lift and shadow_, _Shadow_ or _Darken_, and _Underline_ on buttons. _Tilt_ turns it a little, or straightens it if it's already [tilted](#tilt).
 - **Speed:** _Fast_, _Medium_ or _Slow_.
 - **Movement:** _Smooth_, _Gentle stop_ or _Springy_.
 
 **Speed** and **Movement** time the effect itself, and an image or icon's _Background when hovered_. A button's colours always change with a quick fade of their own.
 
 Sections of cards (Features, Testimonials, Team and Pricing) have **Cards when hovered**. Nothing moves for visitors whose device asks for less motion.
+
+## Tilt
+
+**Tilt**, in the **Appearance** of a button, an image or an icon, sets it at a slight angle: _A little left_ or _A little right_. _None_ sets it straight, as it starts. It can differ on each device.
+
+With _Tilt_ under **When hovered** too, it straightens as a visitor points at it. The other hover effects keep it tilted.
 
 ## Entrance animation
 

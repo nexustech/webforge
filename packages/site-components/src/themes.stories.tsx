@@ -15,6 +15,7 @@ import { EDITOR_RENDER_CONTEXT } from "./render-context.js";
 import { renderNodesToHtml } from "./render-static.js";
 import type { RenderContext } from "./schema.js";
 import { OWN_COLOURS_THEME } from "./stories/own-colours-theme.js";
+import { photo } from "./stories/site-nodes.js";
 
 /** The classes the export gives a page's `<body>` (`BODY_CLASS` in the pipeline). */
 const BODY_CLASS = "flex min-h-screen flex-col bg-base-100 font-sans text-base-content";
@@ -179,9 +180,89 @@ function onBackgroundsPage(): string {
   );
 }
 
+/**
+ * The playful look (#1570–#1572, #1574) as Pop draws it: cards, plans, steps and tags that take
+ * turns, and a tilted picture and button, their Hard shadows and a card's on the page and in the
+ * Reversed sections.
+ */
+function playfulPage(): string {
+  const { header, footer } = starterLayout("Rosa's Ices");
+  const section = (type: string, id: string, props: Record<string, unknown> = {}) =>
+    node(type, id, props);
+  const tags = (id: string, tagColors: string) =>
+    node("List", id, {
+      style: "tags",
+      tagColors,
+      items: ["Vegan", "Gluten free", "Nut free", "Made today"].map((text, at) =>
+        node("ListItem", `${id}-${at}`, { text }),
+      ),
+    });
+  const tilted = (id: string) => [
+    node("Image", `photo-${id}`, {
+      image: { mediaId: "photo", alt: "The counter" },
+      width: "small",
+      rounded: true,
+      lookShadow: "large",
+      lookTilt: "left",
+    }),
+    node("Button", `book-${id}`, {
+      label: "Book a party",
+      lookShadow: "small",
+      lookTilt: "right",
+    }),
+  ];
+  return laidOut(
+    header,
+    [
+      node("Section", "intro", {
+        content: [
+          node("Heading", "title", { text: "Forty flavours, one small shop", size: "large" }),
+          tags("same", "same"),
+          tags("turns", "turns"),
+          ...tilted("page"),
+        ],
+      }),
+      section("Features", "turning", { variant: "cards", cardColors: "turns" }),
+      section("Steps", "steps", { variant: "cards" }),
+      section("Steps", "turning-steps", { variant: "cards", cardColors: "turns" }),
+      section("Stats", "stats", { variant: "cards", colors: "inverse" }),
+      section("Section", "reversed", { colors: "inverse", content: tilted("reversed") }),
+      section("Pricing", "pricing", { variant: "cards", cardColors: "turns" }),
+      section("Testimonials", "wall", { variant: "wall", cardColors: "turns" }),
+    ],
+    footer,
+  );
+}
+
+/**
+ * An Image's shadow round its picture's own corners (#1571): rounded, with a caption, with a border
+ * and a Background, in each frame, and square where Appearance's Corners says so.
+ */
+function pictureShadowsPage(): string {
+  const { header, footer } = starterLayout("Rosa's Ices");
+  const shadowed = (id: string, props: Record<string, unknown>) =>
+    node("Image", id, {
+      image: { mediaId: "photo", alt: "The counter" },
+      width: "small",
+      rounded: true,
+      lookShadow: "large",
+      ...props,
+    });
+  const pictures = [
+    shadowed("rounded", {}),
+    shadowed("captioned", { caption: "On Mill Street" }),
+    shadowed("edged", { caption: "On Mill Street", lookBorder: "thick", lookBackground: "accent" }),
+    shadowed("browser", { frame: "browser" }),
+    shadowed("phone", { frame: "phone" }),
+    shadowed("square", { lookCorners: "none" }),
+  ];
+  return laidOut(header, [node("Section", "pictures", { content: pictures })], footer);
+}
+
 /** A small site for the page to be part of: its name in Site Settings, and a menu. */
 const SAMPLE_CONTEXT: RenderContext = {
   ...EDITOR_RENDER_CONTEXT,
+  image: (id) => (id === "photo" ? photo : null),
   setting: (key) => (key === "general.name" ? "Rosa's Bakery" : undefined),
   navigation: [
     { label: "Home", href: "#", current: true },
@@ -265,6 +346,19 @@ export const Studio: Story = pageOf("studio");
 export const Playground: Story = pageOf("playground");
 export const Neon: Story = pageOf("neon");
 export const Ember: Story = pageOf("ember");
+export const Pop: Story = pageOf("pop");
+
+/** Cards and tags that take turns, Hard shadows and a tilt, in the theme made for them (#1575). */
+export const Playful: Story = {
+  name: "Pop: turns, tags, tilts and Hard shadows",
+  render: () => <ThemedPage preset="pop" page={playfulPage()} />,
+};
+
+/** A Hard shadow round an Image's own corners, which a soft one blurs (#1571). */
+export const PictureShadows: Story = {
+  name: "Pop: shadows round pictures",
+  render: () => <ThemedPage preset="pop" page={pictureShadowsPage()} />,
+};
 
 /** The person's own colours in a reversed section of a theme that has some (#2946). */
 export const OwnColoursReversed: Story = {
@@ -313,5 +407,5 @@ export const SideBySide5to8: Story = sideBySide("5–8", CURATED_THEMES_B);
 /** Themes 9–12 (2.13c). */
 export const SideBySide9to12: Story = sideBySide("9–12", CURATED_THEMES_C);
 
-/** The themes added since (#1556, #1557). */
-export const SideBySide13to14: Story = sideBySide("13–14", CURATED_THEMES_D);
+/** The themes added since (#1556, #1557, #1575). */
+export const SideBySide13to15: Story = sideBySide("13–15", CURATED_THEMES_D);

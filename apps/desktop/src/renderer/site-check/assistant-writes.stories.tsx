@@ -47,6 +47,9 @@ export const Description: Story = description({ step: "draft", texts: [DESCRIPTI
 /** Waiting for the assistant. */
 export const Writing: Story = description({ step: "writing" });
 
+/** The person said no to this site: Try Again asks its question again (#3212). */
+export const SiteDenied: Story = description({ step: "denied" });
+
 /** An image's alt text, drafted from its file's name and the text near it. */
 export const AltText: Story = {
   render: () => (

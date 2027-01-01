@@ -10,6 +10,7 @@ import {
   createFakeAssistant,
   FAKE_STATUS,
   NEWER_VERSION_STATUS,
+  serverStatus,
 } from "../testing/fake-assistant.js";
 import { AssistantSettingsDialog } from "./AssistantSettingsDialog.js";
 import { registerAssistantSettings } from "./register-assistant-settings.js";
@@ -451,6 +452,91 @@ describe("the assistant's settings (6.9c, AIA-6, AIA-8)", () => {
     await user.click(screen.getByRole("button", { name: "Turn Off" }));
 
     expect(await screen.findByText("The assistant is off")).toBeDefined();
+  });
+
+  describe("a key refused as another provider is chosen now (#3135)", () => {
+    const CHANGED = /^The provider changed before this key was saved/;
+    const A = serverStatus("a.example.com", { enabled: true });
+    const B = serverStatus("b.example.com", { enabled: true });
+
+    it.each([
+      ["the change", true],
+      ["the answer", false],
+    ])("says so whether %s is heard first", async (_, changeFirst) => {
+      const { api, dialog, user } = shown(A);
+      const save = Promise.withResolvers<Awaited<ReturnType<typeof api.setKey>>>();
+      vi.spyOn(api, "setKey").mockReturnValueOnce(save.promise);
+      await user.type(
+        await dialog.findByLabelText("A new key for this server"),
+        "sample-key{Enter}",
+      );
+      const steps = [
+        async () => api.emit({ type: "status", status: B }),
+        async () => save.resolve({ status: "provider-changed" }),
+      ];
+      for (const step of changeFirst ? steps : steps.reverse()) await act(step);
+      expect((await dialog.findByText(CHANGED)).getAttribute("role")).toBe("alert");
+      // The server's form is the new one's, with the key typed for the other not in it.
+      expect(dialog.getByLabelText("A new key for this server")).toHaveProperty("value", "");
+    });
+
+    it("says so of an OpenRouter key once OpenRouter isn't chosen any more", async () => {
+      const { api, dialog, user } = shown({
+        ...FAKE_STATUS,
+        provider: { kind: "openrouter", signedIn: false },
+      });
+      const save = Promise.withResolvers<Awaited<ReturnType<typeof api.setKey>>>();
+      vi.spyOn(api, "setKey").mockReturnValueOnce(save.promise);
+      await user.click(await dialog.findByText("Advanced"));
+      await user.type(
+        dialog.getByLabelText("An OpenRouter key, instead of signing in"),
+        "sample-key{Enter}",
+      );
+      await act(async () => api.emit({ type: "status", status: B }));
+      await act(async () => save.resolve({ status: "provider-changed" }));
+      expect(await dialog.findByText(CHANGED)).toBeDefined();
+    });
+
+    it("says nothing of a key once another has been saved since", async () => {
+      const { api, dialog, user } = shown(A);
+      const late = Promise.withResolvers<Awaited<ReturnType<typeof api.setKey>>>();
+      vi.spyOn(api, "setKey")
+        .mockReturnValueOnce(late.promise)
+        .mockResolvedValueOnce({ status: "signed-in" });
+      const typed = async (key: string) =>
+        user.type(await dialog.findByLabelText("A new key for this server"), `${key}{Enter}`);
+      await typed("key-for-a");
+      await act(async () => api.emit({ type: "status", status: B }));
+      await typed("key-for-b");
+      expect(await dialog.findByText("Signed in.")).toBeDefined();
+      await act(async () => late.resolve({ status: "provider-changed" }));
+      expect(dialog.queryByRole("alert")).toBeNull();
+      expect(dialog.getByText("Signed in.")).toBeDefined();
+    });
+
+    it.each([
+      ["before", true],
+      ["after", false],
+    ])("says nothing of a key whose answer came %s a sign-in started since", async (_, before) => {
+      const { api, dialog, user } = shown(A);
+      const late = Promise.withResolvers<Awaited<ReturnType<typeof api.setKey>>>();
+      vi.spyOn(api, "setKey").mockReturnValueOnce(late.promise);
+      vi.spyOn(api, "signIn").mockResolvedValue({ status: "signed-in" });
+      await user.type(
+        await dialog.findByLabelText("A new key for this server"),
+        "sample-key{Enter}",
+      );
+      const provider = { kind: "openrouter", signedIn: false } as const;
+      await act(async () => api.emit({ type: "status", status: { ...FAKE_STATUS, provider } }));
+      const answer = () => act(async () => late.resolve({ status: "provider-changed" }));
+      if (before) {
+        await answer();
+        expect(await dialog.findByText(CHANGED)).toBeDefined();
+      }
+      await user.click(dialog.getByRole("button", { name: "Sign In with OpenRouter…" }));
+      if (!before) await answer();
+      expect(dialog.queryByText(CHANGED)).toBeNull();
+    });
   });
 
   describe("a double-click on what opened it (#3181)", () => {

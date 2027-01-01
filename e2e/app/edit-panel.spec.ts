@@ -157,8 +157,8 @@ test.describe("Edit panel", () => {
       expect((await cutText(panel(), LABELS)).checked).toBeGreaterThanOrEqual(4);
       await deviceView("Desktop").click();
 
-      // A Button and an Image, added: the starter page has neither.
-      for (const element of ["Button", "Image"]) {
+      // A Button, an Image and a List, added: the starter page has none of them.
+      for (const element of ["Button", "Image", "List"]) {
         await left.getByRole("tab", { name: "Add", exact: true }).click();
         await left.getByRole("tab", { name: "Elements", exact: true }).click();
         await left.getByRole("button", { name: element, exact: true }).click();

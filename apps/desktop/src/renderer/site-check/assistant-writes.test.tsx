@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Finding } from "@webforge/site-check";
 import { siteLibrary } from "@webforge/site-components";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { starterSite } from "../../shared/starter-site.js";
 import { createEditorSession, type EditorSession } from "../editor/editor-session.js";
 import { createFakeAssistant, type FakeAssistantOptions } from "../testing/fake-assistant.js";
@@ -117,6 +117,39 @@ describe("Site Check's Write One… (#873)", () => {
     await user.click(await within(dialog).findByRole("button", { name: "Use on This Site" }));
     expect(await within(dialog).findByRole("textbox", { name: "Description" })).toHaveProperty(
       "value",
+      "Fresh bread.",
+    );
+  });
+
+  it("asks the question again on Try Again after a no, for the same page (#3212)", async () => {
+    const { session, home, api, user } = setUp({
+      siteConsent: { asked: true, allowed: false },
+      draft: { status: "ok", texts: ["Fresh bread."], costUsd: null },
+    });
+    const draft = vi.spyOn(api, "draft");
+    const before = session.history.document.getState();
+    await user.click(await screen.findByRole("button", { name: "Write One…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Write a Description" });
+    const inside = within(dialog);
+    const about = inside.getByText(/description of “Rise Bakery”/).textContent;
+    await user.click(await inside.findByRole("button", { name: "Try Again" }));
+    await inside.findByRole("button", { name: "Use on This Site" });
+    expect(inside.getByText(/description of “Rise Bakery”/).textContent).toBe(about);
+    // No again, and Cancel: the site and Site Check are as they were.
+    await user.click(inside.getByRole("button", { name: "Not Now" }));
+    await inside.findByText("You chose not to use the assistant on this site.");
+    await user.click(inside.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(draft).not.toHaveBeenCalled();
+    expect(session.history.document.getState()).toBe(before);
+
+    await user.click(screen.getByRole("button", { name: "Write One…" }));
+    const next = within(await screen.findByRole("dialog", { name: "Write a Description" }));
+    await user.click(await next.findByRole("button", { name: "Try Again" }));
+    await user.click(await next.findByRole("button", { name: "Use on This Site" }));
+    await next.findByRole("textbox", { name: "Description" });
+    await user.click(next.getByRole("button", { name: "Use This" }));
+    expect(session.history.document.getState().pages[home]?.settings.description).toBe(
       "Fresh bread.",
     );
   });

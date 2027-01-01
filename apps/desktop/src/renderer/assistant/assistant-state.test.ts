@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import { createFakeAssistant, earlierTurn, FAKE_STATUS } from "../testing/fake-assistant.js";
-import { createAssistantPanel, questionWaiting } from "./assistant-state.js";
+import {
+  type AssistantPanelModel,
+  createAssistantPanel,
+  questionWaiting,
+} from "./assistant-state.js";
 
 /** Lets the fake's events, sent a tick apart, all arrive. */
 const settle = () => vi.waitFor(() => undefined).then(() => new Promise((r) => setTimeout(r, 20)));
@@ -9,6 +13,9 @@ const settle = () => vi.waitFor(() => undefined).then(() => new Promise((r) => s
 /** The panel's state, telling main what's selected as it's given. */
 const panelOn = (api: AssistantApi, session: string) =>
   createAssistantPanel(api, session, (selected) => selected);
+
+const REPLY = "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d";
+const MONTH = { spentUsd: 0.1, limitUsd: 5 };
 
 describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
   it("loads the status, the site's consent and its conversation, then streams a reply in", async () => {
@@ -238,9 +245,7 @@ describe("the assistant panel's state (6.9c, ADR 0026 §7)", () => {
 });
 
 describe("held changes in the panel (6.9e, Review before applying)", () => {
-  const REPLY = "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d";
   const NEXT = "9b8c7d6e-5f4a-4b3c-8d2e-1f0a9b8c7d6e";
-  const MONTH = { spentUsd: 0.1, limitUsd: 5 };
   const held = [{ label: "AI (Assistant): Edited Hero text", target: { pageId: "home" } }];
 
   /** A panel with reply `replyId` ended, holding `held`. */
@@ -599,6 +604,138 @@ describe("a call main couldn't answer (#3085)", () => {
     expect(panel.state.getState()).toMatchObject({ newFailed: true, turns: [{ message: "Hi" }] });
     await panel.send("Say we open on Saturdays", {});
     expect(panel.state.getState().newFailed).toBe(false);
+    panel.dispose();
+  });
+
+  /** What the panel says couldn't be done, by the press each belongs to. */
+  const FAILED = {
+    refused: undefined,
+    newFailed: false,
+    siteFailed: undefined,
+  };
+
+  /** A panel whose three presses each fail as often as they're made. */
+  const failing = async () => {
+    const api = createFakeAssistant({ delayMs: 0, conversation: [earlierTurn("Hi", "Hello.")] });
+    const panel = await ready(api);
+    vi.spyOn(api, "newConversation").mockRejectedValue(new Error("IPC failed"));
+    vi.spyOn(api, "setSiteConsent").mockRejectedValue(new Error("disk"));
+    const send = vi.spyOn(api, "send").mockResolvedValue({ status: "offline" });
+    const said = () => {
+      const { refused, newFailed, siteFailed } = panel.state.getState();
+      return { refused, newFailed, siteFailed };
+    };
+    return { api, panel, send, said };
+  };
+  const PRESSES = {
+    refused: (panel: AssistantPanelModel) => panel.send("Say we open on Saturdays", {}),
+    newFailed: (panel: AssistantPanelModel) => panel.newConversation(),
+    siteFailed: (panel: AssistantPanelModel) => panel.answerSite(false),
+  };
+  type Press = keyof typeof PRESSES;
+  const pairs = (Object.keys(PRESSES) as Press[]).flatMap((first) =>
+    (Object.keys(PRESSES) as Press[])
+      .filter((then) => then !== first)
+      .map((then) => [first, then] as const),
+  );
+
+  it.each(pairs)(
+    "says one failure at a time: %s goes as %s is pressed (#3134)",
+    async (first, then) => {
+      const { panel, said } = await failing();
+      await PRESSES[first](panel);
+      expect(said()[first]).toBeTruthy();
+      const pressed = PRESSES[then](panel);
+      // As it starts, not only once it has failed too.
+      expect(said()).toEqual(FAILED);
+      await pressed;
+      expect(said()).toEqual({ ...FAILED, [then]: said()[then] });
+      expect(said()[then]).toBeTruthy();
+      panel.dispose();
+    },
+  );
+
+  it.each(pairs)(
+    "says one failure when two presses overlap: %s, then %s (#3134)",
+    async (first, then) => {
+      const { api, panel, send, said } = await failing();
+      const fails = {
+        refused: Promise.withResolvers<never>(),
+        newFailed: Promise.withResolvers<never>(),
+        siteFailed: Promise.withResolvers<never>(),
+      };
+      send.mockReturnValue(fails.refused.promise);
+      vi.spyOn(api, "newConversation").mockReturnValue(fails.newFailed.promise);
+      vi.spyOn(api, "setSiteConsent").mockReturnValue(fails.siteFailed.promise);
+      const pressed = { [first]: PRESSES[first](panel), [then]: PRESSES[then](panel) };
+      // Both are on their way; each fails in turn.
+      for (const press of [first, then]) {
+        fails[press].reject(new Error("IPC failed"));
+        await pressed[press];
+        expect(said()).toEqual({ ...FAILED, [press]: said()[press] });
+        expect(said()[press]).toBeTruthy();
+      }
+      panel.dispose();
+    },
+  );
+
+  it.each(
+    (["applyHeld", "discardHeld"] as const).flatMap((press) =>
+      (Object.keys(PRESSES) as Press[]).map((first) => [first, press] as const),
+    ),
+  )("stops saying %s once %s has failed too (#3134)", async (first, press) => {
+    const { api, panel, said } = await failing();
+    vi.spyOn(api, press).mockRejectedValue(new Error("IPC failed"));
+    await PRESSES[first](panel);
+    expect(said()[first]).toBeTruthy();
+    // Stop Using's stays while they're on their way: done, they send the waiting message by itself,
+    // and the site's answer is still the old one.
+    const before = said();
+    const pressed = panel[press](REPLY);
+    expect(said()).toEqual({ ...FAILED, siteFailed: before.siteFailed });
+    await pressed;
+    expect(said()).toEqual(FAILED);
+    panel.dispose();
+  });
+
+  it.each([
+    ["applyHeld", { status: "applied" }],
+    ["discardHeld", undefined],
+  ] as const)("keeps Stop Using's failure said once %s is done (#3134)", async (press, answer) => {
+    const { api, panel, said } = await failing();
+    vi.spyOn(api, press).mockResolvedValue(answer as never);
+    await panel.answerSite(false);
+    await panel[press](REPLY);
+    expect(said().siteFailed).toBeDefined();
+    panel.dispose();
+  });
+
+  it("keeps a failure said when a press starts nothing (#3134)", async () => {
+    const { panel, said, send } = await failing();
+    await panel.newConversation();
+    expect(await panel.send("  ", {})).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(said().newFailed).toBe(true);
+    panel.dispose();
+  });
+
+  it("keeps Stop Using's failure said when a waiting message goes by itself (#3134)", async () => {
+    const { api, panel, said, send } = await failing();
+    api.emit({ session: "site-1", type: "reply-started", replyId: REPLY, model: "m" });
+    panel.hold("And on Sundays", {});
+    await panel.answerSite(false);
+    api.emit({
+      session: "site-1",
+      type: "reply-done",
+      replyId: REPLY,
+      stop: "end",
+      costUsd: 0.1,
+      month: MONTH,
+      steps: [],
+      links: [],
+    });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+    expect(said().siteFailed).toBeDefined();
     panel.dispose();
   });
 

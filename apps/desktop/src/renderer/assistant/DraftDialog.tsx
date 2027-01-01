@@ -95,7 +95,7 @@ export function DraftDialog(props: DraftDialogProps) {
           </div>
         )}
         <DialogFooter>
-          {state.step === "draft" || state.step === "failed" ? (
+          {state.step === "draft" || state.step === "failed" || state.step === "denied" ? (
             <Button variant="outline" onClick={props.onAgain}>
               {t("assistant.rewrite.again")}
             </Button>

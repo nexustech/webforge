@@ -534,14 +534,14 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       const { service, keys, fetchFn } = setUp();
       await service.update({ provider: a });
       const release = holdCheck(fetchFn);
-      const setting = service.setKey("sk-for-a");
+      const setting = service.setKey("sk-for-a", a);
       await until(() =>
         expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
       );
 
       await service.update({ provider: b });
       release();
-      expect(await setting).toEqual({ status: "failed" });
+      expect(await setting).toEqual({ status: "provider-changed" });
       expect(keys.has("assistant/server")).toBe(false);
       expect((await service.status()).provider).toMatchObject({ ...b, hasKey: false });
       await service.models();
@@ -569,7 +569,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       const { service, keys, fetchFn } = setUp({ files });
       await service.update({ provider: a });
       const release = holdCheck(fetchFn);
-      const setting = service.setKey("sk-for-a");
+      const setting = service.setKey("sk-for-a", a);
       await until(() =>
         expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
       );
@@ -581,7 +581,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       holding = false;
       write();
       await changing;
-      expect(await setting).toEqual({ status: "failed" });
+      expect(await setting).toEqual({ status: "provider-changed" });
       expect(keys.has("assistant/server")).toBe(false);
     });
 
@@ -609,7 +609,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       });
       await service.update({ provider: a });
       holdCheck(fetchFn)();
-      const setting = service.setKey("sk-for-a");
+      const setting = service.setKey("sk-for-a", a);
       await keeping.promise;
 
       holding = true;
@@ -630,7 +630,7 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
       await service.setEnabled(true, ASSISTANT_CONSENT_VERSION);
       await service.update({ provider: a });
       const release = holdCheck(fetchFn);
-      const setting = service.setKey("sk-for-a");
+      const setting = service.setKey("sk-for-a", a);
       await until(() =>
         expect(fetchFn).toHaveBeenCalledWith(`${a.baseUrl}/models`, expect.anything()),
       );
@@ -645,9 +645,13 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
 
   it("checks a pasted key before keeping it", async () => {
     const { service, keys } = setUp();
-    expect(await service.setKey("sk-or-v1-bad")).toEqual({ status: "refused" });
+    expect(await service.setKey("sk-or-v1-bad", { kind: "openrouter" })).toEqual({
+      status: "refused",
+    });
     expect(keys.size).toBe(0);
-    expect(await service.setKey("sk-or-v1-good")).toEqual({ status: "signed-in" });
+    expect(await service.setKey("sk-or-v1-good", { kind: "openrouter" })).toEqual({
+      status: "signed-in",
+    });
     expect(keys.get("assistant/openrouter")).toBe("sk-or-v1-good");
   });
 
@@ -1016,7 +1020,9 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
     expect(await service.setEnabled(true, ASSISTANT_CONSENT_VERSION)).toMatchObject(newer);
     expect(await service.send(SESSION, "Hello", {})).toEqual({ status: "consent-needed" });
     expect(await service.models()).toEqual({ status: "consent-needed" });
-    expect(await service.setKey("a-key")).toEqual({ status: "failed" });
+    expect(await service.setKey("a-key", { kind: "openrouter" })).toEqual({
+      status: "provider-changed",
+    });
     expect(fetchFn).not.toHaveBeenCalled();
 
     // Another chosen here: asked for its consent, with the site's answer still kept.
@@ -1082,8 +1088,9 @@ describe("the assistant's service (6.9a, ADR 0026)", () => {
 
   it("never keeps a key for a server over plain http that isn't on this computer (#976)", async () => {
     const { service, keys } = setUp();
-    await service.update({ provider: { kind: "server", baseUrl: "http://ai.example.com/v1" } });
-    expect(await service.setKey("sk-secret")).toEqual({ status: "insecure-server" });
+    const plain = { kind: "server", baseUrl: "http://ai.example.com/v1" } as const;
+    await service.update({ provider: plain });
+    expect(await service.setKey("sk-secret", plain)).toEqual({ status: "insecure-server" });
     expect(keys.size).toBe(0);
   });
 

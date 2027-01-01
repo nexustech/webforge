@@ -95,3 +95,10 @@ Point 4's "fixtures are never deleted" was set aside once, here. From the beta o
 - **A new choice of a stored setting is a format step** (point 1): _Strip_ (`strip`) is a value of Logos' `variant` that an older build has no drawing for. `MIGRATIONS[31]` (`logosStrip`) only raises the number, as no stored site has it, and `test/fixtures/` gains `v32`.
 - **What came with it needs none:** Logos without `speed` or `direction` is a Row or a Grid, which don't use them, and a new kind of section (Scrolling text, #1573) is shown by an older build as one it doesn't know (decision 1).
 - It lands before the beta, so the beta ships with format 32. The floor stays at 24.
+
+## Amendment, 1 Jan 2027 (#1574, #1571, #1570, #1572): format 33, a more playful look
+
+- **One step for four kinds of choice** (point 1): a List's _Tags_ (`style: "tags"`), a Steps section's _Cards_ (`variant: "cards"`), and a theme's _Hard_ shadow (`shadow: "hard"`) are values an older build has no drawing for. `MIGRATIONS[32]` (`playfulLook`) only raises the number, as no stored site has one, and `test/fixtures/` gains `v33`.
+- **What came with them needs no step of its own:** _Card colours_ (`cardColors`), _Tag colours_ (`tagColors`) and _Tilt_ (`lookTilt`) are optional, and a site without them draws as before. A theme's looks (`looksSchema`) refuse a field they don't know, though, so a look with a Tilt does need the number.
+- The curated theme Pop (#1575) is stored as its values, as every theme is, so it's no part of the format but for its Hard shadow.
+- It lands before the beta, so the beta ships with format 33. The floor stays at 24.

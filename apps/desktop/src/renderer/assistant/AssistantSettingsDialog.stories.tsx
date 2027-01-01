@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { pressKeepsSizes, takingClicks } from "@webforge/editor-ui/stories";
+import {
+  expectWithinHeight,
+  expectWrapsInside,
+  pressKeepsSizes,
+  takingClicks,
+} from "@webforge/editor-ui/stories";
 import { expect, screen, userEvent, waitFor } from "storybook/test";
 import type { AssistantApi } from "../../shared/ipc/assistant.js";
 import {
@@ -344,6 +349,76 @@ export const KeyNotSaved: Story = {
     expect(said).toBeVisible();
     expect(screen.getByLabelText(KEY)).toHaveValue("sample-key");
     await scrollToTop(save);
+  },
+};
+
+/** A server whose long name doesn't fit a line, so what's said of it wraps. */
+const LONG_NAME = "a-server-with-a-very-long-name-that-runs-on-and-on-and-on.models.example.org";
+
+/** The key's server didn't answer (#3135): it's named, and the key stays in its field. */
+export const KeyServerOffline: Story = {
+  tags: ["short-window"],
+  render: settings(
+    { status: serverStatus(LONG_NAME) },
+    { setKey: async () => ({ status: "offline" }) },
+  ),
+  play: async () => {
+    const save = await keyTyped();
+    await userEvent.click(save);
+    const said = await screen.findByText(/didn't answer/);
+    await expect(said).toBeVisible();
+    expectWrapsInside(said, '[role="dialog"]');
+    await expect(screen.getByLabelText(KEY)).toHaveValue("sample-key");
+    await scrollToTop(save);
+  },
+};
+
+/** Another provider was chosen as the key was saved (#3135): it wasn't kept, and that's said. */
+export const KeyProviderChanged: Story = {
+  tags: ["short-window"],
+  render: settings(ON_SERVER, { setKey: async () => ({ status: "provider-changed" }) }),
+  play: async () => {
+    const save = await keyTyped();
+    await userEvent.click(save);
+    await expect(await screen.findByText(/^The provider changed before/)).toBeVisible();
+    await scrollToTop(save);
+  },
+};
+
+/**
+ * The same for an OpenRouter key, pasted at the foot of the settings, as another server is chosen:
+ * its form goes, and what's said comes into view at the top (#3135).
+ */
+export const OpenRouterKeyProviderChanged: Story = {
+  tags: ["large-text-window"],
+  render: () => {
+    const api = createFakeAssistant(SIGNING_IN);
+    return (
+      <AssistantSettingsDialog
+        opened={OPENING}
+        onOpenChange={() => undefined}
+        api={{
+          ...api,
+          setKey: async () => {
+            api.emit({ type: "status", status: serverStatus("ai.example.org") });
+            return { status: "provider-changed" };
+          },
+        }}
+      />
+    );
+  },
+  play: async () => {
+    const { dialog } = await openedDialog();
+    await userEvent.click(await takingClicks(screen.findByText("Advanced")));
+    const field = screen.getByLabelText("An OpenRouter key, instead of signing in");
+    await userEvent.type(field, "sample-key");
+    const save = screen.getByRole("button", { name: "Save Key" });
+    // Scrolled as far down as it goes.
+    save.scrollIntoView({ block: "start" });
+    await userEvent.click(save);
+    const said = await screen.findByText(/^The provider changed before/);
+    await waitFor(() => expectWithinHeight(said, dialog));
+    await scrollToTop(said);
   },
 };
 

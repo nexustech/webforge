@@ -9,14 +9,14 @@ import { type SignInStatus, signInKey } from "./sign-in-words.js";
  */
 export function SignInOutcome({
   said,
-  failed = t(signInKey("failed")),
+  words = {},
 }: {
   readonly said: SignInStatus | undefined;
-  /** What `failed` says here: signing in didn't work, unless it was something else. */
-  readonly failed?: string;
+  /** What an outcome says here, where that isn't what it says of signing in. */
+  readonly words?: { readonly [Status in SignInStatus]?: string };
 }) {
   if (said === undefined) return null;
-  const message = said === "failed" ? failed : t(signInKey(said));
+  const message = words[said] ?? t(signInKey(said));
   return said === "signed-in" || said === "cancelled" ? (
     <p role="status" className="m-0 text-xs">
       {message}

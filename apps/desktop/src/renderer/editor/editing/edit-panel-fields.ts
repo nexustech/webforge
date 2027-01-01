@@ -23,6 +23,7 @@ import {
 } from "@webforge/model";
 import {
   APPEARANCE_FIELDS,
+  asOffered,
   type ComponentLibrary,
   type FieldDef,
   type FieldParent,
@@ -430,10 +431,6 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
             ...specified,
             options: specified.options.filter((option) => offered.includes(option.value)),
           };
-    const asOffered = (value: unknown) =>
-      offered === undefined || (typeof value === "string" && offered.includes(value))
-        ? value
-        : offered[0];
     // What it draws with (its own value, else its kind's look, else the default), and what it
     // sets itself: only that is set for a device or reset per device (3.12).
     const own = node.props[name];
@@ -454,7 +451,11 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
           name,
           group: fieldGroupOf(field),
           // A gradient's end without a colour shows the one it draws with (CT-10).
-          value: asOffered(shownValueOf(field, responsive ? valueAt(stored, breakpoint) : stored)),
+          value: asOffered(
+            field,
+            shownValueOf(field, responsive ? valueAt(stored, breakpoint) : stored),
+            values,
+          ),
           ...(field.optionGroup === undefined ? {} : { optionGroup: field.optionGroup }),
           ...(field.alsoCalled === undefined ? {} : { alsoCalled: field.alsoCalled }),
           ...(help === undefined ? {} : { help }),

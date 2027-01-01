@@ -18,7 +18,9 @@ export type Box = (typeof BOXES)[number];
  *   draws (`sectionGround`), which only the components know;
  * - `box`: a surface of the page a child fills itself with through `useBox` (#3026), which gives the
  *   text in it the page's colour: one of the theme's surfaces, as a question has, or a `card`'s,
- *   which the theme's card style gives it (`wf-card`).
+ *   which the theme's card style gives it (`wf-card`);
+ * - `tint`: a see-through theme colour over one of the page's surfaces, and nothing on any other
+ *   ground (a List's tag, #1574): see `takesTint`.
  *
  * With `when`, only while its own fields have those values; with `whenParent`, while its parent's
  * do. A field not set counts as its default.
@@ -29,7 +31,8 @@ export type OwnSurface = {
     | "turns"
     | "flipped"
     | { readonly ground: ColorRole }
-    | { readonly box: Box };
+    | { readonly box: Box }
+    | { readonly tint: string };
   readonly when?: When | undefined;
   readonly whenParent?: When | undefined;
 };
