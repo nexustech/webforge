@@ -1,4 +1,6 @@
+import type { SiteWeights } from "@webforge/model";
 import type { WhatToFix } from "../shared/what-to-fix.js";
+import { log } from "./log.js";
 
 /**
  * A failed export's, publish's or saved page's outcome: the page or image to fix as its
@@ -21,4 +23,11 @@ export function failedRunResult<Code extends string>(
     ...(outcome.item === undefined ? {} : { item: outcome.item }),
     ...(outcome.place === undefined ? {} : { place: outcome.place }),
   };
+}
+
+/** Logs that a build's page sizes couldn't be worked out (#2286): its outcome has none, and goes on. */
+export function logMissingSizes({ sizes }: { readonly sizes?: SiteWeights | undefined }): void {
+  if (sizes === undefined) {
+    log.error("Webforge could not work out the page sizes", { code: "sizes-missing" });
+  }
 }

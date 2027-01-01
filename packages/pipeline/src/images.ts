@@ -498,6 +498,12 @@ export async function pictureImage(
 const fileNameOf = (item: MediaItem, width: number, extension: string) =>
   `${item.name}-${width}.${extension}`;
 
+/** The name of the Media image that exported file `path` is a size of (`assets/img/cakes-800.webp`). */
+export const imageNameOf = (path: string): string | undefined =>
+  path.startsWith(ASSETS_URL)
+    ? /^(.+)-\d+\.\w+$/.exec(path.slice(ASSETS_URL.length))?.[1]
+    : undefined;
+
 /**
  * `item` as pages place it, from its plan and the sizes it's exported at (smallest first): a WebP
  * source and a JPEG or PNG fallback, each with every width, under `assetsUrl`; with `windowWidths`,

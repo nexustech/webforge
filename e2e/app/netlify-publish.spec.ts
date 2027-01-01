@@ -147,6 +147,11 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
     unchanged: 0,
     removed: 0,
     versionSaved: true,
+    // What a phone downloads for each page, for Site Check (#2286).
+    sizes: {
+      pages: expect.arrayContaining([expect.objectContaining({ path: "index" })]),
+      leftOut: { untrusted: false, other: false },
+    },
   });
   expect(sentFirst).toContain("index.html");
   expect(sentFirst).toContain("thank-you.html");
@@ -193,7 +198,9 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   }
   const republish = (versionId: string) => publish(page, sessionId, destinationId, versionId);
   const sentBefore = netlify.uploads().length;
-  expect(await republish(firstVersion)).toMatchObject({ status: "published", restored: true });
+  const restored = await republish(firstVersion);
+  expect(restored).toMatchObject({ status: "published", restored: true });
+  expect(restored).not.toHaveProperty("sizes");
   expect(await netlify.live(siteId)).toBe(firstDeploy);
   expect(netlify.uploads()).toHaveLength(sentBefore);
   expect(netlify.file(siteId, "index.html")).not.toContain("Fresh bread every morning");
@@ -203,6 +210,8 @@ test("publishes to Netlify sending only what changed, with its forms named, and 
   const rebuilt = await republish(secondVersion);
   expect(rebuilt).toMatchObject({ status: "published" });
   expect(rebuilt).not.toHaveProperty("restored");
+  // Nor are a saved version's sizes given, though it was built: Site Check is about the open site.
+  expect(rebuilt).not.toHaveProperty("sizes");
   const rebuiltDeploy = await netlify.live(siteId);
   expect([firstDeploy, secondDeploy]).not.toContain(rebuiltDeploy);
   expect(netlify.file(siteId, "index.html")).toContain("Fresh bread every morning");

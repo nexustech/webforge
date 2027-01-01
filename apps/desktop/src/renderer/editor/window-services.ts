@@ -1,3 +1,4 @@
+import type { SiteCodePiece, SiteDoc, SiteWeights } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
@@ -100,6 +101,24 @@ export const TourShowing = defineService<StoreApi<boolean>>("tourShowing");
  * say it (#1171). Site Check provides it.
  */
 export const SiteCheckToFix = defineService<StoreApi<number>>("siteCheckToFix");
+
+/** The sizes of a build's pages on a phone (#2286). */
+export type MeasuredSite = {
+  readonly sizes: SiteWeights;
+  /** The open site as it was built. */
+  readonly site: SiteDoc;
+  /** The code on its pages that the build left out, as it wasn't trusted here then. */
+  readonly codeLeftOut: readonly SiteCodePiece[];
+  /** When they came, as ISO 8601. */
+  readonly at: string;
+};
+
+/**
+ * The latest sizes of the open site's pages (#2286), `undefined` until a build gives them: an
+ * export's, its own publish's or *Check Page Sizes*'. Kept while the site is open only. Never a
+ * saved version's, which isn't what Site Check is about. Site Check provides it, and shows them.
+ */
+export const PageSizes = defineService<StoreApi<MeasuredSite | undefined>>("pageSizes");
 
 /**
  * What the person ignored in Site Check for the open site (3.6), and how to remember a change. Site

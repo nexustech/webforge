@@ -152,6 +152,7 @@ describe("the usage summary holds nothing of a site (BD-1)", () => {
         chooseExportZip: async () => undefined,
       },
       runExport: async () => outcomes.shift() ?? { type: "cancelled" },
+      checkPageSizes: async () => ({ type: "cancelled" }),
       sendProgress: () => undefined,
       site: () => ({
         staleReason: () => undefined,

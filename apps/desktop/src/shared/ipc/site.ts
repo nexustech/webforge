@@ -10,6 +10,7 @@ import {
   mediaNameSchema,
   sha256HexSchema,
   siteSnapshotSchema,
+  siteWeightsSchema,
 } from "@webforge/model";
 import { z } from "zod";
 import { STALE_REASONS, sessionIdSchema } from "./project.js";
@@ -166,6 +167,9 @@ export const reportedWarningsSchema = z.strictObject({
 /** See {@link reportedWarningsSchema}. */
 export type ReportedWarnings = z.infer<typeof reportedWarningsSchema>;
 
+/** Why a build that writes nothing failed (#2286): the export's reasons that aren't about where. */
+export const PAGE_SIZES_FAILURES = ["build-failed", "not-drawn", ...NAMED_BUILD_FAILURES] as const;
+
 /** Outcome of exporting the site to a folder or a ZIP. */
 const exportResultSchema = z.discriminatedUnion("status", [
   z.strictObject({
@@ -183,6 +187,8 @@ const exportResultSchema = z.discriminatedUnion("status", [
     /** The site's size, before a ZIP compresses it. */
     bytes: z.int().nonnegative(),
     ...reportedWarningsSchema.shape,
+    /** What a phone downloads for each page (#2286), where it could be worked out. */
+    sizes: siteWeightsSchema.optional(),
   }),
   z.strictObject({ status: z.literal("canceled") }),
   z.strictObject({
@@ -194,6 +200,20 @@ const exportResultSchema = z.discriminatedUnion("status", [
 
 /** Outcome of exporting the site to a folder or a ZIP. */
 export type ExportResult = z.infer<typeof exportResultSchema>;
+
+/** What came of *Check Page Sizes* (#2286). */
+const pageSizesResultSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("measured"), sizes: siteWeightsSchema }),
+  z.strictObject({ status: z.literal("canceled") }),
+  z.strictObject({
+    status: z.literal("failed"),
+    reason: z.enum(PAGE_SIZES_FAILURES),
+    ...whatToFixSchema.shape,
+  }),
+]);
+
+/** What came of *Check Page Sizes*. */
+export type PageSizesResult = z.infer<typeof pageSizesResultSchema>;
 
 /**
  * How far a build of the site has come (3.1), whatever it's for: the stage it has started, and for
@@ -271,6 +291,16 @@ export const siteChannels = {
     request: z.tuple([sessionIdSchema, exportRequestSchema, operationIdSchema]),
     response: exportResultSchema,
   },
+  /**
+   * *Check Page Sizes* (#2286): builds the site as an export does, writing nothing, and answers what
+   * a phone downloads for each page. An operation as an export is, with an export's progress; its
+   * cancel is `cancelExport`.
+   */
+  pageSizes: {
+    channel: "site:page-sizes",
+    request: z.tuple([sessionIdSchema, siteContentSchema, operationIdSchema]),
+    response: pageSizesResultSchema,
+  },
   /** What the person chose for the open site's last export: the defaults until there was one. */
   exportChoices: {
     channel: "site:export-choices",
@@ -306,8 +336,9 @@ export const siteChannels = {
     response: z.enum(["opened", "none", "missing"]),
   },
   /**
-   * Cancels export `operationId`, if it is under way (3.1): it stops before its next image or page
-   * and answers `canceled`, changing nothing on disk. No other export or operation stops.
+   * Cancels export `operationId`, or that check of page sizes, if it is under way (3.1): it stops
+   * before its next image or page and answers `canceled`, changing nothing on disk. No other export
+   * or operation stops.
    */
   cancelExport: {
     channel: "site:cancel-export",
@@ -328,7 +359,7 @@ export const siteChannels = {
 
 /** Messages the main process sends to the renderer in the `site` domain. */
 export const siteEvents = {
-  /** How far export `operationId` has come. */
+  /** How far export `operationId`, or that check of page sizes, has come. */
   exportProgress: {
     channel: "site:export-progress",
     args: z.tuple([operationIdSchema, exportProgressSchema]),

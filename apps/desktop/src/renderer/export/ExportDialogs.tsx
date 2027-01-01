@@ -176,6 +176,20 @@ function Report({
             more={report.more}
           />
         )}
+        {report.pageSizes === undefined ? null : (
+          <>
+            <BuildReportList
+              title={t("export.report.pageSizes")}
+              issues={report.pageSizes.pages}
+              more={0}
+            />
+            {report.pageSizes.notMeasured.map((line) => (
+              <p key={line} className="text-muted-foreground text-sm">
+                {line}
+              </p>
+            ))}
+          </>
+        )}
         {/* As Your Site Is Live has them (#1444): its other actions, then Done, the primary. */}
         <DialogFooter>
           {report.format === "folder" ? (

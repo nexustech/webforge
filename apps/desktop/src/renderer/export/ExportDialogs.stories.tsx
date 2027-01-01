@@ -99,6 +99,50 @@ export const ManyToLookAt: Story = {
   },
 };
 
+/** What a phone downloads for each page, heaviest first (#2286), and what wasn't measured. */
+export const PageSizes: Story = {
+  args: {
+    report: {
+      ...REPORT,
+      pageSizes: {
+        pages: ["Our cakes", "Home", "About us", "Contact us"].map((page, at) =>
+          t("export.report.pageSize", { page, size: `${640 - at * 130} KB` }),
+        ),
+        notMeasured: [t("siteCheck.pageSize.untrusted")],
+      },
+    },
+  },
+};
+
+/** 50 pages and much to look at, in the smallest window: each list scrolls, not the dialog. */
+export const ManyPageSizes: Story = {
+  tags: ["short-window"],
+  play: async () => {
+    const dialog = await screen.findByRole("dialog");
+    await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
+    for (const list of within(dialog).getAllByRole("list")) {
+      const box = list.parentElement;
+      await expect(box?.scrollHeight).toBeGreaterThan(box?.clientHeight ?? Infinity);
+    }
+  },
+  args: {
+    report: {
+      ...REPORT,
+      issues: Array.from({ length: 12 }, () =>
+        t("export.report.itemFaulty", { page: "About us", name: LONGEST_COMPONENT_NAME }),
+      ),
+      more: 3,
+      toFix: 15,
+      pageSizes: {
+        pages: Array.from({ length: 50 }, (_, at) =>
+          t("export.report.pageSize", { page: `Cakes made to order, ${at + 1}`, size: "640 KB" }),
+        ),
+        notMeasured: [t("siteCheck.pageSize.untrusted"), t("siteCheck.pageSize.leftOut")],
+      },
+    },
+  },
+};
+
 /** Export Site's options when the last export's couldn't be read (#3138), in Advanced mode. */
 export const ChoicesUnread: Story = {
   tags: ["short-window"],

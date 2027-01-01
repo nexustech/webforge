@@ -3,10 +3,16 @@ import { join } from "node:path";
 import type { SiteSnapshot } from "@webforge/model";
 import type { Shell } from "electron";
 import type { AppFeature } from "../app-feature.js";
-import type { DrawForBuild } from "../component-view/site-drawings.js";
+import type { DrawForBuild, OwnSources } from "../component-view/site-drawings.js";
 import type { SiteFonts } from "../site/site-fonts.js";
 import type { WorkerProcess } from "../worker-process.js";
-import { type ExportDeps, exportFeature, type RunExport } from "./export-ipc.js";
+import {
+  type CheckPageSizes,
+  type ExportDeps,
+  exportFeature,
+  type RunExport,
+  type RunExportOptions,
+} from "./export-ipc.js";
 import { createExportRunner, type ExportRunner } from "./export-worker-client.js";
 
 /** What the export feature reaches outside itself; fakes in tests. */
@@ -79,20 +85,31 @@ export function createExportFeature(
   deps: ExportFeatureDeps,
 ): AppFeature & { readonly runner: ExportRunner } {
   const exports = createExportRunner(deps.startWorker);
-  const runExport: RunExport = async (sent, sources, target, options) => {
-    const { readMedia, signal, onProgress } = options;
+  /** The site as it's built, with only the code its owner trusts, and its own components drawn. */
+  const toBuild = async (
+    sent: SiteSnapshot,
+    sources: OwnSources,
+    { signal, onProgress }: RunExportOptions,
+  ) => {
     const trusted = await deps.snapshotFor(sent);
     const drawn = await deps.drawOwn(trusted, sources, { signal, onProgress });
-    if (drawn.status === "cancelled") return { type: "cancelled" };
+    if (drawn.status === "cancelled") return { stop: { type: "cancelled" } } as const;
     // Nothing is written (ADR 0028 point 4).
     if (drawn.status === "not-drawn") {
-      return { type: "failed", detail: "component", ...drawn.problem };
+      return { stop: { type: "failed", detail: "component", ...drawn.problem } } as const;
     }
     const snapshot = { ...trusted, drawings: drawn.drawings };
-    return exports.run(
-      { type: "export", snapshot, ...target, ...(await deps.fontsOf(snapshot.theme)) },
-      { readMedia, signal, onProgress },
-    );
+    return { snapshot, ...(await deps.fontsOf(snapshot.theme)) };
+  };
+  const runExport: RunExport = async (sent, sources, target, options) => {
+    const built = await toBuild(sent, sources, options);
+    if ("stop" in built) return built.stop;
+    return exports.run({ type: "export", ...built, ...target }, options);
+  };
+  const checkPageSizes: CheckPageSizes = async (sent, sources, options) => {
+    const built = await toBuild(sent, sources, options);
+    if ("stop" in built) return built.stop;
+    return exports.pageSizes({ type: "page-sizes", ...built }, options);
   };
   return {
     runner: exports,
@@ -100,6 +117,7 @@ export function createExportFeature(
       exportFeature({
         dialogs: deps.dialogs,
         runExport,
+        checkPageSizes,
         sendProgress: deps.sendProgress,
         site: deps.site,
         open: openExport(deps.shell, deps.exists),
