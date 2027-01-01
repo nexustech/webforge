@@ -277,8 +277,9 @@ const componentShape = z.strictObject({
   /** The version of the components' contract it was written for (ADR 0028): {@link COMPONENT_CONTRACT} then. */
   contract: z.int().positive(),
   /**
-   * The person kept it, as made (C12): a label for the list, and never trust. Whether its code
-   * runs is decided on this computer, whatever the file says (ADR 0028 point 2).
+   * `true` for one taken from a file, which the person kept as they added it, and `false` for one
+   * an AI wrote. Nothing reads it, and it's never trust: whether its code runs is decided on this
+   * computer, whatever the file says (ADR 0028 point 2).
    */
   kept: z.boolean(),
 });
@@ -304,14 +305,6 @@ export const storedComponentSchema = componentShape.refine(typeOfItsId, TYPE_ISS
 
 /** See {@link storedComponentSchema}. */
 export type StoredComponent = z.infer<typeof storedComponentSchema>;
-
-/**
- * Whether `component` is a draft the person hasn't kept (C12, #2170, shows it): a label for the
- * list, and the one reader of `kept`. Never trust: whether its code runs is decided on this
- * computer, whatever the file says (ADR 0028 point 2), so a build never gets `kept` at all
- * ({@link snapshotComponentSchema}).
- */
-export const isUnkeptDraft = (component: Pick<StoredComponent, "kept">): boolean => !component.kept;
 
 /**
  * `value` as one of the site's own components its file can keep, or nothing: its own check, and

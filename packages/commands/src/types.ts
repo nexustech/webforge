@@ -140,6 +140,20 @@ export type CommandHost = {
       words: StartingWords,
     ) => void;
   };
+  /** Hears of each component an AI wrote, once the site has it. */
+  readonly codeWritten: (written: WrittenCode) => void;
+};
+
+/** One of the site's own components whose code an AI has just written (C12, #2170). */
+export type WrittenCode = {
+  /** As the change leaves it. */
+  readonly component: StoredComponent;
+  /** As it was before, for one that was changed: a new one has none. */
+  readonly before?: StoredComponent | undefined;
+  /** The labels of its fields that lost some of what the pages had in them. */
+  readonly losing: readonly string[];
+  /** The app that asked, as {@link Actor} has it. */
+  readonly by: Pick<Actor, "app" | "appId">;
 };
 
 /** One thing the check found in a component's code (#2169), as an AI is told it. */
@@ -169,6 +183,8 @@ export type ChangeKind = "insert" | "move" | "remove" | "text" | "props";
 /** Who asks: the AI app, by the name the person gave it when pairing (4.9). */
 export type Actor = {
   readonly app: string;
+  /** A paired app's id: the in-app assistant has none, whatever a paired app calls itself. */
+  readonly appId?: string | undefined;
   /**
    * The asker giving up: a question it's waiting on closes unanswered, which is no decline (5.34,
    * UA-1).

@@ -270,6 +270,45 @@ describe("changeComponent (C11, #2169)", () => {
   });
 });
 
+describe("what the editor hears of the code an AI wrote (#2170)", () => {
+  it("is the component, what it was before, the fields that lose something, and who asked", async () => {
+    const made = writing(passes(draftOf(REVIEWS)));
+    await made.api.run("createComponent", { source: REVIEWS.source }, app);
+    expect(made.host.codeWritten.mock.calls).toEqual([
+      [{ component: made.own()[0], losing: [], by: { app: "Claude", appId: undefined } }],
+    ]);
+
+    const fields = { price: { kind: "text", label: "Price" } } as const;
+    const next = { ...PRICE, descriptor: { ...PRICE.descriptor, fields, defaults: { price: "" } } };
+    const changed = writing(
+      passes(draftOf(next, NEW_SOURCE)),
+      [PRICE],
+      placed(PRICE, "p1", { title: "Cut", price: "£1" }),
+    );
+    await changed.api.run(
+      "changeComponent",
+      { type: PRICE.type, source: NEW_SOURCE },
+      { ...app, appId: "paired" },
+    );
+    expect(changed.host.codeWritten.mock.calls).toEqual([
+      [
+        {
+          component: changed.own()[0],
+          before: PRICE,
+          losing: ["Title"],
+          by: { app: "Claude", appId: "paired" },
+        },
+      ],
+    ]);
+  });
+
+  it("is nothing for code the check refuses", async () => {
+    const refused = writing({ status: "refused", problems: [{ problem: "No" }] });
+    await refused.api.run("createComponent", { source: REVIEWS.source }, app);
+    expect(refused.host.codeWritten).not.toHaveBeenCalled();
+  });
+});
+
 describe("no code runs that needn't (#2169)", () => {
   const change = { type: PRICE.type, source: NEW_SOURCE };
   it.each<[string, string, unknown, (made: ReturnType<typeof writing>) => void, string]>([

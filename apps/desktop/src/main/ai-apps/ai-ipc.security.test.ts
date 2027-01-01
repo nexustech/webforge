@@ -18,6 +18,7 @@ function bridge() {
   const ai = aiFeature({
     window: () => window,
     site: { staleReason: () => undefined },
+    codeSent: () => undefined,
     timeouts: { queryMs: 60_000, commandMs: 60_000 },
   });
   ai.register(fake.ipc, trustedSender);

@@ -74,6 +74,8 @@ export function createStages(
       // Nothing typed on the canvas is the draft's.
       sendHeldText: async () => undefined,
       madeUp: madeUpRecord(real.madeUp),
+      // The real site gets it as it's applied, and hears of it then.
+      codeWritten: () => undefined,
     });
     current = { id, api, draft: () => history.document.getState() };
     return api;

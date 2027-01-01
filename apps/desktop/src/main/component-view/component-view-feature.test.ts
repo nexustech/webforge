@@ -3,7 +3,11 @@ import { join } from "node:path";
 import { COMPONENT_CONTRACT } from "@webforge/model";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
-import { componentsChannels, componentsEvents } from "../../shared/ipc/components.js";
+import {
+  type CheckResult,
+  componentsChannels,
+  componentsEvents,
+} from "../../shared/ipc/components.js";
 import type { AppElectron } from "../app-parts.js";
 import { fakeIpc } from "../fake-ipc.test-helper.js";
 import { componentViewFeature } from "./component-view-feature.js";
@@ -127,7 +131,12 @@ describe("componentViewFeature (6.23)", () => {
   /** The feature with a `load` the test settles, and what was loaded of it. */
   function setUp() {
     const check = {
-      check: vi.fn(async () => ({ status: "failed", reason: "start" }) as const),
+      check: vi.fn(
+        async (_source: string, _cancelled: AbortSignal): Promise<CheckResult> => ({
+          status: "failed",
+          reason: "start",
+        }),
+      ),
       stop: vi.fn(),
     };
     const drawing = {
@@ -135,15 +144,20 @@ describe("componentViewFeature (6.23)", () => {
       stop: vi.fn(),
       forget: vi.fn(),
     };
-    const views = { drawing, check };
+    const drafts = {
+      draw: vi.fn(async () => ({ status: "drawn", html: "draft" }) as const),
+      stop: vi.fn(),
+    };
+    const views = { drawing, check, drafts };
     const loads: PromiseWithResolvers<{ drawingInViews: () => typeof views }>[] = [];
     let quitting = false;
+    const trusted = vi.fn(async () => () => true);
     const feature = componentViewFeature(
       {
         electron: {} as AppElectron,
         session: { staleReason: () => undefined, projectId: () => "site" },
         window: () => undefined,
-        trust: { trusted: async () => () => true },
+        trust: { trusted },
         compiler: { compile: async (code) => ({ type: "component-compiled", code }) },
         mayStart: () => !quitting,
         pageScript: "",
@@ -163,14 +177,18 @@ describe("componentViewFeature (6.23)", () => {
       feature,
       drawing,
       check,
+      drafts,
+      trusted,
       loads,
+      drawDraft: (source: string) =>
+        ipc.invoke(componentsChannels.drawDraft, SESSION, crypto.randomUUID(), source, {}),
       arrives: () => loads.at(-1)?.resolve({ drawingInViews: () => views }),
       quit: () => {
         quitting = true;
       },
       draw: () => ipc.invoke(componentsChannels.draw, SESSION, card, {}),
-      ask: (operationId: string = crypto.randomUUID()) =>
-        ipc.invoke(componentsChannels.check, SESSION, operationId, "source"),
+      ask: (operationId: string = crypto.randomUUID(), source = "source") =>
+        ipc.invoke(componentsChannels.check, SESSION, operationId, source),
       cancel: (operationId: string) => ipc.invoke(componentsChannels.cancelCheck, operationId),
     };
   }
@@ -201,6 +219,86 @@ describe("componentViewFeature (6.23)", () => {
     await cancel(second);
     expect(signals[1]?.aborted).toBe(false);
     expect(await ask(second)).toEqual({ status: "failed", reason: "start" });
+  });
+
+  const warnings = [{ code: "clock", line: 2 }] as const;
+  const REFUSED = { drawing: { status: "untrusted" }, warnings: [] };
+
+  /** What the check says of code it passes. */
+  const passes = async (source: string): Promise<CheckResult> => ({
+    status: "passed",
+    draft: { ...card, source },
+    warnings,
+  });
+
+  it("draws an AI's code that passed the check, with what the check said of it (#2170)", async () => {
+    const { feature, check, drafts, trusted, arrives, ask, drawDraft } = setUp();
+    check.check.mockImplementation(passes);
+    feature.sent("ai");
+    const asked = ask(undefined, "ai");
+    arrives();
+    await asked;
+    expect(await drawDraft("ai")).toEqual({
+      drawing: { status: "drawn", html: "draft" },
+      warnings,
+    });
+    expect(drafts.draw).toHaveBeenCalledWith(
+      { ...card, source: "ai" },
+      {},
+      expect.any(AbortSignal),
+    );
+    // Nobody trusted it, and nobody was asked.
+    expect(trusted).not.toHaveBeenCalled();
+  });
+
+  it("doesn't draw, or even load for, code that came some other way (#2170)", async () => {
+    const { feature, check, drafts, loads, arrives, ask, drawDraft } = setUp();
+    // Nobody knows it: a site's file holds it, whatever it says of itself.
+    expect(await drawDraft("a site's")).toEqual(REFUSED);
+    expect(loads).toHaveLength(0);
+    // An AI sent it, and the check refused it.
+    check.check.mockResolvedValueOnce({ status: "refused", problems: [{ code: "syntax" }] });
+    feature.sent("refused");
+    const asked = ask(undefined, "refused");
+    arrives();
+    await asked;
+    expect(await drawDraft("refused")).toEqual(REFUSED);
+    // It passed the check, and came from a file.
+    check.check.mockImplementation(passes);
+    await ask(undefined, "a file's");
+    expect(await drawDraft("a file's")).toEqual(REFUSED);
+    expect(drafts.draw).not.toHaveBeenCalled();
+  });
+
+  it.each(["site closed", "page loading", "page gone"])(
+    "forgets what an AI wrote, and ends its drawing: %s (#2170)",
+    async (what) => {
+      const { feature, check, drafts, arrives, ask, drawDraft } = setUp();
+      check.check.mockImplementation(passes);
+      feature.sent("ai");
+      const asked = ask(undefined, "ai");
+      arrives();
+      await asked;
+      if (what === "site closed") feature.site?.closed?.();
+      else if (what === "page loading") feature.page?.loading?.();
+      else feature.page?.gone?.();
+      expect(drafts.stop).toHaveBeenCalledOnce();
+      expect(await drawDraft("ai")).toEqual(REFUSED);
+    },
+  );
+
+  it("adds nothing for a check that ends after its site closed (#2170)", async () => {
+    const { feature, check, arrives, ask, drawDraft } = setUp();
+    const answer = Promise.withResolvers<CheckResult>();
+    check.check.mockReturnValueOnce(answer.promise);
+    const asked = ask(undefined, "ai");
+    arrives();
+    await vi.waitFor(() => expect(check.check).toHaveBeenCalled());
+    feature.site?.closed?.();
+    feature.sent("ai");
+    answer.resolve(await passes("ai"));
+    await asked;
+    expect(await drawDraft("ai")).toEqual(REFUSED);
   });
 
   it("runs an id that's under way once", async () => {

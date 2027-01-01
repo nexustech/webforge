@@ -222,3 +222,43 @@ describe("components an AI wrote (#3016)", () => {
     expect(found(trialAnswer(name))).toEqual([]);
   });
 });
+
+describe("an effect, which never runs on the website (#3184)", () => {
+  const withEffect = (imports: string, body: string) =>
+    `${imports}\nexport default () => {\n${body}\nreturn <p>a</p>; }`;
+
+  it.each([
+    ['import { useEffect } from "react";', "useEffect(() => { go(); });", "useEffect"],
+    ['import { useEffect as run } from "react";', "run(() => { go(); }, []);", "useEffect"],
+    ['import React from "react";', "React.useLayoutEffect(go);", "useLayoutEffect"],
+    ['import * as R from "react";', 'R["useInsertionEffect"](() => go());', "useInsertionEffect"],
+    ['import React from "react"; const { useEffect: on } = React;', "on(go);", "useEffect"],
+    ['import React from "react"; const on = React.useEffect;', "on(go);", "useEffect"],
+  ])("is named and has its line: %s", (imports, body, name) => {
+    expect(
+      found(withEffect(`${imports} const go = () => { document.title = "a"; };`, body)),
+    ).toEqual([`effect ${name}@3`]);
+  });
+
+  it.each([
+    ["one that only tidies up", 'import { useEffect } from "react";', "useEffect(() => () => 1);"],
+    ["an empty one", 'import { useEffect } from "react";', "useEffect(() => {}, []);"],
+    ["the component's own", "const useEffect = (a: any) => a;", "useEffect(() => { a(); });"],
+    ["another hook", 'import { useMemo } from "react";', "useMemo(() => 1, []);"],
+  ])("isn't %s", (_, imports, body) => {
+    expect(found(withEffect(imports, body))).toEqual([]);
+  });
+
+  it("is told apart where it reads the clock, itself or in a function it runs", () => {
+    const clockEffects = (body: string) =>
+      compileComponent(
+        withEffect(
+          'import { useEffect } from "react"; const now = () => Date.now(); const tick = () => now();',
+          body,
+        ),
+      ).clockEffects;
+    expect(clockEffects("useEffect(() => { tick(); });")).toEqual([3]);
+    expect(clockEffects("useEffect(() => { new Date(); });")).toEqual([3]);
+    expect(clockEffects("useEffect(() => { new Date(2026, 1); });") ?? []).toEqual([]);
+  });
+});

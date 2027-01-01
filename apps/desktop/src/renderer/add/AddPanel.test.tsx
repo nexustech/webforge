@@ -712,7 +712,7 @@ describe("the site's own in the Add panel (C7, #2165)", () => {
     });
     const panels = createPanelRegistry();
     const notKept = createStore<ReadonlySet<ComponentId>>(() => new Set([card.id]));
-    const ownActions = { addFromFile: vi.fn(), remove: vi.fn() };
+    const ownActions = { addFromFile: vi.fn(), keepCode: vi.fn(), remove: vi.fn() };
     const preview = vi.fn((_item: AddItem) => null);
     const preferences = preferencesForTest();
     const options = { notKept, ownActions, preview, preferences };
@@ -770,6 +770,17 @@ describe("the site's own in the Add panel (C7, #2165)", () => {
     fireEvent.contextMenu(madeForSite().getByRole("button", { name: /^Price card/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Add to Favourites" }));
     expect(preferences.getState().preferences.add.favourites).toEqual([card.type]);
+  });
+
+  it("offers to keep the code of one that isn't kept, and of no other (#2170)", async () => {
+    const { ownActions, notKept } = setUp();
+    await userEvent.click(button("Actions for “Price card”"));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Keep the Code…" }));
+    await vi.waitFor(() => expect(ownActions.keepCode).toHaveBeenCalledExactlyOnceWith(card.id));
+    act(() => notKept.setState(new Set(), true));
+    await userEvent.click(button("Actions for “Price card”"));
+    expect(screen.getByRole("menuitem", { name: "Delete" })).toBeDefined();
+    expect(screen.queryByRole("menuitem", { name: "Keep the Code…" })).toBeNull();
   });
 
   it("offers Add from a File… at the end of each tab", async () => {

@@ -73,6 +73,7 @@ function setUp(open: boolean, saved: SaveVersionResult = { status: "skipped" }) 
       current: () => (open ? { sessionId: OPENING } : null),
       projectId: () => (open ? "4b3c2d1e-0f9a-4b8c-8d7e-6f5a4b3c2d1e" : undefined),
     },
+    codeSent: () => undefined,
     credentials: {} as FileCredentialStore,
     templates: () => [],
     versions: { saveVersionBefore },

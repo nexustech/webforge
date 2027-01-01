@@ -1,4 +1,4 @@
-import type { OwnDrawingsByKey, SnapshotComponent } from "@webforge/model";
+import type { OwnDrawing, OwnDrawingsByKey, SnapshotComponent } from "@webforge/model";
 import {
   type ComponentLibrary,
   drawnForBuild,
@@ -52,3 +52,9 @@ export function componentsToBuild(site: {
   const drawn = drawnForBuild(site.drawings ?? {}, (id) => pictures.has(id));
   return withStoredComponents(siteLibrary, own, drawn);
 }
+
+/** A list with one of a site's own components alone, whose elements all drew `drawing` (#2170). */
+export const componentDrawnAs = (
+  component: SnapshotComponent,
+  drawing: OwnDrawing,
+): ComponentLibrary => withStoredComponents(siteLibrary, [component], () => () => drawing);

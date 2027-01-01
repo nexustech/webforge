@@ -80,7 +80,7 @@ const OWN = ["Price card", LONGEST_COMPONENT_NAME].map((label, index) =>
 export const MadeForYourSite: Story = {
   args: {
     sections: addItems(withStoredComponents(siteLibrary, OWN), "sections").slice(0, 4),
-    ownActions: { addFromFile: noop, remove: noop },
+    ownActions: { addFromFile: noop, keepCode: noop, remove: noop },
     notKept: new Set(OWN.slice(0, 1).map(({ id }) => id)),
   },
 };

@@ -15,6 +15,7 @@ import { page } from "../../component-view/view-page.test-helper.js";
 import type { ReadAnswer, TryAnswer } from "../../shared/component-view-protocol.js";
 import { checkTried } from "../../worker/check-tried.js";
 import type { ComponentCompiler } from "../component-compiler.js";
+import { createTurns } from "../in-turn.js";
 import { createComponentCheck } from "./component-check.js";
 import type { ComponentView, ReadOutcome, TryOutcome, ViewEnd } from "./component-view.js";
 
@@ -70,6 +71,7 @@ function setUp({
   let mayStart = true;
   const { check, stop } = createComponentCheck({
     compiler: { compile },
+    inTurn: createTurns(),
     mayStart: () => mayStart,
     checkTried: read,
     makeView: () => {
@@ -364,6 +366,10 @@ ${define("fields", "defaults")}`,
     is: { name: "value", field: "Link" },
   },
   clock: { source: drawing("<p>\n{new Date().getFullYear()}</p>"), is: { line: 7 } },
+  effect: {
+    source: `import { useEffect } from "react";\n${drawing("<p>a</p>").replace("() => <p>", '() => { useEffect(() => { document.title = "a"; }); return <p>').replace("</p>,", "</p>; },")}`,
+    is: { line: 7, name: "useEffect" },
+  },
 };
 
 const codes = Object.keys(COMPONENT_PROBLEMS) as ComponentProblemCode[];
@@ -445,6 +451,34 @@ describe("what the check says of a broken component (C8, #2166)", () => {
       .check(dated(""))
       .then((answer) => (answer.status === "passed" ? answer.warnings : []));
     expect(warning).toEqual({ code: "clock", line: 6 });
+  });
+
+  it("says a clock once: not again for an effect that reads it too (#3184)", async () => {
+    const counting = (draws: string, more = "") =>
+      `import { useEffect, useState } from "react";\n${define().replace(
+        "() => <p>a</p>",
+        `() => {
+    const [left, setLeft] = useState(${draws});
+    useEffect(() => { const id = setInterval(() => setLeft(Date.now()), 1000); return () => clearInterval(id); });
+    ${more}
+    return <p>{left}</p>;
+  }`,
+      )}`;
+    const warned = async (source: string) => {
+      const answer = await setUp().check(source);
+      return answer.status === "passed"
+        ? answer.warnings.map(({ code, line }) => [code, line])
+        : [];
+    };
+    const other = "useEffect(() => { document.title = 'a'; });";
+    expect(await warned(counting("Date.now()"))).toEqual([["clock", 8]]);
+    // Its own mistake still is one.
+    expect(await warned(counting("Date.now()", other))).toEqual([
+      ["clock", 8],
+      ["effect", 10],
+    ]);
+    // Nothing drawn asked for it, so the effect is what's said.
+    expect(await warned(counting("0"))).toEqual([["effect", 9]]);
   });
 
   it("says a date asked for at once is, though that draw threw and a later one didn't (#3137)", async () => {
