@@ -1,7 +1,7 @@
 import { reason } from "@webforge/i18n";
 import type { MediaId, PageId, SiteCodePiece, SiteDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
-import { siteLibrary } from "@webforge/site-components";
+import { siteContentFor, siteLibrary } from "@webforge/site-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { starterSite } from "../../shared/starter-site.js";
@@ -11,7 +11,14 @@ import { createCommandRegistry } from "../shell/commands.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { createPageSizes } from "./page-sizes-store.js";
 
+// Only counted: what a build reads is the slow part of comparing.
+vi.mock("@webforge/site-components", async (original) => {
+  const real = await original<typeof import("@webforge/site-components")>();
+  return { ...real, siteContentFor: vi.fn(real.siteContentFor) };
+});
+
 beforeEach(() => {
+  vi.mocked(siteContentFor).mockClear();
   vi.useFakeTimers();
   vi.stubGlobal("requestIdleCallback", (work: IdleRequestCallback) => {
     work({ didTimeout: false, timeRemaining: () => 50 });
@@ -143,6 +150,20 @@ describe("whether the page sizes are still the site's (#2286)", () => {
     });
     await settled();
     expect(now().changed).toBe(false);
+  });
+
+  it("works out what a build reads once as the site changes, not at each pause", async () => {
+    const { edit, settled, now } = setUp();
+    edit("Edited Text", writeText("Cakes"));
+    await settled();
+    expect(now().changed).toBe(true);
+    // The site as it is, and the sizes' site.
+    expect(siteContentFor).toHaveBeenCalledTimes(2);
+
+    edit("Edited Text", writeText("Cakes and pies"));
+    await settled();
+    expect(now().changed).toBe(true);
+    expect(siteContentFor).toHaveBeenCalledTimes(2);
   });
 
   it("isn't changed by a draft, which no build has", async () => {
