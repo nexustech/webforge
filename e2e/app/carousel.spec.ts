@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
-import { cutSelects, cutText } from "./cut-text.js";
 import { editor } from "./editor.js";
-import { narrowestColumn, openBothColumns, scrollingSideways, sizeWindow } from "./fits.js";
+import { expectSettingsWhole, NARROWEST_SIZES, narrowestEditPanel } from "./narrowest-panel.js";
 import { saveStatus } from "./save-status.js";
 import { readSite } from "./sites.js";
 import { expect, test } from "./test.js";
@@ -129,25 +128,16 @@ test("sets where its dots go and how it changes, each one undo step, and keeps a
   expect(saved).toContain('"laterSetting":"kept"');
 });
 
-for (const size of [
-  { name: "960 × 600", width: 960, height: 600, zoom: 1 },
-  { name: "1366 × 768 at 125% text", width: 1366, height: 768, zoom: 1.25 },
-]) {
+for (const size of NARROWEST_SIZES) {
   test(`shows its settings whole in the narrowest Edit panel at ${size.name} (#1543)`, async ({
     app,
   }) => {
-    await sizeWindow(app, page, size);
-    await openBothColumns(page);
-    await narrowestColumn(page, "right");
+    await narrowestEditPanel(app, page, size);
     await openStyle();
     const dots = panel().getByLabel("Dots", { exact: true });
     await dots.selectOption({ label: "Under" });
 
-    const labels = await cutText(panel(), "[data-field-label]");
-    expect(labels.checked).toBeGreaterThan(3);
-    expect(labels.cut).toEqual([]);
-    expect((await cutSelects(panel())).cut).toEqual([]);
-    expect(await scrollingSideways(panel())).toEqual([]);
+    await expectSettingsWhole(panel(), "Carousel");
     // Whole in the field itself, not only in the tooltip of one that's cut.
     await expect(dots).not.toHaveAttribute("data-tooltip-text");
   });

@@ -14,11 +14,15 @@ const ICON_CLASSES = {
     playing: "hidden group-data-[playing]/carousel:inline",
     stopped: "group-data-[playing]/carousel:hidden",
   },
+  strip: {
+    playing: "hidden group-data-[playing]/strip:inline",
+    stopped: "group-data-[playing]/strip:hidden",
+  },
 } as const;
 
 /**
  * The button that stops something on a site that moves by itself, and starts it again (WCAG 2.2.2):
- * a Carousel's slides (#1646). It draws both icons and has both labels; the script that moves the
+ * a Carousel's slides (#1646), a moving strip (#2093). It draws both icons and has both labels; the script that moves the
  * thing finds the button by `attribute`, sets `data-playing` on the group and puts the label that
  * fits (`data-label-stop` or `data-label-start`) in its `aria-label`.
  */

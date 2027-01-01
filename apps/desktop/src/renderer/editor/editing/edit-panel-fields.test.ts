@@ -106,6 +106,17 @@ describe("fieldsFor's help lines (#1945)", () => {
     );
   });
 
+  it("says a list's, as any field's (#1573)", () => {
+    const site = starterSite();
+    const type = site.pages[site.homePageId]?.doc.content[0]?.type ?? "";
+    const section = siteLibrary.components[type];
+    const phrases = siteLibrary.components.ScrollingText?.fields.phrases;
+    if (section === undefined || phrases?.help === undefined) throw new Error("no such field");
+    const fields = { ...section.fields, phrases };
+    const components = { ...siteLibrary.components, [type]: { ...section, fields } };
+    expect(help("phrases", false, { components })).toBe(phrases.help);
+  });
+
   it("says the px range alone in Advanced mode for a space with no help line of its own", () => {
     const site = starterSite();
     const type = site.pages[site.homePageId]?.doc.content[0]?.type ?? "";

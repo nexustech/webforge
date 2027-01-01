@@ -281,9 +281,11 @@ describe("the section frame (2.19)", () => {
     },
   );
 
-  it("starts every section on the page's colours, as one with no value has", () => {
+  it("starts every section on the page's colours, as one with no value has, but Scrolling text", () => {
     for (const [type, def] of Object.entries(siteLibrary.components)) {
-      if (def.place === "section") expect(def.defaults.colors, type).toBe("page");
+      if (def.place !== "section") continue;
+      // A thin band between two sections, in the other colours to stand out (#1573).
+      expect(def.defaults.colors, type).toBe(type === "ScrollingText" ? "inverse" : "page");
     }
   });
 

@@ -138,6 +138,15 @@ export function wordsOnEveryGround(
       const word = `Word${count}`;
       props[name] = fields[name]?.kind === "richtext" ? `<p>${word}</p>` : word;
     }
+    // One whose only words are in a list of plain items (Scrolling text's phrases): the first's.
+    if (name === undefined) {
+      for (const [list, held] of Object.entries(props)) {
+        const [first, ...rest] = Array.isArray(held) ? held : [];
+        if (fields[list]?.kind !== "list" || typeof first?.text !== "string") continue;
+        count += 1;
+        props[list] = [{ ...first, text: `Word${count}` }, ...rest];
+      }
+    }
     return { ...node, props: { ...props, id: node.props.id } };
   };
   const content = withIds(everything(components), "there").map(worded);
@@ -161,7 +170,10 @@ export function saidOf(
   for (const { node, ancestors } of [layout.header, content, layout.footer].flatMap((nodes) => [
     ...eachNode(nodes),
   ])) {
-    const word = Object.values(node.props).flatMap((value) =>
+    const words = Object.values(node.props).map((value) =>
+      Array.isArray(value) ? value[0]?.text : value,
+    );
+    const word = words.flatMap((value) =>
       typeof value === "string" ? (/^(?:<p>)?(Word\d+)/.exec(value)?.[1] ?? []) : [],
     )[0];
     if (word === undefined) continue;

@@ -371,6 +371,30 @@ describe("the texts in a list's items (#2942)", () => {
     const field = findNode(content(history), ({ props }) => Array.isArray(props.options));
     expect(field?.props.examples).toEqual({ "options.s.label": true });
   });
+
+  it("marks a Scrolling text's phrase with a detail nobody gave, or that the app names (#1573)", async () => {
+    const added = async (examples?: string[]) => {
+      const { history, host } = setup();
+      const phrases = [
+        { id: "a", text: "Fresh every morning" },
+        { id: "b", text: "Cakes from £45" },
+      ];
+      const done = await createCommandApi(host).run(
+        "addNode",
+        {
+          location: home(history),
+          type: "ScrollingText",
+          values: { phrases },
+          ...(examples === undefined ? {} : { examples }),
+        },
+        app,
+      );
+      expect(done).toMatchObject({ status: "done" });
+      return findNode(content(history), ({ type }) => type === "ScrollingText")?.props.examples;
+    };
+    expect(await added()).toEqual({ "phrases.b.text": true });
+    expect(await added(["phrases"])).toEqual({ "phrases.a.text": true, "phrases.b.text": true });
+  });
 });
 
 /** The commands on a Section holding a plan, a dish and a Buy button, and a Hero, saying nothing. */

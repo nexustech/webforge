@@ -15,6 +15,7 @@ type LabelPlace =
   | "logos"
   | "menu"
   | "moved"
+  | "moving"
   | "pictures"
   | "testimonials";
 
@@ -37,6 +38,7 @@ const PLACES: readonly (readonly [RegExp, LabelPlace])[] = [
   [/^siteText\.logo$/, "logos"],
   [/^siteText\.(navigation|menu|footerNavigation|footerLinks)$/, "menu"],
   [/^siteText\.redirect\./, "moved"],
+  [/^siteText\.(stopMovement|startMovement)$/, "moving"],
   [
     /^siteText\.(lightbox|imageOf|close|previousImage|nextImage|openLarger|gallery|openLargerPicture)/,
     "pictures",
