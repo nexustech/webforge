@@ -40,7 +40,7 @@ The [assistant](assistant.md) and [AI apps](ai-apps.md) can still change your si
 ## Opening sites
 
 - **File › Open Site…** (Ctrl+O) opens a site's file.
-- **File › Open Recent** lists the last five sites you opened. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
+- **File › Open Recent** lists the last five sites you opened, by the name in Site Settings. Where two have the same name, each has its folder beside it, or its file's name when they're in the same folder. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
 - Opening another site saves the one that's open first. If it can't be saved, {appName} [asks you](#closing-while-changes-arent-saved). The question is a window of its own, so if you can't see it, it may be behind this one.
 - **File › Close Site** closes your site and shows the start screen. If that takes more than a second, a message says it's closing. If it can't be closed, a message says so and it stays open.
 

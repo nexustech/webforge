@@ -471,6 +471,10 @@ describe("updateSettings, the business part of Site Settings (4.11, AIB-2)", () 
     expect(await asked({ description: "نان\u200C24\u200D ناب\u200C" })).toBe(
       "Description: from none to “نان 24 ناب”.",
     );
+    // One emoji made of two stays one (#3147).
+    expect(await asked({ description: "👩\u200D🍳 Rosa\u200D" })).toBe(
+      "Description: from none to “👩\u200D🍳 Rosa”.",
+    );
     // Shown alike once cleaned: said to change, never left out.
     expect(await asked({ description: "Bread\ncakes" }, "Bread cakes")).toBe(
       "Description would change.",

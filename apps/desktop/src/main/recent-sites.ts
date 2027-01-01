@@ -78,6 +78,8 @@ export function createRecentSites(options: {
   const thumbnailPath = (id: string) => join(thumbnails, `${id}.jpg`);
   /** Each site's edit time written in the last minute, so most saves don't even read the file. */
   const editWritten = createPerMinute(1, () => now().getTime());
+  /** The open site's name as it was last given, unless it couldn't be written (#3147): for the same. */
+  let given: { readonly id: string; readonly name: string } | undefined;
 
   // A damaged or unknown file is written over: the list is rebuilt as sites are opened.
   const store = createJsonStore(file, fileSchema, { empty: EMPTY, onDamaged: "reset" });
@@ -117,6 +119,7 @@ export function createRecentSites(options: {
   return {
     /** Puts a site at the top of the list as just opened (or created). */
     opened(path: string, name: string): Promise<void> {
+      given = undefined;
       return update(path, (existing) => ({
         id: recentSiteId(path),
         path: resolve(path),
@@ -127,19 +130,34 @@ export function createRecentSites(options: {
       }));
     },
 
-    /** Records that the open site was saved; written at most once a minute per site. */
-    async edited(path: string): Promise<void> {
+    /**
+     * Records that the open site was saved, its name now `name`: the time at most once a minute per
+     * site, a new name at once (#3147). One taken off the list while it's open isn't put back.
+     */
+    async edited(path: string, name: string): Promise<void> {
       const time = now();
       const id = recentSiteId(path);
-      if (editWritten.full(id)) return;
-      await update(path, (existing) => {
+      if (editWritten.full(id) && given?.id === id && given.name === name) return;
+      // As it's asked for, not once it's written: a rename undone while its write waits is given too.
+      const asked = { id, name };
+      given = asked;
+      const written = update(path, (existing) => {
         if (existing === undefined) return undefined;
         const last = existing.lastEdited === null ? 0 : Date.parse(existing.lastEdited);
-        if (time.getTime() - last < 60_000) return undefined;
+        if (time.getTime() - last < 60_000) {
+          return existing.name === name ? undefined : { ...existing, name };
+        }
         // Counted from the time written, not when the file was read.
         editWritten.count(id, time.getTime());
-        return { ...existing, lastEdited: time.toISOString() };
+        return { ...existing, name, lastEdited: time.toISOString() };
       });
+      try {
+        await written;
+      } catch (error) {
+        // Tried again at the next save, unless a later one has given its own.
+        if (given === asked) given = undefined;
+        throw error;
+      }
     },
 
     /** Stores the canvas thumbnail of a listed site. */
@@ -222,7 +240,8 @@ const recentFailed = (error: unknown) =>
 
 /**
  * The Recent list as a feature (A12): a site goes to its top as it opens, is marked edited as it is
- * saved, and its last write finishes before Webforge exits.
+ * saved, under its new name when that save renamed it, and its last write finishes before Webforge
+ * exits.
  */
 export function recentSitesFeature(
   recent: Pick<RecentSites, "opened" | "edited" | "idle">,
@@ -240,7 +259,9 @@ export function recentSitesFeature(
       },
       committed: () => {
         const path = session.currentPath();
-        if (path !== undefined) void recent.edited(path).catch(recentFailed);
+        const name = session.current()?.name;
+        if (path === undefined || name === undefined) return;
+        void recent.edited(path, name).catch(recentFailed);
       },
     },
     quit: () => recent.idle(),

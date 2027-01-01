@@ -6,7 +6,7 @@ import {
   type ExportChoices,
   type PublishDestination,
 } from "@webforge/model";
-import { testHash, testSite } from "@webforge/model/testing";
+import { siteNamed, testHash, testSite } from "@webforge/model/testing";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
@@ -152,6 +152,72 @@ describe("ProjectStore documents", () => {
       { id: "page:home", kind: "page", content: { title: "Home" } },
     ]);
     store.close();
+  });
+
+  it("has the name its settings have, from each commit of them and as it opens (#3147)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    // No site yet: the name it was created with.
+    expect(store.info.name).toBe("Rosa's Bakery");
+
+    store.saveSite(siteNamed("Rosa's"));
+    expect(store.info.name).toBe("Rosa's");
+    store.commit([{ type: "put", id: "page:home", kind: "page", content: { title: "Home" } }]);
+    expect(store.info.name).toBe("Rosa's");
+    store.saveSite(siteNamed("Rosa's Café"));
+    expect(store.info.name).toBe("Rosa's Café");
+    store.close();
+
+    const reopened = ProjectStore.open(path);
+    expect(reopened.info.name).toBe("Rosa's Café");
+    reopened.close();
+  });
+
+  it("keeps the name it has when a commit fails (#3147)", () => {
+    const store = ProjectStore.open(createProject());
+    store.saveSite(siteNamed("Rosa's"));
+    const { settings } = siteNamed("Rosa's Café");
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+
+    expect(() =>
+      store.commit([
+        { type: "put", id: "settings", kind: "settings", content: settings as never },
+        { type: "put", id: "page:bad", kind: "page", content: cyclic as never },
+      ]),
+    ).toThrow();
+
+    expect(store.info.name).toBe("Rosa's");
+    store.close();
+  });
+
+  it("opens with the name it was created with when its site's can't be read (#3147)", () => {
+    const path = createProject();
+    const store = ProjectStore.open(path);
+    store.commit([{ type: "put", id: "settings", kind: "settings", content: { general: [] } }]);
+    store.close();
+    const firstName = () => {
+      const reopened = ProjectStore.open(path);
+      expect(reopened.info.name).toBe("Rosa's Bakery");
+      reopened.close();
+    };
+    firstName();
+
+    // Nor when what's stored isn't JSON: the file opens, and reading its site says what's wrong.
+    const content = Buffer.from("not JSON");
+    const hash = createHash("sha256").update(content).digest("hex");
+    tamper(path, (db) => {
+      db.prepare("INSERT INTO blobs (hash, mime, size, data) VALUES (?, ?, ?, ?)").run(
+        hash,
+        "application/json",
+        content.length,
+        content,
+      );
+      db.prepare("UPDATE documents SET blob_hash = ? WHERE id = 'settings'").run(hash);
+      // No fingerprint, as from a tool that doesn't keep one, so only the JSON is wrong.
+      db.pragma("user_version = 0");
+    });
+    firstName();
   });
 
   it("stores identical content once", () => {

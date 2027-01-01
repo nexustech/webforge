@@ -488,7 +488,10 @@ describe("ProjectSession", () => {
 
     const result = await session.create(open, newSiteOf("New", site, { beforeOpen }));
 
-    expect(result).toMatchObject({ status: "opened", project: { name: "New" } });
+    expect(result).toMatchObject({
+      status: "opened",
+      project: { name: site.settings.general.name },
+    });
     expect(beforeOpen).not.toHaveBeenCalled();
   });
 
@@ -526,7 +529,8 @@ describe("ProjectSession", () => {
       fileName: "copy.zip",
     });
     const site = readSiteZip(readFileSync(zip));
-    expect(site.name).toBe("Rosa's Bakery");
+    // The name its settings have, not the one its file was made with (#3147).
+    expect(site.name).toBe("Rosa's");
     expect(site.sitePackage.site.settings.general.name).toBe("Rosa's");
   });
 

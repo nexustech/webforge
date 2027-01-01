@@ -444,7 +444,8 @@ export function readSiteZip(data: Uint8Array): SiteZip {
     site: versionSite,
   }));
   return {
-    name: manifest.name,
+    // Its settings' name, not the manifest's: a ZIP from before #3147 has the site's first name there.
+    name: site.settings.general.name,
     sitePackage: {
       site,
       media: manifest.media.map((item) => ({

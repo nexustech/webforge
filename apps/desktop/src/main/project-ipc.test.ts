@@ -437,6 +437,27 @@ describe("projectFeature", () => {
     },
   );
 
+  it("offers a ZIP's site under its own name, made safe to show (#3147)", async () => {
+    const offered: string[] = [];
+    const openZipOf = async (name: string) => {
+      const zip = await siteZip(name);
+      const { invoke } = setUp({
+        chooseSiteZipToOpen: async () => zip,
+        chooseNewProjectPath: async (siteName) => {
+          offered.push(siteName);
+          return undefined;
+        },
+      });
+      expect(await invoke(projectChannels.openZip)).toEqual({ status: "canceled" });
+    };
+
+    await openZipOf("Rosa's Bakery");
+    await openZipOf("Rosa's\n\u202EBakery");
+    await openZipOf("\u200B ");
+
+    expect(offered).toEqual(["Rosa's Bakery", "Rosa's Bakery", "My site"]);
+  });
+
   it("closes the open site once it's saved, and never for an opening that's been replaced (#1016)", async () => {
     const order: string[] = [];
     const beforeSwitch = vi.fn(async () => {
@@ -658,6 +679,77 @@ describe("a site's ZIP (4.7)", () => {
     expect(session.saveSiteZip).toHaveBeenCalledWith("/backups/Bakery.zip");
     // Before it asks where, and again for what changed while the dialog was up (#3018).
     expect(order).toEqual(["flush", "dialog", "flush", "save"]);
+  });
+
+  it("offers the name the site has once its last changes are saved (#3147)", async () => {
+    const dir = tempDir();
+    const keptCopies = {
+      backups: {
+        keptBeforeUpdate: () => ({
+          path: "x",
+          fileFormat: 1,
+          siteFormat: 1,
+          keptAt: new Date("2026-11-27T10:00:00.000Z"),
+          size: 4,
+        }),
+      },
+      version: "0.4.0",
+    };
+    const offered: string[] = [];
+    const choose = async (name: string) => {
+      offered.push(name);
+      return undefined;
+    };
+    for (const channel of [projectChannels.saveZip, projectChannels.saveKeptCopy]) {
+      const { invoke, session } = setUp(
+        { chooseSiteZipToSave: choose, chooseKeptCopyToSave: choose },
+        {
+          keptCopies,
+          flush: async () => {
+            session.current.mockReturnValue({ ...project, name: "Rosa's Café" });
+            return "saved";
+          },
+        },
+      );
+      expect(await invoke(channel, project.sessionId)).toEqual({ status: "canceled" });
+    }
+    expect(offered).toEqual(["Rosa's Café", "Rosa's Café (from before the update)"]);
+
+    // Another site opened while they were saved: nothing is asked about that one.
+    for (const channel of [projectChannels.saveZip, projectChannels.saveKeptCopy]) {
+      const { invoke, session } = setUp(
+        { chooseSiteZipToSave: choose, chooseKeptCopyToSave: choose },
+        {
+          keptCopies,
+          flush: async () => {
+            session.staleReason.mockReturnValue("stale-session");
+            return "saved";
+          },
+        },
+      );
+      expect(await invoke(channel, project.sessionId)).toEqual({ status: "canceled" });
+    }
+    expect(offered).toHaveLength(2);
+
+    // The copy from before the update is saved all the same when the changes can't be.
+    const kept = join(dir, "kept.wforge");
+    writeFileSync(kept, "kept");
+    const { invoke } = setUp(
+      { chooseKeptCopyToSave: async () => join(dir, "Saved.wforge") },
+      {
+        keptCopies: {
+          ...keptCopies,
+          backups: {
+            keptBeforeUpdate: () => ({ ...keptCopies.backups.keptBeforeUpdate(), path: kept }),
+          },
+        },
+        flush: async () => "not-saved",
+      },
+    );
+    expect(await invoke(projectChannels.saveKeptCopy, project.sessionId)).toEqual({
+      status: "saved",
+      fileName: "Saved.wforge",
+    });
   });
 
   it.each(["not-saved", "no-answer"] as const)(
