@@ -597,6 +597,109 @@ describe("the site's own components drawn for the canvas (C4)", () => {
     expect(outdated.getState()).toBe(false);
   });
 
+  it("says so a minute after the first failure, however often the page changes meanwhile (#3213)", async () => {
+    const { asks, drawings, setTitle } = setUp([of(card, "a", { title: "1" })]);
+    const { outdated } = drawings;
+    const told = vi.fn();
+    outdated.subscribe(told);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    for (const title of ["2", "3", "4"]) {
+      setTitle("a", title);
+      await asks.at(-1)?.answer(failed("stopped"));
+      expect(outdated.getState()).toBe(false);
+      await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS / 3);
+    }
+    // Asked for once more at the first one's minute, not the last one's.
+    expect(asks).toHaveLength(5);
+    await asks[4]?.answer(failed("stopped"));
+    expect(outdated.getState()).toBe(true);
+
+    // Said once: no change to the page says it again, for a person who has closed the notice.
+    for (const title of ["5", "6"]) {
+      setTitle("a", title);
+      await asks.at(-1)?.answer(failed("stopped"));
+      await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+      await asks.at(-1)?.answer(failed("stopped"));
+    }
+    expect(told).toHaveBeenCalledOnce();
+
+    setTitle("a", "7");
+    await asks.at(-1)?.answer(drawn("<p>7</p>"));
+    expect(outdated.getState()).toBe(false);
+  });
+
+  it("gives an element its whole minute again once it's drawn, also from older values (#3213)", async () => {
+    const { asks, drawings, setTitle, shown } = setUp([of(card, "a", { title: "1" })]);
+    const { outdated } = drawings;
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(failed("stopped"));
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS - 1_000);
+    setTitle("a", "3");
+    // Typed on while it was drawn: what came is shown, and the newest asked for.
+    setTitle("a", "4");
+    await asks[2]?.answer(drawn("<p>3</p>"));
+    expect(shown("a")).toEqual({ html: "<p>3</p>" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    await asks[3]?.answer(failed("stopped"));
+    expect(outdated.getState()).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[4]?.answer(failed("stopped"));
+    expect(outdated.getState()).toBe(true);
+  });
+
+  it("gives it its whole minute again after an Undo to what's drawn (#3213)", async () => {
+    const { asks, drawings, setTitle, session } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(failed("stopped"));
+    session.history.undo();
+    await vi.advanceTimersByTimeAsync(2 * DRAW_AGAIN_MS);
+    setTitle("a", "3");
+    await asks[2]?.answer(failed("stopped"));
+    expect(asks).toHaveLength(3);
+    expect(drawings.outdated.getState()).toBe(false);
+  });
+
+  it("doesn't ask again at once for one whose first minute ends while it's being drawn (#3213)", async () => {
+    const { asks, drawings, setTitle } = setUp([of(card, "a", { title: "1" })]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    setTitle("a", "2");
+    await asks[1]?.answer(failed("stopped"));
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS / 2);
+    setTitle("a", "3");
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    await asks[2]?.answer(failed("stopped"));
+    expect(drawings.outdated.getState()).toBe(true);
+    expect(asks).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS);
+    expect(asks).toHaveLength(4);
+  });
+
+  it("counts each element's minute by itself (#3213)", async () => {
+    const { asks, drawings, setTitle } = setUp([
+      of(card, "a", { title: "1" }),
+      of(card, "b", { title: "2" }),
+    ]);
+    await asks[0]?.answer(drawn("<p>1</p>"));
+    await asks[1]?.answer(drawn("<p>2</p>"));
+    setTitle("a", "3");
+    await asks[2]?.answer(failed("stopped"));
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS / 2);
+    setTitle("b", "4");
+    await asks[3]?.answer(failed("stopped"));
+    await asks[4]?.answer(failed("stopped"));
+    // The first one's minute: drawn, so only the second is left, with half of its own to go.
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS / 2);
+    await asks[5]?.answer(drawn("<p>3</p>"));
+    await asks[6]?.answer(failed("stopped"));
+    expect(drawings.outdated.getState()).toBe(false);
+    await vi.advanceTimersByTimeAsync(DRAW_AGAIN_MS / 2);
+    await asks[7]?.answer(failed("stopped"));
+    expect(drawings.outdated.getState()).toBe(true);
+  });
+
   it("says so at once when Try Again fails, also once the page has changed (#3213)", async () => {
     const { asks, drawings, setTitle } = setUp([of(card, "a", { title: "1" })]);
     await asks[0]?.answer(drawn("<p>1</p>"));

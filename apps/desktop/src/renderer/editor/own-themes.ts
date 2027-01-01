@@ -83,7 +83,8 @@ export type OwnThemes = OwnThemeNames & {
   /** Keeps `theme`, renamed, now: why it couldn't be, with the list as it was, or nothing (#3162). */
   rename(theme: OwnTheme): Promise<string | undefined>;
   /**
-   * Sends every keep still waiting now, as the window closes: resolves once they're done. None
+   * Sends every keep still waiting now, as the window closes or loads again (another site opened,
+   * a version restored): resolves once they're done. None
    * starts a new list in place of a damaged one, which nobody would be told (#3165).
    */
   flush(): Promise<void>;

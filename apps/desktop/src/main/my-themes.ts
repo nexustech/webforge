@@ -81,8 +81,8 @@ export function createMyThemes(options: {
     /**
      * Keeps `theme` first, in place of the one with its id if there is one. A new theme isn't kept
      * once My themes holds its most: "full". The first kept after the file was found damaged says
-     * so, "new-list"; one sent as the window closes (`closing`) leaves that file be, "left", as
-     * there would be no window to say it in (#3165).
+     * so, "new-list"; one sent as the window closes or loads again (`closing`) leaves that file be,
+     * "left", as there would be no window to say it in (#3165).
      */
     async keep(theme: OwnTheme, closing = false): Promise<KeepOutcome> {
       let outcome = "kept" as KeepOutcome;
