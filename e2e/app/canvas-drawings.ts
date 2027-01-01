@@ -107,18 +107,14 @@ const CONTENT = ["Heading", "Text"];
  * A kind with nothing left to fill in: a picture and a link wherever it takes one, words in every
  * text on the page that starts empty, and something in every slot, filled in the same way.
  */
-function filled(
-  components: Components,
-  type: string,
-  own: Props = {},
-  alt = "Our shop front",
-): NodeDoc {
+function filled(components: Components, type: string, own: Props = {}): NodeDoc {
   const def = components[type];
   if (def === undefined) throw new Error(`There's no component ${type}`);
   const props: NodeDoc["props"] = { ...def.defaults, id: "", ...FILLED[type], ...own };
   for (const [name, field] of Object.entries(def.fields)) {
     // A Background's picture is #3026's check, in the exported pages.
-    if (field.kind === "media" && name !== "backgroundImage") props[name] = { mediaId: SHOP, alt };
+    if (field.kind === "media" && name !== "backgroundImage")
+      props[name] = { mediaId: SHOP, alt: "Our shop front" };
     if (field.kind === "link") props[name] = LINK;
     const empty = props[name] === undefined || props[name] === "";
     if (field.kind === "text" && field.inline === true && empty) props[name] = "Some words";
@@ -133,9 +129,6 @@ function filled(
   }
   return { type, props };
 }
-
-/** The Shapes the pictures are drawn in, each in an Image whose alt text is the Shape's name. */
-export const CUT_PICTURES = ["square", "portrait"] as const;
 
 /** Every kind filled in, in each of its layouts, and what they don't have between them. */
 export function filledIn(components: Components): Drawing[] {
@@ -161,12 +154,22 @@ export function filledIn(components: Components): Drawing[] {
       type: "Quote",
       node: filled(components, "Quote", { lookBackground: "base-200" }),
     },
-    // A picture cut to a Shape, which is also cropped in Media and keeps a focal point in view.
-    ...CUT_PICTURES.map((shape) => ({
+    // The picture, which is cropped in Media and has a focal point, cut again by what draws it.
+    ...["square", "portrait"].map((shape) => ({
       name: `Image, ${shape}`,
       type: "Image",
-      node: filled(components, "Image", { shape, width: "small" }, shape),
+      node: filled(components, "Image", { shape, width: "small" }),
     })),
+    {
+      name: "Gallery, grid of portraits",
+      type: "Gallery",
+      node: filled(components, "Gallery", { shape: "portrait" }),
+    },
+    {
+      name: "Hero, its picture filling its half",
+      type: "Hero",
+      node: filled(components, "Hero", { variant: "split", imageFit: "half" }),
+    },
   ];
 }
 

@@ -1,4 +1,4 @@
-import type { Browser, FrameLocator, Page } from "@playwright/test";
+import type { Browser, FrameLocator, Locator, Page } from "@playwright/test";
 import {
   CANVAS_HINT_ATTRIBUTE,
   EMPTY_DROP_ZONE,
@@ -12,7 +12,6 @@ import { timeForRun } from "./budget.js";
 import { showDevice } from "./canvas-click.js";
 import {
   asAdded,
-  CUT_PICTURES,
   type Drawing,
   drawnSite,
   END,
@@ -111,11 +110,11 @@ const FILLED = {
 } satisfies Record<string, Reasons>;
 
 /**
- * The pictures, by Shape, that show another part on the canvas than on the site: faults, each with
- * its open issue.
+ * The drawings whose picture shows another part on the canvas than on the site: faults, each
+ * with its open issue.
  */
 const KNOWN_PICTURE_FAULTS: Reasons = {
-  portrait: "a picture cropped in Media and cut again by a Shape (#TODO)",
+  "Image, portrait": "a picture cropped in Media and cut again by a Shape (#TODO)",
 };
 
 let components: Awaited<ReturnType<typeof siteComponents>>;
@@ -215,6 +214,58 @@ async function expectTheSame(
   expect(empty).toEqual(Object.keys(lists.nothing));
 }
 
+/** The first picture that shows in drawing `index`. */
+const pictureOf = (side: Locator, index: number) => {
+  const mark = `*[self::h1 or self::h2][starts-with(normalize-space(), "${MARK}")]`;
+  return side
+    .locator(`xpath=.//img[normalize-space(preceding::${mark}[1]) = "${MARK}${index}"]`)
+    .filter({ visible: true })
+    .first();
+};
+
+/** Each drawing's picture shows the same part of it on both sides, but for the known faults. */
+async function expectTheSamePictures(page: Page, { canvas, site }: Sides): Promise<void> {
+  await expect(page.getByText("Opened in your browser")).toBeHidden();
+  await showDevice(page, "Desktop");
+  const withPicture = async (side: Locator) => {
+    const names: string[] = [];
+    for (const [index, { name }] of drawings.entries()) {
+      if ((await pictureOf(side, index).count()) > 0) names.push(name);
+    }
+    return names;
+  };
+  const names = await withPicture(site.locator("body"));
+  expect(await withPicture(canvas.locator("body"))).toEqual(names);
+
+  const reader = await site.context().newPage();
+  /** How many points of the picture differ: a few do on an edge in it, drawn at two sizes. */
+  const pointsApart = async (name: string) => {
+    const index = drawings.findIndex((drawing) => drawing.name === name);
+    const ours = await pictureIn(pictureOf(canvas.locator("body"), index), reader);
+    const its = await pictureIn(pictureOf(site.locator("body"), index), reader);
+    return ours.filter((colour, at) => colourDistance(colour, its[at] ?? [0, 0, 0]) > 24).length;
+  };
+  // Until the canvas has its new size, which a picture of it can come before.
+  let apart = names.filter((name) => !(name in KNOWN_PICTURE_FAULTS));
+  await expect
+    .poll(
+      async () => {
+        const found: Record<string, number> = {};
+        for (const name of apart) {
+          const points = await pointsApart(name);
+          if (points > 4) found[name] = points;
+        }
+        apart = Object.keys(found);
+        return found;
+      },
+      { message: "pictures, by how many points differ", timeout: timeForRun(30_000) },
+    )
+    .toEqual({});
+  for (const name of Object.keys(KNOWN_PICTURE_FAULTS)) {
+    expect(await pointsApart(name), `${name}: put right?`).toBeGreaterThan(4);
+  }
+}
+
 test.describe("everything as it's first added", () => {
   test.use({
     siteFile: drawnSite(
@@ -276,28 +327,7 @@ test.describe("everything filled in, in each layout", () => {
       }
       await expectTheSame(page, sides, FILLED);
 
-      // The same part of a picture that's cropped and then cut to a Shape.
-      await expect(page.getByText("Opened in your browser")).toBeHidden();
-      await showDevice(page, "Desktop");
-      const reader = await sides.site.context().newPage();
-      /** How many points of the picture differ: a few do on an edge in it, drawn at two sizes. */
-      const pointsApart = async (shape: string) => {
-        const [here, there] = [sides.canvas, sides.site].map((side) =>
-          side.locator(`img[alt="${shape}"]`),
-        );
-        if (here === undefined || there === undefined) throw new Error("no picture");
-        const [ours, its] = [await pictureIn(here, reader), await pictureIn(there, reader)];
-        return ours.filter((colour, at) => colourDistance(colour, its[at] ?? [0, 0, 0]) > 24)
-          .length;
-      };
-      const known = (shape: string) => shape in KNOWN_PICTURE_FAULTS;
-      // Once the canvas has its new size, which a picture of it can come before.
-      for (const shape of CUT_PICTURES.filter((each) => !known(each))) {
-        await expect.poll(() => pointsApart(shape), shape).toBeLessThan(5);
-      }
-      for (const shape of CUT_PICTURES.filter(known)) {
-        expect(await pointsApart(shape), `${shape}: put right?`).toBeGreaterThan(4);
-      }
+      await expectTheSamePictures(page, sides);
     });
   });
 });
