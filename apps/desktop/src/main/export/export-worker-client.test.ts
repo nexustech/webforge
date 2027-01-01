@@ -140,7 +140,7 @@ describe("createExportRunner's publish (4.5, ADR 0018 §1)", () => {
   it("weighs a site's pages in the same worker, one run at a time, and stops on Cancel (#2286)", async () => {
     const { runner, workers, latest, sent } = runnerOf();
     const { destination: _to, format: _format, output: _output, ...site } = job;
-    const sizes = { pages: [], leftOut: { untrusted: 1, other: 0 } };
+    const sizes = { pages: [], leftOut: { untrusted: true, other: false } };
     const weigh = (signal?: AbortSignal) =>
       runner.pageSizes(
         { ...site, type: "page-sizes" },

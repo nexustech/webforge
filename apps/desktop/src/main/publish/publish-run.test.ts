@@ -225,7 +225,7 @@ describe("Publish (4.5, ADR 0018)", () => {
   });
 
   it("tells the window what the open site's pages weigh, never a saved version's (#2286)", async () => {
-    const sizes = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+    const sizes = { pages: [], leftOut: { untrusted: false, other: false } };
     const { publish, republish } = handlers({
       saved: publishable(),
       outcome: async () => ({ ...LIVE, sizes }),
@@ -234,6 +234,19 @@ describe("Publish (4.5, ADR 0018)", () => {
     const again = await republish();
     expect(again).toMatchObject({ status: "published" });
     expect(again).not.toHaveProperty("sizes");
+  });
+
+  it("logs a code when they couldn't be worked out, never for a deploy made live again (#2286)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const logged = () => error.mock.calls.filter(([line]) => String(line).includes("page sizes"));
+    await handlers({
+      saved: publishable(),
+      outcome: async () => ({ ...LIVE, restored: true }),
+    }).publish();
+    expect(logged()).toEqual([]);
+    await handlers({ saved: publishable(), outcome: async () => LIVE }).publish();
+    expect(logged()).toEqual([["Webforge could not work out the page sizes (code=sizes-missing)"]]);
+    error.mockRestore();
   });
 
   it("sends a publish to Netlify to the API main was given, and nothing else there (#70)", async () => {

@@ -1,24 +1,51 @@
 import type { ReadonlyStore } from "@webforge/history";
 import type { DisabledReasonText } from "@webforge/i18n";
 import { reason } from "@webforge/i18n";
-import { EDITOR_ONLY_PROPS, type SiteCodePiece, type SiteDoc, sameJson } from "@webforge/model";
+import {
+  drawnSite,
+  EDITOR_ONLY_PROPS,
+  mapSiteElements,
+  type NodeDoc,
+  type SiteCodePiece,
+  type SiteDoc,
+  sameJson,
+} from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import { createStore } from "zustand/vanilla";
+import { leftOutOf } from "../editor/code-left-out.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
-import { siteCodeIn } from "./page-size-lines.js";
 import { RECHECK_DELAY_MS, whenIdle } from "./site-check-store.js";
 
-/**
- * What `site`'s pages are built from, to compare: without the day each was last changed, which any
- * edit sets, a layer's name too, and no size depends on.
- */
-function builtFrom(site: SiteDoc, library: ComponentLibrary) {
-  const { snapshot, ...rest } = siteContentFor(site, library);
-  const pages = snapshot.pages.map(({ updated: _updated, ...page }) => page);
-  return { ...rest, snapshot: { ...snapshot, pages } };
+/** `node` without what only the editor shows of it: a list item's field of such a name is kept. */
+function asBuilt(node: NodeDoc): NodeDoc {
+  const props = Object.entries(node.props);
+  const built = props.filter(([name]) => !EDITOR_ONLY_PROPS.has(name));
+  if (built.length === props.length) return node;
+  return { ...node, props: Object.fromEntries(built) as NodeDoc["props"] };
 }
+
+/**
+ * `site` without what no size depends on: what only the editor shows, and the day each page was
+ * last changed, which any edit sets, a layer's name too.
+ */
+function sized(site: SiteDoc): SiteDoc {
+  const mapped = mapSiteElements(site, asBuilt);
+  const pages = Object.entries(mapped.pages).map(([id, { updated: _updated, ...page }]) => [
+    id,
+    page,
+  ]);
+  return { ...mapped, pages: Object.fromEntries(pages) as SiteDoc["pages"] };
+}
+
+/** What a build of a site reads, to compare: none of its drafts, say, nor an image no page has. */
+type Built = {
+  readonly site: SiteDoc;
+  readonly library: ComponentLibrary;
+  content?: ReturnType<typeof siteContentFor>;
+};
+const contentOf = (built: Built) => (built.content ??= siteContentFor(built.site, built.library));
 
 /** What Site Check's *Page size on a phone* shows (#2286). */
 type PageSizesState = {
@@ -28,8 +55,6 @@ type PageSizesState = {
   readonly now: SiteDoc;
   /** Whether a build now could give other sizes than `measured`. */
   readonly changed: boolean;
-  /** How many pieces of the site's own code the build left blank, as they aren't trusted here. */
-  readonly code: number;
   /** Why *Check Page Sizes* is off, if it is. */
   readonly off: DisabledReasonText | undefined;
 };
@@ -49,6 +74,8 @@ export type PageSizesOptions = {
   /** Builds the site and weighs its pages, its progress shown, and keeps what it finds. */
   readonly run: () => Promise<void>;
   readonly commands: Pick<CommandRegistry, "get" | "subscribe">;
+  /** Whether a publish is under way, which a check would wait for. */
+  readonly publishing: ReadonlyStore<boolean>;
   /** The site's code that isn't trusted here; nothing when it isn't known. */
   readonly untrustedPieces: (site: SiteDoc) => Promise<readonly SiteCodePiece[] | undefined>;
   /** Calls its listener each time more of the site's code is trusted. */
@@ -63,11 +90,12 @@ export type PageSizesOptions = {
 export function createPageSizes(
   document: ReadonlyStore<SiteDoc>,
   library: () => ComponentLibrary,
-  { measured, run, commands, untrustedPieces, onTrusted }: PageSizesOptions,
+  { measured, run, commands, publishing, untrustedPieces, onTrusted }: PageSizesOptions,
 ): PageSizesCheck {
   let checking = false;
   const offNow = () => {
     if (checking) return reason("siteCheck.pageSize.checking");
+    if (publishing.getState()) return reason("siteCheck.pageSize.publishing");
     return commands.get(COMMAND_IDS.exportSite)?.enabled === false
       ? reason("siteCheck.pageSize.exporting")
       : undefined;
@@ -76,7 +104,6 @@ export function createPageSizes(
     measured: measured.getState(),
     now: document.getState(),
     changed: false,
-    code: 0,
     off: offNow(),
   }));
   const setOff = () => {
@@ -85,10 +112,8 @@ export function createPageSizes(
   };
 
   let disposed = false;
-  /** What the sizes' site was built from, worked out once it's compared. */
-  let builtThen: ReturnType<typeof builtFrom> | undefined;
-  /** Its components then. */
-  let libraryThen = library();
+  /** What the sizes' site was built from. */
+  let then: Built | undefined;
   /** More of its code is trusted than when it was built. */
   let codeKept = false;
   const compare = () => {
@@ -96,9 +121,13 @@ export function createPageSizes(
     if (disposed || latest === undefined) return;
     const now = document.getState();
     const isSame = () => {
-      if (now === latest.site) return true;
-      builtThen ??= builtFrom(latest.site, libraryThen);
-      return sameJson(builtFrom(now, library()), builtThen, EDITOR_ONLY_PROPS);
+      if (now === latest.site || then === undefined) return true;
+      const built: Built = { site: sized(now), library: library() };
+      if (built.library === then.library && sameJson(built.site, then.site)) return true;
+      // What a build reads takes a large site a tenth of a second and more to work out: once only,
+      // not at each pause, as a site that's changed is the same again only once that's undone.
+      if (state.getState().changed) return false;
+      return sameJson(contentOf(built), contentOf(then));
     };
     state.setState({ now, changed: codeKept || !isSame() });
   };
@@ -110,42 +139,32 @@ export function createPageSizes(
     }
   };
 
+  /** Whether code the sizes' build left out is kept now: a build would have more in it. */
   const askCode = async () => {
     const latest = measured.getState();
-    if (latest === undefined) return;
-    const pieces = await untrustedPieces(latest.site);
-    if (!disposed && pieces !== undefined && measured.getState() === latest) return pieces;
-    return undefined;
-  };
-  /** How many pieces of any code the sizes' build left out; `undefined` until main has said. */
-  let untrusted: number | undefined;
-  const taken = async () => {
-    codeKept = false;
-    untrusted = undefined;
-    libraryThen = library();
-    builtThen = undefined;
-    const latest = measured.getState();
-    state.setState({ measured: latest, now: document.getState(), changed: false, code: 0 });
-    // The site may have been edited while it was built.
-    later();
-    const pieces = await askCode();
-    if (pieces === undefined) return;
-    untrusted = pieces.length;
-    state.setState({ code: siteCodeIn(pieces) });
-  };
-  const trusted = async () => {
-    if (untrusted === undefined) return;
-    const pieces = await askCode();
-    if (pieces === undefined || untrusted === undefined || pieces.length >= untrusted) return;
+    if (latest === undefined || latest.codeLeftOut.length === 0) return;
+    const pieces = await untrustedPieces(drawnSite(latest.site));
+    if (disposed || measured.getState() !== latest) return;
+    if (pieces === undefined || leftOutOf(pieces).length >= latest.codeLeftOut.length) return;
     codeKept = true;
     state.setState({ changed: true });
+  };
+  const taken = () => {
+    codeKept = false;
+    const latest = measured.getState();
+    then = latest && { site: sized(latest.site), library: library() };
+    state.setState({ measured: latest, now: document.getState(), changed: false });
+    // The site may have been edited, or its code kept, while it was built.
+    later();
+    void askCode();
   };
 
   const stops = [
     document.subscribe(later),
-    measured.subscribe(() => void taken()),
+    measured.subscribe(taken),
     commands.subscribe(setOff),
-    onTrusted(() => void trusted()),
+    publishing.subscribe(setOff),
+    onTrusted(() => void askCode()),
   ];
   return {
     state,

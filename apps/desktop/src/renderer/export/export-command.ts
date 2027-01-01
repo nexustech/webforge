@@ -13,12 +13,13 @@ import type { ExportResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
 import { buildProgressText, gateOnSiteCheck, runWithProgress } from "../editor/build-flow.js";
 import { reportLines } from "../editor/build-report.js";
+import { codeLeftOut } from "../editor/code-left-out.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
-import { codeLeftOut, pageSizeLines } from "../site-check/index.js";
+import { pageSizeLines } from "../site-check/index.js";
 import type { ExportDialogs, ExportReport } from "./export-dialogs.js";
 import { exportRequestFor } from "./export-request.js";
 
@@ -88,7 +89,7 @@ export function exportReport(
     noWebAddress: !hasWebAddress(site),
     ...(result.sizes === undefined
       ? {}
-      : { pageSizes: pageSizeLines(result.sizes, site, codeLeftOut(site, keeps)) }),
+      : { pageSizes: pageSizeLines(result.sizes, codeLeftOut(site, keeps)) }),
   };
 }
 
@@ -226,7 +227,11 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
           const { result, progress } = await exportWithProgress(flow, site, library, chosen, keep);
           if (result.status === "exported") {
             toast.dismiss(progress);
-            if (result.sizes !== undefined) flow.measured({ sizes: result.sizes, site });
+            const { sizes } = result;
+            if (sizes !== undefined) {
+              const at = new Date().toISOString();
+              flow.measured({ sizes, site, codeLeftOut: codeLeftOut(site, code.keeps), at });
+            }
             flow.dialogs.showReport(exportReport(result, site, flow.toFix(), code.keeps));
             return;
           }

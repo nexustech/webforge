@@ -29,10 +29,13 @@ function sentBytes(file: string): number {
   return /\.(?:html|css|js)$/.test(file) ? gzipSync(data).byteLength : data.byteLength;
 }
 
-for (const [path, pictures] of [
-  ["index", 3],
-  ["accent", 0],
-] as const) {
+/** The pictures each page loads: none of the one hidden on phones. */
+const PICTURES = {
+  index: ["photo-0", "photo-1", "photo-2", "wide"],
+  accent: [],
+} as const;
+
+for (const path of ["index", "accent"] as const) {
   test(`a phone downloads what Site Check says for ${path}, its pictures and fonts included`, async ({
     page,
   }) => {
@@ -50,7 +53,7 @@ for (const [path, pictures] of [
     });
 
     await page.goto(`${served.origin}/${path}.html`);
-    for (const image of await page.locator("main img").all()) {
+    for (const image of await page.locator("main img:visible").all()) {
       await image.scrollIntoViewIfNeeded();
       await expect
         .poll(() => image.evaluate((each: HTMLImageElement) => each.complete && each.naturalWidth))
@@ -63,7 +66,13 @@ for (const [path, pictures] of [
     const bytesOf = (some: readonly string[]) =>
       some.reduce((sum, file) => sum + sentBytes(file), 0);
     const fonts = files.filter((file) => file.startsWith("assets/fonts/"));
-    expect(files.filter((file) => file.startsWith("assets/img/"))).toHaveLength(pictures);
+    const pictures = files.filter((file) => file.startsWith("assets/img/"));
+    // The files a browser picks, which the sizes rest on, in the run's own output.
+    test.info().annotations.push({ type: "loaded", description: pictures.join(", ") });
+    console.log(
+      `${test.info().project.name} loads for ${path}: ${pictures.join(", ") || "no image"}`,
+    );
+    expect(pictures.map((file) => /img\/(.+?)-\d+\./.exec(file)?.[1])).toEqual(PICTURES[path]);
     expect(
       weight?.fonts.reduce((sum, { bytes }) => sum + bytes, 0),
       `${fonts.join("\n")}\n${JSON.stringify(weight?.fonts)}`,

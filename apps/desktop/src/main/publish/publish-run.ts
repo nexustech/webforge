@@ -16,7 +16,7 @@ import type { HOST_KINDS } from "../../shared/usage.js";
 import type { AppFeature } from "../app-feature.js";
 import type { TrustedCode } from "../code-trust.js";
 import type { ExportRunner } from "../export/export-worker-client.js";
-import { failedRunResult } from "../failed-run.js";
+import { failedRunResult, logMissingSizes } from "../failed-run.js";
 import { type RequestFlush, saveFirst } from "../flush-on-close.js";
 import { registerDomain } from "../ipc.js";
 import { logFailure } from "../log.js";
@@ -263,6 +263,8 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               // names it by its reason and time. A republished version is already saved: it records
               // where it went.
               const at = now();
+              // A deploy made live again is built from nothing here, so it has none.
+              if (outcome.restored !== true) logMissingSizes(outcome);
               await recordLive(site, at);
               const publishedTo: VersionPublish = {
                 destinationId,

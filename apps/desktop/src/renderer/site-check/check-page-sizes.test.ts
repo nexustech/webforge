@@ -1,4 +1,4 @@
-import { createSite, type SiteDoc } from "@webforge/model";
+import { createSite, type SiteCodePiece, type SiteDoc } from "@webforge/model";
 import { siteLibrary } from "@webforge/site-components";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExportProgress, PageSizesResult, SiteApi } from "../../shared/ipc/site.js";
@@ -18,7 +18,10 @@ beforeEach(() => {
 });
 
 const SESSION = "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f";
-const SIZES = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+const SIZES = { pages: [], leftOut: { untrusted: false, other: false } };
+
+const CODE: SiteCodePiece = { kind: "code", part: "js", text: "skim()" };
+const ADDRESSES: SiteCodePiece = { kind: "allowList", text: "https://cdn.example.com/" };
 
 function flowOf(answer: () => Promise<PageSizesResult>) {
   const site: SiteDoc = createSite({
@@ -55,6 +58,15 @@ function flowOf(answer: () => Promise<PageSizesResult>) {
       }),
     },
     sessionId: () => SESSION,
+    codeTrust: {
+      writtenTrusted: vi.fn(async () => {
+        await Promise.resolve();
+        order.push("trusted");
+      }),
+      untrustedPieces: vi.fn(
+        async (_site: SiteDoc): Promise<readonly SiteCodePiece[] | undefined> => [CODE, ADDRESSES],
+      ),
+    },
     measured: vi.fn(),
   };
   return { flow, site, order };
@@ -64,7 +76,7 @@ describe("Check Page Sizes (#2286)", () => {
   it("builds what the person sees, its progress shown, and keeps the sizes", async () => {
     const { flow, site, order } = flowOf(async () => ({ status: "measured", sizes: SIZES }));
     await checkPageSizes(flow);
-    expect(order).toEqual(["flush", "site"]);
+    expect(order).toEqual(["flush", "trusted", "site"]);
     expect(flow.api.pageSizes.mock.calls[0]?.[0]).toBe(SESSION);
     expect(flow.api.pageSizes.mock.calls[0]?.[1].snapshot.name).toBe("Bakery");
     expect(toast.loading.mock.calls[0]?.[0]).toBe("Checking page sizes…");
@@ -72,9 +84,23 @@ describe("Check Page Sizes (#2286)", () => {
     expect(JSON.stringify(toast.loading.mock.calls)).not.toContain("styles");
     // Nothing is written.
     expect(toast.loading.mock.calls.at(-1)).toEqual(toast.loading.mock.calls[1]);
-    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({ sizes: SIZES, site });
+    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({
+      sizes: SIZES,
+      site,
+      codeLeftOut: [CODE],
+      at: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
+    });
     expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps the code left out as it was for the build, whatever is trusted while it runs", async () => {
+    const { flow } = flowOf(async () => {
+      flow.codeTrust.untrustedPieces.mockResolvedValue([]);
+      return { status: "measured", sizes: SIZES };
+    });
+    await checkPageSizes(flow);
+    expect(flow.measured.mock.calls[0]?.[0].codeLeftOut).toEqual([CODE]);
   });
 
   it("keeps the sizes from before when it's cancelled", async () => {

@@ -10,7 +10,7 @@ import { siteChannels } from "../../shared/ipc/site.js";
 import type { ExportResult } from "../../shared/ipc-contract.js";
 import type { CallsFeature } from "../app-feature.js";
 import type { OwnSources } from "../component-view/site-drawings.js";
-import { failedRunResult } from "../failed-run.js";
+import { failedRunResult, logMissingSizes } from "../failed-run.js";
 import { registerDomain } from "../ipc.js";
 import { log, logFailure } from "../log.js";
 import { createOperations, readMediaOrAbort } from "../operations.js";
@@ -103,6 +103,7 @@ export function toExportResult(
     // The page's title goes to the renderer, which has the site anyway; never to the log.
     return failedRunResult(outcome);
   }
+  logMissingSizes(outcome);
   return {
     status: "exported",
     format: target.format,

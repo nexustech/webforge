@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStore, type StoreApi } from "zustand/vanilla";
 import { componentsFor } from "../../shared/component-list.js";
 import { starterSite } from "../../shared/starter-site.js";
+import { dateTime } from "../editor/date-time.js";
 import { createEditorSession } from "../editor/editor-session.js";
 import { createSettingsRegistry } from "../editor/settings-registry.js";
 import { themeFieldOf } from "../editor/theme-field-name.js";
@@ -657,6 +658,7 @@ describe("Page size on a phone (#2286)", () => {
     const largest = { kind: "picture", bytes: total - 100_000, mediaId: "photo" } as const;
     return {
       path,
+      title: path,
       total,
       later: 0,
       largest,
@@ -666,8 +668,9 @@ describe("Page size on a phone (#2286)", () => {
   };
   const SIZES: SiteWeights = {
     pages: [weight("index", 200_000), weight("about", 2_000_000)],
-    leftOut: { untrusted: 0, other: 0 },
+    leftOut: { untrusted: false, other: false },
   };
+  const AT = "2027-01-01T15:04:00.000Z";
   const PHOTO = testNode("Image", "shopfront", { image: { mediaId: "photo", alt: "Our shop" } });
 
   function withSizes(ignored: readonly string[] = [], site = siteWith({ content: [PHOTO] })) {
@@ -677,7 +680,10 @@ describe("Page size on a phone (#2286)", () => {
     const panel = setUp(site, ignored, undefined, siteLibrary, pageSizesForTest({ measured, run }));
     const weigh = (sizes = SIZES) =>
       act(async () =>
-        measured.setState({ sizes, site: panel.session.history.document.getState() }, true),
+        measured.setState(
+          { sizes, site: panel.session.history.document.getState(), codeLeftOut: [], at: AT },
+          true,
+        ),
       );
     const section = () => within(screen.getByRole("region", { name: "Page size on a phone" }));
     return { ...panel, recheck, run, weigh, section };
@@ -712,7 +718,7 @@ describe("Page size on a phone (#2286)", () => {
       }),
     );
     recheck();
-    expect(section().getByText(/^Checked before your latest changes/)).toBeTruthy();
+    expect(section().getByText(/^You've changed your site since/)).toBeTruthy();
   });
 
   it("shows nothing of a page that has gone, until it's back", async () => {
@@ -754,10 +760,17 @@ describe("Page size on a phone (#2286)", () => {
     expect(showPanel).toHaveBeenCalledWith("theme", themeFieldOf("fonts.body"));
   });
 
+  it("says when they were last checked, once they have been", async () => {
+    const { section, weigh } = withSizes();
+    expect(section().queryByText(/^Last checked/)).toBeNull();
+    await weigh();
+    expect(section().getByText(`Last checked: ${dateTime(AT)}`)).toBeTruthy();
+  });
+
   it("says what wasn't measured", async () => {
     const { section, weigh } = withSizes();
-    await weigh({ ...SIZES, leftOut: { untrusted: 2, other: 0 } });
-    expect(section().getByText(/^2 items weren't measured/)).toBeTruthy();
+    await weigh({ ...SIZES, leftOut: { untrusted: true, other: false } });
+    expect(section().getByText(/^Some items weren't measured/)).toBeTruthy();
   });
 });
 

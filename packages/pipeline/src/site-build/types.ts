@@ -57,6 +57,8 @@ export type BuiltSite = {
    * (3.5). A page with none, or whose image was deleted from Media, isn't in it.
    */
   readonly shareImages: ReadonlyMap<string, string>;
+  /** Each page's title, by page path: those the build makes itself included. */
+  readonly titles: ReadonlyMap<string, string>;
   /** The icon set made from Site Settings' icon (3.4), for the web app manifest (3.5). */
   readonly icons: readonly SiteIcon[];
   /**

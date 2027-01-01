@@ -4,6 +4,7 @@ import { posix } from "node:path";
 import { gzipSync } from "node:zlib";
 import type { MediaItem, PagePart, PageWeight, SiteWeights, Theme } from "@webforge/model";
 import { Parser } from "htmlparser2";
+import type { BuildWarning } from "./export-context.js";
 import { imageNameOf } from "./images.js";
 import { chosenFrom, matchesMedia, type Screen } from "./picture-choice.js";
 import { isSiteStylesheet } from "./preview-stylesheet.js";
@@ -20,8 +21,8 @@ const ITALIC = new Set(["address", "cite", "dfn", "em", "i", "var"]);
 const FONT_CLASSES = ["heading", "sans", "accent"] as const;
 type FontClass = (typeof FONT_CLASSES)[number];
 
-/** A class a phone has, its name apart: none but `max-…:` variants, and whether it's marked to win. */
-const ON_A_PHONE = /^(?:max-[a-z]+:)*(!?)([a-z-]+)(!?)$/;
+/** A class a phone has: its `max-…:` variants if any, its name, and whether it's marked to win. */
+const ON_A_PHONE = /^((?:max-[a-z]+:)*)(!?)([a-z-]+)(!?)$/;
 /** A class that numbers an item by itself: a counter before its text, or a list's marker in a font. */
 const NUMBERED = /counter\(|^marker:font-([a-z]+)$/;
 /** Elements whose text isn't drawn, or whose content a page with scripts doesn't load. */
@@ -115,19 +116,29 @@ function fontFacesIn(files: BuiltSite["files"], css: string, from: string): read
 const needs = ({ ranges }: FontFace, characters: ReadonlySet<number>) =>
   [...characters].some((code) => ranges.some(([first, last]) => code >= first && code <= last));
 
-/** What `classes` say of an element on a phone: the last that does, or the last marked to win. */
+/**
+ * What `classes` say of an element on a phone: the last marked to win, else the last for narrow
+ * screens only, which the stylesheet has after the rest, else the last.
+ */
 function saidBy<Said>(classes: readonly string[], of: (name: string) => Said | undefined) {
   const said = classes.flatMap((each) => {
-    const [, before, name = "", after] = ON_A_PHONE.exec(each) ?? [];
+    const [, narrow, before, name = "", after] = ON_A_PHONE.exec(each) ?? [];
     const is = of(name);
-    return is === undefined ? [] : [{ is, wins: before === "!" || after === "!" }];
+    if (is === undefined) return [];
+    return [{ is, wins: before === "!" || after === "!", narrow: narrow !== "" }];
   });
-  return (said.findLast(({ wins }) => wins) ?? said.at(-1))?.is;
+  return (said.findLast(({ wins }) => wins) ?? said.findLast((each) => each.narrow) ?? said.at(-1))
+    ?.is;
 }
 
 const fontOf = (name: string) => FONT_CLASSES.find((each) => name === `font-${each}`);
 const slantOf = (name: string) =>
   name === "italic" ? true : name === "not-italic" ? false : undefined;
+
+/** The classes that show an element, one of which undoes `hidden`. */
+const SHOWN = /^(?:(?:inline-)?(?:block|flex|grid|table)|inline|contents|flow-root|list-item)$/;
+const hiddenBy = (name: string) =>
+  name === "hidden" ? true : SHOWN.test(name) ? false : undefined;
 
 /** Reads what page `path`'s HTML asks for, on a {@link PHONE}. */
 function readPage(files: BuiltSite["files"], path: string, html: string): PageRead {
@@ -143,7 +154,12 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
   /** Whether the `<video>` or `<audio>` open now plays by itself and has no file yet. */
   let playing = false;
   /** The elements open now, outermost first, and the font each's text is in. */
-  const open: { readonly name: string; readonly font: FontClass; readonly italic: boolean }[] = [];
+  const open: {
+    readonly name: string;
+    readonly font: FontClass;
+    readonly italic: boolean;
+    readonly hidden: boolean;
+  }[] = [];
   const within = (test: (name: string) => boolean) => open.some(({ name }) => test(name));
   /** What the `<picture>` open now offers: its first source this phone can show. */
   let source: { readonly srcset: string; readonly sizes: string | undefined } | undefined;
@@ -164,7 +180,10 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
     const { src, srcset, sizes } = attributes;
     const offered = source ?? (srcset === undefined ? undefined : { srcset, sizes });
     const url = offered === undefined ? src : chosenFrom(offered.srcset, offered.sizes, PHONE);
-    const file = add(url ?? src, attributes.loading === "lazy");
+    const later = attributes.loading === "lazy";
+    // One that waits to be scrolled to never is while it's hidden; any other loads all the same.
+    if (later && open.at(-1)?.hidden === true) return;
+    const file = add(url ?? src, later);
     if (attributes.fetchpriority === "high") first ??= file;
   };
   // Attribute names come lower-case, however React wrote them (`srcSet`, `fetchPriority`).
@@ -177,6 +196,10 @@ function readPage(files: BuiltSite["files"], path: string, html: string): PageRe
           name,
           font: saidBy(classes, fontOf) ?? around?.font ?? "sans",
           italic: saidBy(classes, slantOf) ?? (ITALIC.has(name) || around?.italic === true),
+          hidden:
+            around?.hidden === true ||
+            attributes.hidden !== undefined ||
+            saidBy(classes, hiddenBy) === true,
         });
         if (within((each) => each === "template" || each === "noscript")) return;
         for (const each of classes) {
@@ -321,6 +344,7 @@ export function siteWeights(
     const page = readPage(files, path, decoder.decode(data));
     // An old address's page only sends visitors on (5.15): it has no stylesheet.
     if (page.stylesheets.length === 0) return [];
+    const pagePath = path.slice(0, -".html".length);
     const sheets = [...new Set(page.stylesheets)];
     const read = [...sheets.map(readStyles), keptIn(page.css, posix.dirname(path))];
 
@@ -381,7 +405,8 @@ export function siteWeights(
     ];
     return [
       {
-        path: path.slice(0, -".html".length),
+        path: pagePath,
+        title: built.titles.get(pagePath) ?? "",
         total: sumOf(all),
         later: sumFiles(later),
         largest: heaviest(all),
@@ -391,7 +416,13 @@ export function siteWeights(
     ];
   });
 
+  const isUntrusted = ({ code }: BuildWarning) => code === "item-untrusted";
   const leftOut = built.report.warnings.filter(isLeftOutWarning);
-  const untrusted = leftOut.filter(({ code }) => code === "item-untrusted").length;
-  return { pages, leftOut: { untrusted, other: leftOut.length - untrusted } };
+  return {
+    pages,
+    leftOut: {
+      untrusted: leftOut.some(isUntrusted),
+      other: leftOut.some((warning) => !isUntrusted(warning)),
+    },
+  };
 }

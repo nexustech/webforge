@@ -118,6 +118,11 @@ export type CodeTrust = {
   /** Which of `sources`, components' code, aren't trusted here; nothing when main can't say. */
   untrustedSources(sources: readonly string[]): Promise<ReadonlySet<string> | undefined>;
   /**
+   * Waits until what the owner has just written is trusted, which is a moment after they stop, so a
+   * build that asks them nothing has it.
+   */
+  writtenTrusted(): Promise<void>;
+  /**
    * The pieces of `site`'s code that aren't trusted here, which a build leaves out; nothing when
    * main can't say. Asks the person nothing.
    */
@@ -274,6 +279,8 @@ export function createCodeTrust({
     trusting = next;
     return next;
   };
+  /** What was written just now trusted at once, and whatever is being trusted done. */
+  const writtenTrusted = () => (writing === undefined ? trusting : trustWritten());
   const onWritten = (before: string, after: string) => {
     // Written over text written just now: from where that was written.
     const earlier = written.get(before);
@@ -329,6 +336,7 @@ export function createCodeTrust({
       const untrusted = await askMain(sources.map(sourceOf));
       return untrusted && new Set(sources.filter((_, at) => untrusted.has(at)));
     },
+    writtenTrusted,
     async untrustedPieces(site) {
       const pieces = siteCodePieces(site);
       const untrusted = await askMain(pieces.map(askingOf));
@@ -343,7 +351,7 @@ export function createCodeTrust({
     },
     async confirm(site) {
       // What the owner has just written is theirs: it's never asked about.
-      await (writing === undefined ? trusting : trustWritten());
+      await writtenTrusted();
       const pieces = siteCodePieces(site);
       const untrusted = await untrustedOf(pieces);
       if (untrusted.length === 0) {

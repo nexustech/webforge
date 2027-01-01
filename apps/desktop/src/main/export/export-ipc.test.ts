@@ -54,6 +54,7 @@ const SIZES: SiteWeights = {
   pages: [
     {
       path: "index",
+      title: "Home",
       total: 900,
       later: 0,
       largest: { kind: "html", bytes: 900 },
@@ -61,7 +62,7 @@ const SIZES: SiteWeights = {
       fonts: [],
     },
   ],
-  leftOut: { untrusted: 0, other: 0 },
+  leftOut: { untrusted: false, other: false },
 };
 const exported: ExportOutcome = {
   type: "exported",
@@ -560,6 +561,17 @@ describe("toExportResult", () => {
     expect(result).toEqual({ status: "failed", reason: "unreadable-image", image: "huge-photo" });
     expect(error).toHaveBeenCalledWith(
       "Webforge could not export a site (code=unreadable-image, detail=unreadable-image)",
+    );
+  });
+
+  it("logs a code when an export's page sizes couldn't be worked out, and goes on (#2286)", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    if (exported.type !== "exported") throw new Error("not exported");
+    toExportResult({ ...exported, sizes: SIZES }, target);
+    expect(error).not.toHaveBeenCalled();
+    expect(toExportResult({ ...exported, sizes: undefined }, target).status).toBe("exported");
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      "Webforge could not work out the page sizes (code=sizes-missing)",
     );
   });
 

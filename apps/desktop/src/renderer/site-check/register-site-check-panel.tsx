@@ -13,6 +13,7 @@ import { ListChecksIcon } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useStore } from "zustand";
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { dateTime } from "../editor/date-time.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import type { OwnDrawings } from "../editor/own-drawings.js";
 import type { SettingsRegistry } from "../editor/settings-registry.js";
@@ -173,7 +174,7 @@ export function registerSiteCheckPanel(
    * page that has gone since, which comes back with an Undo.
    */
   function usePageSizes(): { readonly shown: PageSizesShown; readonly ignored: number } {
-    const { measured, now, changed, code, off } = useStore(pageSizes.state);
+    const { measured, now, changed, off } = useStore(pageSizes.state);
     const ignored = useStore(siteCheck.state, (each) => each.ignored);
     const found = useMemo(
       () =>
@@ -193,8 +194,10 @@ export function registerSiteCheckPanel(
     return {
       shown: {
         results,
+        checked: measured && dateTime(measured.at),
         changed,
-        notMeasured: measured === undefined ? [] : notMeasuredLines(measured.sizes, code),
+        notMeasured:
+          measured === undefined ? [] : notMeasuredLines(measured.sizes, measured.codeLeftOut),
         off,
         onCheck: pageSizes.check,
       },

@@ -1,5 +1,5 @@
 import { reason } from "@webforge/i18n";
-import type { MediaId, SiteCodePiece, SiteDoc } from "@webforge/model";
+import type { MediaId, PageId, SiteCodePiece, SiteDoc } from "@webforge/model";
 import { testNode } from "@webforge/model/testing";
 import { siteLibrary } from "@webforge/site-components";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,7 +23,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const SIZES = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+const SIZES = { pages: [], leftOut: { untrusted: false, other: false } };
 const TEXT = testNode("Text", "words", { text: "Bread" });
 
 function setUp({ weighed = true }: { weighed?: boolean } = {}) {
@@ -33,6 +33,7 @@ function setUp({ weighed = true }: { weighed?: boolean } = {}) {
   const open = () => session.history.document.getState();
   const measured = createStore<MeasuredSite | undefined>()(() => undefined);
   const commands = createCommandRegistry();
+  const publishing = createStore<boolean>()(() => false);
   let untrusted: SiteCodePiece[] | undefined = [];
   let kept = () => {};
   let finish = () => {};
@@ -46,6 +47,7 @@ function setUp({ weighed = true }: { weighed?: boolean } = {}) {
     measured,
     run,
     commands,
+    publishing,
     untrustedPieces: async () => untrusted,
     onTrusted: (listener) => {
       kept = listener;
@@ -54,7 +56,8 @@ function setUp({ weighed = true }: { weighed?: boolean } = {}) {
       };
     },
   });
-  const weigh = () => measured.setState({ sizes: SIZES, site: open() }, true);
+  const weigh = (codeLeftOut: SiteCodePiece[] = [], site = open()) =>
+    measured.setState({ sizes: SIZES, site, codeLeftOut, at: "2027-01-01T15:04:00.000Z" }, true);
   if (weighed) weigh();
   /** Waits for the pause after an edit, and for main's answers. */
   const settled = () => vi.advanceTimersByTimeAsync(5_000);
@@ -65,6 +68,7 @@ function setUp({ weighed = true }: { weighed?: boolean } = {}) {
     open,
     measured,
     commands,
+    publishing,
     run,
     check,
     weigh,
@@ -141,6 +145,29 @@ describe("whether the page sizes are still the site's (#2286)", () => {
     expect(now().changed).toBe(false);
   });
 
+  it("isn't changed by a draft, which no build has", async () => {
+    const { edit, settled, now, weigh } = setUp({ weighed: false });
+    const draft = "draft" as PageId;
+    edit("Added a draft", (site) => {
+      const home = homeOf(site);
+      site.pages[draft] = {
+        ...home,
+        id: draft,
+        slug: "draft",
+        settings: { ...home.settings, draft: true },
+        doc: { root: { props: {} }, content: [] },
+      };
+      site.pageOrder.push(draft);
+    });
+    weigh();
+    edit("Renamed the draft", (site) => {
+      const page = site.pages[draft];
+      if (page !== undefined) page.title = "Winter menu";
+    });
+    await settled();
+    expect(now().changed).toBe(false);
+  });
+
   it("compares with the latest sizes' site, not the one before's", async () => {
     const { edit, settled, now, weigh, session } = setUp();
     edit("Edited Text", writeText("Cakes"));
@@ -156,21 +183,21 @@ describe("whether the page sizes are still the site's (#2286)", () => {
   });
 
   it("says so of an edit made while the site was built", async () => {
-    const { edit, settled, now, measured, open } = setUp({ weighed: false });
+    const { edit, settled, now, weigh, open } = setUp({ weighed: false });
     const built = open();
     edit("Edited Text", writeText("Cakes"));
-    measured.setState({ sizes: SIZES, site: built }, true);
+    weigh([], built);
     await settled();
     expect(now()).toMatchObject({ measured: { site: built }, changed: true });
   });
 
-  it("is so once code it left out is kept, and counts the code left out", async () => {
+  it("is so once code it left out is kept", async () => {
     const pieces: SiteCodePiece[] = [{ kind: "code", part: "js", text: "skim()" }];
     const { untrustedIs, weigh, settled, now, trustAll, edit, session } = setUp({ weighed: false });
     untrustedIs(pieces);
-    weigh();
+    weigh(pieces);
     await settled();
-    expect(now()).toMatchObject({ code: 1, changed: false });
+    expect(now().changed).toBe(false);
 
     await trustAll();
     expect(now().changed).toBe(true);
@@ -182,19 +209,48 @@ describe("whether the page sizes are still the site's (#2286)", () => {
 
     weigh();
     await settled();
-    expect(now()).toMatchObject({ code: 0, changed: false });
+    expect(now().changed).toBe(false);
+  });
+
+  it("is so of code kept while the site was built", async () => {
+    const { weigh, settled, now } = setUp({ weighed: false });
+    // Left out as the build began, and trusted by the time its sizes came.
+    weigh([{ kind: "code", part: "js", text: "skim()" }]);
+    await settled();
+    expect(now().changed).toBe(true);
   });
 
   it("isn't when the code kept is none it left out, or main can't say", async () => {
+    const code: SiteCodePiece = { kind: "code", part: "js", text: "skim()" };
+    const addresses: SiteCodePiece = { kind: "allowList", text: "https://cdn.example.com/" };
     const { untrustedIs, weigh, settled, now, trustAll } = setUp();
     await settled();
     await trustAll();
     expect(now().changed).toBe(false);
 
     untrustedIs(undefined);
+    weigh([code]);
+    await settled();
+    expect(now().changed).toBe(false);
+    untrustedIs([code, addresses]);
+    weigh([code]);
+    await settled();
+    expect(now().changed).toBe(false);
+  });
+
+  it("is so of a list item's own field, whatever it's called", async () => {
+    const list = (note: string) => testNode("Text", "list", { items: [{ id: "a", note }] });
+    const { edit, weigh, settled, now } = setUp({ weighed: false });
+    edit("Added a list", (draft) => void homeOf(draft).doc.content.push(list("Ham")));
     weigh();
     await settled();
-    expect(now()).toMatchObject({ code: 0, changed: false });
+    expect(now().changed).toBe(false);
+    edit("Edited the list", (draft) => {
+      const at = homeOf(draft).doc.content.findIndex(({ props }) => props.id === "list");
+      homeOf(draft).doc.content[at] = list("Cheese");
+    });
+    await settled();
+    expect(now().changed).toBe(true);
   });
 
   it("compares nothing before there are sizes, or once it's gone", async () => {
@@ -242,6 +298,16 @@ describe("Check Page Sizes' button (#2286)", () => {
     expect(run).not.toHaveBeenCalled();
     removeBusy();
     exporting(true);
+    expect(now().off).toBeUndefined();
+  });
+
+  it("is off while the site is being published", () => {
+    const { check, run, now, publishing } = setUp();
+    publishing.setState(true, true);
+    expect(now().off).toBe("Your site is being published: wait for that to finish.");
+    check.check();
+    expect(run).not.toHaveBeenCalled();
+    publishing.setState(false, true);
     expect(now().off).toBeUndefined();
   });
 });

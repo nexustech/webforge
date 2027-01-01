@@ -154,6 +154,16 @@ describe("exportReport", () => {
     });
   });
 
+  it("names a page with no title by its file, never as “” (#2286)", () => {
+    const untitled = bakery();
+    const home = untitled.pages[untitled.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    home.title = "";
+    expect(exportReport(exported, untitled).issues[0]).toBe(
+      "On “index.html”, a link goes to a page or file that isn't there.",
+    );
+  });
+
   it("says why the site has no favicon, of the site as a whole (3.4)", () => {
     const report = exportReport(
       {
@@ -323,6 +333,7 @@ describe("page sizes in the export's report (#2286)", () => {
     pages: [
       {
         path: "index",
+        title: "Home",
         total: 90_000,
         later: 0,
         largest: page,
@@ -330,14 +341,14 @@ describe("page sizes in the export's report (#2286)", () => {
         fonts: [],
       },
     ],
-    leftOut: { untrusted: 0, other: 0 },
+    leftOut: { untrusted: false, other: false },
   };
   it("lists them, with the code it left out", () => {
     const site = bakery();
     site.code.js = "skim()";
     expect(exportReport({ ...exported, sizes }, site, 0, () => false).pageSizes).toEqual({
       pages: ["“Home”: 90 KB"],
-      notMeasured: ["1 item wasn't measured, as you haven't chosen to keep its code."],
+      notMeasured: ["Some items weren't measured, as you haven't chosen to keep their code."],
     });
     expect(exportReport(exported, site).pageSizes).toBeUndefined();
   });
@@ -486,7 +497,7 @@ describe("registerExportCommand", () => {
   });
 
   it("asks for the web address, exports with the chosen options, and shows the report", async () => {
-    const sizes = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+    const sizes = { pages: [], leftOut: { untrusted: false, other: false } };
     const { registry, flow, shown, finished, dialogs } = setUp({
       exportSite: vi.fn(async () => ({ ...exported, sizes })),
     });
@@ -519,7 +530,12 @@ describe("registerExportCommand", () => {
     expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(dialogs.shown()).toMatchObject({ kind: "report", report: { name: "my-site" } });
     // And Site Check has what a phone downloads for each page (#2286).
-    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({ sizes, site: flow.site() });
+    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({
+      sizes,
+      site: flow.site(),
+      codeLeftOut: [],
+      at: expect.stringMatching(/^\d{4}-.*Z$/),
+    });
   });
 
   it("remembers at once not to ask for the web address, even if the export is cancelled", async () => {

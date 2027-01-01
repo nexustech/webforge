@@ -62,6 +62,7 @@ export const DISABLED_REASON_KEYS = [
   "export.running",
   "siteCheck.pageSize.checking",
   "siteCheck.pageSize.exporting",
+  "siteCheck.pageSize.publishing",
   "notes.resolve.none",
   "stylesheet.target.none",
   "stylesheet.writing",

@@ -332,6 +332,7 @@ export const pageSizesForTest = (given: Partial<PageSizesOptions> = {}): PageSiz
   measured: createStore<MeasuredSite | undefined>()(() => undefined),
   run: async () => undefined,
   commands: createCommandRegistry(),
+  publishing: createStore<boolean>()(() => false),
   untrustedPieces: async () => [],
   onTrusted: () => () => undefined,
   ...given,

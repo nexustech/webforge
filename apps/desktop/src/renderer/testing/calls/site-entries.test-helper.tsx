@@ -95,7 +95,7 @@ const weighing =
       site: {
         pageSizes: async () => ({
           status: "measured",
-          sizes: { pages: [], leftOut: { untrusted: 0, other: 0 } },
+          sizes: { pages: [], leftOut: { untrusted: false, other: false } },
         }),
         cancelExport: async () => null,
         ...given,

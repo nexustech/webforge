@@ -31,6 +31,8 @@ const fontWeightSchema = z.strictObject({
 const pageWeightSchema = z.strictObject({
   /** The page's path in the site, as its snapshot has it: `index`, `blog/first-post`. */
   path: z.string().min(1).max(1024),
+  /** Its title, one the build makes itself included: a Blog's lists, the thank-you page. */
+  title: z.string().max(1024),
   /** Everything the page loads by its end, pictures further down included. */
   total: bytesSchema,
   /** How much of `total` loads only as a visitor scrolls to it. */
@@ -49,12 +51,12 @@ export type PageWeight = z.infer<typeof pageWeightSchema>;
 /** What a phone downloads for each page of a site, as one build of it measured. */
 export const siteWeightsSchema = z.strictObject({
   pages: z.array(pageWeightSchema).max(10_000),
-  /** The items the build left out, so nothing of them was measured. */
+  /** Whether the build left items out, so nothing of them was measured. */
   leftOut: z.strictObject({
-    /** The site's own, whose code its owner hasn't chosen to keep. */
-    untrusted: z.int().nonnegative(),
-    /** For any other reason: the website doesn't have them. */
-    other: z.int().nonnegative(),
+    /** Some of the site's own, whose code its owner hasn't chosen to keep. */
+    untrusted: z.boolean(),
+    /** Some for any other reason: the website doesn't have them. */
+    other: z.boolean(),
   }),
 });
 

@@ -14,6 +14,7 @@ import {
   PageSettings,
   PageSizes,
   PublishedYear,
+  Publishing,
   SiteCheckIgnored,
   SiteCheckToFix,
   TipPlaces,
@@ -72,7 +73,16 @@ export const siteCheckArea: Area<WindowContext> = {
     // The latest build's page sizes (#2286), for its section: forgotten as the site closes.
     provide(PageSizes, () => createStore<MeasuredSite | undefined>()(() => undefined)),
   ],
-  uses: [PublishedYear, OnNetlify, TrustedCode, TipPlaces, PageSettings, OwnDrawings, ItemToShow],
+  uses: [
+    PublishedYear,
+    Publishing,
+    OnNetlify,
+    TrustedCode,
+    TipPlaces,
+    PageSettings,
+    OwnDrawings,
+    ItemToShow,
+  ],
   register: ({ api, panels, session, settings, commands, windowDialogs, use }) => {
     const siteCheckIgnored = use(SiteCheckIgnored);
     const codeTrust = use(TrustedCode);
@@ -117,6 +127,7 @@ export const siteCheckArea: Area<WindowContext> = {
       pageSizes: {
         measured: pageSizes,
         commands,
+        publishing: use(Publishing).running,
         untrustedPieces: codeTrust.untrustedPieces,
         onTrusted: codeTrust.onTrusted,
         run: () =>
@@ -126,6 +137,7 @@ export const siteCheckArea: Area<WindowContext> = {
             library: () => session.library,
             api: api.site,
             sessionId: siteSession,
+            codeTrust,
             measured: (measured) => pageSizes.setState(measured, true),
           }),
       },

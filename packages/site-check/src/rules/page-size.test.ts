@@ -16,6 +16,7 @@ import {
 const HTML: PagePart = { kind: "html", bytes: 5000 };
 const LIGHT: PageWeight = {
   path: "index",
+  title: "Home",
   total: 5000,
   later: 0,
   largest: HTML,
@@ -31,7 +32,7 @@ function found(rule: string, site: SiteDoc, weights: readonly Partial<PageWeight
     catalogue: CATALOGUE,
     weights: {
       pages: weights.map((weight) => ({ ...LIGHT, ...weight })),
-      leftOut: { untrusted: 0, other: 0 },
+      leftOut: { untrusted: false, other: false },
     },
   });
   const result = report.results.find((each) => each.rule === rule);
@@ -56,7 +57,7 @@ describe("the rules of a finished build (SEO-13, #2286)", () => {
     const { results } = checkBuiltPages({
       site,
       catalogue: CATALOGUE,
-      weights: { pages: [], leftOut: { untrusted: 0, other: 0 } },
+      weights: { pages: [], leftOut: { untrusted: false, other: false } },
     });
     expect(results.map(({ group }) => group)).toEqual(["pageSize", "pageSize", "pageSize"]);
     const live = new Set(SITE_CHECK_RULES.map(({ id }) => id));

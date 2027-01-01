@@ -135,7 +135,7 @@ function flowOf({
   return { flow, api, order, tell };
 }
 
-const SIZES: SiteWeights = { pages: [], leftOut: { untrusted: 0, other: 0 } };
+const SIZES: SiteWeights = { pages: [], leftOut: { untrusted: false, other: false } };
 
 describe("publishTo (4.5, F-PB-2)", () => {
   it("gives Site Check the page sizes of the site as it was published (#2286)", async () => {
@@ -149,9 +149,28 @@ describe("publishTo (4.5, F-PB-2)", () => {
       return { ...LIVE, sizes: SIZES };
     });
     await publishTo(flow, destination);
-    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({ sizes: SIZES, site: before });
+    expect(flow.measured).toHaveBeenCalledExactlyOnceWith({
+      sizes: SIZES,
+      site: before,
+      codeLeftOut: [],
+      at: expect.stringMatching(/^\d{4}-.*Z$/),
+    });
     // None of the dialog's business.
     expect(JSON.stringify(flow.showLive.mock.calls)).not.toContain("leftOut");
+  });
+
+  it("gives it the code left out of what was published too (#2286)", async () => {
+    const { flow } = flowOf({
+      code: { go: true, keeps: () => false, allowListConfirmed: true },
+      results: [{ ...LIVE, sizes: SIZES }],
+    });
+    const site = publishable();
+    site.code.js = "skim()";
+    flow.site = () => site;
+    await publishTo(flow, destination);
+    expect(flow.measured.mock.calls[0]?.[0].codeLeftOut).toEqual([
+      { kind: "code", part: "js", text: "skim()" },
+    ]);
   });
 
   it("ends the canvas's edit before it publishes, then shows the site live", async () => {

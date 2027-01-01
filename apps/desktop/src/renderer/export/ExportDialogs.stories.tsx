@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { plural, t } from "@webforge/i18n";
+import { t } from "@webforge/i18n";
 import { DEFAULT_EXPORT_CHOICES } from "@webforge/model";
 import { useState } from "react";
 import { expect, screen, within } from "storybook/test";
@@ -108,7 +108,7 @@ export const PageSizes: Story = {
         pages: ["Our cakes", "Home", "About us", "Contact us"].map((page, at) =>
           t("export.report.pageSize", { page, size: `${640 - at * 130} KB` }),
         ),
-        notMeasured: [plural("siteCheck.pageSize.untrusted", 2)],
+        notMeasured: [t("siteCheck.pageSize.untrusted")],
       },
     },
   },
@@ -137,10 +137,7 @@ export const ManyPageSizes: Story = {
         pages: Array.from({ length: 50 }, (_, at) =>
           t("export.report.pageSize", { page: `Cakes made to order, ${at + 1}`, size: "640 KB" }),
         ),
-        notMeasured: [
-          plural("siteCheck.pageSize.untrusted", 2),
-          plural("siteCheck.pageSize.leftOut", 1),
-        ],
+        notMeasured: [t("siteCheck.pageSize.untrusted"), t("siteCheck.pageSize.leftOut")],
       },
     },
   },

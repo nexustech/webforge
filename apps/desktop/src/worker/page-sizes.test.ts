@@ -61,7 +61,7 @@ describe("runPageSizes (#2286)", () => {
   );
 
   it(
-    "measures the site's own components, and says how many their code kept out (C5)",
+    "measures the site's own components, and says when their code kept some out (C5)",
     async () => {
       const card = testComponent("pricecard0000000");
       // As a snapshot has it: its source goes to main apart.
@@ -91,8 +91,8 @@ describe("runPageSizes (#2286)", () => {
       const homeIn = ({ pages }: typeof drawn) =>
         pages.find(({ path }) => path === home.path)?.total ?? 0;
       expect(homeIn(drawn) - homeIn(left)).toBeGreaterThan(10_000);
-      expect(drawn.leftOut.untrusted).toBe(0);
-      expect(left.leftOut.untrusted).toBe(1);
+      expect(drawn.leftOut.untrusted).toBe(false);
+      expect(left.leftOut.untrusted).toBe(true);
     },
     scaledTestTimeout(60_000),
   );

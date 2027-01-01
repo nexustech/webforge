@@ -142,7 +142,7 @@ describe("runPublish (4.5, ADR 0018 §1)", () => {
         removed: 1,
         check: "live",
         // What a phone downloads for each page, for Site Check (#2286).
-        sizes: { leftOut: { untrusted: 0, other: 0 } },
+        sizes: { leftOut: { untrusted: false, other: false } },
       });
       expect(outcome.type === "published" && outcome.sizes?.pages).toHaveLength(2);
       // Netlify's own API: the job names no other.

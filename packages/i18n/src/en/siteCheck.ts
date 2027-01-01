@@ -284,22 +284,19 @@ export const siteCheck = {
   "siteCheck.pageSize.check": "Check Page Sizes",
   "siteCheck.pageSize.never":
     "See how much a phone downloads for each page, and what the largest part is. Exporting or publishing your site checks this too.",
-  "siteCheck.pageSize.changed":
-    "Checked before your latest changes. Check again to see what they made of it.",
+  "siteCheck.pageSize.checked": "Last checked: {when}",
+  "siteCheck.pageSize.changed": "You've changed your site since. Check again for the new sizes.",
   "siteCheck.pageSize.allGood": "Every page is a reasonable size for a phone.",
   // Every tip it has is ignored.
   "siteCheck.pageSize.ignored": "You've ignored the tips this found.",
-  "siteCheck.pageSize.untrusted.one":
-    "1 item wasn't measured, as you haven't chosen to keep its code.",
-  "siteCheck.pageSize.untrusted.other":
-    "{count} items weren't measured, as you haven't chosen to keep their code.",
-  "siteCheck.pageSize.leftOut.one": "1 item wasn't measured, as it won't be on your website.",
-  "siteCheck.pageSize.leftOut.other":
-    "{count} items weren't measured, as they won't be on your website.",
+  "siteCheck.pageSize.untrusted":
+    "Some items weren't measured, as you haven't chosen to keep their code.",
+  "siteCheck.pageSize.leftOut": "Some items weren't measured, as they won't be on your website.",
   // Why Check Page Sizes is off (#1010).
   "siteCheck.pageSize.checking": "Page sizes are being checked: wait for that to finish.",
   "siteCheck.pageSize.exporting":
     "An export is running, which checks page sizes too: wait for it to finish.",
+  "siteCheck.pageSize.publishing": "Your site is being published: wait for that to finish.",
   "siteCheck.pageSize.working": "Checking page sizes…",
   "siteCheck.pageSize.failed.build-failed":
     "Something went wrong preparing your site, so its page sizes weren't checked. Try again, and if it happens again, report it from Help › Report a Problem.",
@@ -313,14 +310,14 @@ export const siteCheck = {
     "Page sizes can't be checked: Windows keeps the name of the page “{page}”, or its folder's, for itself. Rename it in the Pages panel and check again.",
   "siteCheck.rule.pageWeight": "Whole pages",
   "siteCheck.rule.pageWeight.fail.one":
-    "1 page is a lot for a phone to download. Show fewer images on it, or move some to a page of their own",
+    "1 page is a lot for a phone to download. Start with its largest part",
   "siteCheck.rule.pageWeight.fail.other":
-    "{count} pages are a lot for a phone to download. Show fewer images on them, or move some to a page of their own",
+    "{count} pages are a lot for a phone to download. Start with the largest part of each",
   "siteCheck.rule.firstView": "Top of the page",
   "siteCheck.rule.firstView.fail.one":
-    "1 page needs a lot downloaded before a phone can show its top. Choose a simpler first image, or lighter fonts",
+    "1 page needs a lot downloaded before a phone can show its top. Start with its largest part",
   "siteCheck.rule.firstView.fail.other":
-    "{count} pages need a lot downloaded before a phone can show their top. Choose a simpler first image, or lighter fonts",
+    "{count} pages need a lot downloaded before a phone can show their top. Start with the largest part of each",
   "siteCheck.rule.fontsWeight": "Fonts",
   "siteCheck.rule.fontsWeight.fail.one":
     "Your fonts are a lot for a phone to download. Choose a lighter one in the Theme tab",

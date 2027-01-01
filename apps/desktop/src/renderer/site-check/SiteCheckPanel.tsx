@@ -20,6 +20,8 @@ type DescribedFinding = { readonly place: string; readonly detail?: string | und
 export type PageSizesShown = {
   /** What its rules found, what's ignored left out; `undefined` until a build has been weighed. */
   readonly results: readonly RuleResult[] | undefined;
+  /** When they were last checked, as the person's computer writes it, if they have been. */
+  readonly checked: string | undefined;
   /** The site has changed since in a way that could change them. */
   readonly changed: boolean;
   /** What wasn't measured and why, a line for each reason. */
@@ -314,7 +316,7 @@ function RuleSection({
  * publish found, each a tip. It counts in nothing above it, as it's only as fresh as its last check.
  */
 function PageSizeSection({
-  pageSizes: { results, changed, notMeasured, off, onCheck },
+  pageSizes: { results, checked, changed, notMeasured, off, onCheck },
   props,
   names,
 }: {
@@ -350,6 +352,7 @@ function PageSizeSection({
       {/* Said as it comes: the button's answer shows here, the notice only going. */}
       <div aria-live="polite" className="flex flex-col gap-1 text-muted-foreground">
         {results === undefined ? <p>{t("siteCheck.pageSize.never")}</p> : null}
+        {checked === undefined ? null : <p>{t("siteCheck.pageSize.checked", { when: checked })}</p>}
         {changed ? <p>{t("siteCheck.pageSize.changed")}</p> : null}
         {allGood === true ? <p>{t("siteCheck.pageSize.allGood")}</p> : null}
         {found.length === 0 && allGood === false ? <p>{t("siteCheck.pageSize.ignored")}</p> : null}

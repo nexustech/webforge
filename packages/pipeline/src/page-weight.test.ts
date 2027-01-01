@@ -70,7 +70,11 @@ const PICTURES = Object.fromEntries(
 );
 
 /** What a site of `files`, with its stylesheet, fonts and pictures, weighs. */
-function weigh(files: Record<string, string | Uint8Array>, warnings: readonly BuildWarning[] = []) {
+function weigh(
+  files: Record<string, string | Uint8Array>,
+  warnings: readonly BuildWarning[] = [],
+  titles: readonly (readonly [string, string])[] = [],
+) {
   const all = { "assets/css/site.1.css": SITE_CSS, ...FONTS, ...PICTURES, ...files };
   return siteWeights(
     {
@@ -80,6 +84,7 @@ function weigh(files: Record<string, string | Uint8Array>, warnings: readonly Bu
           typeof data === "string" ? text.encode(data) : data,
         ]),
       ),
+      titles: new Map(titles),
       shareImages: new Map(),
       icons: [],
       report: { pages: 1, files: 1, bytes: 1, warnings },
@@ -394,14 +399,52 @@ describe("siteWeights (SEO-13, #2286)", () => {
     ).toBe(0);
   });
 
-  it("says how many items the build left out, those waiting for the owner apart", () => {
+  it("says whether the build left items out, those waiting for the owner apart", () => {
     const warning = (code: BuildWarning["code"]) => ({ code, page: "index", detail: "Rota" });
-    const { leftOut } = weigh({ "index.html": pageOf("") }, [
-      warning("item-untrusted"),
-      warning("item-untrusted"),
-      warning("item-faulty"),
-      warning("broken-link"),
-    ]);
-    expect(leftOut).toEqual({ untrusted: 2, other: 1 });
+    const leftOut = (...codes: BuildWarning["code"][]) =>
+      weigh({ "index.html": pageOf("") }, codes.map(warning)).leftOut;
+    expect(leftOut("broken-link")).toEqual({ untrusted: false, other: false });
+    expect(leftOut("item-untrusted")).toEqual({ untrusted: true, other: false });
+    expect(leftOut("item-faulty")).toEqual({ untrusted: false, other: true });
+  });
+
+  it("gives each page's title, one the build made itself included", () => {
+    const files = {
+      "index.html": pageOf(""),
+      "blog/tag/news.html": pageOf("", { prefix: "../../" }),
+    };
+    const titles = [
+      ["index", "Home"],
+      ["blog/tag/news", "Posts tagged News"],
+    ] as const;
+    expect(weigh(files, [], titles).pages.map(({ path, title }) => [path, title])).toEqual(titles);
+  });
+
+  describe("a picture hidden on a phone", () => {
+    const lazy = picture("cakes");
+    const counted = added(lazy);
+
+    it.each([
+      ["hidden", 0],
+      ["max-md:hidden", 0],
+      // A variant's rule comes after the plain one, in whichever order the classes are.
+      ["max-md:hidden flex", 0],
+      ["hidden max-md:block", counted],
+      ["hidden md:block", 0],
+      ["md:hidden", counted],
+      ["hidden! max-md:grid", 0],
+      ["flex", counted],
+    ])("counts nothing of one further down in %s, which no phone loads", (classes, bytes) => {
+      expect(added(`<div class="${classes}"><p>${lazy}</p></div>`)).toBe(bytes);
+    });
+
+    it("counts nothing of one in an element with the hidden attribute", () => {
+      expect(added(`<div hidden class="block">${lazy}</div>`)).toBe(0);
+    });
+
+    it("counts one that isn't put off, which a phone loads all the same", () => {
+      const eager = picture("cakes", "");
+      expect(added(`<div class="hidden">${eager}</div>`)).toBe(added(eager));
+    });
   });
 });

@@ -129,7 +129,7 @@ describe("runExport", () => {
         warnings: [{ code: "form-unset", page: "about", detail: "noAddress" }],
         warningCount: 1,
         // What a phone downloads for each page (#2286), for its report and Site Check.
-        sizes: { leftOut: { untrusted: 0, other: 0 } },
+        sizes: { leftOut: { untrusted: false, other: false } },
       });
       expect(outcome.type === "exported" && outcome.sizes?.pages).toHaveLength(3);
       expect(readFileSync(join(destination, "about.html"), "utf8")).toContain(

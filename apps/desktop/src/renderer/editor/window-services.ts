@@ -1,4 +1,4 @@
-import type { SiteDoc, SiteWeights } from "@webforge/model";
+import type { SiteCodePiece, SiteDoc, SiteWeights } from "@webforge/model";
 import type { ReactNode } from "react";
 import type { StoreApi } from "zustand/vanilla";
 import type { CanvasView as CanvasViewStore } from "../shell/canvas-view.js";
@@ -102,8 +102,16 @@ export const TourShowing = defineService<StoreApi<boolean>>("tourShowing");
  */
 export const SiteCheckToFix = defineService<StoreApi<number>>("siteCheckToFix");
 
-/** The sizes of a build's pages on a phone, and the open site as it was built (#2286). */
-export type MeasuredSite = { readonly sizes: SiteWeights; readonly site: SiteDoc };
+/** The sizes of a build's pages on a phone (#2286). */
+export type MeasuredSite = {
+  readonly sizes: SiteWeights;
+  /** The open site as it was built. */
+  readonly site: SiteDoc;
+  /** The code on its pages that the build left out, as it wasn't trusted here then. */
+  readonly codeLeftOut: readonly SiteCodePiece[];
+  /** When they came, as ISO 8601. */
+  readonly at: string;
+};
 
 /**
  * The latest sizes of the open site's pages (#2286), `undefined` until a build gives them: an

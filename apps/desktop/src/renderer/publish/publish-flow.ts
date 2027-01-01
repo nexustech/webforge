@@ -2,6 +2,7 @@ import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
   DEFAULT_PORTS,
+  type KeepsCode,
   type OwnDrawingsByKey,
   type PublishDestination,
   type SiteDoc,
@@ -18,6 +19,7 @@ import {
   runWithProgress,
 } from "../editor/build-flow.js";
 import { type ReportLines, reportLines } from "../editor/build-report.js";
+import { codeLeftOut } from "../editor/code-left-out.js";
 import type { CodeDecision } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { VersionToRepublish } from "../editor/publish-requests.js";
@@ -135,7 +137,12 @@ export type PublishFlow = {
 };
 
 /** What is published: the open site, or saved version `versionId` of it, whose site is `site`. */
-type Publishing = { readonly site: SiteDoc; readonly versionId?: string };
+type Publishing = {
+  readonly site: SiteDoc;
+  readonly versionId?: string;
+  /** Which of the open site's code goes up with it. */
+  readonly keeps?: KeepsCode;
+};
 
 /** Publishes as operation `operationId`, telling `onProgress` each stage of it alone (A14). */
 async function publishThrough(
@@ -223,7 +230,7 @@ export function sayFailedPartWay(destination: PublishDestination, why: string): 
 async function publishChecked(
   flow: PublishFlow,
   destination: PublishDestination,
-  { site, versionId }: Publishing,
+  { site, versionId, keeps = () => true }: Publishing,
 ): Promise<void> {
   let replaceOtherSite = false;
   for (;;) {
@@ -264,7 +271,8 @@ async function publishChecked(
         const { status: _published, leftOut, sizes, ...live } = result;
         // The open site's only: a saved version isn't what Site Check is about.
         if (sizes !== undefined && versionId === undefined) {
-          flow.measured({ sizes, site: published });
+          const at = new Date().toISOString();
+          flow.measured({ sizes, site: published, codeLeftOut: codeLeftOut(published, keeps), at });
         }
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);
@@ -340,7 +348,7 @@ export async function publishTo(flow: PublishFlow, destination: PublishDestinati
       };
       if (!gateOnSiteCheck(withKeptCode(flow.site(), code.keeps), "publish", gate)) return;
       started = true;
-      await publishChecked(flow, destination, { site });
+      await publishChecked(flow, destination, { site, keeps: code.keeps });
     },
     { context: "publish", failed: () => failedAt(started) },
   );

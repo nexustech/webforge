@@ -176,8 +176,6 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
   };
 
   const outcomes = createPublishOutcomes();
-  // One publish at a time: another isn't started, and its notice says to wait.
-  let publishing = false;
   // The version the publish under way republishes, if it does.
   let running: VersionToRepublish | undefined;
   const flow: PublishFlow = {
@@ -235,12 +233,13 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
     open: () => show(undefined),
     close,
     publish(destination) {
-      if (publishing) {
+      // One publish at a time: another isn't started, and its notice says to wait.
+      if (requests.running.getState()) {
         // Such as one just cancelled, which can take 10 seconds to say whether it was in time.
         toast(t("publish.run.busy"));
         return;
       }
-      publishing = true;
+      requests.running.setState(true, true);
       const { version } = state.getState();
       running = version;
       close();
@@ -249,7 +248,7 @@ export function createPublishController(deps: PublishControllerDeps): PublishCon
           ? publishTo(flow, destination)
           : republishTo(flow, destination, version);
       void run.finally(() => {
-        publishing = false;
+        requests.running.setState(false, true);
         running = undefined;
       });
     },

@@ -514,6 +514,7 @@ export {
 } from "./site-documents.js";
 export {
   designAt,
+  drawnSite,
   type ElementPlace,
   eachElement,
   elementAt,

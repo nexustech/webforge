@@ -1,9 +1,11 @@
 import { toast } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
-import type { SiteDoc } from "@webforge/model";
+import { drawnSite, type SiteDoc } from "@webforge/model";
 import { type ComponentLibrary, siteContentFor } from "@webforge/site-components";
 import type { BuildProgress, PageSizesResult, SiteApi } from "../../shared/ipc/site.js";
 import { buildProgressText, runWithProgress, withProgressOf } from "../editor/build-flow.js";
+import { leftOutOf } from "../editor/code-left-out.js";
+import type { CodeTrust } from "../editor/code-trust.js";
 import { namedInFailure, namedNotDrawn } from "../editor/image-file-name.js";
 import type { MeasuredSite } from "../editor/window-services.js";
 
@@ -16,6 +18,8 @@ export type PageSizesFlow = {
   readonly api: Pick<SiteApi, "pageSizes" | "cancelExport" | "onExportProgress">;
   /** The opening of the site this window was loaded for (R6). */
   readonly sessionId: () => string;
+  /** What of the site's code is trusted here: main builds without the rest. */
+  readonly codeTrust: Pick<CodeTrust, "writtenTrusted" | "untrustedPieces">;
   readonly measured: (measured: MeasuredSite) => void;
 };
 
@@ -38,7 +42,10 @@ function failure(result: Extract<PageSizesResult, { status: "failed" }>, site: S
  */
 export async function checkPageSizes(flow: PageSizesFlow): Promise<void> {
   flow.flushCanvas();
+  await flow.codeTrust.writtenTrusted();
   const site = flow.site();
+  // As it is for this build: code kept while it runs isn't in its sizes.
+  const codeLeftOut = leftOutOf((await flow.codeTrust.untrustedPieces(drawnSite(site))) ?? []);
   const operationId = crypto.randomUUID();
   const { result, progress } = await runWithProgress<BuildProgress, PageSizesResult>({
     working: t("siteCheck.pageSize.working"),
@@ -64,5 +71,7 @@ export async function checkPageSizes(flow: PageSizesFlow): Promise<void> {
     return;
   }
   toast.dismiss(progress);
-  if (result.status === "measured") flow.measured({ sizes: result.sizes, site });
+  if (result.status === "measured") {
+    flow.measured({ sizes: result.sizes, site, codeLeftOut, at: new Date().toISOString() });
+  }
 }

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { plural, reason, t } from "@webforge/i18n";
+import { reason, t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
 import { teamComponent, testNode, testSite } from "@webforge/model/testing";
 import {
@@ -18,6 +18,7 @@ import {
 } from "@webforge/site-components";
 import { CATALOGUE, type Catalogue, catalogueWith } from "@webforge/site-components/catalogue-data";
 import type { ComponentProps } from "react";
+import { dateTime } from "../editor/date-time.js";
 import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { describeDetail, describePlace } from "./describe.js";
 import { type PageSizesShown, SiteCheckPanel } from "./SiteCheckPanel.js";
@@ -149,6 +150,7 @@ const meta = {
     ignored: 1,
     pageSizes: {
       results: undefined,
+      checked: undefined,
       changed: false,
       notMeasured: [],
       off: undefined,
@@ -433,6 +435,7 @@ const pageSizes = (
       findings: findings[id] ?? [],
       ignored: 0,
     })),
+  checked: findings && dateTime("2027-01-01T15:04:00", "en-GB"),
   changed: false,
   notMeasured: [],
   off: undefined,
@@ -508,10 +511,7 @@ export const PageSizesChangedSince: Story = {
       {},
       {
         changed: true,
-        notMeasured: [
-          plural("siteCheck.pageSize.untrusted", 2),
-          plural("siteCheck.pageSize.leftOut", 1),
-        ],
+        notMeasured: [t("siteCheck.pageSize.untrusted"), t("siteCheck.pageSize.leftOut")],
       },
     ),
   ),
@@ -527,6 +527,16 @@ export const PageSizesIgnored: Story = {
     }),
     ignored: 3,
   },
+};
+
+/** While they're being checked: the last ones stay, and the button says why it's off. */
+export const PageSizesChecking: Story = {
+  args: withPageSizes(pageSizes(HEAVY, { off: reason("siteCheck.pageSize.checking") })),
+  render: (args) => (
+    <div className="h-[32rem] w-[48rem] border border-border-strong bg-panel">
+      <SiteCheckPanel {...args} />
+    </div>
+  ),
 };
 
 /** While an export runs: the button says why it's off. */

@@ -3025,6 +3025,10 @@ describe("buildSite: a Blog's own pages and feed (6.10b)", () => {
       );
       expect(exported.files.has("blog/page/4.html")).toBe(false);
       expect(index).toContain("<title>Blog | Rosa's Bakery</title>");
+      // Its pages' own titles, for what names them by path (#2286).
+      expect(exported.titles.get("blog/page/2")).toBe("Blog, page 2");
+      expect(exported.titles.get("blog/tag/news-views")).toBe("Posts tagged 'News & views'");
+      expect(exported.titles.get("index")).toBe("Home");
       expect(index).toContain('href="../blog/post-1.html"');
       expect(index).toContain("Post 1 &lt;news&gt;");
       expect(index).not.toContain("Post 11 ");

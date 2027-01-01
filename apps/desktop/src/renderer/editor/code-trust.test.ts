@@ -413,6 +413,16 @@ describe("the code a build leaves out, for Site Check's page sizes (#2286)", () 
     expect(codeTrust.question.getState().question).toBeNull();
   });
 
+  it("waits for what the owner wrote just now to be trusted, asking them nothing", async () => {
+    const { codeTrust, session } = setUp(starterSite());
+    write(session, "js", "mine()");
+    await codeTrust.writtenTrusted();
+    await expect(codeTrust.untrustedPieces(session.history.document.getState())).resolves.toEqual(
+      [],
+    );
+    expect(codeTrust.question.getState().question).toBeNull();
+  });
+
   it("gives nothing when main can't say", async () => {
     const { codeTrust, session, api } = setUp();
     api.untrusted.mockRejectedValue(new Error("IPC failed"));
