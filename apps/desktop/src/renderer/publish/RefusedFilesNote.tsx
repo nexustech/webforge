@@ -24,6 +24,8 @@ export function RefusedFilesNote({ refused }: { readonly refused: RefusedFiles }
             title === undefined ? address : t("publish.live.stillThere.page", { title, address }),
           )}
           more={pages + documents - listed.length}
+          // Room for a title of two lines, and for a page with a long name and address, whole.
+          leastHeight="min-h-36"
         />
       )}
       {others > 0 && (

@@ -188,6 +188,12 @@ export const LiveWithManyRefusedAndNotes: Story = {
     const dialog = await screen.findByRole("dialog");
     await expect(dialog.scrollHeight).toBeLessThanOrEqual(dialog.clientHeight);
     await expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+    // However little room there is, the first page's name and address show whole.
+    const [first] = within(dialog).getAllByRole("listitem");
+    const list = first?.closest("[tabindex]");
+    await expect(first?.getBoundingClientRect().bottom ?? Infinity).toBeLessThanOrEqual(
+      list?.getBoundingClientRect().bottom ?? 0,
+    );
   },
   // A web host's publish: what's said of who can see it is Netlify's alone.
   args: {

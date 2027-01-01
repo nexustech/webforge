@@ -102,9 +102,9 @@ export type PublishOutcomeDialogsProps = {
 
 /**
  * What became of a publish (4.5, F-PB-2): *Your site is live*, with its address, Open Site and Copy
- * Link, what the live check found and what the host refused to remove (#3197); a version that couldn't be kept is said quietly, never as a
- * failure. Or, before anything is replaced, whether to replace the site another publish left in
- * the folder (A8).
+ * Link, what the live check found and what the host refused to remove (#3197); a version that
+ * couldn't be kept is said quietly, never as a failure. Or, before anything is replaced, whether to
+ * replace the site another publish left in the folder (A8).
  */
 export function PublishOutcomeDialogs({
   state,
