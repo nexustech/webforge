@@ -150,7 +150,7 @@ describe("the review dialog (C12, #2170)", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog.getAttribute("aria-busy")).toBe("true");
     expect(isOff("Keep the Code")).toBe(true);
-    expect(await screen.findByText("Drawing “Price card”…", {}, { timeout: 3_000 })).toBeDefined();
+    expect(await screen.findByText("Drawing “Price card”…")).toBeDefined();
     compiled();
     await pictured(review);
     expect(isOff("Keep the Code")).toBe(false);

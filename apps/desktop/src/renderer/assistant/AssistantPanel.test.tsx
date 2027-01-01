@@ -240,8 +240,14 @@ describe("the assistant's panel (6.9c)", () => {
         const { user, session, untrustedComponents, reviewComponent } = await changed(used);
         // Its code came from somewhere else: there's nothing to review.
         expect(screen.queryByRole("button", { name: "Review “Price card”…" })).toBeNull();
-        session.writtenCode.add({ component: card, losing: [], by: { app: "Assistant" } });
-        act(() => untrustedComponents.setState(new Set([card.id]), true));
+        // As an AI's change does it: the site, then the note of who wrote it, before anything's drawn.
+        act(() => {
+          const newer = { ...card, source: "an AI's code" };
+          session.history.run("Changed", (site) => {
+            site.components[card.id] = newer;
+          });
+          session.writtenCode.add({ component: newer, losing: [], by: { app: "Assistant" } });
+        });
         await user.click(screen.getByRole("button", { name: "Review “Price card”…" }));
         expect(reviewComponent).toHaveBeenCalledExactlyOnceWith(card.id);
         act(() => untrustedComponents.setState(new Set(), true));
