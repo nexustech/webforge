@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { PuckRichText } from "@puckeditor/core/rich-text";
-import { Editor, Mark, Node } from "@tiptap/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { type Editor, Mark, Node } from "@tiptap/core";
+import { describe, expect, it, vi } from "vitest";
 import { RICH_TEXT_OPTIONS } from "./rich-text-options.js";
+import { testEditor } from "./text-editor.test-helper.js";
 import {
   createTextKeys,
   pickLinkInto,
@@ -28,13 +29,10 @@ const Link = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ["a", HTMLAttributes, 0],
 });
 
-let editor: Editor | undefined;
-afterEach(() => editor?.destroy());
-
 function editorWith(content: string, handlers: Partial<TextKeyHandlers> = {}) {
   const split = vi.fn();
   const pickLink = vi.fn(() => null);
-  editor = new Editor({
+  const editor = testEditor({
     extensions: [Doc, Paragraph, Text, Link, createTextKeys({ split, pickLink, ...handlers })],
     content,
   });
@@ -108,11 +106,10 @@ describe("a link for a text that changed meanwhile (#3104)", () => {
   /** Asks for a link on "Opening", `meanwhile` happening before it's chosen. */
   async function linked(meanwhile: (editor: Editor) => void, chosen = true) {
     // With the app's own links, which the small schema above leaves out.
-    const made = new Editor({
+    const made = testEditor({
       extensions: [PuckRichText.configure(RICH_TEXT_OPTIONS)],
       content: "<p>Opening times</p>",
     });
-    editor = made;
     made.commands.setTextSelection({ from: 1, to: 8 });
     const heard: string[] = [];
     await pickLinkInto(made, async () => {

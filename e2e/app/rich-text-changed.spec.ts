@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { ACTION_BAR, RICH_TEXT, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
+import { ACTION_BAR, RICH_TEXT_MENU } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
 import { changeHomePage } from "./ai-bridge.js";
 import { clickOnCanvas, editRichText } from "./canvas-click.js";
@@ -63,7 +63,7 @@ const canvas = () => editor(page).canvas;
 const steps = () => editor(page).undoSteps;
 const banner = () => page.getByRole("banner");
 /** The rich text of element `id` on the canvas. */
-const textOf = (id: string) => canvas().locator(`[data-puck-component="${id}"] ${RICH_TEXT}`);
+const textOf = (id: string) => editor(page).richText(id);
 /** The text buttons on the selected element's bar. */
 const buttons = () => canvas().locator(RICH_TEXT_MENU);
 
