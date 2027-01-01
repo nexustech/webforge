@@ -1,19 +1,22 @@
 import type { Editor } from "@tiptap/core";
 import { DEFAULT_THEME, type NodeDoc, type PageDoc, type SharedSectionsDoc } from "@webforge/model";
-import type { ComponentLibrary } from "@webforge/site-components";
+import type { ComponentDef, ComponentLibrary } from "@webforge/site-components";
 import { act } from "react";
-import type { CanvasEngine, DocChange, EngineEdit } from "../canvas-engine.js";
+import type { CanvasEngine, EngineEdit } from "../canvas-engine.js";
 import { componentSelector, RICH_TEXT, RICH_TEXT_MENU } from "./puck-dom.js";
 import { createPuckEngine } from "./puck-engine.js";
 import { settle } from "./settle.test-helper.js";
 
 /** An element that is one rich text, its `body`. */
-export const TEXT = {
+export const TEXT: ComponentDef = {
   label: "Text",
   fields: { body: { kind: "richtext", label: "Text", inline: true } },
   defaults: { body: "" },
   render: ({ values }) => <div>{values.body as never}</div>,
-} satisfies ComponentLibrary["components"][string];
+};
+
+/** A change made outside the canvas. */
+type DocChange = Parameters<CanvasEngine["applyChange"]>[0];
 
 /** How long Puck's editors take to mount, or to take a change. */
 const DRAW_MS = 50;

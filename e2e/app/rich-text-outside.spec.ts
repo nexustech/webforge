@@ -1,7 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { RICH_TEXT } from "@webforge/engine/puck-dom";
 import { testNode } from "@webforge/model/testing";
-import { changeHomePage } from "./ai-bridge.js";
 import { clickOnCanvas, editRichText } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { editor } from "./editor.js";
@@ -9,7 +8,7 @@ import { sizeWindow } from "./fits.js";
 import { savedProps } from "./sites.js";
 import { expect, test } from "./test.js";
 
-// A rich text on the canvas as something else changes it: the Edit panel, Undo, an AI app. It keeps
+// A rich text on the canvas as something else changes it: the Edit panel, or Undo. It keeps
 // its editor while the panel's letters go in (#3183), always shows the site's text, one typed in a
 // moment before too (ADR 0004, point 6), and keeps the space the panel left at its end (#3204).
 
@@ -60,6 +59,7 @@ test.beforeEach(async ({ app, page: window }) => {
 const onCanvas = (id: string) =>
   editor(page).canvas.locator(`[data-puck-component="${id}"] ${RICH_TEXT}`);
 const answer = () => onCanvas("q1");
+/** The same text in the Edit panel: a click in its middle is past its words, so at their end. */
 const inPanel = () => editor(page).right.getByRole("textbox", { name: "Answer", exact: true });
 const undoButton = () =>
   page.getByRole("banner").getByRole("button", { name: "Undo", exact: true });
@@ -77,7 +77,6 @@ test("letters typed in the Edit panel go in the canvas's own editor, one step fo
   const steps = editor(page).undoSteps;
   await editRichText(answer());
   await inPanel().click();
-  await placeCaret(inPanel(), "end");
   const before = await steps.count();
   const same = await sameEditor(answer());
   await page.keyboard.type(" bake daily");
@@ -104,38 +103,40 @@ test("what was just typed on the canvas is undone there at once, from the keys a
   await expect.poll(async () => (await savedProps(page, "q1"))?.answer).toBe("<p>We</p>");
 });
 
-test("an AI app's change shows in a text where a letter was just typed and deleted", async ({
-  app,
-}) => {
+test("letters typed in the Edit panel show in a text where one was just typed and deleted", async () => {
   await editRichText(answer());
   await placeCaret(answer(), "end");
   await page.keyboard.type("x");
   await page.keyboard.press("Backspace");
   await inPanel().click();
-  await changeHomePage(app, page, "editText", {
-    nodeId: "q1",
-    field: "answer",
-    text: "<p>Round the back</p>",
-  });
-  await expect(answer()).toHaveText("Round the back");
-  await expect(inPanel()).toHaveText("Round the back");
+  await page.keyboard.type(" bake");
+  await expect(answer()).toHaveText("We bake");
+  await expect(inPanel()).toHaveText("We bake");
+  await expect(inPanel()).toBeFocused();
 });
 
 test("a space typed at the end in the Edit panel stays as the canvas types on (#3204)", async () => {
   await editRichText(answer());
   await inPanel().click();
-  await placeCaret(inPanel(), "end");
   await page.keyboard.type(" bake ");
   await expect(answer()).toHaveText("We bake");
 
-  // One press at the text's end, with no key after it: the text has the focus only by then.
-  const end = await answer().evaluate((element) => {
+  // One press past the text's end, with no key after it: the text has the focus only by then. A
+  // place in the element is as it's drawn on the window, at the canvas's zoom.
+  const { width } = await editor(page).boxOf(answer(), "the answer");
+  const end = await answer().evaluate((element, drawn) => {
     const range = element.ownerDocument.createRange();
-    range.selectNodeContents(element);
-    const box = range.getBoundingClientRect();
+    const last = element.querySelector("p")?.lastChild;
+    if (last == null) throw new Error("the answer has no text");
+    range.selectNodeContents(last);
+    const words = range.getBoundingClientRect();
     const own = element.getBoundingClientRect();
-    return { x: box.right - own.left + 30, y: box.top - own.top + box.height / 2 };
-  });
+    const zoom = drawn / own.width;
+    return {
+      x: (words.right - own.left + 30) * zoom,
+      y: (words.top - own.top + words.height / 2) * zoom,
+    };
+  }, width);
   await clickOnCanvas(answer(), { position: end });
   await expect(answer()).toBeFocused();
   await page.keyboard.type("we");
