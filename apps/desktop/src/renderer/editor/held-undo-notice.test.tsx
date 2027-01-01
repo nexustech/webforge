@@ -114,8 +114,35 @@ describe("a delete's Undo behind a notice that stays", () => {
     pass(250);
     expect(session.history.state.getState().cursor).toBe(3);
     expect(titles()).toEqual([
-      "You've made other changes since, so this wasn't undone. To go back, click a step in Undo History.",
+      "Other changes have been made since, so this wasn't undone. To go back, click a step in Undo History.",
     ]);
+  });
+
+  it("leaves the notice that replaced it when the person leaves the notices", async () => {
+    const { session } = deletedTeam();
+    act(() => void toast("It stays", UNTIL_CLOSED));
+    const change = (name: string) => {
+      act(() =>
+        session.edit(
+          "props",
+          `Named ${name}`,
+          (draft) => {
+            draft.settings.general.name = name;
+          },
+          { announce: { message: `Named ${name}`, id: "theme-look:Button" } },
+        ),
+      );
+      pass(50);
+    };
+    change("Rise");
+    const notices = document.querySelector("[data-sonner-toaster]") as Element;
+    fireEvent.mouseEnter(notices);
+    pass(UNDO_TOAST_DURATION_MS);
+    change("Rise & Shine");
+    await act(async () => void fireEvent.mouseLeave(notices));
+    pass(50);
+    pass(250);
+    expect(titles()).toContain("Named Rise & Shine");
   });
 
   it("still takes back the steps since within its time", () => {

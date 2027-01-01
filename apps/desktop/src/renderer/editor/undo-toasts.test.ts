@@ -313,9 +313,28 @@ describe("installUndoToasts", () => {
       options.action.onClick();
       expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
       expect(show).toHaveBeenLastCalledWith(
-        "You've made other changes since, so this wasn't undone. To go back, click a step in Undo History.",
+        "Other changes have been made since, so this wasn't undone. To go back, click a step in Undo History.",
         expect.objectContaining({ duration: UNDO_TOAST_DURATION_MS, action: undefined }),
       );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says nothing when its step was undone some other way just before the click (#2873)", () => {
+    vi.useFakeTimers();
+    try {
+      const { entry, listener, history, show } = setUp();
+      listener()?.(entry, "remove", false);
+      vi.advanceTimersByTime(UNDO_TOAST_DURATION_MS);
+      history.undo();
+      const [, options] = show.mock.calls[0] as unknown as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      options.action.onClick();
+      expect(show).toHaveBeenCalledOnce();
+      expect(history.state.getState().cursor).toBe(1);
     } finally {
       vi.useRealTimers();
     }

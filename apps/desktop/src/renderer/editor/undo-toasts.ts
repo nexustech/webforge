@@ -141,6 +141,8 @@ export function installUndoToasts(
         label: t("editor.undo"),
         onClick: () => {
           flush();
+          // Undone some other way, as the notice goes: there's nothing to undo or to say.
+          if (!isApplied(session.history, entry.id)) return;
           // Text held on the canvas, ended by the click, is a step after the notice's own: its Undo
           // would take that too, so it only says so. The notice closes with the click.
           if (newestOnly && !isCurrent(session.history, entry.id)) {
