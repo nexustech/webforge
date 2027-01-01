@@ -520,7 +520,7 @@ function OpenPanel(
           className={cn(
             "mx-2 mt-2 flex min-h-0 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-muted p-2 text-sm",
             changesWait &&
-              "[@container(max-height:352px)]:flex-row [@container(max-height:352px)]:flex-wrap [@container(max-height:352px)]:items-center",
+              "[@container(max-height:352px)]:flex-row [@container(max-height:352px)]:flex-wrap [@container(max-height:352px)]:items-center [@container(max-height:352px)]:py-1",
           )}
         >
           <p
