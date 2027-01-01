@@ -7,7 +7,8 @@ import { createWriterJobs, serveWriter } from "./writer-jobs.js";
 // A storage writer thread for tests whose build holds one step for a while, as a disk that stalls
 // on writes would (#2614): `workerData` names the step and how long. It holds the thread itself
 // (`Atomics.wait`), as a synchronous SQLite call waiting on the disk does. The step may also be
-// reading a site to open as a new one: "read-site-zip", or "read-version", which holds the site's
+// checking a backup, "check-site" (#3164), or reading a site to open as a new one:
+// "read-site-zip", or "read-version", which holds the site's
 // file locked for reading too, as a statement still running would (#2751). `held` turns 1 once the
 // thread is holding, for a test to act inside it.
 
@@ -40,6 +41,11 @@ serveWriter(port, {
     const read = await jobs.readSiteZip(id, path);
     holdAfter("read-site-zip");
     return read;
+  },
+  checkSite(path) {
+    const checked = jobs.checkSite(path);
+    holdAfter("check-site");
+    return checked;
   },
   readVersion(id, sitePath, version) {
     const read = jobs.readVersion(id, sitePath, version);

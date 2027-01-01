@@ -1,6 +1,6 @@
 import type { CanvasContextMenu } from "../canvas-engine.js";
 import { frameZoom } from "./canvas-zoom.js";
-import { COMPONENT, COMPONENT_ATTRIBUTE, componentSelector, shownElementOf } from "./puck-dom.js";
+import { componentIdAt, componentSelector, shownElementOf } from "./puck-dom.js";
 
 /** Editable text: where the browser's own menu has the spelling suggestions. */
 const EDITABLE = '[contenteditable="true"], input, textarea';
@@ -89,10 +89,8 @@ export function installContextMenu(
     if (text != null && text === press.editing) {
       return;
     }
-    const nodeId = target?.closest?.(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE);
-    if (nodeId === null || nodeId === undefined) {
-      return;
-    }
+    const nodeId = componentIdAt(target);
+    if (nodeId === null) return;
     event.preventDefault();
     report({ nodeId, ...inEditor(event.clientX, event.clientY) });
   };

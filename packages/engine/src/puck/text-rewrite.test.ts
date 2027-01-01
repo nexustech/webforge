@@ -42,6 +42,13 @@ describe("rewriting selected text (G25a, #873)", () => {
     expect(applying).toHaveBeenCalledOnce();
   });
 
+  it("puts it beside a fixed space at the text's end, which stays (#3204)", async () => {
+    const editor = editorWith("<p>Open daily&nbsp;</p>");
+    editor.commands.setTextSelection({ from: 1, to: 5 });
+    expect(await rewriteSelection(editor, "shorter", async () => ({ text: "Here" }))).toBe(true);
+    expect(editor.getHTML()).toBe("<p>Here daily&nbsp;</p>");
+  });
+
   it("says of each suggestion whether it would lose formatting, before anything is put in", async () => {
     const editor = editorWith("<p>First <strong>one</strong>.</p><p>Second one.</p>");
     editor.commands.setTextSelection({ from: 1, to: 7 });

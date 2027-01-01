@@ -40,6 +40,8 @@ import { puckPrivateApi } from "./puck-dom.js";
 //      a hovered one following the row too (#1667).
 //  18. Backspace reaches the rich-text editor: quotation.test.tsx; typed in
 //      e2e/app/quote.spec.ts (#3094).
+//  19. A rich text changed from outside leaves the selection alone: rich-text-in-place.test.tsx
+//      (#3183).
 
 /** How many elements the page has: the walk reads each one's config, the patched check none. */
 const ELEMENTS = 30;

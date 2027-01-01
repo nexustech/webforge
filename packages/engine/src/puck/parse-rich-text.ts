@@ -1,5 +1,7 @@
 import { commands, Extension } from "@tiptap/core";
 import { type Node, type Schema, DOMParser as SchemaParser } from "@tiptap/pm/model";
+import { TextSelection, type Transaction } from "@tiptap/pm/state";
+import { ReplaceStep } from "@tiptap/pm/transform";
 
 /** The elements stored rich text has on lines of their own, and those an AI app may add to them. */
 const BLOCKS = "p, ul, ol, li, blockquote, div, h1, h2, h3, h4, h5, h6, hr, pre, table";
@@ -84,11 +86,73 @@ function parseRichText(html: string, schema: Schema): Node {
   return SchemaParser.fromSchema(schema).parse(body, { preserveWhitespace: "full" });
 }
 
+/** A paragraph of a document: its words, a place for each of their letters, and where they start. */
+type Paragraph = { readonly words: string; readonly start: number };
+
+function paragraphsOf(doc: Node): readonly Paragraph[] {
+  const found: Paragraph[] = [];
+  doc.descendants((node, at) => {
+    if (!node.isTextblock) return true;
+    const words = node.textBetween(0, node.content.size, "", "\n");
+    found.push({ words, start: at + 1 });
+    return false;
+  });
+  return found;
+}
+
 /**
- * Has a rich-text editor read HTML with {@link parseRichText}: the text it starts with, and any
- * put in with `setContent`. The canvas's editor and the Edit panel's both take it, so a stored text
- * reads the same in each. Puck does both on the canvas: it starts its editor with the text, then
- * sets that again where the editor would write it differently.
+ * Where `place`, in a paragraph of `had`, is in `next`: as far into the paragraph with the same
+ * words, whatever its look or the list it's in now, and the same one of several with them. If its
+ * words changed, it's the paragraph as many down as it was, or its end, but for a `place` at the
+ * edge of the part that differs, which stays with the words beside it.
+ */
+function samePlace(had: Node, next: Node, place: number, atEdge: boolean): number | undefined {
+  const [before, after] = [paragraphsOf(had), paragraphsOf(next)];
+  const nth = before.findLastIndex(({ start }) => start <= place);
+  const own = before[nth];
+  if (own === undefined) return undefined;
+  const same = ({ words }: Paragraph) => words === own.words;
+  const [were, are] = [before.filter(same), after.filter(same)];
+  // With fewer of them, or more, which one it was can't be told by its words.
+  const byWords = are.length === were.length ? are[were.indexOf(own)] : undefined;
+  const now = byWords ?? (atEdge ? undefined : (after[nth] ?? after.at(-1)));
+  return now && now.start + Math.min(place - own.start, now.words.length);
+}
+
+/**
+ * Makes `tr`'s document `next` by replacing only the part that differs, so the caret and the
+ * selected words outside it stay with their words, and those in it in their paragraph
+ * ({@link samePlace}): replaced whole, the caret went to the text's end, and a button on the bar
+ * formatted the last paragraph (#3183).
+ */
+export function changeInto(tr: Transaction, next: Node): void {
+  const { doc: had, selection } = tr;
+  const from = had.content.findDiffStart(next.content);
+  const ends = had.content.findDiffEnd(next.content);
+  if (from === null || ends === null) return;
+  // The same letter twice, as in "loaf" and "loaaf", can be told from both sides.
+  const overlap = Math.max(0, from - Math.min(ends.a, ends.b));
+  const to = ends.a + overlap;
+  const step = new ReplaceStep(from, to, next.slice(from, ends.b + overlap));
+  tr.step(step);
+  const touched = (place: number) => from <= place && place <= to;
+  const { anchor, head } = selection;
+  if (!(selection instanceof TextSelection) || !(touched(anchor) || touched(head))) return;
+  const [start, end] = [anchor, head].map((place) =>
+    tr.doc.resolve(
+      (touched(place) ? samePlace(had, next, place, place === from || place === to) : undefined) ??
+        step.getMap().map(place),
+    ),
+  );
+  if (start && end) tr.setSelection(TextSelection.between(start, end));
+}
+
+/**
+ * Has a rich-text editor read HTML with {@link parseRichText}: the text it starts with, and any put
+ * in with `setContent`, of which only what differs goes in ({@link changeInto}). The canvas's editor
+ * and the Edit panel's both take it, so a stored text reads the same in each. Puck does both on the
+ * canvas: it starts its editor with the text, then sets that again where the editor would write it
+ * differently.
  */
 export const StoredText = Extension.create({
   name: "webforgeStoredText",
@@ -102,13 +166,17 @@ export const StoredText = Extension.create({
     return {
       // Every option goes on: `emitUpdate: false` keeps opening a text from being a change. HTML
       // that is to be refused when it's invalid is left to Tiptap, which tells by reading it.
-      setContent: (content, options) => (props) =>
-        commands.setContent(
-          typeof content === "string" && options?.errorOnInvalidContent !== true
-            ? parseRichText(content, props.editor.schema).content
-            : content,
-          options,
-        )(props),
+      setContent: (content, options) => (props) => {
+        if (typeof content !== "string" || options?.errorOnInvalidContent === true) {
+          return commands.setContent(content, options)(props);
+        }
+        const { tr, dispatch, editor } = props;
+        if (dispatch !== undefined) {
+          changeInto(tr, parseRichText(content, editor.schema));
+          tr.setMeta("preventUpdate", options?.emitUpdate === false);
+        }
+        return true;
+      },
     };
   },
 });

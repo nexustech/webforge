@@ -44,6 +44,7 @@ import {
   OUT_OF_VIEW_ATTRIBUTE,
   OVERLAY,
   OVERLAY_PORTAL,
+  RICH_TEXT,
   RICH_TEXT_MENU,
   SELECTED_COMPONENT,
   SELECTED_OUTLINE,
@@ -379,6 +380,15 @@ ${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR} {
 ${SELECTED_COMPONENT} ${ACTIONS} ${ACTION_BAR_GROUP}:not(:first-of-type),
 ${SELECTED_COMPONENT} ${ACTIONS} ${RICH_TEXT_MENU} {
   display: contents;
+}
+/*
+ * A space at the end of the text being edited is drawn, or the next letter typed there takes its
+ * place (#3204): "bake ", typed in the Edit panel, became "bakewe". Only with the focus in it: the
+ * site draws two spaces in a row as one, and so does the canvas once the person leaves the text. Of
+ * those typed, typed-spaces.ts makes the second a fixed one, which stays.
+ */
+${RICH_TEXT}:focus {
+  white-space: pre-wrap;
 }
 /*
  * So the line between the bar's name and its actions, the actions' own edge in Puck, is the name's

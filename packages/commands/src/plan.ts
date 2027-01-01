@@ -28,6 +28,8 @@ export type Plan = {
   readonly recipe: (draft: SiteDoc) => void;
   /** What it makes: a new element's or page's id. */
   readonly id?: string;
+  /** Which version of a component's code it writes (#3203), for the app's next change of it. */
+  readonly codeVersion?: string;
   /** The pages it deletes: the window shows the Home page instead, if it showed one of them. */
   readonly removesPages?: readonly PageId[];
   /** Where a new picture cleared the alt text that described the old one (#1371). */

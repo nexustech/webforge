@@ -110,6 +110,14 @@ export function componentSelector(id: string): string {
 }
 
 /**
+ * The id of the element `at` is in on the canvas, the innermost one, if it's in any. An event's
+ * target may be no `Element` (the document), and the frame's aren't this window's: duck-typed.
+ */
+export function componentIdAt(at: Partial<Pick<Element, "closest">> | null): string | null {
+  return at?.closest?.(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE) ?? null;
+}
+
+/**
  * The element node `id` draws: Puck wraps each element in a `div` of its own, which can be wider
  * than the element (a Small Image in a wide column).
  */

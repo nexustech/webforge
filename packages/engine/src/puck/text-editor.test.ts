@@ -5,7 +5,14 @@ import { reason } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { richTextField } from "./rich-text.js";
 import type { TextEditor, TextEditorOptions } from "./text-editor.js";
-import { panelEditor, paste, placeIn } from "./text-editor.test-helper.js";
+import {
+  CARET_CHANGES,
+  caretsIn,
+  panelEditor,
+  paste,
+  placeIn,
+  selectedIn,
+} from "./text-editor.test-helper.js";
 
 // The editor of rich text outside the canvas (#2853), as the Edit panel's field uses it.
 
@@ -78,6 +85,21 @@ describe("createTextEditor (#2853)", () => {
     expect(tiptap.getHTML()).toBe("<p></p>");
     expect(sent).toEqual([]);
   });
+
+  for (const { change, from, to } of CARET_CHANGES) {
+    it(`leaves the caret and the selected words in their paragraphs: ${change} (#3183)`, () => {
+      const { editor, tiptap } = editing(from);
+      for (const selected of caretsIn(tiptap)) {
+        tiptap.commands.setTextSelection(selected);
+        const words = selectedIn(tiptap);
+        editor.setText(to);
+        expect(tiptap.getHTML()).toBe(to);
+        expect(selectedIn(tiptap)).toEqual(words);
+        editor.setText(from);
+        expect(selectedIn(tiptap)).toEqual(words);
+      }
+    });
+  }
 
   it("keeps every space of a text, as the canvas does", () => {
     const { editor, tiptap } = editing("<p>Mon  9–5</p>");

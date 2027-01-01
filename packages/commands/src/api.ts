@@ -237,6 +237,7 @@ export function createCommandApi(host: CommandHost): CommandApi {
         status: "done",
         label,
         ...(plan.id === undefined ? {} : { id: plan.id }),
+        ...(plan.codeVersion === undefined ? {} : { codeVersion: plan.codeVersion }),
         ...(entryId === undefined ? {} : { entryId }),
         ...(plan.target === undefined ? {} : { target: plan.target }),
         ...(note === undefined ? {} : { note }),

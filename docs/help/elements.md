@@ -207,7 +207,7 @@ The [assistant](assistant.md), or an [AI app](ai-apps.md), can write a section o
 - **Its code isn't kept until you say so.** A box stands where it would be, and it's left off your website: {appName} asks about it before you preview, export or publish. [Look at it first](#reviewing-what-an-ai-made), then keep it or discard it.
 - Its starting words are the AI's. Those that are examples for you to replace, such as a made-up review, are marked when it's placed. [Site Check](site-check.md) lists them once you've kept its code.
 
-An AI can change the code of one your site has, whoever made it. It changes on every page that has it, and {appName} asks you first if that's more than one, naming anything that would lose some of what you wrote. The rest of what's in it stays. You're asked to keep the new code, even if you'd kept the old, and **Undo** brings the old one back.
+An AI can change the code of one your site has, whoever made it. It changes on every page that has it, and {appName} asks you first if that's more than one, naming anything that would lose some of what you wrote. The rest of what's in it stays. If the code has changed since the AI read it, because you undid something or added a newer file, the AI's change isn't made, and it's told to read the code again. You're asked to keep the new code, even if you'd kept the old, and **Undo** brings the old one back.
 
 ### Reviewing what an AI made
 

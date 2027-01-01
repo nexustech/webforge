@@ -30,8 +30,8 @@ export type AppParts = {
   readonly dir: string;
   /** Local crash reports (crash-wiring.ts), started first, so even a failing start leaves one. */
   readonly startCrashReports: typeof startCrashReports;
-  /** The native dialogs of the damaged-site recovery (recovery-dialogs.ts). */
-  readonly recoveryDialogs: RecoveryDialogs;
+  /** The native dialogs of one opening's recovery, for a site that won't open (recovery-dialogs.ts). */
+  readonly recoveryDialogs: () => RecoveryDialogs;
   /** Starts the storage writer's thread from its script (R13b, ADR 0013). */
   readonly startStorageWriter: (script: string) => WriterThread;
   /** Loads electron-updater (0.5a), only in a build that updates itself (`updatesSupported`). */

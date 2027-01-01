@@ -223,7 +223,7 @@ function fakeElectron(options: { primary?: boolean } = {}) {
   const parts: AppParts = {
     dir: join(userData, "out", "main"),
     startCrashReports: startCrashReports as unknown as AppParts["startCrashReports"],
-    recoveryDialogs: {} as RecoveryDialogs,
+    recoveryDialogs: () => ({}) as RecoveryDialogs,
     startStorageWriter: vi.fn(),
     updater: vi.fn(async () => {
       throw new Error("Only a packaged Windows app loads electron-updater");
@@ -665,6 +665,30 @@ describe("startApp", () => {
         expect.objectContaining({
           type: "warning",
           buttons: ["Choose Another File\u2026", "Close"],
+        }),
+      ),
+    );
+  });
+
+  it("says over the start screen that a site given at launch can't be read, taking no backup of it (#3164)", async () => {
+    const fake = fakeElectron();
+    const path = join(fake.parts.dir, "Bakery.wforge");
+    mkdirSync(fake.parts.dir, { recursive: true });
+    const store = ProjectStore.create(path, { name: "Bakery" });
+    store.commit([{ type: "put", id: "site", kind: "site", content: {} }]);
+    store.close();
+    const started = fake.start();
+    fake.appEvents.emit("open-file", { preventDefault: vi.fn() }, path);
+    await started;
+
+    expect(await fake.invoke(projectChannels.getCurrent)).toBeNull();
+    expect(existsSync(join(fake.app.getPath(), "backups"))).toBe(false);
+    fake.windows[0]?.events.emit("show");
+    await vi.waitFor(() =>
+      expect(fake.dialog.showMessageBox).toHaveBeenCalledWith(
+        fake.windows[0],
+        expect.objectContaining({
+          message: expect.stringContaining("This version of Webforge can't open this site"),
         }),
       ),
     );

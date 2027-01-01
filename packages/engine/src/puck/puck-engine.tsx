@@ -54,6 +54,7 @@ import { deferredCommands } from "./deferred-commands.js";
 import { puckDictionary } from "./dictionary.js";
 import type { DragKeys } from "./drag-copies.js";
 import { createDragSources } from "./drag-sources.js";
+import { noRevisions } from "./editor-revisions.js";
 import { elementNames } from "./element-names.js";
 import {
   CONTENT_MODE_PERMISSIONS,
@@ -170,8 +171,7 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
     preserveCaret(frame.document());
     renderContext.set({ ...parts, ...bindings });
   };
-  /** Per node, bumped to remount its rich-text editors (see toPuckConfig). */
-  const editorRevisions = new Map<string, number>();
+  const editorRevisions = noRevisions();
 
   const addRequests = emitter<InsertPoint>();
   const fieldDrags = emitter<FieldDrag>();
@@ -399,13 +399,15 @@ export function createPuckEngine(options: PuckEngineOptions = {}): CanvasEngine 
   const viewportOptions = puckViewports();
 
   /** The format toolbar and text keys of rich text on the canvas (see `rich-text-tools.ts`). */
-  const richText = createRichTextTools(puck, textSplits.emit, commands.whenSent);
+  const richText = createRichTextTools(puck, textSplits.emit, commands.whenSent, (id) =>
+    editorRevisions.typedIn.add(id),
+  );
 
   /** The Puck config for `library`, rendering with the current editor revisions and context. */
   const configFor = (forLibrary: ComponentLibrary) =>
     toPuckConfig(
       forLibrary,
-      (id) => editorRevisions.get(id) ?? 0,
+      (id) => editorRevisions.counts.get(id) ?? 0,
       renderContext,
       richText.tools,
       {

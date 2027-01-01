@@ -23,6 +23,7 @@ import { computerCountry } from "./new-site.js";
 import { preferencesFeature } from "./preferences.js";
 import type { ProjectSession } from "./project-session.js";
 import { type createRecentSites, recentSitesFeature } from "./recent-sites.js";
+import type { RecoveryParts } from "./recovery.js";
 import { sendEvent } from "./send-event.js";
 import { siteCallsFeature } from "./site/site-calls.js";
 import type { siteFontsOf } from "./site/site-fonts.js";
@@ -42,7 +43,8 @@ import { usageFeatureFor } from "./usage/usage-feature.js";
 /** What `startApp` has made that its features are built from. */
 export type AppFeatureParts = {
   readonly electron: AppElectron;
-  readonly parts: Pick<AppParts, "recoveryDialogs">;
+  /** What a site that won't open has its backups offered with (#3164). */
+  readonly recovery: RecoveryParts;
   readonly devServerUrl: string | undefined;
   readonly lifecycle: AppLifecycle;
   /** Whether this launch holds the single-instance lock: a second launch only quits. */
@@ -134,7 +136,7 @@ type AppFeatureName = (typeof APP_FEATURE_ORDER)[number];
 export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeature[] {
   const {
     electron,
-    parts,
+    recovery,
     devServerUrl,
     lifecycle,
     primaryInstance,
@@ -233,7 +235,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
       session: projectSession,
       dialogs: dialogs.project,
       options: {
-        recovery: { backups, dialogs: parts.recoveryDialogs },
+        recovery,
         recent: recentSites,
         ...siteSwitch.switches,
         template: templates.template,

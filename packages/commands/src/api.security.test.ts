@@ -1,7 +1,7 @@
 // Security review S18 (docs/reviews/2026-10-30-security-review.md), restored by #658.
 // Security review S19 (docs/reviews/2026-10-30-security-review.md), restored by #658.
 import { createHistoryManager } from "@webforge/history";
-import type { SiteDoc } from "@webforge/model";
+import { type SiteDoc, shortHash } from "@webforge/model";
 import { testComponent, testSite } from "@webforge/model/testing";
 import { CATALOGUE } from "@webforge/site-components/catalogue-data";
 import { describe, expect, it, vi } from "vitest";
@@ -183,15 +183,16 @@ describe("security review ai-2: AI apps and Custom Code", () => {
       warnings: [],
     });
     const app = { app: "Claude" };
+    const codeVersion = shortHash(own.source);
     const answers = [
       api.query("componentCode", { type: own.type }),
-      await api.run("changeComponent", { type: own.type, source }, app),
+      await api.run("changeComponent", { type: own.type, codeVersion, source }, app),
     ];
     expect(answers).toMatchObject([{ status: "done" }, { status: "done" }]);
     for (const type of ["CustomCode", "cc", "js", "head", "css"]) {
       const refused = [
         api.query("componentCode", { type }),
-        await api.run("changeComponent", { type, source }, app),
+        await api.run("changeComponent", { type, codeVersion, source }, app),
       ];
       expect(refused).toMatchObject([{ status: "invalid" }, { status: "invalid" }]);
       answers.push(...refused);

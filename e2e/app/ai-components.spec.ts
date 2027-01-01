@@ -100,7 +100,10 @@ test("an AI's section is checked, placed, asked about and undone", async ({
   // Changed by the AI, its new code waits for a yes of its own.
   const code = await ask(app, { kind: "query", name: "componentCode", input: { type: made.id } });
   expect(code).toMatchObject({ status: "done", data: { source: PRICES } });
-  expect(await run("changeComponent", { type: made.id, source: CHANGED })).toMatchObject({
+  const { codeVersion } = (code as { data: { codeVersion: string } }).data;
+  expect(
+    await run("changeComponent", { type: made.id, codeVersion, source: CHANGED }),
+  ).toMatchObject({
     status: "done",
     label: "AI (Claude): Changed “Prices”",
   });
@@ -151,10 +154,14 @@ test("one on no page is discarded from the Add panel, and a changed one gets its
   await expect(reviewOf(page, "Prices")).toHaveCount(0);
   await expect.poll(own).toEqual([]);
 
-  const made = (await run("createComponent", { source: PRICES })) as { id: string };
+  const made = (await run("createComponent", { source: PRICES })) as {
+    id: string;
+    codeVersion: string;
+  };
   await (await openReview()).getByRole("button", { name: "Keep the Code" }).click();
   await expect(panel.getByText("Code not kept yet")).toHaveCount(0);
-  const changed = await run("changeComponent", { type: made.id, source: CHANGED });
+  const { id: type, codeVersion } = made;
+  const changed = await run("changeComponent", { type, codeVersion, source: CHANGED });
   expect(changed).toMatchObject({ status: "done" });
   const review = await openReview();
   await expect(
@@ -165,6 +172,11 @@ test("one on no page is discarded from the Add panel, and a changed one gets its
   await expect(page.getByText("“Prices” has its earlier code back.")).toBeVisible();
   // Once it's saved: the notice comes first.
   await expect.poll(own).toMatchObject([{ source: PRICES }]);
+  // A change made from the code that was discarded isn't made (#3203).
+  const { codeVersion: discarded } = changed as { codeVersion: string };
+  expect(
+    await run("changeComponent", { type, codeVersion: discarded, source: `${CHANGED}\n` }),
+  ).toMatchObject({ status: "refused", message: expect.stringContaining("has changed since") });
   // It was kept, so there's nothing to ask about it.
   await expect(panel.getByText("Code not kept yet")).toHaveCount(0);
 });
