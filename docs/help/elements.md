@@ -26,7 +26,12 @@ Formatted text: paragraphs, bold, italic, links and lists. Click it on the page 
 
 ### List
 
-A list of short items. **Style** is _Bullets_, _Numbers_ or _No markers_. Choose an **Icon instead of markers** to show the same icon before every item; Style is then turned off.
+A list of short items. **Style** is _Bullets_, _Numbers_, _No markers_ or _Tags_. Choose an **Icon instead of markers** to show the same icon before every item; Style is then _No markers_ or _Tags_.
+
+**Tags** puts the items side by side in small rounded labels, such as "Vegan" or "Same-day repair", on as many lines as they need. They're to read, not to click: for something that goes somewhere, use a [Button](#button).
+
+- **Tag colours:** _Same_ gives every tag a pale Brand, or an outline on a Background or an image. _Take turns_ gives each the next of Brand, Accent and Second accent, and a fourth starts with Brand again.
+- To put tags that wrap in the middle, set the List's own **Align**, in **Appearance**.
 
 ### Quote
 
@@ -47,6 +52,7 @@ An image from [Media](media.md).
   - _Phone_ is always as wide as a phone, so Width is hidden, and cuts the image to a phone's screen. Use a screenshot taken on a phone: a wide one shows only its middle.
   - A cut image shows its top, or its [focal point](media.md) if you've set one. **Open larger when clicked** shows the whole image, without its frame.
 - **Height** (with _Set height_), **Caption**, **Alignment** and **Rounded corners**.
+- **Tilt:** sets the image at a slight angle, its caption and frame too (see [Styling](styling.md#tilt)).
 - **Image link:** where a click on the image goes, as a button's [link](links.md): a page, an email address, a phone number, a web address or a file. The image is the link, named by its alt text, so describe it: [Site Check](site-check.md) says when a linked image has none. An image in a Blog's design can't have one, as it would be every post's.
 - **Open larger when clicked:** on your site, a click shows the whole image larger. An image with a link goes there instead, so this is hidden while it has one, and comes back as it was if you remove the link. In the editor a click still selects it.
 - **Alt text here:** a description for this one place. Leave it empty to use the image's own alt text from Media. Choosing or pasting another image clears it, as it described the old image, and {appName} says so and asks you to describe the new one.
@@ -77,6 +83,7 @@ A link that looks like a button.
 - **Style:** _Theme's style_ (follows your theme's buttons), _Filled_, _Second colour_ or _Outline_. A style you choose yourself stays when you change the theme.
 - **Size:** _Small_, _Medium_ or _Large_.
 - **When hovered:** what it does under the pointer (see [Styling](styling.md#hover-effects)).
+- **Tilt:** sets it at a slight angle (see [Styling](styling.md#tilt)).
 
 ### Booking button
 
@@ -92,7 +99,7 @@ A line between elements, with optional **Text on the line**, such as "or".
 
 ### Icon
 
-One icon. Choose it with **Choose an Icon…**, then set its **Size**, **Colour** and **Alignment**. Its colour starts as _Same as theme_: Brand, or the text's colour on a Background or an image where Brand could be hard to see. Any other colour you choose stays as it is wherever the icon goes. If the icon means something on its own, such as a phone icon used as a link, describe it in **Name for screen readers**. If it's only decoration, leave that empty.
+One icon. Choose it with **Choose an Icon…**, then set its **Size**, **Colour** and **Alignment**. Its colour starts as _Same as theme_: Brand, or the text's colour on a Background or an image where Brand could be hard to see. Any other colour you choose stays as it is wherever the icon goes. If the icon means something on its own, such as a phone icon used as a link, describe it in **Name for screen readers**. If it's only decoration, leave that empty. **Tilt** sets it at a slight angle (see [Styling](styling.md#tilt)).
 
 ### Social links
 

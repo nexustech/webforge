@@ -228,6 +228,7 @@ export const catalogueComponentSchema = z.strictObject({
           z.enum(["none", "turns", "flipped"]),
           z.strictObject({ ground: z.enum(COLOR_ROLES) }),
           z.strictObject({ box: z.enum(BOXES) }),
+          z.strictObject({ tint: z.string() }),
         ]),
         when: whenSchema.optional(),
         whenParent: whenSchema.optional(),

@@ -5,7 +5,7 @@ title: Sections
 summary: Every section you can add to a page, what it's for and what you can change.
 components: [Section, Hero, TextSection, TextImage, CallToAction, Faq, FaqItem, Gallery, GalleryImage, Video, Map, ContactDetails, ContactForm, Newsletter, Features, Feature, Testimonials, Testimonial, Team, TeamMember, Pricing, PricingPlan, Logos, Logo, Stats, Stat, Steps, Step, ContactButtons, Menu, MenuItem, ScrollingText]
 related: [elements, add-panel, edit-panel, forms, header-and-footer]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Sections
@@ -66,11 +66,22 @@ What you offer, or the reasons to choose you. Each **Feature** has an icon, a ti
 
 - **Layouts:** _Cards_, _Centred icons_, _List_ or _Rows_. In the first three, a last row that isn't full is centred, as in Testimonials, Team, Pricing, Stats and Latest posts: four features in rows of three put the fourth in the middle under them.
 - **Card height**, for the _Cards_ layout: _Same height_ makes every card as tall as the tallest, on every row, from a tablet's width up. _Fit the text_ makes each card as tall as its own text. On a phone each card fits its text either way.
+- **Card colours**, for the _Cards_ layout: see [Cards in your theme's colours](#cards-in-your-themes-colours).
 - **Rows** puts an image beside each feature's text, taking turns on the left and the right, so a page can walk through what you do. On a phone each image is above its text.
   - Choose each feature's **Image** in the feature itself. It takes the icon's place; a feature without one shows its icon and text across the row. In the other layouts the images aren't shown, but they're kept.
   - **First image on the right** starts the turns on the right.
   - **Frame** draws every image in a _Browser window_ or a _Phone_, for screenshots. See [Image](elements.md#image).
 - **Cards when hovered** sets what the cards do under the pointer (see [Styling](styling.md#hover-effects)). In _Rows_ it's the images that move.
+
+### Cards in your theme's colours
+
+**Card colours**, in the **Style** tab, is on every section that draws cards: Features, Stats, Pricing and Steps in _Cards_, and Testimonials in _Cards_ or _Wall_.
+
+- _Same:_ every card in your theme's own card colour, as they start.
+- _Take turns:_ the first card is in Brand, the second in Accent and the third in Second accent. A fourth starts with Brand again. What's on each card, its icon and its button too, takes the colour your theme pairs with it, so it can be read.
+- A card set to **Don't publish** takes no turn, so the others keep their order on your website. Nor does a highlighted plan in Pricing, which keeps its own style.
+
+To give one card a colour of its own, select it and choose its **Background** instead (see [Styling](styling.md)).
 
 ## Gallery
 
@@ -93,6 +104,7 @@ What your customers say: a quote, their name, who they are, an optional image an
 - **Layouts:** _Cards_, _Large quotes_, _Image beside each quote_, _One at a time_ or _Wall_.
 - **One at a time** shows each testimonial as large as a page's main quote, with arrows and dots to move to the next. On a phone, visitors swipe. It never moves by itself. **Dots** puts them _Above_ the testimonials, _Under_ them, or _Off_. While you edit, the testimonials are shown one under another, so you can change each; the arrows and dots show in [Preview](preview.md) and on your website.
 - **Wall** keeps each card at the height of its own words and fits them together in columns: three on a computer, two on a tablet, one on a phone. Visitors read down the first column, then the next. Four testimonials stand in two columns, and three or fewer in a row.
+- **Card colours**, for _Cards_ and _Wall_: see [Cards in your theme's colours](#cards-in-your-themes-colours).
 - **Rating:** click a testimonial and choose _1 star_ to _5 stars_ in its **Content** tab. The stars show with its quote, in every layout. _None_ shows no stars.
 - **Overall rating:** in the section's **Content** tab, a rating from 1 to 5 in tenths, such as 4.7, shown under the title as stars and a number. **Text beside the rating** adds a few words, such as "from 120 reviews". Either can be used without the other.
 - Give only a rating you really have. The ratings are for your visitors to read: search engines don't show stars in their results for a rating a business gives itself.
@@ -108,6 +120,7 @@ Your plans or a price list. Each **Plan** has a name, a price, what it's per ("a
 
 - **Layouts:** _Cards_ or _Price list_. As cards, one or two plans are centred, each as wide as one of three.
 - **Full width for one plan** (in _Cards_): a single plan fills the section's width, with what's included beside its price. On a phone it's a card like any other.
+- **Card colours**, for _Cards_: see [Cards in your theme's colours](#cards-in-your-themes-colours). A highlighted plan keeps its own style.
 - **List style:** _Bullets_ or _Ticks_, for the lists in **What's included**. Numbered lists keep their numbers.
 - Turn on **Highlight this plan** to make one plan stand out from the others. Only a highlighted plan shows its **Badge** ("Most popular"). The section's **Highlighted plan** then sets its look: _Outlined_, in your brand colour, or _Reversed_, in your theme's opposite colours.
 - **Icon** and **Image:** at the top of a card, or beside the name in a price list. A plan with both shows its image. Give every plan one, or none, so their prices line up.
@@ -148,13 +161,17 @@ With _All answers shown_ there's nothing to open, so the last two aren't there.
 
 A row of numbers you're proud of ("25 years in business"). Each **Stat** is a number and what it counts. The numbers are shown as you type them.
 
-**Layouts:** _Row_, _Cards_ or _Beside the text_.
+**Layouts:** _Row_, _Cards_ or _Beside the text_. _Cards_ can take turns in [your theme's colours](#cards-in-your-themes-colours).
 
 ## Steps
 
 How it works, in a few steps: "Get in touch", "Get a quote", "We get to work". Each **Step** has a title, some text and a **Date**. The steps are numbered for you, in their order, and read out as a numbered list by screen readers. Side by side on a computer or tablet, one under another on a phone.
 
-**Layouts:** _Numbered_, or _Timeline_, which shows each step's date ("Week 1", "March") along a line instead of its number.
+**Layouts:**
+
+- _Numbered:_ each step under its number.
+- _Timeline:_ each step's date ("Week 1", "March") along a line, instead of its number.
+- _Cards:_ each step on a card, with its number. The cards can take turns in [your theme's colours](#cards-in-your-themes-colours).
 
 ## Logos
 

@@ -5,6 +5,7 @@ import {
   type Responsive,
   resolveResponsive,
   type ThemeAnimations,
+  TILTED_CLASS,
 } from "@webforge/model";
 import { APPEARANCE_GROUP, perDevice } from "./appearance.js";
 import type { BehaviourName } from "./behaviours/index.js";
@@ -276,6 +277,46 @@ export const CARD_HOVER_FIELDS = {
   hover: { ...HOVER_FIELD, label: t("field.cardHoverEffect") },
 } as const satisfies Readonly<Record<string, FieldDef>>;
 
+/** How an element sits at rest (#1572): upright, or turned a little to one side. */
+const TILTS = ["none", "left", "right"] as const;
+
+/**
+ * *Tilt*, in the Appearance group, and {@link HOVER_FIELDS} or {@link PICTURE_HOVER_FIELDS} beside
+ * it, whose own Tilt straightens what's already tilted (#1572): on the Image, the Button and the
+ * Icon. Its classes are {@link tiltClasses}. Its name is an Appearance field's, which no component
+ * of a site's own can have.
+ */
+export const withTilt = <Fields extends { readonly hover: FieldDef }>(fields: Fields) => ({
+  lookTilt: {
+    kind: "select",
+    label: t("field.look.tilt"),
+    help: t("field.look.tilt.help"),
+    ...IN_ROW,
+    options: optionsOf("field.look.tilt.", TILTS),
+  } as const satisfies FieldDef,
+  ...fields,
+  hover: { ...fields.hover, help: t("field.hoverEffect.tiltHelp") },
+});
+
+/**
+ * Each tilt's classes: the turn, and `wf-tilted`, by which what's turned past a page's edge never
+ * makes the page scroll sideways (`theme-css.ts`).
+ */
+const TILT_CLASS: Readonly<Record<(typeof TILTS)[number], string>> = {
+  none: "",
+  left: `${TILTED_CLASS} -rotate-2`,
+  right: `${TILTED_CLASS} rotate-2`,
+};
+
+const tiltClassOf = (value: unknown): string =>
+  TILT_CLASS[TILTS.find((each) => each === value) ?? "none"];
+
+/** An element's *Tilt*, with a space before it to append to others, or "" for none. */
+export function tiltClasses(values: HoverValues): string {
+  const drawn = perDevice(values.lookTilt, tiltClassOf);
+  return drawn === "" ? "" : ` ${drawn}`;
+}
+
 /** The shadow a hover adds: its own (`--wf-hover-shadow`), so a theme without shadows keeps it. */
 const HOVER_SHADOW = "hover:shadow-(--wf-hover-shadow)!";
 
@@ -375,6 +416,7 @@ type HoverValues = {
   readonly hoverSpeed?: unknown;
   readonly hoverEasing?: unknown;
   readonly lookHoverColor?: unknown;
+  readonly lookTilt?: unknown;
   readonly [field: string]: unknown;
 };
 
@@ -422,7 +464,10 @@ export function hoverClassesOn(
   effect: Hover,
 ): string {
   if (!takesTime(effect)) return HOVER_CLASS[effect];
-  return `${transitionOn(values, kind, device, effect)} motion-reduce:transition-none ${HOVER_CLASS[effect]}`;
+  // What's already tilted straightens (#1572), so it never swings through upright to the other side.
+  const straightens = effect === "tilt" && tiltClassOf(on(values.lookTilt, device)) !== "";
+  const change = straightens ? "motion-safe:hover:rotate-0" : HOVER_CLASS[effect];
+  return `${transitionOn(values, kind, device, effect)} motion-reduce:transition-none ${change}`;
 }
 
 /**

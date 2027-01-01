@@ -4,7 +4,7 @@ id: styling
 title: Styling
 summary: Change how a section or element looks, and give the same look to others like it.
 related: [edit-panel, themes, sections, elements]
-updated: 2026-12-29
+updated: 2027-01-01
 ---
 
 # Styling
@@ -49,13 +49,19 @@ A section's **Colours** option is _Page colours_ or _Reversed_. Reversed swaps t
 
 **When hovered**, on buttons, Buy buttons, images and icons, sets what they do when a visitor points at them:
 
-- _Lift_, _Grow_, _Tilt_, _Lift and shadow_, _Shadow_ or _Darken_, and _Underline_ on buttons.
+- _Lift_, _Grow_, _Tilt_, _Lift and shadow_, _Shadow_ or _Darken_, and _Underline_ on buttons. _Tilt_ turns it a little, or straightens it if it's already [tilted](#tilt).
 - **Speed:** _Fast_, _Medium_ or _Slow_.
 - **Movement:** _Smooth_, _Gentle stop_ or _Springy_.
 
 **Speed** and **Movement** time the effect itself, and an image or icon's _Background when hovered_. A button's colours always change with a quick fade of their own.
 
 Sections of cards (Features, Testimonials, Team and Pricing) have **Cards when hovered**. Nothing moves for visitors whose device asks for less motion.
+
+## Tilt
+
+**Tilt**, in the **Appearance** of a button, an image or an icon, sets it at a slight angle: _A little left_ or _A little right_. _None_ sets it straight, as it starts. It can differ on each device.
+
+With _Tilt_ under **When hovered** too, it straightens as a visitor points at it. The other hover effects keep it tilted.
 
 ## Entrance animation
 

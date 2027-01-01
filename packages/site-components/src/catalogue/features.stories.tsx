@@ -10,12 +10,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The Features section in `variant`, with its starter features. */
-const features = (variant: string): Story => ({
+const features = (variant: string, more: Readonly<Record<string, unknown>> = {}): Story => ({
   args: {
     nodes: [
       {
         type: "Features",
-        props: { id: `features-${variant}`, ...siteLibrary.components.Features?.defaults, variant },
+        props: {
+          id: `features-${variant}`,
+          ...siteLibrary.components.Features?.defaults,
+          variant,
+          ...more,
+        },
       },
     ],
   },
@@ -23,6 +28,9 @@ const features = (variant: string): Story => ({
 
 /** Cards, three to a row. */
 export const Cards: Story = features("cards");
+
+/** Cards that take turns in the theme's three colours (#1571). */
+export const CardsTakingTurns: Story = features("cards", { cardColors: "turns" });
 
 /** Centred icons, each with its text below. */
 export const CentredIcons: Story = features("centred");

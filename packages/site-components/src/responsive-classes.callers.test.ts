@@ -242,24 +242,30 @@ describe("the classes of a value set per device (#2196)", () => {
       // How the fields draw: one that changes its way, or stops being found, shows here. The shared
       // fields are checked at their sets, below.
       expect({ mobileFirst, ranges, shared: shared > 0 }).toMatchInlineSnapshot(`
-      {
-        "mobileFirst": [
-          "Section.gap",
-          "Image.width",
-          "Image.shape",
-          "Image.height",
-          "Spacer.height",
-          "Columns.layout",
-          "Columns.gap",
-          "Columns.lastFirst",
-          "Icon.size",
-        ],
-        "ranges": [
-          "Features.hover",
-        ],
-        "shared": true,
-      }
-    `);
+        {
+          "mobileFirst": [
+            "Section.gap",
+            "Image.width",
+            "Image.shape",
+            "Image.height",
+            "Spacer.height",
+            "Columns.layout",
+            "Columns.gap",
+            "Columns.lastFirst",
+            "Icon.size",
+          ],
+          "ranges": [
+            "Image.lookTilt",
+            "Image.hover",
+            "Button.lookTilt",
+            "Button.hover",
+            "Icon.lookTilt",
+            "Icon.hover",
+            "Features.hover",
+          ],
+          "shared": true,
+        }
+      `);
     },
     scaledTestTimeout(120_000),
   );

@@ -288,6 +288,51 @@ describe("hover effects (2.12, F-DS-5)", () => {
   });
 });
 
+describe("Tilt at rest (#1572)", () => {
+  const photo = {
+    sources: [],
+    src: "a.jpg",
+    fallback: { type: "image/jpeg" as const, srcset: "a.jpg 8w" },
+    width: 8,
+    height: 6,
+    alt: "",
+  };
+  const on = { ...EDITOR_RENDER_CONTEXT, image: () => photo };
+  const drawn = (type: string, props: Record<string, unknown>) =>
+    renderNodesToHtml([{ type, props: { id: "it", ...props } } as NodeDoc], siteLibrary, on);
+
+  it("turns the Image's figure, the Button and the Icon themselves, each way, on each device", () => {
+    const at = {
+      Image: [{ image: { mediaId: "shop", alt: "" } }, "figure"],
+      Button: [{ label: "Book", link: "about" }, "a"],
+      Icon: [{ icon: "star" }, "svg"],
+    } as const;
+    for (const [type, [props, tag]] of Object.entries(at)) {
+      const classOf = (lookTilt: unknown) =>
+        new RegExp(`<${tag} [^>]*class="([^"]*)"`).exec(drawn(type, { ...props, lookTilt }))?.[1];
+      expect(classOf("left")?.split(" "), type).toEqual(
+        expect.arrayContaining(["wf-tilted", "-rotate-2"]),
+      );
+      expect(classOf("right")?.split(" "), type).toContain("rotate-2");
+      expect(classOf({ $responsive: { desktop: "left", mobile: "none" } }), type).toContain(
+        "md:-rotate-2",
+      );
+      expect(drawn(type, { ...props, lookTilt: "none" }), type).toBe(drawn(type, props));
+    }
+  });
+
+  it("is on those three alone, per device, with a hover whose help says what its Tilt does", () => {
+    const having = Object.entries(siteLibrary.components).filter(
+      ([, def]) => def.fields.lookTilt !== undefined,
+    );
+    expect(having.map(([type]) => type).sort()).toEqual(["Button", "Icon", "Image"]);
+    for (const [type, { fields }] of having) {
+      expect(fields.lookTilt, type).toMatchObject({ label: "Tilt", responsive: true });
+      expect(fields.hover?.help, type).toMatch(/straightens it if it's already tilted/);
+    }
+  });
+});
+
 describe("hover transitions and transforms (2.28, ST-7)", () => {
   it("tilts, or lifts with a shadow, in one transition only where motion is welcome", () => {
     expect(hoverClasses({ hover: "tilt" }, "card")).toBe(
@@ -312,6 +357,24 @@ describe("hover transitions and transforms (2.28, ST-7)", () => {
           `${hover} on a ${kind}`,
         ).toBeLessThanOrEqual(1);
       }
+    }
+  });
+
+  it("straightens what's already tilted, on the devices where it is (#1572)", () => {
+    expect(hoverClasses({ hover: "tilt", lookTilt: "left" }, "picture")).toBe(
+      " motion-safe:transition-[rotate] motion-reduce:transition-none motion-safe:hover:rotate-0",
+    );
+    const classes = hoverClasses(
+      { hover: "tilt", lookTilt: { $responsive: { desktop: "none", mobile: "right" } } },
+      "button",
+    );
+    expect(classes).toContain("max-md:motion-safe:hover:rotate-0");
+    expect(classes).toContain("md:motion-safe:hover:rotate-2");
+    // Any other effect keeps the tilt.
+    for (const hover of ["lift", "grow", "liftShadow", "shadow", "darken"]) {
+      expect(hoverClasses({ hover, lookTilt: "left" }, "picture"), hover).toBe(
+        hoverClasses({ hover }, "picture"),
+      );
     }
   });
 

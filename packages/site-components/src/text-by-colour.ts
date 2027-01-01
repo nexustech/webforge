@@ -15,6 +15,7 @@ import {
   type PlaceFacts,
   type TextThere,
   THEMES,
+  takesTint,
   textDownTo,
 } from "./text-around.js";
 import { type ColourUse, colourUseOf } from "./text-colour-fields.js";
@@ -250,6 +251,16 @@ export function textsByColour(
     // A fill of its own starts afresh; a box keeps a Text colour chosen round it.
     if (surface === "flipped" || (surface !== undefined && "ground" in surface)) {
       [text, behind, hover, box] = [undefined, undefined, undefined, -1];
+    }
+    // A tint is under the item's own colours, as a Background of its own would be: a Text colour
+    // chosen round it is on the tint, not on what it was chosen for.
+    if (
+      typeof surface === "object" &&
+      "tint" in surface &&
+      backgroundColourOn(own, "desktop") === undefined &&
+      takesTint(textDownTo(nodes.slice(0, at), facts))
+    ) {
+      [behind, hover, box] = [undefined, undefined, at];
     }
     const coloured = textColourOn(own, "desktop");
     if (coloured !== undefined) {

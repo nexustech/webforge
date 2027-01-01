@@ -708,6 +708,55 @@ describe("the List element (2.9)", () => {
   });
 });
 
+describe("a List's Tags (#1574)", () => {
+  const items = ["Vegan", "Gluten free"].map((text, index) => ({
+    type: "ListItem",
+    props: { id: `i${index}`, text },
+  }));
+  const tags = (props: Record<string, unknown> = {}) =>
+    render("List", { items, style: "tags", ...props });
+
+  it("are a list of pills that wrap, a fixed space apart in the theme's spacing", () => {
+    expect(tags()).toMatch(
+      /^<div class="site-list [^"]*"><ul class="inline-flex max-w-full flex-wrap gap-2 align-top" role="list"><li class="site-list-item [^"]*rounded-selector border px-3 py-1 border-transparent bg-primary\/20">Vegan<\/li><li /,
+    );
+  });
+
+  it("show the List's icon before their words, in the text's colour", () => {
+    const html = tags({ icon: "check" });
+    expect(html.match(/<svg [^>]*class="size-\[1em\] shrink-0"/g)).toHaveLength(2);
+    expect(html).toContain("Vegan</span></li>");
+  });
+
+  it("sit where the List's own Align puts them, on each device", () => {
+    expect(tags()).not.toContain("justify-");
+    expect(tags({ lookAlign: "centre" })).toContain('align-top justify-center"');
+    expect(tags({ lookAlign: { $responsive: { desktop: "right", mobile: "centre" } } })).toContain(
+      'align-top max-md:justify-center md:justify-end"',
+    );
+  });
+
+  it("are outlined in the text's colour where a faint Brand can't be told or read", () => {
+    const on = (section: Record<string, unknown>) =>
+      render("Section", {
+        ...section,
+        content: [{ type: "List", props: { id: "list", items, style: "tags" } }],
+      });
+    for (const surface of ["base-100", "base-200", "base-300"]) {
+      expect(on({ lookBackground: surface }), surface).toContain("bg-primary/20");
+    }
+    for (const section of [
+      { lookBackground: "primary" },
+      { lookBackground: "[#1f2937]" },
+      { backgroundImage: { mediaId: "shop" } },
+    ]) {
+      const html = on(section);
+      expect(html, JSON.stringify(section)).toContain("border-current");
+      expect(html, JSON.stringify(section)).not.toContain("bg-primary/20");
+    }
+  });
+});
+
 describe("icons (2.9b, F-ED-22)", () => {
   it("draws an Icon as inline SVG, with no icon font or request (C8)", () => {
     const html = render("Icon", { icon: "phone", size: "large", color: "primary" });
@@ -756,16 +805,16 @@ describe("icons (2.9b, F-ED-22)", () => {
 });
 
 describe("a List's style while it has an icon (2.9b)", () => {
-  const unavailable = (values: Record<string, unknown>) =>
-    siteLibrary.components.List?.fields.style?.unavailable?.(values);
+  const offered = (values: Record<string, unknown>) => {
+    const style = siteLibrary.components.List?.fields.style;
+    return style?.kind === "select" ? style.offered?.(values) : undefined;
+  };
 
-  it("is unavailable while an icon takes the place of its markers, saying why", () => {
-    expect(unavailable({ icon: "check" })).toBe(
-      "The list's icon takes the place of its markers: remove the icon to choose a style.",
-    );
-    expect(unavailable({})).toBeUndefined();
+  it("is none or tags while an icon takes the place of its markers (#1574)", () => {
+    expect(offered({ icon: "check" })).toEqual(["plain", "tags"]);
+    expect(offered({})).toBeUndefined();
     // A name Lucide doesn't have draws no icon, so the markers, and their style, stay.
-    expect(unavailable({ icon: "not-an-icon" })).toBeUndefined();
+    expect(offered({ icon: "not-an-icon" })).toBeUndefined();
   });
 });
 

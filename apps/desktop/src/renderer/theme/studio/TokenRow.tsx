@@ -10,7 +10,11 @@ function sampleStyle(control: TokenSetting, value: string): CSSProperties | unde
   if (control.group === "radius") {
     return { borderRadius: radiusCss(value as ThemeTokens["radius"]["box"]) };
   }
-  if (control.group === "shadow") return { boxShadow: shadowCss(value as ThemeTokens["shadow"]) };
+  if (control.group === "shadow") {
+    return {
+      boxShadow: shadowCss(value as ThemeTokens["shadow"], "var(--color-foreground)"),
+    };
+  }
   return undefined;
 }
 

@@ -80,8 +80,11 @@ export const elements = {
   "field.listStyle.bullets": "Bullets",
   "field.listStyle.numbers": "Numbers",
   "field.listStyle.plain": "No markers",
-  "field.listStyle.unavailable":
-    "The list's icon takes the place of its markers: remove the icon to choose a style.",
+  "field.listStyle.tags": "Tags",
+  // The colours of a List's tags (#1574): all alike, or as a section's cards take turns.
+  "field.tagColors": "Tag colours",
+  "field.tagColors.help":
+    "Take turns gives each tag the next of the theme's three colours: Brand, Accent and Second accent. A fourth starts with Brand again.",
   "element.icon": "Icon",
   // The exported page's back-to-top button (F-CM-9), for screen readers and its tooltip.
   "siteText.backToTop": "Back to top",

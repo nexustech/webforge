@@ -86,8 +86,15 @@ export const shared = {
   "field.overlayColor.base": "Page background",
   "field.overlayColor.neutral": "Neutral",
   // What a button (and later a card) does under the pointer (2.12, F-DS-5).
+  // A section's cards each in the next of the theme's three colours (#1571), and a List's tags (#1574).
+  "field.cardColors": "Card colours",
+  "field.cardColors.help":
+    "Take turns gives each card the next of the theme's three colours: Brand, Accent and Second accent. A fourth starts with Brand again.",
+  "field.cardColors.same": "Same",
+  "field.cardColors.turns": "Take turns",
   "field.hoverEffect": "When hovered",
   "field.cardHoverEffect": "Cards when hovered",
+  "field.hoverEffect.tiltHelp": "Tilt turns it a little, or straightens it if it's already tilted.",
   "field.hoverEffect.none": "None",
   "field.hoverEffect.lift": "Lift",
   "field.hoverEffect.grow": "Grow",
@@ -279,6 +286,13 @@ export const shared = {
   "field.look.border.none": "None",
   "field.look.border.thin": "Thin",
   "field.look.border.thick": "Thick",
+  // How an Image, a Button or an Icon sits at rest (#1572); *When hovered* has a Tilt too.
+  "field.look.tilt": "Tilt",
+  "field.look.tilt.help":
+    "Sets it at a slight angle. With Tilt under When hovered, it straightens as the pointer moves over it.",
+  "field.look.tilt.none": "None",
+  "field.look.tilt.left": "A little left",
+  "field.look.tilt.right": "A little right",
   "field.look.shadow": "Shadow",
   "field.look.shadow.default": "Same as theme",
   "field.look.shadow.none": "None",

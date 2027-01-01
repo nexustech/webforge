@@ -2154,6 +2154,31 @@
           "help": "Visitors can click the image to see all of it, larger. On the canvas a click still selects it.",
           "group": "content"
         },
+        "lookTilt": {
+          "kind": "select",
+          "label": "Tilt",
+          "help": "Sets it at a slight angle. With Tilt under When hovered, it straightens as the pointer moves over it.",
+          "group": "style",
+          "optionGroup": {
+            "id": "appearance",
+            "label": "Appearance"
+          },
+          "responsive": true,
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "A little left",
+              "value": "left"
+            },
+            {
+              "label": "A little right",
+              "value": "right"
+            }
+          ]
+        },
         "hover": {
           "kind": "select",
           "label": "When hovered",
@@ -2192,7 +2217,8 @@
               "label": "Darken",
               "value": "darken"
             }
-          ]
+          ],
+          "help": "Tilt turns it a little, or straightens it if it's already tilted."
         },
         "hoverSpeed": {
           "kind": "slider",
@@ -2430,6 +2456,31 @@
             }
           ]
         },
+        "lookTilt": {
+          "kind": "select",
+          "label": "Tilt",
+          "help": "Sets it at a slight angle. With Tilt under When hovered, it straightens as the pointer moves over it.",
+          "group": "style",
+          "optionGroup": {
+            "id": "appearance",
+            "label": "Appearance"
+          },
+          "responsive": true,
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "A little left",
+              "value": "left"
+            },
+            {
+              "label": "A little right",
+              "value": "right"
+            }
+          ]
+        },
         "hover": {
           "kind": "select",
           "label": "When hovered",
@@ -2472,7 +2523,8 @@
               "label": "Underline",
               "value": "underline"
             }
-          ]
+          ],
+          "help": "Tilt turns it a little, or straightens it if it's already tilted."
         },
         "hoverSpeed": {
           "kind": "slider",
@@ -2928,6 +2980,26 @@
             {
               "label": "No markers",
               "value": "plain"
+            },
+            {
+              "label": "Tags",
+              "value": "tags"
+            }
+          ]
+        },
+        "tagColors": {
+          "kind": "select",
+          "label": "Tag colours",
+          "help": "Take turns gives each tag the next of the theme's three colours: Brand, Accent and Second accent. A fourth starts with Brand again.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Same",
+              "value": "same"
+            },
+            {
+              "label": "Take turns",
+              "value": "turns"
             }
           ]
         },
@@ -3044,7 +3116,24 @@
       },
       "defaults": {
         "text": "List item"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": "turns",
+          "whenParent": {
+            "style": "tags",
+            "tagColors": "turns"
+          }
+        },
+        {
+          "draws": {
+            "tint": "primary/20"
+          },
+          "whenParent": {
+            "style": "tags"
+          }
+        }
+      ]
     },
     "Icon": {
       "label": "Icon",
@@ -3130,6 +3219,31 @@
             }
           ]
         },
+        "lookTilt": {
+          "kind": "select",
+          "label": "Tilt",
+          "help": "Sets it at a slight angle. With Tilt under When hovered, it straightens as the pointer moves over it.",
+          "group": "style",
+          "optionGroup": {
+            "id": "appearance",
+            "label": "Appearance"
+          },
+          "responsive": true,
+          "options": [
+            {
+              "label": "None",
+              "value": "none"
+            },
+            {
+              "label": "A little left",
+              "value": "left"
+            },
+            {
+              "label": "A little right",
+              "value": "right"
+            }
+          ]
+        },
         "hover": {
           "kind": "select",
           "label": "When hovered",
@@ -3168,7 +3282,8 @@
               "label": "Darken",
               "value": "darken"
             }
-          ]
+          ],
+          "help": "Tilt turns it a little, or straightens it if it's already tilted."
         },
         "hoverSpeed": {
           "kind": "slider",
@@ -7387,6 +7502,22 @@
             }
           ]
         },
+        "cardColors": {
+          "kind": "select",
+          "label": "Card colours",
+          "help": "Take turns gives each card the next of the theme's three colours: Brand, Accent and Second accent. A fourth starts with Brand again.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Same",
+              "value": "same"
+            },
+            {
+              "label": "Take turns",
+              "value": "turns"
+            }
+          ]
+        },
         "frame": {
           "kind": "select",
           "label": "Frame",
@@ -7745,11 +7876,16 @@
         ],
         "centred": [
           "frame",
-          "firstImageRight"
+          "firstImageRight",
+          "cardColors"
         ],
         "list": [
           "frame",
-          "firstImageRight"
+          "firstImageRight",
+          "cardColors"
+        ],
+        "rows": [
+          "cardColors"
         ]
       },
       "pictureBehind": [
@@ -7798,6 +7934,13 @@
         }
       },
       "ownSurface": [
+        {
+          "draws": "turns",
+          "whenParent": {
+            "variant": "cards",
+            "cardColors": "turns"
+          }
+        },
         {
           "draws": {
             "box": "card"
@@ -8043,6 +8186,22 @@
             {
               "label": "Under",
               "value": "under"
+            }
+          ]
+        },
+        "cardColors": {
+          "kind": "select",
+          "label": "Card colours",
+          "help": "Take turns gives each card the next of the theme's three colours: Brand, Accent and Second accent. A fourth starts with Brand again.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Same",
+              "value": "same"
+            },
+            {
+              "label": "Take turns",
+              "value": "turns"
             }
           ]
         },
@@ -8382,15 +8541,18 @@
           "dots"
         ],
         "large": [
-          "dots"
+          "dots",
+          "cardColors"
         ],
         "photos": [
-          "dots"
+          "dots",
+          "cardColors"
         ],
         "single": [
           "hover",
           "hoverSpeed",
-          "hoverEasing"
+          "hoverEasing",
+          "cardColors"
         ],
         "wall": [
           "dots"
@@ -8472,6 +8634,20 @@
         "rating": "none"
       },
       "ownSurface": [
+        {
+          "draws": "turns",
+          "whenParent": {
+            "variant": "cards",
+            "cardColors": "turns"
+          }
+        },
+        {
+          "draws": "turns",
+          "whenParent": {
+            "variant": "wall",
+            "cardColors": "turns"
+          }
+        },
         {
           "draws": {
             "box": "card"
@@ -8973,6 +9149,22 @@
             }
           ]
         },
+        "cardColors": {
+          "kind": "select",
+          "label": "Card colours",
+          "help": "Take turns gives each plan the next of the theme's three colours: Brand, Accent and Second accent. A highlighted plan keeps its own style.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Same",
+              "value": "same"
+            },
+            {
+              "label": "Take turns",
+              "value": "turns"
+            }
+          ]
+        },
         "hover": {
           "kind": "select",
           "label": "Cards when hovered",
@@ -9303,6 +9495,11 @@
           }
         ]
       },
+      "variantHides": {
+        "list": [
+          "cardColors"
+        ]
+      },
       "pictureBehind": [
         {
           "field": "backgroundImage"
@@ -9396,6 +9593,13 @@
           },
           "when": {
             "featured": true
+          }
+        },
+        {
+          "draws": "turns",
+          "whenParent": {
+            "variant": "cards",
+            "cardColors": "turns"
           }
         }
       ],
@@ -10142,6 +10346,22 @@
             "Stat"
           ]
         },
+        "cardColors": {
+          "kind": "select",
+          "label": "Card colours",
+          "help": "Take turns gives each card the next of the theme's three colours: Brand, Accent and Second accent. A fourth starts with Brand again.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Same",
+              "value": "same"
+            },
+            {
+              "label": "Take turns",
+              "value": "turns"
+            }
+          ]
+        },
         "contentWidth": {
           "kind": "select",
           "label": "Content width",
@@ -10366,6 +10586,14 @@
           }
         ]
       },
+      "variantHides": {
+        "row": [
+          "cardColors"
+        ],
+        "split": [
+          "cardColors"
+        ]
+      },
       "pictureBehind": [
         {
           "field": "backgroundImage"
@@ -10395,6 +10623,13 @@
         "label": "happy customers"
       },
       "ownSurface": [
+        {
+          "draws": "turns",
+          "whenParent": {
+            "variant": "cards",
+            "cardColors": "turns"
+          }
+        },
         {
           "draws": {
             "box": "card"
@@ -11188,6 +11423,22 @@
             "Step"
           ]
         },
+        "cardColors": {
+          "kind": "select",
+          "label": "Card colours",
+          "help": "Take turns gives each card the next of the theme's three colours: Brand, Accent and Second accent. A fourth starts with Brand again.",
+          "group": "style",
+          "options": [
+            {
+              "label": "Same",
+              "value": "same"
+            },
+            {
+              "label": "Take turns",
+              "value": "turns"
+            }
+          ]
+        },
         "contentWidth": {
           "kind": "select",
           "label": "Content width",
@@ -11369,6 +11620,10 @@
             {
               "label": "Timeline",
               "value": "timeline"
+            },
+            {
+              "label": "Cards",
+              "value": "cards"
             }
           ]
         }
@@ -11408,6 +11663,14 @@
           }
         ]
       },
+      "variantHides": {
+        "steps": [
+          "cardColors"
+        ],
+        "timeline": [
+          "cardColors"
+        ]
+      },
       "pictureBehind": [
         {
           "field": "backgroundImage"
@@ -11441,7 +11704,24 @@
       "defaults": {
         "title": "Get in touch",
         "text": "<p>Call or send us a message, and tell us what you need.</p>"
-      }
+      },
+      "ownSurface": [
+        {
+          "draws": "turns",
+          "whenParent": {
+            "variant": "cards",
+            "cardColors": "turns"
+          }
+        },
+        {
+          "draws": {
+            "box": "card"
+          },
+          "whenParent": {
+            "variant": "cards"
+          }
+        }
+      ]
     },
     "Accordion": {
       "label": "Accordion",

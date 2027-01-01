@@ -1,5 +1,9 @@
-import { componentReason, optionsOf, t } from "@webforge/i18n/components";
+import { optionsOf, t } from "@webforge/i18n/components";
 import { createContext, type ReactNode, useContext } from "react";
+import { perDevice } from "../appearance.js";
+import { useByText } from "../box-text.js";
+import { cardColours } from "../card-colours.js";
+import { CardTurns, TAG_COLORS_FIELD, takesTurns, turnsRow, useTurned } from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { MARGIN_FIELD, marginClasses, PLAIN_TEXT_FIELD } from "../frame.js";
@@ -11,9 +15,12 @@ import {
   entranceClasses,
 } from "../motion.js";
 import { starterItems } from "../section-items.js";
+import { takesTint } from "../text-around.js";
 import { BODY_TEXT_CLASSES, useMark } from "../typography.js";
 
-const LIST_STYLES = ["bullets", "numbers", "plain"] as const;
+const LIST_STYLES = ["bullets", "numbers", "plain", "tags"] as const;
+/** The styles of a List with an icon, which takes the markers' place. */
+const ICON_STYLES = ["plain", "tags"] as const;
 /** A List's markers, and the space between its items. */
 const LIST_CLASS = {
   bullets: "list-disc space-y-2 pl-6",
@@ -21,8 +28,64 @@ const LIST_CLASS = {
   plain: "list-none space-y-2",
 } as const;
 
+/**
+ * The row of a List's tags (#1574): they wrap, a fixed space apart in the theme's Spacing. As wide
+ * as they are until they wrap, so one line of them is centred with the text round it.
+ */
+const TAGS_CLASS = "inline-flex max-w-full flex-wrap gap-2 align-top";
+
+/** The List's own *Align*, for tags that wrap: where each line of them sits. */
+const TAGS_ALIGN: Readonly<Record<string, string>> = {
+  left: "justify-start",
+  centre: "justify-center",
+  right: "justify-end",
+};
+const tagsAlign = ({ lookAlign }: Readonly<Record<string, unknown>>): string =>
+  ` ${perDevice(lookAlign, (one) => TAGS_ALIGN[String(one)] ?? "")}`.trimEnd();
+
+/**
+ * A tag's own colour (#1574): a faint Brand, which every theme's text reads on over each of its
+ * surfaces. `ownSurface` below says it to Site Check. 20% is a step Site Check can name.
+ */
+const TAG_TINT = "primary/20";
+const TAG_TINT_CLASS = "border-transparent bg-primary/20";
+
 /** The icon a List shows before each item instead of its markers (F-ED-22); none for markers. */
 const ListIconContext = createContext<string | undefined>(undefined);
+
+/** Whether a List draws its items as tags (#1574). */
+const TagsContext = createContext(false);
+
+/**
+ * A List item as a tag (#1574): a pill in a faint Brand, or in its turn's colour. Where that Brand
+ * can't be told or read, on a Background of someone's choosing or over a picture, it's an outline in
+ * the text's colour. Its icon is in the text's colour too, which reads on all three.
+ */
+function Tag({ text }: { readonly text: ReactNode }) {
+  const icon = useContext(ListIconContext);
+  const turned = useTurned();
+  const plain = useByText((around) => (takesTint(around) ? TAG_TINT_CLASS : "border-current"));
+  const colours = turned ? `border-transparent ${cardColours(true, "other").card}` : plain;
+  return (
+    <li
+      className={`site-list-item flex max-w-full items-center gap-2 rounded-selector border px-3 py-1 ${colours}`}
+    >
+      {icon === undefined ? (
+        text
+      ) : (
+        <>
+          <LucideIcon name={icon} className="size-[1em] shrink-0" />
+          <span className="min-w-0 wrap-anywhere">{text}</span>
+        </>
+      )}
+    </li>
+  );
+}
+
+/** A List item: a tag, or a row with its List's icon, if it has one, then its text. */
+function ListItemView({ text }: { readonly text: ReactNode }) {
+  return useContext(TagsContext) ? <Tag text={text} /> : <ListItemRow text={text} />;
+}
 
 /** A List item's row: its List's icon, if it has one, then its text. */
 function ListItemRow({ text }: { readonly text: ReactNode }) {
@@ -37,7 +100,7 @@ function ListItemRow({ text }: { readonly text: ReactNode }) {
   );
 }
 
-/** A list of short texts: bullets, numbers, an icon or none, each item edited on the canvas. */
+/** A list of short texts: bullets, numbers, an icon, none or tags, each item edited on the canvas. */
 const list = defineComponent({
   label: t("element.list"),
   icon: "list",
@@ -48,11 +111,11 @@ const list = defineComponent({
       kind: "select",
       label: t("field.listStyle"),
       options: optionsOf("field.listStyle.", LIST_STYLES),
-      // An icon takes the markers' place, so no style would change anything. A name Lucide doesn't
-      // have draws no icon, as the List reads it, so the style still counts then.
-      unavailable: (values) =>
-        isIconName(values.icon) ? componentReason("field.listStyle.unavailable") : undefined,
+      // An icon takes the markers' place, so there are none to choose. A name Lucide doesn't
+      // have draws no icon, as the List reads it, so each style still counts then.
+      offered: (values) => (isIconName(values.icon) ? ICON_STYLES : undefined),
     },
+    tagColors: { ...TAG_COLORS_FIELD, shownWhen: (values) => values.style === "tags" },
     // Before each item instead of its markers (F-ED-22).
     icon: { kind: "icon", label: t("field.listIcon"), help: t("field.listIcon.help") },
     margin: MARGIN_FIELD,
@@ -69,10 +132,30 @@ const list = defineComponent({
   },
   render: ({ values, slots }) => {
     const Items = slots.items;
+    const entrance = entranceAttributes(values);
+    const placed = `${marginClasses(values.margin)}${entranceClasses(values)}`;
+    if (values.style === "tags") {
+      const turned = takesTurns(values.tagColors);
+      // The slot's own element is the list, so each tag's wrapper on the canvas is a flex item too.
+      return (
+        <ListIconContext value={values.icon}>
+          <TagsContext value={true}>
+            <CardTurns turned={turned}>
+              <div className={`site-list ${BODY_TEXT_CLASSES}${placed}`} {...entrance}>
+                <Items
+                  as="ul"
+                  role="list"
+                  className={turnsRow(`${TAGS_CLASS}${tagsAlign(values)}`, turned)}
+                />
+              </div>
+            </CardTurns>
+          </TagsContext>
+        </ListIconContext>
+      );
+    }
     // An icon replaces the markers: a plain list with it before each item.
     const style = values.icon === undefined ? values.style : "plain";
-    const className = `site-list ${BODY_TEXT_CLASSES} ${LIST_CLASS[style]}${marginClasses(values.margin)}${entranceClasses(values)}`;
-    const entrance = entranceAttributes(values);
+    const className = `site-list ${BODY_TEXT_CLASSES} ${LIST_CLASS[style]}${placed}`;
     // Without a class the slot adds no element, so its items are the list's own <li>s.
     return (
       <ListIconContext value={values.icon}>
@@ -96,11 +179,16 @@ const listItem = defineComponent({
   label: t("element.listItem"),
   icon: "circle-small",
   place: "child",
+  // A tag's colour (#1574): its turn's, or a faint Brand on the page's surfaces.
+  ownSurface: [
+    { draws: "turns", whenParent: { style: "tags", tagColors: "turns" } },
+    { draws: { tint: TAG_TINT }, whenParent: { style: "tags" } },
+  ],
   fields: {
     text: PLAIN_TEXT_FIELD,
   },
   defaults: { text: t("starter.listItem") },
-  render: ({ values }) => <ListItemRow text={values.text} />,
+  render: ({ values }) => <ListItemView text={values.text} />,
 });
 
 /** A List and its items (2.9). */

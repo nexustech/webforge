@@ -1,6 +1,15 @@
 import { optionsOf, t } from "@webforge/i18n/components";
 import type { ReactNode } from "react";
 import { useFaded } from "../box-text.js";
+import { CARD_ROWS } from "../card-rows.js";
+import {
+  CARD_COLORS_FIELD,
+  CardTurns,
+  TurnedCardGround,
+  takesTurns,
+  turnsRow,
+  useCard,
+} from "../card-turns.js";
 import type { ComponentDef } from "../component-def.js";
 import { defineComponent } from "../define.js";
 import { contentWidthClass, defineSection, TEXT_FIELD, TITLE_FIELD } from "../frame.js";
@@ -8,7 +17,7 @@ import { useMarkColour } from "../on-ground.js";
 import { createItemsContext, starterItems } from "../section-items.js";
 import { BodyText, SectionHeader, SectionTitle } from "../typography.js";
 
-const STEPS_LAYOUTS = ["steps", "timeline"] as const;
+const STEPS_LAYOUTS = ["steps", "timeline", "cards"] as const;
 type StepsLayout = (typeof STEPS_LAYOUTS)[number];
 
 /** The layout of the Steps section a step is in, which draws it. */
@@ -30,25 +39,29 @@ const STARTER_STEPS = [
 const LIST_CLASSES: Readonly<Record<StepsLayout, string>> = {
   steps: "grid gap-8 md:auto-cols-fr md:grid-flow-col",
   timeline: "grid gap-0 md:auto-cols-fr md:grid-flow-col md:gap-6",
+  cards: CARD_ROWS.threeGap6,
 };
 
 /**
  * How it works (CC-10): a title, an introduction and numbered steps, each a title and some text,
  * edited on the canvas and as a list in the Edit panel. The numbers are the list's own (an
  * `<ol>`), drawn large above each step, so they're read as the steps' numbers. _Timeline_ shows
- * each step's date instead, along a line: down the page on Mobile, across it from Tablet up. No
- * script.
+ * each step's date instead, along a line: down the page on Mobile, across it from Tablet up.
+ * _Cards_ has each step on a card with its number (#1571). No script.
  */
 const steps = defineSection({
   label: t("section.steps"),
   icon: "list-ordered",
   name: "steps",
   category: t("category.features"),
-  variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS),
+  variants: optionsOf("field.stepsLayout.", STEPS_LAYOUTS).map((layout) =>
+    layout.value === "cards" ? layout : { ...layout, hides: ["cardColors"] as const },
+  ),
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
     items: { kind: "slot", label: t("field.steps"), allow: ["Step"] },
+    cardColors: CARD_COLORS_FIELD,
   },
   defaults: {
     contentWidth: "wide",
@@ -63,11 +76,14 @@ const steps = defineSection({
   render: ({ values, slots }) => {
     const Items = slots.items;
     const layout = values.variant;
+    const turned = layout === "cards" && takesTurns(values.cardColors);
     return (
       <StepsItems layout={layout}>
         <div className={`mx-auto ${contentWidthClass(values.contentWidth)} space-y-10`}>
           <SectionHeader title={values.title} text={values.text} align="narrow" />
-          <Items as="ol" className={LIST_CLASSES[layout]} />
+          <CardTurns turned={turned}>
+            <Items as="ol" className={turnsRow(LIST_CLASSES[layout], turned)} />
+          </CardTurns>
         </div>
       </StepsItems>
     );
@@ -86,6 +102,7 @@ function StepView({
 }) {
   const { layout } = useStepsItems();
   const faded = useFaded();
+  const { box, colours } = useCard();
   const dot = useMarkColour()("before:bg-primary", "before:bg-current");
   if (layout === "timeline") {
     // A line with a dot at the step: down its start on Mobile, along its top from Tablet up. The
@@ -102,8 +119,14 @@ function StepView({
     );
   }
   // The list's number, inside the step and above its title, large in the headings' font.
+  const numbered =
+    "site-step list-inside list-decimal marker:font-heading marker:text-4xl marker:font-bold";
   return (
-    <li className="site-step list-inside list-decimal marker:font-heading marker:text-4xl marker:font-bold">
+    <li
+      className={
+        layout === "cards" ? box(`${numbered} wf-card rounded-box ${colours.card} p-6`) : numbered
+      }
+    >
       <SectionTitle size="small">{title}</SectionTitle>
       <BodyText className="mt-2">{text}</BodyText>
     </li>
@@ -115,6 +138,11 @@ const step = defineComponent({
   label: t("element.step"),
   icon: "footprints",
   place: "child",
+  // Its card, in its turn's colour or as `useBox` fills it (#1571): what its text is measured on.
+  ownSurface: [
+    { draws: "turns", whenParent: { variant: "cards", cardColors: "turns" } },
+    { draws: { box: "card" }, whenParent: { variant: "cards" } },
+  ],
   fields: {
     title: TITLE_FIELD,
     text: TEXT_FIELD,
@@ -129,7 +157,11 @@ const step = defineComponent({
     title: t("starter.stepContactTitle"),
     text: `<p>${t("starter.stepContactText")}</p>`,
   },
-  render: ({ values }) => <StepView title={values.title} text={values.text} date={values.date} />,
+  render: ({ values }) => (
+    <TurnedCardGround>
+      <StepView title={values.title} text={values.text} date={values.date} />
+    </TurnedCardGround>
+  ),
 });
 
 /** The Steps section and its steps. */

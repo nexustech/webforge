@@ -605,6 +605,7 @@ export {
   THEME_NAME_MAX,
   type ThemeAnimations,
   TICKS_CLASS,
+  TILTED_CLASS,
   TURNED_CARD_CLASS,
   themeTokensSchema,
   UNPUBLISHED_BADGE_CLASS,

@@ -24,6 +24,8 @@ import {
   entranceClasses,
   hoverClasses,
   PICTURE_HOVER_FIELDS,
+  tiltClasses,
+  withTilt,
 } from "../motion.js";
 import { EMPTY_PICTURE_CLASSES, Picture, pictureRatio, placedPicture } from "../picture.js";
 import {
@@ -239,7 +241,7 @@ const image = defineComponent({
       group: "content",
       shownWhen: (values, site) => site.inDesign === true || !hasLink(values.link),
     },
-    ...PICTURE_HOVER_FIELDS,
+    ...withTilt(PICTURE_HOVER_FIELDS),
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,
   },
@@ -320,7 +322,7 @@ const image = defineComponent({
     const name = alt.trim() !== "" ? alt : caption;
     return (
       <figure
-        className={`${frame}${hoverClasses(values, "picture")}`}
+        className={`${frame}${tiltClasses(values)}${hoverClasses(values, "picture")}`}
         {...entrance}
         {...(enlarge ? { [ENLARGE_ATTRIBUTE]: "" } : {})}
       >

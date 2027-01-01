@@ -187,6 +187,9 @@ export const theme = {
   "theme.token.shadow.none": "None",
   "theme.token.shadow.soft": "Soft",
   "theme.token.shadow.strong": "Strong",
+  "theme.token.shadow.hard": "Hard",
+  "theme.token.shadow.help":
+    "Hard is solid, with no blur. Raised and outlined cards get an outline in the text's colour too.",
   "theme.token.border": "Border width",
   "theme.token.border.thin": "Thin",
   "theme.token.border.thick": "Thick",

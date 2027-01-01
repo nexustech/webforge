@@ -296,6 +296,7 @@ export const templates = {
   "theme.preset.playground": "Playground",
   "theme.preset.neon": "Neon",
   "theme.preset.ember": "Ember",
+  "theme.preset.pop": "Pop",
   // What each is like and who it suits (#2109), at most 70 characters: under its name where a person
   // chooses it, on the help page word for word, and what an AI chooses by.
   "theme.preset.light.about": "Plain and bright, a neutral start for any business",
@@ -319,4 +320,5 @@ export const templates = {
     "Bright and friendly, for nurseries, children's clubs and parties",
   "theme.preset.neon.about": "Dark and electric, for repair shops, games cafés and DJs",
   "theme.preset.ember.about": "Dark and warm, for evening restaurants, wine bars and supper clubs",
+  "theme.preset.pop.about": "Loud and playful, for ice-cream parlours and games cafés",
 } as const;

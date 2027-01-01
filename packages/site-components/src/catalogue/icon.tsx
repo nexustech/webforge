@@ -11,6 +11,8 @@ import {
   entranceClasses,
   hoverClasses,
   PICTURE_HOVER_FIELDS,
+  tiltClasses,
+  withTilt,
 } from "../motion.js";
 import { useMarkColour } from "../on-ground.js";
 import { responsiveClasses } from "../responsive-value-classes.js";
@@ -49,7 +51,7 @@ const icon = defineComponent({
       options: optionsOf("field.color.", [THEMES, ...ICON_COLOURS] as const),
     },
     alignment: ALIGNMENT_FIELD,
-    ...PICTURE_HOVER_FIELDS,
+    ...withTilt(PICTURE_HOVER_FIELDS),
     margin: MARGIN_FIELD,
     ...ENTRANCE_FIELDS,
   },
@@ -81,7 +83,7 @@ const icon = defineComponent({
             // Its Appearance styles the drawing, not the row that aligns it (2.22b).
             {...{ [LOOK_TARGET]: "" }}
             name={values.icon}
-            className={`${colour === "" ? size : `${size} ${colour}`}${hoverClasses(values, "picture")}`}
+            className={`${colour === "" ? size : `${size} ${colour}`}${tiltClasses(values)}${hoverClasses(values, "picture")}`}
             label={values.label}
           />
         )}
