@@ -105,10 +105,11 @@ test.describe("on a List and its items, whose root is drawn by something else (#
     await chooseFromMenu(app, page, "Site", "Stylesheet");
     await expect.poll(style(list, "opacity")).toBe("0.5");
 
+    // Numbered, as daisyUI has a `list` of its own.
     await layer(/^List(?! item)/).click();
     await drawer.getByRole("button", { name: "Move This Look to CSS" }).click();
-    await expect(stylesheet(page)).toContainText(".list {");
-    await expect(list).toHaveClass(/(^| )list( |$)/);
+    await expect(stylesheet(page)).toContainText(".list-2 {");
+    await expect(list).toHaveClass(/(^| )list-2( |$)/);
     await expect(list).not.toHaveClass(/opacity-50/);
     await expect.poll(style(list, "opacity")).toBe("0.5");
 

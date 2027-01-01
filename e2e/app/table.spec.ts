@@ -416,7 +416,7 @@ test("moves a row dragged over another, as one undoable step (#1144)", async () 
   await expect(firsts()).toHaveText(["One", "Two", "Three"]);
 });
 
-test.describe("a row that isn't published, has a note, or has a class of its own (#3202)", () => {
+test.describe("a row that isn't published, has a note or an example, or has a class of its own (#3202)", () => {
   test.use({
     siteFile: {
       name: "Prices",
@@ -431,6 +431,7 @@ test.describe("a row that isn't published, has a note, or has a class of its own
             cell2: "£4",
             advanced: { className: "best-row" },
           }),
+          testNode("TableRow", "sample", { cell1: "Pie", cell2: "£5", examples: { cell1: true } }),
         ];
         const table = testNode("Table", "prices", {
           columns: "2",
@@ -445,19 +446,25 @@ test.describe("a row that isn't published, has a note, or has a class of its own
     },
   });
 
+  /** The canvas's outlines for a note and an example (`chrome-colours.ts`). */
+  const NOTE = "rgb(245, 158, 11)";
+  const EXAMPLE = "rgb(124, 58, 237)";
+
   // The canvas draws a row through Puck's wrapper, so what the row itself would show is its cells'
   // or the wrapper's there.
   test("shows each on the canvas", async () => {
     await expect(row(2)).toHaveClass(/best-row/);
-    const drawn = (on: Locator, name: "opacity" | "outlineStyle" | "backgroundColor") => () =>
+    const drawn = (on: Locator, name: "opacity" | "outlineColor" | "backgroundColor") => () =>
       on.evaluate((element, each) => getComputedStyle(element)[each], name);
     const cell = (n: number, column: number) => row(n).locator("td").nth(column);
 
     await expect.poll(drawn(cell(0, 0), "opacity")).toBe("0.35");
     expect(await drawn(cell(1, 0), "opacity")()).toBe("1");
 
-    expect(await drawn(wrapperOf(1), "outlineStyle")()).toBe("dashed");
-    expect(await drawn(wrapperOf(2), "outlineStyle")()).toBe("none");
+    // The note's amber and the example's violet, not *Show outlines*' magenta, which every row has.
+    expect(await drawn(wrapperOf(1), "outlineColor")()).toBe(NOTE);
+    expect(await drawn(wrapperOf(3), "outlineColor")()).toBe(EXAMPLE);
+    expect([NOTE, EXAMPLE]).not.toContain(await drawn(wrapperOf(2), "outlineColor")());
 
     await expect.poll(drawn(cell(2, 0), "backgroundColor"), LAYOUT_WAIT).toBe("rgb(1, 2, 3)");
     // A cell's own background wins, and a row without one leaves its cells clear.
