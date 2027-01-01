@@ -2,13 +2,16 @@ import { MAX_REFUSED_LISTED, type RefusedPaths } from "../shared/refused-files.j
 
 /** Whether `path` is a page's file: a page's copy for AI (`about.md`) isn't one. */
 const isPage = (path: string) => path.endsWith(".html");
-/** Whether `path` is a document the person added to the site, which the build puts in `files/`. */
-const isDocument = (path: string) => path.startsWith("files/");
+/**
+ * Whether `path` is a document the person added to the site, which the build puts in `files/`: a page
+ * can be in a folder of that name, and no document is a `.html` file.
+ */
+const isDocument = (path: string) => path.startsWith("files/") && !isPage(path);
 
 /** The files a host refused to remove (#3197), as main is told of them: what a person knows by name. */
 export function refusedPaths(refused: readonly string[]): RefusedPaths {
   const documents = refused.filter(isDocument);
-  const pages = refused.filter((path) => isPage(path) && !isDocument(path));
+  const pages = refused.filter(isPage);
   return {
     pages: pages.length,
     documents: documents.length,

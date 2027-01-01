@@ -13,14 +13,14 @@ describe("refusedPaths (#3197)", () => {
         "assets/images/shop-640.webp",
         "assets/css/site.css",
         "files/price-list.pdf",
-        // A document, whatever it's called.
-        "files/menu.html",
+        // A page in a folder the person called "files".
+        "files/forms.html",
       ]),
     ).toEqual({
-      pages: 2,
-      documents: 2,
+      pages: 3,
+      documents: 1,
       others: 3,
-      paths: ["about.html", "services/plumbing.html", "files/menu.html", "files/price-list.pdf"],
+      paths: ["about.html", "files/forms.html", "services/plumbing.html", "files/price-list.pdf"],
     });
   });
 
