@@ -178,6 +178,10 @@ for (const { motion, tag } of [
   test(`keeps the words when the settings' Close is double-clicked, with ${motion}`, {
     tag,
   }, async ({ app, page, folder }) => {
+    test.fixme(
+      process.platform === "win32" && motion === "reduced motion",
+      "#3226: the page loaded again as its size was read, once on Windows",
+    );
     const { server, draft, open, settings } = await draftFrom({ app, page, folder }, [
       (body) => ({ ...drafts(body), costUsd: LIMIT_USD }),
     ]);
