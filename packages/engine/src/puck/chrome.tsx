@@ -153,6 +153,16 @@ ${TABLE_ROW_WRAPPER} > tr {
 ${TABLE_ROW_WRAPPER} > tr > * {
   pointer-events: auto;
 }
+${EMPTY_TABLE_BODY}::after {
+  content: "";
+  display: table-cell;
+  height: var(--puck-slot-min-empty-height, 128px);
+}
+@media (width < 48rem) {
+  ${TABLE_ROW_WRAPPER} {
+    display: block;
+  }
+}
 /*
  * What the row's own element can't draw without a box (#3202): an unpublished row's cells are dimmed
  * instead, and its background colour, from a class, is its cells'. With no weight and in the site's
@@ -164,16 +174,6 @@ ${TABLE_ROW_WRAPPER} > tr[${HIDDEN_ATTRIBUTE}] > * {
 @layer base {
   :where(${TABLE_ROW_WRAPPER} > tr > *) {
     background-color: inherit;
-  }
-}
-${EMPTY_TABLE_BODY}::after {
-  content: "";
-  display: table-cell;
-  height: var(--puck-slot-min-empty-height, 128px);
-}
-@media (width < 48rem) {
-  ${TABLE_ROW_WRAPPER} {
-    display: block;
   }
 }
 /*
