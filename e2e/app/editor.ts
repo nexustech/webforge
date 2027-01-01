@@ -66,7 +66,8 @@ export function editor(page: Page) {
     async addPanelElement(name: string): Promise<Locator> {
       await left.getByRole("tab", { name: "Add", exact: true }).click();
       await left.getByRole("tab", { name: "Elements", exact: true }).click();
-      const item = left.getByRole("button", { name, exact: true });
+      // First, as what suits the selected element is listed twice: under Suggested too.
+      const item = left.getByRole("button", { name, exact: true }).first();
       // The canvas adds its drag handle to a newly shown item a moment later.
       await expect(item.locator(DRAWER_ITEM).first()).toBeAttached();
       return item;

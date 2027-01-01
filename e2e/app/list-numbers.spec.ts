@@ -37,7 +37,8 @@ async function shown(): Promise<string> {
     .canvas.locator(".site-step :is(h2, h3), .site-list-item")
     .evaluateAll((all) => all.map((item) => item.textContent?.trim()));
   const { header = [] } = await numbersIn(page, "its canvas");
-  return `${names.join(", ")}: ${header.map((number) => Number.parseInt(number, 10)).join(", ")}`;
+  // One being dragged is there twice: where it would drop, and under the pointer.
+  return `${[...new Set(names)].join(", ")}: ${header.map((number) => Number.parseInt(number, 10)).join(", ")}`;
 }
 
 test.describe("How it works", () => {
@@ -100,7 +101,7 @@ test.describe("a numbered List", () => {
         held = await shown();
       });
       await expect.poll(shown).toBe(`${moved}: 1, 2, 3`);
-      expect(held).toBe("?");
+      expect(held).toBe(`${moved}: 1, 2, 3`);
     });
   }
 });

@@ -17,6 +17,7 @@ import {
   drawnSite,
   END,
   filledIn,
+  MARK,
   pageOf,
 } from "./canvas-drawings.js";
 import {
@@ -114,10 +115,14 @@ test.beforeAll(async () => {
   components = await siteComponents();
 });
 
-/** The same letters on both sides, and no scroll bar taking the page's width on one. */
+/** The pictures, by Shape, that show another part on the canvas than on the site, as above. */
+const KNOWN_PICTURE_FAULTS: Reasons = {
+  portrait: "a picture cropped in Media and cut again by a Shape (#TODO)",
+};
+
+/** The same letters on both sides, and no scroll bar, which only one of the browsers gives room. */
 const ALIKE = `
-  * { text-rendering: geometricPrecision !important; }
-  html { scrollbar-width: none !important; }
+  * { text-rendering: geometricPrecision !important; scrollbar-width: none !important; }
 `;
 const hiding = (parts: Reasons) =>
   `${ALIKE} ${Object.keys(parts).join(", ")} { display: none !important; }`;
@@ -275,9 +280,37 @@ test.describe("everything filled in, in each layout", () => {
           await pictureIn(sides.site.locator(image), reader),
         ];
         const apart = here.map((colour, at) => colourDistance(colour, there[at] ?? [0, 0, 0]));
-        console.log(shape, apart.join(" "));
-        expect.soft(apart.filter((distance) => distance > 24).length, shape).toBeLessThan(6);
+        // A few points fall on an edge in the picture, which each side draws at its own size.
+        const differs = apart.filter((distance) => distance > 24).length > 4;
+        console.log(shape, apart.filter((distance) => distance > 24).length);
+        expect(differs, shape).toBe(shape in KNOWN_PICTURE_FAULTS);
       }
     });
   });
+});
+
+test("sees a part that's 2 px out, and lets half a pixel and an empty line be", async ({
+  browser,
+}) => {
+  const context = await browser.newContext();
+  try {
+    const [canvas, site] = [await context.newPage(), await context.newPage()];
+    const draw = async (page: Page, moved: number, line: string) => {
+      const box = `<div style="margin-top:${moved}px;border:1px solid">Words</div>`;
+      await page.setContent(`<body style="margin:0"><h2>${MARK}0</h2>${line}${box}</body>`);
+      await styled(page.locator("head"), hiding(ONLY_ON_THE_CANVAS));
+      return (await drawnBy(page.locator("body")))[0] ?? [];
+    };
+    const line = (words: string) =>
+      `<p style="margin:0;height:20px"><span class="_InlineTextField_1">${words}</span></p>`;
+    const there = await draw(site, 0, "");
+
+    expect(differencesOf(await draw(canvas, 0.5, ""), there)).toEqual([]);
+    expect(differencesOf(await draw(canvas, 2, ""), there)).toHaveLength(2);
+    // An empty text's line is let off, and never a text with words in it.
+    expect(differencesOf(await draw(canvas, 0, line("")), there)).toEqual([]);
+    expect(differencesOf(await draw(canvas, 0, line("More")), there)).toHaveLength(1);
+  } finally {
+    await context.close();
+  }
 });

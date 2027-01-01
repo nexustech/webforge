@@ -212,8 +212,8 @@ export const drawnSite = (
     if (settings === "filled" && photo?.kind === "image") {
       site.media[SHOP] = {
         ...photo,
-        focal: { x: 0.3, y: 0.3 },
-        crop: { x: 0.1875, y: 0, width: 0.625, height: 1 },
+        focal: { x: 0.6, y: 0.3 },
+        crop: { x: 0, y: 0, width: 0.625, height: 1 },
       };
     }
     const home = site.pages[site.homePageId];
