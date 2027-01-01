@@ -106,19 +106,21 @@ test("Delete, in the middle, at the end, over all of it and in an empty text", a
   await expect(paragraphs).toHaveText(["New!"]);
 });
 
-// What each does to the words is the system's: a word, a line or a letter goes, and on Windows
-// Alt+Backspace undoes. The other paragraph is out of its reach.
+// What each does to the words is the system's: a letter, a word or the whole line goes. The other
+// paragraph is out of its reach. Backspace comes before any edit, as on Windows Alt+Backspace undoes
+// one; words typed after each keep a text in the paragraph to put the caret in.
 for (const held of ["Alt", "ControlOrMeta"]) {
   test(`both with ${held} held stay in their paragraph`, async () => {
     const { text, paragraphs } = await open("words");
-    await placeCaret(text, "end");
-    await page.keyboard.press(`${held}+Backspace`);
-    await onlyEdited(text);
-    await expect(paragraphs.first()).toHaveText("First words here");
     await placeCaret(text, "start");
     await page.keyboard.press(`${held}+Backspace`);
+    await placeCaret(text, "end");
+    await page.keyboard.press(`${held}+Backspace`);
+    await page.keyboard.type("more");
+    await expect(paragraphs.last()).toHaveText(/more$/);
     await placeCaret(paragraphs.last(), "start");
     await page.keyboard.press(`${held}+Delete`);
+    await page.keyboard.type("more");
     await onlyEdited(text);
     await expect(paragraphs.first()).toHaveText("First words here");
   });
