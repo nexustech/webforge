@@ -28,11 +28,12 @@ function labelOf(site: RecentSite, shown: readonly RecentSite[]): string {
   const name = clip(site.name, 50);
   const namesakes = shown.filter((other) => other.id !== site.id && other.name === site.name);
   if (namesakes.length === 0) return name;
-  // Only the files tell these apart, often by a version's name at the end: room for that too.
+  // Only the files tell these apart, often by a version's name at the end: room for that too, beside
+  // a name that leaves it, or the menu would be wider than a small window with larger text.
   const sameFolder = namesakes.some((other) => other.folder === site.folder);
   // A file's name keeps its .wforge, cut in the middle (#1767); a folder's is cut at its end.
   const where = sameFolder
-    ? clipFileName(site.fileName, 40)
+    ? clipFileName(site.fileName, Math.min(40, 75 - name.length))
     : site.folder === ""
       ? clipFileName(site.fileName, 25)
       : clip(site.folder, 25);

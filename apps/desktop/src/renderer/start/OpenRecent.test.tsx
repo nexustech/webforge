@@ -226,6 +226,21 @@ describe("File › Open Recent (3.18, PF-1)", () => {
     ]);
   });
 
+  it("leaves a long name's file only the room the menu has (#3147)", async () => {
+    const { registry } = await setUp(
+      api([
+        site(LONG_NAMES.site, 2, { fileName: LONG_NAMES.fileName }),
+        site(LONG_NAMES.site, 1, { fileName: "Plumbing.wforge" }),
+      ]),
+    );
+
+    expect(submenu(registry).map((command) => command.label)).toEqual([
+      "Hightown Plumbing, Heating, and Bathroom Renovati… (Hightown Plumb…026.wforge)",
+      "Hightown Plumbing, Heating, and Bathroom Renovati… (Plumbing.wforge)",
+      "Clear Recent…",
+    ]);
+  });
+
   it("follows the open site's name as it changes and is undone, drawn again only then (#3147)", async () => {
     const session = sessionNamed("Bakery");
     const fake = api([site("Bakery", 2, { open: true }), site("Café", 1)]);
