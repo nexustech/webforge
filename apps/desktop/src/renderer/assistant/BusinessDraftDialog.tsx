@@ -15,10 +15,10 @@ import {
 import { plural, t } from "@webforge/i18n";
 import { useId, useRef, useState } from "react";
 import type { AssistantStatus } from "../../shared/ipc/assistant.js";
+import { ignoreSecondClick } from "../shell/double-click.js";
 import type { BusinessText } from "./business-draft.js";
 import { type BusinessProgress, isWritten } from "./business-parts.js";
 import { SiteConsent } from "./Consent.js";
-import { ignoreSecondClick } from "./double-click.js";
 import { ErrorActions } from "./ErrorActions.js";
 import { errorMessage, isForSettings, laterPartMessage, stoppedBy } from "./error-actions.js";
 import type { DraftState } from "./use-draft.js";

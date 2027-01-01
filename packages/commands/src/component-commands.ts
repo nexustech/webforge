@@ -35,7 +35,8 @@ export const SMALLEST_CHANGE =
 
 /** How the person keeps a component's code, by the button's own name. */
 // pieces: part of an answer to an AI app, in English
-const keptWith = () => `with ${t("componentImport.keep.command")}, in the Edit panel`;
+const keptWith = () =>
+  `with ${t("componentImport.keep.command")}, in its menu in the Add panel or in the Edit panel with it selected`;
 
 const source = z.string().min(1).max(COMPONENT_SOURCE_MAX);
 
@@ -139,7 +140,7 @@ export const CODE_COMMANDS = {
           losing: [],
         },
         notes: [
-          `Its type is "${component.type}": place it with addNode, with values for the facts you were given. The person keeps its code ${keptWith()}, once it's on a page and selected. Until then the page shows a placeholder and it's left off the website: tell them so.`,
+          `Its type is "${component.type}": place it with addNode, with values for the facts you were given. The person keeps its code ${keptWith()}. Until then the page shows a placeholder and it's left off the website: tell them so.`,
           ...warned(warnings),
         ],
       };
@@ -227,9 +228,9 @@ export const CODE_COMMANDS = {
             }),
         notes: [
           uses === 0
-            ? `It isn't on a page yet. Its new code has to be kept by the person, ${keptWith()}, once it's on a page and selected.`
+            ? `It isn't on a page yet. Its new code has to be kept by the person, ${keptWith()}.`
             : // pieces: an answer to an AI app, in English
-              `Tell the person: ${t("ai.component.keepNew", { name })} Until then a placeholder stands in for it on the page. They keep it ${keptWith()}, with it selected.`,
+              `Tell the person: ${t("ai.component.keepNew", { name })} Until then a placeholder stands in for it on the page. They keep it ${keptWith()}.`,
           ...(losing.length === 0
             ? []
             : [

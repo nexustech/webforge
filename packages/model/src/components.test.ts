@@ -6,7 +6,6 @@ import {
   componentsDocSchema,
   gonePictures,
   isStoredComponentType,
-  isUnkeptDraft,
   storableComponent,
   storedComponentSchema,
   storedComponentType,
@@ -494,12 +493,5 @@ describe("storableComponent (C1)", () => {
     expect(storableComponent(nested(196))).toBeDefined();
     expect(storedComponentSchema.safeParse(nested(197)).success).toBe(true);
     expect(storableComponent(nested(197))).toBeUndefined();
-  });
-});
-
-describe("isUnkeptDraft (C12's label)", () => {
-  it("says a component the person hasn't kept is a draft, from its file's word alone", () => {
-    expect(isUnkeptDraft({ kept: false })).toBe(true);
-    expect(isUnkeptDraft({ kept: true })).toBe(false);
   });
 });

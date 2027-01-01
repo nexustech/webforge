@@ -14,6 +14,7 @@ import {
   NEWER_VERSION_STATUS,
   serverStatus,
 } from "../testing/fake-assistant.js";
+import { LONGEST_COMPONENT_NAME } from "../testing/fixtures.js";
 import { scrolledTo } from "../testing/scrolled-to.js";
 import { panelStory } from "../testing/stories.js";
 import { atFoot } from "./keep-foot.js";
@@ -54,7 +55,21 @@ const withNewCode = (session: EditorSession) => {
     site.components[card.id] = card;
     site.pages[site.homePageId]?.doc.content.push({ type: card.type, props: { id: "card" } });
   });
-  return card;
+  return [card];
+};
+
+/** Three the reply made, on no page, one with the longest name. */
+const withThreeMade = (session: EditorSession) => {
+  const made = ["Price card", "Opening times", LONGEST_COMPONENT_NAME].map((label, at) =>
+    testComponent(`made00000000000${at}`, { label, place: "section" }),
+  );
+  for (const component of made) {
+    session.history.run("AI (Assistant): Added one", (site) => {
+      site.components[component.id] = component;
+    });
+    session.writtenCode.add({ component, losing: [], by: { app: "Assistant" } });
+  }
+  return made;
 };
 
 /** The panel on the stand-in, with `message` sent first when given, its reply with `more`. */
@@ -63,8 +78,8 @@ const story = (
   message?: string,
   more: Partial<FakeReply> = {},
   height?: number,
-  /** Changes the site as the reply's step did, for one of its own components. */
-  changed?: (session: EditorSession) => StoredComponent,
+  /** Changes the site as the reply's steps did, for its own components. */
+  changed?: (session: EditorSession) => readonly StoredComponent[],
 ): Story =>
   panelStory(
     (panels, session) => {
@@ -72,21 +87,26 @@ const story = (
       session.history.run("AI (Assistant): Edited Hero text", (site) => {
         site.settings.general.name = "Rosie's Bakery";
       });
-      const card = changed?.(session);
+      const cards = changed?.(session) ?? [];
       const entryId = session.history.entries().at(-1)?.id ?? "";
       const api = createFakeAssistant({
         delayMs: 0,
         reply: {
           text: "I've rewritten the Hero's heading to say you open on Saturdays.",
-          steps: [
-            card === undefined
-              ? { entryId, label: "AI (Assistant): Edited Hero text", target: { pageId: "home" } }
-              : {
+          steps:
+            cards.length === 0
+              ? [
+                  {
+                    entryId,
+                    label: "AI (Assistant): Edited Hero text",
+                    target: { pageId: "home" },
+                  },
+                ]
+              : cards.map((card) => ({
                   entryId,
                   label: `AI (Assistant): Changed “${card.descriptor.label}”`,
                   component: card.type,
-                },
-          ],
+                })),
           costUsd: 0.12,
           ...more,
         },
@@ -99,8 +119,9 @@ const story = (
         session,
         api,
         untrustedComponents: createStore<ReadonlySet<ComponentId>>(
-          () => new Set(card === undefined ? [] : [card.id]),
+          () => new Set(cards.map(({ id }) => id)),
         ),
+        reviewComponent: () => undefined,
         sessionId: "story",
         openSettings: () => undefined,
         openCredits: () => undefined,
@@ -174,6 +195,21 @@ export const NewCodeToKeep: Story = {
   ),
   play: async ({ canvas }) => {
     expect(await canvas.findByText(/Keep the new code in “Price card”/)).toBeVisible();
+  },
+};
+
+/** A reply that made three sections (#2170): each can be looked at, and kept or discarded. */
+export const MadeToReview: Story = {
+  ...story(
+    {},
+    "Make me a price card and our opening times",
+    { text: "I've made them. Look at each, and keep the ones you like." },
+    undefined,
+    withThreeMade,
+  ),
+  play: async ({ canvas }) => {
+    expect(await canvas.findByRole("button", { name: "Review “Price card”…" })).toBeVisible();
+    expect(canvas.getAllByRole("button", { name: /^Review “/ })).toHaveLength(3);
   },
 };
 

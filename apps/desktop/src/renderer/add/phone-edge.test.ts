@@ -1,0 +1,58 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { pastEdge } from "./phone-edge.js";
+
+// A page that lays nothing out: each element says where it ends, as `data-right`.
+const real = Object.getOwnPropertyDescriptors(Range.prototype);
+const rects = (right: string | undefined) =>
+  right === undefined ? [] : [{ right: Number(right), width: 10, height: 10 } as DOMRect];
+
+beforeEach(() => {
+  Object.defineProperty(document.documentElement, "clientWidth", {
+    value: 375,
+    configurable: true,
+  });
+  Element.prototype.getClientRects = function () {
+    return rects((this as HTMLElement).dataset.right) as unknown as DOMRectList;
+  };
+  Range.prototype.getClientRects = function () {
+    return rects(
+      this.commonAncestorContainer.parentElement?.dataset.right,
+    ) as unknown as DOMRectList;
+  };
+  Element.prototype.checkVisibility = function () {
+    return !(this as HTMLElement).classList.contains("unseen");
+  };
+});
+afterEach(() => {
+  document.body.innerHTML = "";
+  Object.defineProperty(Range.prototype, "getClientRects", real.getClientRects ?? {});
+});
+
+it.each([
+  ["words that fit", '<p data-right="375">Large tin</p>', false],
+  ["words a rounding past it", '<p data-right="376">Large tin</p>', false],
+  ["words past it", '<p data-right="377">Large tin</p>', true],
+  ["a picture past it", '<img alt="A tin" data-right="500">', true],
+  ["a control past it", '<button data-right="500"></button>', true],
+  ["a box past it with nothing in it", '<div data-right="500"></div>', false],
+  ["spaces past it", '<p data-right="500">  </p>', false],
+  ["a decoration", '<div aria-hidden="true"><svg data-right="500"></svg></div>', false],
+  ["a picture that says nothing", '<img alt="" data-right="500">', false],
+  ["something nobody sees", '<p class="unseen" data-right="500">Large</p>', false],
+])("%s (#2170)", (_what, html, isPast) => {
+  document.body.innerHTML = html;
+  expect(pastEdge(document)).toBe(isPast);
+});
+
+it("is reached where something round it scrolls sideways, and can (#2170)", () => {
+  document.body.innerHTML =
+    '<div id="box" style="overflow-x: auto"><table><tr><td data-right="500">9:00</td></tr></table></div>';
+  const box = document.getElementById("box");
+  if (box === null) throw new Error("no box");
+  Object.defineProperty(box, "clientWidth", { value: 300 });
+  Object.defineProperty(box, "scrollWidth", { value: 300, configurable: true });
+  expect(pastEdge(document)).toBe(true);
+  Object.defineProperty(box, "scrollWidth", { value: 500 });
+  expect(pastEdge(document)).toBe(false);
+});

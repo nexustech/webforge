@@ -5,7 +5,7 @@ import { componentsEntries } from "../components-entries.test-helper.js";
 /** The rows of `components`'s calls (#3100): see `call-row.test-helper.ts`. */
 export const componentsRows: RowsOf<typeof ipcDomains.components> = {
   draw: "not covered yet",
-  drawDraft: "not covered yet",
+  drawDraft: { covered: componentsEntries.drawDraft },
   check: { covered: componentsEntries.check },
   cancelCheck: {
     nobodyWaits: "a clean-up",

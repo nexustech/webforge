@@ -29,10 +29,12 @@ const ASSISTANT_PANEL_ID = "assistant";
 /** What the panel works with. */
 export type AssistantPanelOptions = {
   readonly panels: Pick<PanelRegistry, "register" | "show">;
-  readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select">;
+  readonly session: Pick<EditorSession, "history" | "ui" | "showPage" | "select" | "writtenCode">;
   readonly api: AssistantApi;
   /** The site's own components whose code isn't trusted on this computer (#2169). */
   readonly untrustedComponents: CodeTrust["untrustedComponents"];
+  /** Reviews one of them, or asks to keep its code (#2170). */
+  readonly reviewComponent: (id: ComponentId) => void;
   /** The site open in the window, as main names it. */
   readonly sessionId: string;
   /** Opens the assistant's settings (*Settings › Assistant*). */
@@ -55,9 +57,13 @@ export type AssistantPanelHandle = {
   readonly tryExample: (text: string) => void;
 };
 
-/** Those of `site`'s own components `ids` that it has a use of. Asked at every edit: one walk at most. */
+/** Those of `site`'s own components `ids` that it still has. */
+const componentsOf = (site: SiteDoc, ids: ReadonlySet<ComponentId>): readonly StoredComponent[] =>
+  [...ids].flatMap((id) => site.components[id] ?? []);
+
+/** Those of them that it has a use of. Asked at every edit: one walk at most. */
 function placedOf(site: SiteDoc, ids: ReadonlySet<ComponentId>): readonly StoredComponent[] {
-  const components = [...ids].flatMap((id) => site.components[id] ?? []);
+  const components = componentsOf(site, ids);
   if (components.length === 0) return [];
   const used = new Set<string>();
   eachElement(site, ({ type }) => {
@@ -78,7 +84,8 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
   function Panel() {
     const siteName = useDocument(session, (site) => site.settings.general.name);
     const untrusted = useStore(options.untrustedComponents);
-    const toKeep = useDocument(session, (site) => placedOf(site, untrusted), shallow);
+    const notKept = useDocument(session, (site) => componentsOf(site, untrusted), shallow);
+    const placed = useDocument(session, (site) => placedOf(site, untrusted), shallow);
     return (
       <AssistantPanel
         model={model}
@@ -116,10 +123,17 @@ export function registerAssistantPanel(options: AssistantPanelOptions): Assistan
           return node !== undefined && exampleFields(node.props).length > 0;
         }}
         toKeep={(types) =>
-          toKeep
+          notKept
             .filter(({ type }) => types.includes(type))
-            .map(({ descriptor }) => shownComponentName(descriptor))
+            .map((component) => ({
+              id: component.id,
+              name: shownComponentName(component.descriptor),
+              isPlaced: placed.includes(component),
+              canReview: session.writtenCode.of(component) !== undefined,
+            }))
+            .filter(({ isPlaced, canReview }) => isPlaced || canReview)
         }
+        onReview={options.reviewComponent}
         onOpenLink={(href, replyId) =>
           void model.openLink(replyId, href).then((status) => {
             // Opened in the browser, which says so itself; otherwise a word why not.

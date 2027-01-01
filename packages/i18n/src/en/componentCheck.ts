@@ -154,7 +154,6 @@ export const componentCheck = {
   "componentCheck.option-needed": "“{field}” isn't given its “{name}”, which it needs. Add it.",
   "componentCheck.clock":
     "This uses today's date or time. Your website shows the ones from when it was made, and they don't change for a visitor. Use a field for a date or a year, and don't show whether it's open now or a countdown.",
-  // words: React's name for it, as the code writes it.
   "componentCheck.effect":
     "“{name}” never runs on the finished website, so what it does won't happen there, and a visitor sees only what's shown at the start. Remove it if this works without it, or show everything from the start.",
   "componentCheck.alsoOn.one": "{problem} It's also on line {lines}.",

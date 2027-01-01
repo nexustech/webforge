@@ -14,7 +14,11 @@ export function addPanelOptionsForTest(options: Partial<AddPanelOptions> = {}): 
   return {
     flush: () => undefined,
     sharedActions: { rename: () => undefined, remove: () => undefined },
-    ownActions: { addFromFile: () => undefined, remove: () => undefined },
+    ownActions: {
+      addFromFile: () => undefined,
+      keepCode: () => undefined,
+      remove: () => undefined,
+    },
     notKept: createStore<ReadonlySet<ComponentId>>(() => new Set()),
     preferences,
     commands,

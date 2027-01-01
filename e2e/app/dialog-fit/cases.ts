@@ -42,7 +42,7 @@ import { ownComponent, storedOwn } from "../own-components.js";
 import { answerQuestion } from "../questions.js";
 import { failSaves, saveStatus } from "../save-status.js";
 import { settled } from "../settled.js";
-import { stubFileDialogs } from "../sites.js";
+import { readSite, stubFileDialogs } from "../sites.js";
 import { ROUNDS, type Round } from "./rounds.js";
 import { closeAll, folders, sectionFaults } from "./state.js";
 
@@ -155,6 +155,10 @@ const LOSES = ownComponent(LOSES_RENDER, "", LOSES_NAME, {
   ),
   defaults: { title: "Our prices", one: "Bread", two: "Cakes", three: "Pies", four: "Tea" },
 });
+
+/** One an AI makes, which says the same of its form. */
+const AI_MADE_NAME = `${LOSES_NAME.slice(0, -3)} AI`;
+const AI_MADE = ownComponent(LOSES_RENDER, "", AI_MADE_NAME);
 
 /** A newer {@link LOSES}, with none of the four: what a use of it holds in them goes. */
 const LOSES_MORE = ownComponent(LOSES_RENDER, "", LOSES_NAME, {
@@ -1727,6 +1731,33 @@ export const CASES: readonly FitCase[] = [
       const dialog = await shown(page.getByRole("dialog", { name: "Add from a File" }));
       await dialog.getByRole("button", { name: "Keep the Code…" }).click({ timeout: CHECK_MS });
       return shown(page.getByRole("alertdialog", { name: /^Keep the Code in “Opening times/ }));
+    },
+  },
+  // The review of one an AI made (#2170): what's to look at first, past what fits, beside its picture.
+  // Left unkept, for the round's next look at it.
+  {
+    name: "Keep the Code: a section an AI made",
+    kind: "dialog",
+    open: async ({ app, page }) => {
+      const own = Object.values((await readSite(page))?.components ?? {});
+      if (!own.some(({ descriptor }) => descriptor.label === AI_MADE_NAME)) {
+        const input = { source: AI_MADE };
+        const made = await askAiBridge(app, {
+          kind: "command",
+          name: "createComponent",
+          input,
+          app: "Claude",
+        });
+        expect(made).toMatchObject({ status: "done" });
+      }
+      const panel = await sideTab(page, "Left", "Add");
+      await panel.getByRole("button", { name: `Actions for “${AI_MADE_NAME}”` }).click();
+      await page.getByRole("menuitem", { name: "Keep the Code…" }).click();
+      const dialog = await shown(
+        page.getByRole("dialog", { name: `Keep the Code in “${AI_MADE_NAME}”?` }),
+      );
+      await expect(dialog.getByText("This has a form")).toBeVisible({ timeout: CHECK_MS });
+      return dialog;
     },
   },
   // Its Delete's question, which only one that's on a page has. The Home page keeps it after.

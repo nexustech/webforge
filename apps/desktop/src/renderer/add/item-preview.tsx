@@ -25,7 +25,7 @@ import {
 } from "./section-preview.js";
 
 /** The widths an item's preview draws it at, in CSS pixels: the canvas's Desktop and Mobile. */
-const ITEM_WIDTHS = { desktop: 1280, mobile: 375 } as const;
+export const ITEM_WIDTHS = { desktop: 1280, mobile: 375 } as const;
 
 /** A device an item's preview draws it for (3.13a). */
 type ItemDevice = keyof typeof ITEM_WIDTHS;
@@ -68,7 +68,7 @@ export function smallestText(body: HTMLElement): number | undefined {
 }
 
 /** The custom property an element's box takes its width from, in its frame's document. */
-const BOX_WIDTH_PROPERTY = "--wf-box-width";
+export const BOX_WIDTH_PROPERTY = "--wf-box-width";
 
 /**
  * An element's frame's body as its box (#1712): as wide as the preview's place, centred in a least
@@ -97,6 +97,20 @@ function useWidth(element: RefObject<HTMLElement | null>, fallback: number): num
   }, [element]);
   return width;
 }
+
+/** `drawn` as a page of its own, for a frame: an element's in its box. */
+export const framePage = (drawn: Drawn, fit: ItemFit): string =>
+  [
+    "<!doctype html>",
+    `<html data-theme="${drawn.theme}"><head><meta charset="utf-8"><style>`,
+    [
+      ...drawn.fontFaces,
+      drawn.css,
+      "body { margin: 0; }",
+      ...(fit === "own" ? [OWN_BOX_CSS] : []),
+    ].join("\n"),
+    `</style></head><body class="${drawn.pageClass}">${drawn.html}</body></html>`,
+  ].join("");
 
 /**
  * `drawn` in a frame of its own as wide as `device`: its media queries see the device's width, as
@@ -147,14 +161,7 @@ function ItemFrame({
         ),
       )
     : Math.min(1, placeWidth / width);
-  const page = [
-    "<!doctype html>",
-    `<html data-theme="${drawn.theme}"><head><meta charset="utf-8"><style>`,
-    [...drawn.fontFaces, drawn.css, "body { margin: 0; }", ...(own ? [OWN_BOX_CSS] : [])].join(
-      "\n",
-    ),
-    `</style></head><body class="${drawn.pageClass}">${drawn.html}</body></html>`,
-  ].join("");
+  const page = framePage(drawn, fit);
   // Its height once drawn, again once its fonts have loaded, and as its box's width changes.
   const measure = () => {
     const document = frame.current?.contentDocument;

@@ -235,6 +235,34 @@ describe("the assistant's panel (6.9c)", () => {
       expect(screen.queryByText(KEEP)).toBeNull();
     });
 
+    it("offers the review of one an AI wrote, on a page or not, until it's kept (#2170)", async () => {
+      for (const used of [true, false]) {
+        const { user, session, untrustedComponents, reviewComponent } = await changed(used);
+        // Its code came from somewhere else: there's nothing to review.
+        expect(screen.queryByRole("button", { name: "Review “Price card”…" })).toBeNull();
+        session.writtenCode.add({ component: card, losing: [], by: { app: "Assistant" } });
+        act(() => untrustedComponents.setState(new Set([card.id]), true));
+        await user.click(screen.getByRole("button", { name: "Review “Price card”…" }));
+        expect(reviewComponent).toHaveBeenCalledExactlyOnceWith(card.id);
+        act(() => untrustedComponents.setState(new Set(), true));
+        expect(screen.queryByRole("button", { name: "Review “Price card”…" })).toBeNull();
+        cleanup();
+      }
+    });
+
+    it("is under the last reply that wrote it alone", async () => {
+      const { user } = await changed(true);
+      await user.type(
+        screen.getByRole("textbox", { name: "Message the assistant" }),
+        "Again{Enter}",
+      );
+      await vi.waitFor(() => expect(screen.getAllByText("Done.")).toHaveLength(2));
+      await vi.waitFor(() =>
+        expect(screen.getAllByRole("button", { name: "Keep" })).toHaveLength(2),
+      );
+      expect(screen.getAllByText(KEEP)).toHaveLength(1);
+    });
+
     it("isn't said of one that's on no page", async () => {
       await changed(false);
       expect(screen.queryByText(KEEP)).toBeNull();
