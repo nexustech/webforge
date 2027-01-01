@@ -4,7 +4,7 @@ import {
   normalisedPath,
   samePath,
   siteFileId,
-  withProjectExtension,
+  withExtension,
 } from "./site-paths.js";
 
 // One rule for whether two paths name one site file, and one id for it (#1969). "Café" is written
@@ -81,11 +81,13 @@ describe("siteFileId (#1969)", () => {
   });
 });
 
-describe("withProjectExtension", () => {
-  it("adds .wforge only when it is missing", () => {
-    expect(withProjectExtension("site")).toBe("site.wforge");
-    expect(withProjectExtension("site.wforge")).toBe("site.wforge");
-    expect(withProjectExtension("SITE.WFORGE")).toBe("SITE.WFORGE");
+describe("withExtension", () => {
+  it("adds the ending only when it is missing, in any letter case", () => {
+    expect(withExtension("site", ".wforge")).toBe("site.wforge");
+    expect(withExtension("bakery.com", ".wforge")).toBe("bakery.com.wforge");
+    expect(withExtension("home.jpg", ".png")).toBe("home.jpg.png");
+    expect(withExtension("site.wforge", ".wforge")).toBe("site.wforge");
+    expect(withExtension("SITE.WFORGE", ".wforge")).toBe("SITE.WFORGE");
   });
 });
 
