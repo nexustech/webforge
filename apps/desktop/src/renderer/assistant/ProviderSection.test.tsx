@@ -30,7 +30,17 @@ const LM_STUDIO = {
 /** The section, keeping the status main answers, as Assistant settings does. */
 function Kept({ status, api }: { readonly status: AssistantStatus; readonly api: SectionApi }) {
   const [now, setNow] = useState(status);
-  return <ProviderSection opened={OPENING} status={now} api={api} onStatus={setNow} />;
+  const [changed, setChanged] = useState(false);
+  return (
+    <ProviderSection
+      opened={OPENING}
+      status={now}
+      api={api}
+      onStatus={setNow}
+      providerChanged={changed}
+      onProviderChanged={setChanged}
+    />
+  );
 }
 
 /** Assistant settings' opening, the same for each draw. */
@@ -275,7 +285,10 @@ describe("where the assistant's requests go (ADR 0026 §2–§3)", () => {
       screen.getByLabelText("Key for this server, if it needs one"),
       "sk-test{Enter}",
     );
-    expect(api.setKey).toHaveBeenCalledWith("sk-test");
+    expect(api.setKey).toHaveBeenCalledWith("sk-test", {
+      kind: "server",
+      baseUrl: "http://ai.example.org/v1",
+    });
     // An http:// server that isn't on this computer (6.9a part 5).
     expect(await screen.findByText(/would travel unencrypted/)).toBeDefined();
   });
@@ -302,6 +315,8 @@ describe("what Assistant settings asks about before closing (#1439)", () => {
             status={{ ...FAKE_STATUS, provider: now }}
             api={api}
             onStatus={vi.fn()}
+            providerChanged={false}
+            onProviderChanged={vi.fn()}
           />
         </DialogContent>
       </Dialog>
@@ -527,5 +542,53 @@ describe("a key being saved (#3085)", () => {
     await user.click(screen.getByRole("button", { name: "Use This Server" }));
     await waitFor(() => expect(keyField().value).toBe(""));
     expect(api.setKey).not.toHaveBeenCalled();
+  });
+});
+
+describe("a server's key that isn't kept (#3135)", () => {
+  const server = (baseUrl: string, onLocalNetwork: boolean) =>
+    ({ kind: "server", baseUrl, hasKey: false, onLocalNetwork }) as const;
+
+  it.each([
+    [
+      "on the network",
+      server("http://192.168.1.20:8080/v1", true),
+      "The server at 192.168.1.20:8080 didn't answer. Check that it's running and that its computer is awake, then try again.",
+    ],
+    [
+      "on the internet",
+      server("https://ai.example.org/v1", false),
+      "The server at ai.example.org didn't answer. Check its address, that it's running, and your internet connection, then try again.",
+    ],
+  ])("names a server %s that didn't answer", async (_, provider, words) => {
+    const { api, user } = shown(provider);
+    api.setKey.mockResolvedValue({ status: "offline" });
+    await user.type(
+      screen.getByLabelText("Key for this server, if it needs one"),
+      "sample-key{Enter}",
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(words);
+    expect(api.setKey).toHaveBeenCalledWith("sample-key", {
+      kind: "server",
+      baseUrl: provider.baseUrl,
+    });
+  });
+
+  it("says the provider changed until a key is saved again or another is chosen", async () => {
+    const { api, user } = shown(server("https://ai.example.org/v1", false));
+    api.setKey.mockResolvedValueOnce({ status: "provider-changed" });
+    const field = screen.getByLabelText("Key for this server, if it needs one");
+    await user.type(field, "sample-key{Enter}");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The provider changed before this key was saved, so it wasn't kept. Check which one is chosen, then enter its key.",
+    );
+    const save = Promise.withResolvers<Outcome>();
+    api.setKey.mockReturnValueOnce(save.promise);
+    await user.click(screen.getByRole("button", { name: "Save Key" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => save.resolve({ status: "provider-changed" }));
+    await screen.findByRole("alert");
+    await user.click(screen.getByRole("radio", { name: /Ollama/ }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

@@ -257,3 +257,54 @@ describe("Try Again after the site's answer failed to save (#2738)", () => {
     expect(api.draft).not.toHaveBeenCalled();
   });
 });
+
+describe("Try Again after a no to this site's question (#3212)", () => {
+  const DENIED: SiteAnswer = { asked: true, allowed: false };
+
+  it("asks the question again on the press only, and drafts nothing until a yes", async () => {
+    const { api, hook, answers, reads, saves, ask } = setUpAway();
+    await ask(DENIED);
+    // Asked for, not pressed: the site's no is kept.
+    expect(hook.result.current.state).toEqual({ step: "denied" });
+
+    act(() => hook.result.current.again());
+    await act(async () => reads[1]?.resolve(DENIED));
+    expect(hook.result.current.state).toEqual(QUESTION);
+    expect(api.draft).not.toHaveBeenCalled();
+
+    act(() => hook.result.current.answerSite(true));
+    await act(async () => saves[0]?.resolve(null));
+    await act(async () => reads[2]?.resolve(ALLOWED));
+    expect(api.draft).toHaveBeenCalledTimes(1);
+    await act(async () => answers[0]?.({ status: "ok", texts: ["Baked daily."], costUsd: 0 }));
+    expect(hook.result.current.state).toEqual({ step: "draft", texts: ["Baked daily."] });
+  });
+
+  it("says no again after a second no, drafting nothing", async () => {
+    const { api, hook, reads, saves, ask } = setUpAway();
+    await ask(DENIED);
+    act(() => hook.result.current.again());
+    await act(async () => reads[1]?.resolve(DENIED));
+    act(() => hook.result.current.answerSite(false));
+    await act(async () => saves[0]?.resolve(null));
+    expect(hook.result.current.state).toEqual({ step: "denied" });
+    expect(api.draft).not.toHaveBeenCalled();
+  });
+
+  it("asks it too when main says first that requests leave this computer now", async () => {
+    // The change to a provider away from this computer was never heard here: main refuses the draft.
+    const { api, hook, answers } = setUp();
+    vi.mocked(api.siteConsent).mockResolvedValue(DENIED);
+    vi.mocked(api.status).mockResolvedValue({ ...FAKE_STATUS, enabled: true });
+    await act(async () => {
+      void hook.result.current.ask(REWRITE);
+    });
+    await act(async () => answers[0]?.({ status: "consent-needed" }));
+    expect(hook.result.current.state).toEqual({ step: "denied" });
+
+    act(() => hook.result.current.again());
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    await act(async () => answers[1]?.({ status: "consent-needed" }));
+    expect(hook.result.current.state).toEqual(QUESTION);
+  });
+});

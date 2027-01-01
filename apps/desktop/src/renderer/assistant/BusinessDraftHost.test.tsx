@@ -640,9 +640,53 @@ describe("the quick start's business step, once the site opens (QS-7, #873)", ()
         });
         await inside.findByText(t("assistant.siteDenied"));
         expect(inside.getByRole("button", { name: SETTINGS })).toBeDefined();
+        // Opened, it asks nothing; pressed, it asks the question again (#3212).
         await press("Try Again");
+        await inside.findByRole("button", { name: "Use on This Site" });
+        await press("Not Now");
         await inside.findByText(t("assistant.siteDenied"));
+        await press("Try Again");
+        await inside.findByRole("button", { name: "Use on This Site" });
         expect(asked).toHaveLength(0);
+        await press("Use on This Site");
+        await vi.waitFor(() => expect(asked).toHaveLength(1));
+      });
+
+      it("asks again on Write the Rest after a no, keeping changes and marks on a second no (#3212)", async () => {
+        const made = await inParts({
+          status: LOCAL,
+          siteConsent: { asked: false, allowed: false },
+        });
+        const { inside, asked, press, user, boxes } = made;
+        await vi.waitFor(() => expect(asked).toHaveLength(1));
+        const count = asked[0]?.texts.length ?? 0;
+        await made.answer(1, {
+          status: "ok",
+          texts: Array.from({ length: count }, (_, nth) => `Text ${nth}`),
+          examples: Array.from({ length: count }, (_, nth) => nth === 1),
+          costUsd: 0,
+        });
+        await made.answer(2, { status: "model-unavailable" });
+        const first = boxes()[0] as HTMLElement;
+        await user.clear(first);
+        await user.type(first, "Rise and shine");
+        await act(async () => made.api.emit({ type: "status", status: AWAY }));
+        const words = boxes().map((box) => box.value);
+        for (const _ of ["first", "second"]) {
+          await press("Write the Rest");
+          await inside.findByRole("button", { name: "Use on This Site" });
+          await press("Not Now");
+          await inside.findByText(t("assistant.siteDenied"));
+          expect(boxes().map((box) => box.value)).toEqual(words);
+          expect(words[0]).toBe("Rise and shine");
+          expect(inside.getAllByText("Example")).toHaveLength(1);
+        }
+        expect(asked).toHaveLength(2);
+
+        await press("Write the Rest");
+        await user.click(await inside.findByRole("button", { name: "Use on This Site" }));
+        await vi.waitFor(() => expect(asked).toHaveLength(3));
+        expect(asked[2]?.texts[0]?.sample).toBe("Sample 34");
       });
 
       it("throws nothing away on the second click of a double-click on the settings' Close", async () => {

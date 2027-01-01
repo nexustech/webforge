@@ -347,6 +347,39 @@ export const KeyNotSaved: Story = {
   },
 };
 
+/** A server whose long name doesn't fit a line, so what's said of it wraps. */
+const LONG_NAME = "a-server-with-a-very-long-name-that-runs-on-and-on-and-on.models.example.org";
+
+/** The key's server didn't answer (#3135): it's named, and the key stays in its field. */
+export const KeyServerOffline: Story = {
+  tags: ["short-window"],
+  render: settings(
+    { status: serverStatus(LONG_NAME) },
+    { setKey: async () => ({ status: "offline" }) },
+  ),
+  play: async () => {
+    const save = await keyTyped();
+    await userEvent.click(save);
+    const said = await screen.findByText(/didn't answer/);
+    await expect(said).toBeVisible();
+    await expect(said.scrollWidth).toBeLessThanOrEqual(said.clientWidth);
+    await expect(screen.getByLabelText(KEY)).toHaveValue("sample-key");
+    await scrollToTop(save);
+  },
+};
+
+/** Another provider was chosen as the key was saved (#3135): it wasn't kept, and that's said. */
+export const KeyProviderChanged: Story = {
+  tags: ["short-window"],
+  render: settings(ON_SERVER, { setKey: async () => ({ status: "provider-changed" }) }),
+  play: async () => {
+    const save = await keyTyped();
+    await userEvent.click(save);
+    await expect(await screen.findByText(/^The provider changed before/)).toBeVisible();
+    await scrollToTop(save);
+  },
+};
+
 /** Save Key pressed (#3085): it says Saving… in the width it had, so the field keeps its own. */
 export const SavingKey: Story = {
   tags: ["short-window"],

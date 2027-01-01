@@ -29,7 +29,15 @@ function shown(status: AssistantStatus = FAKE_STATUS, models = [FAKE_MODEL, PRIC
     update: vi.fn<AssistantApi["update"]>(async () => status),
     setKey: vi.fn<AssistantApi["setKey"]>(async () => ({ status: "signed-in" })),
   };
-  render(<ModelSection opened={OPENING} status={status} api={api} onStatus={vi.fn()} />);
+  render(
+    <ModelSection
+      opened={OPENING}
+      status={status}
+      api={api}
+      onStatus={vi.fn()}
+      onProviderChanged={vi.fn()}
+    />,
+  );
   return { api, user: userEvent.setup({ delay: null }) };
 }
 
@@ -115,7 +123,13 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
     const section = (status: AssistantStatus) => (
-      <ModelSection opened={OPENING} status={status} api={api} onStatus={vi.fn()} />
+      <ModelSection
+        opened={OPENING}
+        status={status}
+        api={api}
+        onStatus={vi.fn()}
+        onProviderChanged={vi.fn()}
+      />
     );
     const { rerender } = render(section(FAKE_STATUS));
     const user = userEvent.setup({ delay: null });
@@ -164,8 +178,21 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       screen.getByLabelText("An OpenRouter key, instead of signing in"),
       "sk-or-1{Enter}",
     );
-    expect(api.setKey).toHaveBeenCalledWith("sk-or-1");
+    expect(api.setKey).toHaveBeenCalledWith("sk-or-1", { kind: "openrouter" });
     expect(await screen.findByText("Signed in.")).toBeDefined();
+  });
+
+  it("keeps OpenRouter's own words when it can't be reached as a key is checked (#3135)", async () => {
+    const { api, user } = shown();
+    api.setKey.mockResolvedValueOnce({ status: "offline" });
+    await user.click(screen.getByText("Advanced"));
+    await user.type(
+      screen.getByLabelText("An OpenRouter key, instead of signing in"),
+      "sample-key{Enter}",
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The provider couldn't be reached. Check your internet connection.",
+    );
   });
 
   it("shows the key typed on request, hides it again once saved, and writes it nowhere (#1735, #1794)", async () => {
@@ -206,6 +233,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={at("http://localhost:8080/v1")}
         api={api}
         onStatus={vi.fn()}
+        onProviderChanged={vi.fn()}
       />,
     );
     answer([FAKE_MODEL]);
@@ -217,6 +245,7 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
         status={at("http://localhost:9090/v1")}
         api={api}
         onStatus={vi.fn()}
+        onProviderChanged={vi.fn()}
       />,
     );
     expect(api.models).toHaveBeenCalledTimes(2);
@@ -241,7 +270,13 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
     const { rerender } = render(
-      <ModelSection opened={OPENING} status={FAKE_STATUS} api={api} onStatus={vi.fn()} />,
+      <ModelSection
+        opened={OPENING}
+        status={FAKE_STATUS}
+        api={api}
+        onStatus={vi.fn()}
+        onProviderChanged={vi.fn()}
+      />,
     );
     const local: AssistantStatus = {
       ...FAKE_STATUS,
@@ -249,7 +284,15 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       model: null,
     };
     // OpenRouter's list is still being read when LM Studio is picked.
-    rerender(<ModelSection opened={OPENING} status={local} api={api} onStatus={vi.fn()} />);
+    rerender(
+      <ModelSection
+        opened={OPENING}
+        status={local}
+        api={api}
+        onStatus={vi.fn()}
+        onProviderChanged={vi.fn()}
+      />,
+    );
     expect(api.models).toHaveBeenCalledTimes(2);
     // The late answer, with what it sets settled.
     await act(async () => answers[0]?.([PRICEY]));
@@ -286,7 +329,15 @@ describe("which model answers (AIA-8, ADR 0026 §2)", () => {
       update: vi.fn<AssistantApi["update"]>(),
       setKey: vi.fn<AssistantApi["setKey"]>(),
     };
-    render(<ModelSection opened={OPENING} status={FAKE_STATUS} api={offline} onStatus={vi.fn()} />);
+    render(
+      <ModelSection
+        opened={OPENING}
+        status={FAKE_STATUS}
+        api={offline}
+        onStatus={vi.fn()}
+        onProviderChanged={vi.fn()}
+      />,
+    );
     expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't be reached/);
   });
 });
@@ -320,7 +371,15 @@ describe("the model list's Try Again (#2666)", () => {
   /** The section, its list answered in turn by each of `answers`: a code, or the models. */
   function failing(status: AssistantStatus, ...answers: (string | AssistantModel[])[]) {
     const { api, release } = answering(...answers);
-    render(<ModelSection opened={OPENING} status={status} api={api} onStatus={vi.fn()} />);
+    render(
+      <ModelSection
+        opened={OPENING}
+        status={status}
+        api={api}
+        onStatus={vi.fn()}
+        onProviderChanged={vi.fn()}
+      />,
+    );
     return { api, release, user: userEvent.setup({ delay: null }) };
   }
 
@@ -379,7 +438,13 @@ describe("the model list's Try Again (#2666)", () => {
       };
       render(
         <Profiler id="model-section" onRender={committed}>
-          <ModelSection opened={OPENING} status={NEARBY} api={api} onStatus={vi.fn()} />
+          <ModelSection
+            opened={OPENING}
+            status={NEARBY}
+            api={api}
+            onStatus={vi.fn()}
+            onProviderChanged={vi.fn()}
+          />
         </Profiler>,
       );
     });

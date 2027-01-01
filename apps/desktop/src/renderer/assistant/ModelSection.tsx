@@ -18,6 +18,8 @@ export type ModelSectionProps = {
   readonly status: AssistantStatus;
   readonly api: Pick<AssistantApi, "models" | "update" | "setKey">;
   readonly onStatus: (status: AssistantStatus) => void;
+  /** As the key's form says it: the provider's section shows it. */
+  readonly onProviderChanged: (changed: boolean) => void;
 };
 
 /** A model as the list names it: its name and maker, its rough cost a reply, and *tested*. */
@@ -36,7 +38,13 @@ function labelOf(model: AssistantModel): string {
  * asks once before it's chosen. *Advanced* allows models that may keep requests, after a warning
  * (AIA-7), and takes an OpenRouter key pasted instead of signing in (AIA-1).
  */
-export function ModelSection({ opened, status, api, onStatus }: ModelSectionProps) {
+export function ModelSection({
+  opened,
+  status,
+  api,
+  onStatus,
+  onProviderChanged,
+}: ModelSectionProps) {
   const id = useId();
   const [pricey, setPricey] = useState<AssistantModel | undefined>(undefined);
   const [warning, setWarning] = useState(false);
@@ -164,7 +172,13 @@ export function ModelSection({ opened, status, api, onStatus }: ModelSectionProp
             <ErrorText role="alert" message={t("assistant.model.settingFailed")} />
           ) : null}
           {status.provider.kind === "openrouter" ? (
-            <KeyForm opened={opened} label={t("assistant.model.openRouterKey")} api={api} />
+            <KeyForm
+              opened={opened}
+              label={t("assistant.model.openRouterKey")}
+              api={api}
+              provider={status.provider}
+              onProviderChanged={onProviderChanged}
+            />
           ) : null}
         </div>
       </details>

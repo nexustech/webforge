@@ -242,7 +242,7 @@ export const assistant = {
   "assistant.waiting.label": "Message waiting to send",
   "assistant.waiting.title": "Sends when this reply finishes",
   // A reply that finished holding changes to review (6.9e): the message waits for them.
-  "assistant.waiting.afterChanges": "Sends once you apply or discard this reply's changes",
+  "assistant.waiting.afterChanges": "Sends after you apply or discard",
   "assistant.waiting.edit": "Edit",
   "assistant.waiting.remove": "Remove",
   // A question the assistant asks before acting on a vague request (5.16, OL-1).
@@ -334,6 +334,9 @@ export const assistant = {
   "assistant.provider.saveKey.empty": "No key yet: paste it first.",
   "assistant.provider.saveKey.saving": "Saving…",
   "assistant.provider.saveKey.saving.reason": "Saving your key: wait for it to be kept.",
+  // A server on the internet, as its key is checked (#3135); one nearby is `error.offline-server`.
+  "assistant.provider.saveKey.offline":
+    "The server at {host} didn't answer. Check its address, that it's running, and your internet connection, then try again.",
   "assistant.provider.saveKey.failed": "{appName} couldn't save the key. Try again.",
   "assistant.signIn.browser": "Sign In with OpenRouter…",
   "assistant.signIn.code": "Sign In with a Code…",
@@ -356,6 +359,9 @@ export const assistant = {
   "assistant.signIn.offline": "The provider couldn't be reached. Check your internet connection.",
   "assistant.signIn.insecure-server":
     "The server's address starts with http://, so the key would travel unencrypted. Use an https:// address, or a server on this computer.",
+  // A key typed for a provider that isn't the one chosen any more (#3135): sent nowhere new.
+  "assistant.signIn.provider-changed":
+    "The provider changed before this key was saved, so it wasn't kept. Check which one is chosen, then enter its key.",
   "assistant.signIn.failed": "Signing in didn't work. Try again.",
   // Which model answers (AIA-1, AIA-7, AIA-8, ADR 0026 §2).
   "assistant.model.title": "Model",

@@ -30,6 +30,12 @@ export type ProviderSectionProps = {
     "update" | "signIn" | "finishSignIn" | "cancelSignIn" | "setKey"
   >;
   readonly onStatus: (status: AssistantStatus) => void;
+  /**
+   * Whether a key was refused as another provider is chosen now (#3135): said here, where that is
+   * chosen, as the key's own form has gone.
+   */
+  readonly providerChanged: boolean;
+  readonly onProviderChanged: (changed: boolean) => void;
 };
 
 /**
@@ -38,7 +44,14 @@ export type ProviderSectionProps = {
  * server by its address, with a key if it needs one. A provider the consent doesn't cover turns the
  * assistant off in main until the person agrees again, so nothing is sent there before that.
  */
-export function ProviderSection({ opened, status, api, onStatus }: ProviderSectionProps) {
+export function ProviderSection({
+  opened,
+  status,
+  api,
+  onStatus,
+  providerChanged,
+  onProviderChanged,
+}: ProviderSectionProps) {
   const id = useId();
   /**
    * The provider picked here, until main has it; none picked follows where requests go now, as
@@ -72,13 +85,15 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
    * requests going where they went (#2702): the choice goes back to it and says so (#2696), and an
    * address typed for another server stays, to use again (UI rules §2).
    */
-  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) =>
+  const use = (provider: Parameters<AssistantApi["update"]>[0]["provider"]) => {
+    onProviderChanged(false);
     void change
       .ask(() => api.update({ provider }))
       .then(({ failed }) => {
         // Every change main made is kept; only the last one asked for moves the choice.
         if (failed) setPicked(undefined);
       });
+  };
   /**
    * Starts OpenRouter's sign-in (ADR 0026 §3): it waits, in main, for the browser's callback or a
    * pasted code, and ends signed in, cancelled, timed out or failed.
@@ -277,8 +292,13 @@ export function ProviderSection({ opened, status, api, onStatus }: ProviderSecti
               status.provider.hasKey ? "assistant.provider.keyReplace" : "assistant.provider.key",
             )}
             api={api}
+            provider={status.provider}
+            onProviderChanged={onProviderChanged}
           />
         </div>
+      ) : null}
+      {providerChanged ? (
+        <ErrorText role="alert" message={t("assistant.signIn.provider-changed")} />
       ) : null}
       <SignInOutcome said={said} />
     </section>

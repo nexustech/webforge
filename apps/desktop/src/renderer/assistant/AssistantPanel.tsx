@@ -265,10 +265,14 @@ function OpenPanel(
       if (taken) setText((now) => (now === sent ? "" : now));
     });
   };
-  // A message waits, and something couldn't be done, which can take two lines to say: a short panel
-  // has room for both only with one line for the box (#3085), below.
+  // A message waits for the reply's changes to be applied or discarded: the card's buttons, which it
+  // waits on, keep their room in the conversation, and the message gives way (#3134).
+  const changesWait = waiting?.afterChanges === true;
+  // A message waits, with changes to apply or something that couldn't be done, which can take two
+  // lines to say: a short panel has room for both only with one line for the box (#3085), below.
   const crowded =
-    waiting !== undefined && (stopFailed || newFailed || siteUnkept || answerFailed !== undefined);
+    waiting !== undefined &&
+    (changesWait || stopFailed || newFailed || siteUnkept || answerFailed !== undefined);
   return (
     // Sized by its slot, so the box's limit can be a third of its height (#2648): every place the
     // panel is drawn gives it a definite height (the panel tabs' content, a story's panel).
@@ -322,7 +326,11 @@ function OpenPanel(
         // (axe's scrollable-region-focusable), as at 960 × 600 while a message waits (#2648).
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-auto outline-none focus-visible:focus-ring-inset"
+        className={cn(
+          "flex-1 overflow-auto outline-none focus-visible:focus-ring-inset",
+          // At its foot, where it's kept, that's the card's buttons and the space under them.
+          changesWait ? "min-h-[44px]" : "min-h-0",
+        )}
       >
         <ConversationView
           turns={turns}
@@ -502,28 +510,38 @@ function OpenPanel(
       ) : null}
       {/*
         Short of room, the waiting message gives way, to a line, and scrolls inside itself, so the
-        panel never scrolls (#2648). The box keeps to its three lines meanwhile: below.
+        panel never scrolls (#2648). The box keeps to its three lines meanwhile: below. While it waits
+        for changes to be applied, its text has a line at most, and none in a panel up to 352 px tall,
+        where it's one row (#3134): Edit has the whole of it.
       */}
       {waiting === undefined ? null : (
         <section
           aria-label={t("assistant.waiting.label")}
-          className="mx-2 mt-2 flex min-h-0 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-muted p-2 text-sm"
+          className={cn(
+            "mx-2 mt-2 flex min-h-0 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-muted p-2 text-sm",
+            changesWait &&
+              "[@container(max-height:352px)]:flex-row [@container(max-height:352px)]:flex-wrap [@container(max-height:352px)]:items-center",
+          )}
         >
-          <p className="m-0 text-xs font-semibold text-muted-foreground">
-            {t(
-              waiting.afterChanges === true
-                ? "assistant.waiting.afterChanges"
-                : "assistant.waiting.title",
+          <p
+            className={cn(
+              "m-0 text-xs font-semibold text-muted-foreground",
+              changesWait && "[@container(max-height:352px)]:flex-[1_1_7rem]",
             )}
+          >
+            {t(changesWait ? "assistant.waiting.afterChanges" : "assistant.waiting.title")}
           </p>
           <p
             // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region reached by keyboard
             tabIndex={0}
-            className="m-0 max-h-[4lh] min-h-[1lh] overflow-y-auto whitespace-pre-wrap rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring-inset"
+            className={cn(
+              "m-0 min-h-[1lh] overflow-y-auto whitespace-pre-wrap rounded-sm outline-none [overflow-wrap:anywhere] focus-visible:focus-ring-inset",
+              changesWait ? "max-h-[1lh] [@container(max-height:352px)]:hidden" : "max-h-[4lh]",
+            )}
           >
             {waiting.text}
           </p>
-          <div className="flex justify-end gap-2">
+          <div className="ml-auto flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => model.removeWaiting()}>
               {t("assistant.waiting.remove")}
             </Button>
@@ -547,9 +565,9 @@ function OpenPanel(
           value={text}
           // Grows with its text (#2648) from three lines, to a third of the panel, then scrolls
           // inside itself. While a message waits it keeps to its three lines (its minimum height
-          // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow. With a
-          // failure to say as well, it's one line in a panel up to 352 px tall: three lines need
-          // about 334, and the panel is 307 at 960 × 600.
+          // wins over `max-h-0`): the panel at 960 × 600 hasn't room for both to grow. With
+          // changes to apply or a failure to say as well, it's one line in a panel up to 352 px
+          // tall: three lines need about 334, and the panel is 307 at 960 × 600.
           grow
           rows={3}
           className={cn(

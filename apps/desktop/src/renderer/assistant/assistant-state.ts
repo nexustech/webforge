@@ -178,6 +178,17 @@ export type AssistantPanelModel = {
 };
 
 /**
+ * What the panel last said couldn't be done, no longer said: a short panel has room for one such
+ * line beside a waiting message (#3134), so a press that starts something clears them all.
+ */
+const NOTHING_FAILED = {
+  refused: undefined,
+  newFailed: false,
+  siteFailed: undefined,
+  answerFailed: undefined,
+} satisfies Partial<AssistantPanelState>;
+
+/**
  * The assistant's panel's state for one site (6.9c, ADR 0026 §7): the app's status, this site's
  * consent and its conversation, loaded from main and kept up to date from its events. A reply's
  * events count only for this site's session; the app's (`status`, `limit`) count whatever the site.
@@ -409,14 +420,19 @@ export function createAssistantPanel(
   };
   /**
    * Sends a message with what's selected; nothing while a reply is under way or a message is on
-   * its way. Whether main took it: a refused message stays for the person to send again.
+   * its way. Whether main took it: a refused message stays for the person to send again. `pressed`
+   * when the person sends it, not when one held goes by itself: what Stop Using couldn't do stays
+   * said then.
    */
-  const send = async (text: string, context: Selected): Promise<boolean> => {
+  const send = async (text: string, context: Selected, pressed = false): Promise<boolean> => {
     if (state.getState().replying !== undefined || sending !== undefined || text.trim() === "") {
       return false;
     }
     sending = text;
-    state.setState({ refused: undefined, newFailed: false, answerFailed: undefined });
+    state.setState({
+      ...NOTHING_FAILED,
+      ...(pressed ? {} : { siteFailed: state.getState().siteFailed }),
+    });
     try {
       const result = await api.send(session, text, contextOf(context));
       if (result.status === "sending") {
@@ -493,7 +509,7 @@ export function createAssistantPanel(
   return {
     state,
     load,
-    send,
+    send: (text, context) => send(text, context, true),
     hold: (text, context) => {
       if (text.trim() === "") return;
       state.setState(({ waiting }) => ({
@@ -521,7 +537,7 @@ export function createAssistantPanel(
     },
     newConversation: async () => {
       const old = new Set(state.getState().turns.map((each) => each.replyId));
-      state.setState({ newFailed: false });
+      state.setState(NOTHING_FAILED);
       const { answered, latest } = await newConversations("assistant.new", () =>
         api.newConversation(session),
       );
@@ -542,10 +558,10 @@ export function createAssistantPanel(
       if (state.getState().waiting?.afterChanges === true) releaseWaiting(false);
     },
     answerSite: async (allowed) => {
-      const { status, siteFailed } = state.getState();
+      const { status } = state.getState();
       // The question as it was answered, not as it is when main says no.
       const asked = status === undefined ? undefined : reachOf(status);
-      if (siteFailed !== undefined) state.setState({ siteFailed: undefined });
+      state.setState(NOTHING_FAILED);
       // Recorded only once main has it: a yes the panel shows is one main keeps.
       const { answered, latest } = await siteAnswers("assistant.site", () =>
         api.setSiteConsent(session, allowed),

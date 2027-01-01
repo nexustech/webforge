@@ -232,6 +232,7 @@ type SignInResult = {
     | "keychain-unavailable"
     | "offline"
     | "insecure-server" // a key for an http: server not on this computer: never kept (#976)
+    | "provider-changed" // a key for a provider no longer chosen: sent nowhere new, never kept (#3135)
     | "failed";
 };
 
@@ -267,8 +268,14 @@ interface AssistantApi {
   finishSignIn(code: string): Promise<SignInResult>;
   /** Stops a sign-in waiting for its callback or code. */
   cancelSignIn(): Promise<void>;
-  /** A key pasted in Advanced: OpenRouter's, or Another server's. Checked with one request first. */
-  setKey(key: string): Promise<SignInResult>;
+  /**
+   * A key pasted in Advanced: OpenRouter's, or Another server's. Checked with one request first.
+   * `keyFor` is which of them it was typed for: refused, sent nowhere, once another is chosen (#3135).
+   */
+  setKey(
+    key: string,
+    keyFor: { kind: "openrouter" } | { kind: "server"; baseUrl: string },
+  ): Promise<SignInResult>;
 
   models(): Promise<{ status: "ok"; models: AssistantModel[] } | { status: AssistantErrorCode }>;
 

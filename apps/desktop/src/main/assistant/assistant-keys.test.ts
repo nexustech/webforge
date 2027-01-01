@@ -61,13 +61,56 @@ async function setUp(
   return { keys, credentials, set, remove, signIn, fetchFn, file, preselect, keyKept };
 }
 
+/** A server on the local network, and one on the internet. */
+const LOCAL = { kind: "server", baseUrl: "http://192.168.1.20:8080/v1" } as const;
+const EXAMPLE = { kind: "server", baseUrl: "https://models.example/v1" } as const;
+
+describe("a key goes only to the provider it was typed for (#3135)", () => {
+  const OTHER = { kind: "server", baseUrl: "https://other.example/v1" } as const;
+  const OPENROUTER = { kind: "openrouter" } as const;
+
+  it.each([
+    ["another server", EXAMPLE, OTHER],
+    ["OpenRouter's, to a server", OPENROUTER, EXAMPLE],
+    ["a server's, to OpenRouter", EXAMPLE, OPENROUTER],
+    ["OpenRouter's, to Copilot, which has no address either", OPENROUTER, { kind: "copilot" }],
+  ] as const)("sends and keeps nothing once another is chosen: %s", async (_name, typed, now) => {
+    const { keys, set, fetchFn, file } = await setUp(typed);
+    file.current = { ...file.current, provider: now };
+    expect(await keys.setKey("sk-secret", typed)).toEqual({ status: "provider-changed" });
+    expect(fetchFn).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("takes an address as it's kept, with a slash at its end", async () => {
+    const slashed = { kind: "server", baseUrl: "https://models.example/v1/" } as const;
+    const { keys } = await setUp(slashed);
+    expect(await keys.setKey("sk-secret", slashed)).toEqual({ status: "signed-in" });
+  });
+
+  it.each([
+    ["took it", 200],
+    ["refused it", 401],
+  ])("says the provider changed during a check that %s, and keeps nothing", async (_name, code) => {
+    const { keys, set, fetchFn, file } = await setUp(EXAMPLE);
+    fetchFn.mockImplementation(async () => {
+      file.current = { ...file.current, provider: OTHER };
+      return new Response("{}", { status: code });
+    });
+    expect(await keys.setKey("sk-secret", EXAMPLE)).toEqual({ status: "provider-changed" });
+    expect(String(fetchFn.mock.calls[0]?.[0])).toBe("https://models.example/v1/models");
+    expect(fetchFn).toHaveBeenCalledOnce();
+    expect(set).not.toHaveBeenCalled();
+  });
+});
+
 describe("the assistant's keys (#2004)", () => {
   it("refuses a key for a server over plain http on another computer, before sending it", async () => {
     const { keys, set, fetchFn } = await setUp({
       kind: "server",
       baseUrl: "http://192.168.1.20:8080/v1",
     });
-    expect(await keys.setKey("sk-secret")).toEqual({ status: "insecure-server" });
+    expect(await keys.setKey("sk-secret", LOCAL)).toEqual({ status: "insecure-server" });
     expect(fetchFn).not.toHaveBeenCalled();
     expect(set).not.toHaveBeenCalled();
   });
@@ -77,7 +120,7 @@ describe("the assistant's keys (#2004)", () => {
       kind: "server",
       baseUrl: "https://models.example/v1",
     });
-    expect(await keys.setKey("sk-secret")).toEqual({ status: "signed-in" });
+    expect(await keys.setKey("sk-secret", EXAMPLE)).toEqual({ status: "signed-in" });
     // No longer one Turn off left, if it was (#2755).
     expect(keyKept.mock.calls).toEqual([[SERVER_KEY]]);
     expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -98,7 +141,7 @@ describe("the assistant's keys (#2004)", () => {
             init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
           }),
       );
-      const saving = keys.setKey("sk-secret");
+      const saving = keys.setKey("sk-secret", EXAMPLE);
       await vi.advanceTimersByTimeAsync(30_000);
       expect(await saving).toEqual({ status: "offline" });
       expect(set).not.toHaveBeenCalled();

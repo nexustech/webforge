@@ -250,6 +250,32 @@ describe("rewriting selected text with the assistant (G25a, #873)", () => {
     expect(draft).not.toHaveBeenCalled();
   });
 
+  it("asks the question again on Try Again after a no, and not by itself when reopened (#3212)", async () => {
+    const { ask, draft, user } = setUp({
+      siteConsent: { asked: true, allowed: false },
+      draft: draftOf("Open daily."),
+    });
+    const no = "You chose not to use the assistant on this site.";
+    void ask();
+    const dialog = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    await within(dialog).findByText(no);
+    await user.click(within(dialog).getByRole("button", { name: "Try Again" }));
+    await within(dialog).findByText(/^Use the assistant on /);
+    await user.click(within(dialog).getByRole("button", { name: "Not Now" }));
+    await within(dialog).findByText(no);
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    void ask();
+    const next = await screen.findByRole("dialog", { name: "Rewrite Text" });
+    await within(next).findByText(no);
+    await user.click(within(next).getByRole("button", { name: "Try Again" }));
+    const allow = await within(next).findByRole("button", { name: "Use on This Site" });
+    expect(draft).not.toHaveBeenCalled();
+    await user.click(allow);
+    await within(next).findByText("Open daily.");
+  });
+
   it("sends nothing for more text than a draft takes", async () => {
     const { ask, draft } = setUp();
     void ask({ ...REQUEST, text: "x".repeat(4001) });
