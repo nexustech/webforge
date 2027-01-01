@@ -385,7 +385,7 @@ export const KeyProviderChanged: Story = {
  * its form goes, and what's said comes into view at the top (#3135).
  */
 export const OpenRouterKeyProviderChanged: Story = {
-  tags: ["short-window"],
+  tags: ["large-text-window"],
   render: () => {
     const api = createFakeAssistant(SIGNING_IN);
     return (
@@ -408,7 +408,8 @@ export const OpenRouterKeyProviderChanged: Story = {
     const field = screen.getByLabelText("An OpenRouter key, instead of signing in");
     await userEvent.type(field, "sample-key");
     const save = screen.getByRole("button", { name: "Save Key" });
-    save.scrollIntoView({ block: "end" });
+    // Scrolled as far down as it goes.
+    save.scrollIntoView({ block: "start" });
     await userEvent.click(save);
     const said = await screen.findByText(/^The provider changed before/);
     await waitFor(() => {

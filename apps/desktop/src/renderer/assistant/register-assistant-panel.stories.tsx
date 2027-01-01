@@ -662,7 +662,12 @@ type Failure = "Stop Using on This Site" | "Send";
  * Apply Changes and Discard are in view where the conversation is left, its list is there to scroll
  * to, Remove, Edit and Send are in view too, and the panel doesn't scroll.
  */
-const changesWait = (slot: number, text: string, failure?: Failure): Story => ({
+const changesWait = (
+  slot: number,
+  text: string,
+  failure?: Failure,
+  column: number = COLUMN,
+): Story => ({
   ...story(
     {
       delayMs: 1_000_000,
@@ -672,13 +677,13 @@ const changesWait = (slot: number, text: string, failure?: Failure): Story => ({
     {},
     slot + FRAME,
     undefined,
-    COLUMN,
+    column,
   ),
   play: async (context) => {
     const { canvas, userEvent } = context;
     const { box, panel, conversation, usual, height } = await heldWhileOneWaits(context, text);
     await expect(panel.clientHeight).toBe(slot);
-    await expect(panel.clientWidth).toBe(298);
+    await expect(panel.clientWidth).toBe(column - 2);
     if (failure === "Send") {
       if (drawnWith === undefined) throw new Error("the panel isn't drawn");
       drawnWith.send = async () => ({ status: "limit-reached" });
@@ -701,10 +706,20 @@ const changesWait = (slot: number, text: string, failure?: Failure): Story => ({
       within("Discard", conversation);
     });
     const waiting = canvas.getByRole("region", { name: "Message waiting to send" });
-    within("Remove", waiting);
-    within("Edit", waiting);
     within("Send", panel);
-    await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
+    // In a column dragged narrower there isn't room for it all: the waiting message scrolls.
+    if (column === COLUMN) {
+      within("Remove", waiting);
+      within("Edit", waiting);
+      await expect(waiting.scrollHeight).toBeLessThanOrEqual(waiting.clientHeight);
+    }
+    if (slot === LARGER) {
+      // A line of its text at most: the room it gives up is the conversation's.
+      const words = waiting.querySelector<HTMLElement>("[tabindex='0']");
+      if (words === null) throw new Error("the waiting message's text isn't drawn");
+      const line = Number.parseFloat(getComputedStyle(words).lineHeight);
+      await expect(words.clientHeight).toBeLessThanOrEqual(Math.ceil(line));
+    }
     await expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
     // One line for the box in a short panel; the rest of the room is the conversation's.
     const line = Number.parseFloat(getComputedStyle(box).lineHeight);
@@ -731,6 +746,14 @@ export const ChangesWaitLongStopUsingFailed: Story = changesWait(
   "Stop Using on This Site",
 );
 export const ChangesWaitLongRefused: Story = changesWait(SMALLEST, BRIEF, "Send");
+
+/** The column dragged to 250 px: Apply Changes and Send keep their place. */
+export const ChangesWaitNarrowColumn: Story = changesWait(
+  SMALLEST,
+  BRIEF,
+  "Stop Using on This Site",
+  252,
+);
 
 /** At 1366 × 768 a line of it shows, which scrolls. */
 export const ChangesWaitLargerWindow: Story = changesWait(LARGER, "And on Sundays, from 9am");
