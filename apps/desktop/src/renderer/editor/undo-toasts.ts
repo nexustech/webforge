@@ -23,8 +23,16 @@ export type Toasts = {
     message: string,
     options: {
       readonly duration: number;
-      /** Its button; undefined takes away the one the toast it replaces had. */
-      readonly action: { readonly label: string; readonly onClick: () => void } | undefined;
+      /**
+       * Its button; undefined takes away the one the toast it replaces had. A click closes the toast
+       * too, unless it prevents the event's default.
+       */
+      readonly action:
+        | {
+            readonly label: string;
+            readonly onClick: (event?: Pick<Event, "preventDefault">) => void;
+          }
+        | undefined;
       /** What it says under `message`, in a smaller voice. */
       readonly description?: string;
       readonly closeButton?: boolean;

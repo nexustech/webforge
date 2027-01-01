@@ -309,7 +309,11 @@ describe("the notice of the links a step leaves behind (#2873)", () => {
         });
       const { only } = notices(session, typed);
       remove(session, "prices");
-      only().action?.onClick();
+      const preventDefault = vi.fn();
+      only().action?.onClick({ preventDefault });
+      // The click doesn't close it either: its links are still lost.
+      expect(preventDefault).toHaveBeenCalledOnce();
+      expect(only().action).toBeUndefined();
       expect(homeOf(site(session)).title).toBe("Typed");
       expect(homeOf(site(session)).doc.content[0]?.props.id).toBe("team");
     });

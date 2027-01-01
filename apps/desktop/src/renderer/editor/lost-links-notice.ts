@@ -115,10 +115,12 @@ export function installStepNotices(
         action: offersUndo
           ? {
               label: t("editor.undo"),
-              onClick: () => {
+              onClick: (event) => {
                 flush();
-                // Text held on the canvas, ended by the click, is a step after the notice's own.
+                // Text held on the canvas, ended by the click, is a step after the notice's own: its
+                // Undo is gone, and the notice stays.
                 if (isCurrent(history, entryId)) undoEntry(history, entryId);
+                else event?.preventDefault();
               },
             }
           : undefined,
