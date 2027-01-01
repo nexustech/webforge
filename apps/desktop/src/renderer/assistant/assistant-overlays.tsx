@@ -20,8 +20,14 @@ export function rewriteOverlay(api: WebforgeApi): ComponentType<EditorOverlayPro
   };
 }
 
-/** The business details' draft (5.20), as the editor draws it (#2006). */
-export function businessDraftOverlay(api: WebforgeApi): ComponentType<EditorOverlayProps> {
+/**
+ * The business details' draft (5.20), as the editor draws it (#2006). `openSettings` opens the
+ * assistant's settings over it (#3181).
+ */
+export function businessDraftOverlay(
+  api: WebforgeApi,
+  openSettings: () => void,
+): ComponentType<EditorOverlayProps> {
   return function BusinessDraftOverlay({ session }: EditorOverlayProps) {
     return (
       <BusinessDraftHost
@@ -29,6 +35,7 @@ export function businessDraftOverlay(api: WebforgeApi): ComponentType<EditorOver
         api={api.assistant}
         takeAbout={api.project.takeBusinessAbout}
         sessionId={siteSession()}
+        onSettings={openSettings}
       />
     );
   };

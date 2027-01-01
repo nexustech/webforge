@@ -17,6 +17,7 @@ type AssistantWindow = {
         modelId?: string;
         reviewBeforeApplying?: boolean;
       }): Promise<unknown>;
+      status(): Promise<unknown>;
       setEnabled(enabled: boolean, version: number): Promise<{ readonly enabled: boolean }>;
     };
   };
@@ -64,6 +65,10 @@ export function draftedTexts(
   if (roles.length !== wanted) throw new Error(`${wanted} texts asked for, ${roles.length} roles`);
   return { text: JSON.stringify(roles.map((role, at) => wordsFor(at + 1, role))) };
 }
+
+/** The assistant's settings and this month's spend, as main has them. */
+export const assistantStatus = (page: Page): Promise<unknown> =>
+  page.evaluate(() => (window as unknown as AssistantWindow).webforge.assistant.status());
 
 /** Turns the assistant on, asking `server`, as the person's *Turn On* does once they've agreed. */
 export async function turnOnAssistant(
