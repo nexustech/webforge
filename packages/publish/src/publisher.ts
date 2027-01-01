@@ -74,8 +74,18 @@ export type PublishEvent =
       /** Files sent; the others were already at the destination. */
       readonly uploaded: number;
       readonly unchanged: number;
-      /** Files removed because the site no longer has them. */
+      /** Files the site no longer has that are off the host: removed now, or gone already. */
       readonly removed: number;
+      /**
+       * Files the site no longer has that the host refused to remove (FTP, SFTP, #3197), by path:
+       * visitors may still reach them. None without any. The next publish tries again.
+       */
+      readonly refused?: readonly string[];
+      /**
+       * Nothing on the website changed (FTP, SFTP): no file sent, none removed. Left out when
+       * something did, or the host can't say (Netlify).
+       */
+      readonly nothingChanged?: true;
       /** The destination's own name for this version, where it has one: a Netlify deploy's id. */
       readonly version?: string;
       /** An earlier version made live again by the host itself, nothing sent (Netlify, #70). */
@@ -115,7 +125,7 @@ export interface Publisher<D> {
   test(dest: Omit<D, "site" | "replaceOtherSite">, signal?: AbortSignal): Promise<TestResult>;
   /**
    * Uploads what changed, assets first and `index.html` last (08), then removes files the site
-   * no longer has. Throws {@link PublishError}; cancelling leaves the previous site usable.
+   * no longer has; `published` names those a host refuses to remove (#3197). Throws {@link PublishError}; cancelling leaves the previous site usable.
    * On Netlify, a cancel that comes too late still ends in `published`, and one Netlify can't
    * answer for is `cancelled` and `unsure` (#3144). On FTP and SFTP it stops at once until the last
    * file has landed, `partWay` once the first has started, as the files already sent stay; after

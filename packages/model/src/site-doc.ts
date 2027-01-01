@@ -147,8 +147,19 @@ export const pageEntrySchema = z.strictObject({
 /** See {@link pageEntrySchema}. */
 export type PageEntry = z.infer<typeof pageEntrySchema>;
 
+/**
+ * What a page is called and where it is, read from its stored document without the rest (#3197):
+ * every site format so far has had these as they are.
+ */
+export const pageNameSchema = z.object(
+  pageEntrySchema.pick({ id: true, kind: true, slug: true, folder: true, title: true }).shape,
+);
+
+/** See {@link pageNameSchema}. */
+export type PageName = z.infer<typeof pageNameSchema>;
+
 /** Where a page is exported, without `.html`: `index`, `404`, `about` or `services/cakes`. */
-export function pagePath(page: PageEntry, homePageId: PageId): string {
+export function pagePath(page: Omit<PageName, "title">, homePageId: PageId): string {
   if (page.id === homePageId) {
     return "index";
   }

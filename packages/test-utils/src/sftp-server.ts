@@ -36,6 +36,12 @@ const attributesOf = (stats: Stats): Attributes => ({
 /** What the request named `name` (`OPEN`, `RENAME`) waits for before it's served, if anything. */
 type HoldRequest = (name: string) => Promise<unknown> | undefined;
 
+/**
+ * What the request named `name` (`REMOVE`, `OPEN`) is refused with for the file at `path`
+ * (`/site/about.html`): a status, `true` for "permission denied", or nothing to serve it.
+ */
+type RefuseRequest = (name: string, path: string) => number | boolean | undefined;
+
 /** OpenSSH's rename that replaces a file in one step, and SFTP's message that offers it. */
 const POSIX_RENAME = "posix-rename@openssh.com";
 const VERSION = 2;
@@ -80,11 +86,19 @@ function offerPosixRename(sftp: SFTPWrapper): void {
  * Serves SFTP requests on `sftp` from the folder `root`, just what Test Connection and a publish
  * use (4.3, 4.5): like a plain SFTP v3 server, a rename won't replace a file, and no extension
  * but {@link POSIX_RENAME} is served. Nothing above `root` is reached, and a request it can't answer fails, never throws.
- * Each waits for what `hold` gives for it, if anything.
+ * Each waits for what `hold` gives for it, if anything, and is refused when `refuse` says.
  */
-function serve(sftp: SFTPWrapper, root: string, hold: HoldRequest): void {
+function serve(sftp: SFTPWrapper, root: string, hold: HoldRequest, refuse: RefuseRequest): void {
   // ssh2 tells of each request as an event named after it.
-  const emit = sftp.emit.bind(sftp);
+  const emitted = sftp.emit.bind(sftp);
+  const emit = (name: string, ...request: unknown[]) => {
+    const [reqId, path] = request;
+    const refusal =
+      /^[A-Z]+$/.test(name) && typeof path === "string" ? refuse(name, path) : undefined;
+    if (refusal === undefined || refusal === false) return emitted(name, ...request);
+    sftp.status(Number(reqId), refusal === true ? STATUS_CODE.PERMISSION_DENIED : refusal);
+    return true;
+  };
   sftp.emit = (name: string, ...request: unknown[]) => {
     const held = /^[A-Z]+$/.test(name) ? hold(name) : undefined;
     if (held === undefined) return emit(name, ...request);
@@ -241,6 +255,7 @@ export async function startSftpServer(options: {
   mkdirSync(join(root, "site"));
   const keys = readableKeyPair();
   let hold: HoldRequest = () => undefined;
+  let refuse: RefuseRequest = () => undefined;
   const sessions = new Set<SFTPWrapper>();
   const ssh = new Server({ hostKeys: [keys.private] }, (client) => {
     client
@@ -270,7 +285,12 @@ export async function startSftpServer(options: {
             if (options.posixRename === true) offerPosixRename(sftp);
             sessions.add(sftp);
             sftp.on("close", () => sessions.delete(sftp));
-            serve(sftp, root, (name) => hold(name));
+            serve(
+              sftp,
+              root,
+              (name) => hold(name),
+              (name, path) => refuse(name, path),
+            );
           });
         });
       })
@@ -308,6 +328,10 @@ export async function startSftpServer(options: {
     /** Has each request wait for what `next` gives for it; none does, without it. */
     hold(next: HoldRequest = () => undefined) {
       hold = next;
+    },
+    /** Refuses each request that `next` gives a refusal for; none, without it. */
+    refuse(next: RefuseRequest = () => undefined) {
+      refuse = next;
     },
     async stop() {
       this.drop();

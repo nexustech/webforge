@@ -244,6 +244,11 @@ export const publish = {
     "This host doesn't offer FTPS. Choose SFTP if your host offers it, or plain FTP.",
   "publish.test.bad-key": "The private key couldn't be opened. Check its passphrase.",
   "publish.test.other-site": "This folder has another site published there with {appName}.",
+  // The next two can't show from a test today: it reads no file and changes none (#2949, #3197).
+  "publish.test.too-large":
+    "The host sent a file that's far too large. Ask your host to check your website's folder.",
+  "publish.test.rules-refused":
+    "The host wouldn't let {appName} change .htaccess. Ask your host whether your account can change it.",
   "publish.test.cancelled": "The test was cancelled. Test the connection again when you're ready.",
   "publish.test.failed":
     "The connection didn't work. Check the host, user name and password, then try again.",
@@ -307,7 +312,7 @@ export const publish = {
     "It's on your host now. Edit the destination to add its web address, so {appName} can check it and link to it.",
   // Cancel was pressed, and the publish went live all the same (#3144).
   "publish.live.tooLate":
-    "Cancel came too late, so your website has changed. To go back, open Version History and republish the version you want.",
+    "Cancel came too late, so your site was published. To go back, open Version History and republish the version you want.",
   // Whether visitors can see a site on Netlify couldn't be checked.
   "publish.live.visitorsUnchecked":
     "{appName} couldn't check whether visitors can see it. Open it in a private browser window to make sure.",
@@ -316,6 +321,33 @@ export const publish = {
   "publish.live.check.unreachable":
     "That address couldn't be reached to check it. A new site can take a few minutes to appear, so check again then.",
   "publish.live.summary": "Sent: {uploaded} · Unchanged: {unchanged} · Removed: {removed}",
+  // Files of an earlier publish that the web host wouldn't remove (#3197): over the pages and
+  // documents visitors may still open, each of them, then the rest, and what happens next.
+  "publish.live.stillThere.pages.one":
+    "Your web host refused to remove a page, so visitors may still be able to open it:",
+  "publish.live.stillThere.pages.other":
+    "Your web host refused to remove {count} pages, so visitors may still be able to open them:",
+  "publish.live.stillThere.documents.one":
+    "Your web host refused to remove a file, so visitors may still be able to open it:",
+  "publish.live.stillThere.documents.other":
+    "Your web host refused to remove {count} files, so visitors may still be able to open them:",
+  // Always two or more: at least one of each.
+  "publish.live.stillThere.pagesAndDocuments.one":
+    "Your web host refused to remove a page or a file, so visitors may still be able to open it:",
+  "publish.live.stillThere.pagesAndDocuments.other":
+    "Your web host refused to remove {count} pages and files, so visitors may still be able to open them:",
+  "publish.live.stillThere.page": "“{title}”, at {address}",
+  "publish.live.stillThere.others.one":
+    "Your web host refused to remove a file that isn't in what you just published, such as an image or a style. Anyone who has its address may still be able to open it.",
+  "publish.live.stillThere.others.other":
+    "Your web host refused to remove {count} files that aren't in what you just published, such as images or styles. Anyone who has a file's address may still be able to open it.",
+  // The same, under a list of pages and documents.
+  "publish.live.stillThere.othersToo.one":
+    "Your web host refused to remove another file that isn't in what you just published, such as an image or a style. Anyone who has its address may still be able to open it.",
+  "publish.live.stillThere.othersToo.other":
+    "Your web host refused to remove {count} other files that aren't in what you just published, such as images or styles. Anyone who has a file's address may still be able to open it.",
+  "publish.live.stillThere.next":
+    "{appName} tries again the next time you publish here. If this message comes back, ask your web host why it can't remove files.",
   // A republish Netlify answered by putting the version's earlier publish back (#70).
   "publish.live.restored":
     "Netlify put back this version as it was published before, so nothing needed sending.",
@@ -362,6 +394,12 @@ export const publish = {
     "The private key couldn't be opened. Edit the destination to choose it again.",
   "publish.failed.other-site":
     "This folder has another site that {appName} published. Edit the destination to choose another folder.",
+  // Its list of what's published there, or its .htaccess (#2949): named for the host's support.
+  "publish.failed.too-large":
+    "Your host sent a file that's far too large, so publishing stopped. Ask your host to check .webforge-publish.json and .htaccess in your website's folder.",
+  // {setting} is the switch's own label, publish.fileTransfer.redirectRules (#3197).
+  "publish.failed.rules-refused":
+    "Your pages were sent, but your host wouldn't let {appName} change .htaccess. Old addresses may not work as they should, and pages that should be gone may still be online. Edit the destination to turn off “{setting}”, then publish again.",
   "publish.failed.failed": "Publishing didn't finish. Publish again to send the rest.",
   "publish.failed.build-failed":
     "Something went wrong preparing your site, so nothing was sent. Try again, and if it happens again, report it from Help › Report a Problem.",

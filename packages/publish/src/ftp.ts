@@ -1,8 +1,9 @@
 import { posix } from "node:path";
 import { Readable, Writable } from "node:stream";
 import type { ConnectionOptions } from "node:tls";
-import { Client, FTPError } from "basic-ftp";
+import { Client, type FileInfo, FTPError } from "basic-ftp";
 import { fileTransferError } from "./file-transfer-errors.js";
+import { gatherHostFile } from "./host-file.js";
 import type { PublishedSite } from "./manifest.js";
 import { inPieces } from "./pieces.js";
 import {
@@ -53,6 +54,8 @@ export type FtpOptions = {
   readonly timeoutMs?: number;
   /** How long the host may do nothing once a cancel came too late (#3177), when a test says. */
   readonly quietMs?: number;
+  /** The most that's read of one of the host's files (#2949), when a test says. */
+  readonly maxReadBytes?: number;
 };
 
 /** FTP reply codes for a sign-in refused, and a folder or file that is missing. */
@@ -60,6 +63,10 @@ const NOT_LOGGED_IN = 530;
 const UNAVAILABLE = 550;
 /** The host has no room for the file (RFC 959). */
 const NO_SPACE = 452;
+/** The host is closing the connection: an answer to no request in particular. */
+const CLOSING = 421;
+/** What `SIZE` answers for a file that's there. */
+const FILE_STATUS = 213;
 
 /** The kind of an FTP failure, from its reply code; `undefined` for a socket or TLS one. */
 export function ftpErrorCode(error: unknown): PublishErrorCode | undefined {
@@ -120,13 +127,6 @@ async function connect(
 const PIECE_BYTES = 64 * 1024;
 
 /**
- * The most that's read of a file on the host: its manifest and its `.htaccess` are all there is to
- * read, and the manifest of a site of 100,000 files is about 15 MB. A host that never stops sending
- * one would fill the memory.
- */
-const MAX_READ_BYTES = 32 * 1024 * 1024;
-
-/**
  * Calls `movedOn` as `client` sends bytes. It reports twice a second while a transfer lasts, also
  * when nothing moves: only more bytes than before count (#2850). What the host sends doesn't, or
  * one that trickles its manifest would hold the publish for ever.
@@ -140,24 +140,62 @@ export function tellTransfers(client: Pick<Client, "trackProgress">, movedOn: ()
   });
 }
 
+/**
+ * Whether a file the host refused to remove is there, or may be (#3197). Hosts give a refusal and a
+ * missing file the same reply, 550, in words of their own, so they're asked: the file's `SIZE`, then,
+ * as hosts without it refuse that too, a listing of its folder, or of the first one above it that
+ * the host lists. Each folder is listed once, and its answer kept. A host that answers none of them
+ * leaves it unsure, which is `true`: taken for gone, the file would never be looked for again.
+ */
+function fileFinder(client: Client, at: (path: string) => string) {
+  const listed = new Map<string, readonly FileInfo[] | undefined>();
+  /** What's in `folder`; `undefined` when the host won't say. */
+  const list = async (folder: string) => {
+    if (!listed.has(folder)) {
+      const entries = await client.list(at(folder)).catch((error: unknown) => {
+        // A lost connection ends the publish. A refusal, or a list nobody can read, is no answer.
+        if (client.closed || (error instanceof FTPError && error.code === CLOSING)) throw error;
+        return undefined;
+      });
+      listed.set(folder, entries);
+    }
+    return listed.get(folder);
+  };
+  return async (path: string): Promise<boolean> => {
+    const size = await client.sendIgnoringError(`SIZE ${at(path)}`);
+    if (size.code === FILE_STATUS) return true;
+    if (size.code === CLOSING) throw new FTPError(size);
+    for (let looked = path; looked !== "."; looked = posix.dirname(looked)) {
+      const entries = await list(posix.dirname(looked));
+      if (entries === undefined) continue;
+      const name = posix.basename(looked);
+      const entry = entries.find((each) => each.name === name);
+      // Some hosts leave hidden names out of a list, so one that isn't there says nothing.
+      if (entry === undefined) return name.startsWith(".");
+      // A folder by the file's own name isn't the file. One above it may still hold it.
+      return looked !== path || !entry.isDirectory;
+    }
+    return true;
+  };
+}
+
 /** The destination's folder over `client`, by absolute paths: `ensureDir` moves the cwd. */
-function remoteFolder(client: Client, root: string): RemoteFolder {
+function remoteFolder(client: Client, root: string, maxReadBytes?: number): RemoteFolder {
   const at = (path: string) => posix.join(root, path);
+  const mayBeThere = fileFinder(client, at);
   /** Folders known to be there: `ensureDir` walks the path a folder at a time, every call. */
   const made = new Set<string>();
   return {
     async read(path) {
-      const chunks: Buffer[] = [];
-      let size = 0;
+      const file = gatherHostFile(maxReadBytes);
       const sink = new Writable({
         write(chunk: Buffer, _encoding, done) {
-          size += chunk.byteLength;
-          if (size > MAX_READ_BYTES) {
-            done(new PublishError("failed", "The host's file is too large to read"));
-            return;
+          try {
+            file.add(chunk);
+            done();
+          } catch (error) {
+            done(error as Error);
           }
-          chunks.push(chunk);
-          done();
         },
       });
       try {
@@ -166,7 +204,7 @@ function remoteFolder(client: Client, root: string): RemoteFolder {
         if (isMissing(error)) return undefined;
         throw error;
       }
-      return new Uint8Array(Buffer.concat(chunks));
+      return file.whole();
     },
     async write(path, data) {
       const target = at(path);
@@ -187,8 +225,15 @@ function remoteFolder(client: Client, root: string): RemoteFolder {
       }
     },
     async remove(path) {
-      await client.remove(at(path), true);
+      try {
+        await client.remove(at(path));
+        return "removed";
+      } catch (error) {
+        if (!(error instanceof FTPError) || error.code === CLOSING) throw error;
+      }
+      return (await mayBeThere(path)) ? "refused" : "gone";
     },
+    isRefusal: (error) => ftpErrorCode(error) === "rejected",
   };
 }
 
@@ -227,7 +272,7 @@ export function ftpPublisher(options: FtpOptions): Publisher<FtpDestination> {
           tellTransfers(signedIn, moved);
           // The control connection carries only the host's replies: each is an answer (#3177).
           signedIn.ftp.socket.on("data", moved);
-          return remoteFolder(signedIn, dest.folder);
+          return remoteFolder(signedIn, dest.folder, options.maxReadBytes);
         },
         close: () => client?.close(),
         errorCode: ftpErrorCode,

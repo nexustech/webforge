@@ -5,9 +5,11 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
+  type Stats,
   statSync,
   unlinkSync,
 } from "node:fs";
@@ -93,12 +95,26 @@ type ServerOptions = {
    * settles, so a test can hold a file part-way (#2850).
    */
   readonly onTaken?: (bytes: number) => Promise<void>;
+  /** Lists folders by `MLSD`, as newer servers do, and says so in `FEAT`; by `LIST` without it. */
+  readonly mlsd?: boolean;
 };
 
 /** What the command named `name` (`STOR`, `RNTO`) waits for before it's served, if anything. */
 type HoldCommand = (name: string) => Promise<unknown> | undefined;
 
-function serve(session: Session, root: string, options: ServerOptions, hold: HoldCommand) {
+/**
+ * What the command named `name` (`DELE`, `STOR`) is refused with for the file or folder at `path`
+ * (`/site/about.html`): the reply, `true` for a plain refusal, or nothing to serve it.
+ */
+type RefuseCommand = (name: string, path: string) => string | boolean | undefined;
+
+function serve(
+  session: Session,
+  root: string,
+  options: ServerOptions,
+  hold: HoldCommand,
+  refuse: RefuseCommand,
+) {
   const local = (path: string) => join(root, posix.resolve(session.cwd, path));
   const reply = (line: string) => session.control.write(`${line}\r\n`);
 
@@ -128,6 +144,22 @@ function serve(session: Session, root: string, options: ServerOptions, hold: Hol
     return waiting?.socket;
   };
 
+  /** Sends what's in the folder at `path`, a line each, without its hidden names, as some hosts do. */
+  const sendList = async (path: string, line: (name: string, stats: Stats) => string) => {
+    const socket = await takeData();
+    if (socket === undefined) return void reply("425 No data connection");
+    const at = local(path);
+    if (!existsSync(at) || !statSync(at).isDirectory()) {
+      reply("550 No such folder");
+      socket.end();
+      return;
+    }
+    reply("150 Listing");
+    const names = readdirSync(at).filter((name) => !name.startsWith("."));
+    const lines = names.map((name) => `${line(name, statSync(join(at, name)))}\r\n`);
+    socket.end(lines.join(""), () => reply("226 Listed"));
+  };
+
   const commands: Record<string, (argument: string) => void | Promise<void>> = {
     AUTH: (argument) => {
       if (options.busy !== undefined) return void reply(options.busy);
@@ -152,7 +184,10 @@ function serve(session: Session, root: string, options: ServerOptions, hold: Hol
       session.signedIn = session.user === options.user && argument === options.password;
       reply(session.signedIn ? "230 Signed in" : "530 Wrong user name or password");
     },
-    FEAT: () => void reply("211-Features:\r\n EPSV\r\n UTF8\r\n211 End"),
+    FEAT: () =>
+      void reply(
+        `211-Features:\r\n EPSV\r\n UTF8${options.mlsd === true ? "\r\n MLST type*;size*;" : ""}\r\n211 End`,
+      ),
     OPTS: () => void reply("200 OK"),
     TYPE: () => void reply("200 Type set"),
     STRU: () => void reply("200 Structure set"),
@@ -219,6 +254,21 @@ function serve(session: Session, root: string, options: ServerOptions, hold: Hol
         .pipe(socket)
         .on("finish", () => reply("226 Sent"));
     },
+    SIZE: (path) => {
+      const at = local(path);
+      if (existsSync(at) && statSync(at).isFile()) reply(`213 ${statSync(at).size}`);
+      else reply("550 No such file");
+    },
+    LIST: (argument) =>
+      sendList(argument.replace(/^-a ?/, ""), (name, stats) => {
+        const mode = stats.isDirectory() ? "drwxr-xr-x" : "-rw-r--r--";
+        return `${mode} 1 baker baker ${stats.size} Jan 01 12:00 ${name}`;
+      }),
+    MLSD: (path) =>
+      sendList(
+        path,
+        (name, stats) => `type=${stats.isDirectory() ? "dir" : "file"};size=${stats.size}; ${name}`,
+      ),
     RNFR: (path) => {
       session.renaming = existsSync(local(path)) ? path : undefined;
       reply(session.renaming === undefined ? "550 No such file" : "350 Ready");
@@ -268,7 +318,14 @@ function serve(session: Session, root: string, options: ServerOptions, hold: Hol
           const command = commands[name];
           if (command === undefined) reply("502 Not here");
           else if (!session.signedIn && !beforeSignIn.has(name)) reply("530 Sign in first");
-          else await command(argument);
+          else {
+            const path = posix.resolve(session.cwd, argument.replace(/^-a ?/, ""));
+            const refusal = refuse(name, path);
+            if (!refusal) await command(argument);
+            else reply(refusal === true ? "550 Permission denied" : refusal);
+            // What a 421 says it's doing.
+            if (typeof refusal === "string" && refusal.startsWith("421")) session.control.end();
+          }
         });
         end = buffered.indexOf("\r\n");
       }
@@ -288,6 +345,7 @@ export async function startFtpServer(options: ServerOptions) {
   const sockets = new Set<Socket>();
   const sessions = new Set<Session>();
   let hold: HoldCommand = () => undefined;
+  let refuse: RefuseCommand = () => undefined;
   const server = createServer((socket) => {
     sockets.add(socket);
     socket.on("close", () => sockets.delete(socket));
@@ -304,7 +362,13 @@ export async function startFtpServer(options: ServerOptions) {
     sessions.add(session);
     socket.on("close", () => sessions.delete(session));
     socket.write("220 Webforge test server\r\n");
-    serve(session, root, options, (name) => hold(name));
+    serve(
+      session,
+      root,
+      options,
+      (name) => hold(name),
+      (name, path) => refuse(name, path),
+    );
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   return {
@@ -322,6 +386,10 @@ export async function startFtpServer(options: ServerOptions) {
     /** Has each command wait for what `next` gives for it; none does, without it. */
     hold(next: HoldCommand = () => undefined) {
       hold = next;
+    },
+    /** Refuses each command that `next` gives a refusal for; none, without it. */
+    refuse(next: RefuseCommand = () => undefined) {
+      refuse = next;
     },
     async stop() {
       this.drop();

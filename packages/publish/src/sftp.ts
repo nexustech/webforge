@@ -4,6 +4,7 @@ import { posix } from "node:path";
 // unbundled), gives its exports only through the default export.
 import ssh2, { type Client, type SFTPWrapper } from "ssh2";
 import { fileTransferError } from "./file-transfer-errors.js";
+import { gatherHostFile } from "./host-file.js";
 import type { PublishedSite } from "./manifest.js";
 import { inPieces } from "./pieces.js";
 import {
@@ -17,6 +18,7 @@ import {
   type FolderConnection,
   publishOver,
   type RemoteFolder,
+  type Removal,
   uploadPathFor,
 } from "./remote-folder.js";
 
@@ -60,6 +62,8 @@ export type SftpOptions = SftpSignIn & {
   readonly timeoutMs?: number;
   /** How long the host may do nothing once a cancel came too late (#3177), when a test says. */
   readonly quietMs?: number;
+  /** The most that's read of one of the host's files (#2949), when a test says. */
+  readonly maxReadBytes?: number;
 };
 
 /**
@@ -143,9 +147,18 @@ export function hostKeyFingerprint(key: Buffer): string {
 /** SFTP status codes (draft-ietf-secsh-filexfer-02) the publisher tells apart. */
 const NO_SUCH_FILE = 2;
 const PERMISSION_DENIED = 3;
+/** ssh2's own, for a connection that isn't there: not the host's answer. */
+const NO_CONNECTION = 6;
+const CONNECTION_LOST = 7;
 
 const statusOf = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+
+/** Whether the host answered with `error`, its connection still there. */
+const isRefusal = (error: unknown): boolean => {
+  const status = statusOf(error);
+  return typeof status === "number" && status !== NO_CONNECTION && status !== CONNECTION_LOST;
+};
 
 /** The kind of an SSH or SFTP failure; `undefined` for a socket one. */
 export function sftpErrorCode(error: unknown): PublishErrorCode | undefined {
@@ -255,7 +268,7 @@ function connect(
 }
 
 /**
- * How much of a file is written at once, each piece answered by the host (#2850). ssh2 sends no more
+ * How much of a file is read or written at once, each piece answered by the host (#2850). ssh2 sends no more
  * than 254 KB in one write to OpenSSH, and 31,952 bytes to other servers, and waits for the answer
  * before the rest: this is one whole write to the first and eight to the second, with no small one
  * left over that would double the waits.
@@ -287,8 +300,38 @@ async function writeInPieces(
   await call((done) => sftp.close(handle, done));
 }
 
+/**
+ * Reads the file at `path`, as `sftp.readFile` does, but counting what comes: the size the host gives
+ * isn't relied on (#2949).
+ */
+async function readInPieces(
+  { sftp, call }: Session,
+  path: string,
+  maxBytes?: number,
+): Promise<Uint8Array> {
+  const file = gatherHostFile(maxBytes);
+  const handle = await call<Buffer>((done) => sftp.open(path, "r", done));
+  try {
+    for (let position = 0; ; ) {
+      const piece = Buffer.alloc(PIECE_BYTES);
+      const read = await call<number>((done) =>
+        sftp.read(handle, piece, 0, piece.byteLength, position, done),
+      );
+      // The end: a host may give less than it's asked for before that.
+      if (read === 0) break;
+      file.add(piece.subarray(0, read));
+      position += read;
+    }
+  } catch (error) {
+    sftp.close(handle, () => undefined);
+    throw error;
+  }
+  await call((done) => sftp.close(handle, done));
+  return file.whole();
+}
+
 /** The destination's folder over `session`. */
-function remoteFolder(session: Session, root: string): RemoteFolder {
+function remoteFolder(session: Session, root: string, maxReadBytes?: number): RemoteFolder {
   const { sftp, call } = session;
   const at = (path: string) => posix.join(root, path);
   const exists = (path: string) =>
@@ -310,14 +353,25 @@ function remoteFolder(session: Session, root: string): RemoteFolder {
     }
     made.add(folder);
   };
-  const unlink = (path: string) =>
-    call((done) => sftp.unlink(path, done)).catch((error: unknown) => {
-      if (statusOf(error) !== NO_SUCH_FILE) throw error;
+  const unlink = async (path: string): Promise<Removal> => {
+    try {
+      await call((done) => sftp.unlink(path, done));
+      return "removed";
+    } catch (error) {
+      if (statusOf(error) === NO_SUCH_FILE) return "gone";
+      if (!isRefusal(error)) throw error;
+    }
+    // Refused. Some hosts say so of a file that isn't there; one that won't tell may have it.
+    const there = await exists(path).catch((error: unknown) => {
+      if (isRefusal(error)) return true;
+      throw error;
     });
+    return there ? "refused" : "gone";
+  };
   return {
     async read(path) {
       try {
-        return new Uint8Array(await call<Buffer>((done) => sftp.readFile(at(path), done)));
+        return await readInPieces(session, at(path), maxReadBytes);
       } catch (error) {
         if (statusOf(error) === NO_SUCH_FILE) return undefined;
         throw error;
@@ -339,6 +393,7 @@ function remoteFolder(session: Session, root: string): RemoteFolder {
       }
     },
     remove: (path) => unlink(at(path)),
+    isRefusal,
   };
 }
 
@@ -403,7 +458,7 @@ export function sftpPublisher(options: SftpOptions): Publisher<SftpDestination> 
             },
             moved,
           );
-          return remoteFolder(session, dest.folder);
+          return remoteFolder(session, dest.folder, options.maxReadBytes);
         },
         // Not `end`, which waits for the host to close its side: one that has stopped never does.
         close: () => client?.destroy(),

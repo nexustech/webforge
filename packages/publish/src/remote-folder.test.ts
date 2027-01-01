@@ -14,6 +14,9 @@ const build = (files: Record<string, string>): BuildOutput => ({
   files: new Map(Object.entries(files).map(([path, content]) => [path, bytes(content)])),
 });
 
+/** What the folder in memory refuses a read or a write with. */
+const DENIED = new Error("Permission denied");
+
 /** A folder in memory that records each write and removal, in order. */
 function memoryFolder(files: Record<string, string> = {}) {
   const stored = new Map<string, Uint8Array>(
@@ -28,8 +31,9 @@ function memoryFolder(files: Record<string, string> = {}) {
     },
     remove: async (path) => {
       log.push(`remove ${path}`);
-      stored.delete(path);
+      return stored.delete(path) ? "removed" : "gone";
     },
+    isRefusal: (error) => error === DENIED,
   };
   const manifest = () => JSON.parse(text(stored.get(MANIFEST_FILE))) as { files: object };
   return { folder, stored, log, manifest };
@@ -305,12 +309,19 @@ describe("publishToFolder: the host's .htaccess (5.15, CC-7)", () => {
     const refusing: RemoteFolder = {
       ...folder,
       read: async (path) => {
-        if (path === ".htaccess") throw new Error("Permission denied");
+        if (path === ".htaccess") throw DENIED;
         return folder.read(path);
       },
     };
     await expect(publishRules(refusing, RULES, publishing())).resolves.toBeUndefined();
-    await expect(publishRules(refusing, RULES, withRules)).rejects.toThrow("Permission denied");
+    await expect(publishRules(refusing, RULES, withRules)).rejects.toMatchObject({
+      code: "rules-refused",
+      cause: DENIED,
+    });
+
+    // A lost connection says what it was, as no setting would put it right.
+    const dropped: RemoteFolder = { ...refusing, isRefusal: () => false };
+    await expect(publishRules(dropped, RULES, withRules)).rejects.toBe(DENIED);
   });
 
   it("never touches a host's file it can't read as text, or one it isn't asked to", async () => {

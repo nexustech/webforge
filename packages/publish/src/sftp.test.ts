@@ -46,7 +46,7 @@ const destination = (at = server): SftpDestination => ({
 });
 const options = { password: "test-only-password", timeoutMs: 10_000 };
 
-async function _publish(files: Record<string, string>, dest = destination()) {
+async function publish(files: Record<string, string>, dest = destination()) {
   const events: PublishEvent[] = [];
   for await (const event of sftpPublisher(options).publish(
     build(files),
@@ -83,8 +83,7 @@ for (const [host, serverOf] of [
   ["OpenSSH's rename", () => openSsh],
 ] as const) {
   describePublisherContract<SftpDestination>(`sftpPublisher, with ${host}`, () => ({
-    publisher: (password, quietMs) =>
-      sftpPublisher({ ...options, password, ...(quietMs === undefined ? {} : { quietMs }) }),
+    publisher: (password, limits) => sftpPublisher({ ...options, password, ...limits }),
     destination: () => destination(serverOf()),
     siteFolder: () => serverOf().site,
     server: serverOf,
@@ -151,8 +150,7 @@ describe("sftpPublisher (0.3)", () => {
     }
   });
 
-  // The requests of one file's read after it's opened: its size, then its bytes.
-  it.each(["FSTAT", "READ"])(
+  it.each(["OPEN", "READ", "CLOSE"])(
     "ends when the connection drops in the %s of a file it reads (#3177)",
     async (reading) => {
       const htaccess = join(server.site, ".htaccess");
@@ -191,6 +189,32 @@ describe("sftpPublisher (0.3)", () => {
         server.hold();
         rmSync(htaccess);
       }
+    },
+  );
+
+  // Hosts answer a removal they can't make with either status, whatever the reason.
+  it.each([
+    { status: "failure", code: 4 },
+    { status: "permission denied", code: 3 },
+  ])(
+    "tells a file it may not remove from one that's gone, on $status (#3197)",
+    async ({ code }) => {
+      const files = { "index.html": "home", "a.html": "a", "b.html": "b", "c.html": "c" };
+      await publish(files);
+      rmSync(join(server.site, "a.html"));
+      server.refuse((request, path) => {
+        // It won't say of one whether it's there.
+        if (request === "REMOVE") return /\/[abc]\.html$/.test(path) && code;
+        return request === "STAT" && path === "/site/c.html" && code;
+      });
+      try {
+        const last = (await publish({ "index.html": "home" })).at(-1);
+        expect(last).toMatchObject({ removed: 1, refused: ["c.html", "b.html"] });
+        expect(last).toHaveProperty("nothingChanged", true);
+      } finally {
+        server.refuse();
+      }
+      expect((await publish({ "index.html": "home" })).at(-1)).toMatchObject({ removed: 2 });
     },
   );
 

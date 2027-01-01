@@ -13,6 +13,7 @@ import type { PublishProgress } from "../shared/ipc/publish.js";
 import { buildFailureOf } from "./build-failure.js";
 import { resourcesFor } from "./build-resources.js";
 import { measured } from "./measured.js";
+import { refusedPaths } from "./refused-paths.js";
 import { reportedWarnings } from "./reported-warnings.js";
 
 /** What a publish reaches outside the worker: the site's stored bytes, a cancel, its pipeline. */
@@ -137,6 +138,8 @@ async function outcomeOf(
     uploaded: published.uploaded,
     unchanged: published.unchanged,
     removed: published.removed,
+    ...(published.refused === undefined ? {} : { refused: refusedPaths(published.refused) }),
+    ...(published.nothingChanged === true ? { nothingChanged: true } : {}),
     ...(published.version === undefined ? {} : { version: published.version }),
     ...(published.restored === true ? { restored: true } : {}),
     check,

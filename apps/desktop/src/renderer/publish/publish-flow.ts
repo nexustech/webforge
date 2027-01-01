@@ -92,6 +92,10 @@ export function publishFailure(
       return result.partWay === true && reached !== "uploading"
         ? t("publish.failed.failed")
         : stageFailure(reached);
+    case "rules-refused":
+      return t("publish.failed.rules-refused", {
+        setting: t("publish.fileTransfer.redirectRules"),
+      });
     case "not-drawn":
       return version
         ? t("publish.republish.failed.not-drawn", namedNotDrawn(result))
@@ -314,6 +318,12 @@ async function publishChecked(
         }
         {
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });
+          // It says by itself what the website has and hasn't got by now (#3197).
+          if (result.reason === "rules-refused") {
+            toast.dismiss(progress);
+            sayMayHaveChanged(destination, why);
+            return;
+          }
           if (result.partWay !== true) return void fail(why);
           toast.dismiss(progress);
           sayFailedPartWay(destination, why);

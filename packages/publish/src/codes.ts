@@ -39,6 +39,16 @@ export const PUBLISH_ERROR_CODES = [
    * project): nothing was sent, and the app asks before replacing it (A8, 4.5).
    */
   "other-site",
+  /**
+   * The host sent a file to read that's far larger than any the app puts there (#2949): its manifest
+   * or its `.htaccess`.
+   */
+  "too-large",
+  /**
+   * The host refused the change to its `.htaccess` that the destination asks for (#3197). Every page
+   * has been sent by then; the files the site dropped haven't been removed.
+   */
+  "rules-refused",
   /** The user cancelled. */
   "cancelled",
   /** Anything else, including a response we did not understand. */
