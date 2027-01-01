@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { pressKeepsSizes, takingClicks } from "@webforge/editor-ui/stories";
-import { screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { claudeDesktop } from "../../shared/ai-clients/claude-desktop.js";
 import type { McpApi, McpStatus } from "../../shared/ipc/mcp.js";
 import { AiAppsDialog } from "./AiAppsDialog.js";
@@ -208,6 +208,62 @@ const addAs = (choice: string, name?: string) => async () => {
 export const Adding: Story = {
   play: async () => {
     await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Add AI App…" })));
+  },
+};
+
+/** Never answers, as main does while it's busy. */
+const waits = () => new Promise<never>(() => undefined);
+
+/** They couldn't be read (#3162): said in their place, with Try Again. */
+export const Unread: Story = {
+  args: { mcp: { ...mcpWith(ON), status: () => Promise.reject(new Error("unread")) } },
+  play: async () => {
+    await screen.findByRole("button", { name: "Try Again" });
+  },
+};
+
+/** Being read for more than a moment (#3162). */
+export const Reading: Story = {
+  args: { mcp: { ...mcpWith(ON), status: waits } },
+  play: async () => {
+    await screen.findByText("Reading your AI apps…", undefined, { timeout: 5_000 });
+  },
+};
+
+/** Claude Code being added for more than a moment: Add is busy, and keeps its size (#3162). */
+export const AddingBusy: Story = {
+  args: { mcp: { ...mcpWith(ON), add: waits } },
+  play: async () => {
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Add AI App…" })));
+    await userEvent.click(screen.getByRole("radio", { name: "Claude Code" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(
+      () =>
+        expect(screen.getByRole("button", { name: "Add" })).toHaveAttribute("aria-busy", "true"),
+      { timeout: 5_000 },
+    );
+  },
+};
+
+/** An app that couldn't be added, in the longest words that say why (#3162). */
+export const AddFailed: Story = {
+  args: { mcp: { ...mcpWith(ON), add: async () => ({ status: "failed" }) } },
+  play: async () => {
+    await userEvent.click(await takingClicks(screen.findByRole("button", { name: "Add AI App…" })));
+    await userEvent.click(screen.getByRole("radio", { name: "Claude Code" }));
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await screen.findByRole("alert");
+  },
+};
+
+/** VS Code's Install busy for more than a moment (#3162). */
+export const Installing: Story = {
+  args: { mcp: { ...pairing(), install: waits } },
+  play: async () => {
+    await addAs("VS Code (GitHub Copilot)")();
+    const install = screen.getByRole("button", { name: "Install in VS Code" });
+    await userEvent.click(install);
+    await waitFor(() => expect(install).toHaveAttribute("aria-busy", "true"), { timeout: 5_000 });
   },
 };
 

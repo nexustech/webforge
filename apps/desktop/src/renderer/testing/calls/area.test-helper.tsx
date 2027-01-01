@@ -67,6 +67,7 @@ export function drawArea({
     session,
     windowDialogs,
     settings: createSettingsRegistry(),
+    info: { name: "Webforge", version: "1.0.0" },
     siteOpen: true,
     recentSites: createRecentList(api.project, t("site.start.listUnreadable")),
     startOver: () => undefined,

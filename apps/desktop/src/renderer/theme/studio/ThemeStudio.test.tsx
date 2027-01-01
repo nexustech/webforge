@@ -331,7 +331,7 @@ describe("Theme Studio's My themes (2.23, PH2-17)", () => {
     const said = await screen.findByRole("alert");
     expect(said.textContent).toBe(t("theme.own.unread"));
     expect(screen.queryByText(t("theme.own.none"))).toBeNull();
-    expect(screen.getByRole("button", { name: t("theme.own.readAgain") })).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("app.readAgain") })).toBeTruthy();
   });
 
   it("creates a new theme from a built-in one, by name", async () => {

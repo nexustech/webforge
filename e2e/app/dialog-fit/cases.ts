@@ -1100,6 +1100,17 @@ export const CASES: readonly FitCase[] = [
         },
       },
       {
+        // The form at its longest: why the app wasn't added, under its name (#3162).
+        name: "an app that wasn't added, saying why",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Add AI app" }).click();
+          await dialog.getByRole("textbox", { name: "Name" }).fill("");
+          await dialog.getByRole("button", { name: "Add", exact: true }).click();
+          await expect(dialog.getByRole("alert")).toHaveText("Give the app a name.");
+          await dialog.getByRole("button", { name: "Cancel" }).click();
+        },
+      },
+      {
         // The longest setup: its own address, with its id, and the command holding it (AIA-19).
         name: "Claude Code added, its own address and command showing",
         run: async (dialog) => {

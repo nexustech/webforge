@@ -32,19 +32,23 @@ describe("the class catalogue (#276)", () => {
     const canvas = () => api;
     const first = renderHook(() => useClassCatalogue(canvas, THEME));
     await waitFor(() => expect(api.classCatalogue).toHaveBeenCalledTimes(1));
-    expect(first.result.current).toBeUndefined();
+    await waitFor(() => expect(first.result.current.failed).toBe(true));
+    expect(first.result.current.catalogue).toBeUndefined();
     first.unmount();
 
     // The failure isn't kept: the next field asks again, and gets it.
     await Promise.resolve();
     const second = renderHook(() => useClassCatalogue(canvas, THEME));
     await waitFor(() =>
-      expect(second.result.current).toEqual({ classes: ["p-4"], variants: [], variables: [] }),
+      expect(second.result.current).toMatchObject({
+        catalogue: { classes: ["p-4"], variants: [], variables: [] },
+        failed: false,
+      }),
     );
     second.unmount();
 
     const third = renderHook(() => useClassCatalogue(canvas, THEME));
-    await waitFor(() => expect(third.result.current).toBeDefined());
+    await waitFor(() => expect(third.result.current.catalogue).toBeDefined());
     expect(api.classCatalogue).toHaveBeenCalledTimes(2);
   });
 });

@@ -1131,7 +1131,7 @@ describe("connectSiteCss", () => {
       expect(status.failed.getState()).toBe(true);
     });
 
-    it("says nothing once styles are shown: the last stay, as for any later failure", async () => {
+    it("keeps the last styles once some are shown, and says they're outdated after the last try (#3162)", async () => {
       const { compile, reply, edit, status } = setup((n) =>
         n === 0 ? { status: "compiled", css: ".css0{}", bodyClass: "" } : failed(true),
       );
@@ -1141,12 +1141,14 @@ describe("connectSiteCss", () => {
       });
 
       for (let n = 1; n <= SITE_CSS_RETRY_DELAYS_MS.length + 1; n++) {
+        expect(status.outdated.getState()).toBe(false);
         await reply(n);
         vi.advanceTimersByTime(10_000);
       }
 
       expect(compile).toHaveBeenCalledTimes(SITE_CSS_RETRY_DELAYS_MS.length + 2);
       expect(status.failed.getState()).toBe(false);
+      expect(status.outdated.getState()).toBe(true);
     });
 
     it("isn't sent again when a newer request is out, before or after it failed", async () => {
@@ -1238,6 +1240,80 @@ describe("connectSiteCss", () => {
 
     expect(engine.setSiteCss).toHaveBeenCalledWith(".css1{}", "");
     expect(status.failed.getState()).toBe(false);
+  });
+
+  it("says the styles are outdated until newer ones show, and not for an older compile's (#3162)", async () => {
+    const { compile, reply, edit, status, stop } = setup((n) =>
+      n === 2 || n === 4 || n === 6
+        ? failed(false)
+        : { status: "compiled", css: `.css${n}{}`, bodyClass: "" },
+    );
+    await reply(0);
+    const changeTheme = (preset: string) =>
+      edit("Changed theme", (draft) => {
+        draft.theme = { ...DEFAULT_THEME, preset };
+      });
+
+    changeTheme("dark");
+    changeTheme("cupcake");
+    await reply(2);
+    expect(status.outdated.getState()).toBe(true);
+    // The change before the one that failed, answered late.
+    await reply(1);
+    expect(status.outdated.getState()).toBe(true);
+
+    status.retry();
+    expect(status.outdated.getState()).toBe(false);
+    await reply(3);
+    expect(status.outdated.getState()).toBe(false);
+
+    changeTheme("dark");
+    await reply(4);
+    expect(status.outdated.getState()).toBe(true);
+    // The next change's styles come, with nobody asking again.
+    changeTheme("cupcake");
+    await reply(5);
+    expect(status.outdated.getState()).toBe(false);
+
+    changeTheme("dark");
+    await reply(6);
+    expect(status.outdated.getState()).toBe(true);
+    stop();
+    expect(status.outdated.getState()).toBe(false);
+    expect(compile).toHaveBeenCalledTimes(7);
+  });
+
+  it("says they're outdated when the first to show are older than ones that failed (#3162)", async () => {
+    const { engine, reply, edit, status } = setup((n) =>
+      n === 1 ? failed(false) : { status: "compiled", css: `.css${n}{}`, bodyClass: "" },
+    );
+    edit("Changed theme", (draft) => {
+      draft.theme = { ...DEFAULT_THEME, preset: "dark" };
+    });
+    await reply(1);
+    expect(status.failed.getState()).toBe(true);
+    expect(status.outdated.getState()).toBe(false);
+
+    await reply(0);
+    expect(engine.setSiteCss).toHaveBeenCalledWith(".css0{}", "");
+    expect(status.failed.getState()).toBe(false);
+    expect(status.outdated.getState()).toBe(true);
+
+    status.retry();
+    await reply(2);
+    expect(status.outdated.getState()).toBe(false);
+  });
+
+  it("doesn't say so while the latest is still to be tried again (#3162)", async () => {
+    const { reply, edit, status } = setup((n) =>
+      n === 1 ? failed(true) : { status: "compiled", css: `.css${n}{}`, bodyClass: "" },
+    );
+    edit("Changed theme", (draft) => {
+      draft.theme = { ...DEFAULT_THEME, preset: "dark" };
+    });
+    await reply(1);
+    await reply(0);
+    expect(status.outdated.getState()).toBe(false);
   });
 
   it("answers no Try again once stopped, and says no failure", async () => {

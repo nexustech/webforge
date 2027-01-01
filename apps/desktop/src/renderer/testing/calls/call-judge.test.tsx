@@ -1,9 +1,12 @@
 // @vitest-environment happy-dom
 import { render } from "@testing-library/react";
+import { toast } from "@webforge/editor-ui";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { IpcEntry } from "../../../shared/ipc-api.js";
+import { COMMAND_IDS } from "../../shell/command-ids.js";
+import { createCommandRegistry } from "../../shell/commands.js";
 import { button, type CallEntry, judge, type } from "./call-judge.test-helper.js";
 
 // The judge itself (#3100), on a small form that saves a note: right as it stands, and with one
@@ -287,6 +290,55 @@ describe("the judge of the calls check (#3100)", () => {
       { when: "answers full", what: "what was typed is gone: Note" },
       { when: "answers full", what: "the site changed" },
     ]);
+  });
+
+  it("finds a call whose only words are the command registry's own (#3162)", async () => {
+    const contract: IpcEntry = {
+      channel: "notes:save",
+      request: z.tuple([]),
+      response: z.boolean(),
+    };
+    const entry = (say: (run: Promise<void>) => Promise<void>): CallEntry => ({
+      name: "a made-up command",
+      draw: (give) => {
+        const api = { save: async () => true };
+        give(api);
+        const registry = createCommandRegistry();
+        registry.register({
+          id: COMMAND_IDS.about,
+          label: "Save",
+          run: () =>
+            say(
+              api.save().then((saved) => {
+                if (!saved) throw new Error("not saved");
+              }),
+            ),
+        });
+        render(
+          <button type="button" onClick={() => registry.run(COMMAND_IDS.about)}>
+            Save
+          </button>,
+        );
+        return undefined;
+      },
+      press: () => button("Save"),
+    });
+
+    const unsaid = { what: "nothing is said" };
+    expect(
+      await judge(
+        entry((run) => run),
+        "save",
+        contract,
+      ),
+    ).toMatchObject([
+      { when: "fails", ...unsaid },
+      { when: "answers false", ...unsaid },
+      { when: "pressed twice" },
+    ]);
+    // With words of its own, only the second press is left.
+    const own = (run: Promise<void>) => run.catch(() => void toast.error("The note wasn't saved."));
+    expect(await judge(entry(own), "save", contract)).toMatchObject([{ when: "pressed twice" }]);
   });
 
   it("doesn't check how long a call takes unless its work can be long", async () => {

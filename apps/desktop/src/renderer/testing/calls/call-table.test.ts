@@ -7,15 +7,8 @@ import { internalChannels, ipcDomains, windowChannels } from "../../../shared/ip
 import type { CallRow } from "./call-row.test-helper.js";
 import { CALLS, INTERNAL_CALLS, WINDOW_CALLS } from "./call-table.test-helper.js";
 
-// Every call to main says when it fails (#3100): how many are tried so far, each by its domain's own
-// test (`<domain>.test.tsx`), and the rows that say a call needn't be held to what they say.
-
-/**
- * How many calls somebody waits for that no entry covers. It only goes down, as #3038's parts 2 and
- * 3 write entries: a new call is covered as it's added. When two pull requests each change it, count
- * the rows again after merging (this test says how many there are); never add the two changes up.
- */
-const NOT_COVERED_YET = 34;
+// Every call to main says when it fails (#3100): each is tried by its domain's own test
+// (`<domain>.test.tsx`), and the rows that say a call needn't be held to what they say.
 
 type Call = {
   readonly domain: string;
@@ -57,12 +50,10 @@ const calls: readonly Call[] = [
 ];
 
 const covered = calls.flatMap(({ row, ...call }) =>
-  typeof row === "object" && "covered" in row ? { ...call, entries: row.covered } : [],
+  "covered" in row ? { ...call, entries: row.covered } : [],
 );
-const notCovered = calls.filter(({ row }) => row === "not covered yet");
-const waitedFor = covered.length + notCovered.length;
 
-describe(`every call says when it goes wrong: ${covered.length} of the ${waitedFor} someone waits for (#3100)`, () => {
+describe("every call somebody waits for says when it goes wrong (#3100)", () => {
   it("tries each domain that has entries, in a test file of its own", () => {
     const tests = new Map(
       sourcesMatching(import.meta.dirname, "describeCalls(", ["*.test.tsx"], { fixed: true }).map(
@@ -76,27 +67,13 @@ describe(`every call says when it goes wrong: ${covered.length} of the ${waitedF
     );
     expect(untried).toEqual([]);
   });
-
-  // Still to do, in every run's summary, so the check never looks finished before it is.
-  for (const domain of Object.keys(ipcDomains)) {
-    const left = notCovered.filter((call) => call.domain === domain);
-    if (left.length > 0) {
-      it.todo(
-        `${domain}: ${left.length} not covered yet (${left.map((call) => call.method).join(", ")})`,
-      );
-    }
-  }
-
-  it("counts the calls that aren't covered yet, which only go down", () => {
-    expect(notCovered).toHaveLength(NOT_COVERED_YET);
-  });
 });
 
 /** The kinds of answer that say it failed. */
 const FAILURES = new Set(["failed", "not ok", "false"]);
 
 /** Each reason `row` gives: why it needn't be covered, or what its entries excuse. */
-const reasonsOf = (row: Exclude<CallRow, string>): readonly string[] => {
+const reasonsOf = (row: CallRow): readonly string[] => {
   if ("notUsed" in row) return [row.notUsed];
   if ("nobodyWaits" in row) return [row.why];
   return row.covered.flatMap(({ long, excused = [], alsoWell = {} }) => [
@@ -132,7 +109,7 @@ describe("a row that says a call needn't be covered (#3100)", () => {
   it("is wrong about one that isn't used once the editor names it", () => {
     const renderer = `${import.meta.dirname}/../..`;
     const used = calls.flatMap(({ domain, method, row }) => {
-      if (typeof row !== "object" || !("notUsed" in row)) return [];
+      if (!("notUsed" in row)) return [];
       const sources = sourcesMatching(renderer, `\\b${method}\\b`, ["*.ts", "*.tsx"]).filter(
         ({ path }) => !isTestOrStory(path) && !path.startsWith("testing/"),
       );
@@ -159,7 +136,6 @@ describe("a row that says a call needn't be covered (#3100)", () => {
 
   it("says who hears of a failure the call can answer", () => {
     const unheard = calls.flatMap(({ domain, method, contract, row }) =>
-      typeof row === "object" &&
       "nobodyWaits" in row &&
       row.failureHeardBy === undefined &&
       answersByKind(contract.response).some(({ kind }) => FAILURES.has(kind))
@@ -170,10 +146,9 @@ describe("a row that says a call needn't be covered (#3100)", () => {
   });
 
   it("gives its reason, as an entry does for what it excuses", () => {
-    const silent = calls.flatMap(({ domain, method, row }) => {
-      if (typeof row !== "object") return [];
-      return reasonsOf(row).some((why) => why.trim().length < 20) ? `${domain}.${method}` : [];
-    });
+    const silent = calls.flatMap(({ domain, method, row }) =>
+      reasonsOf(row).some((why) => why.trim().length < 20) ? `${domain}.${method}` : [],
+    );
     expect(silent).toEqual([]);
   });
 });

@@ -135,7 +135,9 @@ export function DiagnosticsDialog(props: DiagnosticsDialogProps) {
             {props.diagnostics.status === "loading" ? (
               <Loading>{t("diagnostics.loading")}</Loading>
             ) : diagnostics === null ? (
-              <p className="m-0">{t("diagnostics.unavailable")}</p>
+              <p role="status" className="m-0">
+                {t("diagnostics.unavailable")}
+              </p>
             ) : (
               <>
                 <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">

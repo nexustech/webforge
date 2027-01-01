@@ -1,5 +1,5 @@
-import { isMac, parseShortcut, withKeys } from "@webforge/editor-ui";
-import { type DisabledReasonText, reason } from "@webforge/i18n";
+import { isMac, parseShortcut, toast, withKeys } from "@webforge/editor-ui";
+import { type DisabledReasonText, reason, t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { usageCommandOf } from "../../shared/usage.js";
 import { reportFailure } from "../log.js";
@@ -343,8 +343,11 @@ export function createCommandRegistry({
       const result = command.run();
       if (result instanceof Promise) {
         result.catch((error: unknown) => {
-          // silent: most commands say their own failures; #3162 is for those that don't.
+          // For a command that doesn't say its own failure (#3162). One that does, or that the
+          // person called off, resolves. Never the error's words, which may hold a path.
+          // said: app.commandFailed
           reportFailure(`command.${id}`, error);
+          toast.error(t("app.commandFailed"));
         });
       }
       return true;
