@@ -98,6 +98,11 @@ export function componentSelector(id: string): string {
   return `[${COMPONENT_ATTRIBUTE}="${id.replace(/["\\]/g, "\\$&")}"]`;
 }
 
+/** The id of the element `at` is in on the canvas, the innermost one, if it's in any. */
+export function componentIdAt(at: Element): string | null {
+  return at.closest(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE) ?? null;
+}
+
 /**
  * The element node `id` draws: Puck wraps each element in a `div` of its own, which can be wider
  * than the element (a Small Image in a wide column).

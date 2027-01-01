@@ -1,13 +1,13 @@
 import type { NodeDoc, PageDoc } from "@webforge/model";
 import type { ComponentLibrary } from "@webforge/site-components";
-import { COMPONENT, COMPONENT_ATTRIBUTE, RICH_TEXT } from "./puck-dom.js";
+import { componentIdAt, RICH_TEXT } from "./puck-dom.js";
 import { allNodes } from "./tree.js";
 
 /**
- * Ids of nodes whose rich-text values differ between `before` and `after`. Their editors are
- * remounted so they show the new value (see `toPuckConfig`). That includes the editor the user is
- * typing in: a change from outside it (Undo or Redo pressed while typing) must show, and Puck
- * itself doesn't sync an editor that changed in the last moments (#146).
+ * Ids of nodes whose rich-text values differ between `before` and `after`. Which of them get a new
+ * editor to show it is `remountStale`'s to say. The editor being typed in does: a change from
+ * outside it (Undo or Redo pressed while typing) must show, and Puck itself doesn't sync an editor
+ * that changed in the last moments (#146).
  */
 export function staleRichText(
   library: ComponentLibrary,
@@ -75,5 +75,5 @@ export function focusedRichTextId(frameDocument: Document | null): string | null
   if (active?.closest(RICH_TEXT) == null) {
     return null;
   }
-  return active.closest(COMPONENT)?.getAttribute(COMPONENT_ATTRIBUTE) ?? null;
+  return componentIdAt(active);
 }

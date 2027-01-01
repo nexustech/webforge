@@ -1,13 +1,10 @@
 // @vitest-environment happy-dom
 
 import type { Editor } from "@tiptap/core";
-import { DEFAULT_THEME, type NodeDoc, type PageDoc } from "@webforge/model";
-import type { ComponentLibrary } from "@webforge/site-components";
 import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CanvasEngine, EngineEdit } from "../canvas-engine.js";
-import { RICH_TEXT_MENU } from "./puck-dom.js";
-import { createPuckEngine } from "./puck-engine.js";
+import { textsCanvas as canvas, closeCanvas, TEXT } from "./rich-text-canvas.test-helper.js";
+import { settle } from "./settle.test-helper.js";
 import { createTextEditor } from "./text-editor.js";
 
 // How a stored rich text reads in an editor (#3056), on the canvas as Puck mounts one and in the
@@ -39,6 +36,7 @@ const TEXTS: Readonly<Record<string, readonly [stored: string, read: string]>> =
   // A fixed space isn't a line's own space.
   fixedBefore: ["<p>10&nbsp;\nam</p>", "<p>10&nbsp; am</p>"],
   fixedAfter: ["<p>10\n&nbsp;am</p>", "<p>10 &nbsp;am</p>"],
+  fixedAtEnd: ["<p>Open&nbsp;</p>", "<p>Open&nbsp;</p>"],
   fixedAtEdge: ["<p>\n&nbsp;am</p>", "<p>&nbsp;am</p>"],
   list: [
     "<ul>\n  <li>Rye\n  </li>\n  <li>\n    <p>Oat</p>\n  </li>\n</ul>\n\n<p>Fresh</p>\n",
@@ -58,78 +56,7 @@ const TEXTS: Readonly<Record<string, readonly [stored: string, read: string]>> =
   blank: ["<p>\n</p>", "<p></p>"],
 };
 
-const text = {
-  label: "Text",
-  fields: { body: { kind: "richtext", label: "Text", inline: true } },
-  defaults: { body: "" },
-  render: ({ id, values }) => <div className={`t-${id}`}>{values.body as never}</div>,
-} satisfies ComponentLibrary["components"][string];
-const library: ComponentLibrary = { components: { Text: text } };
-
-const settle = (ms = 50) =>
-  act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, ms));
-  });
-
-let engine: CanvasEngine | undefined;
-let element: HTMLElement | undefined;
-afterEach(async () => {
-  engine?.destroy();
-  await settle(20);
-  element?.remove();
-});
-
-const pageOf = (bodies: Readonly<Record<string, string>>): PageDoc => ({
-  root: { props: {} },
-  content: Object.entries(bodies).map(
-    ([id, body]): NodeDoc => ({ type: "Text", props: { id, body } }),
-  ),
-});
-
-/** A canvas with a Text for each of `bodies`, by its id, and the edits it reports. */
-async function canvas(bodies: Readonly<Record<string, string>>) {
-  const host = document.body.appendChild(document.createElement("div"));
-  const made = createPuckEngine({ iframe: false });
-  element = host;
-  engine = made;
-  const edits: EngineEdit[] = [];
-  made.onUserEdit((edit) => edits.push(edit));
-  await act(async () => {
-    made.mount(host, { library, theme: { ...DEFAULT_THEME, preset: "test" } });
-    made.loadPage(pageOf(bodies), { header: [], footer: [] });
-  });
-  await settle();
-  const box = (id: string) => {
-    const found = host.querySelector<HTMLElement & { editor?: Editor }>(`.t-${id} .ProseMirror`);
-    if (found?.editor === undefined) throw new Error(`no editor in ${id}`);
-    return { element: found, editor: found.editor };
-  };
-  /** Puts the focus in the text `id`, as a click does. */
-  const edit = async (id: string) => {
-    await act(async () => made.select(id));
-    await settle();
-    await act(async () => box(id).element.focus());
-    await settle();
-  };
-  /** Changes texts from outside the canvas, as Undo and Find and Replace do. */
-  const change = async (next: Readonly<Record<string, string>>) => {
-    await act(async () => made.applyChange({ page: pageOf(next) }));
-    await settle();
-  };
-  /** The text `id` as the canvas last sent it. */
-  const sent = (id: string) =>
-    edits.at(-1)?.page?.content.find((node) => node.props.id === id)?.props.body;
-  const toolbar = () => host.querySelector(RICH_TEXT_MENU) !== null;
-  const press = (name: string) =>
-    act(async () => {
-      const button = host.querySelector<HTMLButtonElement>(
-        `${RICH_TEXT_MENU} button[title="${name}"]`,
-      );
-      if (button == null) throw new Error(`no ${name}`);
-      button.click();
-    });
-  return { made, box, edit, change, edits, sent, toolbar, press };
-}
+afterEach(closeCanvas);
 
 const stored = Object.fromEntries(Object.entries(TEXTS).map(([id, [html]]) => [id, html]));
 const read = Object.fromEntries(Object.entries(TEXTS).map(([id, [, html]]) => [id, html]));
@@ -140,7 +67,7 @@ describe("a stored text in an editor (#3056)", () => {
     const now = Object.fromEntries(Object.keys(TEXTS).map((id) => [id, box(id).editor.getHTML()]));
     expect(now).toEqual(read);
 
-    for (const id of ["formatted", "wrapped", "twoSpaces", "empty"]) {
+    for (const id of ["formatted", "wrapped", "twoSpaces", "fixedAtEnd", "empty"]) {
       await edit(id);
       await act(async () => box(id).element.blur());
     }
@@ -225,20 +152,36 @@ describe("16. the toolbar over a text (ADR 0007, #3077)", () => {
   const TWO = { a: "<p>Rye</p>", b: "<p>Oat</p>" };
 
   it("goes as a change from outside replaces the text's editor, and is back on the text's focus", async () => {
-    const { box, edit, change, edits, sent, toolbar, press } = await canvas(TWO);
+    const { box, edit, type, change, edits, sent, toolbar, press } = await canvas(TWO);
     await edit("a");
     const old = box("a").editor;
     expect(toolbar()).toBe(true);
+    await type("a", "!");
+    await settle(300);
     // Focus elsewhere, as in Find and Replace: Puck keeps the toolbar then.
     await act(async () => box("a").element.blur());
     expect(toolbar()).toBe(true);
+    edits.length = 0;
 
     await change({ ...TWO, a: "<p>Spelt</p>" });
-    expect(box("a").editor).not.toBe(old);
+    expect(box("a").editor === old).toBe(false);
     expect(toolbar()).toBe(false);
     expect(edits).toEqual([]);
 
     await edit("a");
+    await press("Bulleted list");
+    await settle(300);
+    expect(sent("a")).toBe("<ul><li><p>Spelt</p></li></ul>");
+  });
+
+  it("stays and works on a text nobody typed in, as a change from outside goes in its editor (#3183)", async () => {
+    const { box, edit, change, sent, toolbar, press } = await canvas(TWO);
+    await edit("a");
+    const old = box("a").editor;
+    await act(async () => box("a").element.blur());
+    await change({ ...TWO, a: "<p>Spelt</p>" });
+    expect(box("a").editor === old).toBe(true);
+    expect(toolbar()).toBe(true);
     await press("Bulleted list");
     await settle(300);
     expect(sent("a")).toBe("<ul><li><p>Spelt</p></li></ul>");
@@ -256,9 +199,9 @@ describe("16. the toolbar over a text (ADR 0007, #3077)", () => {
     await edit("a");
     const old = box("a").editor;
     // Every editor mounts anew, and the engine puts the focus back in the text being typed.
-    await act(async () => made.setLibrary({ components: { Text: { ...text } } }));
-    await settle();
-    expect(box("a").editor).not.toBe(old);
+    await act(async () => made.setLibrary({ components: { Text: { ...TEXT } } }));
+    await settle(50);
+    expect(box("a").editor === old).toBe(false);
     expect(document.activeElement === box("a").element).toBe(true);
     expect(toolbar()).toBe(true);
     await press("Bulleted list");

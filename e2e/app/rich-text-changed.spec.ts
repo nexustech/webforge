@@ -12,9 +12,10 @@ import { expect, test } from "./test.js";
 
 // Rich text the canvas didn't write, or that something else changes. A text from an AI app is drawn
 // and kept with its spaces, wherever its HTML has line ends (#3056). A change from outside draws the
-// text's editor anew: the text buttons go with the old one, or work on the new one where the person
-// was typing (#3077), and the letters typed just before are kept where the focus leaves the text
-// first (a button on the element's bar leaves it there: #2817).
+// editor of a text typed in anew: the text buttons go with the old one, or work on the new one where
+// the person was typing (#3077). One nobody typed in keeps its editor, and its buttons (#3183). The
+// letters typed just before are kept where the focus leaves the text first (a button on the
+// element's bar leaves it there: #2817).
 
 /** Texts as an AI app may write them: a line's end between two formatted words, and in a line. */
 const FORMATTED = "<p><strong>Open daily</strong>\n<em>from nine</em></p>";
@@ -183,7 +184,7 @@ test("takes the text buttons away when Find and Replace changes the text (#3077)
   await buttonsWentUntilClicked(text);
 });
 
-test("takes the text buttons away when the Edit panel changes the text (#3077)", async () => {
+test("keeps the text buttons working as the Edit panel changes the text (#3183)", async () => {
   const text = textOf("q1");
   await editRichText(text);
   const field = editor(page).right.getByRole("textbox", { name: "Answer" });
@@ -191,7 +192,9 @@ test("takes the text buttons away when the Edit panel changes the text (#3077)",
   await placeCaret(field, "end");
   await page.keyboard.type(" too");
   await expect(text).toHaveText("Yes, behind us too");
-  await buttonsWentUntilClicked(text);
+  await expect(field).toBeFocused();
+  await expect(buttons()).toBeVisible();
+  await listWorks(text);
 });
 
 test("keeps the text buttons working after Ctrl/Cmd+Z in the text (#3077)", async () => {
