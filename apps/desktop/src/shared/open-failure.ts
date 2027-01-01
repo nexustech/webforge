@@ -23,6 +23,12 @@ export function openFailureMessage({
     case "corrupt":
     case "unexpected-schema":
       return t("site.openFailed.damaged");
+    case "no-readable-backup":
+      return t("site.openFailed.noReadableBackup");
+    case "backup-needs-update":
+      return t("site.openFailed.backupNeedsUpdate");
+    case "unreadable":
+      return t("site.openFailed.refused");
     case "newer-format":
       return t("site.openFailed.newer");
     case "older-format":

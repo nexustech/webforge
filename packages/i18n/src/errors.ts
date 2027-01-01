@@ -66,6 +66,10 @@ export const ERROR_EXCEPTIONS: Readonly<Partial<Record<ComponentMessageKey, stri
   "itemCss.failed": "Webforge tries again itself, after the next change, as it says.",
   "theme.own.damaged":
     "Nothing for the person to do mends it: Webforge keeps the file and starts a new list itself, as it says (#3165).",
+  "storage.recovery.refused.message":
+    "The first line of a box: the text under it says what to do, as do its buttons (#3164).",
+  "storage.recovery.chosenUnreadable":
+    "Comes first in the box that asks again, which offers the next backup (#3164).",
   "publish.destinations.failed.full":
     "A disabled reason, in UR-11's form: `reasons.ts` holds it (PR 1790).",
   "storage.notSaved":
