@@ -36,7 +36,21 @@ const block = fc.oneof(
   list,
   paragraph.map((text) => `<blockquote>${text}</blockquote>`),
 );
-const text = fc.array(block, { minLength: 1, maxLength: 4 }).map((blocks) => blocks.join(""));
+const blocks = fc.array(block, { maxLength: 2 }).map((some) => some.join(""));
+
+/** A text, and the same with other blocks somewhere in it, or another word in place of one. */
+const edited = fc.oneof(
+  fc
+    .tuple(blocks, blocks, blocks, blocks)
+    .map(([start, had, given, end]) => [start + had + end, start + given + end] as const),
+  fc.tuple(blocks, fc.nat(), words).map(([had, nth, word]) => {
+    const places = [...had.matchAll(/(?<=>)[ab]+(?=<)/g)];
+    const place = places[nth % places.length];
+    if (place === undefined) return [had, had] as const;
+    const end = place.index + place[0].length;
+    return [had, had.slice(0, place.index) + word + had.slice(end)] as const;
+  }),
+);
 
 const schema = getSchema([PuckRichText.configure(RICH_TEXT_OPTIONS), ...RICH_TEXT_EXTENSIONS]);
 const read = (html: string) => {
@@ -47,7 +61,7 @@ const read = (html: string) => {
 
 it("is the text given, whatever the editor had", () => {
   fc.assert(
-    fc.property(text, text, (had, given) => {
+    fc.property(edited, ([had, given]) => {
       const { tr } = EditorState.create({ doc: read(had) });
       const next = read(given);
       changeInto(tr, next);

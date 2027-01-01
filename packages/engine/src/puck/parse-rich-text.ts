@@ -102,10 +102,11 @@ export function changeInto(tr: Transaction, next: Node): void {
 }
 
 /**
- * Has a rich-text editor read HTML with {@link parseRichText}: the text it starts with, and any
- * put in with `setContent`, of which only what differs goes in ({@link changeInto}). The canvas's editor and the Edit panel's both take it, so a stored text
- * reads the same in each. Puck does both on the canvas: it starts its editor with the text, then
- * sets that again where the editor would write it differently.
+ * Has a rich-text editor read HTML with {@link parseRichText}: the text it starts with, and any put
+ * in with `setContent`, of which only what differs goes in ({@link changeInto}). The canvas's editor
+ * and the Edit panel's both take it, so a stored text reads the same in each. Puck does both on the
+ * canvas: it starts its editor with the text, then sets that again where the editor would write it
+ * differently.
  */
 export const StoredText = Extension.create({
   name: "webforgeStoredText",
