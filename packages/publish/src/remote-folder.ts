@@ -46,7 +46,7 @@ export interface RemoteFolder {
  * What became of a file to remove (#3197): the host removed it, it was gone already, or the host
  * refused and it's still there, or may be.
  */
-export type Removal = "removed" | "gone" | "refused";
+type Removal = "removed" | "gone" | "refused";
 
 /** The hidden file a {@link RemoteFolder} writes `path`'s bytes to before they replace it. */
 export function uploadPathFor(path: string): string {
