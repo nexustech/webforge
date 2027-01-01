@@ -8,7 +8,16 @@ import {
 } from "@webforge/editor-ui";
 import { createTextEditor } from "@webforge/engine";
 import { componentReason } from "@webforge/i18n/components";
-import { copiedNodeId, type MediaId, nodeDocSchema, type PageDoc } from "@webforge/model";
+import {
+  copiedNodeId,
+  findBrokenLinks,
+  type MediaId,
+  nodeDocSchema,
+  type PageDoc,
+  type PageEntry,
+  type PageId,
+  pageId,
+} from "@webforge/model";
 import { testComponent, testNode } from "@webforge/model/testing";
 import {
   BACKGROUND_FIELDS,
@@ -18,7 +27,7 @@ import {
 } from "@webforge/site-components";
 import { themePreset } from "@webforge/themes";
 import { Profiler } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { CanvasApi } from "../../../shared/ipc/canvas.js";
 import { starterSite } from "../../../shared/starter-site.js";
@@ -27,7 +36,8 @@ import { linkFieldRenderer } from "../../links/index.js";
 import { addMedia, imageFieldRenderer } from "../../media/index.js";
 import { addMenuItem } from "../../menu/index.js";
 import { chooserForTest } from "../../testing/chooser.test-helper.js";
-import { preferencesForTest, sessionWith } from "../../testing/fixtures.js";
+import { ownDrawingsForTest, preferencesForTest, sessionWith } from "../../testing/fixtures.js";
+import { LINKED, linkedButton, linkedSite } from "../../testing/linked-site.js";
 import { storyPreloadApi } from "../../testing/story-preload.js";
 import {
   createEditorSession,
@@ -35,8 +45,10 @@ import {
   type EditorSession,
   runHistoryCommand,
 } from "../editor-session.js";
+import { installStepNotices } from "../lost-links-notice.js";
 import { placedOverlay } from "../placed-overlay.js";
 import { saveAsSharedSection } from "../shared-sections.js";
+import type { Toasts } from "../undo-toasts.js";
 import { EditPanelHost } from "./EditPanelHost.js";
 
 afterEach(cleanup);
@@ -1018,9 +1030,150 @@ describe("EditPanelHost", () => {
       await user.type(screen.getByLabelText("Anchor ID"), "contact{Enter}");
 
       expect(
-        screen.getByText("Another element on this page already uses this anchor"),
+        screen.getByText("Another element on “Page not found” already uses this anchor"),
       ).toBeDefined();
       expect(session.history.document.getState().layout.footer[0]?.props.advanced).toBeUndefined();
+    });
+
+    /** The Advanced tab on `linkedSite()`'s element `nodeId` of `page`, with its anchor's field. */
+    async function setupAnchor(nodeId: string, page?: PageId, site = linkedSite()) {
+      const session = sessionWith(site);
+      if (page !== undefined) session.showPage(page);
+      session.select(nodeId);
+      const notices = vi.fn<Toasts["show"]>(() => "notice");
+      onTestFinished(
+        installStepNotices(session, ownDrawingsForTest(session), {
+          show: notices,
+          dismiss: () => undefined,
+          whenOff: () => () => undefined,
+        }),
+      );
+      render(
+        <EditorLevelProvider level="advanced">
+          <EditPanelHost session={session} flush={vi.fn()} />
+        </EditorLevelProvider>,
+      );
+      const user = userEvent.setup({ delay: null });
+      await user.click(screen.getByRole("tab", { name: "Advanced" }));
+      const doc = () => session.history.document.getState();
+      const labels = () => session.history.entries().map((entry) => entry.label);
+      const type = async (anchor: string) => {
+        const field = screen.getByLabelText("Anchor ID");
+        await user.clear(field);
+        await user.type(field, `${anchor}{Enter}`);
+      };
+      return { session, notices, user, doc, labels, type, site };
+    }
+
+    it("takes every link to a section with its anchor, in one step and without a notice (#3225)", async () => {
+      const { session, notices, doc, labels, type, site } = await setupAnchor("prices");
+
+      await type("our-prices");
+
+      expect(labels()).toEqual(["Changed Section anchor ID"]);
+      expect(JSON.stringify(doc()).match(/"anchor":"our-prices"/g)).toHaveLength(6);
+      expect(JSON.stringify(doc())).not.toContain('"anchor":"prices"');
+      expect(findBrokenLinks(doc())).toEqual([]);
+      expect(notices).not.toHaveBeenCalled();
+      act(() => session.history.undo());
+      expect(doc()).toEqual(site);
+    });
+
+    it("takes the links to a shared section's anchor with it, changed on a copy", async () => {
+      const site = linkedSite();
+      site.layout.footer.push(linkedButton("to-hours", LINKED.contact, "hours"));
+      const { doc, type } = await setupAnchor(copiedNodeId("copy", "hours"), LINKED.contact, site);
+
+      await type("open-times");
+
+      expect(doc().sharedSections[LINKED.hours]?.section.props.advanced).toEqual({
+        anchorId: "open-times",
+      });
+      expect(doc().layout.footer.at(-1)?.props.link).toMatchObject({ anchor: "open-times" });
+    });
+
+    it.each(["Our prices", "team"])("moves no link for “%s”, which it refuses", async (anchor) => {
+      const { doc, labels, type, site } = await setupAnchor("prices");
+      await type(anchor);
+      expect(labels()).toEqual([]);
+      expect(doc()).toEqual(site);
+    });
+
+    it("says which links an anchor cleared leaves behind, and nothing when there are none", async () => {
+      const { session, notices, labels, user } = await setupAnchor("prices");
+      await user.clear(screen.getByLabelText("Anchor ID"));
+      await user.tab();
+
+      expect(labels()).toEqual(["Changed Section anchor ID"]);
+      expect(notices).toHaveBeenCalledTimes(1);
+      expect(notices.mock.calls[0]?.[1].description).toBe(
+        "6 links no longer go to the right place, from the menu, the Header, “Home” and 3 more. Site Check lists them under Broken links.",
+      );
+
+      act(() => session.select("team"));
+      await user.click(screen.getByRole("tab", { name: "Advanced" }));
+      await user.clear(screen.getByLabelText("Anchor ID"));
+      await user.tab();
+      expect(labels()).toHaveLength(2);
+      expect(notices.mock.calls.filter(([title]) => title !== "Changed Section anchor ID")).toEqual(
+        [],
+      );
+    });
+
+    it("leaves the links alone when a class or an attribute changes", async () => {
+      const { notices, doc, labels, user } = await setupAnchor("prices");
+      await user.click(screen.getByRole("button", { name: "Add Attribute" }));
+      expect(labels()).toEqual(["Changed Section attributes"]);
+      expect(JSON.stringify(doc()).match(/"anchor":"prices"/g)).toHaveLength(6);
+      expect(notices).not.toHaveBeenCalled();
+    });
+
+    it("neither shows nor changes an anchor two elements had already, until it's edited", async () => {
+      const site = linkedSite();
+      const team = site.pages[site.homePageId]?.doc.content[1];
+      if (team !== undefined) team.props.advanced = { anchorId: "prices" };
+      const { doc, labels, user, type } = await setupAnchor("prices", undefined, site);
+      await user.click(screen.getByLabelText("Anchor ID"));
+      await user.tab();
+
+      expect(labels()).toEqual([]);
+      expect(doc()).toEqual(site);
+      expect(screen.queryByText(/already uses this anchor/)).toBeNull();
+
+      // The links stay with the other, which still has it.
+      await type("our-prices");
+      expect(labels()).toEqual(["Changed Section anchor ID"]);
+      expect(JSON.stringify(doc()).match(/"anchor":"prices"/g)).toHaveLength(6);
+      expect(findBrokenLinks(doc())).toEqual([]);
+    });
+
+    it("names the other page, or the Blog, where something has the Header's new anchor", async () => {
+      const site = linkedSite();
+      const about = site.pages[LINKED.about]?.doc.content;
+      about?.push({ type: "Section", props: { id: "s", advanced: { anchorId: "story" } } });
+      const post = structuredClone(site.pages[LINKED.winter]);
+      const blog = site.collections[LINKED.blog];
+      if (post === undefined || blog === undefined) throw new Error("no page or blog");
+      const id = pageId("post");
+      site.pages[id] = { ...post, id, slug: id, collection: LINKED.blog } as PageEntry;
+      site.pageOrder.push(id);
+      blog.design.before.push({
+        type: "Section",
+        props: { id: "d", advanced: { anchorId: "latest" } },
+      });
+      const { labels, type } = await setupAnchor("header", undefined, site);
+
+      await type("story");
+      expect(screen.getByText("Another element on “About” already uses this anchor")).toBeDefined();
+      await type("latest");
+      expect(
+        screen.getByText("Another element in the design of “News” already uses this anchor"),
+      ).toBeDefined();
+      await type("prices");
+      expect(
+        screen.getByText("Another element on this page already uses this anchor"),
+      ).toBeDefined();
+      expect(labels()).toEqual([]);
     });
 
     it("adds and renames an attribute", async () => {

@@ -1,7 +1,7 @@
 import { type Collection, collectionOf, isCollectionIn } from "./collections.js";
 import type { NodeDoc } from "./documents.js";
 import type { CollectionId, PageId, SharedSectionId } from "./ids.js";
-import { eachNode, findNode, isChildList, mapNodes } from "./node-tree.js";
+import { eachNode, findNode, isChildList, mapNodes, nodeAtPath, nodePath } from "./node-tree.js";
 import { publishedSite } from "./published-site.js";
 import { isKeyOf } from "./records.js";
 import { expandSharedCopies, isSharedCopy, type SharedSection } from "./shared-sections.js";
@@ -85,6 +85,20 @@ export function nodesShownOn(site: SiteDoc, pageId: PageId): NodeDoc[] {
 /** The element `nodeId` kept `on` in `site` ({@link elementsAt}), at any depth, or undefined. */
 export function elementAt(site: SiteDoc, on: string, nodeId: string): NodeDoc | undefined {
   return findNode(elementsAt(site, on), (node) => node.props.id === nodeId);
+}
+
+/**
+ * The element `nodeId` kept `on` in `draft`, an Immer draft of `site`, or undefined. It's looked for
+ * in the plain `site`, so only the drafts on the way to it are made ({@link nodePath}).
+ */
+export function nodeInDraft(
+  draft: SiteDoc,
+  site: SiteDoc,
+  on: ElementPlace,
+  nodeId: string,
+): NodeDoc | undefined {
+  const path = nodePath(elementsAt(site, on), nodeId);
+  return path === undefined ? undefined : nodeAtPath(elementsAt(draft, on), path);
 }
 
 /**

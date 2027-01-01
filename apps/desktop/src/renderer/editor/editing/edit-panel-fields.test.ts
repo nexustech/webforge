@@ -46,7 +46,7 @@ function shown(site: SiteDoc, nodeId: string): string[] {
     theme: site.theme,
     breakpoint: "desktop",
     advanced: false,
-    anchors: [],
+    anchorProblem: () => undefined,
     appearanceOnly: false,
   }).map((field) => field.name);
 }
@@ -91,9 +91,12 @@ describe("fieldsFor's help lines (#1945)", () => {
     const target = fieldTarget(site, library, site.homePageId, section.props.id as string);
     if (target === undefined) throw new Error("no target");
     const options = { library, theme: site.theme, breakpoint: "desktop" as const };
-    return fieldsFor(target, { ...options, advanced, anchors: [], appearanceOnly: false }).find(
-      (field) => field.name === name,
-    )?.help;
+    return fieldsFor(target, {
+      ...options,
+      advanced,
+      anchorProblem: () => undefined,
+      appearanceOnly: false,
+    }).find((field) => field.name === name)?.help;
   };
 
   it("says a space's px range in Advanced mode, once for every side, and not in Simple", () => {
@@ -174,7 +177,7 @@ describe("fieldsFor a site's own component (#2853)", () => {
       theme: site.theme,
       breakpoint: "desktop",
       advanced: true,
-      anchors: [],
+      anchorProblem: () => undefined,
       appearanceOnly: false,
     });
   };

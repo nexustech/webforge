@@ -8,15 +8,18 @@ import {
 import { reason } from "@webforge/i18n";
 import { optionsOf, t } from "@webforge/i18n/components";
 import {
+  anchorTaken,
   BOX_PX_MAX,
   BOX_SIDES,
   type Breakpoint,
-  findNode,
+  designAt,
+  type KeptAt,
   type NodeDoc,
   type PageId,
   type SiteDoc,
   SPACING_TOKENS,
   sameJson,
+  shortened,
 } from "@webforge/model";
 import {
   APPEARANCE_FIELDS,
@@ -31,6 +34,7 @@ import {
   textStylesOf,
   withLook,
 } from "@webforge/site-components";
+import { quotablePageName } from "../element-place.js";
 import { fieldGroupOf } from "../field-group.js";
 import { type FieldTarget, fieldTarget, selectedCantShow } from "../field-target.js";
 import { overlayWarning } from "../overlay-warning.js";
@@ -42,8 +46,6 @@ import {
   sourceOf,
   valueAt,
 } from "../responsive-value.js";
-import { pagesThatShow } from "../shared-layout.js";
-import { anchorsTakenInSection } from "../shared-sections.js";
 import { advancedFields } from "./advanced-fields.js";
 import { withBindingChoice } from "./binding-fields.js";
 import { arranged, gradientSource } from "./dialog-fields.js";
@@ -177,35 +179,38 @@ function listField(
   };
 }
 
+/** The most characters of a page's or a Blog's name that a field's message shows. */
+const NAME_SHOWN = 60;
+
 /**
- * The anchors other elements use (Advanced tab, F-ED-11): in a copy, those its shared section's
- * anchors may not repeat; else the page's own, including the shared Header and Footer, and for an
- * element of the Header or Footer, every page that shows it.
+ * Why `element`, shown on page `pageId`, can't have `anchor` (Advanced tab, F-ED-11), if it can't:
+ * something else has it, here or, for an element other pages show too, on one of those, which it
+ * names.
  */
-function takenAnchors(site: SiteDoc, target: FieldTarget): string[] {
-  if (target.inCopy !== undefined) {
-    return anchorsTakenInSection(site, target.inCopy.shared.id, target.inCopy.node.props.id);
+export function anchorProblem(
+  site: SiteDoc,
+  element: KeptAt,
+  pageId: PageId,
+  anchor: string,
+): string | undefined {
+  const clash = anchorTaken(site, element, anchor, pageId);
+  if (clash === undefined) return undefined;
+  if (clash.pageId === undefined || clash.pageId === pageId) {
+    return t("editPanel.advanced.anchorIdTaken");
   }
-  const taken: string[] = [];
-  const { region } = target;
-  const pages =
-    region === undefined ? [target.page] : pagesThatShow(site, region).map((other) => other.doc);
-  const nodes = pages.flatMap((other) => other.content);
-  findNode([...site.layout.header, ...nodes, ...site.layout.footer], (other) => {
-    const anchor = other.props.advanced?.anchorId;
-    if (anchor !== undefined && other.props.id !== target.id) taken.push(anchor);
-    return false;
-  });
-  return taken;
+  const design = designAt(site, clash.on);
+  return design === undefined
+    ? t("editPanel.advanced.anchorIdTakenOnPage", {
+        page: shortened(quotablePageName(site, clash.pageId), NAME_SHOWN),
+      })
+    : t("editPanel.advanced.anchorIdTakenInDesign", { name: shortened(design.name, NAME_SHOWN) });
 }
 
 /**
- * What the panel draws of the site: the selected element, and in Advanced mode the anchors taken;
- * with none, whether it is one of a component the site's list lacks (#2158).
+ * What the panel draws of the site: the selected element; with none, whether it is one of a component the site's list lacks (#2158).
  */
 export type PanelSlice = {
   readonly target: FieldTarget | undefined;
-  readonly anchors: string[];
   readonly cantShow: boolean;
 };
 
@@ -214,12 +219,10 @@ export function panelSlice(
   site: SiteDoc,
   library: ComponentLibrary,
   at: { readonly pageId: PageId; readonly nodeId: string | null },
-  advanced: boolean,
 ): PanelSlice {
   const target = fieldTarget(site, library, at.pageId, at.nodeId);
   return {
     target,
-    anchors: advanced && target ? takenAnchors(site, target) : [],
     // Looked for again only when there's nothing to edit, which is rare.
     cantShow: target === undefined && selectedCantShow(site, library, at.pageId, at.nodeId),
   };
@@ -275,7 +278,7 @@ export function sameSlice(a: PanelSlice, b: PanelSlice, library: ComponentLibrar
   const x = a.target;
   const y = b.target;
   if (x === undefined || y === undefined) {
-    return x === y && a.cantShow === b.cantShow && sameJson(a.anchors, b.anchors);
+    return x === y && a.cantShow === b.cantShow;
   }
   return (
     x.id === y.id &&
@@ -284,8 +287,7 @@ export function sameSlice(a: PanelSlice, b: PanelSlice, library: ComponentLibrar
     x.design?.collection === y.design?.collection &&
     x.copyLabel === y.copyLabel &&
     samePanelValues(x.node, y.node, x.component, library) &&
-    sameParent(x.parent, y.parent, library) &&
-    sameJson(a.anchors, b.anchors)
+    sameParent(x.parent, y.parent, library)
   );
 }
 
@@ -307,9 +309,10 @@ export type FieldsOptions = {
    * sections, and no logo, when left out.
    */
   readonly site?: FieldSite | undefined;
-  /** Advanced mode's fields: classes, attributes and the anchor, with the anchors taken. */
+  /** Advanced mode's fields: classes, attributes and the anchor. */
   readonly advanced: boolean;
-  readonly anchors: readonly string[];
+  /** Why the element can't have an anchor as its own, if it can't ({@link anchorProblem}). */
+  readonly anchorProblem: (anchor: string) => string | undefined;
   /** Only the Appearance group's fields, as *Style this Feature…*'s one list (3.13a). */
   readonly appearanceOnly: boolean;
   /** With {@link appearanceOnly}, *Style this ‹component›…*'s groups (3.13b). */
@@ -507,7 +510,7 @@ export function fieldsFor(target: FieldTarget, options: FieldsOptions): EditPane
   });
 
   if (options.advanced && !options.appearanceOnly) {
-    fields.push(...advancedFields(node.props.advanced, [...options.anchors]));
+    fields.push(...advancedFields(node.props.advanced, options.anchorProblem));
   }
   if (!options.appearanceOnly) return fields;
   // The dialog's one list: the Appearance group, in the list a panel without tabs shows (3.13a).

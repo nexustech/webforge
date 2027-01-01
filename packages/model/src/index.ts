@@ -1,5 +1,14 @@
 export type { ImageConversion } from "./added-image.js";
 export { addedImage, lighterSize, looksLikeWebp } from "./added-image.js";
+export {
+  type AnchorClash,
+  anchorTaken,
+  changeAnchor,
+  type KeptAt,
+  type MovePageLink,
+  mapMenuItemLinks,
+  mapPageLinks,
+} from "./anchor-links.js";
 export type { BindableSetting, Bindings } from "./bindings.js";
 export {
   bindableSettingSchema,
@@ -342,6 +351,8 @@ export {
   findNode,
   findParent,
   isChildList,
+  nodeAtPath,
+  nodePath,
   nodesIn,
   removeNode,
   slotFieldsOf,

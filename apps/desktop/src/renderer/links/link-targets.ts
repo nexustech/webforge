@@ -1,15 +1,16 @@
 import { t } from "@webforge/i18n";
 import {
   anchorFrom,
+  anchorTaken,
   collectionById,
   copiedAnchor,
   copyHolding,
   expandSharedCopies,
-  isSharedCopy,
+  type KeptAt,
   type LinkValue,
   type NodeDoc,
+  nodeIdInShared,
   type PageId,
-  pageAnchors,
   type SiteDoc,
   sameJson,
 } from "@webforge/model";
@@ -80,36 +81,17 @@ export function createLinkTargets(
 }
 
 /**
- * Whether an anchor given to section `nodeId` of page `pageId` would clash with one in use. A
- * section in a copy gets its anchor in its shared section, so every copy of it shows it, on every
- * page: as each copy gives it (`hours-2`), it must be free on each of those pages.
- */
-function clashes(site: SiteDoc, pageId: PageId, nodeId: string): (anchor: string) => boolean {
-  const { sharedSections: shared, layout } = site;
-  const content = site.pages[pageId]?.doc.content ?? [];
-  const copy = copyHolding(content, nodeId);
-  if (copy === undefined) {
-    const taken = pageAnchors(content, shared, layout);
-    return (anchor) => taken.has(anchor);
-  }
-  const places = Object.values(site.pages).flatMap(({ doc }) => {
-    const copies = doc.content
-      .filter(isSharedCopy)
-      .filter((node) => node.props.sharedSectionId === copy.props.sharedSectionId);
-    const taken =
-      copies.length === 0 ? new Set<string>() : pageAnchors(doc.content, shared, layout);
-    return copies.map((node) => ({ taken, suffix: node.props.anchorSuffix }));
-  });
-  return (anchor) => places.some(({ taken, suffix }) => taken.has(copiedAnchor(anchor, suffix)));
-}
-
-/**
  * A new anchor for section `nodeId` of page `pageId`, linked to for the first time (F-ED-18): made
- * from its name ("Opening times" → `opening-times`), starting with a letter, and unique on its page
- * (on every page with a copy, for a section in a copy of a shared section).
+ * from its name ("Opening times" → `opening-times`), starting with a letter, and one nothing else has
+ * where it's shown ({@link anchorTaken}): on every page with a copy, for a section in a linked copy.
  */
 export function newAnchorFor(site: SiteDoc, pageId: PageId, nodeId: string, label: string): string {
-  return anchorFrom(label, clashes(site, pageId, nodeId));
+  const copy = copyHolding(site.pages[pageId]?.doc.content ?? [], nodeId);
+  const element: KeptAt =
+    copy === undefined
+      ? { on: pageId, nodeId }
+      : { on: copy.props.sharedSectionId, nodeId: nodeIdInShared(copy.props.id, nodeId) };
+  return anchorFrom(label, (anchor) => anchorTaken(site, element, anchor) !== undefined);
 }
 
 /**

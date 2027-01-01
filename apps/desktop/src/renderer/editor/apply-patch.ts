@@ -4,36 +4,14 @@ import {
   copyHolding,
   elementAt,
   exampleFields,
-  isChildList,
   type NodeDoc,
+  nodeAtPath,
   nodeIdInShared,
+  nodePath,
   type PageDoc,
   pageEntryOf,
   type SiteDoc,
 } from "@webforge/model";
-
-type Path = readonly (string | number)[];
-
-/** Where the node with `id` sits in `page`, e.g. `["content", 2, "props", "content", 0]`. */
-function nodePath(page: PageDoc, id: string): Path | undefined {
-  const search = (list: readonly NodeDoc[], path: Path): Path | undefined => {
-    for (const [index, node] of list.entries()) {
-      if (node.props.id === id) {
-        return [...path, index];
-      }
-      for (const [name, value] of Object.entries(node.props)) {
-        if (isChildList(value)) {
-          const found = search(value, [...path, index, "props", name]);
-          if (found !== undefined) {
-            return found;
-          }
-        }
-      }
-    }
-    return undefined;
-  };
-  return search(page.content, ["content"]);
-}
 
 /**
  * Sets one field of the node `nodeId` in `draft`, an Immer draft of `page`, to what `next` makes of
@@ -52,15 +30,11 @@ export function updateField(
   next: (current: unknown) => unknown,
   { keepsMarks = false }: { readonly keepsMarks?: boolean } = {},
 ): boolean {
-  const path = nodePath(page, nodeId);
+  const path = nodePath(page.content, nodeId);
   if (path === undefined) {
     return false;
   }
-  let target: unknown = draft;
-  for (const key of path) {
-    target = (target as Record<string | number, unknown>)[key];
-  }
-  const { props } = target as NodeDoc;
+  const { props } = nodeAtPath(draft.content, path);
   const before = props[field];
   const after = next(before);
   props[field] = after;

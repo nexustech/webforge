@@ -140,6 +140,24 @@ export function richTextPageLinks(html: string): { pageId: PageId; anchor?: stri
   });
 }
 
+/**
+ * `html` with its links to the site's pages going where `move` says, `undefined` leaving one as it
+ * is. Only such a link's address changes: the rest is the same, character for character.
+ */
+export function mapRichTextPageLinks(
+  html: string,
+  move: (link: {
+    pageId: PageId;
+    anchor?: string;
+  }) => { readonly pageId: PageId; readonly anchor?: string | undefined } | undefined,
+): string {
+  return html.replace(PAGE_HREF, (whole, rest: string) => {
+    const link = pageLinkOf(`${RICH_TEXT_PAGE_LINK}${rest}`);
+    const to = link === undefined ? undefined : move(link);
+    return to === undefined ? whole : `href="${richTextHref({ kind: "page", ...to })}"`;
+  });
+}
+
 /** The links to collections' lists in rich-text `html` (#940), for the broken-link check. */
 export function richTextListLinks(html: string): { collectionId: CollectionId }[] {
   return [...html.matchAll(LIST_HREF)].flatMap(([, rest = ""]) => {
