@@ -28,11 +28,15 @@ function labelOf(site: RecentSite, shown: readonly RecentSite[]): string {
   const name = clip(site.name, 50);
   const namesakes = shown.filter((other) => other.id !== site.id && other.name === site.name);
   if (namesakes.length === 0) return name;
-  const byFile = site.folder === "" || namesakes.some((other) => other.folder === site.folder);
+  // Only the files tell these apart, often by a version's name at the end: room for that too.
+  const sameFolder = namesakes.some((other) => other.folder === site.folder);
   return t("command.openRecent.inFolder", {
     name,
     // A file's name keeps its .wforge, cut in the middle (#1767); a folder's is cut at its end.
-    folder: byFile ? clipFileName(site.fileName, 25) : clip(site.folder, 25),
+    folder:
+      sameFolder || site.folder === ""
+        ? clipFileName(site.fileName, sameFolder ? 40 : 25)
+        : clip(site.folder, 25),
   });
 }
 

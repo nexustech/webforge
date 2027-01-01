@@ -215,15 +215,18 @@ describe("File › Open Recent (3.18, PF-1)", () => {
     const { registry } = await setUp(
       api([
         site("Bakery", 4),
-        site("Bakery", 3, { fileName: "Bakery (First).wforge" }),
+        // Cut as short as a folder is, both would end "…er).wforge".
+        site("Bakery", 3, { fileName: "Bakery (Before Easter).wforge" }),
+        site("Bakery", 1, { fileName: "Bakery (After the winter).wforge" }),
         site("Bakery", 2, { folder: "Old" }),
       ]),
     );
 
     expect(submenu(registry).map((command) => command.label)).toEqual([
       "Bakery (Bakery.wforge)",
-      "Bakery (Bakery (First).wforge)",
+      "Bakery (Bakery (Before Easter).wforge)",
       "Bakery (Old)",
+      "Bakery (Bakery (After the winter).wforge)",
       "Clear Recent…",
     ]);
   });
