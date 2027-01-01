@@ -153,6 +153,19 @@ ${TABLE_ROW_WRAPPER} > tr {
 ${TABLE_ROW_WRAPPER} > tr > * {
   pointer-events: auto;
 }
+/*
+ * What the row's own element can't draw without a box (#3202): an unpublished row's cells are dimmed
+ * instead, and its background colour, from a class, is its cells'. With no weight and in the site's
+ * lowest layer of styles, so any background a cell has of its own wins.
+ */
+${TABLE_ROW_WRAPPER} > tr[${HIDDEN_ATTRIBUTE}] > * {
+  opacity: 0.35;
+}
+@layer base {
+  :where(${TABLE_ROW_WRAPPER} > tr > *) {
+    background-color: inherit;
+  }
+}
 ${EMPTY_TABLE_BODY}::after {
   content: "";
   display: table-cell;
@@ -242,15 +255,16 @@ ${COMPONENT}:has(> .site-faq-item):not(${canvasChild("site-faq-item")}) .site-fa
   counter-increment: none;
   visibility: hidden;
 }
-/* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. */
-[${NOTE_ATTRIBUTE}] {
+/* An element with a note (UX-17): a dashed amber outline, inside it, so nothing moves. On Puck's
+   wrapper for a table's row, which has no box of its own. */
+[${NOTE_ATTRIBUTE}],
+${TABLE_ROW_WRAPPER}:has(> [${NOTE_ATTRIBUTE}]) {
   outline: calc(2px / var(--wf-zoom, 1)) dashed ${CHROME_COLOURS.note};
   outline-offset: calc(-2px / var(--wf-zoom, 1));
 }
-/* An element with a text that holds an example (#1228): a dotted violet outline, inside it; on
-   Puck's wrapper for one drawn by a component of its own, which a hidden marker follows. */
-[${EXAMPLE_ATTRIBUTE}]:not([hidden]),
-${COMPONENT}:has(> [${EXAMPLE_ATTRIBUTE}][hidden]) {
+/* An element with a text that holds an example (#1228): a dotted violet outline, inside it. */
+[${EXAMPLE_ATTRIBUTE}],
+${TABLE_ROW_WRAPPER}:has(> [${EXAMPLE_ATTRIBUTE}]) {
   outline: calc(2px / var(--wf-zoom, 1)) dotted ${CHROME_COLOURS.example};
   outline-offset: calc(-2px / var(--wf-zoom, 1));
 }

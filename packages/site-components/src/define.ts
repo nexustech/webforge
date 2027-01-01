@@ -9,7 +9,7 @@ import {
   responsiveBoxOf,
   type TextStyle,
 } from "@webforge/model";
-import { cloneElement, createElement, Fragment, isValidElement, type ReactNode } from "react";
+import { cloneElement, createElement, isValidElement, type ReactNode } from "react";
 import {
   APPEARANCE_FIELDS,
   appearanceBoxClasses,
@@ -30,6 +30,7 @@ import type {
 import type { BusinessFact, When } from "./component-facts.js";
 import { TOKEN_KINDS } from "./field-values.js";
 import { iconNameOf, isIconName } from "./icons.js";
+import { passesThrough } from "./on-root.js";
 import type { OwnSurface } from "./own-surface.js";
 import { withPlacedSlots } from "./placed-slots.js";
 import type { BehaviourName, DefaultsOf, FieldDef, RenderPropsOf, ValuesOf } from "./schema.js";
@@ -250,13 +251,6 @@ function valueReader(field: FieldDef, initial: unknown): (value: unknown) => unk
   // A box reads its older forms too, per device or not (1.32).
   if (field.kind === "box") return (value) => responsiveBoxOf(value);
   return field.responsive === true ? (value) => eachDevice(value, one) : one;
-}
-
-/** Whether `type` only passes its one child through: a fragment, or a context's provider. */
-function passesThrough(type: unknown): boolean {
-  if (type === Fragment) return true;
-  const kind = (type as { readonly $$typeof?: unknown } | null)?.$$typeof;
-  return kind === Symbol.for("react.context") || kind === Symbol.for("react.provider");
 }
 
 /**
