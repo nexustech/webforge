@@ -3,6 +3,7 @@ import { toast } from "@webforge/editor-ui";
 import { StoryToaster } from "@webforge/editor-ui/stories";
 import { plural, t } from "@webforge/i18n";
 import { useEffect } from "react";
+import { LONG_NAMES } from "../testing/fixtures.js";
 import { showSavedNotOpened } from "./open-site.js";
 import { type StartupNotice, showCrashNotice, showStartupNotice } from "./startup-notices.js";
 
@@ -14,7 +15,13 @@ import { type StartupNotice, showCrashNotice, showStartupNotice } from "./startu
 const SITE = { name: "Rosa's Bakery", fileName: "Rosa's Bakery.wforge", folder: "Documents" };
 
 /** Which notice the story shows. */
-type Shown = StartupNotice | "savedNotOpened" | "versionSaved" | "postsImported" | "crashed";
+type Shown =
+  | StartupNotice
+  | "savedNotOpened"
+  | "savedLongName"
+  | "versionSaved"
+  | "postsImported"
+  | "crashed";
 
 /** Shows `shown`'s notice as the window does. */
 function Notice({ shown }: { readonly shown: Shown }) {
@@ -26,6 +33,8 @@ function Notice({ shown }: { readonly shown: Shown }) {
       });
     } else if (shown === "savedNotOpened") {
       showSavedNotOpened(SITE);
+    } else if (shown === "savedLongName") {
+      showSavedNotOpened({ ...SITE, fileName: `${LONG_NAMES.site}.wforge` });
     } else if (shown === "crashed") {
       showCrashNotice({
         openCrashReports: async () => true,
@@ -68,6 +77,12 @@ export const SiteOpenedFromZip: Story = { args: { shown: "siteOpenedFromZip" } }
 
 /** A new site saved but not opened, as the person kept working on the open one (#2751). */
 export const SavedNotOpened: Story = { args: { shown: "savedNotOpened" } };
+
+/** The same, its file's name 60 characters and the window at its smallest, 960 × 600. */
+export const SavedNotOpenedLongName: Story = {
+  args: { shown: "savedLongName" },
+  tags: ["short-window"],
+};
 
 /** A version saved: where to find it, with a button there. */
 export const VersionSaved: Story = { args: { shown: "versionSaved" } };

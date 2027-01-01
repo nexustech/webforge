@@ -54,6 +54,9 @@ describe("openSiteWith", () => {
       expect(said).toHaveBeenCalledExactlyOnceWith(title, {
         description:
           "It isn't open, as you chose to keep working on this one. To open it, choose File › Open Site…",
+        // The only word of it: it stays until it's closed.
+        duration: Number.POSITIVE_INFINITY,
+        closeButton: true,
       });
       expect(restart).not.toHaveBeenCalled();
     },

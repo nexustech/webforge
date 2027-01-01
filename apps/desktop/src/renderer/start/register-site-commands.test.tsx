@@ -548,4 +548,18 @@ describe("a form that makes a site (#3162)", () => {
     expect(all.project.create.mock.lastCall?.[0]).toMatchObject({ fromBrief: true });
     expect(all.startOver).toHaveBeenCalledOnce();
   });
+
+  it("tells an AI app its site is saved, when the person kept working on the open one (#2751)", async () => {
+    onTestFinished(() => void toast.dismiss());
+    const all = setUp();
+    all.project.create.mockResolvedValue({
+      status: "canceled",
+      made: { fileName: "Bakery.wforge", folder: "Documents" },
+    });
+    await all.hand();
+    await click(createButton());
+    await all.settle();
+    expect(all.answers).toEqual(["saved"]);
+    expect(dialogTitle()).toBeNull();
+  });
 });

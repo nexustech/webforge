@@ -1,4 +1,4 @@
-import { toast } from "@webforge/editor-ui";
+import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { t } from "@webforge/i18n";
 import { emitter } from "@webforge/model/emitter";
 import { useSyncExternalStore } from "react";
@@ -191,7 +191,8 @@ export function showSavedNotOpened({ fileName: file, folder }: MadeFile): void {
     folder === ""
       ? t("site.notice.savedNotOpened.titleNoFolder", { file })
       : t("site.notice.savedNotOpened.title", { file, folder }),
-    { description: t("site.notice.savedNotOpened.description") },
+    // Nothing else says the site is there: it never opened, so it isn't in the Recent list.
+    { description: t("site.notice.savedNotOpened.description"), ...UNTIL_CLOSED },
   );
 }
 
