@@ -1,3 +1,4 @@
+import type { SiteDoc } from "@webforge/model";
 import { type FileIdentity, ProjectStore, type StoredFormats } from "@webforge/storage";
 import { timeStep, writeTimer } from "./step-timings.js";
 
@@ -23,6 +24,22 @@ export type SessionStoreOptions = {
    */
   readonly createStore?: (path: string, name: string, placed: Placed) => ProjectStore;
 };
+
+/** A site's file opened and read, which isn't the open site yet; `site` is none for an empty one. */
+export type OpenedSite = { readonly store: ProjectStore; readonly site: SiteDoc | undefined };
+
+/**
+ * Reads the site in `store`, just opened, so one this version can't read never counts as open, and
+ * is never backed up over its good backups (#3164). Closes the store when it can't, and throws why.
+ */
+export function readAsOpened(store: ProjectStore): OpenedSite {
+  try {
+    return { store, site: store.isEmpty() ? undefined : store.readSite() };
+  } catch (error) {
+    store.close();
+    throw error;
+  }
+}
 
 /** A `ProjectSession`'s ways to a site's file: the options' own, or the storage's. */
 export type SessionStores = Required<Pick<SessionStoreOptions, "openStore" | "createStore">>;

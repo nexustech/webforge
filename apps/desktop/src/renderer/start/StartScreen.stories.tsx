@@ -279,6 +279,21 @@ export const FromAnEarlyVersion: Story = {
   play: ({ canvasElement }) => chooseAFileThatFails(canvasElement),
 };
 
+/**
+ * A site this version can't read, nor any backup of it (#3164): the longest of these messages, in
+ * the app's smallest window.
+ */
+export const CannotRead: Story = {
+  tags: ["short-window"],
+  args: {
+    project: {
+      ...project(many),
+      open: async () => ({ status: "failed", reason: "unreadable" }),
+    },
+  },
+  play: ({ canvasElement }) => chooseAFileThatFails(canvasElement),
+};
+
 /** The Help tab: the shortcuts sheet and Try an example. */
 export const Help: Story = {
   play: async ({ canvasElement }) => {

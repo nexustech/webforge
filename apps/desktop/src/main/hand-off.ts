@@ -18,8 +18,11 @@ export type HandOffOptions = {
   readonly currentPath: () => string | undefined;
   /** Saves the open site, asking if it can't be, and pictures it (see `createSiteSwitch`). */
   readonly leaveSite: () => Promise<LeaveAnswer>;
-  /** Opens the site, offering its backups if it is damaged. */
-  readonly open: (path: string) => Promise<ProjectResult>;
+  /**
+   * Opens the site, offering its backups if it won't; `left` is what `leaveSite` answered, for the
+   * open site to be saved again before one is restored (#3164).
+   */
+  readonly open: (path: string, left: LeaveAnswer) => Promise<ProjectResult>;
   /** Brings the window to the front, if there is one, while the site is saved and opened. */
   readonly focus: () => void;
   /**
@@ -56,8 +59,9 @@ export function createHandOff(options: HandOffOptions) {
     // Only focus here: a window opened now would load the old site and need a reload at once.
     options.focus();
     // Kept open, as its latest changes aren't saved (#3018): the other isn't opened.
-    if ((await options.leaveSite()) === "stay") return undefined;
-    const result = await options.open(path);
+    const left = await options.leaveSite();
+    if (left === "stay") return undefined;
+    const result = await options.open(path, left);
     if (result.status === "opened") options.show(true);
     return result.status === "failed" ? result : undefined;
   };

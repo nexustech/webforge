@@ -52,6 +52,12 @@ describe("createHandOff", () => {
     expect(calls).toEqual(["focus", "leave", "open /sites/Florist.wforge", "reload"]);
   });
 
+  it("hands on what the save of the open site answered, to save it again before a restore (#3164)", async () => {
+    const { handOff, options } = setup({ leaveSite: async () => "left-unsaved" });
+    await handOff.open("/sites/Florist.wforge");
+    expect(options.open).toHaveBeenCalledWith("/sites/Florist.wforge", "left-unsaved");
+  });
+
   it("only shows the window for a launch without a site, or for the site already open", async () => {
     const { handOff, calls } = setup();
 
@@ -115,7 +121,7 @@ describe("createHandOff", () => {
     await Promise.all([first, second]);
 
     expect(options.open).toHaveBeenCalledTimes(1);
-    expect(options.open).toHaveBeenCalledWith("/sites/Two.wforge");
+    expect(options.open).toHaveBeenCalledWith("/sites/Two.wforge", "go");
   });
 
   it("opens the first and the last of several hand-offs during one open, never those between (#1778)", async () => {
@@ -136,7 +142,10 @@ describe("createHandOff", () => {
     release();
     await Promise.all(all);
 
-    expect(open.mock.calls).toEqual([["/sites/One.wforge"], ["/sites/Four.wforge"]]);
+    expect(open.mock.calls.map(([path]) => path)).toEqual([
+      "/sites/One.wforge",
+      "/sites/Four.wforge",
+    ]);
   });
 
   it("says why a site didn't open outside the queue, so the next switch needn't wait for the person (#1778)", async () => {

@@ -1,0 +1,48 @@
+import type { BackupInfo } from "./backups.js";
+import { inTime } from "./in-time.js";
+import type { BackupState, SiteReaders } from "./site/site-readers.js";
+
+/**
+ * How long a check of a site's backups may take in all, however many there are: the person waits for
+ * it, with no window yet when the site was given at launch. Five backups of 402 MB took 2.1 s (#3164).
+ */
+export const CHECK_LIMIT_MS = 5_000;
+
+/** What came of a check: see {@link BackupCheck}. */
+type BackupsChecked = {
+  /** What's known of each backup looked at, by its path; one not looked at is missing. */
+  readonly states: ReadonlyMap<string, BackupState>;
+  /** Webforge is quitting, which stopped it. */
+  readonly stopped: boolean;
+};
+
+/**
+ * Checks which of a site's backups this version can read (#3164), in a thread: `backups` in their
+ * order, until one is readable or {@link CHECK_LIMIT_MS} have passed.
+ */
+export type BackupCheck = (backups: readonly BackupInfo[]) => Promise<BackupsChecked>;
+
+/** Makes the check, each in a thread of its own that ends with it. */
+export function createBackupCheck(readers: Pick<SiteReaders, "withReader">): BackupCheck {
+  return (backups) =>
+    readers.withReader(async (reader) => {
+      const states = new Map<string, BackupState>();
+      const check = async (): Promise<BackupsChecked> => {
+        for (const { path } of backups) {
+          const state = await reader.checkSite(path);
+          if (reader.stopped()) return { states, stopped: true };
+          states.set(path, state);
+          if (state === "readable") break;
+        }
+        return { states, stopped: false };
+      };
+      const late = new Error("The check of a site's backups ran out of time");
+      try {
+        return await inTime(CHECK_LIMIT_MS, check(), () => late);
+      } catch (error) {
+        if (error !== late) throw error;
+        // The thread is stopped as this ends, and what it says after is dropped.
+        return { states, stopped: false };
+      }
+    });
+}

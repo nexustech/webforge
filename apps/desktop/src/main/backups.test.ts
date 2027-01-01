@@ -15,11 +15,17 @@ import { createSite } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createBackups, KeepCopyError } from "./backups.js";
+import { createBackups, KeepCopyError, NotPutBackError } from "./backups.js";
 
 // A write-protected file can't be replaced or deleted, as in the app on Windows (#2468): Linux and
 // macOS allow both, and the Node the tests run in deletes one where Electron's refuses.
-const disk = vi.hoisted(() => ({ full: false }));
+const disk = vi.hoisted(() => ({
+  full: false,
+  /** Whether another program holds a file, so this rename fails (#3164). */
+  held: (_from: string, _to: string): boolean => false,
+  /** A network drive that doesn't say which file is which. */
+  nameless: false,
+}));
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
   const refuseProtected = (path: string) => {
@@ -34,8 +40,15 @@ vi.mock("node:fs", async (importOriginal) => {
       fs.writeSync(fd, bytes, offset, 1);
       throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
     },
+    statSync: (path: string, options?: Parameters<typeof fs.statSync>[1]) => {
+      const info = fs.statSync(path, options);
+      return disk.nameless && options?.bigint === true
+        ? Object.assign(info ?? {}, { ino: 0n })
+        : info;
+    },
     renameSync: (from: string, to: string) => {
       refuseProtected(to);
+      if (disk.held(from, to)) throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
       fs.renameSync(from, to);
     },
     rmSync: (path: string, options?: Parameters<typeof fs.rmSync>[1]) => {
@@ -192,10 +205,10 @@ describe("createBackups", () => {
     writeFileSync(sitePath, "damaged");
     clock = new Date("2026-10-21T09:00:00.000Z");
 
-    const damaged = all.restore(backup.path, sitePath);
+    const { aside: damaged } = all.restore(backup.path, sitePath);
 
     expect(damaged).toBe(join(dir, "sites", "Bakery (damaged 20261021-090000-000).wforge"));
-    expect(existsSync(damaged)).toBe(true);
+    expect(existsSync(damaged ?? "")).toBe(true);
     store = ProjectStore.open(sitePath);
     expect(store.readSite()).toEqual(site);
   });
@@ -208,6 +221,148 @@ describe("createBackups", () => {
 
     expect(readdirSync(join(dir, "sites"))).toEqual(["Bakery.wforge"]);
     store = ProjectStore.create(join(dir, "other.wforge"), { name: "Other" });
+  });
+
+  describe("a restore that doesn't work out (#3164)", () => {
+    const sites = () => readdirSync(join(dir, "sites")).sort();
+    const ASIDE = "Bakery (before restoring 20261021-090000-000).wforge";
+    let backup: string;
+    let whole: Buffer;
+
+    beforeEach(async () => {
+      backup = (await backups().take(store, sitePath)).path;
+      whole = readFileSync(backup);
+      store.close();
+      writeFileSync(sitePath, "the site's own file");
+      clock = new Date("2026-10-21T09:00:00.000Z");
+    });
+    afterEach(() => {
+      disk.held = () => false;
+      disk.nameless = false;
+      // Whatever became of the restore, the backup is still in its folder.
+      expect(readFileSync(backup).equals(whole)).toBe(true);
+      store = ProjectStore.create(join(dir, "other.wforge"), { name: "Other" });
+    });
+
+    it("names the file set aside for what it is, and puts it back when undone", () => {
+      const restored = backups().restore(backup, sitePath, "refused");
+      expect(sites()).toEqual([ASIDE, "Bakery.wforge"]);
+      expect(basename(restored.aside ?? "")).toBe(ASIDE);
+
+      restored.undo();
+
+      expect(sites()).toEqual(["Bakery.wforge"]);
+      expect(readFileSync(sitePath, "utf8")).toBe("the site's own file");
+    });
+
+    it("leaves the site's file in its place when a backup can't take it", () => {
+      for (const step of ["aside", "in place"]) {
+        disk.held = (from, to) =>
+          step === "aside"
+            ? from === sitePath
+            : to === sitePath && /restoring/.test(from) && /tmp$/.test(from);
+        expect(() => backups().restore(backup, sitePath, "refused")).toThrow("EBUSY");
+        expect(sites()).toEqual(["Bakery.wforge"]);
+        expect(readFileSync(sitePath, "utf8")).toBe("the site's own file");
+      }
+    });
+
+    it("says where the site's file is when it can't go back, as a backup couldn't take its place", () => {
+      disk.held = (_from, to) => to === sitePath;
+      expect(() => backups().restore(backup, sitePath, "refused")).toThrow(NotPutBackError);
+      expect(readFileSync(join(dir, "sites", ASIDE), "utf8")).toBe("the site's own file");
+      // And leaves no hidden copy of the backup.
+      expect(sites()).toEqual([ASIDE]);
+    });
+
+    it("restores a backup when the site's file has gone by then, and undoes only that", () => {
+      rmSync(sitePath);
+      const restored = backups().restore(backup, sitePath, "damaged");
+      expect(restored.aside).toBeUndefined();
+      expect(sites()).toEqual(["Bakery.wforge"]);
+      expect(readFileSync(sitePath).equals(whole)).toBe(true);
+
+      restored.undo();
+      expect(sites()).toEqual([]);
+    });
+
+    it("deletes nothing it can't tell is its own copy, on a drive that doesn't say", () => {
+      disk.nameless = true;
+      const kept = backups().restore(backup, sitePath);
+      kept.undo();
+      expect(readFileSync(sitePath, "utf8")).toBe("the site's own file");
+
+      rmSync(sitePath);
+      backups().restore(backup, sitePath).undo();
+      expect(sites()).toEqual(["Bakery.wforge"]);
+    });
+
+    it("leaves nothing behind when a backup can't take the place of a file that has gone", () => {
+      rmSync(sitePath);
+      disk.held = (_from, to) => to === sitePath;
+      expect(() => backups().restore(backup, sitePath)).toThrow("EBUSY");
+      expect(sites()).toEqual([]);
+    });
+
+    it("puts the site's file back when the restored copy has gone by then", () => {
+      const restored = backups().restore(backup, sitePath, "refused");
+      rmSync(sitePath);
+
+      restored.undo();
+      expect(sites()).toEqual(["Bakery.wforge"]);
+      expect(readFileSync(sitePath, "utf8")).toBe("the site's own file");
+    });
+
+    it.each([true, false])(
+      "never moves or deletes a file another program put there since (the site's own kept: %s)",
+      (own) => {
+        if (!own) rmSync(sitePath);
+        const restored = backups().restore(backup, sitePath, "refused");
+        rmSync(sitePath);
+        writeFileSync(sitePath, "another program's file");
+
+        if (own) expect(() => restored.undo()).toThrow(NotPutBackError);
+        else restored.undo();
+
+        expect(readFileSync(sitePath, "utf8")).toBe("another program's file");
+        expect(sites()).toEqual(own ? [ASIDE, "Bakery.wforge"] : ["Bakery.wforge"]);
+      },
+    );
+
+    it.each([
+      [
+        "the restored copy can't be moved",
+        (from: string, _to: string) => from === sitePath,
+        "Bakery.wforge",
+      ],
+      [
+        "the site's file can't be moved",
+        (from: string, _to: string) => from.endsWith(ASIDE),
+        "Bakery.wforge",
+      ],
+      [
+        "neither can take its place",
+        (_from: string, to: string) => to === sitePath,
+        ".Bakery.wforge.restored.tmp",
+      ],
+    ])("deletes nothing when undoing fails: %s", (_how, held, copy) => {
+      const restored = backups().restore(backup, sitePath, "refused");
+      disk.held = held;
+
+      let error: unknown;
+      try {
+        restored.undo();
+      } catch (thrown) {
+        error = thrown;
+      }
+
+      expect(error).toBeInstanceOf(NotPutBackError);
+      expect((error as NotPutBackError).path).toBe(join(dir, "sites", ASIDE));
+      expect(readFileSync(join(dir, "sites", ASIDE), "utf8")).toBe("the site's own file");
+      // The restored copy too: back in its place if it can be, or under its temporary name.
+      expect(sites().filter((name) => name !== ASIDE)).toEqual([copy]);
+      expect(readFileSync(join(dir, "sites", copy)).equals(whole)).toBe(true);
+    });
   });
 });
 

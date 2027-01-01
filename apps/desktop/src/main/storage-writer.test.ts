@@ -583,6 +583,21 @@ describe("the storage writer thread (R13b)", () => {
   );
 
   it(
+    "checks a site's backup while main's thread stays free, held 5 s (#3164)",
+    async () => {
+      const backup = join(tempDir(), "backup.wforge");
+      siteFileWithVersion(backup, bakery);
+      const readers = createSiteReaders(() => createStorageWriter(stalledThread("check-site")));
+      await staysFree(() =>
+        readers.withReader(async (reader) => {
+          expect(await reader.checkSite(backup)).toBe("readable");
+        }),
+      );
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
     "saves what was typed while a version is read, once Webforge closes and stops the read (#2751)",
     async () => {
       const open = join(tempDir(), "Bakery.wforge");

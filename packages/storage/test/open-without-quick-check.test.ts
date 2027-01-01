@@ -20,10 +20,10 @@ function siteFile(): string {
 
 /**
  * The jobs that may leave the check out, by their method in the storage writer's `writer-jobs.ts`:
- * each reads, in a thread, the file of the site main has open, which main checked as it opened it.
- * The backups' copy (#3164) is the only other one allowed, and joins the list with its own change.
+ * `readVersion` reads, in a thread, the file of the site main has open, which main checked as it
+ * opened it; `checkSite` checks a backup (#3164), which is checked whole if it's restored and opened.
  */
-const JOBS = ["readVersion"];
+const JOBS = ["readVersion", "checkSite"];
 
 describe("ProjectStore.openWithoutQuickCheck (#2751)", () => {
   it("leaves out SQLite's check of the whole file, and only reads", () => {
@@ -57,7 +57,7 @@ describe("ProjectStore.openWithoutQuickCheck (#2751)", () => {
     expect(() => ProjectStore.openWithoutQuickCheck(path)).toThrow("parts of two commits");
   });
 
-  it("is used only by the jobs that read the open site's file in a thread", () => {
+  it("is used only by the jobs that may leave the check out", () => {
     const root = fileURLToPath(new URL("../../../", import.meta.url));
     const sources = ["apps", "packages"].flatMap((group) =>
       readdirSync(join(root, group)).flatMap((name) => {
