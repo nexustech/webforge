@@ -6,4 +6,5 @@ export const projectApi = (call: CallEntry, listen: Listen): ProjectApi => ({
   ...callsOf(call, projectChannels),
   onChosen: (listener) => listen(projectEvents.chosen, listener),
   onAsking: (listener) => listen(projectEvents.asking, listener),
+  onAskingUnsaved: (listener) => listen(projectEvents.askingUnsaved, listener),
 });

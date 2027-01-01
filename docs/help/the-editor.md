@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 # The editor
@@ -68,7 +68,7 @@ The **Design | Content** switch in the title bar sets what you can change.
 - **Design** (the usual): change everything.
 - **Content:** change the words and images only. You can't add, move, delete or restyle anything, so nothing can be knocked out of place by accident. Handy when someone else updates prices or opening hours.
 
-{appName} remembers the mode with each site.
+{appName} remembers the mode with each site. If it can't, a message says so, and the site may open in the other mode next time.
 
 ## Simple and Advanced mode
 

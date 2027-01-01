@@ -4,10 +4,13 @@ import type { ThemeTokens } from "@webforge/model";
 import { inverseColors, oklchCss, radiusCss, THEME_PRESETS } from "@webforge/themes";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type CSSProperties, useId } from "react";
+import { useStore } from "zustand";
 import type { OwnTheme } from "../../../shared/ipc/themes.js";
+import type { OwnThemes } from "../../editor/own-themes.js";
 import { previewFamily } from "../../fields/index.js";
 import { ThemeWords, themeWordsLabels } from "../../shell/ThemeWords.js";
 import { presetAbout } from "../../shell/theme-names.js";
+import { OwnThemesUnread } from "../OwnThemesUnread.js";
 import { themeName } from "../theme-edits.js";
 
 /** A theme's colours, fonts and corners as CSS variables, for its card's preview. */
@@ -111,6 +114,8 @@ type StudioThemesProps = {
   readonly theme: ThemeTokens;
   /** The person's own themes (2.23), listed first. */
   readonly own: readonly OwnTheme[];
+  /** Where they're read from, which says when they can't be (#3162). */
+  readonly ownThemes: OwnThemes;
   /** Uses a theme: one of the person's own or a built-in one (asked first, D7). */
   readonly onChoose: (theme: ThemeTokens) => void;
   /** *New theme…*: starts one of the person's own. */
@@ -142,6 +147,7 @@ const GRID = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr)
 export function StudioThemes({
   theme,
   own,
+  ownThemes,
   onChoose,
   onNew,
   onRename,
@@ -149,6 +155,7 @@ export function StudioThemes({
 }: StudioThemesProps) {
   const mineId = useId();
   const builtInId = useId();
+  const unread = useStore(ownThemes.store, ({ read }) => read === "failed");
   return (
     <div className="flex flex-col gap-2" data-setting="preset">
       <section aria-labelledby={mineId} className="flex flex-col gap-1">
@@ -166,7 +173,8 @@ export function StudioThemes({
             {t("theme.own.new")}
           </Button>
         </div>
-        {own.length === 0 ? (
+        <OwnThemesUnread ownThemes={ownThemes} className="px-1" />
+        {own.length === 0 && unread ? null : own.length === 0 ? (
           <EmptyState>{t("theme.own.none")}</EmptyState>
         ) : (
           <ul aria-labelledby={mineId} className={GRID}>

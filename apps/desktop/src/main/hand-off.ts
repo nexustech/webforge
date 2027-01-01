@@ -9,6 +9,9 @@ import type { PreferencesStore } from "./preferences.js";
 import { samePath } from "./site/site-paths.js";
 import type { LeaveAnswer } from "./site/site-switch.js";
 
+/** Why a site didn't open, and the new site's file, if one was saved (#3162). */
+type OpenFailure = Extract<ProjectResult, { status: "failed" }>;
+
 /** Options of {@link createHandOff}. */
 export type HandOffOptions = {
   /** The open site's file, if any. */
@@ -28,7 +31,7 @@ export type HandOffOptions = {
    * Tells the user why the site didn't open; the site that was open stays open. True when they
    * asked to choose another file (#1733).
    */
-  readonly failed: (reason: ProjectFailureReason) => Promise<boolean>;
+  readonly failed: (failure: OpenFailure) => Promise<boolean>;
   /** The system's dialog to choose a site to open (#1733): its path, or undefined if canceled. */
   readonly chooseSite: () => Promise<string | undefined>;
   /** Main's one switch of site at a time, shared with the renderer's opens (#1778). */
@@ -44,7 +47,7 @@ export type HandOffOptions = {
  */
 export function createHandOff(options: HandOffOptions) {
   /** The switch itself, in the queue: a failed open's reason, said after it, outside the queue. */
-  const run = async (path: string | undefined): Promise<ProjectFailureReason | undefined> => {
+  const run = async (path: string | undefined): Promise<OpenFailure | undefined> => {
     const current = options.currentPath();
     if (path === undefined || (current !== undefined && samePath(current, path))) {
       options.show(false);
@@ -56,31 +59,39 @@ export function createHandOff(options: HandOffOptions) {
     if ((await options.leaveSite()) === "stay") return undefined;
     const result = await options.open(path);
     if (result.status === "opened") options.show(true);
-    return result.status === "failed" ? result.reason : undefined;
+    return result.status === "failed" ? result : undefined;
   };
   /** Opens `path` in the running window, or just shows the window when there is none. */
   const open = async (path: string | undefined): Promise<void> => {
     try {
       // Superseded by a later hand-off or open while it waited: nothing to do.
-      const reason = await options.queue.run(
+      const failure = await options.queue.run(
         () => run(path),
         () => undefined,
       );
       // Its message and the choice of another file wait for the person, so never in the queue.
-      if (reason !== undefined) await failed(reason);
+      if (failure !== undefined) await failed(failure);
     } catch {
       // A failed hand-off never blocks the next one; `failed` has told the user what it could.
     }
   };
   // Says why, and hands over another file if one is chosen, after this one (#1733).
-  const failed = async (reason: ProjectFailureReason) => {
-    if (!(await options.failed(reason))) return;
+  const failed = async (failure: OpenFailure) => {
+    if (!(await options.failed(failure))) return;
     const chosen = await options.chooseSite();
     if (chosen !== undefined) void open(chosen);
   };
 
   return {
     open,
+    /**
+     * What came of a site asked for by a page a hand-off has replaced since (#3162): the window
+     * starts over with it, or the person is told why it didn't open, as nobody else would.
+     */
+    answered(result: ProjectResult): void {
+      if (result.status === "opened") options.show(true);
+      if (result.status === "failed") void failed(result).catch(() => undefined);
+    },
     /**
      * A site the system handed over at launch that didn't open (#1733): said as a hand-off says
      * it, once `window` shows, as the start screen it falls back to doesn't know of it.
@@ -89,7 +100,7 @@ export function createHandOff(options: HandOffOptions) {
       window: Pick<BrowserWindow, "isVisible" | "once"> | undefined,
       reason: ProjectFailureReason,
     ): void {
-      const tell = () => void failed(reason).catch(() => undefined);
+      const tell = () => void failed({ status: "failed", reason }).catch(() => undefined);
       if (window === undefined || window.isVisible()) tell();
       else window.once("show", tell);
     },
@@ -127,15 +138,16 @@ export function handOffWindow(
         window.webContents.reload();
       }
     },
-    failed: async (reason) => {
+    failed: async (failure) => {
       // Buttons named for what they do, never OK (#1733, UI rules §8.5): another file helps
       // unless the site is newer than this copy of Webforge, which the message says to update.
-      const another = reason !== "newer-format";
+      // Nor for a site that couldn't be made (#3162).
+      const another = failure.reason !== "newer-format" && failure.reason !== "not-made";
       const buttons = another ? [t("site.start.openAnother"), t("ui.close")] : [t("ui.close")];
       const close = buttons.length - 1;
       const options = {
         type: "warning" as const,
-        message: openFailureMessage(reason),
+        message: openFailureMessage(failure),
         buttons,
         defaultId: close,
         cancelId: close,

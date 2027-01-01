@@ -206,11 +206,11 @@ export function createWriterJobs(
       }
     };
     try {
-      buildSiteFile(sitePath, name, { assets: ready.map(assetOf), site }, timed);
+      const file = buildSiteFile(sitePath, name, { assets: ready.map(assetOf), site }, timed);
+      return { status: "built", steps, ...(file === undefined ? {} : { file }) };
     } catch (error) {
       return { status: "failed", code: errorCode(error) };
     }
-    return { status: "built", steps };
   };
   return {
     async prepare(

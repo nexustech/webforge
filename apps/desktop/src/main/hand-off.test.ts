@@ -32,7 +32,7 @@ function setup(overrides: Partial<HandOffOptions> = {}) {
     show: vi.fn((reload: boolean) => {
       calls.push(reload ? "reload" : "show");
     }),
-    failed: vi.fn(async (reason: string) => {
+    failed: vi.fn(async ({ reason }: { reason: string }) => {
       calls.push(`failed ${reason}`);
       return false;
     }),
@@ -177,7 +177,7 @@ describe("createHandOff after a site that can't open (#1733)", () => {
         calls.push(`open ${path}`);
         return path.endsWith("Gone.wforge") ? missing : opened;
       }),
-      failed: vi.fn(async (reason: string) => {
+      failed: vi.fn(async ({ reason }: { reason: string }) => {
         calls.push(`failed ${reason}`);
         return true;
       }),
@@ -227,11 +227,11 @@ describe("createHandOff after a site that can't open (#1733)", () => {
     handOff.failedAtLaunch(window as never, "corrupt");
     expect(options.failed).not.toHaveBeenCalled();
     listeners.get("show")?.();
-    expect(options.failed).toHaveBeenCalledWith("corrupt");
+    expect(options.failed).toHaveBeenCalledWith({ status: "failed", reason: "corrupt" });
 
     const shown = setup();
     shown.handOff.failedAtLaunch({ isVisible: () => true, once: vi.fn() } as never, "not-found");
-    expect(shown.options.failed).toHaveBeenCalledWith("not-found");
+    expect(shown.options.failed).toHaveBeenCalledWith({ status: "failed", reason: "not-found" });
   });
 });
 
@@ -275,7 +275,7 @@ describe("handOffWindow (#985)", () => {
   it("tells the person why the site didn't open, over the window when there is one", async () => {
     const { parts, deps, editor } = window();
 
-    await parts.failed("not-found");
+    await parts.failed({ status: "failed", reason: "not-found" });
 
     expect(deps.dialog.showMessageBox).toHaveBeenCalledWith(
       editor,
@@ -286,7 +286,7 @@ describe("handOffWindow (#985)", () => {
   it("names its buttons, never OK, and says when another file is wanted (#1733)", async () => {
     const { parts, deps, editor } = window();
 
-    await expect(parts.failed("not-found")).resolves.toBe(true);
+    await expect(parts.failed({ status: "failed", reason: "not-found" })).resolves.toBe(true);
 
     expect(deps.dialog.showMessageBox).toHaveBeenCalledWith(editor, {
       type: "warning",
@@ -297,13 +297,18 @@ describe("handOffWindow (#985)", () => {
       cancelId: 1,
       noLink: true,
     });
-    await expect(window({}, 1).parts.failed("corrupt")).resolves.toBe(false);
+    await expect(window({}, 1).parts.failed({ status: "failed", reason: "corrupt" })).resolves.toBe(
+      false,
+    );
   });
 
-  it("offers only Close for a site saved by a newer version, which no other file fixes (#1733)", async () => {
+  it.each([
+    ["saved by a newer version, which no other file fixes (#1733)", "newer-format"],
+    ["that couldn't be made, where no file was chosen to open (#3162)", "not-made"],
+  ] as const)("offers only Close for a site %s", async (_, reason) => {
     const { parts, deps } = window({ open: false });
 
-    await expect(parts.failed("newer-format")).resolves.toBe(false);
+    await expect(parts.failed({ status: "failed", reason })).resolves.toBe(false);
 
     expect(deps.dialog.showMessageBox).toHaveBeenCalledWith(
       expect.objectContaining({ buttons: ["Close"], defaultId: 0, cancelId: 0 }),

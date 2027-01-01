@@ -10,7 +10,7 @@ import {
   webpOf,
   webpPicture,
 } from "@webforge/model/testing";
-import { ProjectStore, VacuumFailedError } from "@webforge/storage";
+import { fileIdentity, ProjectStore, VacuumFailedError } from "@webforge/storage";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
 import { describe, expect, it, vi } from "vitest";
@@ -101,7 +101,10 @@ describe("createWriterJobs", () => {
         "flush the new file",
         "move into place",
       ].map((step) => ({ step, ms: expect.any(Number), at: expect.any(Number) })),
+      // Taken before it was moved into place, which leaves it as it was, on every system (#3162).
+      file: fileIdentity(sitePath),
     });
+    expect(fileIdentity(sitePath)).toBeDefined();
     const store = ProjectStore.open(sitePath);
     try {
       expect(store.info.name).toBe("Bakery");

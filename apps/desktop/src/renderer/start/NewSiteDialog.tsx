@@ -1,5 +1,4 @@
 import {
-  Button,
   Dialog,
   DialogCancel,
   DialogContent,
@@ -13,6 +12,7 @@ import {
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
+  useOpeningKey,
   useUnsavedChanges,
 } from "@webforge/editor-ui";
 import { formatFacts, plural, reason, t } from "@webforge/i18n";
@@ -23,6 +23,7 @@ import { FileIcon } from "lucide-react";
 import { useId, useState } from "react";
 import type { NewSiteRequest } from "../../shared/ipc/project.js";
 import type { TemplateSummary } from "../../shared/ipc/templates.js";
+import { CreateSiteButton, heldBy, type MakingProps, MakingStatus } from "./MakingSite.js";
 import { StartingPointCard } from "./StartingPointCard.js";
 import { TemplateDetails } from "./TemplateDetails.js";
 import { TemplatePreview } from "./TemplatePreview.js";
@@ -30,7 +31,7 @@ import { ThemeList } from "./ThemeList.js";
 import { TEMPLATE_GRID, templateName } from "./template-labels.js";
 
 /** Props of {@link NewSiteDialog}. */
-export type NewSiteDialogProps = {
+export type NewSiteDialogProps = MakingProps & {
   readonly open: boolean;
   /** The templates the app ships, as main lists them. */
   readonly templates: readonly TemplateSummary[];
@@ -69,18 +70,24 @@ export function arrangeTemplates<T extends { readonly category: string }>(
  * New Site (2.14a, F-SITE-1, LF-11, as Bootstrap Studio's New Design): the site's name and theme
  * on the left, with Create; on the right, *Blank site* and the templates, filtered by business
  * type and sorted by name or type, each with a Details preview. Choosing a template switches to
- * its theme, which can then be changed. Main makes the site.
+ * its theme, which can then be changed. Main makes the site; until it has answered, the dialog is
+ * held as it is, so a cancelled Save window or a failure leaves every answer there (#3162).
  */
 export function NewSiteDialog({ open, onCancel, ...body }: NewSiteDialogProps) {
+  const opening = useOpeningKey(open);
   return (
     <Dialog
       open={open}
+      held={heldBy(body.making)}
       onOpenChange={(next) => {
         if (!next) onCancel();
       }}
     >
-      {/* The content mounts with each opening, so the dialog starts afresh every time. */}
-      <DialogContent className="flex [--dialog-height:min(44rem,var(--dialog-max-height))] h-(--dialog-height) flex-col sm:max-w-5xl">
+      {/* Drawn afresh for each opening, also one while the last still fades out (#2832). */}
+      <DialogContent
+        key={opening}
+        className="flex [--dialog-height:min(44rem,var(--dialog-max-height))] h-(--dialog-height) flex-col sm:max-w-5xl"
+      >
         <NewSiteBody {...body} onCancel={onCancel} />
       </DialogContent>
     </Dialog>
@@ -90,6 +97,8 @@ export function NewSiteDialog({ open, onCancel, ...body }: NewSiteDialogProps) {
 function NewSiteBody({
   templates,
   templatesFailed = false,
+  making,
+  refused,
   onCreate,
   onCancel,
 }: Omit<NewSiteDialogProps, "open">) {
@@ -127,7 +136,7 @@ function NewSiteBody({
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        if (trimmed === "") return;
+        if (trimmed === "" || making !== undefined) return;
         // The name replaces the template's sample business (QS-2), in its copy as well.
         onCreate({
           name: trimmed,
@@ -141,7 +150,7 @@ function NewSiteBody({
         <DialogTitle>{t("newSite.title")}</DialogTitle>
         <DialogDescription>{t("newSite.description")}</DialogDescription>
       </DialogHeader>
-      <div className="flex min-h-0 flex-1 gap-4">
+      <div className="flex min-h-0 flex-1 gap-4" inert={making !== undefined}>
         <div className="flex w-60 shrink-0 flex-col gap-3">
           <TextInput
             label={t("newSite.name")}
@@ -209,7 +218,9 @@ function NewSiteBody({
                 </span>
               </div>
               {templatesFailed ? (
-                <EmptyState>{t("newSite.templatesFailed")}</EmptyState>
+                <div role="alert">
+                  <EmptyState>{t("newSite.templatesFailed")}</EmptyState>
+                </div>
               ) : shown.length === 0 ? (
                 <EmptyState>{t("newSite.noTemplates")}</EmptyState>
               ) : (
@@ -236,12 +247,17 @@ function NewSiteBody({
         </ScrollArea>
       </div>
       {/* At the bottom right, as every dialog has them (#1444), not under the left column. */}
-      <DialogFooter>
+      <DialogFooter className="sm:items-end">
+        <MakingStatus making={making} refused={refused} />
         <DialogCancel onClick={onCancel}>{t("newSite.cancel")}</DialogCancel>
         {/* Off without a name, saying so (#1451); the form's submit checks it too, for Enter. */}
-        <Button type="submit" unavailable={trimmed === "" && reason("newSite.create.noName")}>
+        <CreateSiteButton
+          type="submit"
+          making={making}
+          unavailable={trimmed === "" && reason("newSite.create.noName")}
+        >
           {t("newSite.create")}
-        </Button>
+        </CreateSiteButton>
       </DialogFooter>
       <TemplateDetails
         template={details}

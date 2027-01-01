@@ -12,9 +12,17 @@ import { reportFailure } from "../log.js";
 import { offerTour } from "../onboarding/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { ShellArea, StartContext } from "../shell/shell-context.js";
+import { recordUsage } from "../usage.js";
 import { NewSiteDialog } from "./NewSiteDialog.js";
-import { openSiteWith, siteAsking, siteChosen } from "./open-site.js";
-import { QuickStartDialog } from "./QuickStartDialog.js";
+import {
+  type OpenOutcome,
+  openSiteWith,
+  siteAsking,
+  siteAskingUnsaved,
+  siteChosen,
+  useSiteOpeningWait,
+} from "./open-site.js";
+import { QuickStartDialog, type QuickStartStep } from "./QuickStartDialog.js";
 import { answersFromBrief, type QuickStartAnswers } from "./quick-start.js";
 import { registerOpenRecent } from "./register-open-recent.js";
 import type { StartupNotice } from "./startup-notices.js";
@@ -37,6 +45,10 @@ type Open = {
   readonly askAbout?: boolean;
   /** The language a new site starts in, for the quick start's choice (#3150); none if unknown. */
   readonly siteLanguage?: string | undefined;
+  /** Main is asked to make its site (#3162): it stays as it is, held, until main has answered. */
+  readonly making?: boolean;
+  /** Why main made no site, beside its buttons: a new object each time. */
+  readonly refused?: { readonly message: string } | undefined;
 };
 
 /** Whether the assistant is on, so the quick start asks about the business (QS-7); no if unsure. */
@@ -91,8 +103,8 @@ function openWith(
   request: () => Promise<ProjectResult>,
   notice?: StartupNotice,
 ) {
-  void openSiteWith(request, startOver, { choosing: true, notice }).then((message) => {
-    if (message !== undefined) toast.error(message);
+  void openSiteWith(request, startOver, { choosing: true, notice }).then((outcome) => {
+    if (outcome.status === "failed") toast.error(outcome.message);
   });
 }
 
@@ -138,57 +150,74 @@ export function registerSiteCommands({
   /**
    * Runs a command's read in an opening of its own, then shows its dialog, unless something else
    * has opened since: the latest command wins. A brief shown (an AI app can run the commands too)
-   * hears it came to nothing.
+   * hears it came to nothing. Does nothing while a form waits for main to make its site (#3162):
+   * replaced, what's typed and chosen there would be gone if none is made.
    */
-  const showRead = (read: Promise<Open>) => {
+  const showRead = async (read: () => Promise<Open>) => {
+    if (open.getState()?.making === true) return;
     openings.end();
     const set = openings.setter();
     commandRead = set;
-    return read.then((next) => {
-      if (!set.live()) return;
-      decline();
-      show(next);
-    });
+    const next = await read();
+    if (!set.live() || open.getState()?.making === true) return;
+    decline();
+    show(next);
   };
 
-  const create = (request: NewSiteRequest) => {
+  /**
+   * Makes the site the form shown asks for (#3162). The form stays, held, until main has answered:
+   * a cancelled Save window, or a site that couldn't be made, leaves it as it was, with why beside
+   * its buttons, and its brief unanswered, as the person may still make it. `step` is the quick
+   * start's, for the site it makes itself; a template's example, or New Site's site, has none.
+   */
+  const make = async (request: NewSiteRequest, step?: QuickStartStep) => {
     const shown = open.getState();
-    const brief = shown?.brief;
-    const quickStart = shown?.dialog === "quickStart";
-    show(null);
-    // A site the quick start made opens with the tour offered (OB-1), asked for before the window
-    // starts over with it: not one an AI app started from its brief, which it goes on to build, the
-    // tour over it in the way (#1246). Help › Take the Tour still has it.
-    const made = async () => {
+    if (shown === null || shown.making === true) return;
+    const fromBrief = step === undefined ? undefined : shown.brief;
+    const asked: Open = { ...shown, making: true, refused: undefined };
+    open.setState(asked, true);
+    const create = async () => {
       const result = await project.create(
-        brief === undefined ? request : { ...request, fromBrief: true },
+        fromBrief === undefined ? request : { ...request, fromBrief: true },
       );
-      if (result.status === "opened" && quickStart && brief === undefined) {
-        await offerTour(prefs);
+      if (result.status === "opened" && step !== undefined) {
+        recordUsage({ kind: "quickStart", outcome: "created", step });
+        // A site the quick start made opens with the tour offered (OB-1), asked for before the
+        // window starts over with it: not one an AI app started from its brief, which it goes on
+        // to build, the tour over it in the way (#1246). Help › Take the Tour still has it.
+        if (fromBrief === undefined) await offerTour(prefs);
       }
       return result;
     };
-    if (brief === undefined) {
-      openWith(startOver, made, "siteCreated");
+    const outcome: OpenOutcome = await openSiteWith(
+      create,
+      () => {
+        // The AI app hears what came of its brief before the window starts over with the new site:
+        // an example isn't what it asked for.
+        const told = shown.brief?.answer(fromBrief === undefined ? "declined" : "created");
+        if (told === undefined) startOver();
+        else void told.finally(startOver);
+      },
+      { choosing: true, saidByForm: true, notice: "siteCreated" },
+    );
+    if (outcome.status === "opened") return;
+    const refused = outcome.status === "failed" ? { message: outcome.message } : undefined;
+    if (open.getState() === asked) {
+      open.setState({ ...shown, refused }, true);
       return;
     }
-    // The AI app hears it was made before the window starts over with the new site.
-    let created = false;
-    void openSiteWith(
-      made,
-      () => {
-        created = true;
-        void brief.answer("created").finally(startOver);
-      },
-      { choosing: true, notice: "siteCreated" },
-    ).then((message) => {
-      if (message !== undefined) toast.error(message);
-      if (!created) void brief.answer("declined");
-    });
+    // The form was closed meanwhile, so it can't say so itself.
+    void shown.brief?.answer("declined");
+    if (refused !== undefined) toast.error(refused.message);
   };
 
   function SiteDialogs() {
     const shown = useStore(open);
+    const wait = useSiteOpeningWait();
+    const made = {
+      making: shown?.making === true ? (wait ?? "main") : undefined,
+      refused: shown?.refused,
+    };
     const read: Listed = {
       templates: shown?.templates ?? [],
       templatesFailed: shown?.templatesFailed === true,
@@ -198,25 +227,23 @@ export function registerSiteCommands({
         <NewSiteDialog
           open={shown?.dialog === "newSite"}
           {...read}
-          onCreate={create}
+          {...made}
+          onCreate={(request) => void make(request)}
           onCancel={() => show(null)}
         />
         <QuickStartDialog
           open={shown?.dialog === "quickStart"}
           {...read}
+          {...made}
           askAbout={shown?.askAbout === true}
           siteLanguage={shown?.siteLanguage}
           // A brief opens it filled in, on the step the person checks last.
           {...(shown?.brief === undefined
             ? {}
             : { initialAnswers: shown.brief.answers, initialStep: "details" as const })}
-          onCreate={create}
-          onTryExample={(template) => {
-            // The example is the template's, not the brief's.
-            decline();
-            show(null);
-            openWith(startOver, () => project.create(exampleRequest(template)), "siteCreated");
-          }}
+          onCreate={(request, step) => void make(request, step)}
+          // The example is the template's, not the quick start's own site.
+          onTryExample={(template) => void make(exampleRequest(template))}
           // New Site, with the templates already listed: one click away (QS-4).
           onChooseTemplate={() => {
             decline();
@@ -283,11 +310,13 @@ export function registerSiteCommands({
     // (#1788).
     ...(project.onChosen === undefined ? [] : [project.onChosen(siteChosen)]),
     ...(project.onAsking === undefined ? [] : [project.onAsking(siteAsking)]),
+    ...(project.onAskingUnsaved === undefined ? [] : [project.onAskingUnsaved(siteAskingUnsaved)]),
     windowDialogs.register({
       id: "siteCommands",
       component: SiteDialogs,
       close: () => {
-        decline();
+        // Closed while main makes its site: its brief is answered once main has (`make`).
+        if (open.getState()?.making !== true) decline();
         show(null);
       },
     }),
@@ -295,14 +324,14 @@ export function registerSiteCommands({
       id: COMMAND_IDS.newSite,
       label: t("command.newSite"),
       menu: "file",
-      run: () => showRead(listed().then((read): Open => ({ dialog: "newSite", ...read }))),
+      run: () => showRead(() => listed().then((read): Open => ({ dialog: "newSite", ...read }))),
     }),
     commands.register({
       id: COMMAND_IDS.quickStart,
       label: t("command.quickStart"),
       menu: "file",
       run: () =>
-        showRead(
+        showRead(() =>
           Promise.all([listed(), assistantOn(assistant), startingLanguage(project)]).then(
             ([read, askAbout, siteLanguage]): Open => ({
               dialog: "quickStart",

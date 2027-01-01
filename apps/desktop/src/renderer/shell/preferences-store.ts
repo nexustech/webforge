@@ -33,11 +33,15 @@ export type PreferencesStore = ReadonlyStore<EditorPreferences> & {
  */
 export type PreferencesSaving = {
   readonly preferences: (change: PreferencesChange) => Promise<unknown>;
-  readonly mode?: (mode: EditorMode) => Promise<unknown>;
+  /** Whether the mode is kept: `"can't"` for a site nothing can be kept with, which says nothing. */
+  readonly mode?: (mode: EditorMode) => Promise<"kept" | "can't" | "failed">;
 };
 
 /** The one notice that changes to the preferences aren't saved, by its words' key. */
 const SAVE_FAILED = "preferences.saveFailed";
+
+/** The one notice that the mode wasn't remembered with the site, by its words' key. */
+const MODE_FAILED = "preferences.modeFailed";
 
 /**
  * A store for `initial`, in Design mode unless it says, that saves with `save`. Tests and stories
@@ -56,6 +60,9 @@ export function createPreferencesStore(
   let asked = 0;
   let answered = 0;
   let failing = false;
+  // Said once, then not again until a switch has been remembered (#3162).
+  let modeFailing = false;
+  let modeAsked = 0;
   const answers = (save: number) => {
     const newest = save > answered;
     if (newest) answered = save;
@@ -90,10 +97,19 @@ export function createPreferencesStore(
       if (mode === store.getState().mode) return;
       store.setState({ mode });
       // Without an open site (the starter site) the mode lasts until the window closes.
-      save.mode?.(mode).catch((error: unknown) => {
-        // silent: the mode has changed, and its button shows it; the next opening starts in the last
-        // one saved. #3162 looks at saying so.
+      modeAsked += 1;
+      const asking = modeAsked;
+      const modeAnswered = (kept: "kept" | "can't" | "failed") => {
+        // An older switch's answer says nothing of the mode it is in now.
+        if (asking !== modeAsked) return;
+        if (kept === "kept" && modeFailing) toast.dismiss(MODE_FAILED);
+        if (kept === "failed" && !modeFailing) toast.error(t(MODE_FAILED), { id: MODE_FAILED });
+        modeFailing = kept === "failed";
+      };
+      save.mode?.(mode).then(modeAnswered, (error: unknown) => {
+        // said: preferences.modeFailed
         reportFailure("editor-mode.save", error);
+        modeAnswered("failed");
       });
     },
   };

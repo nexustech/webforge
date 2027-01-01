@@ -3,11 +3,16 @@ import { isComponentMessageKey } from "@webforge/i18n/components";
 import { describe, expect, it } from "vitest";
 
 /**
- * A failure dropped without a word: a `.catch(…)`, over any number of lines, whose function does
- * nothing but answer an empty value, whatever it calls the error.
+ * A failure dropped without a word: a `.catch(…)`, over any number of lines, whose arrow function
+ * does nothing but answer an empty value, whatever it calls the error. Not one that does something
+ * first, or a function named elsewhere: those are for a review to see.
  */
-const SILENT_CATCH =
-  /\.catch\(\s*(?:async\s*)?(?:\([^()]*\)|\w+)\s*=>\s*(?:undefined|null|false|void 0|""|\[\s*\]|\(\s*\{\s*\}\s*\)|\{\s*\})\s*,?\s*\)/g;
+const EMPTY = String.raw`(?:undefined|null|false|void 0|""|''|\[\s*\]|\(\s*\{\s*\}\s*\))`;
+const SILENT_CATCH = new RegExp(
+  String.raw`\.catch\(\s*(?:async\s*)?(?:\([^()]*\)(?:\s*:[^=;]+?)?|\w+)\s*=>\s*` +
+    String.raw`(?:${EMPTY}|\{\s*(?:return(?:\s+(?:${EMPTY}|\{\s*\}))?\s*;?\s*)?\})\s*,?\s*\)`,
+  "g",
+);
 
 /** A `failed` that says something: `failed: undefined` is none. */
 const SAYS_FAILED = /\bfailed\b(?!\s*:\s*undefined\b)/;
@@ -23,7 +28,8 @@ const LOGS_ONLY = /(?<![\w.])(reportFailure|callMain|useLoaded)(?:<[^()]*>)?\(/g
  * brackets can be counted.
  */
 function codeOnly(text: string): string {
-  const blank = (part: string) => (part === '""' ? part : part.replace(/[^\n]/g, " "));
+  const blank = (part: string) =>
+    part.length === 2 && /^["']/.test(part) ? part : part.replace(/[^\n]/g, " ");
   return text.replace(
     /\/\*[\s\S]*?\*\/|(?<!:)\/\/[^\n]*|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g,
     blank,
@@ -124,7 +130,7 @@ describe("a failure that's dropped or only logged says who hears of it (#1971, #
     ).toEqual([1, 8, 9, 10]);
   });
 
-  it("finds a silent catch however it's written", () => {
+  it("finds a silent catch in each way of writing one", () => {
     for (const handler of [
       "(_error) => undefined",
       "(error: unknown) => {}",
@@ -133,6 +139,12 @@ describe("a failure that's dropped or only logged says who hears of it (#1971, #
       "() => false",
       "() => []",
       '() => ""',
+      "() => ''",
+      "() => { return null; }",
+      "() => { return }",
+      "() => { return {}; }",
+      "(): string | null => null",
+      "async (error): Promise<void> => {}",
       "() => ({})",
       "() => { /* nothing */ }",
     ]) {
@@ -141,6 +153,7 @@ describe("a failure that's dropped or only logged says who hears of it (#1971, #
     expect(flagged("a()", "  .catch(", "    () =>", "      undefined,", "  );")).toEqual([2]);
     expect(flagged("a()", "  // silent: tried again.", "  .catch(() => null);")).toEqual([]);
     expect(flagged('a().catch(() => "as it was");')).toEqual([]);
+    expect(flagged("a().catch(() => { return fallback; });")).toEqual([]);
   });
 
   it("finds each call that only logs", () => {

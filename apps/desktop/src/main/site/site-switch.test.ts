@@ -30,6 +30,7 @@ function setUp(
     askUnsaved,
     capture,
     recent: { saveThumbnail },
+    pageReplaced: () => undefined,
     // Told only where a question can come: a window is optional.
     ...(unsaved.choice === undefined
       ? {}
@@ -66,11 +67,12 @@ describe("createSiteSwitch", () => {
     const kept = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "stay" });
     expect(await kept.siteSwitch.switches.beforeSwitch()).toBe("stay");
     // The window's "Opening…" notice hides under the question (#1788).
-    expect(kept.order).toEqual(["flush", "project:asking", "ask"]);
+    // Answered, what the person was at before is up again (#3162).
+    expect(kept.order).toEqual(["flush", "project:asking-unsaved", "ask", "project:asking"]);
 
     const left = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "leave" });
     expect(await left.siteSwitch.switches.beforeSwitch()).toBe("left-unsaved");
-    expect(left.order).toEqual(["flush", "project:asking", "ask", "project:chosen"]);
+    expect(left.order).toEqual(["flush", "project:asking-unsaved", "ask", "project:chosen"]);
   });
 
   it("drops the switch that waited while it asked, once the person keeps working (#3018)", async () => {
@@ -158,6 +160,7 @@ describe("createSiteSwitch", () => {
       askUnsaved: async () => "leave",
       capture: async () => undefined,
       recent: { saveThumbnail: async () => undefined },
+      pageReplaced: () => undefined,
       tellWindow: (event) => told.push(event.channel),
     });
     withWindow.switches.chosen();
@@ -173,7 +176,9 @@ describe("createSiteSwitch", () => {
 
   it("tells the window only the project's events, never another channel (#1788)", () => {
     type Told = Parameters<NonNullable<SiteSwitchOptions["tellWindow"]>>[0];
-    expectTypeOf<Told["channel"]>().toEqualTypeOf<"project:chosen" | "project:asking">();
+    expectTypeOf<Told["channel"]>().toEqualTypeOf<
+      "project:chosen" | "project:asking" | "project:asking-unsaved"
+    >();
     const tellWindow: NonNullable<SiteSwitchOptions["tellWindow"]> = () => undefined;
     // @ts-expect-error: another domain's event isn't the window's to be told here.
     tellWindow(appEvents.flushRequest);

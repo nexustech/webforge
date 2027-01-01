@@ -47,7 +47,7 @@ describe("createPreferencesStore (R9)", () => {
   });
 
   it("switches the mode and remembers it, and does nothing for the mode it is in", () => {
-    const save = vi.fn(async () => undefined);
+    const save = vi.fn(async () => "kept" as const);
     const store = createPreferencesStore(
       { preferences: DEFAULT_PREFERENCES },
       { ...NO_SAVE, mode: save },
@@ -60,19 +60,15 @@ describe("createPreferencesStore (R9)", () => {
     expect(save).toHaveBeenCalledExactlyOnceWith("content");
   });
 
-  it("says once that changes to the preferences couldn't be saved, not that the mode couldn't (#3138)", async () => {
+  it("says once that changes to the preferences couldn't be saved (#3138)", async () => {
     const said = vi.spyOn(toast, "error").mockImplementation(() => "");
     const store = createPreferencesStore(
       { preferences: DEFAULT_PREFERENCES },
       {
         preferences: async () => Promise.reject(new Error("disk full")),
-        mode: async () => Promise.reject(new Error("gone")),
       },
     );
 
-    store.changeMode("content");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(said).not.toHaveBeenCalled();
     store.change({ theme: "dark" });
     store.change({ theme: "light" });
     await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(2));
@@ -117,6 +113,59 @@ describe("createPreferencesStore (R9)", () => {
     saves[2]?.reject(new Error("disk full"));
     await answered();
     expect(said).toHaveBeenCalledOnce();
+  });
+
+  it("says once that the mode isn't remembered, until a switch has been (#3162)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const dismissed = vi.spyOn(toast, "dismiss").mockImplementation(() => "");
+    const answers: ("kept" | "can't" | "failed" | Error)[] = [];
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      {
+        ...NO_SAVE,
+        mode: async () => {
+          const answer = answers.shift() ?? "kept";
+          if (answer instanceof Error) throw answer;
+          return answer;
+        },
+      },
+    );
+    /** Switches to the other mode, main answering `answer`: how many times it has been said. */
+    const switched = async (answer: "kept" | "can't" | "failed" | Error) => {
+      answers.push(answer);
+      store.changeMode(store.getState().mode === "design" ? "content" : "design");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return said.mock.calls.length;
+    };
+
+    // A read-only site, or one closed meanwhile: nothing the person could do.
+    expect(await switched("can't")).toBe(0);
+    expect(await switched("failed")).toBe(1);
+    expect(said).toHaveBeenCalledWith(t("preferences.modeFailed"), expect.anything());
+    expect(await switched(new Error("gone"))).toBe(1);
+    expect(await switched("kept")).toBe(1);
+    expect(dismissed).toHaveBeenCalledOnce();
+    expect(await switched(new Error("gone"))).toBe(2);
+    said.mockRestore();
+    dismissed.mockRestore();
+  });
+
+  it("says nothing of a mode it has left since, when that answer comes last (#3162)", async () => {
+    const said = vi.spyOn(toast, "error").mockImplementation(() => "");
+    const answers: ((kept: "kept" | "failed") => void)[] = [];
+    const store = createPreferencesStore(
+      { preferences: DEFAULT_PREFERENCES },
+      { ...NO_SAVE, mode: () => new Promise((resolve) => answers.push(resolve)) },
+    );
+
+    store.changeMode("content");
+    store.changeMode("design");
+    answers[1]?.("kept");
+    answers[0]?.("failed");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(said).not.toHaveBeenCalled();
+    said.mockRestore();
   });
 
   it("keeps a change it could not save, and logs only the failure's code (R12)", async () => {

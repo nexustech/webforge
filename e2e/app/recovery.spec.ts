@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { SiteDoc } from "@webforge/model";
+import { pageDocumentId, type SiteDoc } from "@webforge/model";
+import { ProjectStore } from "@webforge/storage";
 import { chooseFromMenu } from "./menus.js";
 import { type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test as fixture, writeSite } from "./test.js";
@@ -32,11 +33,25 @@ function tear(path: string): void {
 }
 
 /**
+ * Leaves the site's file whole, with a home page that isn't one: opening checks that every page is
+ * as it was saved, not that they make a site.
+ */
+function spoilHome(path: string, { homePageId }: SiteDoc): void {
+  const store = ProjectStore.open(path);
+  try {
+    store.commit([{ type: "put", id: pageDocumentId(homePageId), kind: "page", content: {} }]);
+  } finally {
+    store.close();
+  }
+}
+
+/**
  * The fixture (test.ts), each test's app given Rosa's Bakery and its user data in the test's
  * folder, made before the launch and removed with it once the app has closed. With `start` "site",
- * the app opens Rosa's Bakery; with "torn", the site is torn first and the app opens a new one.
+ * the app opens Rosa's Bakery; with "unreadable", it does with a home page nothing can read;
+ * with "torn", the site is torn first and the app opens a new one.
  */
-const test = fixture.extend<{ readonly start: "site" | "torn" }>({
+const test = fixture.extend<{ readonly start: "site" | "torn" | "unreadable" }>({
   start: ["site", { option: true }],
   launch: async ({ launch, start, folder }, use) => {
     dir = folder;
@@ -49,9 +64,29 @@ const test = fixture.extend<{ readonly start: "site" | "torn" }>({
       },
     });
     if (start === "torn") tear(sitePath);
-    const args = [...(launch.args ?? []), ...(start === "site" ? [sitePath] : [])];
+    if (start === "unreadable") spoilHome(sitePath, site);
+    const args = [...(launch.args ?? []), ...(start === "torn" ? [] : [sitePath])];
     await use({ ...launch, userDataDir: userData, args });
   },
+});
+
+test.describe("a site whose contents can't be read (#3162)", () => {
+  test.use({ start: "unreadable" });
+
+  test("starts on the start screen, which says why, not on an empty window", async ({ app }) => {
+    const page = await app.firstWindow();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("alert")).toContainText(
+      "Webforge couldn't open the site. Try again, or restart Webforge first.",
+    );
+    await expect(main.getByRole("button", { name: "Choose Another File…" })).toBeVisible();
+    // It's closed: another site opens as from any start screen.
+    expect(
+      await page.evaluate(() =>
+        (window as unknown as RendererWindow).webforge.project.getCurrent(),
+      ),
+    ).toBeNull();
+  });
 });
 
 test.describe("backups and recovery", () => {

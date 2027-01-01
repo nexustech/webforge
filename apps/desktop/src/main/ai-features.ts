@@ -14,7 +14,7 @@ export type AiFeaturesDeps = Pick<
 > &
   Pick<
     VersionsOptions,
-    "session" | "dialogs" | "pictureOf" | "beforeSwitch" | "queue" | "chosen" | "flush"
+    "session" | "dialogs" | "pictureOf" | "beforeSwitch" | "queue" | "chosen" | "forPage" | "flush"
   > & {
     readonly site: AiAppsFeatureDeps["site"] & AssistantFeatureDeps["site"];
     /** The editor's window, which answers AI apps' requests and is told of the assistant's work. */
@@ -45,6 +45,7 @@ export function aiFeatures(deps: AiFeaturesDeps) {
     beforeSwitch: deps.beforeSwitch,
     queue: deps.queue,
     chosen: deps.chosen,
+    forPage: deps.forPage,
     // Before main saves a version itself (`saveVersionBefore`, which 4.9's AI apps use).
     flush: deps.flush,
     // Slowed only in E2E tests, never in the installed app (#1949).

@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { t } from "@webforge/i18n";
 import { DEFAULT_THEME, themeIdSchema } from "@webforge/model";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OwnTheme, ThemesApi } from "../../shared/ipc/themes.js";
 import { createOwnThemes } from "../editor/own-themes.js";
+import { presetName } from "../shell/theme-names.js";
 import { createWindowDialogs, WindowDialogs } from "../shell/window-dialogs.js";
 import { sessionWith } from "../testing/fixtures.js";
 import { themeAsksForTest } from "../testing/theme-fixtures.js";
+import { OwnThemesUnread } from "./OwnThemesUnread.js";
 import { ownThemeList } from "./own-themes-list.js";
 import { registerOwnThemes } from "./register-own-themes.js";
 import { setPaletteColor, switchPreset } from "./theme-edits.js";
@@ -47,6 +50,107 @@ describe("My themes (2.23)", () => {
     expect(names(themes.store.getState().themes)).toEqual(["Corner shop"]);
     expect(api.keep).toHaveBeenCalledWith(own(2, "Corner shop"));
     expect(api.remove).toHaveBeenCalledWith("theme0000000001");
+  });
+
+  it("isn't told a list that has been read couldn't be, by a read before it (#3162)", async () => {
+    const api = fakeApi([own(1, "Bakery")]);
+    let fail: (error: Error) => void = () => undefined;
+    api.list.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
+    const first = themes.refresh();
+    await themes.refresh();
+    fail(new Error("gone"));
+    await first;
+    expect(themes.store.getState().read).toBe("done");
+    expect(names(themes.store.getState().themes)).toEqual(["Bakery"]);
+  });
+
+  it("says the list couldn't be read, until it has been (#3162)", async () => {
+    const api = fakeApi([own(1, "Bakery")]);
+    api.list.mockRejectedValueOnce(new Error("gone"));
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
+    render(<OwnThemesUnread ownThemes={themes} />);
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(() => themes.refresh());
+    expect(screen.getByRole("alert").textContent).toBe(t("theme.own.unread"));
+
+    fireEvent.click(screen.getByRole("button", { name: t("theme.own.readAgain") }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(names(themes.store.getState().themes)).toEqual(["Bakery"]);
+  });
+
+  it("reads the list before a theme is named by it, once, and goes on if it can't (#3162)", async () => {
+    const theirs = { ...own(1, "Light (yours)") };
+    const api = fakeApi([theirs]);
+    const themes = createOwnThemes(() => api, { notify: () => undefined });
+    const session = sessionWith();
+    const asks = themeAsksForTest({ names: themes });
+    const blue = { l: 0.5, c: 0.1, h: 250 };
+
+    // Nothing has drawn the list, so nothing has read it: the name would be given twice.
+    await setPaletteColor(session, asks, "colors", "primary", blue);
+    const name = session.history.document.getState().theme.own?.name;
+    expect(name).toBe(
+      t("theme.own.defaultNameNumbered", { name: presetName(DEFAULT_THEME.preset), number: "2" }),
+    );
+    await themes.ready();
+    expect(api.list).toHaveBeenCalledOnce();
+
+    const unread = fakeApi();
+    unread.list.mockRejectedValue(new Error("gone"));
+    const other = sessionWith();
+    const names = createOwnThemes(() => unread, { notify: () => undefined });
+    expect(
+      await setPaletteColor(other, themeAsksForTest({ names }), "colors", "primary", blue),
+    ).toBe("changed");
+  });
+
+  it("has two changes made at once wait for one read of the list (#3162)", async () => {
+    const api = fakeApi([own(1, "Bakery")]);
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
+    const listed = () => names(themes.store.getState().themes);
+    const first = themes.ready().then(listed);
+    const second = themes.ready().then(listed);
+    expect(await first).toEqual(["Bakery"]);
+    expect(await second).toEqual(["Bakery"]);
+    expect(api.list).toHaveBeenCalledOnce();
+
+    // The list opened meanwhile reads it again: it's that read that's waited for.
+    const reads: (() => void)[] = [];
+    api.list.mockImplementation(
+      () => new Promise((resolve) => reads.push(() => resolve([own(1, "Bakery")]))),
+    );
+    const other = createOwnThemes(() => api, { notify: () => undefined });
+    const waits = other.ready().then(() => other.store.getState().read);
+    const later = other.refresh();
+    reads[0]?.();
+    await new Promise((resolve) => setTimeout(resolve));
+    reads[1]?.();
+    await later;
+    expect(await waits).toBe("done");
+  });
+
+  it("renames a theme once main has kept it: refused, the list is as it was (#3162)", async () => {
+    const api = fakeApi([own(1, "Bakery"), own(2, "Shop")]);
+    const themes = createOwnThemes(() => api, { notify: () => undefined, delayMs: 60_000 });
+    await themes.refresh();
+    const listed = () => names(themes.store.getState().themes);
+
+    api.keep.mockRejectedValueOnce(new Error("disk full"));
+    expect(await themes.rename(own(2, "Corner shop"))).toBe(t("theme.own.renameFailed"));
+    expect(listed()).toEqual(["Bakery", "Shop"]);
+
+    api.keep.mockResolvedValueOnce("full");
+    expect(await themes.rename(own(2, "Corner shop"))).toBe(t("theme.own.renameFull"));
+    expect(listed()).toEqual(["Bakery", "Shop"]);
+
+    // A change still waiting goes first, so its old name can't come after the new one.
+    api.keep.mockClear();
+    themes.keep(own(2, "Shop"));
+    expect(await themes.rename(own(2, "Corner shop"))).toBeUndefined();
+    await themes.flush();
+    expect(api.keep.mock.calls.map(([theme]) => theme.own.name)).toEqual(["Shop", "Corner shop"]);
+    expect(listed()).toEqual(["Corner shop", "Bakery"]);
   });
 
   it("keeps a run of changes to a theme as one write, after the last (#500 review)", async () => {

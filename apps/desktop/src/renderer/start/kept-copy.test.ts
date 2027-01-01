@@ -5,8 +5,11 @@ import { setFailureLog } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { keptCopyArea } from "./area.js";
+import { mainForTest } from "./say-while-slow.test-helper.js";
 
-const toast = vi.hoisted(() => Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }));
+const toast = vi.hoisted(() =>
+  Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
+);
 vi.mock("@webforge/editor-ui", async (original) => ({
   ...(await original<typeof import("@webforge/editor-ui")>()),
   toast,
@@ -29,6 +32,7 @@ function registered(kept: KeptCopyInfo, saved: SaveKeptCopyResult = { status: "c
   let copyKept: () => void = () => undefined;
   const api = {
     project: {
+      ...mainForTest(),
       keptCopy: vi.fn(async () => kept),
       saveKeptCopy: vi.fn(async () => saved),
     },

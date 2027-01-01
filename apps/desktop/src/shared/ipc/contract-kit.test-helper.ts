@@ -269,13 +269,15 @@ export function kindOfAnswer(answer: unknown): string | undefined {
  * One answer of each kind ({@link kindOfAnswer}) that `response` allows (#3100): what main may
  * answer a call with, besides throwing. A failure is made with the first reason it allows, and once
  * more for each of `reasons` (`failed: not-saved`). None for a response whose answers are all of
- * one kind, as `null` is. It throws for an answer it can't make, so none goes untried unseen.
+ * one kind, as `null` is. It throws for an answer it can't make, so none goes untried unseen,
+ * but for the kinds `besides` names, which it leaves out.
  */
 export function answersByKind(
   response: z.ZodType,
   reasons: readonly string[] = [],
+  besides: ReadonlySet<string | undefined> = new Set(),
 ): readonly KindOfAnswer[] {
-  const answers = kindsOf(response);
+  const answers = kindsOf(response, besides);
   const named = reasons.map((reason): KindOfAnswer => {
     for (const { kind, answer } of answers) {
       if (typeof answer !== "object" || answer === null) continue;
@@ -291,18 +293,21 @@ export function answersByKind(
   return [...answers, ...named];
 }
 
-function kindsOf(response: z.ZodType): readonly KindOfAnswer[] {
+function kindsOf(
+  response: z.ZodType,
+  besides: ReadonlySet<string | undefined>,
+): readonly KindOfAnswer[] {
+  const wanted = ({ kind }: { readonly kind: string }) => !besides.has(kind);
   const def = defOf(response);
   switch (def.type) {
     case "union":
-      return (def.options as z.ZodType[]).flatMap(kindsOf);
+      return (def.options as z.ZodType[]).flatMap((option) => kindsOf(option, besides));
     case "boolean":
-      return [true, false].map((answer) => ({ kind: String(answer), answer }));
+      return [true, false].map((answer) => ({ kind: String(answer), answer })).filter(wanted);
     case "enum":
-      return Object.values(def.entries as object).map((answer) => ({
-        kind: String(answer),
-        answer,
-      }));
+      return Object.values(def.entries as object)
+        .map((answer) => ({ kind: String(answer), answer }))
+        .filter(wanted);
     case "object": {
       const { status, ok } = def.shape as Record<string, z.ZodType>;
       const says = status ?? ok;
@@ -313,9 +318,11 @@ function kindsOf(response: z.ZodType): readonly KindOfAnswer[] {
         (type === "boolean"
           ? [true, false]
           : Object.values((entries ?? {}) as object))) as readonly unknown[];
+      const tried = all.filter((each) => !besides.has(kindOfAnswer({ [field]: each })));
+      if (tried.length === 0) return [];
       const made = sampleOf(response);
       if (!made.ok) throw new Error(`No answer can be made for ${all.join(", ")}: ${made.where}`);
-      return all.flatMap((each) => {
+      return tried.flatMap((each) => {
         const answer = { ...(made.value as object), [field]: each };
         const kind = kindOfAnswer(answer);
         return kind === undefined ? [] : { kind, answer };
@@ -323,6 +330,30 @@ function kindsOf(response: z.ZodType): readonly KindOfAnswer[] {
     }
     default:
       return [];
+  }
+}
+
+/** Every kind of answer ({@link kindOfAnswer}) that `response` allows, those it can't make included. */
+export function kindsAllowed(response: z.ZodType): ReadonlySet<string> {
+  const def = defOf(response);
+  switch (def.type) {
+    case "union":
+      return new Set((def.options as z.ZodType[]).flatMap((option) => [...kindsAllowed(option)]));
+    case "boolean":
+      return new Set(["true", "false"]);
+    case "enum":
+      return new Set(Object.values(def.entries as object).map(String));
+    case "object": {
+      const { status, ok } = def.shape as Record<string, z.ZodType>;
+      if (status !== undefined) {
+        const { values, entries } = defOf(status);
+        const all = (values ?? Object.values((entries ?? {}) as object)) as readonly unknown[];
+        return new Set(all.map(String));
+      }
+      return new Set(ok === undefined ? [] : ["ok", "not ok"]);
+    }
+    default:
+      return new Set();
   }
 }
 

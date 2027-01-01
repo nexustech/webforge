@@ -47,8 +47,11 @@ export type VersionActions = {
    * without a picture. True once added.
    */
   addPicture(id: string, pageId: PageId): Promise<boolean>;
-  /** Saves the person's own version, named `name` (Save Version…); true once saved. */
-  save(name: string): Promise<boolean>;
+  /**
+   * Saves the person's own version, named `name` (Save Version…): why it wasn't saved, for the
+   * dialog that asked to say, or nothing once it is.
+   */
+  save(name: string): Promise<string | undefined>;
   /**
    * Restores `version` as one undo step, "Restored version '…'", once a version of the site as it
    * is now is saved; true once restored. `unasked`: made without its question, as the person chose
@@ -59,10 +62,10 @@ export type VersionActions = {
   republish(version: VersionSummary): void;
   /**
    * Renames `version` (#1484): an empty name, or the name it was saved with, puts that one back.
-   * The name it has already changes nothing. Not an undo step: the site doesn't change. True once
-   * done, or with nothing to do.
+   * The name it has already changes nothing. Not an undo step: the site doesn't change. Why it
+   * wasn't renamed, for the dialog to say, or nothing once done, or with nothing to do.
    */
-  rename(version: VersionSummary, name: string): Promise<boolean>;
+  rename(version: VersionSummary, name: string): Promise<string | undefined>;
   /**
    * Keeps `version`, one {appName} saved, or stops keeping it (#1494): kept, it is never deleted
    * with the oldest. Not an undo step. True once done.

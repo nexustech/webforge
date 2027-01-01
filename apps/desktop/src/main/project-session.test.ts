@@ -5,6 +5,8 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { basename, join } from "node:path";
@@ -23,6 +25,8 @@ import {
 import { pngHeader } from "@webforge/model/testing";
 import {
   FORMAT_VERSION,
+  fileIdentity,
+  ProjectFileError,
   ProjectStore,
   ReadOnlyProjectError,
   readSiteZip,
@@ -31,7 +35,7 @@ import {
 import { TEMPLATES_DIR } from "@webforge/templates/node";
 import { heroPhoto } from "@webforge/test-utils";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { projectChannels } from "../shared/ipc/project.js";
 import { writerOutcome } from "../shared/storage-writer-protocol.js";
 import { createWriterJobs } from "../worker/writer-jobs.js";
@@ -136,6 +140,7 @@ describe("ProjectSession", () => {
           { prepared, mediaId: "photo00000000000", originalName: "hero.jpg" },
         ]);
         if (built.status !== "built") throw new Error("The site wasn't built");
+        return built.file;
       },
     });
 
@@ -176,7 +181,7 @@ describe("ProjectSession", () => {
       });
 
       // The start screen's message for a create that failed, as when main built the file.
-      expect(result).toEqual({ status: "failed", reason: "unknown" });
+      expect(result).toEqual({ status: "failed", reason: "not-made" });
       expect(error).toHaveBeenCalledWith("Webforge could not create or open a site", {
         code: "Error ENOSPC",
       });
@@ -210,7 +215,7 @@ describe("ProjectSession", () => {
       },
     });
 
-    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
     expect(session.current()?.fileName).toBe("good.wforge");
     // Filled under a temporary name, then closed and deleted: nothing is left at either.
     expect(() => filled?.readDocuments()).toThrow();
@@ -236,10 +241,155 @@ describe("ProjectSession", () => {
       },
     });
 
-    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
     expect(session.current()?.fileName).toBe("other.wforge");
     expect(readFileSync(existing)).toEqual(before);
     expect(temporary()).toEqual([]);
+  });
+
+  /** What a synced folder brings, as the new site is made at the same path. */
+  const FROM_ELSEWHERE = "from another computer";
+
+  it.each(["filled", "built"])(
+    "leaves a file something else puts at the path of a new one that fails, %s (#3162)",
+    async (how) => {
+      const made = join(dir, "Bakery.wforge");
+      const fails = async () => {
+        writeFileSync(made, FROM_ELSEWHERE);
+        throw new Error("A template's image is missing");
+      };
+
+      const result = await session.create(
+        made,
+        how === "built" ? { name: "New", build: fails } : { name: "New", fill: fails },
+      );
+
+      expect(result).toEqual({ status: "failed", reason: "not-made" });
+      expect(readFileSync(made, "utf8")).toBe(FROM_ELSEWHERE);
+    },
+  );
+
+  it.each([
+    ["filled", false],
+    ["filled", true],
+    ["built", false],
+    ["built", true],
+    ["empty", false],
+    ["empty", true],
+  ])(
+    "a new site, %s, that won't open, where it replaced another: %s (#3162)",
+    async (how, replaces) => {
+      const made = join(dir, "Bakery.wforge");
+      if (replaces) writeFileSync(made, "theirs");
+      const { open } = ProjectStore;
+      vi.spyOn(ProjectStore, "open").mockImplementation((path, options) => {
+        if (path === made) throw new Error("It won't open");
+        return open.call(ProjectStore, path, options);
+      });
+
+      const result = await session.create(
+        made,
+        how === "built"
+          ? {
+              name: "New",
+              build: async (_writer, at) => {
+                writeFileSync(at, "the new site");
+                return fileIdentity(at);
+              },
+            }
+          : how === "filled"
+            ? { name: "New", fill: async ({ store }) => store.saveSite(site) }
+            : undefined,
+      );
+
+      // Its own file goes; one that has taken the person's place stays, and is named.
+      expect(existsSync(made)).toBe(replaces);
+      expect(result).toEqual({
+        status: "failed",
+        reason: "not-made",
+        ...(replaces ? { made: { fileName: "Bakery.wforge", folder: basename(dir) } } : {}),
+      });
+      expect(temporary()).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["removes a new site's file that's damaged, its opening failing as it does", false],
+    ["leaves the file, and names it, when the opening that failed changed it", true],
+  ])("%s (#3162)", async (_, touched) => {
+    const made = join(dir, "Bakery.wforge");
+    if (touched) {
+      // As a sync program setting its time does, or SQLite writing to it.
+      const { open } = ProjectStore;
+      vi.spyOn(ProjectStore, "open").mockImplementation((path, options) => {
+        if (path === made) utimesSync(made, new Date(), new Date("2020-01-01T00:00:00Z"));
+        return open.call(ProjectStore, path, options);
+      });
+    }
+
+    const result = await session.create(made, {
+      name: "New",
+      build: async (_writer, at) => {
+        // A whole site but for its last page, which SQLite's own check finds as it opens.
+        const temp = join(dir, "building");
+        const store = ProjectStore.create(temp, { name: "New" });
+        store.saveSite(site);
+        store.close();
+        const whole = readFileSync(temp);
+        writeFileSync(temp, whole.fill(0xff, whole.length - 4096));
+        expect(() => ProjectStore.open(temp)).toThrow(ProjectFileError);
+        const file = fileIdentity(temp);
+        renameSync(temp, at);
+        return file;
+      },
+    });
+
+    expect(result).toEqual({
+      status: "failed",
+      reason: "not-made",
+      ...(touched ? { made: { fileName: "Bakery.wforge", folder: basename(dir) } } : {}),
+    });
+    expect(readdirSync(dir)).toEqual(touched ? ["Bakery.wforge"] : []);
+  });
+
+  it("removes New Site's own file when it won't open, as it hands on which it is (#3162)", async () => {
+    const made = join(dir, "Bakery.wforge");
+    const { open } = ProjectStore;
+    vi.spyOn(ProjectStore, "open").mockImplementation((path, options) => {
+      if (path === made) throw new Error("It won't open");
+      return open.call(ProjectStore, path, options);
+    });
+
+    const request = { name: "Rosa's Bakery", theme: "light" } as const;
+    const result = await session.create(made, {
+      name: request.name,
+      build: (writer, at) =>
+        makeNewSite(writer, at, request, shippedTemplateReader(TEMPLATES_DIR), "US"),
+    });
+
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it("leaves the file there, and names it, when the new site's was swapped for it before it opened (#3162)", async () => {
+    const made = join(dir, "Bakery.wforge");
+    const result = await session.create(made, {
+      name: "New",
+      build: async (_writer, at) => {
+        writeFileSync(at, "the new site");
+        const file = fileIdentity(at);
+        writeFileSync(join(dir, "other"), FROM_ELSEWHERE);
+        renameSync(join(dir, "other"), at);
+        return file;
+      },
+    });
+
+    expect(result).toEqual({
+      status: "failed",
+      reason: "not-made",
+      made: { fileName: "Bakery.wforge", folder: basename(dir) },
+    });
+    expect(readFileSync(made, "utf8")).toBe(FROM_ELSEWHERE);
   });
 
   it("opens the site it would replace again, as it was, when that was the open one (#1870)", async () => {
@@ -255,7 +405,7 @@ describe("ProjectSession", () => {
       },
     });
 
-    expect(result).toEqual({ status: "failed", reason: "unknown" });
+    expect(result).toEqual({ status: "failed", reason: "not-made" });
     // Closed so its file could be replaced, then opened again, as the same opening, unchanged.
     expect(session.current()).toMatchObject({ fileName: "open.wforge", sessionId });
     expect(await session.readSite()).toEqual({ status: "ok", site });
@@ -395,7 +545,7 @@ describe("ProjectSession", () => {
     const folder = join(dir, "a-folder.wforge");
     mkdirSync(folder);
 
-    expect(await session.create(folder)).toEqual({ status: "failed", reason: "unknown" });
+    expect(await session.create(folder)).toEqual({ status: "failed", reason: "not-made" });
     for (const [message] of vi.mocked(console.error).mock.calls) {
       expect(String(message)).not.toContain(dir);
     }
@@ -474,7 +624,7 @@ describe("ProjectSession sessions (R6, #239)", () => {
       throw Object.assign(new Error("EBUSY"), { code: "EBUSY" });
     });
 
-    expect(await session.create(path)).toEqual({ status: "failed", reason: "unknown" });
+    expect(await session.create(path)).toEqual({ status: "failed", reason: "not-made" });
 
     expect(session.current()).toMatchObject({ fileName: "site.wforge", sessionId: opened });
     expect(session.staleReason(opened)).toBeUndefined();
@@ -572,6 +722,61 @@ describe("ProjectSession site documents", () => {
     expect(await session.readSite()).toEqual({ status: "failed", reason: "newer-format" });
     expect(await session.commit([])).toEqual({ status: "failed", reason: "invalid" });
   });
+
+  it("closes a site it couldn't read without a clean-up, and never one opened since (#3162)", async () => {
+    const inline = inlineStorageWriter();
+    const asked: string[] = [];
+    const unread = sessionForTest(
+      {},
+      {
+        writer: {
+          ...inline,
+          ask: (type, request) => {
+            asked.push(type);
+            return inline.ask(type, request);
+          },
+        },
+      },
+    );
+    await unread.create(join(dir, "first.wforge"));
+    const first = unread.current()?.sessionId ?? "";
+    await unread.create(join(dir, "second.wforge"));
+    asked.length = 0;
+
+    await unread.closeUnread(first);
+    expect(unread.current()?.fileName).toBe("second.wforge");
+    await unread.closeUnread(unread.current()?.sessionId ?? "");
+    expect(unread.current()).toBeNull();
+    expect(asked).toEqual([]);
+  });
+
+  it("opens a whole file whose home page isn't one, and says it can't be read (#3162)", async () => {
+    const path = join(dir, "site.wforge");
+    const store = ProjectStore.create(path, { name: "Rosa's Bakery" });
+    store.saveSite(site);
+    store.commit([{ type: "put", id: pageDocumentId(site.homePageId), kind: "page", content: {} }]);
+    store.close();
+
+    expect((await session.open(path)).status).toBe("opened");
+    expect(await session.readSite()).toEqual({ status: "failed", reason: "invalid" });
+  });
+
+  it("tells a damaged file from documents that make no site, whose file is whole (#3162)", async () => {
+    const path = join(dir, "site.wforge");
+    await session.create(path);
+    await session.commit(changedDocuments(undefined, site));
+    const read = vi.spyOn(ProjectStore.prototype, "readSite");
+    onTestFinished(() => read.mockRestore());
+    for (const [code, reason] of [
+      ["corrupt", "damaged"],
+      ["unexpected-schema", "invalid"],
+    ] as const) {
+      read.mockImplementationOnce(() => {
+        throw new ProjectFileError(code, "no");
+      });
+      expect(await session.readSite()).toEqual({ status: "failed", reason });
+    }
+  });
 });
 
 describe("ProjectSession export choices (3.3)", () => {
@@ -604,6 +809,19 @@ describe("ProjectSession export choices (3.3)", () => {
 });
 
 describe("ProjectSession editor mode", () => {
+  it("says a write-protected site is read-only, which trying again can't mend (#3162)", async () => {
+    await session.create(join(dir, "Bakery.wforge"));
+    vi.spyOn(ProjectStore.prototype, "writeMeta").mockImplementation(() => {
+      throw Object.assign(new Error("readonly"), { code: "SQLITE_READONLY" });
+    });
+    for (const change of [
+      { editorMode: "content" as const },
+      { siteCheckIgnored: ["altText:a"] },
+    ]) {
+      expect(await session.setUiState(change)).toEqual({ status: "failed", reason: "read-only" });
+    }
+  });
+
   it("has none without a site, and remembers it with the open site", async () => {
     expect(await session.uiState()).toBeNull();
     expect(await session.setUiState({ editorMode: "content" })).toEqual({

@@ -1,8 +1,10 @@
 import { type ProjectEvent, projectEvents } from "../../shared/ipc/project.js";
+import type { ProjectResult } from "../../shared/ipc-contract.js";
 import type { FlushAnswer } from "../flush-on-close.js";
 import { createOpenQueue } from "../open-queue.js";
 import type { RecentSites } from "../recent-sites.js";
 import type { UnsavedChoice } from "../unsaved-question.js";
+import type { PageEvents } from "../window-pages.js";
 
 /**
  * Whether the open site may go (#3018): `go`, its changes saved, or nobody knows as the window
@@ -40,6 +42,11 @@ export type SiteSwitchOptions = {
    * Does nothing when there's no window.
    */
   readonly tellWindow?: (event: ProjectEvent) => void;
+  /**
+   * What came of a site asked for by a page that has gone since (#3162), as a hand-off replaced it
+   * while the Save dialog was up: nobody else hears of it.
+   */
+  readonly pageReplaced: (result: ProjectResult) => void;
 };
 
 /**
@@ -90,10 +97,12 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
     if ((await options.requestFlush()) === "not-saved") {
       // The window's notice that a site is opening hides under the question (#1788), and shows
       // again only if one still is.
-      options.tellWindow?.(projectEvents.asking);
+      options.tellWindow?.(projectEvents.askingUnsaved);
       if ((await options.askUnsaved()) === "stay") {
         // A site double-clicked again, say, while the question was up.
         queue.dropWaiting();
+        // The question has gone, and any dialog it came up over hasn't (#3162).
+        options.tellWindow?.(projectEvents.asking);
         return "stay";
       }
       options.tellWindow?.(projectEvents.chosen);
@@ -102,9 +111,23 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
     await takePicture();
     return "go";
   };
+  /** How many pages the editor's window has started loading: the one it shows, by number. */
+  let page = 0;
+  const forPage = async <R extends ProjectResult>(work: () => Promise<R>): Promise<R> => {
+    const asking = page;
+    const result = await work();
+    if (page !== asking) options.pageReplaced(result);
+    return result;
+  };
   return {
     leaveSite,
     takePicture,
+    /** What it hears of the editor's page: see `forPage`. */
+    page: {
+      loading: () => {
+        page += 1;
+      },
+    } satisfies PageEvents,
     /**
      * What every switch of site in main takes (#1778): the open site saved first, and one queue,
      * so a site handed over, the renderer's opens and a version's open as a new site never open
@@ -115,6 +138,12 @@ export function createSiteSwitch(options: SiteSwitchOptions) {
       queue,
       chosen: () => options.tellWindow?.(projectEvents.chosen),
       asking: () => options.tellWindow?.(projectEvents.asking),
+      /**
+       * Opens or makes a site for the page that asked (#3162), its dialogs included. A page that
+       * goes meanwhile, as one does when a site is handed over with the Save dialog still up, never
+       * hears the answer: `pageReplaced` does, so the window never goes on showing another site.
+       */
+      forPage,
     },
   };
 }

@@ -34,7 +34,7 @@ export const siteCheck = {
   "siteCheck.ignore.failed":
     "{appName} couldn't remember what you ignored in Site Check, so the list is back as it was. Try again.",
   "siteCheck.ignore.readOnly":
-    "This site is read-only, so what you ignore in Site Check is forgotten when you close it: update {appName}, then open the site again.",
+    "This site's file is read-only, so what you ignore in Site Check is forgotten when you close it. To keep it, close the site, allow changes to its file and open it again.",
   "siteCheck.status.pass": "Passed",
   "siteCheck.passed": "Passed ({number})",
 

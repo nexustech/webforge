@@ -389,6 +389,10 @@ export const theme = {
   "theme.own.mine": "My themes",
   "theme.own.builtIn": "Built-in themes",
   "theme.own.none": "Themes you create are listed here. Start one with New Theme…",
+  // The list on this computer couldn't be read (#3162): in place of the line above, which would say
+  // they have none.
+  "theme.own.unread": "{appName} couldn't read your own themes, so some may be missing here.",
+  "theme.own.readAgain": "Try Again",
   "theme.own.new": "New Theme…",
   "theme.own.newTitle": "New Theme",
   "theme.own.newDescription":
@@ -411,6 +415,11 @@ export const theme = {
     "My themes is full, so this theme is kept in the site only: delete a theme you don't need to make room.",
   "theme.own.keepFailed":
     "The theme “{name}” couldn't be saved in My themes. The site keeps it, and {appName} tries again with your next change.",
+  // Renaming one the open site doesn't use (#3162): said in the dialog, with the name still there.
+  "theme.own.renameFailed": "{appName} couldn't rename the theme in My themes. Try again.",
+  // The theme isn't in My themes any more, and there's no room to put it back.
+  "theme.own.renameFull":
+    "My themes is full, so the theme couldn't be renamed: delete a theme you don't need to make room.",
   "theme.own.removeFailed": "The theme couldn't be removed from My themes. Try again.",
   // Style this ‹kind›… (3.13a, CT-2): the selected item's Appearance, previewed, and where it applies.
   "style.command": "Style This {item}…",
