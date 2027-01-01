@@ -86,6 +86,16 @@ const placed =
       props: { ...values, id },
     });
 
+/** Places `component` on the home page as `card`, with `values`, and on a second page. */
+const onTwoPages =
+  (component: StoredComponent, values: Partial<NodeDoc["props"]> = {}) =>
+  (site: SiteDoc) => {
+    placed(component, "card", values)(site);
+    const page = newId("page");
+    insertPage(site, page, "Prices");
+    site.pages[page]?.doc.content.push({ type: component.type, props: { id: "other" } });
+  };
+
 const PRICE = testComponent("pricecard0000000", {
   label: "Price card",
   place: "section",
@@ -221,12 +231,7 @@ describe("changeComponent (C11, #2169)", () => {
       ...less,
       descriptor: { ...less.descriptor, fields: { title }, defaults: { title: "Haircut" } },
     };
-    const onTwo = (site: SiteDoc) => {
-      placed(PRICE, "card", { price: "£25" })(site);
-      const page = newId("page");
-      insertPage(site, page, "Prices");
-      site.pages[page]?.doc.content.push({ type: PRICE.type, props: { id: "other" } });
-    };
+    const onTwo = onTwoPages(PRICE, { price: "£25" });
     const input = { type: PRICE.type, codeVersion: PRICE_VERSION, source: NEW_SOURCE };
     const no = writing(passes(draft), [PRICE], onTwo, false);
     const before = no.history.document.getState();
@@ -687,12 +692,6 @@ describe("a change made only to the code the AI read (#3203)", () => {
   const change = { type: PRICE.type, codeVersion: PRICE_VERSION, source: NEW_SOURCE };
   /** The check that passes whatever it's given, as the component it would be. */
   const passing = async (source: string) => passes(draftOf(PRICE, source));
-  const onTwoPages = (site: SiteDoc) => {
-    placed(PRICE, "card")(site);
-    const page = newId("page");
-    insertPage(site, page, "Prices");
-    site.pages[page]?.doc.content.push({ type: PRICE.type, props: { id: "other" } });
-  };
   const versionIn = (result: object) => {
     if (!("codeVersion" in result)) throw new Error(JSON.stringify(result));
     return result.codeVersion;
@@ -747,7 +746,6 @@ describe("a change made only to the code the AI read (#3203)", () => {
         history.run("AI (Other): Changed “Price card”", (site) => {
           site.components[PRICE.id] = { ...PRICE, source: OTHER_SOURCE };
         }),
-      leaves: OTHER_SOURCE,
     },
     {
       by: "an Undo",
@@ -757,7 +755,6 @@ describe("a change made only to the code the AI read (#3203)", () => {
           site.components[PRICE.id] = PRICE;
         }),
       meanwhile: (history: ReturnType<typeof writing>["history"]) => history.undo(),
-      leaves: OTHER_SOURCE,
     },
   ] as const;
 
@@ -774,13 +771,13 @@ describe("a change made only to the code the AI read (#3203)", () => {
     expect(await asked).toEqual(CHANGED_SINCE);
     // It's on one page, so nobody was asked.
     expect(made.confirm).not.toHaveBeenCalled();
-    expect(made.own()).toMatchObject([{ source: each.leaves }]);
+    expect(made.own()).toMatchObject([{ source: OTHER_SOURCE }]);
     expect(made.history.state.getState()).toMatchObject({ entries, cursor });
     expect(made.host.codeWritten).not.toHaveBeenCalled();
   });
 
   it.each(MEANWHILE)("refuses it when $by changed the code during the question", async (each) => {
-    const made = writing(passing, [each.starts], onTwoPages);
+    const made = writing(passing, [each.starts], onTwoPages(PRICE));
     each.begin(made.history);
     const { promise, resolve } = Promise.withResolvers<boolean>();
     made.confirm.mockImplementation(async () => promise);
@@ -791,7 +788,7 @@ describe("a change made only to the code the AI read (#3203)", () => {
     resolve(true);
 
     expect(await asked).toEqual(CHANGED_SINCE);
-    expect(made.own()).toMatchObject([{ source: each.leaves }]);
+    expect(made.own()).toMatchObject([{ source: OTHER_SOURCE }]);
     expect(made.history.state.getState()).toMatchObject({ entries, cursor });
     expect(made.host.codeWritten).not.toHaveBeenCalled();
   });
