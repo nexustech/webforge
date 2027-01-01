@@ -8,6 +8,7 @@ import type {
   CommandHost,
   CommandTarget,
   Confirmation,
+  LinksLeft,
   Refusal,
   StartingWords,
   WrittenCode,
@@ -67,15 +68,25 @@ function lateFlagsNote(late: readonly LateFlag[]): string {
   return `Not marked as holding an example, because the text came back as it was, in ${[...places].join(", ")}. If one does hold a detail you weren't given, tell the person, or write that text anew and flag it.`;
 }
 
-/** What the app should tell the person, or ask them, once `plan` has run: none for most. */
-export function noteOf({
-  clearedAlt = [],
-  lateFlags = [],
-  notes: more = [],
-}: Plan): string | undefined {
+/** What an app is told of the links its removal left going to something that's gone (#2873). */
+function linksLeftNote({ count, places }: LinksLeft): string {
+  const [links, them] = count === 1 ? ["1 link", "it"] : [`${count} links`, "them"];
+  // pieces: an answer to an AI app, in English
+  return `This left ${links} on the website going to what was removed, from ${places}: runSiteCheck lists ${them}. Tell the person, or point ${them} somewhere else.`;
+}
+
+/**
+ * What the app should tell the person, or ask them, once `plan` has run: none for most. `linksLeft`
+ * is what it left behind.
+ */
+export function noteOf(
+  { clearedAlt = [], lateFlags = [], notes: more = [] }: Plan,
+  linksLeft?: LinksLeft,
+): string | undefined {
   const notes = [
     ...(clearedAlt.length === 0 ? [] : [clearedAltNote(clearedAlt)]),
     ...(lateFlags.length === 0 ? [] : [lateFlagsNote(lateFlags)]),
+    ...(linksLeft === undefined ? [] : [linksLeftNote(linksLeft)]),
     ...more,
   ];
   return notes.length === 0 ? undefined : notes.join(" ");

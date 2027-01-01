@@ -29,11 +29,17 @@ export {
   sidesFor,
 } from "./box.js";
 export {
+  type AnchorFinder,
   anchorFinder,
+  type BrokenLink,
   eachLink,
   findBrokenLinks,
   findUnpublishedLinks,
   type LinkItem,
+  linkEnd,
+  linksOf,
+  menuLinks,
+  type SiteTarget,
 } from "./broken-links.js";
 export type { CopiedElements } from "./clipboard.js";
 export {
@@ -232,6 +238,7 @@ export {
   newId,
   pageId,
   pageIdSchema,
+  sharedSectionIdSchema,
   themeIdSchema,
 } from "./ids.js";
 export {

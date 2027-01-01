@@ -1,5 +1,11 @@
-import { publishedSite } from "@webforge/model";
-import { checkSite, runRule, SITE_CHECK_RULES } from "@webforge/site-check";
+import { publishedSite, type SiteDoc } from "@webforge/model";
+import {
+  checkSite,
+  linksLeftBehind,
+  runRule,
+  SITE_CHECK_RULES,
+  stillLost,
+} from "@webforge/site-check";
 import {
   everyRuleInput,
   withEveryRulesParts,
@@ -70,4 +76,60 @@ describe(`Site Check's rules, each on a site of ${PAGES} large pages`, () => {
       );
     });
   }
+});
+
+/** Pages in the site the links a step leaves behind are looked for on: as large as sites get. */
+const MANY_PAGES = 100;
+
+// What the editor asks as the person works (#2873): after each delete, which links it left behind,
+// and, while its notice is open, which of those still are once typing stops.
+describe(`the links a step leaves behind, on a site of ${MANY_PAGES} large pages`, () => {
+  let before: SiteDoc;
+  let after: SiteDoc;
+  let rewritten: SiteDoc;
+  const seen = (site: SiteDoc) => ({ site, catalogue: CATALOGUE });
+  beforeAll(() => {
+    before = largeSite(MANY_PAGES);
+    const link = { kind: "page", pageId: before.homePageId, anchor: "prices" };
+    for (const [id, page] of Object.entries(before.pages)) {
+      page.doc.content.push({ type: "Button", props: { id: `to-${id}`, label: "Prices", link } });
+    }
+    const home = before.pages[before.homePageId];
+    if (home === undefined) throw new Error("no home page");
+    const withPrices = [
+      { type: "Section", props: { id: "prices", advanced: { anchorId: "prices" }, content: [] } },
+      ...home.doc.content,
+    ];
+    after = before;
+    before = {
+      ...after,
+      pages: { ...after.pages, [home.id]: { ...home, doc: { ...home.doc, content: withPrices } } },
+    };
+    // Every page another object, as after a change to all of them.
+    rewritten = structuredClone(after);
+  });
+
+  test("a delete nothing links to, as most are", async ({ bench }) => {
+    await measure(bench, "lost-links-none", () => linksLeftBehind(seen(after), seen(rewritten)));
+  });
+
+  test("a delete a link on every page goes to", async ({ bench }) => {
+    await measure(
+      bench,
+      "lost-links-every-page",
+      () => linksLeftBehind(seen(before), seen(after)),
+      RULE_RUNS,
+    );
+  });
+
+  test("the same links looked at again", async ({ bench }) => {
+    const links = linksLeftBehind(seen(before), seen(after));
+    if (links.length !== MANY_PAGES + 1) throw new Error(`${links.length} links left behind`);
+    await measure(
+      bench,
+      "lost-links-look-again",
+      () => stillLost(links, seen(rewritten)),
+      RULE_RUNS,
+    );
+  });
 });

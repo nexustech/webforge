@@ -1,6 +1,6 @@
 import type { HistoryEntry } from "@webforge/history";
 import { t } from "@webforge/i18n";
-import type { Announcement, EditKind } from "./editor-session.js";
+import type { Announcement, EditKind, SiteBefore } from "./editor-session.js";
 import { isApplied, isCurrent, type UndoableHistory, undoEntry } from "./undo-entry.js";
 
 /** How long a toast offers Undo before it goes; Undo stays in the title bar and Ctrl/Cmd+Z. */
@@ -15,7 +15,7 @@ export const UNASKED_TOAST_DURATION_MS = 10_000;
 /** The kinds of change that announce themselves with an Undo toast (D4: deleting, unconfirmed). */
 const ANNOUNCED: ReadonlySet<EditKind> = new Set(["remove"]);
 
-type ToastId = string | number;
+export type ToastId = string | number;
 
 /** Shows and hides toasts: `toast` and `toast.dismiss` from `@webforge/editor-ui`, or test fakes. */
 export type Toasts = {
@@ -23,7 +23,12 @@ export type Toasts = {
     message: string,
     options: {
       readonly duration: number;
-      readonly action: { readonly label: string; readonly onClick: () => void };
+      /** Its button; undefined takes away the one the toast it replaces had. */
+      readonly action: { readonly label: string; readonly onClick: () => void } | undefined;
+      /** What it says under `message`, in a smaller voice. */
+      readonly description?: string;
+      readonly closeButton?: boolean;
+      readonly classNames?: { readonly title: string };
       /** The toast this one replaces, showing or not: one for a run of changes (M1). */
       readonly id?: string;
       /** Called when the toast goes, however it goes (timeout, close, dismiss). */
@@ -42,9 +47,20 @@ type ToastSession = {
       entry: Pick<HistoryEntry<unknown>, "id" | "label">,
       kind: EditKind,
       announced: Announcement,
+      before: SiteBefore | undefined,
     ) => void,
   ): () => void;
 };
+
+/**
+ * Shows the notice of the links a step left behind (#2873), titled `title`, if it left any:
+ * {@link installStepNotices}'s. Whether it did: such a step gets no other notice.
+ */
+export type LinksNotice = (
+  entry: Pick<HistoryEntry<unknown>, "id">,
+  title: string,
+  before: SiteBefore,
+) => boolean;
 
 /**
  * Shows "Deleted Heading · Undo" after each delete (D4), and after an edit that asks for it, such as
@@ -54,13 +70,15 @@ type ToastSession = {
  * first, so Undo acts on what the person sees. A toast closes as soon as its step is undone some
  * other way (Ctrl/Cmd+Z, Undo History), so it never offers an Undo that would do nothing. The
  * notice of a change made without its question (#2543) stays longer, and closes as soon as another
- * step comes after its own, so its Undo never undoes that later change too.
+ * step comes after its own, so its Undo never undoes that later change too. A step that leaves links
+ * behind is `linksNotice`'s (#2873), whether it would have had a toast or not.
  * Returns a function that stops the toasts.
  */
 export function installUndoToasts(
   session: ToastSession,
   toasts: Toasts,
   flush: () => void = () => undefined,
+  linksNotice: LinksNotice = () => false,
 ): () => void {
   const watchers = new Set<() => void>();
   /**
@@ -71,7 +89,14 @@ export function installUndoToasts(
   const named = new Map<string, { readonly id: string; readonly forget: () => void }>();
   /** How many fresh ids have been given, so each is new. */
   let fresh = 0;
-  const stopAdded = session.onEntryAdded((entry, kind, announced) => {
+  const stopAdded = session.onEntryAdded((entry, kind, announced, before) => {
+    const message =
+      typeof announced === "string"
+        ? announced
+        : typeof announced === "object"
+          ? announced.message
+          : entry.label;
+    if (before !== undefined && linksNotice(entry, message, before)) return;
     if (announced === false && !ANNOUNCED.has(kind)) {
       return;
     }
@@ -85,12 +110,6 @@ export function installUndoToasts(
       watchers.delete(forget);
       if (replaces !== undefined && named.get(replaces)?.forget === forget) named.delete(replaces);
     };
-    const message =
-      typeof announced === "string"
-        ? announced
-        : typeof announced === "object"
-          ? announced.message
-          : entry.label;
     const reuse = replaces === undefined ? undefined : (showing?.id ?? `${replaces}:${++fresh}`);
     const id = toasts.show(message, {
       ...(reuse === undefined ? {} : { id: reuse }),

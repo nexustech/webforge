@@ -8,6 +8,7 @@ import { createHistoryManager } from "@webforge/history";
 import type { SiteDoc } from "@webforge/model";
 import { type Catalogue, catalogueWith } from "@webforge/site-components/catalogue-data";
 import type { AiRequest, AiResponse } from "../../shared/ipc/ai.js";
+import { linksLeft } from "../editor/lost-links-notice.js";
 
 /**
  * The assistant's held changes (6.9e, AIA-5's _Review before applying_): each reply's requests
@@ -76,6 +77,7 @@ export function createStages(
       madeUp: madeUpRecord(real.madeUp),
       // The real site gets it as it's applied, and hears of it then.
       codeWritten: () => undefined,
+      linksLeft,
     });
     current = { id, api, draft: () => history.document.getState() };
     return api;

@@ -8,6 +8,7 @@ import {
 } from "../../shared/ipc/ai.js";
 import { mediaImageUrl } from "../../shared/ipc/media.js";
 import { type EditorSession, textSessionOpen } from "../editor/editor-session.js";
+import { linksLeft } from "../editor/lost-links-notice.js";
 import type { SiteWideAction, SiteWideConfirm } from "../shell/confirm-site-wide.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 
@@ -74,6 +75,7 @@ export function commandHost(
     checkComponent,
     madeUp: session.madeUp,
     codeWritten: session.writtenCode.add,
+    linksLeft,
     confirm(confirmation, signal, options) {
       const { pictures, ...asked } = confirmation;
       const action: SiteWideAction = {

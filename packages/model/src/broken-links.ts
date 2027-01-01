@@ -126,15 +126,62 @@ function walkFieldLinks(
   }
 }
 
+/**
+ * Calls `visit` for each link of `node`'s own, kept `on` and held by `ancestors`, not those of the
+ * elements in its slots, but for the fields `notDrawn` says. `at` tells them apart: the field, and
+ * which of the links in it, from 0 (`text#1`); one in a list's item says which `item` too.
+ */
+export function linksOf(
+  { node, on, ancestors }: ElementThere,
+  visit: (link: SiteTarget, at: string, item?: LinkItem) => void,
+  notDrawn?: NotDrawn,
+): void {
+  for (const [name, value] of Object.entries(node.props)) {
+    if (name === "advanced") continue;
+    let nth = 0;
+    let off: boolean | undefined;
+    walkFieldLinks(name, value, (link, item) => {
+      off ??= notDrawn?.(node, ancestors, name, on) ?? false;
+      if (!off) visit(link, `${name}#${nth++}`, item);
+    });
+  }
+}
+
+/** An element, where it's kept, and the elements holding it, outermost first. */
+type ElementThere = {
+  readonly node: NodeDoc;
+  readonly on: ElementPlace;
+  readonly ancestors: readonly NodeDoc[];
+};
+
+/**
+ * Calls `visit` for each link of `site`'s menu (F-ED-17), dropdowns included, with its item's id.
+ * `skipHidden` leaves out the items hidden in the menu, with those in a hidden dropdown.
+ */
+export function menuLinks(
+  site: SiteDoc,
+  visit: (itemId: string, link: SiteTarget) => void,
+  { skipHidden = false }: { readonly skipHidden?: boolean } = {},
+): void {
+  const kept = (item: { readonly hidden: boolean }) => !(skipHidden && item.hidden);
+  const items = site.menu.items
+    .filter(kept)
+    .flatMap((entry) =>
+      entry.kind === "group" ? [entry, ...entry.children.filter(kept)] : [entry],
+    );
+  for (const item of items) {
+    if (item.kind === "page") visit(item.id, { kind: "page", pageId: item.pageId });
+    else if (item.kind !== "group") walkLinks(item.link, (link) => visit(item.id, link));
+  }
+}
+
 /** What {@link eachLink} leaves out. */
 type LinkOptions = { readonly skipHidden?: boolean; readonly notDrawn?: NotDrawn };
 
 /**
  * Calls `visit` for every link in `site` to one of its pages (or a section of one) or documents,
  * with where it is: the navigation menu's items (dropdowns included), then each element's links,
- * in {@link eachElement}'s order. An element's links are its own, not those of the elements in its
- * slots, which are visited as themselves. `at` tells an element's links apart: the field, and which
- * of the links in it, from 0 (`text#1`); one in a list's item says which `item` too. `skipHidden`
+ * in {@link eachElement}'s order, each with its own ({@link linksOf}). `skipHidden`
  * leaves out elements hidden in Layers and menu items hidden in the menu, with those in a hidden
  * dropdown, and `notDrawn` the fields it says: none are exported.
  */
@@ -149,33 +196,15 @@ export function eachLink(
   ) => void,
   { skipHidden = false, notDrawn }: LinkOptions = {},
 ): void {
-  // The navigation menu's page and section items (F-ED-17), dropdowns included.
-  const kept = (item: { readonly hidden: boolean }) => !(skipHidden && item.hidden);
-  const items = site.menu.items
-    .filter(kept)
-    .flatMap((entry) =>
-      entry.kind === "group" ? [entry, ...entry.children.filter(kept)] : [entry],
-    );
-  for (const item of items) {
-    if (item.kind === "page") {
-      visit("menu", item.id, { kind: "page", pageId: item.pageId }, "link#0");
-    } else if (item.kind !== "group") {
-      walkLinks(item.link, (link) => visit("menu", item.id, link, "link#0"));
-    }
-  }
+  menuLinks(site, (itemId, link) => visit("menu", itemId, link, "link#0"), { skipHidden });
   eachElement(
     site,
-    (node, on, ancestors) => {
-      for (const [name, value] of Object.entries(node.props)) {
-        if (name === "advanced") continue;
-        let nth = 0;
-        let off: boolean | undefined;
-        walkFieldLinks(name, value, (link, item) => {
-          off ??= notDrawn?.(node, ancestors, name, on) ?? false;
-          if (!off) visit(on, node.props.id, link, `${name}#${nth++}`, item);
-        });
-      }
-    },
+    (node, on, ancestors) =>
+      linksOf(
+        { node, on, ancestors },
+        (link, at, item) => visit(on, node.props.id, link, at, item),
+        notDrawn,
+      ),
     { skipHidden },
   );
 }
@@ -190,7 +219,7 @@ type OffElement = KeptElement & { readonly hidden: boolean };
 type Anchors = { readonly shown: Set<string>; readonly off: Map<string, OffElement> };
 
 /** What an anchor on a page is: see {@link anchorFinder}. */
-type AnchorFinder = (pageId: PageId, anchor: string) => "shown" | OffElement | undefined;
+export type AnchorFinder = (pageId: PageId, anchor: string) => "shown" | OffElement | undefined;
 
 /** Whether a build leaves an element out, with everything in it. */
 type IsLeftOut = (node: NodeDoc) => boolean;
@@ -278,6 +307,30 @@ export function anchorFinder(site: SiteDoc, isLeftOut: IsLeftOut = () => false):
 }
 
 /**
+ * What `link` in `site` goes to: something that's there, nothing (`"gone"`), or an element off the
+ * website, as `anchorAt` finds it. The one rule for it, which the lists of links below share, and
+ * whatever asks about a few links only (#2873).
+ */
+export function linkEnd(
+  site: Pick<SiteDoc, "pages" | "media" | "collections">,
+  link: SiteTarget,
+  anchorAt: AnchorFinder,
+): "there" | "gone" | OffElement {
+  if (link.kind === "file") {
+    const file = Object.hasOwn(site.media, link.mediaId) ? site.media[link.mediaId] : undefined;
+    return file?.kind === "file" ? "there" : "gone";
+  }
+  // A Blog's own page (#940): there while the site has the Blog.
+  if (link.kind === "list") {
+    return collectionById(site, link.collectionId) === undefined ? "gone" : "there";
+  }
+  if (site.pages[link.pageId] === undefined) return "gone";
+  if (link.anchor === undefined) return "there";
+  const target = anchorAt(link.pageId, link.anchor);
+  return target === "shown" ? "there" : (target ?? "gone");
+}
+
+/**
  * The links to pages, sections of pages or documents that don't exist any more (F-ED-18, 1.28):
  * the page was deleted, or the section with that anchor was, or the document was deleted from
  * Media. Site Check lists them (3.6), leaving out those in hidden elements and menu items
@@ -294,23 +347,17 @@ export function findBrokenLinks(
   eachLink(
     site,
     (on, nodeId, link, at, item) => {
+      const end = linkEnd(site, link, anchorAt);
+      if (end === "there" || (end !== "gone" && end.hidden)) return;
       const from = { on, nodeId, ...(item === undefined ? {} : { item }) };
-      if (link.kind === "file") {
-        const file = Object.hasOwn(site.media, link.mediaId) ? site.media[link.mediaId] : undefined;
-        if (file?.kind !== "file") broken.push({ ...from, mediaId: link.mediaId });
-      } else if (link.kind === "list") {
-        // A Blog's own page (#940): there while the site has the Blog.
-        if (collectionById(site, link.collectionId) === undefined) {
-          broken.push({ ...from, collectionId: link.collectionId });
-        }
-      } else if (site.pages[link.pageId] === undefined) {
-        broken.push({ ...from, pageId: link.pageId });
-      } else if (link.anchor !== undefined) {
+      if (link.kind === "file") broken.push({ ...from, mediaId: link.mediaId });
+      else if (link.kind === "list") broken.push({ ...from, collectionId: link.collectionId });
+      else if (site.pages[link.pageId] === undefined) broken.push({ ...from, pageId: link.pageId });
+      else if (link.anchor !== undefined) {
         const { pageId, anchor } = link;
-        const target = anchorAt(pageId, anchor);
-        if (target === undefined) broken.push({ ...from, pageId, anchor });
-        else if (target !== "shown" && !target.hidden) {
-          const leftOut = { on: target.on, nodeId: target.nodeId };
+        if (end === "gone") broken.push({ ...from, pageId, anchor });
+        else {
+          const leftOut = { on: end.on, nodeId: end.nodeId };
           broken.push({ ...from, pageId, anchor, leftOut, at });
         }
       }
@@ -353,11 +400,10 @@ export function findUnpublishedLinks(
     site,
     (on, nodeId, link, at, item) => {
       if (link.kind !== "page" || link.anchor === undefined) return;
-      if (site.pages[link.pageId] === undefined) return;
       const { pageId, anchor } = link;
-      const target = anchorAt(pageId, anchor);
-      if (target === undefined || target === "shown" || !target.hidden) return;
-      const hidden = { on: target.on, nodeId: target.nodeId };
+      const end = linkEnd(site, link, anchorAt);
+      if (end === "there" || end === "gone" || !end.hidden) return;
+      const hidden = { on: end.on, nodeId: end.nodeId };
       const within = item === undefined ? {} : { item };
       found.push({ on, nodeId, at, ...within, pageId, anchor, hidden });
     },

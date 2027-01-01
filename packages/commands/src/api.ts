@@ -222,6 +222,11 @@ export function createCommandApi(host: CommandHost): CommandApi {
         return entries[cursor - 1]?.id;
       };
       const before = newest();
+      const seen = () => ({
+        site: host.history.document.getState(),
+        catalogue: host.catalogue(),
+      });
+      const siteBefore = plan.kind === "remove" ? seen() : undefined;
       host.run(label, plan.recipe, plan.kind, plan.removesPages);
       if (plan.madeUp !== undefined) {
         const { words, ...written } = plan.madeUp;
@@ -231,7 +236,10 @@ export function createCommandApi(host: CommandHost): CommandApi {
       // The step it ran as: an AI app's run has no coalesce key, so it's always an entry of its own.
       // One that changed nothing added none, and the newest is someone else's: no step is named.
       const after = newest();
-      const note = noteOf(plan);
+      const note = noteOf(
+        plan,
+        siteBefore === undefined ? undefined : host.linksLeft(siteBefore, seen()),
+      );
       const entryId = after === before ? undefined : after;
       return {
         status: "done",

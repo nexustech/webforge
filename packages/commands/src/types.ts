@@ -142,7 +142,19 @@ export type CommandHost = {
   };
   /** Hears of each component an AI wrote, once the site has it. */
   readonly codeWritten: (written: WrittenCode) => void;
+  /**
+   * The links on the website that going from `before` to `after`, a command's removal, leaves going
+   * to something that's gone (#2873); undefined for none. Site Check's own rules say which, which
+   * this package can't read.
+   */
+  readonly linksLeft: (before: SiteSeen, after: SiteSeen) => LinksLeft | undefined;
 };
+
+/** A site, with its components as data. */
+export type SiteSeen = { readonly site: SiteDoc; readonly catalogue: Catalogue };
+
+/** The links a removal left behind: how many, and where they are, as one list a person reads. */
+export type LinksLeft = { readonly count: number; readonly places: string };
 
 /** One of the site's own components whose code an AI has just written (C12, #2170). */
 export type WrittenCode = {

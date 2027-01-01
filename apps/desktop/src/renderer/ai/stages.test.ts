@@ -4,6 +4,7 @@ import { createSite, type SiteDoc } from "@webforge/model";
 import { testComponent } from "@webforge/model/testing";
 import { describe, expect, it, vi } from "vitest";
 import type { AiResponse } from "../../shared/ipc/ai.js";
+import { linkedSite } from "../testing/linked-site.js";
 import { createStages } from "./stages.js";
 
 const STAGE = "5d1c2b3a-4f5e-4d6c-8b7a-9e8f7d6c5b4a";
@@ -34,6 +35,27 @@ const done = (response: AiResponse) => {
 };
 
 describe("the assistant's held changes in the window (6.9e)", () => {
+  it("tells the assistant of the links a held removal would leave behind (#2873)", async () => {
+    const history = createHistoryManager<SiteDoc>({ initial: linkedSite() });
+    const stages = createStages({
+      history,
+      mode: () => "design",
+      published: () => false,
+      checkComponent: async () => ({ status: "failed" }),
+      madeUp: madeUpRecord(),
+    });
+    const location = { kind: "page", pageId: history.document.getState().homePageId };
+    expect(
+      await stages.answer({
+        kind: "command",
+        name: "removeNode",
+        input: { location, nodeId: "prices" },
+        app: "Assistant",
+        stage: STAGE,
+      }),
+    ).toMatchObject({ status: "done", note: expect.stringContaining("This left 6 links") });
+  });
+
   it("runs a reply's commands on a draft that its later steps read, leaving the site alone", async () => {
     const { history, home } = site();
     const before = history.document.getState();

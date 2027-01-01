@@ -60,12 +60,12 @@ import { createEngineHost } from "./engine-host.js";
 import { createErrorRetry } from "./error-retry.js";
 import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
+import { installStepNotices } from "./lost-links-notice.js";
 import { SharedRegionBanner } from "./SharedRegionBanner.js";
 import type { Services } from "./services.js";
 import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
 import type { CompileCanvasCss } from "./site-css.js";
-import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
 import { CanvasStylesStatus, CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
 
@@ -346,10 +346,10 @@ export function Editor({
     engine?.setMode(mode);
   }, [engine, mode]);
 
-  // "Deleted Heading · Undo" after each delete (D4, 1.11).
+  // "Deleted Heading · Undo" after each delete (D4, 1.11), and the links a step leaves behind (#2873).
   useEffect(
     () =>
-      installUndoToasts(
+      installStepNotices(
         session,
         { show: (message, options) => toast(message, options), dismiss: (id) => toast.dismiss(id) },
         () => host.flush(),

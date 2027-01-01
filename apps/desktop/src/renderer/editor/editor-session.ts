@@ -57,6 +57,9 @@ export type Announcement =
   | string
   | { readonly message: string; readonly id: string; readonly unasked?: true };
 
+/** The site and its components as data, as they were just before a step. */
+export type SiteBefore = { readonly site: SiteDoc; readonly catalogue: Catalogue };
+
 /** Called for each new history entry (not for edits that merge into the current one). */
 type EntryListener = (
   entry: HistoryEntry<EditorSelection>,
@@ -66,6 +69,11 @@ type EntryListener = (
    * or the toast's own words, with the toast it replaces.
    */
   announced: Announcement,
+  /**
+   * What the site was before a step that takes something away (a delete, or `EditOptions.takesAway`),
+   * to find the links it leaves behind (#2873); undefined for every other step.
+   */
+  before: SiteBefore | undefined,
 ) => void;
 
 /** Called with a piece of the site's code as it was, and as the owner wrote it (#649). */
@@ -96,6 +104,11 @@ type EditOptions = RunOptions<EditorSelection> & {
    * `id`, in place of that toast ("Changed every Button on your site (12)", M1).
    */
   readonly announce?: Announcement;
+  /**
+   * The step takes something a link can go to off the website, though it deletes nothing: Don't
+   * publish, a page made a draft (#2873). The links it leaves behind are said as a delete's are.
+   */
+  readonly takesAway?: true;
 };
 
 /**
@@ -252,13 +265,14 @@ export function createEditorSession(
   let next: { readonly announce: (label: string) => Announcement } | undefined;
   /**
    * Runs `change` and reports the entry it added, if any. Only an edit takes what `next` announces:
-   * a gesture it ends first is a step of its own (#2543).
+   * a gesture it ends first is a step of its own (#2543). `siteBefore` goes with the report.
    */
   const reporting = (
     kind: EditKind,
     change: () => void,
     announced: Announcement = false,
     takesNext = false,
+    siteBefore?: SiteBefore,
   ) => {
     const before = currentEntry();
     change();
@@ -267,7 +281,7 @@ export function createEditorSession(
       const taken = takesNext ? next : undefined;
       if (taken !== undefined) next = undefined;
       const announcement = taken === undefined ? announced : taken.announce(entry.label);
-      for (const listener of listeners) listener(entry, kind, announcement);
+      for (const listener of listeners) listener(entry, kind, announcement, siteBefore);
     }
   };
   /**
@@ -307,8 +321,18 @@ export function createEditorSession(
     writtenCode: createWrittenCode(),
     edit(kind, label, recipe, options) {
       commitGesture();
-      const { apply, announce, ...runOptions } = options ?? {};
-      reporting(kind, () => history.run(label, recipe, runOptions), announce ?? false, true);
+      const { apply, announce, takesAway, ...runOptions } = options ?? {};
+      const before =
+        kind === "remove" || takesAway === true
+          ? { site: history.document.getState(), catalogue: catalogueOf(components.getState()) }
+          : undefined;
+      reporting(
+        kind,
+        () => history.run(label, recipe, runOptions),
+        announce ?? false,
+        true,
+        before,
+      );
       if (apply === true && runOptions.selectionAfter !== undefined) {
         setSelection(runOptions.selectionAfter);
       }
