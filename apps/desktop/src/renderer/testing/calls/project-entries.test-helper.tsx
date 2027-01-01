@@ -131,7 +131,7 @@ const businessStep: Draw = (give) => {
     project: { takeBusinessAbout: async () => "We bake bread in the old town." },
   });
   give(api.project);
-  const Overlay = businessDraftOverlay(api);
+  const Overlay = businessDraftOverlay(api, () => undefined);
   render(<Overlay session={sessionWith()} engine={undefined as never} />);
   return undefined;
 };
