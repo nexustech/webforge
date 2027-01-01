@@ -63,24 +63,33 @@ const LETTER_AFTER = new RegExp(String.raw`^(?!${PER})\p{L}`, "iu");
 const RATE = /^\s(?:year|month|week|day|night|hour)\b/i;
 
 /**
- * A word straight after a number that says what it counts, so it isn't the end of a range or the
- * pence of a price: "40 Euro – 30 Minuten", "ten pounds twenty guests". Any word but those that
- * follow a price in the languages sites are often in: "£45 to 60 a visit", "40 bis 60 Euro je".
+ * A thing that's counted, straight after a number: it's no end of a range and no pence, "40 Euro – 30
+ * Minuten", "ten pounds twenty guests". Beside {@link COUNTS}, in the languages sites are often in.
+ * Known ones only: before any other word the number is a price, as one missed is published unseen
+ * and one too many costs a click (PR 3238's review).
  */
-const DESCRIBED =
-  /^(?:\s+|-)(?!(?:an?|the|per|each|every|for|and|or|to|from|plus|inc|incl|including|exc?|excl|excluding|depending|is|are|at|on|in|with|without|if|when|but|by|as|all|only|apiece|off|more|less|upwards|total|altogether|minimum|maximum|vat|je|pro|für|und|oder|inkl|zzgl|mit|ohne|nach|par|pour|et|ou|selon|avec|por|para|y|o|e|con|según|al|voor|en|of|för|och|og)(?!\p{L}))\p{L}/iu;
-/** What comes before a number that says what it's for: "dinner for two – ninety pounds". */
-const FOR_BEFORE =
-  /\b(?:for|phase|package|stage|step|option|level|menu|paket|menü|für|pour|para|per|voor)\s+$/iu;
+const COUNTED =
+  /^(?:\s+|-)(?:persons?|guests|adults|children|kids|students|pupils|players|coats|photos|prints|images|lessons|classes|sessions|visits|appointments|treatments|courses|dogs|cats|cupcakes|cakes|slices|bottles|glasses|portions|servings|items|pieces|places|spaces|tables|chairs|beds|bedrooms|min|minuten|std|stunden|tage|nächte|wochen|monate|jahre|personen|gäste|kinder|plätze|fotos|bilder|zimmer|stück|sitzungen|termine|personnes|heures|jours|nuits|semaines|mois|ans|séances|chambres|minutos|personas|horas|días|noches|semanas|meses|años|sesiones|minuti|persone|ore|giorni|uur|dagen|weken|pessoas)(?!\p{L})/iu;
+/** A word that numbers what's after it, "Phase two – nine pounds". Not "for": "für 45 – 60 €". */
+const NUMBERS_IT = /\b(?:phase|package|stage|step|option|level|menu|paket|menü|kurs)\s+$/iu;
 /** How far before a number that's looked for. */
-const FOR_ROOM = 16;
-/** How many times its start a range's end is at most, with spaces round its dash: "2 – 45 €" is none. */
+const NUMBERS_ROOM = 16;
+/**
+ * How many times its start a range's end is at most, with a currency's word after the end alone:
+ * "dinner for two – ninety pounds". Not with its sign, "5 – 60 €", which is as often a range.
+ */
 const SPACED_RANGE_MAX = 5;
 
 /** The most characters a currency beside a number takes, its space included. */
 const CURRENCY_ROOM = 6;
 /** How far after a number its currency is looked for, with the start of the word after it. */
 const AFTER_ROOM = 32;
+
+/** Whether what's after `end` in `text` says the number there counts something. */
+function isCounted(text: string, end: number): boolean {
+  const after = text.slice(end, end + AFTER_ROOM);
+  return COUNTS.test(after) || COUNTED.test(after);
+}
 
 /** What's just before `start` in `text`, where a currency would be. */
 const beforeIn = (text: string, start: number) =>
@@ -139,8 +148,14 @@ function amountOf(text: string, number: Found, language: string | undefined): Am
     words !== undefined && word > 0
       ? penceSaid(text.slice(end + word, end + word + AFTER_ROOM))
       : undefined;
-  // Not the twenty of "ten pounds twenty guests".
-  if (said !== undefined && !(said.bare && DESCRIBED.test(text.slice(end + word + said.length)))) {
+  const afterSaid = end + word + (said?.length ?? 0);
+  // Not the twenty of "ten pounds twenty guests", or of "ten pounds twenty pounds".
+  const isPence =
+    said?.bare !== true ||
+    !(
+      isCounted(text, afterSaid) || money.after.test(text.slice(afterSaid, afterSaid + AFTER_ROOM))
+    );
+  if (said !== undefined && isPence) {
     // "Four pounds fifty": its currency is within it.
     value += said.pence / 100;
     decimals = 2;
@@ -185,22 +200,19 @@ const DASH = /[-–—]\s*$/u;
 
 /**
  * Whether `first` and `second`, with a range's dash or "to" between them and a currency at one, are
- * its two ends: "£45–60", "850 to 1,200 €". Both are in figures or both in words, and the second is
- * the greater. Where the dash has spaces, or it's a "to", what's round them may say that one of them
- * is another number: "£10 to one person", "dinner for two – ninety pounds".
+ * its two ends: "£45–60", "850 to 1,200 €". They are unless what's round them, where the dash has
+ * spaces or it's a "to", says that one is another number: "40 Euro – 30 Minuten", "Kurs 2 – 45 €".
  */
 function isRange(text: string, first: Amount, second: Amount): boolean {
-  if (second.value <= first.value) return false;
   const between = text.slice(first.end, second.start);
   const isSpaced = SPACED_DASH.test(between);
   if (DASH.test(between) && !isSpaced) return true;
-  if (!second.currency && DESCRIBED.test(text.slice(second.end))) return false;
-  return !(
-    isSpaced &&
-    (second.value > first.value * SPACED_RANGE_MAX ||
-      (!first.currency &&
-        FOR_BEFORE.test(text.slice(Math.max(0, first.start - FOR_ROOM), first.start))))
-  );
+  if (!second.currency && isCounted(text, second.end)) return false;
+  if (!isSpaced || first.currency) return true;
+  const before = text.slice(Math.max(0, first.start - NUMBERS_ROOM), first.start);
+  const isSigned = SIGN_AFTER.test(text.slice(second.end, second.end + AFTER_ROOM));
+  const isWide = !isSigned && second.value > first.value * SPACED_RANGE_MAX;
+  return !isWide && !NUMBERS_IT.test(before);
 }
 
 /**

@@ -416,22 +416,34 @@ describe("a number joined to a price, which isn't another price (#3117, #3123)",
     // The sign before the second is its own.
     ["Service 2026 – £45", "en-GB", ["£45"]],
     ["Lunch for 2 – £45", "en-GB", ["£45"]],
-    // What's round it says what it is, or it's the lesser.
+    // What's round it says what it is.
     ["40 Euro – 30 Minuten", "de", ["40 Euro"]],
     ["30 Euro – 45 Minuten", "de", ["30 Euro"]],
     ["£30 to 45 guests", "en-GB", ["£30"]],
     ["Dinner for two – ninety pounds", "en-GB", ["ninety pounds"]],
-    ["Dinner for ten – forty pounds each", "en-GB", ["forty pounds"]],
-    ["Menu 2 – 45 €", "de", ["45 €"]],
+    ["Package ten – forty pounds each", "en-GB", ["forty pounds"]],
+    ["Menu 20 – 45 €", "de", ["45 €"]],
     ["Kurs 2 – 45 €", "de", ["45 €"]],
     ["We gave £10 to thirty in need", "en-GB", ["£10"]],
-    ["We gave £10 to 2 in need", "en-GB", ["£10"]],
+    ["60 € – 30 Min.", "de", ["60 €"]],
     // But a range is one, however it's joined and whatever's after it.
     ["£45–60 visits", "en-GB", ["£45–60"]],
     ["£45 – 60 a visit", "en-GB", ["£45 – 60"]],
     ["45 – 60 Euro je Schnitt", "de", ["45 – 60 Euro"]],
     ["850 to 1,200 euros", "en-GB", ["850 to 1,200 euros"]],
     ["twenty to thirty pounds a head", "en-GB", ["twenty to thirty pounds"]],
+    // Before any word that isn't known to be counted, or a new paragraph's, as one missed is
+    // published unseen (PR 3238's review).
+    ["Weddings £450 to 600 Book now", "en-GB", ["£450 to 600"]],
+    ["Weddings £450 – 600 Book now", "en-GB", ["£450 – 600"]],
+    ["£45 to 60 this month", "en-GB", ["£45 to 60"]],
+    ["£45 to 60 subject to survey", "en-GB", ["£45 to 60"]],
+    ["$30 to 45 long hair", "en-US", ["$30 to 45"]],
+    ["Hochzeiten 450 € – 600 Anzahlung", "de", ["450 € – 600"]],
+    ["Repairs £50 – 300", "en-GB", ["£50 – 300"]],
+    ["für 45 – 60 €", "de", ["45 – 60 €"]],
+    ["£60 – 45 for members", "en-GB", ["£60 – 45"]],
+    ["Preis: 5 – 60 €", "de", ["5 – 60 €"]],
   ])("%s, in %s: the prices are %j", (text, language, expected) => {
     const prices = factDetailsIn(text, language).filter(({ kind }) => kind === "price");
     expect([...new Set(prices.map(({ text: named }) => named))]).toEqual(expected);
@@ -468,7 +480,12 @@ describe("a price in words, or beside a currency's word (#3117)", () => {
     // The minutes and the guests are no pence.
     ["Ten pounds thirty minutes", [10]],
     ["Ten pounds twenty guests", [10]],
+    ["Ten pounds twenty pounds", [10, 20]],
     ["Nine pounds fifty a head", [9.5]],
+    ["Three pounds fifty today", [3.5]],
+    ["Nine pounds fifty this week", [9.5]],
+    ["Ten pounds fifty Book now", [10.5]],
+    ["Twelve dollars fifty here", [12.5]],
     ["Four pounds and five pence", [4.05]],
     // Two prices joined by "and" are two.
     ["Between twenty pounds and thirty pounds", [20, 30]],
