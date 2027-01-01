@@ -6,12 +6,21 @@ type KeyInfo = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "s
  * The history command for a key press: Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y redo
  * (U4), Esc cancels a gesture. Uses the produced character, so it follows the keyboard layout
  * (Ctrl+Z on AZERTY too).
+ *
+ * On Windows, Alt+Backspace undoes too and Alt+Shift+Backspace redoes, as in the system's own text
+ * fields. The browser does that itself, but not where a text editor acts on Backspace first: after
+ * Enter nothing happened, and after Shift+Enter the line break was deleted (#3094). On a Mac,
+ * Option+Backspace deletes a word.
  */
-export function historyCommandFor(event: KeyInfo): HistoryCommand | null {
+export function historyCommandFor(event: KeyInfo, windows: boolean): HistoryCommand | null {
   if (event.key === "Escape") {
     return event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ? null : "cancel";
   }
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+  const mod = event.ctrlKey || event.metaKey;
+  if (windows && event.key === "Backspace" && event.altKey && !mod) {
+    return event.shiftKey ? "redo" : "undo";
+  }
+  if (!mod || event.altKey) {
     return null;
   }
   const key = event.key.toLowerCase();
@@ -51,8 +60,9 @@ export function installHistoryKeys(
   onCommand: HistoryCommandHandler,
   { ignore = () => false }: HistoryKeysOptions = {},
 ): Unsubscribe {
+  const windows = /^win/i.test(target.navigator.platform);
   const onKeyDown = (event: KeyboardEvent) => {
-    const command = historyCommandFor(event);
+    const command = historyCommandFor(event, windows);
     if (command === null) {
       return;
     }
