@@ -149,7 +149,7 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
     [COMMAND_IDS.stylesheetTarget, "stylesheet.target.failed"],
     [COMMAND_IDS.stylesheetMoveLook, "stylesheet.move.failed"],
   ] as const)(
-    "says so when the canvas's styles couldn't be read: %s (#3138)",
+    "says so once when the canvas's styles couldn't be read, pressed twice, and again after: %s (#3138, #3162)",
     async (id, words) => {
       const said = vi.spyOn(toast, "error").mockImplementation(() => "");
       const fails = () => Promise.reject(new Error("gone"));
@@ -167,8 +167,12 @@ describe("registerStylesheetPanel (CT-8, 6.8)", () => {
       });
 
       commands.run(id);
+      commands.run(id);
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+      expect(said.mock.calls).toEqual([[t(words)]]);
 
-      await vi.waitFor(() => expect(said).toHaveBeenCalledWith(t(words)));
+      commands.run(id);
+      await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(2));
       said.mockRestore();
     },
   );

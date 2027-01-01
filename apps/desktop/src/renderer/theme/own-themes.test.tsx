@@ -74,7 +74,7 @@ describe("My themes (2.23)", () => {
     await act(() => themes.refresh());
     expect(screen.getByRole("alert").textContent).toBe(t("theme.own.unread"));
 
-    fireEvent.click(screen.getByRole("button", { name: t("theme.own.readAgain") }));
+    fireEvent.click(screen.getByRole("button", { name: t("app.readAgain") }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
     expect(names(themes.store.getState().themes)).toEqual(["Bakery"]);
   });

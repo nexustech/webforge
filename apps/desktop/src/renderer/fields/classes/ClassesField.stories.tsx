@@ -34,25 +34,41 @@ const CANVAS: CanvasApi = {
   itemHtml: () => Promise.resolve({ status: "failed" }),
 };
 
-/** The field, as the Edit panel's Advanced tab draws it, showing `value`. */
-const field = (value: string) =>
-  dialogStory((session) => (
-    <div className="flex w-72 flex-col gap-1 border border-border-strong bg-panel p-2">
-      <label id="classes-label" htmlFor="classes" className="text-xs text-muted-foreground">
-        CSS classes
-      </label>
-      <ClassesField
-        id="classes"
-        labelId="classes-label"
-        field={{ kind: "classes", label: "CSS classes", validate: () => undefined }}
-        value={value}
-        onChange={() => undefined}
-        onCommit={() => undefined}
-        session={session}
-        canvas={() => CANVAS}
-      />
-    </div>
-  ));
+/** The same function each time for `canvas`: the field reads again for another. */
+const canvases = new Map<CanvasApi, () => CanvasApi>();
+const canvasOf = (canvas: CanvasApi) => {
+  const kept = canvases.get(canvas) ?? (() => canvas);
+  canvases.set(canvas, kept);
+  return kept;
+};
+
+/** The field, as the Edit panel's Advanced tab draws it, showing `value`; `hue` gives it a theme of its own, as the
+ * lists read are kept by theme. */
+const field = (value: string, canvas: CanvasApi = CANVAS, hue?: number) =>
+  dialogStory((session) => {
+    if (hue !== undefined) {
+      session.history.run("Changed the theme", (site) => {
+        site.theme.colors.primary.h = hue;
+      });
+    }
+    return (
+      <div className="flex w-72 flex-col gap-1 border border-border-strong bg-panel p-2">
+        <label id="classes-label" htmlFor="classes" className="text-xs text-muted-foreground">
+          CSS classes
+        </label>
+        <ClassesField
+          id="classes"
+          labelId="classes-label"
+          field={{ kind: "classes", label: "CSS classes", validate: () => undefined }}
+          value={value}
+          onChange={() => undefined}
+          onCommit={() => undefined}
+          session={session}
+          canvas={canvasOf(canvas)}
+        />
+      </div>
+    );
+  });
 
 const meta = { title: "Edit/Fields/CSS classes" } satisfies Meta;
 export default meta;
@@ -90,5 +106,35 @@ export const Browse: Story = {
     // Once the classes have come.
     await waitFor(() => expect(browse).toBeEnabled());
     await userEvent.click(browse);
+  },
+};
+
+/** The list of classes couldn't be read (#3162): said, with Try Again in Browse Classes' place. */
+export const Unlisted: Story = {
+  ...field(
+    "shadow-lg",
+    { ...CANVAS, classCatalogue: () => Promise.resolve({ status: "failed" }) },
+    11,
+  ),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole("button", { name: t("app.readAgain") });
+  },
+};
+
+const NO_CSS: CanvasApi = {
+  ...CANVAS,
+  classCss: () => Promise.resolve({ status: "failed" }),
+};
+
+/** The class browser when a class's CSS couldn't be read (#3162): not that it makes none. */
+export const BrowseUnread: Story = {
+  ...field("", NO_CSS),
+  play: async ({ canvasElement }) => {
+    const browse = within(canvasElement).getByRole("button", {
+      name: t("editPanel.classes.browse"),
+    });
+    await waitFor(() => expect(browse).toBeEnabled());
+    await userEvent.click(browse);
+    await within(canvasElement.ownerDocument.body).findByText(t("editPanel.classes.previewFailed"));
   },
 };

@@ -53,37 +53,50 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
   const show = () => {
     panels.show(STYLESHEET_PANEL_ID);
   };
+  /** Whether a class is being made or a look moved: pressed again meanwhile, each would do it twice. */
+  let writing = false;
+  const write = (work: () => Promise<unknown>) => {
+    if (writing) return;
+    writing = true;
+    void work().finally(() => {
+      writing = false;
+    });
+  };
   const target = () => {
-    void callMain(
-      async () => {
-        const done = await targetSelected(session, options.canvas());
-        if ("refused" in done) {
-          toast(done.refused);
-          return;
-        }
-        show();
-        caret.setState({ at: done.caret }, true);
-      },
-      { context: "stylesheet.target", failed: t("stylesheet.target.failed") },
+    write(() =>
+      callMain(
+        async () => {
+          const done = await targetSelected(session, options.canvas());
+          if ("refused" in done) {
+            toast(done.refused);
+            return;
+          }
+          show();
+          caret.setState({ at: done.caret }, true);
+        },
+        { context: "stylesheet.target", failed: t("stylesheet.target.failed") },
+      ),
     );
   };
   const moveLook = () => {
-    void callMain(
-      async () => {
-        const done = await moveLookToCss(session, options.canvas());
-        if ("refused" in done) {
-          toast(done.refused);
-          return;
-        }
-        show();
-        caret.setState({ at: done.caret }, true);
-        const kept = [
-          ...(done.kept > 0 ? [plural("stylesheet.move.kept", done.kept)] : []),
-          ...(done.keptColours ? [t("stylesheet.move.keptColours")] : []),
-        ];
-        if (kept.length > 0) toast(kept.join(" "));
-      },
-      { context: "stylesheet.moveLook", failed: t("stylesheet.move.failed") },
+    write(() =>
+      callMain(
+        async () => {
+          const done = await moveLookToCss(session, options.canvas());
+          if ("refused" in done) {
+            toast(done.refused);
+            return;
+          }
+          show();
+          caret.setState({ at: done.caret }, true);
+          const kept = [
+            ...(done.kept > 0 ? [plural("stylesheet.move.kept", done.kept)] : []),
+            ...(done.keptColours ? [t("stylesheet.move.keptColours")] : []),
+          ];
+          if (kept.length > 0) toast(kept.join(" "));
+        },
+        { context: "stylesheet.moveLook", failed: t("stylesheet.move.failed") },
+      ),
     );
   };
 
@@ -105,7 +118,8 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
     const theme = useStore(session.history.document, (site) => site.theme);
     const hasSelection = useStore(session.ui, (ui) => ui.nodeId !== null);
     const at = useStore(caret);
-    const catalogue = useClassCatalogue(options.canvas, theme);
+    // One that can't be listed only leaves its classes out of what completion offers.
+    const { catalogue } = useClassCatalogue(options.canvas, theme);
     return (
       <StylesheetPanel
         css={stylesheetOf(session.history.document.getState())}
