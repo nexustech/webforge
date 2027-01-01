@@ -1,4 +1,4 @@
-import { toast, useEditorLevel, watchMovingKeys } from "@webforge/editor-ui";
+import { toast, useEditorLevel, watchMovingKeys, whenOffToasts } from "@webforge/editor-ui";
 import {
   type CanvasEngine,
   createPuckEngine,
@@ -60,14 +60,20 @@ import { createEngineHost } from "./engine-host.js";
 import { createErrorRetry } from "./error-retry.js";
 import { GripPicker } from "./GripPicker.js";
 import { createImagePickRequests } from "./image-picks.js";
+import { installStepNotices } from "./lost-links-notice.js";
 import { SharedRegionBanner } from "./SharedRegionBanner.js";
 import type { Services } from "./services.js";
 import { confirmSharedRemovals } from "./shared-confirmations.js";
 import { canvasLayout } from "./shared-layout.js";
 import type { CompileCanvasCss } from "./site-css.js";
-import { installUndoToasts } from "./undo-toasts.js";
 import { useUi } from "./use-document.js";
-import { CanvasStylesStatus, CanvasView, EDITOR_SERVICES, SiteWide } from "./window-services.js";
+import {
+  CanvasStylesStatus,
+  CanvasView,
+  EDITOR_SERVICES,
+  OwnDrawings,
+  SiteWide,
+} from "./window-services.js";
 
 /** Props of {@link Editor}. */
 export type EditorProps = {
@@ -169,6 +175,7 @@ export function Editor({
   const siteWide = use(SiteWide);
   const canvasView = use(CanvasView);
   const stylesStatus = use(CanvasStylesStatus);
+  const drawings = use(OwnDrawings);
   const canvasRef = useRef<HTMLDivElement>(null);
   const compileCss = useMemo<CompileCanvasCss>(
     // One way to compile the site's CSS, `api`'s, for the canvas, its areas and the Add panel's
@@ -346,15 +353,20 @@ export function Editor({
     engine?.setMode(mode);
   }, [engine, mode]);
 
-  // "Deleted Heading · Undo" after each delete (D4, 1.11).
+  // "Deleted Heading · Undo" after each delete (D4, 1.11), and the links a step leaves behind (#2873).
   useEffect(
     () =>
-      installUndoToasts(
+      installStepNotices(
         session,
-        { show: (message, options) => toast(message, options), dismiss: (id) => toast.dismiss(id) },
+        drawings,
+        {
+          show: (message, options) => toast(message, options),
+          dismiss: (id) => toast.dismiss(id),
+          whenOff: whenOffToasts,
+        },
         () => host.flush(),
       ),
-    [session, host],
+    [session, drawings, host],
   );
 
   // The areas' panels, commands, toolbars and connections to the canvas (2.20, B1), in the order

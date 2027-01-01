@@ -124,10 +124,8 @@ describe("Check Page Sizes (#2286)", () => {
     const { flow } = flowOf(async () => failure);
     await checkPageSizes(flow);
     expect(flow.measured).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith(
-      expect.stringContaining(words),
-      expect.objectContaining({ id: "progress" }),
-    );
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining(words));
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("says so when the call itself fails", async () => {
@@ -135,7 +133,7 @@ describe("Check Page Sizes (#2286)", () => {
     await checkPageSizes(flow);
     expect(toast.error).toHaveBeenCalledWith(
       expect.stringContaining("Something went wrong preparing your site"),
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 });

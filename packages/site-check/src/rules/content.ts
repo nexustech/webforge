@@ -51,6 +51,7 @@ import {
   type PlacedValue,
   placeInItem,
   plainText,
+  unusedThere,
 } from "../fields.js";
 import { withoutLeftOut } from "../left-out.js";
 import type { CheckInput, CheckRule, Finding, FindingPlace } from "../types.js";
@@ -306,7 +307,9 @@ export const altTextRule: CheckRule = {
             image: meta.fileName,
             mediaId: image.data.mediaId,
             // Not by a field of a site's own component, which can be for anything in it.
-            ...(!isStoredComponentType(placed.node.type) && hasLink(placed.node.props.link)
+            ...(!isStoredComponentType(placed.node.type) &&
+            hasLink(placed.node.props.link) &&
+            !unusedThere(input.site, placed, "link")
               ? { linked: 1 }
               : {}),
           },
@@ -319,8 +322,8 @@ export const altTextRule: CheckRule = {
 
 /**
  * The starter texts that ask the person to write their own (`Say what this slide shows.`): left
- * as they are, a visitor reads an instruction. Short labels a site may keep (*Find out more*,
- * *Send*) aren't among them.
+ * as they are, a visitor reads an instruction, wherever they are. Short labels a site may keep
+ * (*Find out more*, *Send*) aren't among them, and those in ordinary words are {@link STARTER_WORDS}.
  */
 const STARTER_PROMPTS = [
   "starter.text",
@@ -331,26 +334,33 @@ const STARTER_PROMPTS = [
   "starter.faqAnswer",
   "starter.featureText",
   "starter.columnText",
-  "starter.listItem",
   "starter.slideText",
   "starter.tabText",
   "starter.videoText",
   "starter.mapText",
   "starter.planDetails",
-  "starter.teamMemberName",
-  "starter.teamMemberRole",
   "starter.teamMemberText",
   "starter.testimonialsText",
   "starter.testimonialQuote",
-  "starter.testimonialName",
-  "starter.testimonialRole",
-  "starter.quoteName",
   "starter.phraseOne",
   "starter.phraseTwo",
   "starter.phraseThree",
   // The note to the owner opening the Privacy, Terms and Cookies pages (#855, #866): left in,
   // visitors read that it isn't legal advice.
   "legalPage.note",
+] as const;
+
+/**
+ * The starter texts that are ordinary words (#3101): *Your name* is a fine label for a form's field,
+ * and *What you do* a fine title. Each counts only while it's still its own field's starter text.
+ */
+const STARTER_WORDS = [
+  "starter.listItem",
+  "starter.teamMemberName",
+  "starter.teamMemberRole",
+  "starter.testimonialName",
+  "starter.testimonialRole",
+  "starter.quoteName",
 ] as const;
 
 /**
@@ -365,8 +375,8 @@ const LOREM = /\blorem ipsum\b/i;
 const EXAMPLE_DOMAIN = /(^|[@./])example\.(com|org|net)(?=$|[/:?#"'\s])/i;
 
 /**
- * The lines of a new plan's list (#1589), each found while the others are changed. Not every starter
- * text is looked for line by line: *What you do* is one, and a fine title for a line of someone's own.
+ * The lines of a new plan's list (#1589), each found while the others are changed. Every other starter
+ * text is looked for as a field's whole text.
  */
 const STARTER_LINES = [
   "starter.planLineOne",
@@ -395,17 +405,23 @@ function defaultText(fallback: string): string {
 }
 
 /**
- * Whether `text` is still `placed`'s field's default where that default only names the field or
- * the element (a new Heading's *Heading*, a Text's *Text*).
+ * Whether `text` is still `placed`'s field's default where that default asks for the person's own:
+ * it only names the field or the element (a new Heading's *Heading*, a Text's *Text*), or is one of
+ * `words`, {@link STARTER_WORDS}. One of the site's own components starts with words written for the
+ * site (#3133): its name is a good title (*Lunch menu*), so there only a field's own label counts.
  */
-function isNamingDefault(text: string, placed: PlacedValue, catalogue: Catalogue): boolean {
+function isAskingDefault(
+  text: string,
+  placed: PlacedValue,
+  words: ReadonlySet<string>,
+  catalogue: Catalogue,
+): boolean {
   const component = catalogue[placed.node.type];
   const fallback = component?.defaults[placed.field];
   if (component === undefined || typeof fallback !== "string") return false;
-  const named = defaultText(fallback);
-  return (
-    text === named && (named === component.label || named === component.fields[placed.field]?.label)
-  );
+  if (text !== defaultText(fallback)) return false;
+  if (text === component.fields[placed.field]?.label) return true;
+  return !isStoredComponentType(placed.node.type) && (text === component.label || words.has(text));
 }
 
 /** Whether `value`, a link field's value, goes to an example domain. */
@@ -515,8 +531,8 @@ export const pastAnnouncementRule: CheckRule = {
 };
 
 /**
- * Placeholder text and links (X5): a starter text's instruction, a default naming its field, dummy
- * Latin, or a link to `example.com`. *Should fix*, and *Must fix* to publish; *Ignore* covers a false alarm.
+ * Placeholder text and links (X5): a starter text's instruction, a default that only asks for the
+ * person's own words, dummy Latin, or a link to `example.com`. *Should fix*, and *Must fix* to publish; *Ignore* covers a false alarm.
  */
 export const placeholdersRule: CheckRule = {
   id: "placeholders",
@@ -525,6 +541,7 @@ export const placeholdersRule: CheckRule = {
   check: (input) => {
     const prompts = new Set(STARTER_PROMPTS.map((key) => plainText(t(key))));
     const lines = new Set(STARTER_LINES.map((key) => plainText(t(key))));
+    const words = new Set(STARTER_WORDS.map((key) => plainText(t(key))));
     const found: Finding[] = [];
     eachFieldValue(input, ["text", "richtext", "link"], (placed) => {
       const { value } = placed;
@@ -536,7 +553,7 @@ export const placeholdersRule: CheckRule = {
           ? isExampleLink(value)
           : isPlaceholderText(text, prompts) ||
             hasStarterLine(value as string, lines) ||
-            isNamingDefault(text, placed, input.catalogue) ||
+            isAskingDefault(text, placed, words, input.catalogue) ||
             linksToExample(value as string);
       if (placeholder) found.push({ key: fieldKey(placed), place: elementPlace(placed) });
     });

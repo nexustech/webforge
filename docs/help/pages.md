@@ -4,7 +4,7 @@ id: pages
 title: Pages and the menu
 summary: Add, rename, reorder and delete pages, set what the menu shows, and change each page's settings.
 related: [header-and-footer, links, site-settings, site-check, blog]
-updated: 2026-12-26
+updated: 2027-01-01
 ---
 
 # Pages and the menu
@@ -57,7 +57,7 @@ A **draft** is a page you're still working on, or one for later, such as a seaso
 
 - **Export and Publish leave it out,** with its menu item and the images and files only it uses. Search engines and AI tools never see it.
 - **Preview shows it,** so you can check it in your browser before it goes live. Open it from the page itself; your menu in Preview leaves it out, as your website's will.
-- **Links to it are left out too.** Site Check lists every link to a draft page, under _Links to draft pages_. Its **Fix** opens the draft's Page Settings, on **General**. Publishing waits until you fix them, so visitors never meet a button that goes nowhere.
+- **Links to it are left out too.** Site Check lists every link to a draft page, under _Links to draft pages_. Its **Fix** opens the draft's Page Settings, on **General**. Publishing waits until you fix them, so visitors never meet a button that goes nowhere. {appName} also [says where those links are](links.md#links-left-behind) when you make the page a draft.
 - **Site Check doesn't check a draft's own content** until it's published.
 
 To make a page a draft, turn on **Draft** in its **…** menu, or on Page Settings' **General** tab. Turn it off to publish the page with the rest of your site. The Home page and the Page not found page are always published.

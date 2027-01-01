@@ -14,6 +14,7 @@ import {
   type SharedSectionId,
   type SiteDoc,
   shownSharedSections,
+  unusedInDesign,
   valuesWithLook,
 } from "@webforge/model";
 import {
@@ -169,6 +170,17 @@ const hiddenIn = (
     parentOf(catalogue, ancestors.at(-1), looks),
   );
 
+/**
+ * Whether `field` of `node`, kept `on`, is one its place doesn't use, whatever its values: a
+ * picture's link in a Blog's design, which the export leaves out (#3032). The Edit panel hides it by
+ * a function (`shownWhen`), which the catalogue's data doesn't hold.
+ */
+export const unusedThere = (
+  { collections }: Pick<SiteDoc, "collections">,
+  { node, on }: Pick<PlacedElement, "node" | "on">,
+  field: string,
+): boolean => unusedInDesign(node, field) && isCollectionIn(collections, on);
+
 /** Each component's fields that can be hidden, worked out once, as {@link PLANS} are. */
 const HIDEABLE = new WeakMap<CatalogueComponent, ReadonlySet<string>>();
 
@@ -188,7 +200,8 @@ function canHide(component: CatalogueComponent, field: string): boolean {
  */
 export function notDrawnIn({ site, catalogue }: CheckInput): NotDrawn {
   const { looks } = site.theme;
-  return (node, ancestors, field) => {
+  return (node, ancestors, field, on) => {
+    if (unusedThere(site, { node, on }, field)) return true;
     const component = catalogue[node.type];
     if (component === undefined || !canHide(component, field)) return false;
     const values = valuesWithLook(node.props, looks?.[node.type]);
@@ -231,7 +244,7 @@ export function eachFieldValue(
       // In the component's order, a list's items where the list is, as before the plans (#628).
       for (const { name, visit: wantedField, items, mayHide } of plan) {
         const value = values[name];
-        if (value === undefined) continue;
+        if (value === undefined || unusedThere(site, { node, on }, name)) continue;
         if (mayHide && component !== undefined) {
           hidden ??= hiddenIn(catalogue, component, values, ancestors, looks);
           if (hidden.has(name)) continue;
