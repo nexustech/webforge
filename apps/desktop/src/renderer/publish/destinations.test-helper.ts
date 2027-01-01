@@ -21,7 +21,7 @@ export const MADE = {
 };
 
 /** A publish that went live, and was found there. */
-export const LIVE: Extract<PublishResult, { status: "published" }> = {
+export const LIVE = {
   status: "published",
   url: "https://www.rosasbakery.co.uk/",
   check: "live",
@@ -29,7 +29,7 @@ export const LIVE: Extract<PublishResult, { status: "published" }> = {
   unchanged: 0,
   removed: 0,
   versionSaved: true,
-};
+} satisfies PublishResult;
 
 /** A site Site Check lets publish: nothing to fill in, and its web address. */
 export function publishable(): SiteDoc {

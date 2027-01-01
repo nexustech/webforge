@@ -268,15 +268,8 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
               await recordLive(site, at);
               // Before a version is saved: that may drop an old one, which has a page's name.
               const refused =
-                outcome.refused === undefined
-                  ? {}
-                  : {
-                      refused: await namedRefused(
-                        site,
-                        { destinationId, url: outcome.url },
-                        outcome.refused,
-                      ),
-                    };
+                outcome.refused &&
+                (await namedRefused(site, { destinationId, url: outcome.url }, outcome.refused));
               const publishedTo: VersionPublish = {
                 destinationId,
                 publishedAt: at.toISOString(),
@@ -307,7 +300,7 @@ export function publishRunFeature(deps: PublishRunDeps): AppFeature {
                 uploaded: outcome.uploaded,
                 unchanged: outcome.unchanged,
                 removed: outcome.removed,
-                ...refused,
+                ...(refused === undefined ? {} : { refused }),
                 ...(outcome.restored === true ? { restored: true } : {}),
                 ...(outcome.leftOut === undefined ? {} : { leftOut: outcome.leftOut }),
                 // Of the open site only: Site Check is about that, not a saved version (#2286).

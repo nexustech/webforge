@@ -186,7 +186,6 @@ export function describePublisherContract<D extends FolderDestination>(
       "assets/css/site.css": "body { color: red }",
     };
     const EARLIER = { ...SITE, "assets/old.css": "old {}" };
-    const { "about.html": _about, ...EARLIER_KEPT } = EARLIER;
 
     // FTP's library doesn't always say that it was the network.
     const DROPPED = expect.stringMatching(/^(network|failed)$/);
@@ -392,8 +391,7 @@ export function describePublisherContract<D extends FolderDestination>(
       it("finishes without the files it may not remove, says which, and removes them once it may", async () => {
         await publish(MORE);
         refusing("remove", "about.html", "files/menu.pdf", "assets/old.css");
-        const { "index.html": home, ...others } = NEXT;
-        const files = { "index.html": home, "offers.html": others["offers.html"] };
+        const files = { "index.html": NEXT["index.html"], "offers.html": NEXT["offers.html"] };
 
         const last = (await publish(files)).at(-1);
 
@@ -420,16 +418,17 @@ export function describePublisherContract<D extends FolderDestination>(
       });
 
       it("takes a file that's gone already for removed, its folder there or not", async () => {
+        const { "about.html": _about, ...kept } = EARLIER;
         await publish({ ...MORE, "assets/deep/er/old.css": "old" });
         for (const path of ["about.html", "files", "assets/deep"]) {
           rmSync(join(under().siteFolder(), path), { recursive: true });
         }
 
-        const last = (await publish(EARLIER_KEPT)).at(-1);
+        const last = (await publish(kept)).at(-1);
 
         expect(last).toMatchObject({ uploaded: 0, removed: 3, nothingChanged: true });
         expect(last).not.toHaveProperty("refused");
-        expect(Object.keys(listed()).sort()).toEqual(Object.keys(EARLIER_KEPT).sort());
+        expect(Object.keys(listed()).sort()).toEqual(Object.keys(kept).sort());
       });
 
       it.each([

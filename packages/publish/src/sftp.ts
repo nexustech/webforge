@@ -18,7 +18,6 @@ import {
   type FolderConnection,
   publishOver,
   type RemoteFolder,
-  type Removal,
   uploadPathFor,
 } from "./remote-folder.js";
 
@@ -172,58 +171,48 @@ export function sftpErrorCode(error: unknown): PublishErrorCode | undefined {
   return undefined;
 }
 
-/** `operation` on the SFTP session, as a promise that always settles ({@link requestsOver}). */
-type Call = <T = void>(
-  operation: (done: (error: Error | null | undefined, value?: T) => void) => void,
-) => Promise<T>;
+/** A request of the SFTP session: it calls `done` once the host has answered, or it has failed. */
+type Operation<T> = (done: (error: Error | null | undefined, value?: T) => void) => void;
+
+/**
+ * `operation` on the SFTP session, as a promise that always settles ({@link requestsOver}). `tells`
+ * is whether its answer counts as one, as it does by default.
+ */
+type Call = <T = void>(operation: Operation<T>, tells?: boolean) => Promise<T>;
 
 /**
  * Makes the requests of one connection, every one of which fails from `close` on: those under way
  * and any made later (#3177). ssh2 fails the request it's waiting for as it closes, but never
  * answers one made after that, and its `readFile` makes another (to close the file, say) before it
- * tells of the failure. `answered` is called each time the host answers, a refusal included, but not
- * for what `callUntold` asks.
+ * tells of the failure. `answered` is called each time the host answers, a refusal included,
+ * unless the request doesn't tell.
  */
-function requestsOver(answered: () => void): {
-  readonly call: Call;
-  readonly callUntold: Call;
-  close(): void;
-} {
+function requestsOver(answered: () => void): { readonly call: Call; close(): void } {
   const underWay = new Set<(error: Error) => void>();
   let closed: Error | undefined;
-  const callTelling =
-    (tell: () => void): Call =>
-    (operation) =>
-      new Promise((resolve, reject) => {
-        if (closed !== undefined) return reject(closed);
-        operation((error, value) => {
-          underWay.delete(reject);
-          // A status is the host's own answer; ssh2's failures have none.
-          if (!error || typeof statusOf(error) === "number") tell();
-          if (error) reject(error);
-          else resolve(value as NonNullable<typeof value>);
-        });
-        // After it, as ssh2 throws at once for a request the host doesn't offer.
-        underWay.add(reject);
+  const call: Call = (operation, tells = true) =>
+    new Promise((resolve, reject) => {
+      if (closed !== undefined) return reject(closed);
+      operation((error, value) => {
+        underWay.delete(reject);
+        // A status is the host's own answer; ssh2's failures have none.
+        if (tells && (!error || isRefusal(error))) answered();
+        if (error) reject(error);
+        else resolve(value as NonNullable<typeof value>);
       });
+      // After it, as ssh2 throws at once for a request the host doesn't offer.
+      underWay.add(reject);
+    });
   const close = () => {
     closed = Object.assign(new Error("The connection closed"), { code: "ECONNRESET" });
     for (const fail of underWay) fail(closed);
     underWay.clear();
   };
-  return { call: callTelling(answered), callUntold: callTelling(() => undefined), close };
+  return { call, close };
 }
 
-/**
- * A connection's SFTP session, and what makes requests on it ({@link requestsOver}); `end` closes
- * both.
- */
-type Session = {
-  readonly sftp: SFTPWrapper;
-  readonly call: Call;
-  readonly callUntold: Call;
-  end(): void;
-};
+/** A connection's SFTP session, and what makes requests on it; `end` closes both. */
+type Session = { readonly sftp: SFTPWrapper; readonly call: Call; end(): void };
 
 /**
  * Connects and signs in, refusing any host key but the trusted one before the password or the
@@ -253,7 +242,7 @@ function connect(
           } else {
             // The host may close the session alone.
             sftp.on("close", requests.close);
-            resolve({ sftp, ...requests, end: () => client.end() });
+            resolve({ sftp, call: requests.call, end: () => client.end() });
           }
         });
       })
@@ -290,29 +279,38 @@ function connect(
  */
 const PIECE_BYTES = 8 * 31_952;
 
+/** Opens a file with `open`, does `work` with its handle, and closes it, whether or not that failed. */
+async function withHandle(
+  { sftp, call }: Session,
+  open: Operation<Buffer>,
+  work: (handle: Buffer) => Promise<void>,
+): Promise<void> {
+  const handle = await call(open);
+  try {
+    await work(handle);
+  } catch (error) {
+    // What stopped the work is the failure to tell, whether or not the file then closes.
+    sftp.close(handle, () => undefined);
+    throw error;
+  }
+  await call((done) => sftp.close(handle, done));
+}
+
 /**
  * Writes `data` to a new file at `path`, as `sftp.writeFile` does, the host answering each piece.
  */
-async function writeInPieces(
-  { sftp, call }: Session,
-  path: string,
-  data: Uint8Array,
-): Promise<void> {
+async function writeInPieces(session: Session, path: string, data: Uint8Array): Promise<void> {
+  const { sftp, call } = session;
   // The mode `writeFile` asks for: the host's own rules (its umask) take from it.
-  const handle = await call<Buffer>((done) => sftp.open(path, "w", 0o666, done));
-  try {
+  const open: Operation<Buffer> = (done) => sftp.open(path, "w", 0o666, done);
+  await withHandle(session, open, async (handle) => {
     let position = 0;
     for (const piece of inPieces(data, PIECE_BYTES)) {
       const bytes = Buffer.from(piece.buffer, piece.byteOffset, piece.byteLength);
       await call((done) => sftp.write(handle, bytes, 0, bytes.byteLength, position, done));
       position += bytes.byteLength;
     }
-  } catch (error) {
-    // What stopped the write is the failure to tell, whether or not the file then closes.
-    sftp.close(handle, () => undefined);
-    throw error;
-  }
-  await call((done) => sftp.close(handle, done));
+  });
 }
 
 /**
@@ -321,28 +319,27 @@ async function writeInPieces(
  * its manifest would hold the publish for ever.
  */
 async function readInPieces(
-  { sftp, call, callUntold }: Session,
+  session: Session,
   path: string,
   maxBytes?: number,
 ): Promise<Uint8Array> {
+  const { sftp, call } = session;
   const file = gatherHostFile(maxBytes);
-  const handle = await call<Buffer>((done) => sftp.open(path, "r", done));
-  try {
+  const open: Operation<Buffer> = (done) => sftp.open(path, "r", done);
+  await withHandle(session, open, async (handle) => {
+    const piece = Buffer.alloc(PIECE_BYTES);
     for (let position = 0; ; ) {
-      const piece = Buffer.alloc(PIECE_BYTES);
-      const read = await callUntold<number>((done) =>
-        sftp.read(handle, piece, 0, piece.byteLength, position, done),
+      const read = await call<number>(
+        (done) => sftp.read(handle, piece, 0, piece.byteLength, position, done),
+        false,
       );
       // The end: a host may give less than it's asked for before that.
       if (read === 0) break;
-      file.add(piece.subarray(0, read));
+      // A copy, as small as what came, or a host that gives little would fill the memory.
+      file.add(Buffer.from(piece.subarray(0, read)));
       position += read;
     }
-  } catch (error) {
-    sftp.close(handle, () => undefined);
-    throw error;
-  }
-  await call((done) => sftp.close(handle, done));
+  });
   return file.whole();
 }
 
@@ -369,20 +366,19 @@ function remoteFolder(session: Session, root: string, maxReadBytes?: number): Re
     }
     made.add(folder);
   };
-  const unlink = async (path: string): Promise<Removal> => {
+  /** Removes the file at `path`; throws the host's refusal when it's still there, or may be. */
+  const unlink = async (path: string): Promise<"removed" | "gone"> => {
     try {
       await call((done) => sftp.unlink(path, done));
       return "removed";
-    } catch (error) {
-      if (statusOf(error) === NO_SUCH_FILE) return "gone";
-      if (!isRefusal(error)) throw error;
+    } catch (refusal) {
+      if (statusOf(refusal) === NO_SUCH_FILE) return "gone";
+      if (!isRefusal(refusal)) throw refusal;
+      // Some hosts say so of a file that isn't there. One that won't tell may have it: that
+      // refusal is thrown instead.
+      if (await exists(path)) throw refusal;
+      return "gone";
     }
-    // Refused. Some hosts say so of a file that isn't there; one that won't tell may have it.
-    const there = await exists(path).catch((error: unknown) => {
-      if (isRefusal(error)) return true;
-      throw error;
-    });
-    return there ? "refused" : "gone";
   };
   return {
     async read(path) {
@@ -404,13 +400,18 @@ function remoteFolder(session: Session, root: string, maxReadBytes?: number): Re
       } catch {
         // A server without it: plain SFTP rename won't replace a file, so remove it first. After a
         // connection that closed, this fails at once. A refusal is the failure to tell (#3197).
-        await call((done) => sftp.unlink(target, done)).catch((error: unknown) => {
-          if (statusOf(error) !== NO_SUCH_FILE) throw error;
-        });
+        await unlink(target);
         await call((done) => sftp.rename(upload, target, done));
       }
     },
-    remove: (path) => unlink(at(path)),
+    async remove(path) {
+      try {
+        return await unlink(at(path));
+      } catch (error) {
+        if (isRefusal(error)) return "refused";
+        throw error;
+      }
+    },
     isRefusal,
   };
 }

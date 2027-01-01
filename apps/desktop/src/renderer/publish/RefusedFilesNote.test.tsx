@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RefusedFiles } from "../../shared/refused-files.js";
+import { LIVE } from "./destinations.test-helper.js";
 import { createPublishOutcomes, PublishOutcomeDialogs } from "./PublishOutcomeDialogs.js";
 
 afterEach(cleanup);
@@ -15,16 +16,7 @@ const NEXT =
 /** *Your site is live*, saying what the host refused to remove; gives its words, a line for each. */
 function said(refused: RefusedFiles): string[] {
   const outcomes = createPublishOutcomes();
-  outcomes.showLive({
-    operationId: "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f",
-    url: "https://rosas.example/",
-    check: "live",
-    uploaded: 1,
-    unchanged: 2,
-    removed: 0,
-    versionSaved: true,
-    refused,
-  });
+  outcomes.showLive({ ...LIVE, operationId: "1d2e3f40-5b6c-4d7e-8f80-9a0b1c2d3e4f", refused });
   render(<PublishOutcomeDialogs state={outcomes.state} openLive={vi.fn()} copyLink={vi.fn()} />);
   const lines = [...screen.getByRole("dialog").querySelectorAll("h3, li, p")].map(
     ({ textContent }) => textContent ?? "",

@@ -26,7 +26,7 @@ afterAll(async () => {
 /** FTPS where openssl could make the test certificate, plain FTP where it couldn't. */
 const secure: FtpDestination["protocol"] = TEST_TLS === undefined ? "ftp" : "ftps";
 
-const destination = (protocol: FtpDestination["protocol"]): FtpDestination => ({
+const destination = (protocol = secure): FtpDestination => ({
   protocol,
   host: "127.0.0.1",
   port: server.port,
@@ -42,11 +42,11 @@ const trusted = {
   timeoutMs: 10_000,
 };
 
-async function publish(files: Record<string, string>, protocol = secure) {
+async function publish(files: Record<string, string>, dest = destination()) {
   const events: PublishEvent[] = [];
   for await (const event of ftpPublisher(trusted).publish(
     build(files),
-    destination(protocol),
+    dest,
     AbortSignal.timeout(30_000),
   )) {
     events.push(event);
@@ -74,7 +74,7 @@ describePublisherContract<FtpDestination>("ftpPublisher, over FTPS where it can"
 // than a unit test's time, on a loaded CI runner especially.
 describe("ftpPublisher (0.3)", () => {
   it("publishes over plain FTP too", async () => {
-    const events = await publish({ "index.html": "<p>Plain</p>" }, "ftp");
+    const events = await publish({ "index.html": "<p>Plain</p>" }, destination("ftp"));
 
     expect(events.at(-1)).toMatchObject({ type: "published", uploaded: 1 });
     expect(onHost("index.html")).toBe("<p>Plain</p>");
@@ -133,15 +133,7 @@ describe.each([
     redirectRules = false,
   ) => {
     const dest = { ...destination("ftp"), port: asked.port, redirectRules };
-    const publishAll = async (files: Record<string, string>) => {
-      let last: PublishEvent | undefined;
-      const signal = AbortSignal.timeout(30_000);
-      for await (const event of ftpPublisher(trusted).publish(build(files), dest, signal)) {
-        last = event;
-      }
-      return last;
-    };
-    await publishAll(OLD);
+    await publish(OLD, dest);
     meanwhile();
     const questions: string[] = [];
     asked.refuse((command, path) => {
@@ -149,7 +141,10 @@ describe.each([
       return refuse?.(command, path) || command === "DELE";
     });
     onTestFinished(() => asked.refuse());
-    const ended = await publishAll(HOME).catch((error: unknown) => error);
+    const ended = await publish(HOME, dest).then(
+      (events) => events.at(-1),
+      (error: unknown) => error,
+    );
     // In no order that's promised: a file refused before comes after the rest.
     const { refused = [] } = ended as { readonly refused?: readonly string[] };
     return { ended, refused: [...refused].sort(), questions };
