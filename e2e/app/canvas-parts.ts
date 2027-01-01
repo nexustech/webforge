@@ -31,7 +31,7 @@ function readParts(body: Element, mark: string): Record<string, Part[]> {
   let parts: Part[] = [];
   let start = 0;
   drawn.header = parts;
-  const isClear = (colour: string) => /(?:, |\/ )0\)$|^transparent$/.test(colour);
+  const isClear = (colour: string) => /^rgba\(.*, 0\)$|\/ 0\)$|^transparent$/.test(colour);
   const edges = (box: DOMRect, fixed: boolean) => ({
     left: box.left,
     right: box.right,

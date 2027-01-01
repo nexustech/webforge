@@ -273,16 +273,23 @@ test.describe("everything filled in, in each layout", () => {
       await expect(page.getByText("Opened in your browser")).toBeHidden();
       await showDevice(page, "Desktop");
       const reader = await sides.site.context().newPage();
-      for (const shape of CUT_PICTURES) {
-        const image = `img[alt="${shape}"]`;
-        const [here, there] = [
-          await pictureIn(sides.canvas.locator(image), reader),
-          await pictureIn(sides.site.locator(image), reader),
-        ];
-        const apart = here.map((colour, at) => colourDistance(colour, there[at] ?? [0, 0, 0]));
-        // A few points fall on an edge in the picture, which each side draws at its own size.
-        const differs = apart.filter((distance) => distance > 24).length > 4;
-        expect(differs, shape).toBe(shape in KNOWN_PICTURE_FAULTS);
+      /** How many points of the picture differ: a few do on an edge in it, drawn at two sizes. */
+      const pointsApart = async (shape: string) => {
+        const [here, there] = [sides.canvas, sides.site].map((side) =>
+          side.locator(`img[alt="${shape}"]`),
+        );
+        if (here === undefined || there === undefined) throw new Error("no picture");
+        const [ours, its] = [await pictureIn(here, reader), await pictureIn(there, reader)];
+        return ours.filter((colour, at) => colourDistance(colour, its[at] ?? [0, 0, 0]) > 24)
+          .length;
+      };
+      const known = (shape: string) => shape in KNOWN_PICTURE_FAULTS;
+      // Once the canvas has its new size, which a picture of it can come before.
+      for (const shape of CUT_PICTURES.filter((each) => !known(each))) {
+        await expect.poll(() => pointsApart(shape), shape).toBeLessThan(5);
+      }
+      for (const shape of CUT_PICTURES.filter(known)) {
+        expect(await pointsApart(shape), `${shape}: put right?`).toBeGreaterThan(4);
       }
     });
   });
