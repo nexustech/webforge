@@ -96,7 +96,7 @@ test.describe("a site this version can't read (#3164)", () => {
     await page.getByRole("button", { name: "Open a Site…" }).click();
 
     await waitForCanvas(page);
-    expect(await readSite(page)).toEqual({ status: "ok", site });
+    expect(await readSite(page)).toEqual(site);
     const asked = await box.asked();
     expect(asked.map(({ message }) => message)).toEqual([
       "This version of Webforge can't open this site",
