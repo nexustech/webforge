@@ -33,7 +33,9 @@ export interface RemoteFolder {
   read(path: string): Promise<Uint8Array | undefined>;
   /**
    * Writes `data` to `path`, making the folders it needs. The bytes go to a hidden file beside it
-   * first, which then replaces it, so a visitor never gets a half-written page.
+   * first, which then replaces it, so a visitor never gets a half-written page. Where the host won't
+   * have a file replaced so, the old one is removed first, but never `.htaccess`, which has rules of
+   * the host's owner ({@link replaceRules}).
    */
   write(path: string, data: Uint8Array): Promise<void>;
   /** Removes the file at `path`, and says what became of it; throws when the connection is lost. */
@@ -52,6 +54,38 @@ type Removal = "removed" | "gone" | "refused";
 export function uploadPathFor(path: string): string {
   const slash = path.lastIndexOf("/");
   return `${path.slice(0, slash + 1)}.${path.slice(slash + 1)}.webforge-upload`;
+}
+
+/** What {@link replaceRules} asks of a protocol. */
+type RulesSteps = {
+  /** Sends the new file to `path`, in place of what's there. */
+  readonly send: (path: string) => Promise<void>;
+  /** Has the file sent to `upload` replace `.htaccess`; `false` when the host refuses. */
+  readonly rename: (upload: string) => Promise<boolean>;
+  /** Removes the file at `path`. */
+  readonly remove: (path: string) => Promise<unknown>;
+};
+
+/**
+ * Replaces the host's `.htaccess`, never removing it to make room (#3197): a host may allow that and
+ * then refuse the new one, and the owner's own rules, such as a password, would be gone. Where the
+ * host won't rename over it, it's written in place, so a refusal leaves it whole. A connection lost
+ * in the middle of that leaves part of it: nothing can be both.
+ *
+ * What was sent beside it goes, as far as the host allows: it holds the owner's rules too, and
+ * Apache's usual rule that hides `.ht*` files doesn't cover a name that starts with two dots.
+ */
+export async function replaceRules({ send, rename, remove }: RulesSteps): Promise<void> {
+  const upload = uploadPathFor(HTACCESS_FILE);
+  let renamed = false;
+  try {
+    await send(upload);
+    renamed = await rename(upload);
+    if (!renamed) await send(HTACCESS_FILE);
+  } finally {
+    // A lost connection fails this too, and is told by the failure before it or the next request.
+    if (!renamed) await remove(upload).catch(() => undefined);
+  }
 }
 
 /** What the manifest at `path` says; `undefined` with no file there, `null` for a damaged one. */
@@ -129,32 +163,30 @@ type HowFar = {
 /**
  * Writes `rules` into the host's `.htaccess` in Webforge's block, or takes the block out without
  * them, changing nothing else ({@link withRedirectRules}) and writing only when that changes it,
- * `beforeChange` called first. A file that isn't text is left as it is. Gives whether the file
- * changed; throws `rules-refused` when the host won't remove it.
+ * `beforeChange` called first. A file that isn't text is left as it is. Throws `rules-refused` when
+ * the host won't remove it: then it's known to be as it was, which no other failure says.
  */
 async function keepRedirectRules(
   folder: RemoteFolder,
   rules: string | undefined,
   beforeChange: () => void,
-): Promise<boolean> {
+): Promise<void> {
   const data = await folder.read(HTACCESS_FILE);
   let existing: string | undefined;
   try {
     existing =
       data === undefined ? undefined : new TextDecoder("utf-8", { fatal: true }).decode(data);
   } catch {
-    return false;
+    return;
   }
   const next = withRedirectRules(existing, rules);
-  if (next === existing) return false;
+  if (next === existing) return;
   beforeChange();
   if (next === null || next === undefined) {
-    const removal = await folder.remove(HTACCESS_FILE);
-    if (removal === "refused") throw rulesRefused();
-    return removal === "removed";
+    if ((await folder.remove(HTACCESS_FILE)) === "refused") throw rulesRefused();
+    return;
   }
   await folder.write(HTACCESS_FILE, new TextEncoder().encode(next));
-  return true;
 }
 
 const rulesRefused = (cause?: unknown) =>
@@ -227,18 +259,16 @@ export async function* publishToFolder(
   };
   if (diff.upload.length > 0) pastCancel();
   const wanted = publishing.redirectRules === true;
-  let changed = diff.upload.length > 0;
+  const sent = diff.upload.length > 0;
+  let changed = sent;
   try {
-    const rulesChanged = await keepRedirectRules(
-      folder,
-      wanted ? build.htaccess : undefined,
-      () => {
-        pastCancel();
-        howFar.changing = true;
-      },
-    );
-    changed ||= rulesChanged;
+    await keepRedirectRules(folder, wanted ? build.htaccess : undefined, () => {
+      pastCancel();
+      howFar.changing = true;
+      changed = true;
+    });
   } catch (error) {
+    if (error instanceof PublishError && error.code === "rules-refused") changed = sent;
     // Never passed over: nothing else would end a host that doesn't stop sending (#2949).
     if (error instanceof PublishError && error.code === "too-large") throw error;
     // Only a destination that asks for the rules fails for its host's .htaccess: one that doesn't

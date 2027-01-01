@@ -204,6 +204,23 @@ describe("sftpPublisher (0.3)", () => {
     });
   });
 
+  it("says so of an .htaccess it may not read, and passes it over with the setting off", async () => {
+    const files = { "index.html": "home" };
+    await publish(files);
+    const htaccess = join(server.site, ".htaccess");
+    writeFileSync(htaccess, "AuthType Basic");
+    server.refuse((request, path) => request === "OPEN" && path === "/site/.htaccess");
+    onTestFinished(() => {
+      server.refuse();
+      rmSync(htaccess, { force: true });
+    });
+
+    const asked = publish(files, { ...destination(), redirectRules: true });
+    await expect(asked).rejects.toMatchObject({ code: "rules-refused" });
+    expect((await publish(files)).at(-1)).toMatchObject({ type: "published" });
+    expect(readFileSync(htaccess, "utf8")).toBe("AuthType Basic");
+  });
+
   it("doesn't tell of each piece of a file it reads, which would hold a slow host's for ever", async () => {
     const files = { "index.html": "home" };
     await publish(files);

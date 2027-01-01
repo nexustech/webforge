@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { pageId, type SiteDoc, type VersionPublish } from "@webforge/model";
 import { ProjectStore } from "@webforge/storage";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteStore } from "../site/site-store.js";
 import { publishableSite } from "./publish-run.test-helper.js";
 import { namedRefused } from "./refused-files.js";
@@ -13,6 +13,8 @@ const URL = "https://rosas.example/";
 
 const tempDir = tempDirFactory();
 const open: ProjectStore[] = [];
+// The search's time limit never runs out by itself, however slow the computer.
+beforeEach(() => void vi.spyOn(performance, "now").mockReturnValue(1_000));
 afterEach(() => {
   vi.restoreAllMocks();
   for (const store of open.splice(0)) store.close();
@@ -30,19 +32,19 @@ const siteWith = (pages: Readonly<Record<string, string>> = {}): SiteDoc =>
     }
   });
 
-/** One version: its site, and where it was published, if it was. */
-type Saved = { readonly site: SiteDoc; readonly to?: string };
+/** One version: its site, and where it was published, if it was, and on which day of November. */
+type Saved = { readonly site: SiteDoc; readonly to?: string; readonly day?: number };
 
 /** A site's file with `versions`, oldest first, and `now` as it is open. */
 function fileWith(versions: readonly Saved[], now = siteWith()) {
   const store = ProjectStore.create(join(tempDir(), "site.wforge"), { name: "Rosa's" });
   open.push(store);
-  for (const { site, to } of versions) {
+  for (const { site, to, day = 1 } of versions) {
     store.saveSite(site);
     const { id } = store.saveVersion("", "manual");
     const publishedTo: VersionPublish = {
       destinationId: to ?? "",
-      publishedAt: "2026-11-01T14:02:00.000Z",
+      publishedAt: new Date(Date.UTC(2026, 10, day)).toISOString(),
       check: "live",
     };
     if (to !== undefined) store.recordPublish(id, publishedTo);
@@ -75,6 +77,39 @@ describe("namedRefused (#3197)", () => {
     expect(await listed("about.html")).toEqual([
       { address: "https://rosas.example/about.html", title: "About Us" },
     ]);
+  });
+
+  it("names it as the version last published here had it, an older one republished included", async () => {
+    const { listed } = fileWith([
+      { site: siteWith({ about: "About" }), to: HERE, day: 9 },
+      { site: siteWith(), to: HERE, day: 2 },
+      { site: siteWith({ about: "About us" }), to: HERE, day: 3 },
+    ]);
+    expect(await listed("about.html")).toEqual([
+      { address: "https://rosas.example/about.html", title: "About" },
+    ]);
+  });
+
+  it("passes over versions it can't read, keeping the titles it found, and logs that once", async () => {
+    const { listed, store, readPageTitles } = fileWith([
+      { site: siteWith({ about: "About" }), to: HERE },
+      { site: siteWith(), to: HERE },
+      { site: siteWith(), to: HERE },
+      { site: siteWith({ team: "Team" }), to: HERE },
+    ]);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const damaged = store.listVersions().slice(1, 3);
+    const whole = ProjectStore.prototype.readPageTitles;
+    readPageTitles.mockImplementation((id, read) => {
+      if (damaged.some((version) => version.id === id)) throw new Error("team.html: missing blob");
+      return whole.call(store, id, read);
+    });
+    expect(await listed("about.html", "team.html")).toEqual([
+      { address: "https://rosas.example/about.html", title: "About" },
+      { address: "https://rosas.example/team.html", title: "Team" },
+    ]);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain("team.html");
   });
 
   it("names one renamed since by its old title, and one only the open site has", async () => {

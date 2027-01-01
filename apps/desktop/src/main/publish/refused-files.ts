@@ -10,11 +10,15 @@ const SEARCH_MS = 200;
 /** The most versions searched. */
 const SEARCH_VERSIONS = 30;
 
+const logLookUp = (error: unknown) =>
+  logFailure("Webforge could not look up the pages a host kept", error);
+
 /**
  * The titles of the pages that were at `files`, as far as they're found. A page the host refused to
  * remove is often gone from the open site, so its versions are searched, newest first: those
- * published to `destinationId`, then the others, then the open site. The first page found at an
- * address gives its name, which is the last one visitors knew it by.
+ * published to `destinationId`, by when they last were, then the others, then the open site. The first
+ * page found at an address gives its name, which is the last one visitors knew it by. A version that
+ * can't be read is passed over.
  */
 async function titlesAt(
   site: Pick<SiteStore, "withStore">,
@@ -25,15 +29,23 @@ async function titlesAt(
   const read = <T>(work: (store: ProjectStore) => T) =>
     site.withStore<T | undefined>("shared", work, () => undefined);
   const versions = (await read((store) => store.listVersions())) ?? [];
-  const isHere = ({ publishedTo }: (typeof versions)[number]) =>
-    publishedTo?.destinationId === destinationId;
-  const inOrder = [...versions.filter(isHere), ...versions.filter((each) => !isHere(each))];
+  /** When a version was last published here, which a republish moves on; 0 for never. */
+  const hereAt = ({ publishedTo }: (typeof versions)[number]) =>
+    publishedTo?.destinationId === destinationId ? Date.parse(publishedTo.publishedAt) : 0;
+  const inOrder = versions.toSorted((a, b) => hereAt(b) - hereAt(a));
   const searched = [...inOrder.slice(0, SEARCH_VERSIONS).map(({ id }) => id), undefined];
   const pagesRead = new Map<string, PageName | undefined>();
   const started = performance.now();
+  let failed = false;
   for (const id of searched) {
     if (files.every((file) => titles.has(file)) || performance.now() - started > SEARCH_MS) break;
-    const found = await read((store) => store.readPageTitles(id, pagesRead));
+    const found = await read((store) => store.readPageTitles(id, pagesRead)).catch(
+      (error: unknown) => {
+        if (!failed) logLookUp(error);
+        failed = true;
+        return undefined;
+      },
+    );
     for (const file of files) {
       const title = found?.get(file);
       if (title !== undefined && title.trim() !== "" && !titles.has(file)) titles.set(file, title);
@@ -60,7 +72,7 @@ export async function namedRefused(
     pages.length === 0
       ? new Map<string, string>()
       : await titlesAt(site, destinationId, pages).catch((error: unknown) => {
-          logFailure("Webforge could not look up the pages a host kept", error);
+          logLookUp(error);
           return new Map<string, string>();
         });
   const base = url === "" || url.endsWith("/") ? url : `${url}/`;

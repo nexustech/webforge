@@ -371,12 +371,12 @@ export function describePublisherContract<D extends FolderDestination>(
 
     describe("a host that refuses a change (#3197, #2949)", () => {
       /**
-       * Has the server refuse to remove, write or read the site's files at `paths`, until the test
-       * ends. A file is written under its upload name.
+       * Has the server refuse to remove or write the site's files at `paths`, until the test ends. A
+       * file is written under its upload name.
        */
-      const refusing = (change: "remove" | "write" | "read", ...paths: string[]) => {
+      const refusing = (change: "remove" | "write", ...paths: string[]) => {
         const { server } = under();
-        const requests = { remove: /^(DELE|REMOVE)$/, write: /^(STOR|OPEN)$/, read: /^(OPEN)$/ };
+        const requests = { remove: /^(DELE|REMOVE)$/, write: /^(STOR|OPEN)$/ };
         const refused = new Set(
           paths.map((path) => `/site/${change === "write" ? uploadPathFor(path) : path}`),
         );
@@ -510,6 +510,64 @@ export function describePublisherContract<D extends FolderDestination>(
         const nothing = await publishRules(NEXT, false);
         expect(nothing.events.at(-1)).toMatchObject({ removed: 0, nothingChanged: true });
       });
+
+      // Such a host filters names as a file is renamed, but not as it's removed.
+      it.each([
+        { redirects: "on", on: true },
+        { redirects: "off", on: false },
+      ])(
+        "never loses the .htaccess of a host that refuses to rename over it, redirects $redirects",
+        async ({ on }) => {
+          const { server, siteFolder } = under();
+          const htaccess = join(siteFolder(), ".htaccess");
+          const upload = uploadPathFor(".htaccess");
+          onTestFinished(() => {
+            server().refuse();
+            rmSync(htaccess, { force: true });
+          });
+          rmSync(htaccess, { force: true });
+          const own = "AuthType Basic";
+          writeFileSync(htaccess, own);
+          expect((await publishRules(EARLIER, true, RULES)).error).toBeUndefined();
+          const before = onHost(".htaccess");
+          expect(before).toContain(own);
+
+          /** Refuses the rename, and with `all`, to write over the file as well. */
+          const refuseRename = (all: boolean) => {
+            let opened = 0;
+            server().refuse((request, path) => {
+              if (request === "EXTENDED") return true;
+              if (request === "RNTO") return path === "/site/.htaccess";
+              if (request === "RENAME") return path === `/site/${upload}`;
+              if (!all || path !== "/site/.htaccess") return false;
+              // SFTP opens it to read it first.
+              if (request === "OPEN") opened += 1;
+              return request === "STOR" || opened > 1;
+            });
+          };
+          const rules = on ? RULES.replace("On", "On\n# New") : undefined;
+
+          // Nor written over: it's whole, and nothing of it is left beside it.
+          refuseRename(true);
+          const refused = await publishRules(EARLIER, on, rules);
+          if (on) expect(refused.error).toMatchObject({ code: "rules-refused", partWay: true });
+          else {
+            expect(refused.events.at(-1)).toMatchObject({ type: "published" });
+            // The host was asked to change it, so it's not sworn that nothing did.
+            expect(refused.events.at(-1)).not.toHaveProperty("nothingChanged");
+          }
+          expect(onHost(".htaccess")).toBe(before);
+          expect(there(upload)).toBe(false);
+
+          refuseRename(false);
+          const written = await publishRules(EARLIER, on, rules);
+          expect(written.error).toBeUndefined();
+          expect(onHost(".htaccess")).toContain(own);
+          expect(onHost(".htaccess").includes("# New")).toBe(on);
+          expect(onHost(".htaccess").includes("RewriteEngine")).toBe(on);
+          expect(there(upload)).toBe(false);
+        },
+      );
 
       it("stops at a file far larger than any it put there, whichever it is", async () => {
         const { publisher, destination, password, siteFolder } = under();

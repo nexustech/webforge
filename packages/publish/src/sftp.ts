@@ -5,6 +5,7 @@ import { posix } from "node:path";
 import ssh2, { type Client, type SFTPWrapper } from "ssh2";
 import { fileTransferError } from "./file-transfer-errors.js";
 import { gatherHostFile } from "./host-file.js";
+import { HTACCESS_FILE } from "./htaccess.js";
 import type { PublishedSite } from "./manifest.js";
 import { inPieces } from "./pieces.js";
 import {
@@ -18,6 +19,7 @@ import {
   type FolderConnection,
   publishOver,
   type RemoteFolder,
+  replaceRules,
   uploadPathFor,
 } from "./remote-folder.js";
 
@@ -390,6 +392,23 @@ function remoteFolder(session: Session, root: string, maxReadBytes?: number): Re
       }
     },
     async write(path, data) {
+      if (path === HTACCESS_FILE) {
+        return replaceRules({
+          send: (to) => writeInPieces(session, at(to), data),
+          rename: (from) =>
+            call((done) => sftp.ext_openssh_rename(at(from), at(path), done))
+              // A server without it: plain SFTP's rename does where there's no file yet.
+              .catch(() => call((done) => sftp.rename(at(from), at(path), done)))
+              .then(
+                () => true,
+                (error: unknown) => {
+                  if (isRefusal(error)) return false;
+                  throw error;
+                },
+              ),
+          remove: (old) => unlink(at(old)),
+        });
+      }
       const target = at(path);
       const upload = at(uploadPathFor(path));
       await makeFolders(posix.dirname(target));

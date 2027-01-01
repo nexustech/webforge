@@ -4,6 +4,7 @@ import type { ConnectionOptions } from "node:tls";
 import { Client, type FileInfo, FTPError } from "basic-ftp";
 import { fileTransferError } from "./file-transfer-errors.js";
 import { gatherHostFile } from "./host-file.js";
+import { HTACCESS_FILE } from "./htaccess.js";
 import type { PublishedSite } from "./manifest.js";
 import { inPieces } from "./pieces.js";
 import {
@@ -17,6 +18,7 @@ import {
   type FolderConnection,
   publishOver,
   type RemoteFolder,
+  replaceRules,
   uploadPathFor,
 } from "./remote-folder.js";
 
@@ -207,6 +209,22 @@ function remoteFolder(client: Client, root: string, maxReadBytes?: number): Remo
       return file.whole();
     },
     async write(path, data) {
+      const send = (to: string) =>
+        client.uploadFrom(Readable.from(inPieces(data, PIECE_BYTES)), to).then(() => undefined);
+      if (path === HTACCESS_FILE) {
+        return replaceRules({
+          send: (to) => send(at(to)),
+          rename: (from) =>
+            client.rename(at(from), at(path)).then(
+              () => true,
+              (error: unknown) => {
+                if (error instanceof FTPError) return false;
+                throw error;
+              },
+            ),
+          remove: (old) => client.remove(at(old)),
+        });
+      }
       const target = at(path);
       const upload = at(uploadPathFor(path));
       const folder = posix.dirname(target);
@@ -214,7 +232,7 @@ function remoteFolder(client: Client, root: string, maxReadBytes?: number): Remo
         await client.ensureDir(folder);
         made.add(folder);
       }
-      await client.uploadFrom(Readable.from(inPieces(data, PIECE_BYTES)), upload);
+      await send(upload);
       try {
         await client.rename(upload, target);
       } catch (error) {
