@@ -28,6 +28,12 @@ export function testSite(home: readonly NodeDoc[] = [], changes: Partial<SiteDoc
   return { ...site, ...changes };
 }
 
+/** `site`, a new one unless given, with `name` as its settings have it. */
+export function siteNamed(name: string, site: SiteDoc = testSite()): SiteDoc {
+  const { settings } = site;
+  return { ...site, settings: { ...settings, general: { ...settings.general, name } } };
+}
+
 /** An element of `type` with the id `id` and `props`. */
 export const testNode = (
   type: string,

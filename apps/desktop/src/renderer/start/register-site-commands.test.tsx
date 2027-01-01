@@ -100,6 +100,7 @@ function setUp({
     preferences: preferencesForTest(),
     settings: createSettingsRegistry(),
     recentSites: createRecentList(project, t("site.start.listUnreadable")),
+    openSite: undefined,
     startOver,
   });
   render(

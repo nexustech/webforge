@@ -580,7 +580,7 @@ describe("the versions IPC calls (4.6)", () => {
 
     release();
     await running;
-    expect(await opening).toMatchObject({ status: "opened", project: { name: "Copy" } });
+    expect(await opening).toMatchObject({ status: "opened" });
     expect(beforeSwitch).toHaveBeenCalledOnce();
     await session.close();
   });
@@ -663,8 +663,11 @@ describe("the versions IPC calls (4.6)", () => {
       "Rosa's Bakery (First)",
     );
 
-    // Named as the renderer words it; its site's own name is the version's.
-    expect(opened).toMatchObject({ status: "opened", project: { name: "Rosa's Bakery (First)" } });
+    // Its file named as the renderer words it; the site has the version's own name (#3147).
+    expect(opened).toMatchObject({
+      status: "opened",
+      project: { name: "Rosa's Bakery", fileName: "Rosa's Bakery (First).wforge" },
+    });
     expect(beforeSwitch).toHaveBeenCalledOnce();
     expect(session.current()?.sessionId).not.toBe(sessionId);
     expect(await session.readSite()).toMatchObject({

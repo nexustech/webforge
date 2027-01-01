@@ -24,6 +24,12 @@ type OwnComponentsWindow = {
     readonly components: {
       draw(sessionId: string, component: object, props: object): Promise<Drawn>;
       check(sessionId: string, operationId: string, source: string): Promise<Checked>;
+      drawDraft(
+        sessionId: string,
+        operationId: string,
+        source: string,
+        props: object,
+      ): Promise<{ readonly drawing: Drawn }>;
     };
   };
 };
@@ -89,6 +95,15 @@ export function drawOwn(page: Page, source: string, props: object = {}): Promise
     },
     { component: { source, contract: 1, descriptor: DESCRIPTOR }, props },
   );
+}
+
+/** Asks for the drawing of `source`, which main gives only for an AI's (C12, #2170). */
+export function drawDraft(page: Page, source: string): Promise<{ readonly drawing: Drawn }> {
+  return page.evaluate(async (text) => {
+    const { project, components } = (window as unknown as OwnComponentsWindow).webforge;
+    const { sessionId = "" } = (await project.getCurrent()) ?? {};
+    return components.drawDraft(sessionId, crypto.randomUUID(), text, {});
+  }, source);
 }
 
 /** Checks the source of a component, in the open site (C8, #2166). */

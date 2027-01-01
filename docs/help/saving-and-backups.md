@@ -40,7 +40,7 @@ The [assistant](assistant.md) and [AI apps](ai-apps.md) can still change your si
 ## Opening sites
 
 - **File › Open Site…** (Ctrl+O) opens a site's file.
-- **File › Open Recent** lists the last five sites you opened. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
+- **File › Open Recent** lists the last five sites you opened, by the name in Site Settings. Where two have the same name, each has its folder beside it, or its file's name when they're in the same folder. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
 - Opening another site saves the one that's open first. If it can't be saved, {appName} [asks you](#closing-while-changes-arent-saved). The question is a window of its own, so if you can't see it, it may be behind this one.
 - **File › Close Site** closes your site and shows the start screen. If that takes more than a second, a message says it's closing. If it can't be closed, a message says so and it stays open.
 
@@ -58,16 +58,26 @@ This isn't your website: to make that, see [Export](export.md).
 
 ## Backups
 
-Backups are for when your site's file is damaged; to go back to an earlier state of your site, use [Version History](version-history.md). While you work, {appName} keeps backups of your site's file on this computer: one when you open the site, then one every half hour while you edit. It keeps the last five.
+Backups are for when your site's file is damaged or can't be opened; to go back to an earlier state of your site, use [Version History](version-history.md). While you work, {appName} keeps backups of your site's file on this computer: one when you open the site, then one every half hour while you edit. It keeps the last five.
 
 If your site's file is ever damaged (for example by a sync service such as OneDrive or Dropbox), {appName} says so when you open it, and offers:
 
 - **Restore Latest Backup**;
 - **Choose a Backup…**.
 
-The damaged file is kept beside the restored one, so nothing is lost.
+The damaged file is kept beside the restored one, so nothing is lost. {appName} checks a backup before it offers it. If the newest can't be opened, the button says **Restore This Backup** and the message says when that one is from. If the newest was saved by a newer version of {appName}, the message says so: choose **Cancel** and update {appName} first if you want that one. If the newest couldn't be checked just then, the message says that too: choose **Cancel** and open the site again to try it. If a backup you choose can't be opened, {appName} says so, changes nothing and asks again.
 
-If there's no backup of it yet, {appName} says the file is damaged and can't be opened, and what to do: choose another file, or a copy of the site you saved.
+If there's no backup of it yet, or none that can be opened, {appName} says the file is damaged and can't be opened, and what to do: choose another file, or a copy of the site you saved. If the only backup that may open was saved by a newer version of {appName}, it asks you to update first.
+
+Your open site, if you have one, is saved again just before a backup is restored. If that can't be done, {appName} [asks you](#closing-while-changes-arent-saved), and **Keep Working** restores nothing.
+
+### A site this version can't open
+
+Now and then a site's file isn't damaged, but this version of {appName} can't open what's in it. {appName} says so and leaves the file as it is. Trying again is safe: it takes no backup of a site it can't open, so your earlier backups stay. An update to {appName} may open the site, so try that first.
+
+If {appName} has a backup that it can open, it says when that one is from. **Restore This Backup** opens your site as it was then, and keeps the file you have now beside it, with "before restoring" in its name. **Cancel** changes nothing.
+
+If it has none, [tell us](#reporting-a-problem) with **Help › Report a Problem…**.
 
 ## A copy from before an update
 
@@ -80,7 +90,7 @@ When it keeps one, {appName} says so, with a **Save…** button. **File › Save
 
 ## A site from a newer version
 
-A site saved by a newer version of {appName} doesn't open in an older one. {appName} says it was saved by a newer version and asks you to update, and it changes nothing in the file.
+A site saved by a newer version of {appName} doesn't open in an older one. {appName} says it was saved by a newer version and asks you to update. It changes nothing in the file, and your backups stay as they are.
 
 ## A site from an early version
 

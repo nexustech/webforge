@@ -317,6 +317,21 @@ describe("the MCP server (4.9)", () => {
     );
   });
 
+  it("tells an AI app which version of a component's code it wrote, for its next change (#3203)", async () => {
+    const changed: AiResponse = {
+      status: "done",
+      label: "AI (Claude): Changed “Prices”",
+      id: "custom:prices",
+      codeVersion: "1x2y3z",
+      entryId: "entry-1",
+    };
+    ask.mockResolvedValueOnce(changed);
+    const answer = await (await inMemory()).callTool({ name: "changeComponent", arguments: {} });
+    const [content] = answer.content as { text: string }[];
+    const { entryId: _entry, ...forApps } = changed;
+    expect(JSON.parse(content?.text ?? "null")).toEqual(forApps);
+  });
+
   it("reports progress while a call waits, when the app asks to be told (4.12a)", async () => {
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     // The call waits until two progress notices have reached the app, however slow the timers

@@ -396,6 +396,7 @@ No UI text is hard-coded (`pnpm ui-strings` checks): every string goes through `
 
 - **Each area's strings** are in one file under `packages/i18n/src/en/`, listed in `en.ts`; a test fails on a key in two files. A new area gets its own (`<area>.ts`). The areas from before then share files, which `pnpm scaffold` knows (`STRINGS_FILES` in `tools/src/scaffold/plan.ts`):
   - `panels.ts`: add, element-menu, layers, links, menu, site;
+  - `componentImport.ts`: component-problems, as well as component-import;
   - `site.ts`: clipboard, code-trust, media, site-settings, start;
   - `canvas.ts`: edit-panel, own-drawings, shared-sections;
   - `shell.ts`: preview, settings, toolbars, undo-history (whose panel title, from before it was an area, is in `panels.ts`);

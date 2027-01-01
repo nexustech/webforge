@@ -5,7 +5,7 @@ title: Elements
 summary: Every element you can put inside a section, what it's for and what you can change.
 components: [Heading, Text, List, ListItem, Image, Carousel, CarouselSlide, EmbedVideo, Button, Spacer, Divider, Icon, SocialLinks, Columns, Column, Tabs, Tab, EmbedMap, Form, FormField, BuyButton, Accordion, AccordionItem, Table, TableRow, Quote]
 related: [sections, add-panel, edit-panel, media, links, forms, custom-code]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Elements
@@ -204,10 +204,29 @@ The [assistant](assistant.md), or an [AI app](ai-apps.md), can write a section o
 
 - {appName} checks the code first, as it checks a file's. If the check finds mistakes, the AI is told what they are and can try again, up to three times.
 - It joins the Add panel under **Made for your site**, and the AI can place it on a page. Making it is one step in [Undo History](undo-and-history.md).
-- **Its code isn't kept until you say so.** A box stands where it would be. Click the box, then **Keep the Code…** in the Edit panel. Until you do, it's left off your website: {appName} asks about it before you preview, export or publish.
+- **Its code isn't kept until you say so.** A box stands where it would be, and it's left off your website: {appName} asks about it before you preview, export or publish. [Look at it first](#reviewing-what-an-ai-made), then keep it or discard it.
 - Its starting words are the AI's. Those that are examples for you to replace, such as a made-up review, are marked when it's placed. [Site Check](site-check.md) lists them once you've kept its code.
 
-An AI can change the code of one your site has, whoever made it. It changes on every page that has it, and {appName} asks you first if that's more than one, naming anything that would lose some of what you wrote. The rest of what's in it stays. You're asked to keep the new code, even if you'd kept the old, and **Undo** brings the old one back.
+An AI can change the code of one your site has, whoever made it. It changes on every page that has it, and {appName} asks you first if that's more than one, naming anything that would lose some of what you wrote. The rest of what's in it stays. If the code has changed since the AI read it, because you undid something or added a newer file, the AI's change isn't made, and it's told to read the code again. You're asked to keep the new code, even if you'd kept the old, and **Undo** brings the old one back.
+
+### Reviewing what an AI made
+
+{appName} draws what an AI made or changed, so you can see it before you keep it. Open it in any of these ways:
+
+- **Review** under the assistant's reply that wrote it.
+- Click the box on the page, then **Keep the Code…** in the Edit panel.
+- In the Add panel, right-click it under **Made for your site**, or choose its **…**, then **Keep the Code…**. This works before it's on a page.
+- **Review** in the question {appName} asks before you preview, export or publish.
+
+You see it as a computer and a phone show it: with what's in it where your site first uses it, or with its starting words. {appName} says which AI wrote it, and whether you'd kept the code it had before. It also tells you what to check first, such as a form, which your website leaves out, or a part that's past the edge of a phone's screen.
+
+- **Keep the Code** keeps the code you were shown, and it shows on your pages and your website. Only do this if you trust it. It isn't a step in Undo History.
+- **Discard** deletes one the AI made, and asks first if a page has it. For one the AI changed, it brings back the code from before the change. What your pages had in a part the new code had no place for doesn't come back with it: to get that back, go to before the change in [Undo History](undo-and-history.md). What your pages had in a part only the new code had goes with it, and **Undo** brings it back. **Discard** is off in Content mode.
+- **Not Now** leaves it as it is, to review later.
+
+If the AI changes it again while you're looking, you're shown the new one. If {appName} can't draw it, you can't keep it: choose **Try Again** if it's there, ask the AI to fix it, or discard it.
+
+Once you close the site, {appName} no longer knows that an AI wrote it. You can still keep its code, as in [On another computer](#on-another-computer), without seeing it first.
 
 ### Replacing one with a newer file
 
@@ -237,7 +256,9 @@ A button that its code gives nothing to do, not even a link round it, is greyed 
 
 It can have slides or tabs, as a **Carousel** or **Tabs** do. The page shows every slide, one under another, and every tab's content under its label, so you can edit them all. A preview and your website show them as visitors get them.
 
-If it shows the date or the time, that's when your website was made, and it never changes for a visitor. So it can't say whether you're open now, or count down to a day. {appName} tells you when a file you add uses today's date or time. For the year in a line such as "© {year} Rosie's Café", type `{year}` in one of its texts in the Edit panel, as you can [in any text](header-and-footer.md).
+If it shows the date or the time, that's when your website was made, and it never changes for a visitor. So it can't say whether you're open now, or count down to a day. {appName} tells you when a file you add, or an AI's code, uses today's date or time. For the year in a line such as "© {year} Rosie's Café", type `{year}` in one of its texts in the Edit panel, as you can [in any text](header-and-footer.md).
+
+Your website has what it shows at the start, and nothing its code would do after that, such as counting up, or loading a list once the page is open. {appName} tells you when it finds code like that.
 
 ### When a page has too many styles
 

@@ -32,7 +32,8 @@ The first time, above the cards, a few sentences say what you get with {appName}
 
 On the right, **Recent sites** lists the sites you've opened, newest first.
 
-- Each site's card shows the top of its home page as your visitors see it, taken when you last closed the site or opened another one.
+- Each site's card has its name, as in Site Settings: rename the site and its card follows. A version you opened as a new site has the same name until you change it, so look at the file's name under it to tell them apart.
+- The card shows the top of the site's home page as your visitors see it, taken when you last closed the site or opened another one.
 - A name or a folder too long for its card ends in **…**: point at the card, or reach it with **Tab**, to see the site's name and where its file is, whole.
 - Click a card to open its site. If it takes more than a second, the card says **Opening…**, and the rest of the screen waits until the site is open. A site opened another way, such as with **Open a Site…** or Ctrl+O, says **Opening your site…** at the top once you've chosen its file, in the editor too. While one site opens, nothing else does. If its page can't be shown with its theme within 15 seconds, the editor says so, with **Try Again**. Closing the site and opening it again also tries again.
 - **Search sites** finds one by its name, file name or folder.

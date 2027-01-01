@@ -66,7 +66,8 @@ export const history = {
   "history.addedComponentToPanel": "Added “{name}” to the Add panel",
   "history.replacedComponent": "Replaced “{name}” from a file",
   "history.changedComponent": "Changed “{name}”",
-  "history.keptComponent": "Kept “{name}”",
+  // Discard, for one an AI changed (C12, #2170): its code from before the AI did.
+  "history.putBackComponent": "Put back the earlier “{name}”",
   "history.deletedComponent": "Deleted “{name}”",
   // With every use of it, wherever it is on the site.
   "history.deletedComponentUsed.one": "Deleted “{name}” and its {count} use",

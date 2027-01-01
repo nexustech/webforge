@@ -28,7 +28,7 @@ import { createMyThemes } from "./my-themes.js";
 import { openPreferencesStore } from "./preferences.js";
 import { ProjectSession } from "./project-session.js";
 import { createRecentSites } from "./recent-sites.js";
-import { openOrRecover } from "./recovery.js";
+import { recoveryParts, siteOpener } from "./recovery.js";
 import { isAppUrl } from "./security.js";
 import { sendEvent } from "./send-event.js";
 import { siteFontsOf } from "./site/site-fonts.js";
@@ -129,7 +129,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const askUnsaved = createUnsavedQuestion({
     lifecycle,
     dialog,
-    siteFile: () => projectSession.current()?.fileName,
+    siteName: () => projectSession.current()?.name,
   });
   // Saves the renderer's last changes before its window closes (P2).
   const flushOnClose = createFlushOnClose({
@@ -155,8 +155,8 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
     pageReplaced: (result) => handOff.answered(result),
   });
-  const openSite = (path: string) =>
-    openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
+  const recovery = recoveryParts(siteReaders, backups, parts.recoveryDialogs);
+  const openSite = siteOpener(projectSession, recovery, siteSwitch.switches.saveAgain);
 
   // Sites handed over while Webforge runs: saved, then replaced in the same window (1.8).
   const handOff = createHandOff({
@@ -211,8 +211,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     (serviceName) => electron.utilityProcess.fork(componentCompilerScript, [], { serviceName }),
     (exitCode) => crashReports.reportWorkerExit("component-compiler", exitCode),
   );
-  // And drawn, in a hidden view (6.23), which goes with the site and with the window: for the
-  // canvas, and for what is built of the site (C5, #2163).
+  // And drawn, in a hidden view (6.23) gone with the site or the window: canvas and builds (#2163).
   const componentView = componentViewFeature({
     electron,
     session: projectSession,
@@ -274,11 +273,12 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     templates: () => templates.briefTemplates(),
     shell: () => electron.shell,
     electron: () => electron,
+    codeSent: componentView.sent,
   });
   // The app's features (A12), in their order (`app-features.ts`, #2365).
   const features = appFeatures({
     electron,
-    parts,
+    recovery,
     devServerUrl,
     lifecycle,
     primaryInstance,
@@ -337,7 +337,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     markStartup("ipc-registered");
     // A site double-clicked in Explorer arrives as a command-line argument (P1).
     const projectToOpen = lifecycle.projectFromFinder ?? findProjectArgument(process.argv);
-    const opened = projectToOpen === undefined ? undefined : await openSite(projectToOpen);
+    const opened = projectToOpen === undefined ? undefined : await openSite(projectToOpen, "go");
     if (opened !== undefined) markStartup("site-opened");
     mainWindows.open(preferences);
     if (opened?.status === "failed") handOff.failedAtLaunch(lifecycle.mainWindow(), opened.reason);

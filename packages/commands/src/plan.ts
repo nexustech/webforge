@@ -1,4 +1,4 @@
-import { type PageId, pageEntryOf, type SiteDoc, type StoredComponent } from "@webforge/model";
+import { type PageId, pageEntryOf, type SiteDoc } from "@webforge/model";
 import type { Catalogue } from "@webforge/site-components/catalogue-data";
 import type { ThemeContrast } from "@webforge/themes";
 import { z } from "zod";
@@ -10,6 +10,7 @@ import type {
   Confirmation,
   Refusal,
   StartingWords,
+  WrittenCode,
 } from "./types.js";
 
 /** What a command will do: one undo step, and the confirmation it waits for, if any (D7). */
@@ -27,6 +28,8 @@ export type Plan = {
   readonly recipe: (draft: SiteDoc) => void;
   /** What it makes: a new element's or page's id. */
   readonly id?: string;
+  /** Which version of a component's code it writes (#3203), for the app's next change of it. */
+  readonly codeVersion?: string;
   /** The pages it deletes: the window shows the Home page instead, if it showed one of them. */
   readonly removesPages?: readonly PageId[];
   /** Where a new picture cleared the alt text that described the old one (#1371). */
@@ -36,10 +39,7 @@ export type Plan = {
   /** What else the app is told once it has run, in sentences: of a component it wrote (#2169). */
   readonly notes?: readonly string[];
   /** The component it wrote, and what's known of its starting words (#2169). */
-  readonly madeUp?: {
-    readonly component: Pick<StoredComponent, "type" | "source">;
-    readonly words: StartingWords;
-  };
+  readonly madeUp?: Omit<WrittenCode, "by"> & { readonly words: StartingWords };
   /** A theme change's pairs of colours left hard to read, and the shades that read (AS-6). */
   readonly contrast?: ThemeContrast;
   /**

@@ -210,6 +210,7 @@ describe("the composition root (2.20, B1)", () => {
       info: { name: "Webforge", version: "0.0.0" },
       siteOpen: true,
       recentSites: createRecentList(api.project, "The list couldn't be read."),
+      openSite: session.history.document,
       startOver: () => undefined,
       siteUiState: undefined,
       windowDialogs: createWindowDialogs(),

@@ -14,7 +14,8 @@ import { FILE_REFUSALS } from "./file-refusals.js";
 // process goes on using the site's file, then stores it while the main process waits at the store
 // gate. Pasted and downloaded files are stored in one step, and so is the clean-up as a site
 // closes (#664), each with the gate's exclusive side. A site's ZIP and a version are opened as a new
-// site in two steps too (#2751): read, then built. Both sides parse what they receive.
+// site in two steps too (#2751): read, then built. A backup is checked in one (#3164). Both sides
+// parse what they receive.
 
 /** Where an import's bytes come from: a file the main process found (never the renderer), or bytes. */
 const importSourceSchema = z.union([
@@ -103,6 +104,13 @@ const readVersionRequestSchema = z.strictObject({
   sitePath: z.string().min(1),
   version: z.string().min(1).max(100),
 });
+
+/**
+ * Say whether this version can read the backup at `path` (#3164), before it's offered in place of a
+ * site that won't open. Reads only, and leaves nothing beside it. Never the open site's file, so it
+ * takes no store gate.
+ */
+const checkSiteRequestSchema = z.strictObject({ path: z.string().min(1) });
 
 /**
  * Build a new site's file at `sitePath`, whole, named `name`, from what was read under `read`, then
@@ -261,6 +269,17 @@ const readVersionOutcomeSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
 ]);
 
+/**
+ * What came of checking a backup: this version can read it; or can't, with the code of why, `newer`
+ * when a newer version can; or `failed`, nobody knows, as when the disk can't be read.
+ */
+const checkSiteOutcomeSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.literal("readable") }),
+  z.strictObject({ status: z.literal("newer"), code: failureCodeSchema.exactOptional() }),
+  z.strictObject({ status: z.literal("unreadable"), code: failureCodeSchema.exactOptional() }),
+  z.strictObject({ status: z.literal("failed"), code: failureCodeSchema.exactOptional() }),
+]);
+
 /** What came of storing files' bytes: their hashes, in order, or not stored. */
 const putBlobsOutcomeSchema = z.discriminatedUnion("status", [
   z.strictObject({ status: z.literal("put"), hashes: z.array(hashSchema).max(MAX_FILES) }),
@@ -308,6 +327,7 @@ export const WRITER_JOBS = {
   "read-site-zip": { request: readSiteZipRequestSchema, outcome: readSiteZipOutcomeSchema },
   "read-version": { request: readVersionRequestSchema, outcome: readVersionOutcomeSchema },
   "build-read-site": { request: buildReadSiteRequestSchema, outcome: buildSiteOutcomeSchema },
+  "check-site": { request: checkSiteRequestSchema, outcome: checkSiteOutcomeSchema },
 } as const;
 
 /** The kinds of job the storage writer takes. */
@@ -336,6 +356,7 @@ export const storageWriterMessageSchema = z.discriminatedUnion("type", [
     id: idSchema,
     type: z.literal("build-read-site"),
   }),
+  WRITER_JOBS["check-site"].request.extend({ id: idSchema, type: z.literal("check-site") }),
   /** Forget the bytes prepared under `prepared`: the import goes no further. Never answered. */
   z.strictObject({ id: idSchema, type: z.literal("discard"), prepared: idSchema }),
 ]);

@@ -59,6 +59,7 @@ export const STRINGS_FILES: Readonly<Record<string, string>> = {
   add: "panels",
   clipboard: "site",
   "code-trust": "site",
+  "component-problems": "componentImport",
   "edit-panel": "canvas",
   "own-drawings": "canvas",
   "element-menu": "panels",

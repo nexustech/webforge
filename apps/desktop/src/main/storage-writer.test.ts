@@ -562,7 +562,10 @@ describe("the storage writer thread (R13b)", () => {
               build: (_writer, at) => read.build(at, "New"),
               beforeOpen: async () => "go",
             });
-            expect(made).toMatchObject({ status: "opened", project: { name: "New" } });
+            expect(made).toMatchObject({
+              status: "opened",
+              project: { name: "Bakery", fileName: "New.wforge" },
+            });
           }),
         );
       } finally {
@@ -575,6 +578,21 @@ describe("the storage writer thread (R13b)", () => {
       } finally {
         made.close();
       }
+    },
+    scaledTestTimeout(60_000),
+  );
+
+  it(
+    "checks a site's backup while main's thread stays free, held 5 s (#3164)",
+    async () => {
+      const backup = join(tempDir(), "backup.wforge");
+      siteFileWithVersion(backup, bakery);
+      const readers = createSiteReaders(() => createStorageWriter(stalledThread("check-site")));
+      await staysFree(() =>
+        readers.withReader(async (reader) => {
+          expect(await reader.checkSite(backup)).toBe("readable");
+        }),
+      );
     },
     scaledTestTimeout(60_000),
   );

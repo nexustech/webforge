@@ -36,6 +36,7 @@ import {
   withToggled,
 } from "./selection.js";
 import { canvasLayout, designLabel, syncCanvasLayout } from "./shared-layout.js";
+import { createWrittenCode, type WrittenCodeRecord } from "./written-code.js";
 
 export type { EditorSelection } from "./selection.js";
 
@@ -125,6 +126,8 @@ export type EditorSession = {
    * the site is open: whoever places one, those words are examples to check.
    */
   readonly madeUp: CommandHost["madeUp"];
+  /** Which of the site's own components an AI wrote while it's open, and what each was before. */
+  readonly writtenCode: WrittenCodeRecord;
   /** Changes the document as one labelled undo step and tells {@link onEntryAdded} listeners. */
   edit(kind: EditKind, label: string, recipe: Recipe<SiteDoc>, options?: EditOptions): void;
   /** Starts a gesture. A gesture still open from before is committed first. */
@@ -301,6 +304,7 @@ export function createEditorSession(
     },
     catalogue: () => catalogueOf(components.getState()),
     madeUp: madeUpRecord(),
+    writtenCode: createWrittenCode(),
     edit(kind, label, recipe, options) {
       commitGesture();
       const { apply, announce, ...runOptions } = options ?? {};

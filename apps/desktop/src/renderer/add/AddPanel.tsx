@@ -40,6 +40,8 @@ export type SharedSectionActions = {
 export type OwnComponentActions = {
   /** *Add from a File…*: asks for a file to add one from. */
   readonly addFromFile: () => void;
+  /** Asks whether to keep the code of the component `id`, or reviews an AI's (#2170). */
+  readonly keepCode: (id: ComponentId) => void;
   /** Deletes the component `id` and its uses, asking first when pages have any (D7). */
   readonly remove: (id: ComponentId) => void;
 };
@@ -295,12 +297,15 @@ function OwnComponentMenu({
   item,
   menu,
   favourites,
+  onKeepCode,
   onDelete,
   menuDialog,
 }: {
   readonly item: AddItem;
   readonly menu: RowMenu;
   readonly favourites: AddPanelProps["favourites"];
+  /** Given while its code isn't kept, which its row says: the one way to keep it with no use yet. */
+  readonly onKeepCode: (() => void) | undefined;
   readonly onDelete: () => void;
   readonly menuDialog: MenuDialogHandlers;
 }) {
@@ -317,6 +322,11 @@ function OwnComponentMenu({
               <FavouriteItem type={item.type} favourites={favourites} />
               <DropdownMenuSeparator />
             </>
+          )}
+          {onKeepCode === undefined ? null : (
+            <DropdownMenuItem onSelect={onKeepCode}>
+              {t("componentImport.keep.command")}
+            </DropdownMenuItem>
           )}
           <DropdownMenuItem onSelect={onDelete}>{t("add.sharedDelete")}</DropdownMenuItem>
         </>
@@ -369,7 +379,10 @@ export function AddPanel({
       sharedActions?.[next.kind](next.id),
   );
 
-  const ownMenuDialog = useMenuDialog((id: ComponentId) => ownActions?.remove(id));
+  const ownMenuDialog = useMenuDialog(
+    ({ kind, id }: { readonly kind: "keepCode" | "remove"; readonly id: ComponentId }) =>
+      ownActions?.[kind](id),
+  );
   // The row asked for, brought into view once nothing hides it: its own group's, not Favourites'.
   const revealed = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -467,7 +480,12 @@ export function AddPanel({
                           item={item}
                           menu={menu}
                           favourites={favourites}
-                          onDelete={() => ownMenuDialog.choose(own)}
+                          onKeepCode={
+                            notKept?.has(own)
+                              ? () => ownMenuDialog.choose({ kind: "keepCode", id: own })
+                              : undefined
+                          }
+                          onDelete={() => ownMenuDialog.choose({ kind: "remove", id: own })}
                           menuDialog={ownMenuDialog}
                         />
                       )}

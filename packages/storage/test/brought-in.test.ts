@@ -145,7 +145,8 @@ describe("a new site's file built from another site (#2751)", () => {
     buildSiteFile(join(dir, "copy.wforge"), "Copy", packageContent(pack));
 
     reading(join(dir, "copy.wforge"), (copy) => {
-      expect(copy.info.name).toBe("Copy");
+      // The version's own name; "Copy" is only the one its file was made with (#3147).
+      expect(copy.info.name).toBe(site.settings.general.name);
       expect(copy.readSite()).toEqual(site);
       expect(copy.listAssets().map(({ mediaId }) => mediaId)).toEqual(["shop"]);
       expect(copy.hasBlob(site.code.bundled?.[0]?.hash ?? "")).toBe(true);

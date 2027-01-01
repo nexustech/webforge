@@ -402,6 +402,23 @@ describe("opening a ZIP that isn't a site's (4.7)", () => {
     expect(codeOf(changedZip(() => undefined))).toBe("read");
   });
 
+  it("has the site's name as its settings have it, not the file's first one (#3147)", () => {
+    const store = bakeryWithPhoto(join(tempDir(), "site.wforge"), "a.jpg");
+    const site = store.readSite();
+    const { general } = site.settings;
+    store.saveSite({
+      ...site,
+      settings: { ...site.settings, general: { ...general, name: "Rosa's Café" } },
+    });
+    const entries = Object.fromEntries(siteZipEntries(store));
+    store.close();
+    expect(manifestOf(entries).name).toBe("Rosa's Café");
+
+    // A ZIP saved before that, whose manifest has the first name.
+    withManifest(entries, { name: "Rosa's Bakery" });
+    expect(readSiteZip(zipSync(entries)).name).toBe("Rosa's Café");
+  });
+
   it("reads a version 2 ZIP, whose versions say nothing of a new name or keeping (#1494)", () => {
     expect(codeOf(changedZip((entries) => withManifest(entries, { version: 2 })))).toBe("read");
   });

@@ -11,10 +11,10 @@ import {
 } from "@webforge/editor-ui";
 import { formatNames, plural, reason, t } from "@webforge/i18n";
 import type { ComponentId, ComponentProblem } from "@webforge/model";
-import { problemWords } from "@webforge/site-components/catalogue-data";
 import { TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useStore } from "zustand";
+import { Problem, Problems, problemText } from "../component-problems/index.js";
 import type { CodeTrust } from "../editor/code-trust.js";
 import { HelpButton } from "../help/index.js";
 import { useLastShown } from "../shell/last-shown.js";
@@ -33,16 +33,6 @@ export type ComponentImportDialogProps = {
   readonly copyFailed: () => void;
 };
 
-/** A problem as text: its line, what's wrong, and what the code's own error said, marked as that. */
-function problemText(problem: ComponentProblem): string {
-  const { line, details } = problem;
-  const words = problemWords(problem);
-  return [
-    line === undefined ? words : t("componentImport.atLine", { line, problem: words }),
-    ...(details === undefined ? [] : [t("componentImport.details", { details })]),
-  ].join("\n");
-}
-
 /** The most field names the dialog says, so the longest fit the smallest window: the rest are counted. */
 const NAMES_MAX = 3;
 
@@ -52,57 +42,6 @@ function losingText(state: ImportState): string | undefined {
   return losing.length === 0
     ? undefined
     : t("componentImport.replaces.losing", { fields: formatNames(losing, { max: NAMES_MAX }) });
-}
-
-function Problem({ problem }: { readonly problem: ComponentProblem }) {
-  const { line, details } = problem;
-  return (
-    <li className="[overflow-wrap:anywhere] select-text">
-      {line === undefined ? null : (
-        <span className="block text-xs text-muted-foreground">
-          {t("componentImport.line", { line })}
-        </span>
-      )}
-      {problemWords(problem)}
-      {details === undefined ? null : (
-        <span className="block text-xs text-muted-foreground">
-          {t("componentImport.details", { details })}
-        </span>
-      )}
-    </li>
-  );
-}
-
-/** What a check found, in a list that scrolls by itself, so what's round it stays in view. */
-function Problems({
-  problems,
-  losing,
-  label,
-}: {
-  readonly problems: readonly ComponentProblem[];
-  /** What a replacement takes with it, said first. */
-  readonly losing?: string | undefined;
-  /** The id of the words that name the list. */
-  readonly label: string;
-}) {
-  return (
-    <section
-      aria-labelledby={label}
-      // It takes the focus, so the keyboard can scroll it (axe).
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a region that scrolls
-      tabIndex={0}
-      className="min-h-16 shrink overflow-y-auto rounded-md border border-border bg-panel p-2 outline-none focus-visible:focus-ring"
-    >
-      <ul className="m-0 list-none space-y-2 p-0 text-sm">
-        {losing === undefined ? null : (
-          <li className="[overflow-wrap:anywhere] select-text">{losing}</li>
-        )}
-        {problems.map((problem) => (
-          <Problem key={problemText(problem)} problem={problem} />
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 /** What went wrong, read out as it comes. */

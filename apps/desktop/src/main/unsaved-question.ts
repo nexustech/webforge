@@ -1,5 +1,7 @@
 import { t } from "@webforge/i18n/main";
+import { DOUBLE_QUOTES } from "@webforge/model";
 import type { BrowserWindow, Dialog } from "electron";
+import { shownSiteName } from "../shared/site-name.js";
 import type { AppLifecycle } from "./app-lifecycle.js";
 import { messageBox } from "./message-box.js";
 
@@ -10,12 +12,16 @@ export type UnsavedChoice = "stay" | "leave";
 export type UnsavedQuestionDeps = {
   readonly lifecycle: Pick<AppLifecycle<BrowserWindow>, "focusMainWindow">;
   readonly dialog: Pick<Dialog, "showMessageBox">;
-  /**
-   * The open site's file name, which the question says is about to close. Not the site's name: main
-   * has only the one it was made with, from before it was renamed.
-   */
-  readonly siteFile: () => string | undefined;
+  /** The open site's name as last saved, which the question says is about to close (#3147). */
+  readonly siteName: () => string | undefined;
 };
+
+/**
+ * The site's `name` for the question's quotation marks, with none of its own: a site somebody was
+ * sent could end them with one, and add a sentence to the box.
+ */
+const quotedName = (name = ""): string =>
+  shownSiteName(name.replace(DOUBLE_QUOTES, " "), t("site.untitledName"));
 
 /**
  * "Your latest changes aren't saved. Close anyway?" (#3018; product owner, 27 Dec 2026): asked
@@ -31,7 +37,7 @@ export function createUnsavedQuestion(deps: UnsavedQuestionDeps): () => Promise<
     const options = {
       type: "warning" as const,
       message: t("site.unsaved.question"),
-      detail: t("site.unsaved.detail", { site: deps.siteFile() ?? t("site.untitledName") }),
+      detail: t("site.unsaved.detail", { site: quotedName(deps.siteName()) }),
       buttons: [t("site.unsaved.keep"), t("site.unsaved.close")],
       // Esc and the box's X keep the changes too.
       defaultId: 0,

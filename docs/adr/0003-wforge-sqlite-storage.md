@@ -131,6 +131,14 @@ The spike adds a minimal `ProjectStore` in `packages/storage` and wires it throu
 - **Tests:** `packages/storage/test/site-and-safety.test.ts`.
 - **The migration rule:** [ADR 0012](0012-site-format-migrations.md).
 
+### 8. A site is read before it counts as open (#3164, 1 Jan 2027)
+
+- **What happens:** `ProjectSession` reads the site as its file opens, and keeps what it read for the window's first read. One this version can't read never opens: nothing is told of it, so it's never backed up, and the site that was open stays open. It fails as `unreadable`, or as `newer-format` or `older-format` by the site's own format.
+- **Why:** it used to open, be backed up, and only then fail to be read. Five tries pushed out every good backup.
+- **The open site's own file** is read again only once the saves before it are done, behind the store gate.
+- **Backups are checked before one is offered,** newest first, in a thread ([ADR 0013](0013-store-gate.md)), for 5 seconds in all. The check leaves out `quick_check`: with it, five backups of 402 MB took 8 to 34 seconds, and without it 0.9 to 2.1. A restored backup is opened in full like any site, and the site's own file goes back if that fails. Only a failure of its contents rules the backup out: a lock or a disk error fails the opening, to be tried again.
+- **Tests:** `apps/desktop/src/main/unreadable-site.test.ts`.
+
 ## Consequences
 
 - The native-module risk is low: no rebuild step and no per-Electron-upgrade work while better-sqlite3 ships Node-API prebuilds. Watch for that on upgrades.

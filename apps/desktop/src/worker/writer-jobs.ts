@@ -2,7 +2,7 @@ import { constants } from "node:fs";
 import { open, readFile as readWhole, stat } from "node:fs/promises";
 import type { MessagePort } from "node:worker_threads";
 import { errnoOf, errorCode } from "@webforge/errors";
-import { addedImage, looksLikeHeic } from "@webforge/model";
+import { addedImage, looksLikeHeic, SiteFormatError } from "@webforge/model";
 import {
   type BlobAsset,
   buildSiteFile,
@@ -11,6 +11,7 @@ import {
   type NewAsset,
   type NewBlob,
   type NewSiteContent,
+  ProjectFileError,
   ProjectStore,
   packageContent,
   readSiteZip,
@@ -319,6 +320,28 @@ export function createWriterJobs(
         store?.close();
       }
     },
+    /**
+     * Whether this version can read the backup at `path` (#3164). Its content is checked, but not
+     * the whole file, which would take minutes of a slow disk over five large backups: the one
+     * that's restored is checked whole as it opens.
+     */
+    checkSite(path: string): WriterOutcomeOf<"check-site"> {
+      let store: ProjectStore | undefined;
+      try {
+        store = ProjectStore.openWithoutQuickCheck(path);
+        // It opens one, which opening a site refuses; reading a site from before the floor fails.
+        if (store.info.newerFormat) return { status: "newer", code: "newer-format" };
+        if (!store.isEmpty()) store.readSite();
+        return { status: "readable" };
+      } catch (error) {
+        const refused = error instanceof ProjectFileError || error instanceof SiteFormatError;
+        const code = errorCode(error);
+        if (!refused) return { status: "failed", code };
+        return { status: error.code === "newer-format" ? "newer" : "unreadable", code };
+      } finally {
+        store?.close();
+      }
+    },
     /** Builds a new site's file from what was read under `token`, which is used up. */
     buildReadSite({
       read: token,
@@ -384,6 +407,7 @@ export function writerHandlers(jobs: WriterJobs): WriterHandlers {
     "read-site-zip": ({ path }, id) => jobs.readSiteZip(id, path),
     "read-version": ({ sitePath, version }, id) => jobs.readVersion(id, sitePath, version),
     "build-read-site": (request) => jobs.buildReadSite(request),
+    "check-site": ({ path }) => jobs.checkSite(path),
   };
 }
 

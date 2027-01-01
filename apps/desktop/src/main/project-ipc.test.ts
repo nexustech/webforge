@@ -330,12 +330,15 @@ describe("projectFeature", () => {
   });
 
   it("offers a damaged site's backups when one is configured", async () => {
+    const dialogs = {
+      ask: vi.fn(async () => "cancel" as const),
+      chooseBackup: vi.fn(async () => undefined),
+      notPutBack: vi.fn(async () => undefined),
+    };
     const recovery = {
-      backups: { list: vi.fn(() => []), restore: vi.fn(() => "") },
-      dialogs: {
-        ask: vi.fn(async () => "cancel" as const),
-        chooseBackup: vi.fn(async () => undefined),
-      },
+      backups: { list: vi.fn(() => []), restore: vi.fn() },
+      check: vi.fn(),
+      dialogs: () => dialogs,
     };
     const { invoke, session } = setUp({}, { recovery });
     session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
@@ -346,7 +349,7 @@ describe("projectFeature", () => {
     });
     expect(recovery.backups.list).toHaveBeenCalledWith("/sites/Bakery.wforge");
     // No backup yet: the renderer says it's damaged and what to do next, with no box (#1733).
-    expect(recovery.dialogs.ask).not.toHaveBeenCalled();
+    expect(dialogs.ask).not.toHaveBeenCalled();
   });
 
   describe("tells the window when main asks the person again (#1788)", () => {
@@ -355,9 +358,10 @@ describe("projectFeature", () => {
       const recovery = {
         backups: {
           list: vi.fn(() => [{ path: "/backups/a/1.wforge", takenAt: new Date(0) }]),
-          restore: vi.fn(() => ""),
+          restore: vi.fn(),
         },
-        dialogs: {
+        check: async () => ({ states: new Map(), stopped: false }),
+        dialogs: () => ({
           ask: vi.fn(async () => {
             steps.push("restore a backup?");
             return "choose" as const;
@@ -366,7 +370,8 @@ describe("projectFeature", () => {
             steps.push("which backup?");
             return undefined;
           }),
-        },
+          notPutBack: vi.fn(async () => undefined),
+        }),
       };
       const { invoke, session } = setUp(
         {},
@@ -386,6 +391,32 @@ describe("projectFeature", () => {
         "chosen",
       ]);
     });
+  });
+
+  it("saves the open site again before a backup is restored, given what the first save answered (#3164)", async () => {
+    const restore = vi.fn();
+    const saveAgain = vi.fn(async () => "stay" as const);
+    const { invoke, session } = setUp(
+      {},
+      {
+        beforeSwitch: async () => "left-unsaved",
+        saveAgain,
+        recovery: {
+          backups: { list: () => [{ path: "/backups/a/1.wforge", takenAt: new Date(0) }], restore },
+          check: async () => ({ states: new Map(), stopped: false }),
+          dialogs: () => ({
+            ask: async () => "restore",
+            chooseBackup: async () => undefined,
+            notPutBack: async () => undefined,
+          }),
+        },
+      },
+    );
+    session.open.mockReturnValueOnce({ status: "failed", reason: "corrupt" } as never);
+
+    expect(await invoke(projectChannels.open)).toEqual({ status: "canceled" });
+    expect(saveAgain).toHaveBeenCalledWith("left-unsaved");
+    expect(restore).not.toHaveBeenCalled();
   });
 
   it("saves the open site before another replaces it", async () => {
@@ -436,6 +467,27 @@ describe("projectFeature", () => {
       expect(answers).toEqual(["stay"]);
     },
   );
+
+  it("offers a ZIP's site under its own name, made safe to show (#3147)", async () => {
+    const offered: string[] = [];
+    const openZipOf = async (name: string) => {
+      const zip = await siteZip(name);
+      const { invoke } = setUp({
+        chooseSiteZipToOpen: async () => zip,
+        chooseNewProjectPath: async (siteName) => {
+          offered.push(siteName);
+          return undefined;
+        },
+      });
+      expect(await invoke(projectChannels.openZip)).toEqual({ status: "canceled" });
+    };
+
+    await openZipOf("Rosa's Bakery");
+    await openZipOf("Rosa's\n\u202EBakery");
+    await openZipOf("\u200B ");
+
+    expect(offered).toEqual(["Rosa's Bakery", "Rosa's Bakery", "My site"]);
+  });
 
   it("closes the open site once it's saved, and never for an opening that's been replaced (#1016)", async () => {
     const order: string[] = [];
@@ -658,6 +710,77 @@ describe("a site's ZIP (4.7)", () => {
     expect(session.saveSiteZip).toHaveBeenCalledWith("/backups/Bakery.zip");
     // Before it asks where, and again for what changed while the dialog was up (#3018).
     expect(order).toEqual(["flush", "dialog", "flush", "save"]);
+  });
+
+  it("offers the name the site has once its last changes are saved (#3147)", async () => {
+    const dir = tempDir();
+    const keptCopies = {
+      backups: {
+        keptBeforeUpdate: () => ({
+          path: "x",
+          fileFormat: 1,
+          siteFormat: 1,
+          keptAt: new Date("2026-11-27T10:00:00.000Z"),
+          size: 4,
+        }),
+      },
+      version: "0.4.0",
+    };
+    const offered: string[] = [];
+    const choose = async (name: string) => {
+      offered.push(name);
+      return undefined;
+    };
+    for (const channel of [projectChannels.saveZip, projectChannels.saveKeptCopy]) {
+      const { invoke, session } = setUp(
+        { chooseSiteZipToSave: choose, chooseKeptCopyToSave: choose },
+        {
+          keptCopies,
+          flush: async () => {
+            session.current.mockReturnValue({ ...project, name: "Rosa's Café" });
+            return "saved";
+          },
+        },
+      );
+      expect(await invoke(channel, project.sessionId)).toEqual({ status: "canceled" });
+    }
+    expect(offered).toEqual(["Rosa's Café", "Rosa's Café (from before the update)"]);
+
+    // Another site opened while they were saved: nothing is asked about that one.
+    for (const channel of [projectChannels.saveZip, projectChannels.saveKeptCopy]) {
+      const { invoke, session } = setUp(
+        { chooseSiteZipToSave: choose, chooseKeptCopyToSave: choose },
+        {
+          keptCopies,
+          flush: async () => {
+            session.staleReason.mockReturnValue("stale-session");
+            return "saved";
+          },
+        },
+      );
+      expect(await invoke(channel, project.sessionId)).toEqual({ status: "canceled" });
+    }
+    expect(offered).toHaveLength(2);
+
+    // The copy from before the update is saved all the same when the changes can't be.
+    const kept = join(dir, "kept.wforge");
+    writeFileSync(kept, "kept");
+    const { invoke } = setUp(
+      { chooseKeptCopyToSave: async () => join(dir, "Saved.wforge") },
+      {
+        keptCopies: {
+          ...keptCopies,
+          backups: {
+            keptBeforeUpdate: () => ({ ...keptCopies.backups.keptBeforeUpdate(), path: kept }),
+          },
+        },
+        flush: async () => "not-saved",
+      },
+    );
+    expect(await invoke(projectChannels.saveKeptCopy, project.sessionId)).toEqual({
+      status: "saved",
+      fileName: "Saved.wforge",
+    });
   });
 
   it.each(["not-saved", "no-answer"] as const)(

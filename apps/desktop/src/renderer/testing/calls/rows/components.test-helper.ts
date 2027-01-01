@@ -10,6 +10,7 @@ export const componentsRows: RowsOf<typeof ipcDomains.components> = {
     failureHeardBy:
       "One never drawn says in its place that it isn't ready to show yet, or why it can't be. One drawn before keeps its old drawing, and a minute after it first failed a notice says some of the last changes may not look right (#3213)",
   },
+  drawDraft: { covered: componentsEntries.drawDraft },
   check: { covered: componentsEntries.check },
   cancelCheck: {
     nobodyWaits: "a clean-up",

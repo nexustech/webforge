@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { onceUntilFailure } from "@webforge/pipeline/light";
 import type { AppElectron } from "../app-parts.js";
+import { createTurns } from "../in-turn.js";
 import { logFailure } from "../log.js";
 import {
   type ComponentCheck,
@@ -13,6 +14,7 @@ import {
   createComponentDrawing,
 } from "./component-drawing.js";
 import { createComponentView, type MemoryReading } from "./component-view.js";
+import { createDraftDrawing, type DraftDrawing } from "./draft-drawing.js";
 import { electronViews } from "./view-window.js";
 
 /** What {@link drawingInViews} is made with. */
@@ -49,13 +51,15 @@ function readMemory(
 }
 
 /**
- * The drawing of a site's own components (`component-drawing.ts`), and the check of one before it's
- * added (`component-check.ts`), in Electron's hidden windows, one for each at most at a time:
+ * The drawing of a site's own components (`component-drawing.ts`), the check of one before it's
+ * added (`component-check.ts`) and the drawing of an AI's for its owner to look at
+ * (`draft-drawing.ts`), in Electron's hidden windows: one for the first, and one for the other two:
  * all that `component-view-feature.ts` loads at the first draw, and main's start-up doesn't (#892).
  */
 export function drawingInViews(deps: DrawingInViewsDeps): {
   readonly drawing: ComponentDrawing;
   readonly check: ComponentCheck;
+  readonly drafts: DraftDrawing;
 } {
   const { electron, reportCrash, pageScript, checkTried, ...checks } = deps;
   const open = electronViews(electron, (error) =>
@@ -71,9 +75,12 @@ export function drawingInViews(deps: DrawingInViewsDeps): {
       onStartCrash: reportCrash,
     });
   const { compiler, mayStart } = checks;
+  const inTurn = createTurns();
   return {
     drawing: createComponentDrawing({ ...checks, makeView }),
     // Never given the trust: passing is none.
-    check: createComponentCheck({ compiler, mayStart, makeView, checkTried }),
+    check: createComponentCheck({ compiler, mayStart, makeView, checkTried, inTurn }),
+    // Nor this: what it draws is trusted by nobody.
+    drafts: createDraftDrawing({ compiler, mayStart, makeView, inTurn }),
   };
 }

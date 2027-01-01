@@ -21,4 +21,5 @@ export type {
   CodeVerdict,
   CommandHost,
   ConfirmPicture,
+  WrittenCode,
 } from "./types.js";

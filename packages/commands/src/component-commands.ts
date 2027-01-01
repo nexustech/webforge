@@ -4,6 +4,7 @@ import {
   type ComponentDraft,
   type SiteDoc,
   type StoredComponent,
+  shortHash,
   TEXT_FROM_THE_CODE,
 } from "@webforge/model";
 import {
@@ -35,9 +36,21 @@ export const SMALLEST_CHANGE =
 
 /** How the person keeps a component's code, by the button's own name. */
 // pieces: part of an answer to an AI app, in English
-const keptWith = () => `with ${t("componentImport.keep.command")}, in the Edit panel`;
+const keptWith = () =>
+  `with ${t("componentImport.keep.command")}, in its menu in the Add panel or in the Edit panel with it selected`;
 
 const source = z.string().min(1).max(COMPONENT_SOURCE_MAX);
+
+/**
+ * Which version of a component's code it is (#3203), told an AI as it reads or writes one and asked
+ * back as it changes one. Of the code alone: a held reply's component is made again under another
+ * type. It tells two versions apart, and has no say in what's trusted.
+ */
+const codeVersionOf = ({ source: code }: Pick<StoredComponent, "source">) => shortHash(code);
+
+/** What an app is told that sends no `codeVersion`, its list of tools being an old one perhaps. */
+const NO_VERSION =
+  "Missing: read the component's code with componentCode, then send the codeVersion it gives. If this tool shows no codeVersion, its list of tools is old: ask the person to reconnect the app.";
 
 /** What both descriptions say, after what each does. */
 const BOTH = [
@@ -61,6 +74,18 @@ const notOwn = (type: string, catalogue?: PlanContext["catalogue"]) =>
 
 const quoted = (component: Pick<StoredComponent, "descriptor">) =>
   t("ai.confirm.quoted", { text: shownComponentName(component.descriptor) });
+
+/**
+ * Why a change made from version `read` of `component` can't be made: its code has changed since
+ * (#3203), by the person, an Undo or another AI. The present version isn't given, or it could be
+ * sent back with the code still unread.
+ */
+const changedSince = (component: StoredComponent, read: string): Refused | undefined =>
+  codeVersionOf(component) === read
+    ? undefined
+    : refused(
+        `${quoted(component)} has changed since you read it, so nothing changed. Read its code again with componentCode, make the person's change in that, and send it with the codeVersion it gives.`,
+      );
 
 /** Why code can't be used that the site has already, or whose name it has for that place. */
 function alreadyHas(
@@ -129,6 +154,7 @@ export const CODE_COMMANDS = {
         structural: true,
         kind: "insert",
         id: component.type,
+        codeVersion: codeVersionOf(component),
         recipe,
         madeUp: {
           component,
@@ -136,9 +162,10 @@ export const CODE_COMMANDS = {
             madeUp: madeUpIn(component, input.examples ?? [], givenBy(site, context)),
             notKnown: [],
           },
+          losing: [],
         },
         notes: [
-          `Its type is "${component.type}": place it with addNode, with values for the facts you were given. The person keeps its code ${keptWith()}, once it's on a page and selected. Until then the page shows a placeholder and it's left off the website: tell them so.`,
+          `Its type is "${component.type}": place it with addNode, with values for the facts you were given. The person keeps its code ${keptWith()}. Until then the page shows a placeholder and it's left off the website: tell them so.`,
           ...warned(warnings),
         ],
       };
@@ -146,10 +173,11 @@ export const CODE_COMMANDS = {
   }),
   /** Changes one of them, wherever it's used (C11). */
   changeComponent: defineCodeCommand({
-    description: `Changes one of the site's own sections or elements (its type starts with "custom:"), on every page that has it. Read its code with componentCode first, and send the whole file back with only what the person asked for changed. ${SMALLEST_CHANGE} It stays a section or an element, as it was. A field you take away, or whose kind you change, loses what the pages hold in it. If it's on more than one page, the person is asked first. One undo step. ${BOTH}`,
+    description: `Changes one of the site's own sections or elements (its type starts with "custom:"), on every page that has it. Read its code with componentCode first, and send the whole file back with only what the person asked for changed. ${SMALLEST_CHANGE} Send the codeVersion that componentCode gave with that code, or the one your own last change of it answered with: if the code has changed since, nothing changes and you read it again. It stays a section or an element, as it was. A field you take away, or whose kind you change, loses what the pages hold in it. If it's on more than one page, the person is asked first. One undo step. ${BOTH}`,
     input: z.strictObject({
       type: z.string().min(1).max(64),
       source,
+      codeVersion: z.string(NO_VERSION).min(1).max(64),
       examples: examplesInput,
     }),
     codeOf(site, input, catalogue) {
@@ -158,11 +186,16 @@ export const CODE_COMMANDS = {
       if (old.source === input.source) {
         return refused(`${quoted(old)} has this very code already, so nothing would change.`);
       }
+      const changed = changedSince(old, input.codeVersion);
+      if (changed !== undefined) return changed;
       return { source: input.source };
     },
     plan(site, input, context, { draft, warnings }: CheckedCode) {
       const old = componentOfType(site, input.type);
       if (old === undefined) return notOwn(input.type);
+      // Again: the check takes up to a minute, and a question as long as the person likes.
+      const since = changedSince(old, input.codeVersion);
+      if (since !== undefined) return since;
       const { place } = old.descriptor;
       if (draft.descriptor.place !== place) {
         return refused(
@@ -199,8 +232,14 @@ export const CODE_COMMANDS = {
         structural: true,
         kind: "props",
         id: old.type,
+        codeVersion: codeVersionOf(changed.component),
         recipe: changed.recipe,
-        madeUp: { component: changed.component, words: { madeUp, notKnown } },
+        madeUp: {
+          component: changed.component,
+          before: old,
+          losing,
+          words: { madeUp, notKnown },
+        },
         ...(pages <= 1
           ? {}
           : {
@@ -221,9 +260,9 @@ export const CODE_COMMANDS = {
             }),
         notes: [
           uses === 0
-            ? `It isn't on a page yet. Its new code has to be kept by the person, ${keptWith()}, once it's on a page and selected.`
+            ? `It isn't on a page yet. Its new code has to be kept by the person, ${keptWith()}.`
             : // pieces: an answer to an AI app, in English
-              `Tell the person: ${t("ai.component.keepNew", { name })} Until then a placeholder stands in for it on the page. They keep it ${keptWith()}, with it selected.`,
+              `Tell the person: ${t("ai.component.keepNew", { name })} Until then a placeholder stands in for it on the page. They keep it ${keptWith()}.`,
           ...(losing.length === 0
             ? []
             : [
@@ -242,6 +281,14 @@ export function componentCodeOf(site: SiteDoc, type: string, catalogue: PlanCont
   if (component === undefined) return notOwn(type, catalogue);
   const { descriptor, source: code } = component;
   return {
-    data: { type, name: shownComponentName(descriptor), place: descriptor.place, source: code },
+    data: {
+      type,
+      name: shownComponentName(descriptor),
+      place: descriptor.place,
+      source: code,
+      // Last: an answer cut short on its way to the AI has none, so it can't change what it
+      // hasn't read whole.
+      codeVersion: codeVersionOf(component),
+    },
   };
 }
