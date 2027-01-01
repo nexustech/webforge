@@ -48,7 +48,7 @@ const destination: PublishDestination = {
 };
 
 /** The one notice there's ever of a stopped publish there that may have changed the website. */
-const MAY_HAVE_CHANGED = `publish.run.mayHaveChanged.${destination.id}.sftp.example.com/`;
+const MAY_HAVE_CHANGED = `publish.run.mayHaveChanged.${destination.id}.sftp://rosa@sftp.example.com:22/`;
 
 /** A site Site Check lets publish: it has its web address (X3). */
 const publishable = (): SiteDoc => {
@@ -284,10 +284,22 @@ describe("publishTo (4.5, F-PB-2)", () => {
     // Edited meanwhile to publish to another of their sites, or another folder.
     expect(await goes(netlify(FIRST), netlify(OTHER))).toBe(false);
     const { settings } = destination as Extract<PublishDestination, { kind: "file-transfer" }>;
-    const moved = { ...destination, settings: { ...settings, folder: "/new" } };
-    expect(await goes(destination, moved as PublishDestination)).toBe(false);
-    // Cancelled before Netlify had given it a site, which it has by the time it's live.
-    expect(await goes(netlify(), netlify(FIRST))).toBe(true);
+    const edited = (change: Partial<typeof settings>) =>
+      ({ ...destination, settings: { ...settings, ...change } }) as PublishDestination;
+    for (const elsewhere of [
+      { folder: "/new" },
+      // On shared hosting, the user decides whose website the folder is in.
+      { user: "rosa-shop" },
+      { host: "other.example.com" },
+      { port: 2222 },
+      { protocol: "ftps" as const },
+    ]) {
+      expect(await goes(destination, edited(elsewhere)), JSON.stringify(elsewhere)).toBe(false);
+    }
+    // The same place, written another way.
+    expect(await goes(destination, edited({ host: "SFTP.example.com", port: 22 }))).toBe(true);
+    // No site was known: the one that's live now may be another.
+    expect(await goes(netlify(), netlify(FIRST))).toBe(false);
   });
 
   it("says that a cancelled publish stopped part-way, and how to put it right (#3177)", async () => {

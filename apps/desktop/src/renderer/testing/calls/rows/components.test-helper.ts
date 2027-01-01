@@ -8,7 +8,7 @@ export const componentsRows: RowsOf<typeof ipcDomains.components> = {
     nobodyWaits: "work behind the scenes",
     why: "The canvas draws a component by itself, and asks for one that failed again a minute later",
     failureHeardBy:
-      "The canvas says in its place that it isn't ready to show yet, or why it can't be",
+      "One never drawn says in its place that it isn't ready to show yet, or why it can't be. One drawn before keeps its old drawing and says nothing yet (#3162)",
   },
   check: { covered: componentsEntries.check },
   cancelCheck: {
