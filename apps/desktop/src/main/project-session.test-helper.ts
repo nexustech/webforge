@@ -1,8 +1,12 @@
+import type { SiteDoc, VersionReason } from "@webforge/model";
+import { buildSiteFile, type CreateStepTimer, ProjectStore } from "@webforge/storage";
+import type { NewSiteToMake } from "./new-site.js";
 import { createOpenQueue } from "./open-queue.js";
 import type { ProjectDeps } from "./project-ipc.js";
 import { ProjectSession, type ProjectSessionOptions } from "./project-session.js";
 import type { ProjectSessionEvents } from "./project-session-events.js";
 import type { SessionSite } from "./session-site.js";
+import { inlineSiteReaders } from "./site/site-readers.test-helper.js";
 import { inlineStorageWriter } from "./storage-writer.test-helper.js";
 
 /**
@@ -23,6 +27,38 @@ export function sessionForTest(
   });
 }
 
+/**
+ * A new site named `name` holding `site`, for a test to have a session create: its file is built on
+ * the calling thread, as the storage writer's thread builds one (#2751). `timed` runs each step, so
+ * a test can fail one; `beforeOpen` is what's done once it's made, by default nothing to save.
+ */
+export function newSiteOf(
+  name: string,
+  site: SiteDoc,
+  { timed, ...options }: { timed?: CreateStepTimer } & Partial<NewSiteToMake> = {},
+): NewSiteToMake {
+  return {
+    build: async (_writer, path) => buildSiteFile(path, name, { assets: [], site }, timed),
+    beforeOpen: async () => "go",
+    ...options,
+  };
+}
+
+/** A site's file at `path`, holding `site` and a version of it named "First", whose id is given back. */
+export function siteFileWithVersion(
+  path: string,
+  site: SiteDoc,
+  reason: VersionReason = "manual",
+): string {
+  const store = ProjectStore.create(path, { name: site.settings.general.name });
+  try {
+    store.saveSite(site);
+    return store.saveVersion("First", reason).id;
+  } finally {
+    store.close();
+  }
+}
+
 /** The open site, as a call for its opening reaches it (R6, #663). */
 export function scoped(session: ProjectSession): SessionSite {
   return session.forSession(session.current()?.sessionId ?? "");
@@ -36,8 +72,10 @@ export function scoped(session: ProjectSession): SessionSite {
  * - **recovery:** offers no backups, so a damaged site fails as it is, and its dialogs throw if
  *   they're asked.
  * - **recent:** empty, and remembers nothing.
- * - **beforeSwitch, flush:** the site's changes are saved, so it may go.
+ * - **beforeSwitch, saveAgain, flush:** the site's changes are saved, so it may go.
+ * - **readers:** a site's ZIP or a version is read and built on this thread.
  * - **chosen, asking:** do nothing.
+ * - **forPage:** the page that asks is never replaced.
  * - **template:** throws for every template, as no test's site is made from one unless given.
  * - **country:** the United States, so a site keeps its template's `en`.
  * - **keptCopies:** no site has a copy from before an update.
@@ -64,6 +102,8 @@ export function projectDepsForTest(
       clearUnpinned: async () => undefined,
     },
     beforeSwitch: async () => "go",
+    saveAgain: async (left) => left,
+    readers: inlineSiteReaders(),
     template: (id) => {
       throw new Error(`No template ${id} in this test`);
     },
@@ -76,6 +116,7 @@ export function projectDepsForTest(
     chosen: () => undefined,
     asking: () => undefined,
     queue: createOpenQueue(),
+    forPage: (work) => work(),
     ...overrides,
   };
 }

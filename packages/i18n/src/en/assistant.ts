@@ -8,7 +8,7 @@ export const assistant = {
   "assistant.empty":
     "Ask the assistant to change your site, for example “Make the Hero's title shorter”.",
   "assistant.replying": "Replying…",
-  // Under a reply whose end couldn't be read once it was done (#3138).
+  // Under a reply that couldn't be read again once it was done, so part may be missing (#3138).
   "assistant.reply.partMissing":
     "Part of this reply may be missing. Ask the assistant to repeat it.",
   // A link in a reply (product/14 §6.4): its address is always shown, and it opens only when clicked.
@@ -457,6 +457,12 @@ export const assistant = {
   "assistant.business.failed.provider-error":
     "The assistant's provider couldn't answer. Click Write the Rest to ask again.",
   "assistant.business.failed.failed": "Something went wrong. Click Write the Rest to ask again.",
+  // In place of why it failed, once the person has changed the assistant's settings from there
+  // (#3181): that reason may hold no longer. The first with nothing written, the second part-way.
+  "assistant.business.settingsChanged":
+    "The assistant's settings have changed. Click Try Again to have the words written.",
+  "assistant.business.settingsChangedRest":
+    "The assistant's settings have changed. Click Write the Rest to have the others written.",
   // Closing with words of the assistant's not used, none of them changed.
   "assistant.business.discard.title": "Discard the assistant's words?",
   "assistant.business.discard.description":

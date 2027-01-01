@@ -2,6 +2,7 @@ import {
   Button,
   ClassesInput,
   describedBy,
+  ErrorText,
   type FieldRenderer,
   type FieldRendererProps,
   Loading,
@@ -58,13 +59,14 @@ function ClassPreview({
   readonly theme: ThemeTokens;
   readonly canvas: () => CanvasApi;
 }) {
-  // said: editPanel.classes.previewNone (untrue of a failure, which #3162 puts right)
+  // said: editPanel.classes.previewFailed
   const css = useLoaded([canvas, theme, name], () => cssOf(canvas, theme, [name]), {
     context: "classes.preview",
   });
-  // None, too, when it can't be read.
-  const text =
-    css.status === "loading"
+  const unread = css.status === "failed" || (css.status === "ready" && css.value === undefined);
+  const text = unread
+    ? t("editPanel.classes.previewFailed")
+    : css.status === "loading"
       ? undefined
       : (loadedOr(css, undefined)?.[0] ?? t("editPanel.classes.previewNone"));
   // The last preview shown, kept hidden while the next is read: the box keeps its size, so the
@@ -76,7 +78,11 @@ function ClassPreview({
       <p className="m-0 font-mono text-sm">{name}</p>
       <div className="relative w-full">
         <pre className="m-0 max-h-64 w-full overflow-auto rounded-sm bg-input p-2 font-mono text-2xs whitespace-pre-wrap">
-          {text ?? <span className="invisible">{last}</span>}
+          {unread ? (
+            <span role="alert">{text}</span>
+          ) : (
+            (text ?? <span className="invisible">{last}</span>)
+          )}
         </pre>
         <Loading
           busy={css.status === "loading"}
@@ -122,7 +128,7 @@ export function ClassesField({
 }: FieldRendererProps<"classes"> & ClassesFieldContext) {
   const stored = typeof value === "string" ? value : "";
   const theme = useDocument(session, (site) => site.theme);
-  const catalogue = useClassCatalogue(canvas, theme);
+  const { catalogue, failed: unlisted, readAgain } = useClassCatalogue(canvas, theme);
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [browsing, setBrowsing] = useState(false);
@@ -229,18 +235,21 @@ export function ClassesField({
           </li>
         ))}
       </ul>
+      {unlisted ? <ErrorText role="alert" message={t("editPanel.classes.browse.failed")} /> : null}
+      {/* One button, so it keeps the focus as the list is asked for again, and comes (#3162). */}
       <Button
         type="button"
         size="sm"
         variant="outline"
         className="self-start"
-        aria-haspopup="dialog"
+        aria-haspopup={unlisted ? undefined : "dialog"}
         unavailable={
-          disabledReason ?? (catalogue === undefined && reason("editPanel.classes.browse.reading"))
+          disabledReason ??
+          (!unlisted && catalogue === undefined && reason("editPanel.classes.browse.reading"))
         }
-        onClick={() => setBrowsing(true)}
+        onClick={() => (unlisted ? readAgain() : setBrowsing(true))}
       >
-        {t("editPanel.classes.browse")}
+        {unlisted ? t("app.readAgain") : t("editPanel.classes.browse")}
       </Button>
       <Picker
         open={browsing}

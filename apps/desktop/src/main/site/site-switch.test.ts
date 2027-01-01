@@ -4,6 +4,7 @@ import type { ProjectEvent } from "../../shared/ipc/project.js";
 import type { EventArgs } from "../../shared/ipc-event.js";
 import type { FlushAnswer } from "../flush-on-close.js";
 import type { UnsavedChoice } from "../unsaved-question.js";
+import { inlineSiteReaders } from "./site-readers.test-helper.js";
 import { createSiteSwitch, type SiteSwitchOptions } from "./site-switch.js";
 
 function setUp(
@@ -26,10 +27,15 @@ function setUp(
   });
   const siteSwitch = createSiteSwitch({
     currentPath: () => path,
+    readers: {
+      ...inlineSiteReaders(),
+      stopReadingVersions: () => void order.push("stop reading versions"),
+    },
     requestFlush,
     askUnsaved,
     capture,
     recent: { saveThumbnail },
+    pageReplaced: () => undefined,
     // Told only where a question can come: a window is optional.
     ...(unsaved.choice === undefined
       ? {}
@@ -46,8 +52,42 @@ describe("createSiteSwitch", () => {
 
     await siteSwitch.leaveSite();
 
-    expect(order).toEqual(["flush", "thumbnail"]);
+    // A version being read is stopped first: the save would wait behind it (#2751).
+    expect(order).toEqual(["stop reading versions", "flush", "thumbnail"]);
     expect(saveThumbnail).toHaveBeenCalledWith("/sites/a.wforge", jpeg);
+  });
+
+  it("saves the open site again before a new one takes its place, with no second picture (#2751)", async () => {
+    const { siteSwitch, order } = setUp("/sites/a.wforge", async () => new Uint8Array([1]));
+
+    expect(await siteSwitch.switches.saveAgain("go")).toBe("go");
+
+    // Nor does it wait behind a version being read.
+    expect(order).toEqual(["stop reading versions", "flush"]);
+  });
+
+  it("asks when that save fails, and keeps the site if the person keeps working (#2751)", async () => {
+    const { siteSwitch, order } = setUp("/sites/a.wforge", async () => undefined, undefined, {
+      flush: "not-saved",
+      choice: "stay",
+    });
+
+    expect(await siteSwitch.switches.saveAgain("go")).toBe("stay");
+
+    expect(order).toContain("ask");
+  });
+
+  it("never asks again about changes the person already let go, nor without a site (#2751)", async () => {
+    const left = setUp("/sites/a.wforge", async () => undefined, undefined, {
+      flush: "not-saved",
+      choice: "leave",
+    });
+    expect(await left.siteSwitch.switches.saveAgain("left-unsaved")).toBe("left-unsaved");
+    expect(left.order).toEqual([]);
+
+    const none = setUp(undefined, async () => undefined);
+    expect(await none.siteSwitch.switches.saveAgain("go")).toBe("go");
+    expect(none.order).toEqual([]);
   });
 
   it("does nothing without an open site", async () => {
@@ -60,17 +100,29 @@ describe("createSiteSwitch", () => {
     expect(capture).not.toHaveBeenCalled();
   });
 
+  // Each after the version reads are stopped, as in the first test.
   it("asks before unsaved changes are lost, and pictures nothing the file lacks (#3018)", async () => {
     const jpeg = async () => new Uint8Array([0xff, 0xd8]);
     const path = "/sites/a.wforge";
     const kept = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "stay" });
     expect(await kept.siteSwitch.switches.beforeSwitch()).toBe("stay");
     // The window's "Opening…" notice hides under the question (#1788).
-    expect(kept.order).toEqual(["flush", "project:asking", "ask"]);
+    // Answered, what the person was at before is up again (#3162).
+    expect(kept.order.slice(1)).toEqual([
+      "flush",
+      "project:asking-unsaved",
+      "ask",
+      "project:asking",
+    ]);
 
     const left = setUp(path, jpeg, undefined, { flush: "not-saved", choice: "leave" });
     expect(await left.siteSwitch.switches.beforeSwitch()).toBe("left-unsaved");
-    expect(left.order).toEqual(["flush", "project:asking", "ask", "project:chosen"]);
+    expect(left.order.slice(1)).toEqual([
+      "flush",
+      "project:asking-unsaved",
+      "ask",
+      "project:chosen",
+    ]);
   });
 
   it("drops the switch that waited while it asked, once the person keeps working (#3018)", async () => {
@@ -147,17 +199,19 @@ describe("createSiteSwitch", () => {
     // The same object each time it's read, so every switch shares one queue.
     expect(siteSwitch.switches.queue).toBe(switches.queue);
     await switches.beforeSwitch();
-    expect(order).toEqual(["flush"]);
+    expect(order).toEqual(["stop reading versions", "flush"]);
   });
 
   it("tells the window a file is chosen, or that main asks again, and nothing without one (#1788)", () => {
     const told: string[] = [];
     const withWindow = createSiteSwitch({
       currentPath: () => undefined,
+      readers: inlineSiteReaders(),
       requestFlush: async () => "saved",
       askUnsaved: async () => "leave",
       capture: async () => undefined,
       recent: { saveThumbnail: async () => undefined },
+      pageReplaced: () => undefined,
       tellWindow: (event) => told.push(event.channel),
     });
     withWindow.switches.chosen();
@@ -173,7 +227,9 @@ describe("createSiteSwitch", () => {
 
   it("tells the window only the project's events, never another channel (#1788)", () => {
     type Told = Parameters<NonNullable<SiteSwitchOptions["tellWindow"]>>[0];
-    expectTypeOf<Told["channel"]>().toEqualTypeOf<"project:chosen" | "project:asking">();
+    expectTypeOf<Told["channel"]>().toEqualTypeOf<
+      "project:chosen" | "project:asking" | "project:asking-unsaved"
+    >();
     const tellWindow: NonNullable<SiteSwitchOptions["tellWindow"]> = () => undefined;
     // @ts-expect-error: another domain's event isn't the window's to be told here.
     tellWindow(appEvents.flushRequest);

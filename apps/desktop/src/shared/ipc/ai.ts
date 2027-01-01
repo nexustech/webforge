@@ -225,10 +225,11 @@ export const siteBriefSchema = z.strictObject({
 export type SiteBrief = z.infer<typeof siteBriefSchema>;
 
 /**
- * What became of a brief in the window: the person created the site, or closed the quick start;
+ * What became of a brief in the window: the person created the site (`saved`: it isn't open, as
+ * they then kept working on the open one, #2751), or closed the quick start;
  * or the window refused it (Content mode) or had a New Site or quick start of the person's open.
  */
-const BRIEF_OUTCOMES = ["created", "declined", "refused", "busy"] as const;
+const BRIEF_OUTCOMES = ["created", "saved", "declined", "refused", "busy"] as const;
 
 /** One of {@link BRIEF_OUTCOMES}. */
 export type BriefOutcome = (typeof BRIEF_OUTCOMES)[number];

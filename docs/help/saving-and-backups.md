@@ -26,7 +26,7 @@ The title bar shows **Saved** or **Saving…**, to the right of **Redo**. If a s
 
 If your latest changes can't be saved when you close {appName} or your site, or open another site, {appName} tries once more, then asks: _Your latest changes aren't saved. Close anyway?_
 
-- **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again.
+- **Keep Working** leaves your site open, just as it is. Point at **Not saved** in the title bar to see why, put it right, then close again. If you were making a new site, or opening one from a ZIP file or a version, it may already be saved: {appName} then says where, and you can open it later.
 - **Close Without Saving** closes the site. Your changes since it last said **Saved** are lost, and Undo can't bring them back.
 
 If Windows is shutting down, it says {appName} is stopping it, and waits for your answer. If you choose _Shut down anyway_ there, or the computer turns off, those changes are lost.
@@ -39,7 +39,8 @@ The [assistant](assistant.md) and [AI apps](ai-apps.md) can still change your si
 
 - **File › Open Site…** (Ctrl+O) opens a site's file.
 - **File › Open Recent** lists the last five sites you opened. **Clear Recent…** empties the list but keeps pinned sites; it never deletes a site. If the list can't be read, {appName} says so and lists none: open your site with **Open Site…** instead.
-- Opening another site saves the one that's open first. If it can't be saved, {appName} [asks you](#closing-while-changes-arent-saved).
+- Opening another site saves the one that's open first. If it can't be saved, {appName} [asks you](#closing-while-changes-arent-saved). The question is a window of its own, so if you can't see it, it may be behind this one.
+- **File › Close Site** closes your site and shows the start screen. If that takes more than a second, a message says it's closing. If it can't be closed, a message says so and it stays open.
 
 ## Versions
 
@@ -47,7 +48,7 @@ To keep your site as it is before a big change, and go back to it later, save a 
 
 ## A copy of your site as a ZIP file
 
-**File › Save a Copy as ZIP…** saves your whole site, with its images, versions and settings, as one ZIP file. Use it to keep a backup somewhere safe, or to move the site to another computer. Passwords for publishing don't go in it, nor any version saved by an early test version of {appName} (see [A site from an early version](#a-site-from-an-early-version)), which this one can't open.
+**File › Save a Copy as ZIP…** saves your whole site, with its images, versions and settings, as one ZIP file. Use it to keep a backup somewhere safe, or to move the site to another computer. Passwords for publishing don't go in it, nor any version saved by an early test version of {appName} (see [A site from an early version](#a-site-from-an-early-version)), which this one can't open. If saving the copy takes more than a second, a message says so until it's done.
 
 **File › Open Site from ZIP…** opens such a ZIP again. {appName} asks where to save it as a new site. Once it's open, a notice says where its file is saved: it's a site of its own, and the ZIP stays as it was.
 

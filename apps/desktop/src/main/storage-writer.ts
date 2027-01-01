@@ -38,6 +38,11 @@ export type WriterAsk<K extends WriterJobType = WriterJobType> = <T extends K>(
  *   Media items' assets and its site, in one transaction with one flush, then moves it into place
  *   (#2614, ADR 0029). No gate: no site has the file open. Each prepared image is used up, built
  *   or not;
+ * - `read-site-zip` reads and checks a site's ZIP, and `read-version` a version of the open site,
+ *   each kept in the thread to open as a new site (#2751). `read-version` locks the site's file for
+ *   reading, so its caller holds the store gate alone;
+ * - `build-read-site` builds that new site's whole file, as `build-site` does, from what was read,
+ *   which is used up;
  * - `put-blobs` stores files' bytes, all or none, hashing them on the thread: a pasted Media item's
  *   (with its asset, when `asset` says so), or files the site's code downloaded. A file with a
  *   `hash` fails the lot, storing nothing, unless its bytes have it. While its caller holds the

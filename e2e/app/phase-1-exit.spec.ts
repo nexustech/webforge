@@ -7,10 +7,10 @@ import { clickOnCanvas } from "./canvas-click.js";
 import { placeCaret } from "./caret.js";
 import { dontPublish } from "./dont-publish.js";
 import { editor } from "./editor.js";
-import { APP_START_TIMEOUT_MS, type WebforgeApp, waitForCanvas } from "./launch.js";
+import { APP_START_TIMEOUT_MS, waitForCanvas } from "./launch.js";
 import { chooseFromMenu, chooseFromSubmenu } from "./menus.js";
 import { saveStatus } from "./save-status.js";
-import { addBlankPage, type RendererWindow, stubFileDialogs } from "./sites.js";
+import { addBlankPage, closeWindow, type RendererWindow, stubFileDialogs } from "./sites.js";
 import { expect, test } from "./test.js";
 
 // Phase 1's exit criterion 1 (spec/04, #436): a three-page site built from blank in the editor,
@@ -37,16 +37,6 @@ async function startScreen(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible({
     timeout: APP_START_TIMEOUT_MS,
   });
-}
-
-/** Closes `app`'s window as the person does, which saves the site and lists it in Recent. */
-async function closeWindow(app: WebforgeApp): Promise<void> {
-  // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
-  const closed = app.untilClosed();
-  await app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.close();
-  });
-  await closed;
 }
 
 /** A name matched from its start, as it is: a page's name may hold brackets ("Home page"). */

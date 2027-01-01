@@ -1,4 +1,5 @@
 import {
+  BusyButton,
   Button,
   Check,
   Checkbox,
@@ -15,9 +16,11 @@ import {
   DialogTitle,
   EmptyState,
   ErrorText,
+  Loading,
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
+  useShownAfterDelay,
 } from "@webforge/editor-ui";
 import { reason, t } from "@webforge/i18n";
 import { useEffect, useId, useLayoutEffect, useState } from "react";
@@ -35,6 +38,7 @@ import {
   type McpStatus,
 } from "../../shared/ipc/mcp.js";
 import { loadedOr } from "../editor/loaded.js";
+import { UnreadLine } from "../shell/UnreadLine.js";
 import { aiAppsChanged } from "./ai-apps-changed.js";
 import {
   type AppStatus,
@@ -288,15 +292,19 @@ function ShownSetup({
   shown,
   copied,
   installed,
+  installing,
   onCopy,
   onInstall,
 }: {
   readonly shown: Shown;
   readonly copied: Copied | null;
   readonly installed: McpInstallResult["status"] | null;
+  /** Whether it's being installed now. */
+  readonly installing: boolean;
   readonly onCopy: (what: Copied, text: string) => void;
   readonly onInstall: () => void;
 }) {
+  const slow = useShownAfterDelay(installing);
   const client = clientOf(shown.kind);
   const extra = client.copy;
   // The address, as a value of its own: the generic app's only; another copies what it makes of it.
@@ -343,9 +351,15 @@ function ShownSetup({
       )}
       {client.install === undefined ? null : (
         <>
-          <Button className="mt-2" variant="outline" onClick={onInstall}>
+          <BusyButton
+            className="mt-2"
+            variant="outline"
+            busy={slow}
+            unavailable={installing && reason("aiApps.added.installing")}
+            onClick={onInstall}
+          >
             {client.install.label()}
-          </Button>
+          </BusyButton>
           <p role="status" className={installed === null ? "text-sm" : "mt-2 text-sm"}>
             {installed === null ? null : client.install.said(installed, shown.name)}
           </p>
@@ -383,6 +397,9 @@ export function AiAppsDialog({
   const copied = useStore(pairing.state, (state) => state.copied);
   const removing = useStore(pairing.state, (state) => state.removing);
   const installed = useStore(pairing.state, (state) => state.installed);
+  const installing = useStore(pairing.state, (state) => state.installing);
+  const isAdding = useStore(pairing.state, (state) => state.pairing);
+  const slowToAdd = useShownAfterDelay(isAdding);
   const copiedLine = useStore(pairing.state, (state) => state.copiedLine);
   const notListening = useStore(pairing.state, cannotListen);
   const whichId = useId();
@@ -415,6 +432,10 @@ export function AiAppsDialog({
           {/* No key (AIA-19): what any program on the computer can do, before it's turned on. */}
           <p className="m-0">{t("aiApps.anyProgram")}</p>
         </div>
+        <Loading busy={loaded.status === "loading"}>{t("aiApps.reading")}</Loading>
+        {loaded.status === "failed" ? (
+          <UnreadLine message={t("aiApps.unread")} onReadAgain={pairing.readAgain} />
+        ) : null}
         {status === null ? null : (
           <div className="flex flex-col gap-4">
             <Check
@@ -447,6 +468,7 @@ export function AiAppsDialog({
                   shown={shown}
                   copied={copied}
                   installed={installed}
+                  installing={installing === shown.id}
                   onCopy={pairing.copy}
                   onInstall={() => pairing.install(shown.id)}
                 />
@@ -491,12 +513,18 @@ export function AiAppsDialog({
                   maxLength={AI_APP_NAME_MAX}
                   onChange={pairing.rename}
                 />
-                <ErrorText message={addError} />
+                <ErrorText role="alert" message={addError} />
                 <p className="text-sm">{t("aiApps.add.shared")}</p>
                 {/* As a dialog's footer has them (#1444): Cancel, then Add, at the right. */}
                 <div className="flex justify-end gap-2">
                   <DialogCancel onClick={pairing.cancelAdd}>{t("aiApps.cancel")}</DialogCancel>
-                  <Button type="submit">{t("aiApps.add.confirm")}</Button>
+                  <BusyButton
+                    type="submit"
+                    busy={slowToAdd}
+                    unavailable={isAdding && reason("aiApps.add.adding")}
+                  >
+                    {t("aiApps.add.confirm")}
+                  </BusyButton>
                 </div>
               </form>
             ) : null}

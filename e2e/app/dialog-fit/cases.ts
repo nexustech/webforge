@@ -28,7 +28,7 @@ import {
   widenColumn,
 } from "../fits.js";
 import type { WebforgeApp } from "../launch.js";
-import { LONG_PAGE } from "../long-names.js";
+import { LONG_FILE, LONG_FOLDER, LONG_PAGE } from "../long-names.js";
 import { answerInMain } from "../main-answers.js";
 import { chooseFromMenu, chooseFromSubmenu, openTitleBarMenu } from "../menus.js";
 import {
@@ -562,7 +562,8 @@ const NEW_SITE_MS = timeForRun(30_000);
  * Words for Your Pages (5.20, #2845), which opens over a site made from _Start a Site_ with the
  * business described: every text the model was asked for, a line or two each. A café's are asked
  * for in two parts (#3155), so it's also shown part-way: the second being written, then failed,
- * with the texts it leaves, then written after all.
+ * with the texts it leaves, then refused, with the way to the assistant's settings (#3181), then
+ * written after all.
  */
 function wordsForYourPages(): FitCase {
   const drafts = (body: unknown) => draftedTexts(body, (nth) => `Words ${nth}, for a bakery.`);
@@ -574,6 +575,7 @@ function wordsForYourPages(): FitCase {
     failure.answer,
     drafts,
     laterFailure.answer,
+    { refused: 401 },
     drafts,
   ]);
   return {
@@ -622,6 +624,13 @@ function wordsForYourPages(): FitCase {
         },
       },
       {
+        name: "a refusal the assistant's settings put right",
+        run: async (target) => {
+          await target.getByRole("button", { name: "Write the Rest" }).click();
+          await expect(target.getByRole("button", { name: "Assistant Settings…" })).toBeVisible();
+        },
+      },
+      {
         name: "the rest written",
         run: async (target) => {
           await target.getByRole("button", { name: "Write the Rest" }).click();
@@ -644,6 +653,30 @@ function wordsForYourPages(): FitCase {
  * once took Add Page › Blog, and more on a busy local machine.
  */
 const ADD_BLOG_MS = timeForRun(30_000);
+
+/** A new site saved and not opened, in its longest words: its file's name and its folder's (#3162). */
+const NOT_MADE = {
+  status: "failed",
+  reason: "not-made",
+  made: { fileName: LONG_FILE, folder: LONG_FOLDER },
+};
+
+/**
+ * Has main answer `channel` with `answer`, a failure, as `button` is pressed: the form stays, with
+ * why beside its buttons (#3162). Main answers for itself again after.
+ */
+async function refused(
+  { app }: Context,
+  target: Locator,
+  button: string,
+  channel: string,
+  answer: unknown,
+): Promise<void> {
+  const mainAnswersAgain = await answerInMain(app, channel, { answer });
+  await target.getByRole("button", { name: button, exact: true }).click();
+  await expect(target.getByRole("alert")).toBeVisible();
+  await mainAnswersAgain();
+}
 
 export const CASES: readonly FitCase[] = [
   // Dialogs.
@@ -671,6 +704,11 @@ export const CASES: readonly FitCase[] = [
           run: (target) => target.getByRole("button", { name: "Next" }).click(),
         }),
       ),
+      {
+        name: "no site made",
+        run: (target, context) =>
+          refused(context, target, "Create Site", "project:create", NOT_MADE),
+      },
     ],
   },
   {
@@ -717,6 +755,13 @@ export const CASES: readonly FitCase[] = [
       await chooseFromMenu(app, page, "File", "New Site…");
       return shown(page.getByRole("dialog", { name: "New Site" }));
     },
+    changes: [
+      {
+        // In its longest words: the site saved, and not opened (#3162).
+        name: "no site made",
+        run: (target, context) => refused(context, target, "Create", "project:create", NOT_MADE),
+      },
+    ],
   },
   {
     name: "Theme Studio",
@@ -1051,6 +1096,17 @@ export const CASES: readonly FitCase[] = [
         },
       },
       {
+        // The form at its longest: why the app wasn't added, under its name (#3162).
+        name: "an app that wasn't added, saying why",
+        run: async (dialog) => {
+          await dialog.getByRole("button", { name: "Add AI app" }).click();
+          await dialog.getByRole("textbox", { name: "Name" }).fill("");
+          await dialog.getByRole("button", { name: "Add", exact: true }).click();
+          await expect(dialog.getByRole("alert")).toHaveText("Give the app a name.");
+          await dialog.getByRole("button", { name: "Cancel" }).click();
+        },
+      },
+      {
         // The longest setup: its own address, with its id, and the command holding it (AIA-19).
         name: "Claude Code added, its own address and command showing",
         run: async (dialog) => {
@@ -1133,6 +1189,19 @@ export const CASES: readonly FitCase[] = [
       await page.keyboard.press("ControlOrMeta+Alt+s");
       return shown(page.getByRole("dialog", { name: "Save Version" }));
     },
+    changes: [
+      {
+        name: "not saved",
+        run: async (target, context) => {
+          // Off until it has a name.
+          await target.getByRole("textbox").fill("Before the winter menu");
+          await refused(context, target, "Save Version", "versions:save", {
+            status: "failed",
+            reason: "not-saved",
+          });
+        },
+      },
+    ],
   },
   {
     name: "Rename Version",
@@ -1142,6 +1211,15 @@ export const CASES: readonly FitCase[] = [
       await page.getByRole("menuitem", { name: "Rename…" }).click();
       return shown(page.getByRole("dialog", { name: "Rename Version" }));
     },
+    changes: [
+      {
+        name: "not renamed",
+        run: async (target, context) => {
+          await target.getByRole("textbox").fill("Before the winter menu");
+          await refused(context, target, "Rename", "versions:update", { status: "not-found" });
+        },
+      },
+    ],
   },
   {
     name: "Assistant settings",

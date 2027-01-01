@@ -28,6 +28,7 @@ import { siteCallsFeature } from "./site/site-calls.js";
 import type { siteFontsOf } from "./site/site-fonts.js";
 import type { siteOutput } from "./site/site-output.js";
 import type { createSitePicture } from "./site/site-picture.js";
+import type { SiteReaders } from "./site/site-readers.js";
 import type { createSiteSwitch } from "./site/site-switch.js";
 import type { createTemplatesFeature } from "./templates-ipc.js";
 import { myThemesFeature } from "./themes-ipc.js";
@@ -69,6 +70,8 @@ export type AppFeatureParts = {
   readonly ai: ReturnType<typeof aiFeatures>;
   readonly dialogs: ReturnType<typeof createNativeDialogs>;
   readonly siteSwitch: ReturnType<typeof createSiteSwitch>;
+  /** What reads a site's ZIP or a version to open as a new site, off main (#2751). */
+  readonly siteReaders: SiteReaders;
   readonly helpWindows: ReturnType<typeof helpWindowsFor>;
   readonly crashReports: ReturnType<AppParts["startCrashReports"]>;
   readonly elementClipboard: ReturnType<typeof createElementClipboard>;
@@ -117,6 +120,7 @@ export const APP_FEATURE_ORDER = [
   "componentCompiler",
   "componentView",
   "pictures",
+  "siteReaders",
 ] as const;
 
 /** One of the app's features, by its place in {@link APP_FEATURE_ORDER}. */
@@ -155,6 +159,7 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     ai,
     dialogs,
     siteSwitch,
+    siteReaders,
     helpWindows,
     crashReports,
     elementClipboard,
@@ -251,6 +256,8 @@ export function appFeatures(featureParts: AppFeatureParts): readonly NamedFeatur
     // And drawn, in a hidden view (6.23), which goes with the site and with the window.
     componentView,
     pictures,
+    // As Webforge quits, a site still being read or made stops, and leaves no file (#2751).
+    siteReaders: { closing: () => siteReaders.closing() },
   };
   return APP_FEATURE_ORDER.map((name) => ({ name, feature: byName[name] }));
 }

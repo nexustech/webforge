@@ -6,6 +6,7 @@ import type { WindowContext } from "../editor/areas.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
 import { siteSession } from "../storage/index.js";
+import { type MainAsks, sayWhileSlow } from "./say-while-slow.js";
 
 /** What the person is told once the copy is saved, or why it wasn't. */
 function tell(result: SaveKeptCopyResult): void {
@@ -39,14 +40,15 @@ function keptMessage(kept: Extract<KeptCopyInfo, { status: "kept" }>): string {
 function registerKeptCopyCommand(
   registry: CommandRegistry,
   save: () => Promise<SaveKeptCopyResult>,
+  main: MainAsks,
 ): { readonly run: () => Promise<void>; readonly dispose: () => void } {
   const run = async () => {
     registry.update(COMMAND_IDS.saveKeptCopy, availability(reason("site.keptCopy.saving")));
     try {
-      const saved = await callMain(save, {
-        context: "site.saveKeptCopy",
-        failed: t("site.keptCopy.saveFailed"),
-      });
+      const saved = await callMain(
+        () => sayWhileSlow(save, t("site.keptCopy.working"), main, { asksFirst: true }),
+        { context: "site.saveKeptCopy", failed: t("site.keptCopy.saveFailed") },
+      );
       if (saved !== undefined) tell(saved);
     } finally {
       registry.update(COMMAND_IDS.saveKeptCopy, { enabled: true });
@@ -73,7 +75,11 @@ export function connectKeptCopy({ api, commands }: Pick<WindowContext, "api" | "
     // The copy of the site this page was loaded for (R6, #663).
     const kept = await api.project.keptCopy(siteSession());
     if (stopped || kept.status !== "kept") return;
-    command ??= registerKeptCopyCommand(commands, () => api.project.saveKeptCopy(siteSession()));
+    command ??= registerKeptCopyCommand(
+      commands,
+      () => api.project.saveKeptCopy(siteSession()),
+      api.project,
+    );
     const offered = command;
     if (announce) {
       toast(keptMessage(kept), {

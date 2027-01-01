@@ -65,6 +65,8 @@ export type StartScreenProps = {
    * or `fakePreloadApi()` in tests. Fixed for the window's life.
    */
   readonly api: WebforgeApi;
+  /** Why the site the window started with couldn't be shown (#3162), said as a failed open is. */
+  readonly failed?: string | undefined;
   /** Starts the window over with the newly opened site; injectable for tests. */
   readonly restart?: () => void;
   /** Formats times on the Recent list; injectable for tests. */
@@ -76,7 +78,7 @@ export type StartScreenProps = {
  * start a site (the quick start, QS-4, or New Site's dialog, 2.14a), open one or try an example
  * (PG-3); on the right, the recent sites, searchable, pinned ones first, and a Help tab.
  */
-export function StartScreen({ info, preferences, api, restart, locale }: StartScreenProps) {
+export function StartScreen({ info, preferences, api, failed, restart, locale }: StartScreenProps) {
   const [registry] = useState(createCommandRegistry);
   const [windowDialogs] = useState(createWindowDialogs);
   // Unknown until main first answers: neither the welcome nor the list shows before then, so a
@@ -87,7 +89,9 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
   );
   const recent = useStore(recentList.sites);
   // Why something couldn't be done, and whether it was opening a file, which a button offers again.
-  const [message, setMessage] = useState<{ readonly text: string; readonly open: boolean }>();
+  const [message, setMessage] = useState<
+    { readonly text: string; readonly open: boolean } | undefined
+  >(failed === undefined ? undefined : { text: failed, open: true });
   // The site calls: `api` is fixed for the window's life, so the effects below run once.
   const { project } = api;
 
@@ -179,7 +183,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
     let opened = false;
     // `openSiteWith` never throws: a failure comes back as its message, the wait already over, so
     // the message is said outside an inert screen.
-    const text = await openSiteWith(
+    const outcome = await openSiteWith(
       request,
       () => {
         opened = true;
@@ -191,7 +195,7 @@ export function StartScreen({ info, preferences, api, restart, locale }: StartSc
     // Opened, the window starts over: it stays waiting until then.
     if (opened) return;
     setOpening(undefined);
-    setMessage(text === undefined ? undefined : { text, open: true });
+    setMessage(outcome.status === "failed" ? { text: outcome.message, open: true } : undefined);
     // A site that turned out to be missing has left the list.
     unopened.current = site;
     await recentList.relist();

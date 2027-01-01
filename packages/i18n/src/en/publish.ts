@@ -265,7 +265,7 @@ export const publish = {
   "publish.run.busy": "The last publish hasn't finished yet. Wait for it, then publish again.",
   // Cancelled as Netlify was making it live, and Netlify couldn't be asked whether it did (#3144).
   "publish.run.cancelUnsure":
-    "{appName} couldn't tell whether that was cancelled in time. Open your website to see whether it has changed.",
+    "{appName} couldn't tell whether publishing to “{destination}” was cancelled in time. Open that website to see whether it has changed.",
   // Stopped on a web host with files sent already (#3177). The product owner agreed the first.
   "publish.run.partWay":
     "Publishing stopped part-way, so some of your changes may already be on your website. Publish again to finish, or open Version History and republish the version you want.",

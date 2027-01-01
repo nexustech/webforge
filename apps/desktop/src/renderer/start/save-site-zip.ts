@@ -4,6 +4,7 @@ import type { SaveSiteZipResult } from "../../shared/ipc-contract.js";
 import { callMain } from "../call-main.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { availability, type CommandRegistry } from "../shell/commands.js";
+import { type MainAsks, sayWhileSlow } from "./say-while-slow.js";
 
 /** Why a copy wasn't saved, and what to do. */
 function whyNot(why: Extract<SaveSiteZipResult, { status: "failed" }>["reason"]): string {
@@ -40,14 +41,15 @@ function tell(result: SaveSiteZipResult): void {
 export function registerSaveSiteZipCommand(
   registry: CommandRegistry,
   save: () => Promise<SaveSiteZipResult>,
+  main: MainAsks,
 ): () => void {
   const run = async () => {
     registry.update(COMMAND_IDS.saveSiteZip, availability(reason("site.zip.saving")));
     try {
-      const saved = await callMain(save, {
-        context: "site.saveZip",
-        failed: t("site.zip.saveFailed"),
-      });
+      const saved = await callMain(
+        () => sayWhileSlow(save, t("site.zip.working"), main, { asksFirst: true }),
+        { context: "site.saveZip", failed: t("site.zip.saveFailed") },
+      );
       if (saved !== undefined) tell(saved);
     } finally {
       registry.update(COMMAND_IDS.saveSiteZip, { enabled: true });

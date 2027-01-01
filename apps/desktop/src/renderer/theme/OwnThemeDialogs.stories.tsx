@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { takingClicks } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
+import { userEvent, within } from "storybook/test";
 import type { OwnThemes } from "../editor/own-themes.js";
 import { dialogStory } from "../testing/stories.js";
 import { ownThemesForTest } from "../testing/theme-fixtures.js";
@@ -41,3 +43,22 @@ export const NewTheme: Story = asking((themes) => {
 export const DeleteInUse: Story = asking((themes) => {
   void themes.confirmDelete("Bakery", true);
 });
+
+/** A rename that couldn't be kept (#3162): said beside the buttons, with the new name still typed. */
+export const RenameRefused: Story = {
+  ...asking((themes) => {
+    void themes.askName({
+      title: t("theme.own.renameTitle"),
+      initial: "Rosa's Bakery, in the winter",
+      confirm: t("theme.own.renameButton"),
+      save: async () => t("theme.own.renameFailed"),
+    });
+  }),
+  play: async ({ canvasElement }) => {
+    const dialog = within(canvasElement.ownerDocument.body);
+    await userEvent.click(
+      await takingClicks(dialog.findByRole("button", { name: t("theme.own.renameButton") })),
+    );
+    await dialog.findByRole("alert");
+  },
+};

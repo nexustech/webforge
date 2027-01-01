@@ -117,7 +117,7 @@ In the renderer, a file whose main export is a component is named after it, in P
 
 ### The start screen's code
 
-The start screen draws without the editor's code (#896): `main.tsx` loads `editor-start.tsx`, and with it `App`, with `import()` when a site is open, and on the start screen only once it has drawn and the window is idle (`preloadEditorWhenIdle`, #945). A site opened from the start screen reloads the window, which then finds the editor's code compiled already.
+The start screen draws without the editor's code (#896): `window-start.tsx`, which `main.tsx` calls, loads `editor-start.tsx`, and with it `App`, with `import()` when a site is open, and on the start screen only once it has drawn and the window is idle (`preloadEditorWhenIdle`, #945). A site opened from the start screen reloads the window, which then finds the editor's code compiled already.
 
 - **Taking one thing from an index takes only that.** The bundler leaves out a module of Webforge's own (`apps/desktop/src`, `packages/*/src`) when nothing it exports is used (`tools/src/bundle-side-effects.ts`). So the start screen can take `hexOf` from `fields/index.ts` without every kind of field, and Puck with them.
 - **A module that does something when loaded,** beyond what it exports, is listed in `SIDE_EFFECT_MODULES` there, as `shell/form-messages.ts` is; otherwise it is left out wherever nothing it exports is used. The test fails for an import made only to load a module (`import "./x.js";`) that isn't listed.
@@ -339,7 +339,7 @@ The renderer reaches the main process only through `window.webforge`, the preloa
 
 **Every call says when it goes wrong (#3100).** A new call doesn't compile until it has a row in its domain's `renderer/testing/calls/rows/<domain>.test-helper.ts` (an internal call's in `<domain>InternalRows`, another window's in `<domain>WindowRows`; `call-table.test-helper.ts` lists them all), which says one of these:
 
-- **`covered`,** when somebody waits for it: an entry for each place it's made from (below). A new call is covered in the pull request that adds it; `"not covered yet"` is only for the calls from before the check, whose number `call-table.test.ts` holds.
+- **`covered`,** when somebody waits for it: an entry for each place it's made from (below). There is no row for one still to be covered: the pull request that adds a call covers it.
 - **`nobodyWaits`,** for a log, a clean-up, something kept for next time or work behind the scenes: what kind it is, and what happens when it fails. A call that can answer `failed` also says who hears of that.
 - **`notUsed`,** while nothing in the editor makes it, as the scaffold writes it. The test fails once a file of the renderer names it.
 

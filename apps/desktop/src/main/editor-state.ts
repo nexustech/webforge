@@ -1,5 +1,5 @@
 import type { SiteUiChange, SiteUiState, UiStateResult } from "../shared/ipc-contract.js";
-import { type SiteStore, storeFailure } from "./site/site-store.js";
+import { type SiteStore, saveFailure } from "./site/site-store.js";
 
 /**
  * The open site's editor state, or `null` without an open site, with when it was last published
@@ -37,7 +37,8 @@ export function setUiState(site: SiteStore, change: SiteUiChange): Promise<UiSta
         }
         return { status: "saved" };
       } catch (error) {
-        return storeFailure(error, "Webforge could not remember the editor state");
+        // A write-protected file too: it can't be remembered there, however often it's tried.
+        return saveFailure(error, "Webforge could not remember the editor state");
       }
     },
     (reason) => ({ status: "failed", reason }),

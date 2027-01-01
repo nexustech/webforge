@@ -67,7 +67,8 @@ function Panel({
   const [renderers] = useState(() => {
     session.select("heading-1");
     return fieldRenderers({
-      api: storyPreloadApi(),
+      // The CSS classes field's list, still being read: answered nothing, it would say it can't be.
+      api: storyPreloadApi({ canvas: { classCatalogue: () => new Promise(() => undefined) } }),
       session,
       preferences: preferencesForTest({
         preferences: { editorLevel: "advanced" },

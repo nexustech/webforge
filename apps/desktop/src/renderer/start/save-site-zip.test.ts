@@ -4,6 +4,7 @@ import { setFailureLog } from "../log.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import { createCommandRegistry } from "../shell/commands.js";
 import { registerSaveSiteZipCommand } from "./save-site-zip.js";
+import { mainForTest } from "./say-while-slow.test-helper.js";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("@webforge/editor-ui", async (original) => ({
@@ -17,7 +18,7 @@ beforeEach(() => vi.clearAllMocks());
 async function run(result: () => Promise<SaveSiteZipResult>) {
   const registry = createCommandRegistry();
   const save = vi.fn(result);
-  registerSaveSiteZipCommand(registry, save);
+  registerSaveSiteZipCommand(registry, save, mainForTest());
   registry.run(COMMAND_IDS.saveSiteZip);
   await vi.waitFor(() => expect(save).toHaveBeenCalled());
   await vi.waitFor(() =>
@@ -31,7 +32,7 @@ async function run(result: () => Promise<SaveSiteZipResult>) {
 describe("File › Save a Copy as ZIP… (4.7)", () => {
   it("is in the File menu", () => {
     const registry = createCommandRegistry();
-    registerSaveSiteZipCommand(registry, async () => ({ status: "canceled" }));
+    registerSaveSiteZipCommand(registry, async () => ({ status: "canceled" }), mainForTest());
 
     expect(registry.list().find((command) => command.id === COMMAND_IDS.saveSiteZip)).toMatchObject(
       { label: "Save a Copy as ZIP…", menu: "file" },

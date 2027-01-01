@@ -4,7 +4,7 @@ id: the-editor
 title: The editor
 summary: Where everything is in the editor window, and its modes and views.
 related: [editing-on-the-page, add-panel, layers, edit-panel, keyboard-shortcuts]
-updated: 2026-12-28
+updated: 2026-12-31
 ---
 
 # The editor
@@ -68,7 +68,7 @@ The **Design | Content** switch in the title bar sets what you can change.
 - **Design** (the usual): change everything.
 - **Content:** change the words and images only. You can't add, move, delete or restyle anything, so nothing can be knocked out of place by accident. Handy when someone else updates prices or opening hours.
 
-{appName} remembers the mode with each site.
+{appName} remembers the mode with each site. If it can't, a message says so, and the site may open in the other mode next time.
 
 ## Simple and Advanced mode
 
@@ -104,6 +104,8 @@ In a narrow window the toolbar makes room for Desktop, Tablet and Mobile, which 
 The page list at the right shows the page's name whole, up to about 20 letters, before any of that moves. A longer name ends in **…**: point at the list, or reach it with **Tab**, to see it whole.
 
 You can also drag the canvas's left or right edge to change the width. It snaps to each device's width; hold Alt to place it freely.
+
+If {appName} couldn't bring the page's look up to date, a notice says _Some of your last changes may not look right here yet_. It goes by itself once the page is up to date, or click **Try Again**.
 
 Changes you make while viewing Tablet or Mobile can apply to that device only. See [The Edit panel](edit-panel.md#different-on-each-device).
 

@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
-import { open, stat } from "node:fs/promises";
+import { open, readFile as readWhole, stat } from "node:fs/promises";
 import type { MessagePort } from "node:worker_threads";
-import { errorCode } from "@webforge/errors";
+import { errnoOf, errorCode } from "@webforge/errors";
 import { addedImage, looksLikeHeic } from "@webforge/model";
 import {
   type BlobAsset,
@@ -10,7 +10,16 @@ import {
   type CreateStepTimer,
   type NewAsset,
   type NewBlob,
+  type NewSiteContent,
+  ProjectStore,
+  packageContent,
+  readSiteZip,
+  readVersionSite,
+  SITE_ZIP_MAX_BYTES,
   SiteFileWriter,
+  SiteZipError,
+  sitePackageOf,
+  siteZipContent,
   VacuumFailedError,
 } from "@webforge/storage";
 import { sha256 } from "@webforge/storage/hash";
@@ -125,9 +134,10 @@ type FileWriter = Pick<SiteFileWriter, "putAll" | "putBlobs" | "cleanUp" | "clos
  *   file through a connection of its own, while the main process waits at the store gate.
  * Prepared bytes are kept by id until stored or discarded. `putBlobs` stores pasted or downloaded
  * files, and `cleanUp` cleans a closing site's file up, each in one step, while the main process
- * waits at the gate (#664). `buildSite` builds a New Site file whole (#2614). `openWriter` is for
- * tests, and so is `aroundStep`, which runs each step of a build: a test thread stalls one there, as
- * a stalled disk would.
+ * waits at the gate (#664). `buildSite` builds a New Site file whole (#2614), and `buildReadSite`
+ * one from a site's ZIP or a version, read by `readSiteZip` or `readVersion` (#2751). `openWriter` is
+ * for tests, and so is `aroundStep`, which runs each step of a build: a test thread stalls one there,
+ * as a stalled disk would.
  */
 export function createWriterJobs(
   openWriter: (path: string) => FileWriter = SiteFileWriter.open,
@@ -192,6 +202,13 @@ export function createWriterJobs(
     if (ready === undefined) {
       return { status: "failed" };
     }
+    return build(sitePath, name, { assets: ready.map(assetOf), site });
+  };
+  /**
+   * Builds a new site's file at `sitePath` whole, from `content`. Answers each step's time, or the
+   * error's code, never its message.
+   */
+  const build = (sitePath: string, name: string, content: NewSiteContent): BuildSiteOutcome => {
     const steps: BuildSiteStep[] = [];
     const timed: CreateStepTimer = (step, run) => {
       const start = performance.now();
@@ -206,12 +223,18 @@ export function createWriterJobs(
       }
     };
     try {
-      buildSiteFile(sitePath, name, { assets: ready.map(assetOf), site }, timed);
+      const file = buildSiteFile(sitePath, name, content, timed);
+      return { status: "built", steps, ...(file === undefined ? {} : { file }) };
     } catch (error) {
       return { status: "failed", code: errorCode(error) };
     }
-    return { status: "built", steps };
   };
+  /**
+   * The sites read and waiting to be built (#2751), by the id of the message that read them. The
+   * build takes what's here and never reads again: a ZIP changed on the disk since, or a version
+   * deleted, changes nothing.
+   */
+  const read = new Map<number, NewSiteContent>();
   return {
     async prepare(
       id: number,
@@ -261,6 +284,51 @@ export function createWriterJobs(
       ]);
     },
     buildSite,
+    /** Reads and checks the site's ZIP at `path` (4.7), and keeps it under `id`. */
+    async readSiteZip(id: number, path: string): Promise<WriterOutcomeOf<"read-site-zip">> {
+      try {
+        // Its size first, so one too large is never read.
+        const { size } = await stat(path);
+        if (size > SITE_ZIP_MAX_BYTES) return { status: "refused", reason: "too-large" };
+        const zip = readSiteZip(await readWhole(path));
+        read.set(id, siteZipContent(zip));
+        return { status: "read", token: id, name: zip.name };
+      } catch (error) {
+        if (error instanceof SiteZipError) return { status: "refused", reason: error.code };
+        if (errnoOf(error) === "ENOENT") return { status: "not-found" };
+        return { status: "failed", code: errorCode(error) };
+      }
+    },
+    /** Reads version `version` of the site at `sitePath` with what it reaches (4.6), as `id`. */
+    readVersion(id: number, sitePath: string, version: string): WriterOutcomeOf<"read-version"> {
+      let store: ProjectStore | undefined;
+      try {
+        // Its content checked, as every opening's is, but not the whole file again, which main did as
+        // it opened the site: that's one long statement, and stopping the thread waits for it.
+        store = ProjectStore.openWithoutQuickCheck(sitePath);
+        const found = readVersionSite(store, version);
+        if (found.status === "not-found") return { status: "not-found" };
+        if (found.status === "unreadable") {
+          return { status: "unreadable", code: errorCode(found.error) };
+        }
+        read.set(id, packageContent(sitePackageOf(store, found.site)));
+        return { status: "read", token: id };
+      } catch (error) {
+        return { status: "failed", code: errorCode(error) };
+      } finally {
+        store?.close();
+      }
+    },
+    /** Builds a new site's file from what was read under `token`, which is used up. */
+    buildReadSite({
+      read: token,
+      sitePath,
+      name,
+    }: WriterRequestOf<"build-read-site">): BuildSiteOutcome {
+      const content = read.get(token);
+      read.delete(token);
+      return content === undefined ? { status: "failed" } : build(sitePath, name, content);
+    },
     discard(id: number): void {
       prepared.delete(id);
     },
@@ -313,6 +381,9 @@ export function writerHandlers(jobs: WriterJobs): WriterHandlers {
     "put-blobs": ({ sitePath, blobs, asset }) => jobs.putBlobs(sitePath, blobs, asset),
     "clean-up": ({ sitePath, ...options }) => jobs.cleanUp(sitePath, options),
     "build-site": (request) => jobs.buildSite(request),
+    "read-site-zip": ({ path }, id) => jobs.readSiteZip(id, path),
+    "read-version": ({ sitePath, version }, id) => jobs.readVersion(id, sitePath, version),
+    "build-read-site": (request) => jobs.buildReadSite(request),
   };
 }
 

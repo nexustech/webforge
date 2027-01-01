@@ -114,6 +114,15 @@ export function briefProblem(
 
 /** What each outcome answers the AI app. */
 const ANSWERS: Readonly<Record<Exclude<BriefOutcome, "created">, AiResponse>> = {
+  saved: {
+    status: "done",
+    data: {
+      created: true,
+      open: false,
+      message:
+        "The site was made and saved, but it isn't open: the person kept working on another site, which is the one open now. Don't make it again, and don't change the open site for this brief.",
+    },
+  },
   declined: {
     status: "declined",
     message: "The person closed the quick start: no site was made.",

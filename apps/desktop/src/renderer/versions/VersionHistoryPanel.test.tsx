@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LOADING_DELAY_MS, optionalLabel, toast } from "@webforge/editor-ui";
 import { formatFileSize, t } from "@webforge/i18n";
@@ -38,7 +38,7 @@ function draw(props: Partial<VersionHistoryPanelProps> = {}) {
     preview: vi.fn(async () => true),
     restore: vi.fn(async () => true),
     republish: vi.fn(),
-    rename: vi.fn(async () => true),
+    rename: vi.fn(async (): Promise<string | undefined> => undefined),
     keep: vi.fn(async () => true),
     remove: vi.fn(async () => true),
     openAsNewSite: vi.fn(async () => undefined),
@@ -305,6 +305,28 @@ describe("the Version History panel (4.6)", () => {
     );
 
     expect(actions.rename).toHaveBeenCalledWith(before, "");
+    await waitFor(() => expect(dialog.dataset.state).not.toBe("open"));
+  });
+
+  it("keeps Rename open, the name still typed, when main couldn't rename it (#3162)", async () => {
+    const { actions } = draw();
+    actions.rename.mockResolvedValueOnce(t("versionHistory.updateFailed"));
+    await choose(mine.name, t("versionHistory.rename"));
+    const dialog = await screen.findByRole("dialog", { name: t("versionHistory.rename.title") });
+    const field = within(dialog).getByRole<HTMLInputElement>("textbox");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Spring menu{Enter}");
+
+    expect((await within(dialog).findByRole("alert")).textContent).toBe(
+      t("versionHistory.updateFailed"),
+    );
+    expect(field.value).toBe("Spring menu");
+    // Tried again, it's renamed, and the dialog closes.
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: t("versionHistory.rename.confirm") }),
+    );
+    expect(actions.rename).toHaveBeenLastCalledWith(mine, "Spring menu");
+    await waitFor(() => expect(dialog.dataset.state).not.toBe("open"));
   });
 
   it("says what an empty name puts back only once that would change the name (#1484)", async () => {

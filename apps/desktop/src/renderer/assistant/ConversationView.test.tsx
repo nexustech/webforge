@@ -37,7 +37,7 @@ describe("ConversationView (6.9c)", () => {
     expect(screen.getByRole("log").getAttribute("aria-busy")).toBe("false");
   });
 
-  it("says when a reply's end couldn't be read, and only then (#3138)", () => {
+  it("says when part of a reply may be missing, and only then (#3138)", () => {
     shown([turn(), turn({ replyId: "r2", partMissing: true })]);
     expect(screen.getAllByText(t("assistant.reply.partMissing"))).toHaveLength(1);
   });

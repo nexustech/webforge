@@ -1,6 +1,7 @@
 import { toast, UNTIL_CLOSED } from "@webforge/editor-ui";
 import { pluralRefusal, t } from "@webforge/i18n";
 import {
+  DEFAULT_PORTS,
   type OwnDrawingsByKey,
   type PublishDestination,
   type SiteDoc,
@@ -151,16 +152,31 @@ async function publishThrough(
   }
 }
 
-/** The one notice that a publish to `destinationId` that stopped may have changed the website. */
-const mayHaveChangedId = (destinationId: string) => `publish.run.mayHaveChanged.${destinationId}`;
+/**
+ * Where a publish to `destination` goes: another website once it's edited to go elsewhere. On a host
+ * of many sites the user decides which one a folder is in, as main's `destinationFingerprint` has it.
+ */
+function websiteOf(destination: PublishDestination): string {
+  if (destination.kind === "netlify") return destination.siteId ?? "";
+  const { protocol, user, host, port, folder } = destination.settings;
+  return `${protocol}://${user}@${host.toLowerCase()}:${port ?? DEFAULT_PORTS[protocol]}${folder}`;
+}
+
+/** The one notice that a publish to `destination`'s `website` that stopped may have changed it. */
+const mayHaveChangedId = (destination: PublishDestination) =>
+  `publish.run.mayHaveChanged.${destination.id}.${websiteOf(destination)}`;
 
 /**
- * Says that a publish to `destinationId` that stopped may have changed the website (#3144, #3177).
+ * Says that a publish to `destination` that stopped may have changed the website (#3144, #3177).
  * It's all the person hears of it, so it stays until they close it or a publish there is live.
  */
-function sayMayHaveChanged(destinationId: string, message: string, description?: string): void {
+function sayMayHaveChanged(
+  destination: PublishDestination,
+  message: string,
+  description?: string,
+): void {
   toast.error(message, {
-    id: mayHaveChangedId(destinationId),
+    id: mayHaveChangedId(destination),
     // One already there keeps what it isn't given.
     description: description ?? null,
     ...UNTIL_CLOSED,
@@ -168,11 +184,11 @@ function sayMayHaveChanged(destinationId: string, message: string, description?:
 }
 
 /**
- * Says what a cancelled publish to `destinationId` may have left on the website; nothing when it
+ * Says what a cancelled publish to `destination` may have left on the website; nothing when it
  * stopped in time. `version`: it was republishing a saved one.
  */
 export function sayCancelled(
-  destinationId: string,
+  destination: PublishDestination,
   { unsure, partWay, canGoBack }: Omit<Extract<PublishResult, { status: "cancelled" }>, "status">,
   { version = false }: { readonly version?: boolean } = {},
 ): void {
@@ -182,15 +198,18 @@ export function sayCancelled(
       : canGoBack === true
         ? t("publish.run.partWay")
         : t("publish.run.partWay.first");
-    sayMayHaveChanged(destinationId, message);
+    sayMayHaveChanged(destination, message);
   } else if (unsure === true) {
-    sayMayHaveChanged(destinationId, t("publish.run.cancelUnsure"));
+    sayMayHaveChanged(
+      destination,
+      t("publish.run.cancelUnsure", { destination: destination.name }),
+    );
   }
 }
 
-/** Says why a publish to `destinationId` failed part-way, and that the website may have changed. */
-export function sayFailedPartWay(destinationId: string, why: string): void {
-  sayMayHaveChanged(destinationId, why, t("publish.run.partWay.detail"));
+/** Says why a publish to `destination` failed part-way, and that the website may have changed. */
+export function sayFailedPartWay(destination: PublishDestination, why: string): void {
+  sayMayHaveChanged(destination, why, t("publish.run.partWay.detail"));
 }
 
 /**
@@ -236,7 +255,7 @@ async function publishChecked(
       case "published": {
         toast.dismiss(progress);
         // What's live there is known now, whatever a stopped publish before it did.
-        toast.dismiss(mayHaveChangedId(destination.id));
+        toast.dismiss(mayHaveChangedId(destination));
         const { status: _published, leftOut, ...live } = result;
         const lines = leftOut === undefined ? {} : { leftOut: reportLines(leftOut, site) };
         flow.showLive({ ...live, ...lines, operationId }, destination);
@@ -245,7 +264,7 @@ async function publishChecked(
       case "cancelled":
         toast.dismiss(progress);
         // Not closed as if nothing had changed, when the website may have (#3144, #3177).
-        sayCancelled(destination.id, result, { version: versionId !== undefined });
+        sayCancelled(destination, result, { version: versionId !== undefined });
         return;
       case "must-fix":
         if (versionId !== undefined) {
@@ -280,7 +299,7 @@ async function publishChecked(
           const why = publishFailure(result, site, { reached, version: versionId !== undefined });
           if (result.partWay !== true) return void fail(why);
           toast.dismiss(progress);
-          sayFailedPartWay(destination.id, why);
+          sayFailedPartWay(destination, why);
         }
         return;
     }

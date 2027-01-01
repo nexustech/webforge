@@ -37,11 +37,11 @@ import { findProjectArgument } from "./site/site-paths.js";
 import { createSitePicture } from "./site/site-picture.js";
 import { createSiteSwitch } from "./site/site-switch.js";
 import { logStartupTimes, markStartup } from "./startup-timing.js";
-import { createStorageWriter } from "./storage-writer.js";
 import { createTemplatesFeature } from "./templates-ipc.js";
 import { createUnsavedQuestion } from "./unsaved-question.js";
 import { updatesSupported } from "./updates.js";
 import { createUpdates } from "./updates-ipc.js";
+import { createWriterThreads } from "./writer-threads.js";
 
 // The app's wiring (R13c): Electron comes in as a parameter, so app.test.ts runs all of it against
 // a fake one, and the E2E tests against the real one. The logic lives in the modules it wires.
@@ -56,7 +56,6 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   const preloadScript = join(parts.dir, "../preload/index.cjs");
   const exportWorkerScript = join(parts.dir, "export-worker.js");
   const componentCompilerScript = join(parts.dir, "component-compiler.js");
-  const storageWriterScript = join(parts.dir, "storage-writer.js");
 
   // electron-vite sets ELECTRON_RENDERER_URL to the Vite dev server in development only.
   const devServerUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
@@ -106,15 +105,13 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     mayStart: () => !lifecycle.quitting && lifecycle.mainWindow() !== undefined,
     reportCrash: (exitCode) => crashReports.reportWorkerExit("picture-view", exitCode),
   });
+  // Sites' files are read and written in threads of their own: the open one's, and one for each
+  // site's ZIP or version opened as a new site (ADR 0013, ADR 0029).
+  const { writer, siteReaders } = createWriterThreads(parts, crashReports);
   const projectSession = new ProjectSession(
     {},
     {
-      // Imports are read, hashed and stored in a thread of their own (R13b, ADR 0013), whose
-      // crash becomes a local report (R3).
-      writer: createStorageWriter(
-        () => parts.startStorageWriter(storageWriterScript),
-        (crash) => crashReports.reportThread("storage-writer", crash),
-      ),
+      writer,
       pictures,
       // The site as it was before each day's first change, in Version History (F-SITE-4, 4.6).
       dailyVersion: { kept: versionsKept },
@@ -136,6 +133,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   });
   // Saves the renderer's last changes before its window closes (P2).
   const flushOnClose = createFlushOnClose({
+    beforeSave: () => siteReaders.stopReadingVersions(),
     // The flush has just run; take the site's picture for the Recent list before the window goes.
     beforeClose: () => siteSwitch.takePicture(),
     askUnsaved,
@@ -149,11 +147,13 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
   // Before another site replaces the open one: save it, and take its picture for Recent.
   const siteSwitch = createSiteSwitch({
     currentPath: () => projectSession.currentPath(),
+    readers: siteReaders,
     requestFlush,
     askUnsaved,
     capture: async (signal) => sitePicture.capture(lifecycle.mainWindow(), signal),
     recent: recentSites,
     tellWindow: (event) => sendEvent(lifecycle.mainWindow(), event),
+    pageReplaced: (result) => handOff.answered(result),
   });
   const openSite = (path: string) =>
     openOrRecover(projectSession, path, backups, parts.recoveryDialogs);
@@ -303,6 +303,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     ai,
     dialogs,
     siteSwitch,
+    siteReaders,
     helpWindows,
     crashReports,
     elementClipboard,
@@ -314,6 +315,7 @@ export function startApp(electron: AppElectron, parts: AppParts): Promise<void> 
     if (feature.site !== undefined) projectSession.listen(feature.site);
     if (feature.page !== undefined) mainWindows.listen(feature.page);
   }
+  mainWindows.listen(siteSwitch.page);
 
   async function start(): Promise<void> {
     await app.whenReady();

@@ -2,6 +2,7 @@ import { t } from "@webforge/i18n";
 import { sameJson } from "@webforge/model";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../../lib/cn.js";
+import { BusyButton } from "../ui/busy-button.js";
 import { Button } from "../ui/button.js";
 import {
   Dialog,
@@ -14,7 +15,8 @@ import {
   useAskBeforeDiscarding,
   useUnsavedChanges,
 } from "../ui/dialog.js";
-import { LoadingSpinner, useShownAfterDelay } from "../ui/loading.js";
+import { useShownAfterDelay } from "../ui/loading.js";
+import { useOpeningKey } from "../ui/use-opening-key.js";
 import { Form } from "./form-engine.js";
 import type { FormSpec, FormValues } from "./form-spec.js";
 import { heldTooLong, useForm } from "./use-form.js";
@@ -90,6 +92,7 @@ export function FormDialog<V extends FormValues, Out>({
   help,
   ...body
 }: FormDialogProps<V, Out>) {
+  const opening = useOpeningKey(open);
   return (
     <Dialog
       open={open}
@@ -98,10 +101,12 @@ export function FormDialog<V extends FormValues, Out>({
       }}
     >
       {/*
-        The content mounts with each opening, so the form starts from `initial` every time. It
-        focuses the first field with its text selected, so typing replaces it (renaming).
+        The content is drawn afresh for each opening, so the form starts from `initial` every time,
+        also when it's opened again while the last is still fading out (#2832). It focuses the first
+        field with its text selected, so typing replaces it (renaming).
       */}
       <DialogContent
+        key={opening}
         className={cn(
           // A column, so the form can shrink to the window and scroll its fields (#1172).
           "flex flex-col",
@@ -362,12 +367,10 @@ function FormDialogBody<V extends FormValues, Out>({
             ignores its click, Enter's in a field included, so nothing is sent; but that click is
             still a Save tried, so every problem shows, the first focused, and the footer says why
             (ui-rules 9.3). Given only to such a form, and then for good, so it never remounts. */}
-        <Button
+        <BusyButton
           type="submit"
-          // Busy, not off: nothing for the person to fix, so it keeps its look and its width, the
-          // spinner drawn over its words (UI rules 9.2).
-          className="relative"
-          aria-busy={busy}
+          // Busy, not off: nothing for the person to fix.
+          busy={busy}
           {...(held === undefined
             ? {}
             : {
@@ -379,13 +382,8 @@ function FormDialogBody<V extends FormValues, Out>({
                 },
               })}
         >
-          <span className={busy ? "opacity-0" : undefined}>{confirm}</span>
-          {busy ? (
-            <span className="absolute inset-0 flex items-center justify-center">
-              <LoadingSpinner />
-            </span>
-          ) : null}
-        </Button>
+          {confirm}
+        </BusyButton>
       </DialogFooter>
     </form>
   );

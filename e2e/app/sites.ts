@@ -1,7 +1,8 @@
-import { type ElectronApplication, expect, type Page } from "@playwright/test";
+import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
 import { findNode, type NodeDoc, type SiteDoc } from "@webforge/model";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { expectGone } from "./gone.js";
+import type { WebforgeApp } from "./launch.js";
 import { chooseFromMenu } from "./menus.js";
 import { answerQuestion } from "./questions.js";
 
@@ -49,16 +50,23 @@ export async function savedProps(page: Page, id: string): Promise<NodeDoc["props
 }
 
 /**
- * Makes the main process's native save and open dialogs answer with `filePath` instead of
- * showing up. The app looks the dialog functions up at call time, so replacing them works.
+ * Makes the main process's native open dialog answer with `opened`, and its save dialog with `saved`
+ * (the same file unless given), instead of showing up. The app looks the dialog functions up at call time, so replacing them works.
  */
-export async function stubFileDialogs(app: ElectronApplication, filePath: string): Promise<void> {
-  await app.evaluate(({ dialog }, path) => {
-    Object.assign(dialog, {
-      showSaveDialog: async () => ({ canceled: false, filePath: path }),
-      showOpenDialog: async () => ({ canceled: false, filePaths: [path] }),
-    });
-  }, filePath);
+export async function stubFileDialogs(
+  app: ElectronApplication,
+  opened: string,
+  saved = opened,
+): Promise<void> {
+  await app.evaluate(
+    ({ dialog }, paths) => {
+      Object.assign(dialog, {
+        showSaveDialog: async () => ({ canceled: false, filePath: paths.saved }),
+        showOpenDialog: async () => ({ canceled: false, filePaths: [paths.opened] }),
+      });
+    },
+    { opened, saved },
+  );
 }
 
 /**
@@ -163,12 +171,31 @@ export async function addBlankPage(page: Page, name?: string): Promise<void> {
   await dialog.getByRole("button", { name: "Add Page" }).click();
 }
 
-/** Saves a version of the site named `name`, by its shortcut. */
-export async function saveVersion(page: Page, name: string): Promise<void> {
+/** Asks for a version of the site named `name`, by its shortcut, and gives the dialog that saves it. */
+export async function askToSaveVersion(page: Page, name: string): Promise<Locator> {
   await page.keyboard.press("ControlOrMeta+Alt+s");
   const naming = page.getByRole("dialog", { name: "Save Version" });
   await naming.getByLabel("Version name").fill(name);
   await naming.getByRole("button", { name: "Save Version" }).click();
+  return naming;
+}
+
+/** Saves a version of the site named `name`, by its shortcut. */
+export async function saveVersion(page: Page, name: string): Promise<void> {
+  const naming = await askToSaveVersion(page, name);
   // Once Windows CI kept it in the page past 5 s (#1463): this says what kept it, if it does again.
   await expectGone(naming, "The Save Version dialog");
+}
+
+/**
+ * Closes `app`'s window as the person does (the title bar's close button), which saves the site and
+ * lists it in Recent, and waits until it has closed.
+ */
+export async function closeWindow(app: WebforgeApp): Promise<void> {
+  // Once it has closed, not once Electron has torn its process down, which can take a minute (#534).
+  const closed = app.untilClosed();
+  await app.evaluate(({ BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.close();
+  });
+  await closed;
 }

@@ -33,6 +33,22 @@ const openOn = (section: StudioSection, site = starterSite()): Story =>
     { site },
   );
 
+/** My themes couldn't be read (#3162): said above the cards, which are only the others. */
+export const OwnThemesUnread: Story = dialogStory((session) => {
+  const studio = createStudio();
+  studio.setState({ open: true, section: "themes" });
+  const ownThemes = ownThemesForTest([], { unread: true });
+  void ownThemes.refresh();
+  return (
+    <ThemeStudio
+      {...themeStudioPropsForTest()}
+      ownThemes={ownThemes}
+      session={session}
+      studio={studio}
+    />
+  );
+});
+
 /** The themes as cards, live in their own colours, fonts and corners; the site's marked. */
 export const Themes: Story = openOn("themes");
 

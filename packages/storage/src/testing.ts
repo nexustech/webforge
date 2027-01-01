@@ -28,3 +28,32 @@ export function fileRows(path: string) {
     db.close();
   }
 }
+
+/**
+ * Runs `hold` while the site's file at `path` is locked for reading, as it is while a statement
+ * still reads it: a transaction that has read keeps its lock until it ends (#2751).
+ */
+export function whileReading(path: string, hold: () => void): void {
+  const db = new Database(path, { readonly: true });
+  try {
+    db.exec("BEGIN");
+    db.prepare("SELECT count(*) FROM documents").get();
+    hold();
+  } finally {
+    db.close();
+  }
+}
+
+/** Whether another connection holds the site's file at `path`, so nothing could be saved to it now. */
+export function isHeld(path: string): boolean {
+  const db = new Database(path, { timeout: 0 });
+  try {
+    db.exec("BEGIN EXCLUSIVE; ROLLBACK");
+    return false;
+  } catch (error) {
+    if (error instanceof Database.SqliteError && error.code === "SQLITE_BUSY") return true;
+    throw error;
+  } finally {
+    db.close();
+  }
+}

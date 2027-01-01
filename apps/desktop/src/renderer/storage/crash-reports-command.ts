@@ -1,5 +1,6 @@
 import { t } from "@webforge/i18n";
 import type { AppApi } from "../../shared/ipc/app.js";
+import { openThroughMain } from "../call-main.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
 import type { CommandRegistry } from "../shell/commands.js";
 
@@ -16,7 +17,10 @@ export function registerCrashReportsCommand(
     label: t("storage.command.openCrashReports"),
     menu: "help",
     run: async () => {
-      await app.openCrashReports();
+      await openThroughMain(() => app.openCrashReports(), {
+        context: "app.openCrashReports",
+        failed: t("diagnostics.status.folder-failed"),
+      });
     },
   });
 }

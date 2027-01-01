@@ -6,7 +6,7 @@ import { canvasRows } from "./rows/canvas.test-helper.js";
 import { clipboardRows } from "./rows/clipboard.test-helper.js";
 import { componentsRows } from "./rows/components.test-helper.js";
 import { fontsRows } from "./rows/fonts.test-helper.js";
-import { helpRows } from "./rows/help.test-helper.js";
+import { helpRows, helpWindowRows } from "./rows/help.test-helper.js";
 import { mcpRows } from "./rows/mcp.test-helper.js";
 import { mediaInternalRows, mediaRows } from "./rows/media.test-helper.js";
 import { netlifyRows } from "./rows/netlify.test-helper.js";
@@ -73,5 +73,5 @@ export const INTERNAL_CALLS: TableOf<typeof internalChannels> = {
 
 /** The Help window's calls. */
 export const WINDOW_CALLS: TableOf<typeof windowChannels> = {
-  help: { openExternal: "not covered yet" },
+  help: helpWindowRows,
 };

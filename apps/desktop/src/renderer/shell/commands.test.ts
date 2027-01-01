@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
-import { isMac } from "@webforge/editor-ui";
-import { reason } from "@webforge/i18n";
+import { isMac, toast } from "@webforge/editor-ui";
+import { reason, t } from "@webforge/i18n";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EditorUsage } from "../../shared/usage.js";
 import { setFailureLog } from "../log.js";
@@ -246,6 +246,31 @@ describe("createCommandRegistry", () => {
       expect(failures).toHaveBeenCalledWith("command.help.about", "TypeError"),
     );
     setFailureLog(undefined);
+  });
+
+  it("says a command failed where nothing else does, with none of the error's words (#3162)", async () => {
+    const said = vi.spyOn(toast, "error");
+    const registry = createCommandRegistry();
+    const run = () => Promise.reject(new Error("C:\\Sites\\Rosa.wforge: secret words"));
+    registry.register({ id: COMMAND_IDS.about, label: "A", run });
+
+    registry.run(COMMAND_IDS.about);
+
+    await vi.waitFor(() => expect(said).toHaveBeenCalled());
+    expect(said.mock.calls).toEqual([[t("app.commandFailed")]]);
+    said.mockRestore();
+  });
+
+  it("says nothing of a command that ends, as one called off does (#3162)", async () => {
+    const said = vi.spyOn(toast, "error");
+    const registry = createCommandRegistry();
+    registry.register({ id: COMMAND_IDS.about, label: "A", run: async () => undefined });
+
+    registry.run(COMMAND_IDS.about);
+
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(said).not.toHaveBeenCalled();
+    said.mockRestore();
   });
 });
 

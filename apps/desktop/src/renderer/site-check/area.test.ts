@@ -84,6 +84,8 @@ describe("Site Check's Ignore, remembered with the site (#2077)", () => {
     await expect(save(["altText:x"])).resolves.toBe(true);
     await expect(save(["altText:x", "altText:y"])).resolves.toBe(true);
     expect(toast.error).toHaveBeenCalledExactlyOnceWith(t("siteCheck.ignore.readOnly"));
+    // Its file is protected: a site from a newer version, which an update opens, never gets here.
+    expect(t("siteCheck.ignore.readOnly")).toContain("allow changes to its file");
     expect(failures).not.toHaveBeenCalled();
   });
 

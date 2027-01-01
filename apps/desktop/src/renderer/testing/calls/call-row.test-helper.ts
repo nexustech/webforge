@@ -12,8 +12,6 @@ import type { CallEntry } from "./call-judge.test-helper.js";
 export type CallRow =
   /** Somebody waits for it: each place it's made from that the judge tries. */
   | { readonly covered: readonly [CallEntry, ...CallEntry[]] }
-  /** Somebody waits for it, and no entry is written yet (#3038's parts 2b and later). */
-  | "not covered yet"
   /**
    * Nobody waits for it, so its failure is only logged: what kind it is, and why. A call that can
    * answer *failed* also says who hears of that.

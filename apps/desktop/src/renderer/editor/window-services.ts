@@ -194,6 +194,12 @@ export const SharedSectionNamingRequest =
   defineService<DialogRequest<Naming>>("sharedSectionNaming");
 
 /**
+ * _Settings › Assistant_'s dialog, for what the editor draws to open (#3181): it closes itself. The
+ * assistant's panel provides it.
+ */
+export const AssistantSettingsRequest = defineService<DialogRequest>("assistantSettings");
+
+/**
  * The layer whose new name the editor asks for (F2, or the element menu's Rename): `open(layer)`
  * opens the dialog, which closes itself. The element menu provides it.
  */

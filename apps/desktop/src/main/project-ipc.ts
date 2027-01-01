@@ -1,19 +1,9 @@
-import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
-import { errnoOf } from "@webforge/errors";
 import { t } from "@webforge/i18n/main";
 import { safeFileName } from "@webforge/model";
-import {
-  fillFromSiteZip,
-  readSiteZip,
-  SITE_ZIP_MAX_BYTES,
-  type SiteZip,
-  SiteZipError,
-  writeInPlace,
-} from "@webforge/storage";
-import type { NewSiteRequest, ProjectResult } from "../shared/ipc/project.js";
+import { writeInPlace } from "@webforge/storage";
+import type { NewSiteRequest, ProjectResult, ReadSiteResult } from "../shared/ipc/project.js";
 import { projectChannels } from "../shared/ipc/project.js";
-import type { ProjectFailureReason } from "../shared/ipc-contract.js";
 import type { CallsFeature } from "./app-feature.js";
 import type { Backups } from "./backups.js";
 import { copyContents } from "./copy-contents.js";
@@ -26,8 +16,10 @@ import type { OpenQueue } from "./open-queue.js";
 import type { ProjectSession } from "./project-session.js";
 import type { RecentSites } from "./recent-sites.js";
 import { openOrRecover, type RecoveryDialogs } from "./recovery.js";
+import { openReadSite } from "./site/open-read-site.js";
 import { samePath } from "./site/site-paths.js";
-import type { LeaveAnswer } from "./site/site-switch.js";
+import type { SiteReaders } from "./site/site-readers.js";
+import { type LeaveAnswer, replaceOpenSite } from "./site/site-switch.js";
 import { recordUsage, type UsageEvent } from "./usage/usage.js";
 import { staleCanceled, staleFailure, withSite } from "./with-site.js";
 
@@ -53,31 +45,6 @@ export type ProjectDialogs = {
    */
   chooseKeptCopyToSave(fileName: string): Promise<string | undefined>;
 };
-
-/** Why a site's ZIP can't be opened, as the open dialog's failure says it. */
-const SITE_ZIP_FAILURES = {
-  "not-a-site-zip": "not-a-project",
-  damaged: "corrupt",
-  "newer-format": "newer-format",
-  "older-format": "older-format",
-  "too-large": "too-large",
-} as const satisfies Record<SiteZipError["code"], ProjectFailureReason>;
-
-/** The site in the ZIP at `path`, read and checked, or why it can't be opened. */
-async function readSiteZipFile(
-  path: string,
-): Promise<SiteZip | { readonly reason: ProjectFailureReason }> {
-  try {
-    const { size } = await stat(path);
-    if (size > SITE_ZIP_MAX_BYTES) return { reason: "too-large" };
-    return readSiteZip(await readFile(path));
-  } catch (error) {
-    if (error instanceof SiteZipError) return { reason: SITE_ZIP_FAILURES[error.code] };
-    if (errnoOf(error) === "ENOENT") return { reason: "not-found" };
-    logFailure("Webforge could not read a site's ZIP", error);
-    return { reason: "unknown" };
-  }
-}
 
 /**
  * How a new site was made, for the usage summary (5.40): from an AI app's brief, empty, the quick
@@ -128,6 +95,13 @@ export type ProjectDeps = {
    * kept working (#3018): nothing replaces the site then.
    */
   readonly beforeSwitch: () => Promise<LeaveAnswer>;
+  /**
+   * Saves the open site again once a new site's file is made (#2751), just before it takes its
+   * place, given what `beforeSwitch` answered.
+   */
+  readonly saveAgain: (left: LeaveAnswer) => Promise<LeaveAnswer>;
+  /** Reads a site's ZIP, and builds the new site from it, in a thread of its own (#2751). */
+  readonly readers: Pick<SiteReaders, "withReader">;
   /** Reads a template the app ships, which New Site makes a site from (2.14a, 2.15c). */
   readonly template: TemplateReader;
   /**
@@ -161,6 +135,11 @@ export type ProjectDeps = {
    * before it don't.
    */
   readonly queue: OpenQueue;
+  /**
+   * Opens or makes a site for the page that asked, its dialogs included, so its answer isn't lost
+   * when another site replaces that page meanwhile (#3162).
+   */
+  readonly forPage: (work: () => Promise<ProjectResult>) => Promise<ProjectResult>;
 };
 
 /**
@@ -177,7 +156,9 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         recovery,
         recent,
         beforeSwitch,
+        readers,
         queue,
+        forPage,
         flush,
         keptCopies,
         template,
@@ -240,26 +221,26 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         return keptCopies.backups.keptBeforeUpdate(projectId, sitePath);
       };
       registerDomain(ipc, isTrustedSender, projectChannels, {
-        create: async (request) => {
-          const path = await dialogs.chooseNewProjectPath(request.name);
-          if (path === undefined) {
-            return { status: "canceled" };
-          }
-          deps.chosen();
-          return queue.run(async () => {
-            if ((await beforeSwitch()) === "stay") return canceled();
-            about = undefined;
-            const result = await session.create(path, {
-              name: request.name,
-              build: (writer, at) => makeNewSite(writer, at, request, template, country()),
-            });
-            if (result.status === "opened" && request.about !== undefined) {
-              about = { sessionId: result.project.sessionId, text: request.about };
+        create: (request) =>
+          forPage(async () => {
+            const path = await dialogs.chooseNewProjectPath(request.name);
+            if (path === undefined) {
+              return { status: "canceled" };
             }
-            if (result.status === "opened") recordUsage(siteStarted(request));
-            return result;
-          }, canceled);
-        },
+            deps.chosen();
+            return replaceOpenSite(deps, async (beforeOpen) => {
+              about = undefined;
+              const result = await session.create(path, {
+                build: (writer, at) => makeNewSite(writer, at, request, template, country()),
+                beforeOpen,
+              });
+              if (result.status === "opened" && request.about !== undefined) {
+                about = { sessionId: result.project.sessionId, text: request.about };
+              }
+              if (result.status === "opened") recordUsage(siteStarted(request));
+              return result;
+            });
+          }),
         // Every template is stored in plain English (`new-site.test.ts`).
         newSiteLanguage: () => newSiteLanguage("en", country()),
         // Once, and only to the editor of the opening it was given for.
@@ -269,12 +250,13 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
           about = undefined;
           return session.staleReason(sessionId) === undefined ? held.text : null;
         },
-        open: async () => {
-          const path = await dialogs.chooseProjectToOpen();
-          if (path === undefined) return { status: "canceled" };
-          deps.chosen();
-          return open(path);
-        },
+        open: () =>
+          forPage(async () => {
+            const path = await dialogs.chooseProjectToOpen();
+            if (path === undefined) return { status: "canceled" };
+            deps.chosen();
+            return open(path);
+          }),
         // Save a Copy as ZIP… (4.7): the site with its last changes, where the person chooses. A
         // copy of the site the renderer was loaded for: never of one a hand-off opened meanwhile
         // (#663).
@@ -288,6 +270,8 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             if (unsaved !== undefined) return { status: "failed", reason: unsaved };
             const path = await dialogs.chooseSiteZipToSave(current.name);
             if (path === undefined) return { status: "canceled" };
+            // The window says it's saving, if it takes long, from here on (#3162).
+            deps.chosen();
             // And again: an AI app can change the site while the dialog is up.
             const since = await saveFirst(flush);
             if (since !== undefined) return { status: "failed", reason: since };
@@ -339,6 +323,7 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             const open = session.currentPath();
             if (open !== undefined && samePath(open, path))
               return { status: "failed", reason: "open-site" };
+            deps.chosen();
             try {
               // Whole or not at all, and safe over the kept copy itself, or a link to it (#2468).
               await writeInPlace(path, async (temp) => copyContents(kept.path, temp));
@@ -352,39 +337,33 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
         ),
         // Open Site from ZIP… (4.7): the ZIP checked before anything else is asked, then saved as a
         // new site where the person chooses, named as it was.
-        openZip: async () => {
-          const zipPath = await dialogs.chooseSiteZipToOpen();
-          if (zipPath === undefined) return { status: "canceled" };
-          // The ZIP chosen: the window says the site is opening while a large one is read (#1788).
-          deps.chosen();
-          const site = await readSiteZipFile(zipPath);
-          if ("reason" in site) return { status: "failed", reason: site.reason };
-          // Where to save it is the person's to choose: nothing shows under that dialog.
-          deps.asking();
-          const path = await dialogs.chooseNewProjectPath(site.name);
-          if (path === undefined) return { status: "canceled" };
-          deps.chosen();
-          return queue.run(async () => {
-            if ((await beforeSwitch()) === "stay") return canceled();
-            about = undefined;
-            return session.create(path, {
-              name: site.name,
-              fill: async ({ store }) => fillFromSiteZip(store, site),
+        openZip: () =>
+          forPage(async () => {
+            const zipPath = await dialogs.chooseSiteZipToOpen();
+            if (zipPath === undefined) return { status: "canceled" };
+            // The ZIP chosen: the window says the site is opening while a large one is read (#1788).
+            deps.chosen();
+            return readers.withReader(async (reader) => {
+              const site = await reader.readZip(zipPath);
+              if (site.status !== "read") return site;
+              return openReadSite(deps, site, () => {
+                about = undefined;
+              });
             });
-          }, canceled);
-        },
+          }),
         listRecent: () => recent.list(session.currentPath()),
-        openRecent: async (id) => {
-          const path = await recent.pathOf(id);
-          if (path === undefined) {
-            return { status: "failed", reason: "not-found" };
-          }
-          const result = await open(path);
-          if (result.status === "failed" && result.reason === "not-found") {
-            await recent.remove(id);
-          }
-          return result;
-        },
+        openRecent: (id) =>
+          forPage(async () => {
+            const path = await recent.pathOf(id);
+            if (path === undefined) {
+              return { status: "failed", reason: "not-found" };
+            }
+            const result = await open(path);
+            if (result.status === "failed" && result.reason === "not-found") {
+              await recent.remove(id);
+            }
+            return result;
+          }),
         pinRecent: async (id, pinned) => {
           await recent.setPinned(id, pinned);
         },
@@ -412,7 +391,21 @@ export function projectFeature(deps: ProjectDeps): CallsFeature {
             () => "kept",
           ),
         getCurrent: () => session.current(),
-        readSite: () => session.readSite(),
+        // As the window starts. A site that can't be read isn't left open behind the start screen,
+        // which says why (#3162): Recent would mark it as the open one, and a save could reach it.
+        readSite: async () => {
+          const opening = session.current()?.sessionId;
+          let read: ReadSiteResult;
+          try {
+            read = await session.readSite();
+          } catch (error) {
+            // Not the site's own fault as far as anyone can tell: a drive that has gone, say.
+            logFailure("Webforge could not read the site", error);
+            read = { status: "failed", reason: "invalid" };
+          }
+          if (read.status === "failed" && opening !== undefined) await session.closeUnread(opening);
+          return read;
+        },
         // Only from a renderer loaded for the site open now (R6): a save on its way while another
         // site replaced it is refused, now and again once the store gate lets it in (R13b).
         commit: async (sessionId, changes) => {

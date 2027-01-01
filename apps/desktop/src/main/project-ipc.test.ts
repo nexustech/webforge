@@ -65,6 +65,7 @@ function setUp(
     setUiState: vi.fn(() => ({ status: "saved" })),
     saveSiteZip: vi.fn(async (path: string) => ({ status: "saved", fileName: basename(path) })),
     close: vi.fn(async () => undefined),
+    closeUnread: vi.fn(async (_sessionId: string) => undefined),
     staleReason: vi.fn((sessionId: string) =>
       sessionId === project.sessionId ? undefined : "stale-session",
     ),
@@ -96,6 +97,8 @@ function setUp(
   return { invoke, invokeRaw, invokeFrom, session };
 }
 
+type Invoke = ReturnType<typeof setUp>["invoke"];
+
 /** A ZIP of a new site called `name`, with a version, written as Save a Copy as ZIP writes it. */
 async function siteZip(name: string): Promise<string> {
   const dir = tempDir();
@@ -115,10 +118,10 @@ describe("projectFeature", () => {
 
     await expect(invoke(projectChannels.create, bakery)).resolves.toEqual(opened);
     expect(chooseNewProjectPath).toHaveBeenCalledWith("Rosa's Bakery");
-    // Named as typed, whatever the file is called, and built by the storage writer (2.14a, #2614).
+    // Built by the storage writer (2.14a, #2614).
     expect(session.create).toHaveBeenCalledWith("/sites/Bakery.wforge", {
-      name: "Rosa's Bakery",
       build: expect.any(Function),
+      beforeOpen: expect.any(Function),
     });
   });
 
@@ -133,7 +136,7 @@ describe("projectFeature", () => {
       await invoke(projectChannels.create, { name: "Bakery", theme: "bistro" });
       const [, newSite] = session.create.mock.lastCall as unknown as [
         string,
-        { build: (writer: NewSiteWriter, path: string) => Promise<void> },
+        { build: (writer: NewSiteWriter, path: string) => Promise<unknown> },
       ];
       const built = vi.fn<NewSiteWriter["build"]>(async () => ({ status: "built", steps: [] }));
       const prepare = async () => ({ status: "failed" }) as const;
@@ -248,6 +251,28 @@ describe("projectFeature", () => {
     const { invoke } = setUp();
 
     await expect(invoke(projectChannels.getCurrent)).resolves.toEqual(project);
+  });
+
+  it("closes a site it can't read, however that fails, so it isn't left open unseen (#3162)", async () => {
+    const { invoke, session } = setUp();
+    session.readSite.mockReturnValueOnce({ status: "failed", reason: "damaged" } as never);
+    expect(await invoke(projectChannels.readSite)).toEqual({
+      status: "failed",
+      reason: "damaged",
+    });
+    // The opening it read, never whatever is open by then.
+    expect(session.closeUnread).toHaveBeenCalledExactlyOnceWith(project.sessionId);
+
+    session.readSite.mockImplementationOnce(() => {
+      throw new Error("the drive has gone");
+    });
+    expect(await invoke(projectChannels.readSite)).toEqual({
+      status: "failed",
+      reason: "invalid",
+    });
+    expect(session.closeUnread).toHaveBeenCalledTimes(2);
+    await invoke(projectChannels.readSite);
+    expect(session.closeUnread).toHaveBeenCalledTimes(2);
   });
 
   it("reads the site and commits validated change lists", async () => {
@@ -384,6 +409,33 @@ describe("projectFeature", () => {
 
     expect(order).toEqual(["before", "create", "before", "open"]);
   });
+
+  it.each([
+    ["New Site", (invoke: Invoke) => invoke(projectChannels.create, bakery)],
+    ["a site's ZIP", (invoke: Invoke) => invoke(projectChannels.openZip)],
+  ])(
+    "has %s save the open site again before it's opened, told how it was left (#2751)",
+    async (_, make) => {
+      const zip = await siteZip("Rosa's Bakery");
+      const saveAgain = vi.fn(async () => "stay" as const);
+      const { invoke, session } = setUp(
+        { chooseSiteZipToOpen: async () => zip },
+        { beforeSwitch: async () => "left-unsaved", saveAgain },
+      );
+      const answers: string[] = [];
+      vi.mocked(session.create as unknown as ProjectSession["create"]).mockImplementation(
+        async (_path, newSite) => {
+          answers.push((await newSite?.beforeOpen()) ?? "");
+          return opened;
+        },
+      );
+
+      await make(invoke);
+
+      expect(saveAgain).toHaveBeenCalledExactlyOnceWith("left-unsaved");
+      expect(answers).toEqual(["stay"]);
+    },
+  );
 
   it("closes the open site once it's saved, and never for an opening that's been replaced (#1016)", async () => {
     const order: string[] = [];
@@ -660,14 +712,32 @@ describe("a site's ZIP (4.7)", () => {
     await expect(invokeRaw(projectChannels.saveZip)).rejects.toThrow(IPC_FAILED);
   });
 
+  it("forgets the quick start's paragraph once a ZIP's site takes the open one's place (QS-7)", async () => {
+    const zip = await siteZip("Rosa's Bakery");
+    const { invoke } = setUp({ chooseSiteZipToOpen: async () => zip });
+    await invoke(projectChannels.create, { ...bakery, about: "Sourdough." });
+
+    await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
+
+    await expect(invoke(projectChannels.takeBusinessAbout, project.sessionId)).resolves.toBeNull();
+  });
+
   it("opens a site's ZIP as a new site, named as it was, where the person chooses", async () => {
     const zip = await siteZip("Rosa's Bakery");
-    const chooseNewProjectPath = vi.fn(async (_name: string) => "/sites/Rosa.wforge");
+    const at = join(tempDir(), "new.wforge");
+    const chooseNewProjectPath = vi.fn(async (_name: string) => at);
     const beforeSwitch = vi.fn(async () => "go" as const);
     const chosen = vi.fn();
     const { invoke, session } = setUp(
       { chooseSiteZipToOpen: async () => zip, chooseNewProjectPath },
       { beforeSwitch, chosen, country: () => "GB" },
+    );
+    vi.mocked(session.create as unknown as ProjectSession["create"]).mockImplementation(
+      async (path, newSite) => {
+        // As a session does, but for opening it: a ZIP is built by its own thread, not this writer.
+        await newSite?.build({} as NewSiteWriter, path);
+        return opened;
+      },
     );
 
     await expect(invoke(projectChannels.openZip)).resolves.toEqual(opened);
@@ -675,17 +745,14 @@ describe("a site's ZIP (4.7)", () => {
     // After each dialog: the window says it's opening from then (#1745, #1788).
     expect(chosen).toHaveBeenCalledTimes(2);
     expect(beforeSwitch).toHaveBeenCalled();
-    expect(session.create).toHaveBeenCalledWith("/sites/Rosa.wforge", {
-      name: "Rosa's Bakery",
-      fill: expect.any(Function),
+    expect(session.create).toHaveBeenCalledWith(at, {
+      build: expect.any(Function),
+      beforeOpen: expect.any(Function),
     });
 
-    // Its fill writes the site, with its version, into the new file.
-    const fill = (session.create.mock.calls[0] as unknown[] | undefined)?.[1] as {
-      fill: (target: { store: ProjectStore }) => Promise<void>;
-    };
-    const target = ProjectStore.create(join(tempDir(), "new.wforge"), { name: "Rosa's Bakery" });
-    await fill.fill({ store: target });
+    // What it built is the site, with its version, in the new file.
+    const target = ProjectStore.open(at);
+    expect(target.info.name).toBe("Rosa's Bakery");
     expect(target.readSite().settings.general.name).toBe("Rosa's Bakery");
     // In the language it was saved with, on a computer in the UK too: only New Site's follows it.
     expect(target.readSite().settings.general.language).toBe("en");
@@ -817,6 +884,33 @@ describe("the copy from before an update (#1525)", () => {
     await expect(none.invoke(projectChannels.keptCopy, project.sessionId)).resolves.toEqual({
       status: "none",
     });
+  });
+
+  it("tells the window a copy is being saved once its file is chosen, never before (#3162)", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "kept.wforge"), "kept");
+    const keptCopies = { backups: keptAt(join(dir, "kept.wforge")), version: "0.4.0" };
+    for (const channel of [projectChannels.saveZip, projectChannels.saveKeptCopy]) {
+      const chosen = vi.fn();
+      const choose = async () => {
+        expect(chosen).not.toHaveBeenCalled();
+        return join(dir, "Saved.file");
+      };
+      const { invoke } = setUp(
+        { chooseSiteZipToSave: choose, chooseKeptCopyToSave: choose },
+        { chosen, keptCopies },
+      );
+      await invoke(channel, project.sessionId);
+      expect(chosen).toHaveBeenCalledOnce();
+
+      const canceled = vi.fn();
+      const none = setUp(
+        { chooseSiteZipToSave: async () => undefined },
+        { chosen: canceled, keptCopies },
+      );
+      await none.invoke(channel, project.sessionId);
+      expect(canceled).not.toHaveBeenCalled();
+    }
   });
 
   it("saves the kept file byte for byte where the person chooses, named for the releases", async () => {
