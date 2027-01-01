@@ -526,6 +526,22 @@ index 75c893e048443afa33a53143ab8eadfaa82df20d..284a462e60fa75bc349718a5ab2157a9
      }
    };
    return resetAutoZoom;
+diff --git a/dist/chunk-UIJZMSVU.mjs b/dist/chunk-UIJZMSVU.mjs
+index 7cccaebce652e9e564926daf84eed475e0aecc1c..a2aca44c3758367114310e2af91d4625f7238351 100644
+--- a/dist/chunk-UIJZMSVU.mjs
++++ b/dist/chunk-UIJZMSVU.mjs
+@@ -50,9 +50,8 @@ var EditorInner = memo(
+           event.preventDefault();
+           (_b = editor == null ? void 0 : (_a = editor.commands).toggleItalic) == null ? void 0 : _b.call(_a);
+         }
+-        if (event.key.toLowerCase() === "backspace") {
+-          event.stopPropagation();
+-        }
++        // Webforge: Backspace reaches the editor, whose own keys act on it. Puck stopped it here to
++        // keep it from its hotkey, which `delete-keys.ts` does (#3094).
+       },
+       [editor]
+     );
 diff --git a/dist/rich-text.d.mts b/dist/rich-text.d.mts
 new file mode 100644
 index 0000000000000000000000000000000000000000..2381a58b5a472dc217649fc6baecf60e383b8d59

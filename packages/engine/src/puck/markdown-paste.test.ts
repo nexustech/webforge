@@ -42,6 +42,7 @@ afterEach(() => editor?.destroy());
 
 /** Pastes `text` (and `html`, as a page or Word gives it) at the end of an empty paragraph. */
 function paste(text: string, html = ""): string {
+  editor?.destroy();
   editor = new Editor({
     extensions: [Doc, Paragraph, Text, Bold, Italic, BulletList, ListItem, MarkdownPaste],
     content: "<p></p>",

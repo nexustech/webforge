@@ -23,6 +23,7 @@ let editor: Editor | undefined;
 afterEach(() => editor?.destroy());
 
 function editorWith(content: string) {
+  editor?.destroy();
   editor = new Editor({ extensions: [Doc, Paragraph, Text, Bold], content });
   return editor;
 }

@@ -60,6 +60,7 @@ async function draw(of: Editor | null) {
 }
 
 function editorWith(content: string): Editor {
+  editor?.destroy();
   editor = new Editor({ extensions: [Doc, Paragraph, Text, Link, ThemeColor], content });
   return editor;
 }

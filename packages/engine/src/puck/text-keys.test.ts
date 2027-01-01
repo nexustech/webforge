@@ -34,6 +34,7 @@ afterEach(() => editor?.destroy());
 function editorWith(content: string, handlers: Partial<TextKeyHandlers> = {}) {
   const split = vi.fn();
   const pickLink = vi.fn(() => null);
+  editor?.destroy();
   editor = new Editor({
     extensions: [Doc, Paragraph, Text, Link, createTextKeys({ split, pickLink, ...handlers })],
     content,

@@ -2,17 +2,17 @@ import type { Page } from "@playwright/test";
 
 /**
  * An input method typing into what has the focus in `page`, as Japanese input does: `key` is the
- * key that starts it, which reports "Process" (229), `compose` shows the words so far, and `commit`
- * ends with the ones chosen.
+ * key that starts it, which reports "Process" (229), or the one named, pressed as it composes;
+ * `compose` shows the words so far, and `commit` ends with the ones chosen.
  */
 export async function inputMethod(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const process = { key: "Process", code: "KeyN" };
   return {
-    key: async () => {
+    key: async (name?: "Backspace") => {
       await cdp.send("Input.dispatchKeyEvent", {
         type: "rawKeyDown",
-        ...process,
+        ...(name === undefined ? process : { key: name, code: name }),
         windowsVirtualKeyCode: 229,
       });
     },
