@@ -1,22 +1,24 @@
-import type { FrameLocator, Page } from "@playwright/test";
-import type { NodeDoc, PageId } from "@webforge/model";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
+import type { NodeDoc, ThemeTokens } from "@webforge/model";
 import { canvasPageWidth, clickOnCanvas, showDevice } from "./canvas-click.js";
+import { boxOf, drag } from "./drag.js";
 import { editor } from "./editor.js";
-import { openPreview, previewAddress } from "./sites.js";
+import { addTerms, openPreview, previewAddress } from "./sites.js";
 import { expect, type SiteFile, test } from "./test.js";
 
 // A Footer with nothing in its columns (#2983): on the canvas its text and links are where the site
 // has them, under the place to add columns, and a column can still be added and dropped into.
 
-/** A site whose Footer has text and two links, in the `variant` layout, and `columns`. */
-const siteWith = (variant: string, columns: readonly NodeDoc[] = []): SiteFile => ({
+/** A site whose Footer has text and two links, in the `variant` layout, and `columns`, with the theme's `spacing`. */
+const siteWith = (
+  variant: string,
+  columns: readonly NodeDoc[] = [],
+  spacing: ThemeTokens["spacing"] = "normal",
+): SiteFile => ({
   name: "Bakery",
   build: (site) => {
-    const home = site.pages[site.homePageId];
-    if (home === undefined) throw new Error("no home page");
-    const terms = "terms" as PageId;
-    site.pages[terms] = { ...structuredClone(home), id: terms, slug: "terms", title: "Terms" };
-    site.pageOrder.splice(1, 0, terms);
+    site.theme.spacing = spacing;
+    const terms = addTerms(site);
     site.layout.footer = [
       {
         type: "Footer",
@@ -61,13 +63,17 @@ const layoutOf = (root: Page | FrameLocator, variant: string) =>
         style.lineHeight,
         style.letterSpacing,
         style.wordSpacing,
-        style.columnGap,
-        style.rowGap,
+        // A text has nothing to keep apart.
+        ...(element === text ? [] : [style.columnGap, style.rowGap]),
         style.padding,
       ].join(" | ");
     };
     const [text, links] = [find("p"), find(".site-footer-links")];
     const each = [...links.querySelectorAll("a")];
+    // What keeps the two apart: not the theme's Spacing, where the site's Footer has its own.
+    const row = text.parentElement;
+    if (row === null) throw new Error("no row");
+    const { columnGap, rowGap } = getComputedStyle(row);
     return {
       words: [text, ...each].map((element) => element.textContent?.trim()).join(", "),
       at: {
@@ -75,17 +81,18 @@ const layoutOf = (root: Page | FrameLocator, variant: string) =>
         links: across(links),
         below: links.getBoundingClientRect().top - text.getBoundingClientRect().top,
       },
-      styles: [text, links, ...each].map(styles),
+      styles: [...[text, links, ...each].map(styles), `${columnGap} ${rowGap}`],
     };
   }, variant);
 
 for (const variant of ["columns", "centred"]) {
-  for (const [what, columns] of [
+  for (const [what, columns, spacing] of [
     ["no columns", []],
     ["an empty column", [EMPTY_COLUMN]],
+    ["no columns and Roomy spacing", [], "roomy"],
   ] as const) {
     test.describe(`the ${variant} layout with ${what}`, () => {
-      test.use({ siteFile: siteWith(variant, columns) });
+      test.use({ siteFile: siteWith(variant, columns, spacing) });
 
       test("has its text and links where Preview has them", async ({ app, page, browser }) => {
         const { canvas } = editor(page);
@@ -164,3 +171,60 @@ test.describe("a Footer with no columns", () => {
     await expect(footer.locator(".site-footer-links a")).toHaveCount(2);
   });
 });
+
+// An empty column was 0 px wide, with nothing to see or to drop into (#3052).
+for (const variant of ["columns", "centred"]) {
+  test.describe(`an empty column beside a filled one, in the ${variant} layout`, () => {
+    test.use({
+      siteFile: siteWith(variant, [
+        EMPTY_COLUMN,
+        {
+          type: "FooterColumn",
+          props: {
+            id: "filled",
+            content: [
+              { type: "Heading", props: { id: "title", text: "Visit us" } },
+              { type: "MenuLinks", props: { id: "menu" } },
+            ],
+          },
+        },
+      ]),
+    });
+
+    test("has a width, and takes what's dragged into it", async ({ page }) => {
+      const { canvas, addPanelElement, layersRow } = editor(page);
+      const columns = canvas.locator(".site-footer-column");
+      const [empty, filled] = [columns.first(), columns.last()];
+      const middle = async () => {
+        const box = await boxOf(empty, "the empty column");
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      await expect(columns).toHaveCount(2);
+      for (const device of ["Mobile", "Tablet", "Desktop"] as const) {
+        await showDevice(page, device);
+        const row = canvas.locator(".site-footer-columns");
+        await expect
+          .poll(async () => {
+            const width = await row.evaluate((each) => each.getBoundingClientRect().width);
+            const own = await empty.evaluate((each) => each.getBoundingClientRect().width);
+            // Its share of the row: all of it on a phone, and half, less the gap, from there up.
+            return own / (device === "Mobile" ? width : width / 2 - 16);
+          }, device)
+          .toBeCloseTo(1, 2);
+      }
+
+      // From the other column: the menu's links, which a press never starts editing.
+      const links = (column: Locator) => column.locator("nav");
+      await drag(page, links(filled), middle, 0.5, 0.5, empty);
+      await expect(links(empty)).toHaveCount(1);
+      await expect(links(filled)).toHaveCount(0);
+      await page.keyboard.press("ControlOrMeta+z");
+      await expect(links(filled)).toHaveCount(1);
+
+      // And from the Add panel, which needs a place chosen on a page with no Section.
+      await (await layersRow("Footer column")).click();
+      await drag(page, await addPanelElement("Text"), middle, 0.5, 0.5, empty);
+      await expect(empty.locator(".site-text")).toHaveCount(1);
+    });
+  });
+}

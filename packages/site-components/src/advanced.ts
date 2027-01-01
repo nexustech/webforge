@@ -1,6 +1,6 @@
-import { storedAdvancedSchema } from "@webforge/model";
-import { cloneElement, type ReactNode } from "react";
-import { hasElementRoot } from "./column-form.js";
+import { type NodeAdvanced, storedAdvancedSchema } from "@webforge/model";
+import { cloneElement, type ReactElement, type ReactNode } from "react";
+import { onRoot } from "./on-root.js";
 
 /** Attribute names React expects in camel case; the others pass as they are. */
 const REACT_ATTRIBUTE_NAMES: Readonly<Record<string, string>> = { tabindex: "tabIndex" };
@@ -10,21 +10,25 @@ const REACT_ATTRIBUTE_NAMES: Readonly<Record<string, string>> = { tabindex: "tab
  * extra classes after its own, the attributes, and the anchor as its `id`. The options are checked
  * again here, so nothing outside the allow-list reaches a page whatever the document holds. An
  * attribute the component wrote itself stays its own (#650): its scripts read some of them, such as
- * a Carousel's `data-interval`. Output whose root isn't an HTML element is left as it is.
+ * a Carousel's `data-interval`. The root is found as {@link onRoot} finds it.
  */
 export function withAdvanced(output: ReactNode, advanced: unknown): ReactNode {
-  if (advanced === undefined || !hasElementRoot(output)) {
-    return output;
-  }
+  if (advanced === undefined) return output;
   // As a file has them: an attribute only the export writes is left out (#650).
   const parsed = storedAdvancedSchema.safeParse(advanced);
   if (!parsed.success) {
     return output;
   }
-  const { className, attributes = {}, anchorId } = parsed.data;
-  const props = output.props as Readonly<Record<string, unknown>>;
+  return onRoot(output, (root) => withOptions(root, parsed.data));
+}
+
+function withOptions(
+  root: ReactElement,
+  { className, attributes = {}, anchorId }: NodeAdvanced,
+): ReactElement {
+  const props = root.props as Readonly<Record<string, unknown>>;
   const own = props.className;
-  return cloneElement(output, {
+  return cloneElement(root, {
     ...Object.fromEntries(
       Object.entries(attributes)
         .map(([name, value]) => [REACT_ATTRIBUTE_NAMES[name] ?? name, value] as const)
