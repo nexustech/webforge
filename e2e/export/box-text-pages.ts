@@ -29,6 +29,12 @@ const sharedBy = (kinds: readonly (readonly [string, ComponentDef])[]): Readonly
     ),
   );
 
+/** The layouts `def` comes in, by what its field holds; `[undefined]` for a kind with only one. */
+export const layoutsOf = (def: ComponentDef): readonly (string | undefined)[] => {
+  const { variant } = def.fields;
+  return variant?.kind === "select" ? variant.options.map(({ value }) => value) : [undefined];
+};
+
 /** Each choice of `def`'s own selects and toggles, one at a time, but for those in `shared`. */
 function choicesOf(def: ComponentDef, shared: ReadonlySet<string>): Props[] {
   return Object.entries(def.fields)

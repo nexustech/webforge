@@ -1,5 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
-import { findNode, type NodeDoc, type SiteDoc } from "@webforge/model";
+import { findNode, type NodeDoc, type PageId, type SiteDoc } from "@webforge/model";
 import { OPEN_WAIT, timeForRun } from "./budget.js";
 import { expectGone } from "./gone.js";
 import type { WebforgeApp } from "./launch.js";
@@ -69,6 +69,14 @@ export async function stubFileDialogs(
   );
 }
 
+/** Answers the question an export or Preview asks first about the site's code (#649). */
+async function answerAboutCode(page: Page, answer: "Keep the code" | "Leave it out") {
+  const asked = page.getByRole("alertdialog", {
+    name: "This site contains code that will run for your visitors",
+  });
+  await answerQuestion(asked, answer, "The question about the site's code");
+}
+
 /**
  * Starts File → Export Site… as the person does (3.3): past the web address prompt when it's asked,
  * with the export dialog as it opens. A site whose code its owner hasn't confirmed asks about it
@@ -79,12 +87,7 @@ export async function beginExport(
   code?: "Keep the code" | "Leave it out",
 ): Promise<void> {
   await page.getByRole("banner").getByRole("button", { name: "Export", exact: true }).click();
-  if (code !== undefined) {
-    const asked = page.getByRole("alertdialog", {
-      name: "This site contains code that will run for your visitors",
-    });
-    await answerQuestion(asked, code, "The question about the site's code");
-  }
+  if (code !== undefined) await answerAboutCode(page, code);
   const prompt = page.getByRole("alertdialog", { name: "Add your site's web address?" });
   const options = page.getByRole("dialog", { name: "Export Site" });
   await expect(prompt.or(options)).toBeVisible();
@@ -112,9 +115,14 @@ export async function exportFromEditor(
 /**
  * Opens the site with the title bar's Preview, in `app`'s window `page`; the first address Preview
  * asks the system to open, caught instead of opened in the default browser. The poll fails if two
- * come before it reads one; one asked for later isn't seen.
+ * come before it reads one; one asked for later isn't seen. `code` answers the question a site with
+ * code its owner hasn't confirmed asks first.
  */
-export async function previewAddress(app: ElectronApplication, page: Page): Promise<string> {
+export async function previewAddress(
+  app: ElectronApplication,
+  page: Page,
+  code?: "Keep the code" | "Leave it out",
+): Promise<string> {
   await app.evaluate(({ shell }) => {
     const opened: string[] = [];
     Object.assign(globalThis, { opened });
@@ -127,6 +135,7 @@ export async function previewAddress(app: ElectronApplication, page: Page): Prom
   const opened = () =>
     app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened.slice());
   await page.getByRole("banner").getByRole("button", { name: "Preview", exact: true }).click();
+  if (code !== undefined) await answerAboutCode(page, code);
   await expect.poll(opened).toHaveLength(1);
   return (await opened())[0] ?? "";
 }
@@ -198,4 +207,20 @@ export async function closeWindow(app: WebforgeApp): Promise<void> {
     BrowserWindow.getAllWindows()[0]?.close();
   });
   await closed;
+}
+
+/** Adds a second page, Terms, with nothing on it, for links and the menu to go to. */
+export function addTerms(site: SiteDoc): PageId {
+  const home = site.pages[site.homePageId];
+  if (home === undefined) throw new Error("no home page");
+  const terms = "terms" as PageId;
+  site.pages[terms] = {
+    ...structuredClone(home),
+    id: terms,
+    slug: "terms",
+    title: "Terms",
+    doc: { root: { props: {} }, content: [] },
+  };
+  site.pageOrder.splice(1, 0, terms);
+  return terms;
 }

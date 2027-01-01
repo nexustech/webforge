@@ -84,6 +84,7 @@ async function dragReady(canvas: FrameLocator, from: Locator): Promise<void> {
  * `to` is a point, or what finds it: found again at every try, so a canvas that moves once the drag
  * is under way is followed. With `into`, the drop preview must be inside it before the drag lets
  * go: on a busy computer the preview can still be in a zone the pointer crossed on its way (#1336).
+ * `held` looks at the canvas once it shows where the drop would be, before the drag lets go.
  */
 export async function drag(
   page: Page,
@@ -92,6 +93,7 @@ export async function drag(
   grabAt = 0.5,
   grabHeight = 0.5,
   into?: Locator,
+  held?: () => Promise<void>,
 ): Promise<void> {
   const target = () => (typeof to === "function" ? to() : Promise.resolve(to));
   const canvas = page.frameLocator(CANVAS_FRAME);
@@ -154,6 +156,7 @@ export async function drag(
       `${error instanceof Error ? error.message : String(error)}\n${await whereDropping(page, at)}`,
     );
   }
+  await held?.();
   await page.mouse.up();
   await expect(canvas.locator(DRAGGING)).toHaveCount(0);
 }
