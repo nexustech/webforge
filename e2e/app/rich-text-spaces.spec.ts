@@ -111,12 +111,12 @@ for (const where of ["on the canvas", "in the Edit panel"]) {
     await editor(page).selectSection();
     // `innerText` has the spaces a person sees.
     const seen = () => answer().evaluate((element) => (element as HTMLElement).innerText);
-    await expect.poll(seen).toBe("We open \u00a0\u00a09 to 5");
+    await expect.poll(seen).toBe("We open \u00a0 9 to 5");
     const out = join(folder, "export");
     await stubFileDialogs(app, out);
     await exportFromEditor(page);
     const html = readFileSync(join(out, "index.html"), "utf8").replaceAll("&nbsp;", "\u00a0");
-    expect(html).toContain("We open \u00a0\u00a09 to 5");
+    expect(html).toContain("We open \u00a0 9 to 5");
   });
 }
 

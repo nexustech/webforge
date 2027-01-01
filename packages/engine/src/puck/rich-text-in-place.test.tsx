@@ -13,6 +13,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { closeCanvas, richTextCanvas, TEXT, textsCanvas } from "./rich-text-canvas.test-helper.js";
 import { settle } from "./settle.test-helper.js";
+import { CARET_CHANGES, caretsIn, selectedIn } from "./text-editor.test-helper.js";
 
 // A rich text changed from outside the canvas, as by the Edit panel, Undo or an AI app (ADR 0004,
 // point 6): it goes in the editor that's there, as making another for each letter typed in the panel
@@ -136,6 +137,25 @@ describe("the caret and the selected words in a text changed from outside (#3183
       expect(sent("a")).toBe(
         "<ul><li><p>Open daily</p></li></ul><p>Closed on feast days</p><p>Ring first!</p>",
       );
+    });
+  }
+
+  for (const { change: what, from, to } of CARET_CHANGES) {
+    it(`stay in their paragraphs: ${what}`, async () => {
+      const { box, edit, change } = await textsCanvas({ a: from });
+      await edit("a");
+      const { editor, element } = box("a");
+      await act(async () => element.blur());
+      for (const selected of caretsIn(editor)) {
+        await act(async () => void editor.commands.setTextSelection(selected));
+        const words = selectedIn(editor);
+        for (const a of [to, from]) {
+          await change({ a }, 0);
+          expect(editor.getHTML()).toBe(a);
+          expect(selectedIn(editor)).toEqual(words);
+        }
+      }
+      expect(box("a").editor === editor).toBe(true);
     });
   }
 

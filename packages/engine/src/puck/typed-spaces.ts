@@ -5,15 +5,19 @@ const FIXED_SPACE = "\u00a0";
 
 /**
  * `text` as it's typed between the characters `before` and `after`, each of its spaces that a page
- * wouldn't draw made a fixed one: at the line's start, and beside another space. One space after a
- * word stays an ordinary one, at the line's end too, as more words may follow.
+ * wouldn't draw made a fixed one: at the line's start, and beside an ordinary one. So spaces in a
+ * row take turns, and a long run can still wrap. One space after a word stays an ordinary one, at
+ * the line's end too, as more words may follow.
  */
 function keptSpaces(before: string, text: string, after: string): string {
-  return text.replace(/ /g, (space, at: number) => {
-    const previous = at === 0 ? before : (text[at - 1] ?? "");
-    const followed = at === text.length - 1 && after === " ";
-    return /^[ \u00a0\n]?$/.test(previous) || followed ? FIXED_SPACE : space;
-  });
+  let kept = "";
+  for (const [at, letter] of text.split("").entries()) {
+    const previous = kept.at(-1) ?? before;
+    const last = at === text.length - 1;
+    const hidden = ["", "\n", " "].includes(previous) || (last && after === " ");
+    kept += letter === " " && hidden ? FIXED_SPACE : letter;
+  }
+  return kept;
 }
 
 /**
@@ -29,6 +33,8 @@ export const TypedSpaces = Extension.create({
         key: new PluginKey("webforgeTypedSpaces"),
         props: {
           handleTextInput(view, from, to, text) {
+            // An input method is still choosing the words: a change here would end that.
+            if (view.composing) return false;
             const { doc, tr } = view.state;
             const [$from, $to] = [doc.resolve(from), doc.resolve(to)];
             if (!text.includes(" ") || !$from.sameParent($to)) return false;

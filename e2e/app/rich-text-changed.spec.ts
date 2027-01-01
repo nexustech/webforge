@@ -240,6 +240,33 @@ for (const { after, elsewhere, undo } of [
   });
 }
 
+test("the caret stays in its paragraph as its look is changed in the Edit panel, and undone (#3183)", async () => {
+  const text = textOf("q2");
+  await editRichText(text);
+  await placeCaret(text.locator("p").first(), "end");
+  const { right } = editor(page);
+  const field = right.getByRole("textbox", { name: "Answer" });
+  await field.click();
+  await placeCaret(field.locator("p").first(), "end");
+  await right.getByRole("radio", { name: "Align centre" }).click();
+  await expect(text.locator("p").first()).toHaveCSS("text-align", "center");
+
+  // The panel's own caret, after Undo.
+  await field.focus();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(text.locator("p").first()).not.toHaveCSS("text-align", "center");
+  await page.keyboard.type("!");
+  await expect(field.locator("p")).toHaveText([
+    "Open daily!",
+    "Closed on feast days",
+    "Ring first",
+  ]);
+
+  // And the canvas's, after all three changes.
+  await buttons().getByRole("button", { name: "Bulleted list" }).click();
+  await expect(text.locator("li")).toHaveText(["Open daily!"]);
+});
+
 test("the text buttons act on the words left selected as the Edit panel changes the text (#3183)", async () => {
   const text = textOf("q2");
   await editRichText(text);

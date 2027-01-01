@@ -57,3 +57,45 @@ export function paste({ view }: Editor, text: string, html?: string): void {
     new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
   );
 }
+
+const [OPEN, SHUT, RING] = ["<p>Open daily</p>", "<p>Shut on Monday</p>", "<p>Ring first</p>"];
+
+/** Changes from outside with the caret in the part that differs, and each one's Undo. */
+export const CARET_CHANGES = [
+  {
+    change: "an alignment",
+    from: OPEN + SHUT + RING,
+    to: `<p style="text-align: center;">Open daily</p>${SHUT}${RING}`,
+  },
+  { change: "a list", from: OPEN + SHUT + RING, to: `<ul><li>${OPEN}</li></ul>${SHUT}${RING}` },
+  {
+    change: "a whole paragraph bold",
+    from: OPEN + SHUT + RING,
+    to: `<p><strong>Open daily</strong></p>${SHUT}${RING}`,
+  },
+  {
+    change: "words before and after",
+    from: `<p>At ten</p>${OPEN}${SHUT}<p>By six</p>`,
+    to: `<p>From nine</p>${OPEN}${SHUT}<p>To five</p>`,
+  },
+] as const;
+
+/** A caret in "Open daily", then words selected from it to "Shut on Monday". */
+export function caretsIn({ state }: Editor): readonly { from: number; to: number }[] {
+  const at = (words: string) => {
+    let found = 0;
+    state.doc.descendants((node, place) => {
+      if (node.isTextblock && node.textContent === words) found = place + 1;
+    });
+    return found;
+  };
+  const from = at("Open daily") + 5;
+  return [from, at("Shut on Monday") + 4].map((to) => ({ from, to }));
+}
+
+/** Each end of what's selected: its paragraph's words, and how far into them it is. */
+export const selectedIn = ({ state: { selection } }: Editor) =>
+  [selection.$from, selection.$to].map(({ parent, parentOffset }) => [
+    parent.textContent,
+    parentOffset,
+  ]);

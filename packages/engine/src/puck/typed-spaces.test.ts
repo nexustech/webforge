@@ -25,10 +25,11 @@ function typed(had: string, keys: readonly string[], from: number, to = from): s
   return html;
 }
 
-it("keeps the second space typed in a row, and every later one", () => {
-  expect(typed("<p>Mon</p>", [..."   9"], 4)).toBe("<p>Mon &nbsp;&nbsp;9</p>");
+it("keeps every space typed in a row, in turns with ordinary ones, so a long run can wrap", () => {
+  expect(typed("<p>Mon</p>", [..."   9"], 4)).toBe("<p>Mon &nbsp; 9</p>");
+  expect(typed("<p>Mon</p>", [..."    9"], 4)).toBe("<p>Mon &nbsp; &nbsp;9</p>");
   // Read in one go, as on a slow computer.
-  expect(typed("<p>Mon</p>", ["   9"], 4)).toBe("<p>Mon &nbsp;&nbsp;9</p>");
+  expect(typed("<p>Mon</p>", ["   9"], 4)).toBe("<p>Mon &nbsp; 9</p>");
   expect(typed("<p>Mon</p>", [..."  "], 4)).toBe("<p>Mon &nbsp;</p>");
 });
 
@@ -37,10 +38,10 @@ it("leaves one space after a word an ordinary one, at the end too", () => {
   expect(typed("<p>Monday</p>", [" "], 4)).toBe("<p>Mon day</p>");
 });
 
-it("keeps one typed before a space, after a fixed one, or where a line starts", () => {
+it("keeps one typed before a space, or where a line starts", () => {
   expect(typed("<p>Mon 9</p>", [" "], 4)).toBe("<p>Mon&nbsp; 9</p>");
-  expect(typed("<p>10&nbsp;am</p>", [" "], 4)).toBe("<p>10&nbsp;&nbsp;am</p>");
   expect(typed("<p>Mon</p>", [" "], 1)).toBe("<p>&nbsp;Mon</p>");
+  expect(typed("<p></p>", [..."  a"], 1)).toBe("<p>&nbsp; a</p>");
   expect(typed("<p>Mon<br>Tue</p>", [" "], 5)).toBe("<p>Mon<br>&nbsp;Tue</p>");
 });
 
@@ -52,5 +53,15 @@ it("keeps the formatting of the words it's typed in, and takes the place of thos
 });
 
 it("changes no spaces but those typed", () => {
+  expect(typed("<p>10&nbsp;am</p>", [" "], 4)).toBe("<p>10&nbsp; am</p>");
   expect(typed("<p>Fri.  Closed</p>", ["!"], 13)).toBe("<p>Fri.  Closed!</p>");
+});
+
+it("leaves a space alone while an input method is composing", () => {
+  const { editor, tiptap } = panelEditor("<p>Mon </p>");
+  tiptap.commands.setTextSelection(5);
+  Object.defineProperty(tiptap.view, "composing", { value: true });
+  type(tiptap, " ");
+  expect(tiptap.getHTML()).toBe("<p>Mon  </p>");
+  editor.destroy();
 });
