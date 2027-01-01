@@ -31,6 +31,14 @@ export function inToasts(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
 }
 
+/**
+ * Whether the person is on the toasts: the pointer over them, or the focus in them (#1807). Sonner
+ * spreads them out then, and stops their time.
+ */
+export function onToasts(): boolean {
+  return document.querySelector("[data-sonner-toast][data-expanded=true]") !== null;
+}
+
 /** Whether toasts that set no time of their own stay: in stories only ({@link ToastsStayInStories}). */
 const ToastsStay = createContext(false);
 

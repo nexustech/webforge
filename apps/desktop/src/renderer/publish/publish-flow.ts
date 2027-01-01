@@ -247,10 +247,12 @@ async function publishChecked(
       failed: { status: "failed", reason: "unknown" },
       failureKey: "publish",
     });
-    // A toast updated in place keeps what it isn't given: the outcome drops the progress line
-    // and the Cancel button.
-    const fail = (message: string) =>
-      toast.error(message, { id: progress, description: null, action: null });
+    // A notice of its own, not the progress's changed in place: it opens in front of any that came
+    // since and stays, such as the links a delete left behind (#2873).
+    const fail = (message: string) => {
+      toast.dismiss(progress);
+      toast.error(message);
+    };
     switch (result.status) {
       case "published": {
         toast.dismiss(progress);

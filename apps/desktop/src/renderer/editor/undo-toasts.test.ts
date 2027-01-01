@@ -98,7 +98,7 @@ describe("installUndoToasts", () => {
     const show = vi.fn(() => "toast-1");
     const dismiss = vi.fn();
     const flush = vi.fn();
-    const remove = installUndoToasts(session, { show, dismiss }, flush);
+    const remove = installUndoToasts(session, { show, dismiss, inUse: () => false }, flush);
     const entry = history.state.getState().entries.find((e) => e.id === idOf("Deleted Heading"));
     return {
       entry: entry as HistoryEntry<null>,
@@ -266,6 +266,28 @@ describe("installUndoToasts", () => {
 
     expect(flush).toHaveBeenCalledOnce();
     expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
+  });
+
+  it("undoes nothing from a notice held past its time once the click's flush has made a later step (#2873)", () => {
+    vi.useFakeTimers();
+    try {
+      const { entry, items, listener, history, show, flush } = setUp();
+      listener()?.(entry, "remove", false);
+      vi.advanceTimersByTime(UNDO_TOAST_DURATION_MS);
+      flush.mockImplementation(() => {
+        history.run("Edited Text", (draft) => {
+          draft.items.push("Edited Text");
+        });
+      });
+      const [, options] = show.mock.calls[0] as unknown as [
+        string,
+        { action: { onClick: () => void } },
+      ];
+      options.action.onClick();
+      expect(items()).toEqual(["Added Hero", "Deleted Heading", "Edited Text"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("stops watching a toast that closed on its own", () => {

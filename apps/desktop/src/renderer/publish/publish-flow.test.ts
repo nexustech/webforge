@@ -207,8 +207,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "2 things must be fixed before publishing: fix them in Site Check, then publish.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     // Site Check has what main found it with before it shows (#2163).
     expect(flow.drawingsTold).toHaveBeenCalledWith(drawings);
     expect(flow.showSiteCheck).toHaveBeenCalled();
@@ -219,8 +219,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "The site wasn't published, as this computer doesn't have the destination's password. Edit the destination to type it again, then publish.",
-      expect.objectContaining({ id: "progress", action: null }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showDestinations).toHaveBeenCalled();
   });
 
@@ -442,8 +442,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     await publishTo(flow, destination);
     expect(toast.error).toHaveBeenCalledWith(
       "Your host refused the user name or password. Edit the destination to check them.",
-      expect.objectContaining({ id: "progress", description: null }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("says how far a failure with no reason of its own came: here, sending (#1014)", async () => {
@@ -452,8 +452,8 @@ describe("publishTo (4.5, F-PB-2)", () => {
     // Its own last stage, not the other publish's "verifying".
     expect(toast.error).toHaveBeenCalledWith(
       "Publishing stopped while sending your files. Publish again to send the rest.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("says nothing was sent when it fails before publishing starts (#1014)", async () => {
@@ -502,7 +502,6 @@ describe("publishTo (4.5, F-PB-2)", () => {
       expect.stringMatching(
         /stopped while getting your site ready, so nothing was sent\. Publish again\.$/,
       ),
-      expect.anything(),
     );
     setFailureLog(undefined);
   });
@@ -553,8 +552,8 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
       "This version has 2 things to fix before it's published: restore it, fix them in Site Check, then publish.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showSiteCheck).not.toHaveBeenCalled();
   });
 
@@ -582,7 +581,8 @@ describe("republishTo (4.6b, F-PB-3)", () => {
       results: [{ status: "failed", ...failure }],
     });
     await republishTo(flow, destination, VERSION);
-    expect(toast.error).toHaveBeenCalledWith(words, expect.objectContaining({ id: "progress" }));
+    expect(toast.error).toHaveBeenCalledWith(words);
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 
   it("says the version wasn't republished when the password isn't saved, and to republish it (#2581)", async () => {
@@ -590,8 +590,8 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
       "The version wasn't republished, as this computer doesn't have the destination's password. Edit the destination to type it again, then republish the version.",
-      expect.objectContaining({ id: "progress", action: null }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
     expect(flow.showDestinations).toHaveBeenCalled();
   });
 
@@ -633,8 +633,8 @@ describe("republishTo (4.6b, F-PB-3)", () => {
     await republishTo(flow, destination, VERSION);
     expect(toast.error).toHaveBeenCalledWith(
       "That version is no longer in this site, so it can't be republished. Choose another version.",
-      expect.objectContaining({ id: "progress" }),
     );
+    expect(toast.dismiss).toHaveBeenCalledWith("progress");
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster, toast } from "@webforge/editor-ui";
+import { onToasts, Toaster, toast } from "@webforge/editor-ui";
 import { StoryToaster } from "@webforge/editor-ui/stories";
 import { t } from "@webforge/i18n";
 import type { SiteDoc } from "@webforge/model";
@@ -27,6 +27,7 @@ function Acted({
     const stop = installStepNotices(session, ownDrawingsForTest(session), {
       show: (message, options) => toast(message, options),
       dismiss: (id) => toast.dismiss(id),
+      inUse: onToasts,
     });
     act(session);
     return () => {

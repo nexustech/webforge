@@ -288,7 +288,8 @@ export function stillLost(links: readonly LostLink[], seen: Seen): LostLink[] {
       there === undefined ||
       (unused && sharedSectionOf(seen.site.sharedSections, first.on) !== undefined)
     ) {
-      moved.set(first.nodeId, lost);
+      // Two pages' elements can have one id: Duplicate Page keeps them.
+      moved.set(first.nodeId, (moved.get(first.nodeId) ?? []).concat(lost));
       continue;
     }
     here.add(key);

@@ -215,10 +215,9 @@ export function registerExportCommand(registry: CommandRegistry, flow: ExportFlo
             return;
           }
           const failure = exportFailure(result, site);
-          // A toast updated in place keeps what it isn't given: the outcome drops the progress line
-          // and the Cancel button.
-          if (failure === null) toast.dismiss(progress);
-          else toast.error(failure, { id: progress, description: null, action: null });
+          toast.dismiss(progress);
+          // A notice of its own, which opens in front of any that came since and stays (#2873).
+          if (failure !== null) toast.error(failure);
         },
         { context: "export", failed: t("export.failed.buildFailed") },
       );

@@ -1,4 +1,4 @@
-import { toast, useEditorLevel, watchMovingKeys } from "@webforge/editor-ui";
+import { onToasts, toast, useEditorLevel, watchMovingKeys } from "@webforge/editor-ui";
 import {
   type CanvasEngine,
   createPuckEngine,
@@ -359,7 +359,11 @@ export function Editor({
       installStepNotices(
         session,
         drawings,
-        { show: (message, options) => toast(message, options), dismiss: (id) => toast.dismiss(id) },
+        {
+          show: (message, options) => toast(message, options),
+          dismiss: (id) => toast.dismiss(id),
+          inUse: onToasts,
+        },
         () => host.flush(),
       ),
     [session, drawings, host],

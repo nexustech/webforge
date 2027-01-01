@@ -18,7 +18,7 @@ const ANNOUNCED: ReadonlySet<EditKind> = new Set(["remove"]);
 
 export type ToastId = string | number;
 
-/** Shows and hides toasts: `toast` and `toast.dismiss` from `@webforge/editor-ui`, or test fakes. */
+/** Shows and hides toasts: `toast`, `toast.dismiss` and `onToasts` from `@webforge/editor-ui`, or test fakes. */
 export type Toasts = {
   show(
     message: string,
@@ -46,6 +46,8 @@ export type Toasts = {
     },
   ): ToastId;
   dismiss(id: ToastId): void;
+  /** Whether the person is on the toasts, with the pointer or the focus: their time stops. */
+  readonly inUse: () => boolean;
 };
 
 /** What the toasts need of an editor session: its history and its new-entry notifications. */
@@ -79,7 +81,8 @@ export type LinksNotice = (
  * first, so Undo acts on what the person sees. A toast closes as soon as its step is undone some
  * other way (Ctrl/Cmd+Z, Undo History), so it never offers an Undo that would do nothing. The
  * notice of a change made without its question (#2543) stays longer, and closes as soon as another
- * step comes after its own, so its Undo never undoes that later change too. A step that leaves links
+ * step comes after its own, so its Undo never undoes that later change too; so does any other held
+ * past its time behind a notice that stays. A step that leaves links
  * behind is `linksNotice`'s (#2873), whether it would have had a toast or not.
  * Returns a function that stops the toasts.
  */
@@ -115,36 +118,50 @@ export function installUndoToasts(
     showing?.forget();
     let stopWatching: () => void = () => undefined;
     const forget = () => {
+      clearTimeout(timer);
       stopWatching();
       watchers.delete(forget);
       if (replaces !== undefined && named.get(replaces)?.forget === forget) named.delete(replaces);
     };
+    const duration = unasked ? UNASKED_TOAST_DURATION_MS : UNDO_TOAST_DURATION_MS;
+    let isOverdue = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const reuse = replaces === undefined ? undefined : (showing?.id ?? `${replaces}:${++fresh}`);
     const id = toasts.show(message, {
       ...(reuse === undefined ? {} : { id: reuse }),
-      duration: unasked ? UNASKED_TOAST_DURATION_MS : UNDO_TOAST_DURATION_MS,
+      duration,
       action: {
         label: t("editor.undo"),
         onClick: () => {
           flush();
           // Text held on the canvas, ended by the click, is a step after the notice's own: its Undo
           // would take that too, so it does nothing. The notice has closed by then.
-          if (unasked && !isCurrent(session.history, entry.id)) return;
+          if ((unasked || isOverdue) && !isCurrent(session.history, entry.id)) return;
           undoEntry(session.history, entry.id);
         },
       },
       onDismiss: forget,
       onAutoClose: forget,
     });
-    stopWatching = session.history.state.subscribe(() => {
-      const offered = unasked
-        ? isCurrent(session.history, entry.id)
-        : isApplied(session.history, entry.id);
-      if (!offered) {
-        forget();
-        toasts.dismiss(id);
-      }
-    });
+    const closeUnlessOffered = () => {
+      const offered =
+        unasked || isOverdue
+          ? isCurrent(session.history, entry.id)
+          : isApplied(session.history, entry.id);
+      if (offered) return;
+      forget();
+      toasts.dismiss(id);
+    };
+    stopWatching = session.history.state.subscribe(closeUnlessOffered);
+    // Its own time stops behind a notice that stays (#2873), for an hour if that one does, and its
+    // Undo would then take back the hour's work. So once its time is over on the clock, it stays only
+    // while its step is the newest; never closed while the person is on it, as its time stops then too.
+    const onTimeOver = () => {
+      isOverdue = !toasts.inUse();
+      if (isOverdue) closeUnlessOffered();
+      else timer = setTimeout(onTimeOver, duration);
+    };
+    timer = setTimeout(onTimeOver, duration);
     watchers.add(forget);
     if (replaces !== undefined && reuse !== undefined) named.set(replaces, { id: reuse, forget });
   });

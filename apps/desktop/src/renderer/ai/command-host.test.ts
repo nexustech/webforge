@@ -318,7 +318,11 @@ describe("commandHost (4.8)", () => {
     const session = sessionWith(linkedSite());
     const show = vi.fn(() => "notice");
     const drawings = ownDrawingsForTest(session);
-    installStepNotices(session, drawings, { show, dismiss: () => undefined });
+    installStepNotices(session, drawings, {
+      show,
+      dismiss: () => undefined,
+      inUse: () => false,
+    });
     const api = createCommandApi(
       commandHost(session, preferencesForTest(), siteWideForTest(), {
         published: () => false,

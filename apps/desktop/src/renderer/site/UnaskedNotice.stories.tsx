@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Toaster, toast } from "@webforge/editor-ui";
+import { onToasts, Toaster, toast } from "@webforge/editor-ui";
 import { StoryToaster } from "@webforge/editor-ui/stories";
 import { useEffect } from "react";
 import { screen } from "storybook/test";
@@ -22,6 +22,7 @@ function DeletedUnasked() {
       show: (message, options) =>
         toast(message, { ...options, duration: Number.POSITIVE_INFINITY }),
       dismiss: (id) => toast.dismiss(id),
+      inUse: onToasts,
     });
     const actions = pagesPanelActions(session, pagesPanelDepsForTest({ siteWide }));
     actions.add("About");

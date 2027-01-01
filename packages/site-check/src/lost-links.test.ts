@@ -476,6 +476,27 @@ describe("stillLost (#2873)", () => {
       expect(off).not.toContain("saved/words");
     });
 
+    it("is followed from two pages whose elements have one id, as a duplicated page's do", () => {
+      const twice = changed(site, (draft) => {
+        content(draft, WINTER).push(button("same", to(ABOUT, "prices")));
+        content(draft, pageId("post")).push(button("same", to(ABOUT, "prices")));
+      });
+      const gone = changed(twice, deletePrices);
+      const links = linksLeftBehind(seen(twice), seen(gone));
+      const saved = changed(gone, (draft) => {
+        for (const [id, page] of [
+          ["one", WINTER],
+          ["two", pageId("post")],
+        ] as const) {
+          const [element] = content(draft, page).splice(-1, 1, copyOf(`copy-${id}`, id));
+          if (element !== undefined) shared(draft, id, element);
+        }
+      });
+      const now = agreed(links, saved);
+      expect(now).toHaveLength(links.length);
+      expect(now).toEqual(expect.arrayContaining(["one/same", "two/same"]));
+    });
+
     it("is followed by what its links went to where each copy has a new id, in every copy", () => {
       const inHours = lost.filter(({ on }) => on === HOURS);
       expect(inHours).toHaveLength(1);
