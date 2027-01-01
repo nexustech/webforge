@@ -1,4 +1,5 @@
 import { type ElectronApplication, expect, type Locator, type Page } from "@playwright/test";
+import { componentSelector, RICH_TEXT } from "@webforge/engine/puck-dom";
 import { clickOnCanvas, selectSection } from "./canvas-click.js";
 import { boxOf } from "./drag.js";
 import { CANVAS_FRAME, UNDO_STEP } from "./selectors.js";
@@ -15,6 +16,8 @@ export function editor(page: Page) {
   return {
     /** The page being edited, inside the canvas's frame. */
     canvas,
+    /** The rich text of element `id` on the canvas. */
+    richText: (id: string) => canvas.locator(`${componentSelector(id)} ${RICH_TEXT}`),
     /** The side panels, open and folded (`side-panels.ts`). */
     ...panels,
     /** The bottom panel: the Stylesheet, the AI chat… */

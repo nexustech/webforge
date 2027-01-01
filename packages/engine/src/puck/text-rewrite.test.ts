@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { Editor, Mark, Node } from "@tiptap/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { Mark, Node } from "@tiptap/core";
+import { describe, expect, it, vi } from "vitest";
+import { testEditor } from "./text-editor.test-helper.js";
 import { type Rewrite, rewriteSelection } from "./text-rewrite.js";
 
 // The smallest schema rich text has: paragraphs of text, and bold for formatting.
@@ -19,12 +20,8 @@ const Bold = Mark.create({
   renderHTML: () => ["strong", 0],
 });
 
-let editor: Editor | undefined;
-afterEach(() => editor?.destroy());
-
 function editorWith(content: string) {
-  editor = new Editor({ extensions: [Doc, Paragraph, Text, Bold], content });
-  return editor;
+  return testEditor({ extensions: [Doc, Paragraph, Text, Bold], content });
 }
 
 describe("rewriting selected text (G25a, #873)", () => {
