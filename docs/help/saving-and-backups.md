@@ -4,7 +4,7 @@ id: saving-and-backups
 title: Saving, copies and backups
 summary: How {appName} saves your work, how to copy a site to another computer, and what happens if something goes wrong.
 related: [version-history, undo-and-history, export, getting-started, what-you-get]
-updated: 2026-12-31
+updated: 2027-01-01
 ---
 
 # Saving, copies and backups
@@ -12,6 +12,8 @@ updated: 2026-12-31
 ## Your site's file
 
 Each site is one file, ending `.wforge`, wherever you chose to save it. Its pages, images, files and settings are all inside. Double-click it to open the site in {appName}.
+
+If you save a file under a name without its ending, such as "bakery.com", {appName} adds it: "bakery.com.wforge". If that folder already has a file of that name, {appName} asks first: **Choose Another Name…** leaves that file alone, and **Replace** puts the new one in its place for good.
 
 ## Saving
 

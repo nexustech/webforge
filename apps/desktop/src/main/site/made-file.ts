@@ -12,7 +12,7 @@ export const madeFile = (path: string): MadeFile => ({
 });
 
 /** Whether nothing is at `path` for certain: one that can't be looked at may hold a file. */
-function nothingAt(path: string): boolean {
+export function nothingAt(path: string): boolean {
   try {
     return statSync(path, { throwIfNoEntry: false }) === undefined;
   } catch {

@@ -45,7 +45,7 @@ import { type SessionStoreOptions, type SessionStores, sessionStores } from "./s
 import { beforeMaking, madeFile } from "./site/made-file.js";
 import type { Pictures } from "./site/pictures.js";
 import { readMedia } from "./site/site-media.js";
-import { samePath, withProjectExtension } from "./site/site-paths.js";
+import { PROJECT_EXTENSION, samePath, withExtension } from "./site/site-paths.js";
 import { type SiteStore, saveFailure } from "./site/site-store.js";
 import { listVersions, readVersionSite } from "./site/site-versions.js";
 import { timeStepLater } from "./step-timings.js";
@@ -283,13 +283,15 @@ export class ProjectSession {
   }
 
   /**
-   * Creates a site at `path` (adding `.wforge` if missing), named after the file, and opens it.
-   * An existing file at `path` is replaced; the save dialog has already asked the user.
+   * Creates a site at `target`, named after the file, and opens it. An existing file at `target` is
+   * replaced: where it was chosen, the person was asked about that file (`dialogs.ts`). So `target`
+   * has its `.wforge` already, and one without is refused, as adding it here would name a file
+   * nobody was asked about (#3208).
    *
    * New Site (2.14a), a site's ZIP and a version opened as a new site give `newSite`: its `build`
    * has a thread build the whole file, named as they say, with its pages, theme and Media, off the
    * main thread, before it opens (#2614, #2751). The file is made under a temporary name it is
-   * moved from only once whole: one that fails leaves a file at `path` as it was, and the open site
+   * moved from only once whole: one that fails leaves a file at `target` as it was, and the open site
    * stays open (#1870). One put in place that then won't open is removed, unless it replaced
    * another, and the failure says so ({@link beforeMaking}, #3162).
    *
@@ -298,8 +300,10 @@ export class ProjectSession {
    * person kept working, naming the new site's file, which stays. Not when the new site replaces
    * the open one's own file: that site has gone.
    */
-  async create(path: string, newSite?: NewSiteToMake): Promise<ProjectResult> {
-    const target = withProjectExtension(path);
+  async create(target: string, newSite?: NewSiteToMake): Promise<ProjectResult> {
+    if (withExtension(target, PROJECT_EXTENSION) !== target) {
+      throw new Error("A new site's path must end with its extension");
+    }
     // The current site's file can't be replaced while it is open: it is closed first, and opened
     // again, as the same opening, if the new site can't be made.
     const replaced =
