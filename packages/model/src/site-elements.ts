@@ -89,11 +89,16 @@ export function elementAt(site: SiteDoc, on: string, nodeId: string): NodeDoc | 
 
 /**
  * Whether `field` of `node`, held by `ancestors`, isn't drawn where it is: a text whose switch is
- * off (#2966), a layout's unused one (#670). Only the components know, so a walk of a site's text
+ * off (#2966), a layout's unused one (#670), a picture's link in a design (#3032). Only the components know, so a walk of a site's text
  * or links is told: its links and words are then no visitor's. Asked only of a field the walk found
  * something in, as few hold any (ADR 0022).
  */
-export type NotDrawn = (node: NodeDoc, ancestors: readonly NodeDoc[], field: string) => boolean;
+export type NotDrawn = (
+  node: NodeDoc,
+  ancestors: readonly NodeDoc[],
+  field: string,
+  on: ElementPlace,
+) => boolean;
 
 /** What {@link eachElement} walks over. */
 type EachElementOptions = {

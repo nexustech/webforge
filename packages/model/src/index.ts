@@ -67,6 +67,7 @@ export {
   PICTURE_LINK_TYPES,
   tagNames,
   tagPath,
+  unusedInDesign,
 } from "./collections.js";
 export type { ColorRef } from "./color-ref.js";
 export { colorRefSchema, formatColorRef, OWN_COLOR_PREFIX, parseColorRef } from "./color-ref.js";

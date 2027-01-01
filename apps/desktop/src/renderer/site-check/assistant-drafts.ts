@@ -59,11 +59,11 @@ function plain(html: string): string {
 function textOf(nodes: readonly NodeDoc[], library: ComponentLibrary, max: number): string {
   const lines: string[] = [];
   let length = 0;
-  const walk = (list: readonly NodeDoc[]) => {
+  const walk = (list: readonly NodeDoc[], parent?: NodeDoc) => {
     for (const node of list) {
       if (length >= max || node.props.hidden === true) continue;
       const fields = library.components[node.type]?.fields ?? {};
-      const hidden = undrawnFields(library, node);
+      const hidden = undrawnFields(library, node, parent);
       for (const [name, field] of Object.entries(fields)) {
         if (hidden.has(name)) continue;
         const value = node.props[name];
@@ -80,7 +80,7 @@ function textOf(nodes: readonly NodeDoc[], library: ComponentLibrary, max: numbe
         }
       }
       for (const value of Object.values(node.props)) {
-        if (isChildList(value)) walk(value);
+        if (isChildList(value)) walk(value, node);
       }
     }
   };

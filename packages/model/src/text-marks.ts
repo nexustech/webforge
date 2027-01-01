@@ -105,7 +105,7 @@ export function findUnderlinedText(
           (Array.isArray(value)
             ? value.some((each) => !isRecord(each) && underlinedIn(each))
             : underlinedIn(value));
-        if ((!inOwn && inItems.length === 0) || notDrawn?.(node, ancestors, name) === true)
+        if ((!inOwn && inItems.length === 0) || notDrawn?.(node, ancestors, name, on) === true)
           continue;
         own ||= inOwn;
         items.push(...inItems);

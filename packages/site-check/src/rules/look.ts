@@ -30,6 +30,7 @@ import {
   notDrawnIn,
   type PlacedValue,
   placeInItem,
+  unusedThere,
 } from "../fields.js";
 import { textThereIn } from "../text-there.js";
 import type { CheckInput, CheckRule, Finding } from "../types.js";
@@ -231,7 +232,9 @@ export const underlinedTextRule: CheckRule = {
       // found (#1541).
       const fields = Object.entries(catalogue[placed.node.type]?.fields ?? {});
       const isLink = ([name, field]: (typeof fields)[number]) =>
-        field.kind === "link" && (field.button !== undefined || hasLink(placed.node.props[name]));
+        field.kind === "link" &&
+        (field.button !== undefined || hasLink(placed.node.props[name])) &&
+        !unusedThere(site, placed, name);
       if (fields.some(isLink)) return;
       const key = `${placed.on}/${placed.node.props.id}`;
       if (!found.has(key)) found.set(key, { key, place: elementPlace(placed) });

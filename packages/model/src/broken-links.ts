@@ -171,7 +171,7 @@ export function eachLink(
         let nth = 0;
         let off: boolean | undefined;
         walkFieldLinks(name, value, (link, item) => {
-          off ??= notDrawn?.(node, ancestors, name) ?? false;
+          off ??= notDrawn?.(node, ancestors, name, on) ?? false;
           if (!off) visit(on, node.props.id, link, `${name}#${nth++}`, item);
         });
       }
