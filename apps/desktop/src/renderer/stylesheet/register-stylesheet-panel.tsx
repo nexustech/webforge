@@ -1,6 +1,6 @@
 import { toast } from "@webforge/editor-ui";
 import type { ReadonlyStore } from "@webforge/history";
-import { plural, t } from "@webforge/i18n";
+import { plural, reason, t } from "@webforge/i18n";
 import { FileCode2Icon } from "lucide-react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
@@ -9,7 +9,7 @@ import { callMain } from "../call-main.js";
 import type { EditorSession } from "../editor/editor-session.js";
 import { type ClassCatalogue, useClassCatalogue } from "../fields/index.js";
 import { COMMAND_IDS } from "../shell/command-ids.js";
-import type { CommandRegistry } from "../shell/commands.js";
+import { availability, type CommandRegistry } from "../shell/commands.js";
 import type { PanelRegistry } from "../shell/panels.js";
 import type { PreferencesStore } from "../shell/preferences-store.js";
 import { StylesheetPanel } from "./StylesheetPanel.js";
@@ -54,13 +54,18 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
     panels.show(STYLESHEET_PANEL_ID);
   };
   /** Whether a class is being made or a look moved: pressed again meanwhile, each would do it twice. */
-  let writing = false;
+  const writing = createStore<boolean>(() => false);
+  const state = () => availability(writing.getState() ? reason("stylesheet.writing") : undefined);
+  const setWriting = (now: boolean) => {
+    writing.setState(now, true);
+    for (const id of [COMMAND_IDS.stylesheetTarget, COMMAND_IDS.stylesheetMoveLook]) {
+      commands.update(id, state());
+    }
+  };
   const write = (work: () => Promise<unknown>) => {
-    if (writing) return;
-    writing = true;
-    void work().finally(() => {
-      writing = false;
-    });
+    if (writing.getState()) return;
+    setWriting(true);
+    void work().finally(() => setWriting(false));
   };
   const target = () => {
     write(() =>
@@ -118,6 +123,7 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
     const theme = useStore(session.history.document, (site) => site.theme);
     const hasSelection = useStore(session.ui, (ui) => ui.nodeId !== null);
     const at = useStore(caret);
+    const isWriting = useStore(writing);
     // One that can't be listed only leaves its classes out of what completion offers.
     const { catalogue } = useClassCatalogue(options.canvas, theme);
     return (
@@ -141,6 +147,7 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
           };
         }}
         hasSelection={hasSelection}
+        writing={isWriting}
         onTarget={target}
         onMoveLook={moveLook}
         caret={at}
@@ -172,12 +179,14 @@ export function registerStylesheetPanel(options: StylesheetPanelOptions): () => 
       id: COMMAND_IDS.stylesheetTarget,
       label: t("stylesheet.target"),
       keywords: ["CSS"],
+      ...state(),
       run: target,
     }),
     commands.register({
       id: COMMAND_IDS.stylesheetMoveLook,
       label: t("stylesheet.move"),
       keywords: ["CSS"],
+      ...state(),
       run: moveLook,
     }),
   ];

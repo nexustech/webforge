@@ -24,6 +24,8 @@ export type StylesheetPanelProps = {
   readonly lintData: () => CssLintData;
   /** Whether an element is selected, for the two buttons that work on it. */
   readonly hasSelection: boolean;
+  /** Whether either of them is being done: both wait for it. */
+  readonly writing?: boolean | undefined;
   readonly onTarget: () => void;
   readonly onMoveLook: () => void;
   /**
@@ -47,6 +49,7 @@ export function StylesheetPanel({
   siteData,
   lintData,
   hasSelection,
+  writing = false,
   onTarget,
   onMoveLook,
   caret,
@@ -103,24 +106,17 @@ export function StylesheetPanel({
     caretShown();
   }, [caret]);
 
+  const why = writing
+    ? reason("stylesheet.writing")
+    : !hasSelection && reason("stylesheet.target.none");
   return (
     <div className="flex h-full min-h-0 flex-col text-sm">
       <div role="toolbar" aria-label={t("stylesheet.toolbar")} className="flex gap-2 px-3 py-2">
-        <Button
-          size="sm"
-          variant="outline"
-          unavailable={!hasSelection && reason("stylesheet.target.none")}
-          onClick={onTarget}
-        >
+        <Button size="sm" variant="outline" unavailable={why} onClick={onTarget}>
           <CrosshairIcon aria-hidden="true" />
           {t("stylesheet.target")}
         </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          unavailable={!hasSelection && reason("stylesheet.target.none")}
-          onClick={onMoveLook}
-        >
+        <Button size="sm" variant="outline" unavailable={why} onClick={onMoveLook}>
           <PaintbrushIcon aria-hidden="true" />
           {t("stylesheet.move")}
         </Button>

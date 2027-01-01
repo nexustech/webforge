@@ -29,6 +29,7 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      lost: false,
       unlisted: false,
       apps: [app("Claude", false)],
     };
@@ -57,12 +58,13 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      lost: false,
       unlisted: false,
       apps: [app("Test client", false)],
     };
     const mcp = {
       status: async () => status,
-      seenMoved: async () => null,
+      seen: async () => null,
     } as unknown as Parameters<typeof AiAppsDialog>[0]["mcp"];
     const draw = (open: boolean) => (
       <>
@@ -98,7 +100,7 @@ describe("the title bar's AI apps status (4.9)", () => {
     const stop = onAiAppsChanged(told);
     const mcp = {
       status: async () => undefined,
-      seenMoved: async () => null,
+      seen: async () => null,
     } as unknown as Parameters<typeof AiAppsDialog>[0]["mcp"];
     // A new `notify` each time, as the start screen's command gives it.
     const draw = (open: boolean) => (
@@ -125,6 +127,7 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: true,
       address: "http://127.0.0.1:51234/mcp",
       moved: false,
+      lost: false,
       unlisted: false,
       apps: [app("Claude", true, true)],
     };
@@ -158,6 +161,7 @@ describe("the title bar's AI apps status (4.9)", () => {
       enabled: false,
       address: null,
       moved: false,
+      lost: false,
       unlisted: false,
       apps: [app("Claude", false, true)],
     };
@@ -196,6 +200,7 @@ describe("the title bar's AI apps status, for a program no listed app names (AIA
       enabled: true,
       address: ADDRESS,
       moved: false,
+      lost: false,
       unlisted: true,
       apps: [app("Claude", false)],
     });
@@ -209,6 +214,7 @@ describe("the title bar's AI apps status, for a program no listed app names (AIA
       enabled: true,
       address: ADDRESS,
       moved: false,
+      lost: false,
       unlisted: true,
       apps: [app("Claude", true), app("Cursor", false)],
     });
@@ -224,6 +230,7 @@ describe("the title bar's AI apps status, for a program no listed app names (AIA
       enabled: true,
       address: ADDRESS,
       moved: false,
+      lost: false,
       unlisted: false,
       apps: [app("Claude", false)],
     });

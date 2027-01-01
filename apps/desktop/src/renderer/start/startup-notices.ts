@@ -108,7 +108,7 @@ export function showStartupNotice(
 type CrashNoticeApi = Pick<AppApi, "hasCrashNotice" | "markCrashNoticeSeen" | "openCrashReports">;
 
 /**
- * The notice after a crash (#1733): {appName} closed unexpectedly, the work was saved, and a report
+ * The notice after a crash (#1733): {appName} closed unexpectedly, what to check, and that a report
  * was kept on this computer, with the folder's button. Nothing of the report is in it. It stays
  * until it's closed, so a person who looked away doesn't miss it, and there is only ever one. Once
  * it shows, main is told the person knows.

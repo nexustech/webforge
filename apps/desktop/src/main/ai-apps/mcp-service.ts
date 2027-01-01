@@ -8,6 +8,7 @@ import {
   ASSISTANT_APP_ID,
   UNLISTED_APP_ID,
 } from "../../shared/ipc/ai.js";
+import type { AiAppsNotice } from "../../shared/ipc/mcp.js";
 import { logFailure } from "../log.js";
 import { createSaveOnce } from "../save-once.js";
 import type { SiteBriefs } from "../site/site-brief.js";
@@ -35,6 +36,8 @@ export type McpServiceStatus = {
    * (S27). Kept until the person has seen it.
    */
   readonly moved: boolean;
+  /** The apps' file is damaged (#3165): none is listed. Kept until the person has seen it. */
+  readonly lost: boolean;
   /** The ids of the apps with a connection now. */
   readonly connected: readonly string[];
   /** The ids of the apps working without asking on the site open now (UA-9, #2659). */
@@ -49,8 +52,8 @@ export type McpService = {
   setEnabled(enabled: boolean): Promise<void>;
   /** Pairs an app (*Add AI app*): Claude Desktop through its extension, or another directly. */
   add(name: string, kind: AppKind): Promise<Pairing>;
-  /** The person has seen that the port moved: AI apps stops saying so. */
-  seenMoved(): Promise<void>;
+  /** The person has seen `what`, that the port moved or the list was lost: it's not said again. */
+  seen(what: AiAppsNotice): Promise<void>;
   /** Removes an app, ending its connections at once. */
   remove(id: string): Promise<void>;
   /**
@@ -346,11 +349,11 @@ export function createMcpService(options: McpServiceOptions): McpService {
     for (const port of ports) {
       try {
         listener = await listenOn(port);
-        if (port !== remembered) await apps.setPort(port);
-        if (remembered !== null && port !== remembered) {
+        if (remembered === null) await apps.setPort(port);
+        else if (port !== remembered) {
           // Whatever took the old port may have been sent the requests of apps that connect
           // directly: they're removed, and the person is told (S27).
-          for (const id of await apps.movedFrom()) limits.forget(id);
+          for (const id of await apps.movedTo(port)) limits.forget(id);
         }
         return;
       } catch (error) {
@@ -379,7 +382,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
       else await shut();
     },
     add: (name, kind) => apps.add(name, kind),
-    seenMoved: () => apps.seenMoved(),
+    seen: (what) => apps.seen(what),
     async remove(id) {
       // Its ticks go with it (UA-9).
       await apps.remove(id);
@@ -394,6 +397,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
         enabled: await apps.enabled(),
         port: listener?.port ?? null,
         moved: await apps.moved(),
+        lost: await apps.lost(),
         connected: listener?.connectedApps() ?? [],
         unasked: await unaskedNow(),
       };

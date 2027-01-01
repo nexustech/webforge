@@ -190,6 +190,13 @@ describe("AI apps (4.9)", () => {
     expect(screen.queryByText(/address for AI apps has changed/)).toBeNull();
   });
 
+  it("says the apps couldn't be read, in place of there being none yet (#3165)", async () => {
+    const { dialog } = setUp({ lost: true, apps: [] });
+    expect((await dialog().findByRole("alert")).textContent).toBe(t("aiApps.lost"));
+    expect(dialog().queryByText(t("aiApps.none"))).toBeNull();
+    expect(dialog().queryByText(t("aiApps.none.off"))).toBeNull();
+  });
+
   it("adds the app on Enter in its name, as Add does (#1744)", async () => {
     const { dialog, mcp, user } = setUp();
     await user.click(await dialog().findByRole("button", { name: "Add AI App…" }));
@@ -664,7 +671,7 @@ describe("the address for AI apps, under Let AI apps connect (#1624)", () => {
     // In place of the usual hint, and said once.
     expect(shown.queryByText(/use the address it then shows/)).toBeNull();
     expect(dialog().getAllByText(/address for AI apps has changed/)).toHaveLength(1);
-    await waitFor(() => expect(mcp.seenMoved).toHaveBeenCalled());
+    await waitFor(() => expect(mcp.seen).toHaveBeenCalledWith("moved"));
   });
 
   it("shows a new address as not yet copied", async () => {

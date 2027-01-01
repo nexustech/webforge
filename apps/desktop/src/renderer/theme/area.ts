@@ -31,7 +31,10 @@ export const themePanelArea: Area<WindowContext> = {
   // My themes (2.23): one list for the window, which the Theme tab and a colour field both change.
   provides: [
     provide(OwnThemes, ({ api }) =>
-      createOwnThemes(() => api.themes, { notify: (message) => toast.error(message) }),
+      createOwnThemes(() => api.themes, {
+        notify: (message) => toast.error(message),
+        tell: (message) => toast(message),
+      }),
     ),
   ],
   register: ({ api, panels, commands, windowDialogs, session, preferences, use }) => {

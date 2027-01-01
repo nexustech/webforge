@@ -6,7 +6,7 @@ const meta = {
   component: ErrorFallback,
   parameters: { layout: "centered" },
   args: {
-    message: "Something went wrong in this panel. Your work is saved.",
+    message: "Something went wrong in this panel.",
     actionLabel: "Reload panel",
     onAction: () => undefined,
   },

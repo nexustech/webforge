@@ -29,6 +29,7 @@ async function statusOf(service: McpService): Promise<McpStatus> {
     enabled: status.enabled,
     address: status.port === null ? null : mcpAddress(status.port),
     moved: status.moved,
+    lost: status.lost,
     apps: apps.map((app) => ({
       id: app.id,
       name: app.name,
@@ -82,8 +83,8 @@ export function mcpFeature(deps: McpDeps): CallsFeature {
           }
           return statusOf(service);
         }),
-        seenMoved: async () => {
-          await service.seenMoved();
+        seen: async (what) => {
+          await service.seen(what);
         },
         add: async (name, kind): Promise<McpAddResult> => {
           const status = await service.status();

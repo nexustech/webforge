@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { join } from "node:path";
 import { tempDirFactory } from "@webforge/test-utils/vitest";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { UNLISTED_APP_ID } from "../../shared/ipc/ai.js";
 import {
   createCredentialStore,
@@ -11,6 +12,7 @@ import {
 } from "../credential-store.js";
 import { reversingCipher } from "../credential-store.test-helper.js";
 import { createJsonStore } from "../json-store.js";
+import { setLogSink } from "../log.js";
 import {
   type AiApps,
   type AppKind,
@@ -403,6 +405,9 @@ describe("the pairings made with a key, brought up to date (AIA-19, #2653)", () 
         read: async () => {
           throw new Error("The disk is gone");
         },
+        look: async () => {
+          throw new Error("The disk is gone");
+        },
         update: async () => {
           throw new Error("The disk is gone");
         },
@@ -422,9 +427,9 @@ describe("the paired apps under a flood of requests (S28, #794)", () => {
     let reads = 0;
     const counted = {
       ...store,
-      read: async () => {
+      look: async () => {
         reads += 1;
-        return store.read();
+        return store.look();
       },
     };
     const apps = createAiApps(counted, credentials, Date.now);
@@ -509,5 +514,151 @@ describe("an app working without asking, by site (UA-9, #2659)", () => {
     expect(await sitesOf(apps, app.id)).toEqual(latest);
     // A file with more is read as damaged at the next start, and every paired app is lost.
     expect(savedIn(dir).apps[0]?.unaskedSites).toEqual(latest);
+  });
+});
+
+describe("the paired apps' file, damaged (#3165)", () => {
+  const DAMAGED = '{ "version": 1, "enabled": true, "apps": [{ "name": "Rosa secret" ';
+  afterEach(() => setLogSink());
+
+  /** A folder whose apps file is damaged, and the apps as each start of Webforge has them. */
+  function damagedFile() {
+    const dir = tempDir();
+    writeFileSync(join(dir, "ai-apps.json"), DAMAGED);
+    const logged: string[] = [];
+    setLogSink((_level, line) => logged.push(line));
+    return {
+      logged,
+      start: () => {
+        const { file, credentials } = storesIn(dir);
+        return createAiApps(file, credentials);
+      },
+      kept: () => readFileSync(join(dir, "ai-apps.json"), "utf8"),
+      aside: () => readdirSync(dir).filter((name) => name.startsWith("ai-apps.damaged-")),
+    };
+  }
+
+  it("is left as it is by each start's tidy-up, and said at each, until it's seen", async () => {
+    const { start, kept, aside, logged } = damagedFile();
+    for (let time = 0; time < 2; time += 1) {
+      const apps = start();
+      await apps.upgrade();
+      await apps.idle();
+      expect(await apps.lost()).toBe(true);
+      expect(await apps.list()).toEqual([]);
+      expect(await apps.enabled()).toBe(false);
+      expect(kept()).toBe(DAMAGED);
+    }
+    // Once a run, with nothing of the file or where it is.
+    expect(logged).toHaveLength(2);
+    expect(logged.join()).not.toMatch(/Rosa|ai-apps\.json|webforge-ai-apps/);
+
+    const apps = start();
+    // Seen twice, as two statuses can say it before the first is heard of: one file aside.
+    await Promise.all([apps.seen("lost"), apps.seen("lost")]);
+    expect(await apps.lost()).toBe(false);
+    expect(aside()).toHaveLength(1);
+    expect(await start().lost()).toBe(false);
+  });
+
+  it("isn't taken as seen by the moved notice, nor that by it", async () => {
+    const { start, kept } = damagedFile();
+    const apps = start();
+    await apps.seen("moved");
+    expect(await apps.lost()).toBe(true);
+    expect(kept()).toBe(DAMAGED);
+
+    await apps.movedTo(50_002);
+    await apps.seen("lost");
+    expect(await apps.moved()).toBe(true);
+  });
+
+  it("is set aside once by turning AI apps on or adding one before it's seen, and the change stays", async () => {
+    const { start, aside } = damagedFile();
+    const apps = start();
+    await apps.setEnabled(true);
+    await pair(apps, "Claude", "claude");
+    await apps.seen("lost");
+
+    expect(aside()).toHaveLength(1);
+    expect(await start().enabled()).toBe(true);
+    expect((await start().list()).map((app) => app.name)).toEqual(["Claude"]);
+  });
+
+  it("is said again when it couldn't be set aside", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "ai-apps.json"), DAMAGED);
+    const { credentials } = storesIn(dir);
+    const rename = vi.fn(async () => {
+      throw Object.assign(new Error("no room"), { code: "ENOSPC" });
+    });
+    const file = createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
+      empty: NO_AI_APPS,
+      onDamaged: "move-aside",
+      files: { ...fs, rename },
+    });
+    const apps = createAiApps(file, credentials);
+
+    await expect(apps.seen("lost")).rejects.toThrow("no room");
+
+    expect(await apps.lost()).toBe(true);
+    expect(readFileSync(join(dir, "ai-apps.json"), "utf8")).toBe(DAMAGED);
+  });
+
+  it("isn't said of a missing or a whole file, and a locked one is an error", async () => {
+    const { dir, apps } = setUp();
+    expect(await apps.lost()).toBe(false);
+    await pair(apps, "Claude", "claude");
+    const again = storesIn(dir);
+    expect(await createAiApps(again.file, again.credentials).lost()).toBe(false);
+
+    const locked = createJsonStore(join(dir, "ai-apps.json"), aiAppsFileSchema, {
+      empty: NO_AI_APPS,
+      onDamaged: "move-aside",
+      files: {
+        ...fs,
+        readFile: async () => {
+          throw Object.assign(new Error("busy"), { code: "EBUSY" });
+        },
+      },
+    });
+    await expect(createAiApps(locked, again.credentials).lost()).rejects.toThrow("busy");
+    expect((await createAiApps(storesIn(dir).file, again.credentials).list()).length).toBe(1);
+  });
+});
+
+describe("a removal's order (#2999)", () => {
+  it("leaves the app as it was when the list can't be written, its proof kept", async () => {
+    const { file, credentials } = setUp();
+    const app = (await pair(createAiApps(file, credentials), "Claude", "claude")).app;
+    const apps = createAiApps(
+      {
+        ...file,
+        update: async () => {
+          throw new Error("disk");
+        },
+      },
+      credentials,
+    );
+
+    await expect(apps.remove(app.id)).rejects.toThrow("disk");
+
+    expect(await apps.proofOf(app.id)).not.toBeNull();
+    expect((await apps.list()).map((each) => each.id)).toEqual([app.id]);
+  });
+
+  it("stays done when what the credential store kept can't be deleted", async () => {
+    const { file, credentials } = setUp();
+    const apps = createAiApps(file, {
+      ...credentials,
+      delete: async () => {
+        throw new Error("keychain");
+      },
+    });
+    const { app } = await pair(apps, "Claude", "claude");
+
+    await apps.remove(app.id);
+
+    expect(await apps.find(app.id)).toBeUndefined();
   });
 });

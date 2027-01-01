@@ -22,7 +22,10 @@ export const storage = {
   "storage.recovery.chooseBackup": "Choose a Backup…",
   "storage.recovery.cancel": "Cancel",
   "storage.recovery.chooseTitle": "Choose a Backup",
-  "storage.crash.message": "{appName} closed unexpectedly. Your work was saved.",
+  // On the start screen or over an open site, after a crash: the last moments' changes may be lost,
+  // so it never says the work was saved (#3213).
+  "storage.crash.message":
+    "{appName} closed unexpectedly. Check that your latest changes are in your site.",
   "storage.crash.detail":
     "A crash report was saved on this computer. It contains no site content or personal details, and nothing was sent anywhere.",
   "storage.crash.openFolder": "Open Crash Reports Folder",

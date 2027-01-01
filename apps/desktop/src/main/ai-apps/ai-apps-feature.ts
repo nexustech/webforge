@@ -6,7 +6,7 @@ import { createJsonStore } from "../json-store.js";
 import { logFailure } from "../log.js";
 import { createSiteBriefs, type SiteBriefsOptions } from "../site/site-brief.js";
 import type { Versions } from "../versions-ipc.js";
-import { aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
+import { type AiApps, aiAppsFileSchema, createAiApps, NO_AI_APPS } from "./ai-apps.js";
 import { type AiSite, type AiWindow, aiFeature, exposeForE2eTests } from "./ai-ipc.js";
 import { createClaudeExtensions } from "./claude-extension.js";
 import { mcpFeature } from "./mcp-ipc.js";
@@ -61,6 +61,7 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
   const ai = aiFeature({ window: deps.window, site: deps.site });
   const briefs = createSiteBriefs({ window: deps.window, templates: deps.templates });
   let mcp: McpService | undefined;
+  let apps: AiApps | undefined;
   return {
     // The window's page going: requests waiting settle, and the brief shown is declined (#2682).
     page: {
@@ -77,15 +78,17 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
         deps.packaged,
       );
       briefs.register(ipc, isTrustedSender);
+      const paired = createAiApps(
+        createJsonStore(join(deps.userData, "ai-apps.json"), aiAppsFileSchema, {
+          empty: NO_AI_APPS,
+          onDamaged: "move-aside",
+        }),
+        deps.credentials,
+      );
+      apps = paired;
       // Nothing listens until the person turns *AI apps* on.
       const service = createMcpService({
-        apps: createAiApps(
-          createJsonStore(join(deps.userData, "ai-apps.json"), aiAppsFileSchema, {
-            empty: NO_AI_APPS,
-            onDamaged: "move-aside",
-          }),
-          deps.credentials,
-        ),
+        apps: paired,
         // With the app's id, which the bridge's cancel finds a command's question by (5.34), and
         // what the person made of a change that answered waiting, for the app's limits (#1364).
         ask: (request, appId, late) => ai.ask(request, appId, late),
@@ -148,5 +151,8 @@ export function aiAppsFeature(deps: AiAppsFeatureDeps): AiAppsFeature {
           logFailure("Webforge could not close the AI apps server", error),
         );
     },
+    // An app removed or added just before quitting, and the like, whole (#2999). Nothing before
+    // Electron is ready, when there are none yet.
+    quit: async () => apps?.idle(),
   };
 }
