@@ -64,6 +64,8 @@ export const ERROR_EXCEPTIONS: Readonly<Partial<Record<ComponentMessageKey, stri
   "panels.dialogError.title": "A title, over a message that says what to do.",
   "canvas.error.message": "Shown with its next step, the Reload Page button.",
   "itemCss.failed": "Webforge tries again itself, after the next change, as it says.",
+  "theme.own.damaged":
+    "Nothing for the person to do mends it: Webforge keeps the file and starts a new list itself, as it says (#3165).",
   "publish.destinations.failed.full":
     "A disabled reason, in UR-11's form: `reasons.ts` holds it (PR 1790).",
   "storage.notSaved":
