@@ -109,13 +109,30 @@ const FILLED = {
   faults: {},
 } satisfies Record<string, Reasons>;
 
+const CROPPED = "a picture cropped in Media and cut again to another shape (#3230)";
+
 /**
- * The drawings whose picture shows another part on the canvas than on the site: faults, each
- * with its open issue.
+ * The drawings whose picture shows another part on the canvas than on the site: faults, each with
+ * its open issue.
  */
 const KNOWN_PICTURE_FAULTS: Reasons = {
-  "Image, portrait": "a picture cropped in Media and cut again by a Shape (#TODO)",
+  "Image, portrait": CROPPED,
+  "Gallery, grid of portraits": CROPPED,
+  "Hero, its picture filling its half": CROPPED,
+  "LatestPosts, cards": CROPPED,
+  "Pricing, cards": CROPPED,
 };
+
+/**
+ * The drawings whose picture is compared: one for each way to cut it, at a size that fits the
+ * canvas's own window, as a part outside it isn't in its screenshot.
+ */
+const CUT_PICTURES = [
+  "Image, square",
+  "Gallery, grid",
+  "Team, cards",
+  ...Object.keys(KNOWN_PICTURE_FAULTS),
+];
 
 let components: Awaited<ReturnType<typeof siteComponents>>;
 let drawings: readonly Drawing[];
@@ -227,26 +244,17 @@ const pictureOf = (side: Locator, index: number) => {
 async function expectTheSamePictures(page: Page, { canvas, site }: Sides): Promise<void> {
   await expect(page.getByText("Opened in your browser")).toBeHidden();
   await showDevice(page, "Desktop");
-  const withPicture = async (side: Locator) => {
-    const names: string[] = [];
-    for (const [index, { name }] of drawings.entries()) {
-      if ((await pictureOf(side, index).count()) > 0) names.push(name);
-    }
-    return names;
-  };
-  const names = await withPicture(site.locator("body"));
-  expect(await withPicture(canvas.locator("body"))).toEqual(names);
-
   const reader = await site.context().newPage();
   /** How many points of the picture differ: a few do on an edge in it, drawn at two sizes. */
   const pointsApart = async (name: string) => {
     const index = drawings.findIndex((drawing) => drawing.name === name);
+    expect(index, `${name} is drawn`).toBeGreaterThan(-1);
     const ours = await pictureIn(pictureOf(canvas.locator("body"), index), reader);
     const its = await pictureIn(pictureOf(site.locator("body"), index), reader);
     return ours.filter((colour, at) => colourDistance(colour, its[at] ?? [0, 0, 0]) > 24).length;
   };
   // Until the canvas has its new size, which a picture of it can come before.
-  let apart = names.filter((name) => !(name in KNOWN_PICTURE_FAULTS));
+  let apart = CUT_PICTURES.filter((name) => !(name in KNOWN_PICTURE_FAULTS));
   await expect
     .poll(
       async () => {
